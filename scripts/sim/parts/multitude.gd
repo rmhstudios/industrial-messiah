@@ -53,7 +53,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	match what:
 		"felled":
 			if who != "": _tally[who] = _tally.get(who, 0) + 1
-			if data == ["champion"]: praise(who, M.points.felled)
+			if data and (data[0] == "champion" or Data.ENEMIES.get(data[0], {}).get("lead", false)): praise(who, M.points.felled)
 		"raid": _tally.clear()
 		"raid_lost": _tally.clear()
 		"raid_won":   # all of them won it, so it is theirs who did most, or nobody would ever lead
@@ -138,6 +138,8 @@ func tick(dt: float) -> void:
 # ---------------------------------------------------------------- what they do for them, and what for them
 func took(p: Sim.P, item: String, n: int) -> void: var o: Dictionary = _own.get_or_add(p.peer, {}); o[item] = o.get(item, 0) + n
 func put(p: Sim.P) -> void: _own.erase(p.peer)
+func luggage(p: Sim.P) -> Dictionary: return {own = _own[p.peer].duplicate()} if _own.has(p.peer) else {}
+func unpack(p: Sim.P, d: Dictionary) -> void: var o := Passing.pack(d.get("own")); if o: _own[p.peer] = o
 ## What is no longer in the pack is not kept there either. What they gathered goes first.
 func _less(peer: int) -> void:
 	var p: Sim.P = s.players.get(peer); var o: Dictionary = _own[peer]
@@ -167,7 +169,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
 	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
-	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
+	if b.id not in _ids: s.toast("Nobody eats here until the land lives", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true

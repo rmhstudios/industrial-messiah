@@ -21,6 +21,7 @@ flood|1|tests/flood.sh|
 balance|2|tests/balance.sh|$RULES
 rust|2|(cd native && cargo test --locked)|native
 net|1|tests/net.sh|
+online|2|tests/online.sh|
 saves|1|tests/saves.sh|
 ui|1|tests/ui.sh|
 pad|1|tests/pad.sh|
@@ -28,7 +29,7 @@ voice|1|tests/voice.sh|
 server|1|tests/server.sh|
 opening|1|tests/opening.sh|
 discord|1|tests/discord.sh|
-raid|1|tests/raid.sh|
+raid|2|tests/raid.sh|
 tow|1|tests/tow.sh|
 password|1|tests/password.sh|
 defence|1|tests/defence.sh|

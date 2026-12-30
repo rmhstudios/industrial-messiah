@@ -77,6 +77,8 @@ static func bar(kind: int, house: int, at: Vector2) -> Array: return [at, H.buil
 # ---------------------------------------------------------------- asked by others
 ## How many strongholds of that house are broken now, and still held by the crew. Squatters are nobody's.
 func held_from(house: int) -> int: return list.filter(func(h: Camp): return h.q.kind != SQUATTERS and h.q.house == house and h.broken and h.free == 0).size()
+## Does a house hold the rock beside that field (number in Data.ERGS)? `fertile` asks it once a second.
+func holds(field: int) -> bool: return _on and list.any(func(h: Camp): return h.q.kind != SQUATTERS and h.q.field == field and not h.broken)
 ## Was this place ever taken by hand? What one learns there is learnt once.
 func won(id: int) -> bool: return list.any(func(h: Camp): return h.q.id == id and h.ever)
 ## Does a banner stand within so many metres?
@@ -113,7 +115,7 @@ func _crowd(h: Camp, n: int) -> Array:
 	while l.size() < 2: l.append("raider")
 	return l
 func _living(h: Camp) -> int: return 0 if h.broken else h.left.size() if h.left != null else _crowd(h, 1).size()
-func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size()
+func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size() + s.parts.watchmen.counted(at, far)
 func _wake(h: Camp) -> void:
 	if h.left == null: h.met = maxi(1, _people(h.q.at, H.near[h.q.kind])); h.left = _crowd(h, h.met)
 	h.inside = h.left.duplicate(); h.alert = false; h.calm = 0.0; _rise(h, false)
@@ -171,7 +173,7 @@ func second() -> void:
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
 	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
-	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock beside the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.happen("retaken", "", [h.q.house])
+	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built? What was found last is asked first.
 func _stands(h: Camp) -> bool:
 	var b: Factory.B = s.fac.all.get(h.by); var c: Vector2 = h.q.at; if b and b.center().distance_to(c) < H.build: return true
@@ -207,7 +209,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _break(h: Camp, p: Sim.P) -> void:
 	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); _fence(h); var got := {}
 	if not h.ever: var g: Dictionary = H.gives[h.q.field]; for k in g: got[k] = roundi(g[k] * float(s.crew_def().reserve))
-	h.ever = true; s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
+	h.ever = true; s.parts.writings.field(h.q.field); s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
 	s.toast("%s drove out %s%s" % [p.name, who, ": " + ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(h.q.at), h.q.id)
 	if h.q.kind == SQUATTERS: s.happen("squatters", p.name)
 	else: s.happen("stronghold", p.name, [h.q.house]); s.parts.wrath.stronghold(h.q.house, h.q.at)

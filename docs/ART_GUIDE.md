@@ -48,10 +48,14 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 |---|---|---|
 | `belt1` `belt2` `belt3` | marble channel on arches, goods float on lily leaves, waves like arrowheads show the way (Genesis 2:10) | Stream |
 | `track` `beacon` `stop` | two rails of gold on sleepers of marble in the grass, a lamp of fire on a slender post, a marble hall with a striped awning | Golden track, Signal lamp, Chariot stop |
+| `cord` | a white bough on loose stones that forks like a lyre, a golden ring between its arms, scarlet wound about its stem (Joshua 2:18). The cords themselves are `shaders/cord.gdshader`: never thinner than a stroke, so one follows them across a field | Scarlet cord |
 | `chariot` | an open car of gold with wings for sides, drawn by two horses of fire (2 Kings 2:11). Its carts are white boats | Chariot of fire |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15). A deck in the garden, a stair down over its tail, and from its last step a ladder of marble rungs between two vines where the ground falls away (`ladder`, one rung) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
+| `dove` | a silver dove of linen over ribs of pale wood, every flight feather edged in gold, a leaf of olive in its beak (Psalm 68:13, Genesis 8:11). One saddle | Silver dove |
+| `eagle` | layers of feathers in five pastels over gilt spars, white head, hooked beak kept shut, claws that close round a person (Ezekiel 17:3). Two saddles | Great eagle |
+| `nest` | a bowl of woven boughs in a ring of marble full of small windows, a tower for the doves (Isaiah 60:8) | Nest |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
@@ -65,7 +69,23 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.
 - Large bodies wear plain pastels (`sail`, `white`, `peach`, `sea`, `stem`) with thin `gild` rims. `hull` and `armour` carry rivets, so keep them for small parts.
 - Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does. On a giant itself use `bough` or `boughrose`: every other tree folds up before one, also those on its own back.
+- The two birds are built with their wings spread. Hinges: `armL/R` at the shoulder, `handL/R` at the wrist, `head`, `tail`, `legs`. An arm first swings back in the plane of the wing, then turns up or down about the body: the other way round a folded wing goes through the rider. All feathers are `quill` in `eden.py`, closed and a little thick, so none vanishes edge on. After moving a hinge look at `stand` and `dive` in `tools/look.sh`.
+- Twigs, straw and the like need a smooth body of their own colour behind them. Alone they sparkle from afar.
 - Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
+
+### Tiers
+
+A building of a higher tier keeps its body, its room and its shape to walk against. What it gains is a model of its own drawn over it, `trim_<key>_<tier>.glb`, and it has to tell the tier from 30 m.
+
+| Tier | What it wears |
+|---|---|
+| II | bands of polished bronze (`bronze`) and a small white lamp |
+| III | gold at the edges (`gilt`) and blossoms (`rose`, `bloom2`, `bloom3`) |
+| IV | gold, blossoms, four lamps and a ring of light over it that slowly swells and fades |
+| Watching eye and great bow that see far | a long white sighting tube, plumes, lamps of white-blue (`glowblue`) |
+| Watching eye and great bow that are fierce | thorns (`thorn`), spikes of gold, lamps of ember (`ember`) |
+
+`tools/blender/trims.py [key ...]` builds them from the building's own model, so that bands lie on its body. A part named `lamp` shines and a part named `light` breathes, a part named like a moving part of the building moves with it. These materials are painted without edge wear, which washes thin bands out. A trim is about 600 triangles and never over 900: blossoms few and large, rings of few corners. A ghost of a higher tier wears it too (`_dress` in `features/trowel.gd`). `tools/shot.sh OUT 1600x900 tiers` lines all of them up.
 
 ### The beasts of the field
 
@@ -99,7 +119,17 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 - **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
-Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+- **Swift feet have their own.** All of them go by the way the body really moves, so give them the true position every frame.
+  - `DODGE` (7) is a low lunge to whichever side they go, on the ground and in the air.
+  - `SLIDE` (27) lies on one hip, on the side of the hill, and tilts with the ground. It serves for steep slopes too.
+  - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
+  - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.
+  - `HANG` (31) holds a cord 2.25 m above the feet with both hands. The tool is put away.
+  - `SWIM` (26) lies along its way, head first up, down and level, and hangs from the neck, so that the eye stays steady. Beyond 6 m/s it glides with the arms at the sides.
+- **A blow does not end a slide.** Whoever strikes, blocks or aims while sliding or on a wall sends that action, and `goes_on` keeps hips and legs where they were for as long as the body moves like it.
+- **`meet` is a hint.** After `put` it says how far the wall is, how high the edge or how deep the water over the feet. Without it a cliff is found, any other wall is 0.42 m away, the edge is guessed from how fast they rise, and the surface is where the swimmer was highest.
+
+All numbers from 0 to 31 are given away, and `anim & 31` has no more. What is new has to share one, as swimming and diving do: it tells the difference by how the body moves. An action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures test_swift_poses` checks sliding, jumps and sinking. `tools/strip.sh` draws one movement as a strip, or several in a row: `run+slide:0.8+run`.
 
 ### The multitude
 
@@ -111,7 +141,7 @@ Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim 
 
 ### In your own view
 
-Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. A weapon of the armoury is the exception: its forearms and hands are drawn, the sleeve ending at the elbow. At rest it stands in the lower right with its end just below and right of the crosshair (`tests/arms_test.gd`), and the view keys in `arms.rs` are drawn for that. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
 
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
@@ -198,7 +228,8 @@ Pages of an illuminated book, not a computer.
 
 - **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
 - **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
-- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is a line on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
+- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
+- **A thing is on screen only while it matters.** Water under half, health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
 - **Letters.** Forum for titles and the words of the menu, the letters of the name of the game. Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
 - **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.

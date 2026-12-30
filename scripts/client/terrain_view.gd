@@ -20,7 +20,8 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
 ## What is the same for everyone who stands on this planet, and most of the work of a new world: its shape, what covers it and where the sun
-## reaches. `kept` is for tests, which stand on the same one a hundred times: seed -> that. The game leaves it null and holds nothing of a planet you have left.
+## reaches. `kept` is for whoever stands on the same one again, seed -> that: tests, and a world that goes from one machine to the next, see Online.
+## Everywhere else it is null, and the game holds nothing of a planet you have left.
 static var kept: Variant = null
 func _made() -> Dictionary:
 	if kept != null and kept.has(t.seed) and t.levelled.is_empty(): return kept[t.seed]

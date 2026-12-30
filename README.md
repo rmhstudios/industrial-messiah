@@ -37,13 +37,14 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump. Keep Space held to hop on without losing speed, and win more by turning the view while you hold A or D to that side | B | build |
-| Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
+| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it | B | build |
+| Ctrl | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
-| Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
-| Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
+| Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
+| Alt | dash, also in the air. Three breaths, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
+| 6 | what only your weapon can | | |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
@@ -57,7 +58,9 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
-**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, silver doves and great eagles in a nest, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+
+**Wings are beaten.** A silver dove, later a great eagle: they go where you look. Space beats the wings and costs breath, W beats lightly, gliding gives the breath back, Ctrl stoops, S slows down. Air rises over slopes that face the wind and over your own fires. The eagle seizes raiders and friends with the left mouse button and drops them with the next click. A dove left alone flies home.
 
 **Friends ride along** on whatever one of you drives: press E beside it. Up to four hold on behind whoever rides a serpent, once it is held back. Your hands stay free, and you may leap off at any time. A long hard turn shakes the last one off.
 
@@ -83,6 +86,10 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
 
+**Speed is yours to keep.** There is no end to it. Dash, jump as you land, turn in the air, slide down the hill, lean into a steep slope and let it carry you, leap to a wall and run along it. Whoever carries a friend or a heavy load, or thirsts, only walks and jumps.
+
+**Scarlet cords are the quick way over the fields.** Each post ties itself to the nearest one within 80 m that it sees. Jump at a cord or stand under it and press E, and it carries you the way you look. Jump or E lets go, with all your speed. Press E at the foot of a post to tie a cord to another one by hand, or to untie it.
+
 **Halos stop fast blades.** Hold the attack for a slow one.
 
 **With a controller** everything works too, menus included. Press any button and the hints change over. PlayStation names are in brackets where they differ.
@@ -94,19 +101,19 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left stick, pressed | run until you stop | run | | |
 | Right stick, pressed | overview | overview | | |
 | A (Cross) | jump | place. Hold and look for a line | dig | |
-| B (Circle) | roll | done | | |
+| B (Circle) | dash | done | | |
 | X (Square) | use, enter, leave | rotate | leave | leave |
 | Y (Triangle) | sword, tool, hands, jawbone | rotate back | autopilot | |
 | RT (R2) | dig, cut. Hold for a slow blade | place | forward | climb |
 | LT (L2) | guard. Late guards parry | done | back | descend |
 | LB (L1) | build menu | build menu | build menu | build menu |
-| RB (R1) | broken steps. With the left stick pressed: kneel | broken steps | | |
+| RB (R1) | broken steps, slide when fast. With the left stick pressed: kneel | broken steps | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
 | D-pad left, right | dismantle, halo | dismantle, halo | cherub (giants), halo | halo |
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
+While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a silver dove or great eagle the right stick steers, RT beats the wings, LT stoops, the left stick beats lightly or slows down, and A seizes with the claws of the eagle. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB to point something out to the others for as long as you hold it, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|
@@ -121,21 +128,9 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 ### With friends
 
-*New expedition* or *Load*, switch on *Let others join*. **A world is closed to others until you do**, also after *Continue*. Then *Invite friends* in the pause menu opens it while you play, and shows the address to send. People on your network see you under *Join a crew*.
+*Worlds* in the title menu, *Sign in with RMH Studios*, *New world*. A world online runs while anybody is in it, on the computer of one of the players, and goes over to another when that one leaves. *Invite friends* in the pause menu shows its code and copies a link. Friends put either into *Code or link*, or find the world in the list if it is open to everybody. The world you are playing goes online from the same page. Nobody has to forward a port, and no address is shown.
 
-Over the internet, your router has to let your friends in:
-
-1. The game asks the router to do that by itself (UPnP). If it will not, *Invite friends* says so.
-2. Then forward the port by hand, in the settings of the router: **UDP** 24545, to the address of your computer that *Invite friends* names. TCP is not used.
-3. Let the game through the firewall. Windows asks the first time you host. If you said no: *Windows Security*, *Firewall*, *Allow an app*.
-4. Send your friends the address with the port, such as `203.0.113.9:24545`. They need the same version of the game.
-
-Another port goes under *Port* before you open the expedition. To find your internet address the game asks a public STUN server, of Cloudflare or Google, when others can join. From inside your own network that address often does not work, so test it with somebody outside. If your provider shares one address between homes, forwarding cannot work: use a VPN such as Tailscale, or [a server](docs/SERVER.md).
-
-If a friend cannot get in, their menu says how far they came:
-
-- *Calling*, then *No answer*: nothing reached your game. The world is not open, or the router or the firewall holds them up.
-- *Connected*, then *sent no world*: the port is open. You do not have the same version of the game.
+Without an account: *Invite friends*, *Only your network*, *Open* lets in whoever is on your network, and [a server](docs/SERVER.md) is joined by its address. All of it: [Multiplayer](docs/wiki/multiplayer.md).
 
 **Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 

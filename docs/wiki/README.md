@@ -23,6 +23,7 @@ flowchart LR
 |---|---|
 | [Getting started](getting-started.md) | What to do in the first hour, step by step |
 | [Controls](controls.md) | Every key and controller button |
+| [Moving fast](movement.md) | Hops, dash, slide, slopes, walls, ledges, swimming and diving |
 | [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
@@ -34,7 +35,9 @@ flowchart LR
 |---|---|
 | [Manna and ranks](manna-and-ranks.md) | Fields, charters, all ranks and what they open |
 | [Factory](factory.md) | Streams, machines, stores, power, ratios |
+| [Tiers](tiers.md) | Making what stands better, step by step |
 | [Items and recipes](items-and-recipes.md) | Every item, its price, what it is made of |
+| [Writings](writings.md) | Second recipes: where they are found and what they take |
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
@@ -46,18 +49,22 @@ flowchart LR
 |---|---|
 | [Harvesters](harvesters.md) | Buying, driving, autopilot, towing wrecks |
 | [Giants and flight](giants-and-flight.md) | Behemoth, Leviathan, cherub, wheel of eyes |
+| [Silver dove and great eagle](birds.md) | Flying by beating wings, breath, rising air, claws |
 | [Behemoth village](behemoth-village.md) | Living on the back of the Behemoth |
 | [Chariots](chariots.md) | Golden tracks, stops, orders, signal lamps |
+| [Scarlet cords](scarlet-cords.md) | Posts and cords to ride along |
 
 ## Danger
 
 | Page | What it answers |
 |---|---|
 | [Serpents](serpents.md) | What calls them, escaping, killing, riding, keeping them |
-| [Houses and raids](houses-and-raids.md) | The four houses, standing, what angers them, parties, when raids come |
+| [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
+| [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
+| [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
 | [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |
 
@@ -76,7 +83,7 @@ flowchart LR
 
 | Page | What it answers |
 |---|---|
-| [Multiplayer](multiplayer.md) | Hosting, joining, voice, rules of the world, votes |
+| [Multiplayer](multiplayer.md) | Online worlds, codes and links, joining, voice, rules of the world, votes |
 | [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
 | [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
 | [Deeds](deeds.md) | All achievements |

@@ -23,6 +23,7 @@
 | What is left of the garden | Rust, goes after the land every 0.7 s, an eighth of it per frame. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
 | Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. It runs beside the game on the other cores and is shown one picture later. After building, only the tiles that changed are worked out again |
+| Under water | Above it one comparison and a look at who swims, 0.02 ms (`depths` in `tests/frames.sh`). Below, one more sheet, no pass of its own: the haze is the fog that is there anyway |
 | What others move | Rust, `track.rs`: plays back everybody's positions at the pace of their own clock. 1.6 us each before, now 0.2 |
 | Raiders | Rust, all at once (`foes.rs`): whom they see, what they burn, how they get round things and keep apart. Script only lands their blows. 60 of them: 4.5 ms a tick before, now 0.18 |
 | Finding buildings | `Factory.of("pad")` hands out a kept list by kind or type, `fac.worn` and `fac.struck` what is damaged. Never go through `machines` to look for a few of them |

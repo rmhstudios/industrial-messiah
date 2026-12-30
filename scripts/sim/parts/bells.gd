@@ -24,7 +24,7 @@ func hello(p: Sim.P) -> Dictionary: return {n = have.get(p.peer, 0)}
 func _cast(p: Sim.P) -> void:
 	if have.has(p.peer): s.toast("You carry bells already", "bad", p.peer); return
 	if s._at(p, "workshop") == null: return
-	if not s.can_afford(B.cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
+	if not s.can_afford(B.cost): s.toast("Not enough materials", "bad", p.peer); return
 	s.pay(B.cost); have[p.peer] = B.most
 func _pin(p: Sim.P, q: Sim.P) -> void:
 	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s._safe(q): return
@@ -54,6 +54,13 @@ func _off(p: Sim.P) -> void:
 func left(p: Sim.P) -> void:
 	if worn.has(p.peer): _off(p)
 	have.erase(p.peer); _owed.erase(p.peer)
+func luggage(p: Sim.P) -> Dictionary:
+	var r := {}; if have.has(p.peer): r.n = have[p.peer]
+	if worn.has(p.peer): r.by = worn[p.peer].by; r.t = worn[p.peer].t
+	return r
+func unpack(p: Sim.P, d: Dictionary) -> void:
+	if d.get("n") is int and d.n > 0: have[p.peer] = mini(d.n, B.most)
+	if d.get("by") is String: worn[p.peer] = {by = d.by.left(20), t = Passing.num(d.get("t"), 0.0, B.time, 0.0), knelt = 0.0, stood = false}
 func state() -> Dictionary: return {worn = worn.keys()} if worn else {}
 
 func noises() -> Array:

@@ -21,7 +21,7 @@ func _switch() -> void:
 	if Settings.v.discord == (pipe != null): return
 	_said = ""; pipe = DiscordPipe.open(app_id()) if Settings.v.discord else null
 func _process(dt: float) -> void:
-	if pipe == null or main.world == null and Net.hold: return   # between two worlds there is nothing new to say, and the time goes on
+	if pipe == null or main.world == null and Net.hold or Crossing.lies(): return   # between two worlds there is nothing new to say, and the time goes on
 	watch(dt); _t += dt; for t in pipe.take(): _heard(JSON.parse_string(t))
 	if not pipe.ready(): _said = ""; return
 	if _t < GAP: return
@@ -49,13 +49,14 @@ func activity() -> Dictionary:
 	var w: World = main.world; if (w != null) != _was_in: _was_in = w != null; _began = int(Time.get_unix_time_from_system())
 	var a := {type = 0, timestamps = {start = _began}, assets = {large_image = ART + "docs/discord/desert.jpg", large_text = "Industrial Messiah"}, buttons = [{label = "Get the game", url = GAME + "/releases"}], instance = false}
 	if w == null or w.st.is_empty(): a.details = "At the title screen"; return a
-	var d := doing(w, seen); a.details = _fit(d[0] + danger(w, d[0])); a.state = _fit(rank(w.st)); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]; a.assets.large_text = _fit(works(w))
+	var d := doing(w, seen); a.details = _fit(d[0] + danger(w, d[0])); a.state = _fit(rank(w.st, w.feature("offering").waits())); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]; a.assets.large_text = _fit(works(w))
 	if d[2] != "" and ResourceLoader.exists("res://assets/icons/%s.png" % d[2]): a.assets.small_image = ART + "assets/icons/%s.png" % d[2]; a.assets.small_text = _fit(d[3])
 	if Net.online and Net.party.id != "": a.party = {id = Net.party.id, size = [clampi(w.st.players.size(), 1, Data.MAX_PLAYERS), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
 	return a
 ## Rank and the way to the next one.
-static func rank(s: Dictionary) -> String:
+static func rank(s: Dictionary, goods := false) -> String:   ## goods: the next one asks for some that are not all given
 	var c := Data.climb(s.level, s.ext, s.reserve); var last: bool = s.level + 1 >= Data.PROPHECIES.size()
+	if goods and s.ext >= c[1]: return "%s, gathering the offering for %s" % [Data.title(s.level, s.ext, s.reserve), Data.PROPHECIES[s.level + 1].title]
 	return "%s, %d %% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
 ## What the crew owns.
 static func works(w: World) -> String:
@@ -79,6 +80,7 @@ static func doing(w: World, seen: Dictionary) -> Array:
 		var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.hopper else {}
 		return [("Flying the %s %s" % [g.sub, place(w, here, true)] if g else "At the controls of the cherub %s" % at), "harvester", g.sub if g else "", "Carried by the cherub" if g else ""]
 	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In a wheel of eyes %s" % at, "desert", "thopter", "Wheel of eyes"]
+	if Data.BIRDS.has(e.get("kind", "")): var n: String = Data.BIRDS[e.kind].name; return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "On a %s %s" % [n.to_lower(), at], "desert", e.kind, n]
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
 		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]

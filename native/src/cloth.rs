@@ -62,9 +62,10 @@ fn wave(x: f32) -> f32 { let k = x * (0.5 / std::f32::consts::PI); let k = k - (
 
 /// Ground as a plane: a point on it (x, z, height) and how much it rises along x and z.
 pub type Floor = [f32; 5];
-pub struct Cape { p: Pts, q: Pts, pins: [Vector3; COLS], limb: [(Vector3, Vector3); LIMBS.len()], fresh: bool, leapt: bool, t: f32, rest: f32 }
+/// wet: how much of it is under water, 0 to 1. There it weighs next to nothing and no wind blows.
+pub struct Cape { p: Pts, q: Pts, pins: [Vector3; COLS], limb: [(Vector3, Vector3); LIMBS.len()], fresh: bool, leapt: bool, t: f32, rest: f32, pub wet: f32 }
 impl Cape {
-    pub fn new() -> Self { let z = Vector3::ZERO; Self { p: Pts::new(), q: Pts::new(), pins: [z; COLS], limb: [(z, z); LIMBS.len()], fresh: true, leapt: false, t: 0.0, rest: 0.0 } }
+    pub fn new() -> Self { let z = Vector3::ZERO; Self { p: Pts::new(), q: Pts::new(), pins: [z; COLS], limb: [(z, z); LIMBS.len()], fresh: true, leapt: false, t: 0.0, rest: 0.0, wet: 0.0 } }
     /// The ground under whoever wears it moved, see NativeFigures.carry.
     pub fn carry(&mut self, by: Transform3D) {
         for i in 0..N { self.p.set(i, by * self.p.at(i)); self.q.set(i, by * self.q.at(i)); } for v in &mut self.pins { *v = by * *v; } for (a, b) in &mut self.limb { *a = by * *a; *b = by * *b; }
@@ -79,8 +80,8 @@ impl Cape {
         let most = 0.35 + 32.0 * dt * scale; if !self.fresh && moved > most && moved < 4.0 { let d = (pins[COLS / 2] - self.pins[COLS / 2]) * (1.0 - most * 0.5 / moved); for g in [&mut self.p, &mut self.q] { for v in &mut g.x { *v += d.x; } for v in &mut g.y { *v += d.y; } for v in &mut g.z { *v += d.z; } } for v in &mut self.pins { *v += d; } for l in &mut self.limb { l.0 += d; l.1 += d; } }
         let jump = moved >= 4.0 || !self.p.fine() || [5, 8, 11].iter().all(|r| (back_in * self.p.at(r * COLS + COLS / 2)).z < 0.0);
         if self.fresh || jump {
-            let back = (root.basis * Vector3::BACK).normalized();
-            for r in 0..ROWS { for c in 0..COLS { let k = r as f32 / (ROWS - 1) as f32; let out = pins[c] - root * (joints[1] * Vector3::new(0.0, 1.5, 0.0)); let out = Vector3::new(out.x, 0.0, out.z); self.p.set(r * COLS + c, pins[c] + (Vector3::DOWN * (LENGTH * k) + out * (k * 0.5) + back * (0.12 * k)) * scale); } }
+            let back = (root.basis * Vector3::BACK).normalized(); let down = Vector3::DOWN.lerp((root.basis * joints[1].basis * Vector3::DOWN).normalized(), self.wet);
+            for r in 0..ROWS { for c in 0..COLS { let k = r as f32 / (ROWS - 1) as f32; let out = pins[c] - root * (joints[1] * Vector3::new(0.0, 1.5, 0.0)); let out = Vector3::new(out.x, 0.0, out.z); self.p.set(r * COLS + c, pins[c] + (down * (LENGTH * k) + out * (k * 0.5) + back * (0.12 * k)) * scale); } }
             self.q = self.p.clone(); self.pins = pins; self.limb = limb; self.fresh = false; for _ in 0..if self.leapt { 4 } else { 40 } { self.sub(&pins, &limb, scale, Vector3::ZERO, floor, STEP); }
         }
         self.leapt = jump;   // carried off faster than cloth can follow, it is hung anew every picture: no use letting it come to rest each time
@@ -92,7 +93,7 @@ impl Cape {
         if n > 0 { self.pins = pins; self.limb = limb; } else { for (c, v) in pins.iter().enumerate() { self.p.set(c, *v); } }
     }
     fn sub(&mut self, pins: &[Vector3; COLS], limb: &[(Vector3, Vector3)], scale: f32, wind: Vector3, floor: Floor, h: f32) {
-        self.t += h; let t = self.t; let keep = (-1.1 * h).exp() * h; let ih = 1.0 / h; let hh = h * h; let o = self.p.clone();
+        self.t += h; let t = self.t; let keep = (-1.1 * h).exp() * h; let ih = 1.0 / h; let hh = h * h; let heavy = 9.81 * hh * (1.0 - 0.94 * self.wet); let wind = wind * (1.0 - self.wet); let o = self.p.clone();
         for r in 1..ROWS {
             let s = r * COLS; let under = (r + 1).min(ROWS - 1) * COLS;
             // Neighbours to the left and right, above and below give the side of the cloth, and air pushes on the side it meets.
@@ -101,7 +102,7 @@ impl Cape {
             for c in 0..COLS {
                 let (vx, vy, vz) = ((px[c] - qx[c]) * ih, (py[c] - qy[c]) * ih, (pz[c] - qz[c]) * ih); let (nx, ny, nz) = (ay[c] * bz[c] - az[c] * by[c], az[c] * bx[c] - ax[c] * bz[c], ax[c] * by[c] - ay[c] * bx[c]); let il = 1.0 / (nx * nx + ny * ny + nz * nz + 1e-12).sqrt();
                 let gust = 1.0 + 0.55 * wave(t * 1.9 + px[c] * 0.7 + pz[c] * 0.5) + 0.30 * wave(t * 5.3 + py[c] * 2.3 - px[c] * 1.7); let f = ((nx * (wind.x * gust - vx) + ny * (wind.y * gust - vy) + nz * (wind.z * gust - vz)) * il * 2.6).max(-55.0).min(55.0) * il * hh;
-                qx[c] = px[c]; qy[c] = py[c]; qz[c] = pz[c]; x[c] = px[c] + vx * keep + nx * f; y[c] = py[c] + vy * keep + ny * f - 9.81 * hh; z[c] = pz[c] + vz * keep + nz * f;
+                qx[c] = px[c]; qy[c] = py[c]; qz[c] = pz[c]; x[c] = px[c] + vx * keep + nx * f; y[c] = py[c] + vy * keep + ny * f - heavy; z[c] = pz[c] + vz * keep + nz * f;
             }
         }
         for (c, v) in pins.iter().enumerate() { self.p.set(c, *v); self.q.set(c, *v); }

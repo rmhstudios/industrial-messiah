@@ -28,6 +28,13 @@ pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)
 }
+/// The same land drawn round: a surface without the edges the cells of 2 m have. (height, slope along x, slope along z), which belong together, so
+/// whoever is led along it by its slope stays on it.
+pub fn round(h: &[f32], x: f32, z: f32) -> (f32, f32, f32) {
+    let part = |v: f32| { let f = ((v + HALF) / STEP).clamp(1.0, N as f32 - 2.0); let i = (f + 0.5) as usize; let i = i.min(N - 2); let t = f - i as f32; (i, [0.5 * (0.5 - t).powi(2), 0.75 - t * t, 0.5 * (0.5 + t).powi(2)], [(t - 0.5) / STEP, -2.0 * t / STEP, (t + 0.5) / STEP]) };
+    let ((i, a, da), (j, b, db)) = (part(x), part(z)); let mut r = (0.0, 0.0, 0.0);
+    for v in 0..3 { for u in 0..3 { let y = h[(j + v - 1) * N + i + u - 1]; r.0 += y * a[u] * b[v]; r.1 += y * da[u] * b[v]; r.2 += y * a[u] * db[v]; } } r
+}
 const WIND: (f32, f32) = (0.86, 0.51);   // the way the big dunes face
 fn hollow(h: &[f32], i: i64, j: i64) -> f32 {
     let lim = N as i64 - 1; let at = |i: i64, j: i64| h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize]; (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) * 0.25 - at(i, j)
@@ -166,6 +173,28 @@ impl NativeTerrain {
     #[func]
     pub fn normal(&self, x: f32, z: f32) -> Vector3 {
         Vector3::new(self.height(x - 1.5, z) - self.height(x + 1.5, z), 3.0, self.height(x, z - 1.5) - self.height(x, z + 1.5)).normalized()
+    }
+    /// What fast feet meet there: the way out of the ground, and how high it stands. Rounded, see `round`.
+    #[func]
+    pub fn face(&self, x: f32, z: f32) -> Vector4 { let (y, a, b) = round(&self.h, x, z); let l = (a * a + 1.0 + b * b).sqrt(); Vector4::new(-a / l, 1.0 / l, -b / l, y) }
+    /// How far above that rounded face feet are led that glide along it this way, straight out from it, so that no corner of the real land swallows
+    /// them. It rises before the corner comes and is one unbroken line, so nothing rattles.
+    #[func]
+    pub fn clear(&self, x: f32, z: f32, way: Vector2) -> f32 {
+        let d = way.normalized_or_zero(); (-4..=6).map(|k| { let far = k as f32 * 0.25; let (x, z) = (x + d.x * far, z + d.y * far); let f = self.face(x, z); let t = far / if k < 0 { 1.25 } else { 1.75 }; (self.height(x, z) - f.w) * f.y * (1.0 - t * t).powi(2) }).fold(0.0, f32::max)
+    }
+    /// The nearest wall of rock within `reach` metres of a body whose feet are at `at`: [its way out x, how far it is, its way out z, 1], or zeros. `steep`:
+    /// what of its way out points up at most.
+    #[func]
+    pub fn wall(&self, at: Vector3, reach: f32, steep: f32) -> Vector4 {
+        let y = at.y + 0.9; if round(&self.h, at.x, at.z).0 > y { return Vector4::ZERO; } // you are in it, that is for whoever moves you
+        let look = |d: Vector2| -> Option<(Vector2, f32)> {
+            if round(&self.h, at.x + d.x * reach, at.z + d.y * reach).0 <= y { return None; }
+            let (mut a, mut b) = (0.0, reach); for _ in 0..10 { let m = (a + b) * 0.5; if round(&self.h, at.x + d.x * m, at.z + d.y * m).0 > y { b = m; } else { a = m; } }
+            let f = self.face(at.x + d.x * b, at.z + d.y * b); let n = Vector2::new(f.x, f.z).normalized_or_zero(); let far = -d.dot(n) * b; (f.y < steep && far > 0.0).then_some((n, far))
+        };
+        let best = (0..8).filter_map(|k| look(Vector2::from_angle(k as f32 * std::f32::consts::FRAC_PI_4))).min_by(|a, b| a.1.total_cmp(&b.1)); let Some(first) = best else { return Vector4::ZERO };
+        let (n, far) = look(-first.0).unwrap_or(first); Vector4::new(n.x, far, n.y, 1.0)
     }
     #[func]
     pub fn is_rock(&self, x: f32, z: f32) -> bool { self.rock_at(x, z) > 110 }

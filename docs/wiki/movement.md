@@ -1,0 +1,68 @@
+<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT Data.SWIM scripts/client/depths.gd -->
+# Moving fast
+
+Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you move, and there is no limit to it. What you win you keep until your feet stay on the ground, or until you hit something.
+
+## Hops
+
+1. Run and jump.
+2. Press Space again as you land: at most 0.10 s before your feet touch, or 0.06 s after. Then you lose no speed. Holding Space does nothing, each hop is a press of its own.
+3. In the air hold **A** or **D**, let go of W, and turn the view to the same side. A good turn wins about 1 m/s.
+
+W in the air wins nothing. S brakes. If you jump too late or stay down, the ground takes the extra speed off within a second. Wading in more than 0.25 m of water ends it at once. In [deep water](#swimming) you keep it longer.
+
+## Dash
+
+**Alt** throws you the way you are walking, or backwards if you stand still.
+
+- It makes you 13 m/s fast, or keeps what you had if that was more. It lasts 0.42 s, and nothing hits you in that time.
+- You have 3 breaths. Each dash costs one, and one comes back every 4.5 seconds. Three marks over your health show them while one is missing.
+- It works in the air too, once before you land.
+- Jump out of a dash and you keep 85 % of its speed, for one more breath.
+
+## Slide
+
+Hold **Ctrl** while you are faster than 6 m/s. A slide gives you a push of 2 m/s, at most every 1.5 seconds and not beyond 11 m/s. Downhill you get faster all the way, uphill it ends soon. Jump out of it and you take the speed along. Below 4 m/s you are on [broken steps](serpents.md) again.
+
+## Gliding along steep slopes
+
+A slope too steep to stand on carries you if you come fast or out of the air. Hold the key **towards** the slope, A if it is on your left, D if it is on your right, and look where you want to go. Let go of the key and you sink faster and win speed. Jump off, or glide over the edge and fly on.
+
+Slowly on foot you can still climb every slope.
+
+## Along walls
+
+1. Jump at a cliff, a wall or a tall building at an angle, faster than 5 m/s along it.
+2. Keep W held. You run along it for 1.75 seconds, the first 0.8 of them without sinking.
+3. Press Space to jump off, away from the wall and up.
+
+After that you need another wall, or the ground: the same one does not hold you twice in one flight. You can also kick off a wall without running along it, three times in one flight.
+
+## Up ledges
+
+Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the speed you had. In the air hold Space towards the edge. The top needs room for you.
+
+## Swimming
+
+Where the water is deeper than 1.25 m you swim. Nobody drowns.
+
+- **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
+- **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
+- **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself. Coming down you are in the water for a quarter of a second before the next leap, and it slows you. Press Space on the way in and you leap as soon as you can.
+- **Alt** dashes in the water too, for one of the same three breaths. Under water it goes where you look.
+- **Falling in** does no harm. The faster you fall, the deeper you go under.
+- **Getting out:** swim to a shallow bank and you stand up. At an edge up to about 1.2 m over the water, swim towards it and press Space.
+
+Under water you see about 20 m far, less at night, further down and in a [river of blood](plagues.md). Sounds are dull there, your friends' voices are not. From the bank a diver is a dark shade in the water.
+
+Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
+
+[Raiders](raids.md#what-raiders-go-for) do not follow or strike you while you swim.
+
+In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
+
+## When you cannot
+
+You only walk, jump and climb while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
+
+[Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope, on a [scarlet cord](scarlet-cords.md) or while you swim.

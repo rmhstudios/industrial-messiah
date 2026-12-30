@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs scripts/sim/parts/fertile.gd Data.FERTILE Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
 # Serpents
 
 Serpents swim under the grass and hunt by noise. One can kill you, wreck a harvester or carry you across the garden, depending on how you treat it.
@@ -7,7 +7,7 @@ Serpents swim under the grass and hunt by noise. One can kill you, wreck a harve
 
 ## What calls them
 
-Everything loud on open ground fills the serpent gauge. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
+Everything loud on open ground fills the serpent gauge, the arc round the compass. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
 
 | Noise on open ground | Gauge full after |
 |---|---|
@@ -19,7 +19,9 @@ Everything loud on open ground fills the serpent gauge. At 100 % one comes. When
 | Wearing a [halo](combat.md#halo), even standing still | 2.5 minutes |
 | Ram's horn | 1.5 minutes |
 
-Noises add up, but the gauge never fills faster than in about 1.5 minutes. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself.
+These times are for Stony and Lean ground. Noise made on [fertile ground](manna-and-ranks.md#fertile-ground) counts for more: the gauge fills up to 1.4 times as fast on Good ground and about 1.6 times as fast on Rich. There a digging harvester needs 2.5 minutes instead of 4, and a ram's horn under a minute instead of 1.5.
+
+Noises add up, but the gauge never fills faster than in about 1.5 minutes, or a little under 1 minute on Rich ground. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself. Neither do you on a wall, a steep slope or a [scarlet cord](scarlet-cords.md).
 
 The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12.
 
@@ -34,8 +36,8 @@ The next serpent comes no sooner than 45 seconds after the last. One is about at
 
 It appears about 330 m away and needs around 20 seconds to reach you. It heads for the loudest noise, and near ones count more than far ones.
 
-1. Run for rock. If it is too far, stop or use broken steps. If all noise ends, it swims to where it last heard something and only circles.
-2. It rises, and 1.1 seconds later it bites. Roll or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-roll).
+1. Run for rock. If it is too far, stop, use broken steps or swim: in deep water they do not hear you. If all noise ends, it swims to where it last heard something and only circles.
+2. It rises, and 1.1 seconds later it bites. Dash or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-dash).
 3. It circles for 32 seconds and then dives. Stay more than 5 m from its head, or you lose 15 health every half second.
 
 A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 from buildings within about 7 m. If a friend is alive in the garden, it may swallow you instead. How to get out is in [Pranks and rescue](pranks-and-rescue.md).
@@ -57,10 +59,11 @@ Deep grass is marked on the map with a ring. There are five places, each 60 m to
 
 ## Killing one
 
-A serpent has 900 health and 12 % more for every rank. In a world for a [Group](multiplayer.md#crew-size) it has 1.6 times as much.
+A serpent has 900 health and 12 % more for every rank. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it has 1.6 times as much.
 
 - Strike it while it rises or circles, from within 13 m of its head. The sword does 80 % of its damage.
 - Great bows shoot it while it circles.
+- A grown serpent leaves one serpent's tooth, for [Rahab's Fang](weapons.md).
 - It gives 6 serpent scales, more at higher ranks, and six times as much serpent gall. What does not fit into your stores is lost.
 
 ## Riding one

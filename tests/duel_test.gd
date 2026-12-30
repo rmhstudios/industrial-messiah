@@ -1,0 +1,54 @@
+extends "res://tests/works_test.gd"
+## Duels between friends and watchmen who come along. Run by tests/run.sh with everything in unit.gd.
+
+## Two who have *Blades* on, a step apart on open ground, and nothing that could happen. got: every toast and every word of a duel.
+func pair_(got: Array = []) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.worm_cd = 1e9; var o := open_ground(s, Vector2(300, 0), 40.0)
+	s.emit = func(m, d, p = 0): if m in ["toast", "duel_struck"]: got.append([m, d, p])
+	s.join(1, "Ada").pos = s.terrain.at(o); s.join(2, "Bo").pos = s.terrain.at(o + Vector2(0, -2)); s.add_part("calm", Calm_.new()); for i in [1, 2]: s.request(i, "blades", [true])
+	got.clear(); return s
+func meet_(s: Sim) -> Dictionary: s.request(1, "duel_offer", [2]); s.request(2, "duel_take", [1]); run(s, Data.DUEL.ready + 0.2); return s.parts.duel.of(1)
+func hit_(s: Sim, blow: int, who := 1) -> void: run(s, 1.0); s.request(who, "duel_hit", [3 - who, blow, 1])
+
+func test_duel_asked() -> void:
+	var s := pair_(); var D: Duel = s.parts.duel; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]
+	ok(s.may_fight(a, b), "both want it"); s.request(2, "blades", [false]); ok(not s.may_fight(a, b), "not who opted out"); s.request(1, "duel_offer", [2]); ok(D.offers.is_empty(), "and is not asked")
+	s.request(2, "blades", [true]); s.rules.blades = false; ok(not s.may_fight(a, b), "nor where the world forbids it"); s.rules.blades = true
+	s.request(1, "duel_offer", [2]); ok(D.offers.has(2), "asked"); run(s, Data.DUEL.answer + 0.2); ok(D.offers.is_empty(), "forgotten"); s.request(2, "duel_take", [1]); ok(D.duels.is_empty(), "too late")
+	s.request(2, "duel_take", [1]); s.request(1, "duel_hit", [2, 3, 1]); ok(b.hp == Data.PLAYER_HP and D.duels.is_empty(), "nobody is struck unasked")
+func test_duel_yield() -> void:
+	var got := []; var s := pair_(got); var D: Duel = s.parts.duel; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; b.pack = {plate = 3}; var d := meet_(s)
+	ok(d.phase == "fight" and d.of == 1 and s.parts.arms.tier("Ada", "sword") == 5, "a duel, and Ada carries the flaming sword")
+	hit_(s, 0); ok(is_equal_approx(d.hp[1], 100.0 - 18.0 * Data.DUEL.harm), "plain numbers, no tier: %s" % [d.hp])
+	for i in 8: hit_(s, 0)
+	ok(d.phase == "fight", "nine quick blows are not enough"); hit_(s, 0); ok(d.phase == "kneel" and d.lost == 2 and d.hp[1] == 0.0, "the tenth: %s" % [d])
+	ok(b.hp == Data.PLAYER_HP and b.deaths == 0 and b.pack == {plate = 3}, "it cost nothing"); ok(got.filter(func(g): return g[0] == "toast" and g[1][0] == "Ada overcame Bo with the Sword").size() == 1, "one line: %s" % [got])
+	hit_(s, 3); run(s, Data.DUEL.kneel); ok(D.duels.is_empty(), "over")
+	d = meet_(s); ok(d.of == 3, "they meet again: best of three"); for i in 4: hit_(s, 3)
+	ok(d.phase == "kneel", "four heavy blows"); run(s, Data.DUEL.kneel + Data.DUEL.ready + 0.3); ok(d.phase == "fight" and d.hp == [100.0, 100.0] and d.won == [1, 0], "the second bout: %s" % [d])
+func test_duel_guard() -> void:
+	var got := []; var s := pair_(got); var b: Sim.P = s.players[2]; var d := meet_(s); b.yaw = PI; b.block = true; b.block_t = 1.0
+	hit_(s, 3); ok(is_equal_approx(d.hp[1], 100.0 - 42.0 * Data.DUEL.harm * 0.25), "blocked: %s" % [d.hp]); var had: float = d.hp[1]; run(s, 1.0); b.block_t = 0.1; s.request(1, "duel_hit", [2, 3, 1]); ok(d.hp[1] == had, "parried")
+	s.trust = true; b.block = false; got.clear(); hit_(s, 3); ok(d.hp[1] == had and got.any(func(g): return g[0] == "duel_struck" and g[2] == 2), "online their machine says it"); s.request(2, "duel_took", [1, "dodge"]); ok(d.hp[1] == had, "gone")
+	hit_(s, 3); s.request(2, "duel_took", [1, ""]); ok(d.hp[1] < had, "met"); s.join(3, "Cid").pos = b.pos; had = d.hp[1]; s.request(3, "duel_hit", [2, 3, 1]); s.request(2, "duel_took", [3, ""]); ok(d.hp[1] == had, "a third hurts neither")
+func test_duel_ends() -> void:
+	var got := []; var s := pair_(got); var D: Duel = s.parts.duel; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var o := a.p2(); meet_(s)
+	b.pos = s.terrain.at(o + Vector2(0, -12)); s.tick(); ok(D.duels.is_empty() and got.back()[1][0] == "Bo left the ring before Ada", "who leaves has lost: %s" % [got.back()]); b.pos = s.terrain.at(o + Vector2(0, -2))
+	meet_(s); got.clear(); var e := s.spawn("enemy", o + Vector2(20, 0), "raider"); s.tick(); ok(D.duels.is_empty() and got.is_empty(), "a raider near: nobody has lost"); s.ents.erase(e.id)
+	meet_(s); b.vehicle = 99; s.tick(); ok(D.duels.is_empty(), "who drives off"); b.vehicle = 0
+	meet_(s); s.leave(2); ok(D.duels.is_empty(), "who leaves the game")
+
+## The tower's three go with whoever asks, count as one more, fall, and stand again. Sent home they are the tower's again.
+func test_watch_along() -> void:
+	var s := pair_(); var Wm: Watchmen = s.parts.watchmen; var a: Sim.P = s.players[1]; var W := Data.WATCH; var o := a.p2()
+	var at := Vector2i((o / Data.TILE).floor()) + Vector2i(1, -1); var b := s.fac.add("barracks", at, 0); run(s, 25.0)
+	for i in 3: run(s, 20.0)
+	var three := func() -> Array: return s.ents.values().filter(func(e): return e.kind == "guard" and e.home == b.id)
+	ok(three.call().size() == 3, "three at the tower: %d" % three.call().size()); s.request(1, "watch", [b.id]); ok(Wm.with == {"Ada": b.id} and Wm.counted(o, 50.0) == 1, "they go with her, and count")
+	s.request(2, "watch", [b.id]); ok(Wm.with == {"Ada": b.id}, "not with two")
+	a.pos = s.terrain.at(o + Vector2(40, 0)); run(s, 9.0); ok(three.call().all(func(e): return e.pos.distance_to(a.p2()) < 8.0), "they follow: %s" % [three.call().map(func(e): return e.pos.distance_to(a.p2()))])
+	a.pos = s.terrain.at(o + Vector2(160, 0)); run(s, 1.0); ok(three.call().all(func(e): return e.pos.distance_to(a.p2()) < W.jump), "left far behind, they are there again")
+	var fallen: Sim.Ent = three.call()[0]; s.ents.erase(fallen.id); run(s, 30.0); ok(three.call().size() == 2 and Wm.down(b.id) == 1, "one has fallen, the tower waits"); run(s, W.again - 25.0); ok(three.call().size() == 3, "and stands again")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.watchmen.with == {"Ada": b.id}, "kept")
+	run(s, 8.0); s.players[2].pos = s.terrain.at(o); s.request(1, "watch", [b.id]); ok(Wm.with == {"Ada": b.id}, "too far from the tower to send them"); a.pos = s.terrain.at(o); s.request(1, "watch", [b.id]); ok(Wm.with.is_empty() and Wm.counted(o, 50.0) == 0, "home")
+	run(s, 40.0); ok(three.call().all(func(e): return e.pos.distance_to(b.center()) <= 61.0), "at their post")

@@ -25,6 +25,10 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 
 The jawbone is made at the carpenter's shop. A friend you strike flies off and loses no health. The same friend cannot be struck again for 5 seconds. A guard raised at the last moment turns the blow on the striker. For raiders see [Combat](combat.md).
 
+### Claws
+
+The [great eagle](birds.md#the-claws-of-the-eagle) seizes friends and drops them somewhere else. They fall unhurt. **E** lets go of the claws. Everybody reads who bore whom away.
+
 ### Golden bells
 
 <img src="../../assets/icons/gear_bells.png" width="48" alt="">
@@ -39,7 +43,7 @@ On open ground 90 seconds of ringing steps call a [serpent](serpents.md) to the 
 
 ### Rest between pranks
 
-After a prank nobody can lift or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace.
+After a prank nobody can lift, seize or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace.
 
 ### Opting out
 
@@ -52,7 +56,7 @@ Helping the fallen always works. In the games of the [seventh day](seventh-day.m
 
 ![Inside a serpent, together with a friend: ribs all round and the throat ahead](img/belly.jpg)
 
-If another living player is in the world, a serpent swallows you instead of wounding you. This happens at the first bite in a world and at every second one after that. It also happens when it throws you out of a harvester. Roll with **Alt** to escape the bite. Alone you are never swallowed.
+If another living player is in the world, a serpent swallows you instead of wounding you. This happens at the first bite in a world and at every second one after that. It also happens when it throws you out of a harvester. Dash with **Alt** to escape the bite. Alone you are never swallowed.
 
 Inside nothing else can hurt you, and you keep your pack. Friends see where you are. The serpent slows down and stays within 90 m of the place.
 
@@ -79,7 +83,7 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 | Pack | All of it | Half of each item |
 | Not possible | | With a raider or a surfaced serpent within 12 m |
 
-Press **E** to pick up the fallen. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
+Press **E** to pick up the fallen, also while you swim: in deep water they float at the top. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
 
 If everybody falls, all wake after 8 seconds without their packs. Nobody can be saved while a game is on.
 

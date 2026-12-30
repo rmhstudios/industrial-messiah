@@ -14,4 +14,5 @@ shader_parameter/wrath = 0.0
 shader_parameter/omen = Color(0, 0, 0, 0)
 shader_parameter/glare = 0.0
 shader_parameter/rain = 0.0
+shader_parameter/lens = 0.7
 shader_parameter/flash = 0.0

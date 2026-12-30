@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS -->
+<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.
@@ -12,7 +12,22 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 | Great bow | 8 | 70 m | Serpents | 45 damage a second | 15 kW |
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
 
-What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+The table shows the first [tier](tiers.md). Higher tiers see further, strike harder or reach wider. For eyes and great bows the third tier is a [choice](tiers.md#eyes-and-great-bows) of far or fierce. A watchmen's tower gets more watchmen and a bulwark more health. What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+
+## Supplying them
+
+Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above.
+
+| Building | Takes | While it has some |
+|---|---|---|
+| Watching eye | Glass | Sees 6 m further, 32 m at the first tier |
+| Great bow | Fireforged steel | Strikes half as hard again, and strikes raiders in the open as well as serpents |
+| Watchmen's tower | Pots of manna | Its watchmen strike half as hard again, and one who fell stands again after 5 seconds, not 20 |
+
+- Each holds 20 and uses 6 a minute, only while an enemy is within reach. So a line fills up and rests, and one [parting of waters](factory.md) along the wall feeds them all.
+- A column over the building shows how much it has: green and full, amber and low, red and empty. It shows once a stream lies beside the building or it holds something.
+- Raiders in a [camp](held-ground.md) are left alone, and so are those under a roof.
+- Eyes on the back of the [Behemoth](behemoth-village.md) take nothing.
 
 ## Watching eyes
 
@@ -20,20 +35,44 @@ Each eye strikes the nearest raider in range once a second. It reaches further t
 
 ## Watchmen
 
-A tower keeps three watchmen. They go for raiders within 70 m of them, but never further than 60 m from their tower, and leave [camps](held-ground.md) alone. A missing one is replaced after 20 seconds.
+A tower keeps three watchmen, more in a higher [tier](tiers.md). They go for raiders within 70 m of them, but never further than 60 m from their tower, and leave [camps](held-ground.md) alone. A missing one is replaced after 20 seconds.
+
+### Take them along
+
+Look at your tower from close by and press **E**: its watchmen go with you, also into [camps](held-ground.md), until you do it again. One tower for each person, one person for each tower.
+
+- They go for enemies within 20 m of you. Those who sit in a camp and have seen nobody they leave alone until you walk up to them.
+- They strike as hard as your best sword.
+- A camp counts them as one more person, so more raiders stand there.
+- One who falls stands at the tower again after 2 minutes. None is ever lost.
+- While you drive, ride or have fallen they wait. Left far behind, they are beside you again.
+- Meanwhile your base does without them.
 
 - Each has 120 health and 12 more for every rank.
-- With the tempered blade researched they hit 1.5 times as hard, with the flaming sword twice as hard.
+- They hit as hard as the best [weapon](weapons.md) of the crew: up to twice as hard.
 - They fight on without power.
 - The bite of a serpent kills them.
 
+## Against each house
+
+Every house [attacks in its own way](raids.md#how-each-house-attacks). A base that holds against all four has eyes on every side and two watchmen's towers.
+
+| House | What helps |
+|---|---|
+| Hiddekel | Watchmen, whom halos do not stop. Bulwarks within reach of your eyes, for the siege beats them down first |
+| Gihon | Eyes where you work at night. If nobody is at home, it is a weak raid on the nearest buildings |
+| Pison | You. Eyes and watchmen go for the shields on wheels first, because those are nearer, and the archers shoot meanwhile |
+| Euphrates | Eyes near your machines on all sides, not only where the last raid came from |
+
+A leader falls to eyes and watchmen as well as to you, and then the others stop guarding.
+
 ## Great bows
 
-A great bow shoots only [serpents](serpents.md). It shoots a rogue serpent whenever one is in range, and any other while it circles. It spares a serpent that passes by and one that somebody rides.
+Without steel a great bow shoots only [serpents](serpents.md). It shoots a rogue serpent whenever one is in range, and any other while it circles. It spares a serpent that passes by and one that somebody rides.
 
 ## Bulwarks
 
-A bulwark costs 8 plates and has 500 health. Raiders never seek one out, but they do not walk around it either. If it stands between them and their target, they stop and beat it down. Put it where your eyes reach.
+A bulwark costs 8 plates and has 500 health, much more in a higher [tier](tiers.md). Raiders never seek one out, but they do not walk around it either. If it stands between them and their target, they stop and beat it down. Put it where your eyes reach.
 
 ## Mending
 
@@ -47,6 +86,7 @@ A lampstand gives light for 6 kW and goes dark below 30 % power. In thick darkne
 ## Making it stronger
 
 - Every verse of the Psalm of Shelter (rank 7, see [Research](research.md)) adds 10 % to the damage of eyes, great bows and watchmen.
+- Raise them to higher [tiers](tiers.md) with the trowel.
 - The gift of Dominion adds 15 %. See [Forbidden fruit](forbidden-fruit.md).
 
 ## Where to put it
@@ -64,9 +104,9 @@ The game's own test sends raids at a base of 52 buildings with nobody at home. T
 | Rank | Nothing | 2 eyes | 4 eyes | 8 eyes | 12 eyes | 8 eyes and 2 watchmen's towers |
 |---|---|---|---|---|---|---|
 | 3 | 13 | 0 | 0 | 0 | 0 | |
-| 5 | 30 | 11 | 3 | 0 | 0 | |
-| 7 | 37 | 25 | 10 | 1 | 0 | 0 |
-| 11 | 52 | 42 | 25 | 6 | 1 | 0 |
-| 15 | 52 | 44 | 28 | 13 | 4 | 0 |
+| 5 | 38 | 11 | 8 | 2 | 0 | |
+| 7 | 42 | 13 | 8 | 2 | 1 | 0 |
+| 11 | 52 | 21 | 12 | 4 | 2 | 0 |
+| 15 | 52 | 33 | 24 | 9 | 5 | 0 |
 
 [All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Buildings](buildings.md)

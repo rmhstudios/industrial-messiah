@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // The light around a pilgrim, one picture that always faces you. INSTANCE_CUSTOM.x 0: glow and shaft, behind the body. 1: motes, before it.
-uniform float strength = 1.0;
+uniform float strength = 1.0; global uniform vec4 sunk;
 varying float front; varying float seed;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 void vertex() {
@@ -21,5 +21,6 @@ void fragment() {
 			k += gold * (smoothstep(s, s * 0.4, d) * 1.6 + exp(-d * d * 700.0) * 0.22) * sin(t * 3.14159) * (0.6 + 0.4 * sin(TIME * 2.0 + f * 5.0));
 		}
 	}
+	if (sunk.x > 0.0) { k *= mix(1.0, exp(-length(VERTEX) * 0.13) * smoothstep(0.0, 0.7, sunk.y - (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y), sunk.x); }   // the water swallows it, and the surface does not cut it off
 	ALBEDO = k * edge * strength;
 }

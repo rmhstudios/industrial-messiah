@@ -5,7 +5,7 @@ func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 
 ## The seat of every machine: view inside and outside remembered apart, the eye goes with the hull, smoothly and alike at any frame rate, and the hull gets its missing piece back.
-class Bench:   # as much of the world and the player as a cockpit asks for
+class Stand:   # as much of the world and the player as a cockpit asks for
 	var ents = self; var st := {techs = {}}; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
 	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
@@ -15,7 +15,7 @@ class Bench:   # as much of the world and the player as a cockpit asks for
 func test_cockpit() -> void:
 	var conf = Settings; conf.temp = true; var kept := [conf.v.cab, conf.v.eyes, conf.v.shake]; var pl := Player.new(); conf.v.cab = true; conf.v.eyes = true; pl.first_person = true
 	pl.vehicle = 7; pl.see(false); ok(not conf.v.cab and conf.v.eyes and pl.first_person and not pl.seeing(), "outside in a vehicle, still own eyes on foot"); pl.vehicle = 0; ok(pl.seeing(), "on foot it is as it was"); pl.see(false); pl.vehicle = 7; pl.see(true); ok(conf.v.cab and not conf.v.eyes and not pl.first_person, "and the other way round"); pl.free()
-	var b := Bench.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
+	var b := Stand.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
 	var c := Cockpit.new(); c.w = b; c.p = b; add_child(c); conf.v.shake = 1.0; var id := 0
 	for k: String in Cockpit.CABS:
 		var ends := []; id += 1
@@ -42,7 +42,7 @@ func test_cockpit() -> void:
 
 ## As much of a client as being held needs, on the land of a real sim.
 class Hall:
-	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
+	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var garden := {level = -99.0}; var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
 	func wear(_fig: int, _look: PackedByteArray, _key: Variant) -> void: pass
 	func undress(_fig: int) -> void: pass
 	func on_build(_t: String) -> void: pass
@@ -51,6 +51,7 @@ class Hall:
 	func busy() -> Feature: return null
 	func full() -> bool: return false
 	func strike(_k: int) -> void: pass
+	func gasps() -> void: pass
 ## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
 func test_held_ride() -> void:
 	var s := Sim.new(5); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var net = Net.get_script().new(); net.sim = s; var at := s.terrain.at(Vector2(70, 70)); for p: Sim.P in [a, b, c]: p.pos = at
@@ -76,6 +77,24 @@ func test_held_ride() -> void:
 	s.hold(a, h.id, 100); ok(p.on == h.id and not p.hands(), "nor in a belly"); p._use(); ok(p.on == h.id, "nor out of it"); s.hold(a, h.id, 0); p.fall(); ok(p.dead and p.on == 0, "who falls, falls off")
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
+
+## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
+func test_online_words() -> void:
+	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
+	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/im/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
+	ok(Online.link("ABCD-EFGH") == Account.site + "/im/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
+	var word := "0f1e2d"; var sign_ := func(t: String, k: String) -> String: return t + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), t.to_utf8_buffer()))
+	var made := func(d: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(d).to_utf8_buffer()), k)
+	var d := {w = "w1", e = 3, u = "u1", i = "00ff00ff00ff00ff", n = "Zoë of Ur", x = 2000}; var t: String = made.call(d); ok(Online.vouch(t, word, "w1", 3, 1000.0) == {u = "u1", n = "Zoë of Ur", i = "00ff00ff00ff00ff"}, "a good ticket: %s" % Online.vouch(t, word, "w1", 3, 1000.0))
+	for q in [["another world", t, word, "w2", 3, 1000.0], ["another epoch", t, word, "w1", 4, 1000.0], ["too late", t, word, "w1", 3, 2001.0], ["another key", t, "0f1e2e", "w1", 3, 1000.0], ["no key", made.call(d, ""), "", "w1", 3, 1000.0], ["changed", Account.b64(JSON.stringify(d.merged({u = "u2"}, true)).to_utf8_buffer()) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no proof", t.get_slice(".", 0), word, "w1", 3, 1000.0],
+		["a short proof", t.left(-4), word, "w1", 3, 1000.0], ["nothing", "", word, "w1", 3, 1000.0], ["long", "a".repeat(5000) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no words in it", sign_.call("!!", word), word, "w1", 3, 1000.0], ["no list", sign_.call(Account.b64("[1]".to_utf8_buffer()), word), word, "w1", 3, 1000.0]]: ok(Online.vouch(q[1], q[2], q[3], q[4], q[5]).is_empty(), "no way in with: %s" % q[0])
+	for k in [["i", "xyz"], ["i", null], ["u", ""], ["u", 5], ["n", null], ["x", "9999"], ["e", "3"]]: var x := d.duplicate(); x[k[0]] = k[1]; ok(Online.vouch(made.call(x), word, "w1", 3, 1000.0).is_empty(), "nor with %s" % [k])
+	ok(CrossingLine.packet("H", "to.ken") == "RMHXHto.ken".to_ascii_buffer() and CrossingLine.packet("L", "", 24601) == "RMHXL".to_ascii_buffer() + PackedByteArray([0x60, 0x19]), "what we say to the crossing")
+	ok(CrossingLine.read(CrossingLine.packet("g", "", 24601)) == {kind = "g", port = 24601} and CrossingLine.read(CrossingLine.packet("l", "", 65535)) == {kind = "l", port = 65535}, "and what it says"); ok(CrossingLine.read("RMHXw".to_ascii_buffer()).kind == "w", "wait")
+	for b: PackedByteArray in [PackedByteArray(), "RMHX".to_ascii_buffer(), "abcdefghij".to_ascii_buffer(), "RMHXg\u0001".to_ascii_buffer(), "RMHXg".to_ascii_buffer()]: ok(CrossingLine.read(b).is_empty(), "nothing in %s" % b)
+	ok(not CrossingLine.sane(null) and not CrossingLine.sane({host = "h", port = 0, token = "t"}) and CrossingLine.sane({host = "h", port = 24600.0, token = "t"}), "a crossing that is none")
+	ok(Account._address("http://rmhstudios.com").is_empty() and Account._address("ftp://x").is_empty() and Account._address("http://127.0.0.1:27000").port == 27000 and Account._address("https://example.org").tls, "without encryption only on this machine")
+	ok(Account.b64(PackedByteArray([251, 255, 254])) == "-__-" and Account.un64("-__-") == PackedByteArray([251, 255, 254]) and Account.un64("a b").is_empty() and Account.un64("abcde").is_empty(), "letters for bytes")
 
 class Bench_ extends Part:   # stands for any feature with seats
 	func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -591,7 +610,7 @@ func test_carry_tablets() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.pitch = -0.1
 	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(1.0); ok(p.target.get("use", "") == "lift", "with empty hands: %s" % p.target)
 	t._take_up(1); r.go.call(0.5); ok(t.up == 1 and p.target.get("use", "") == "give", "with the stone: %s" % p.target); s.request(2, "lift", [1]); r.go.call(0.6); ok(p.on == -2 and t.up == 1 and p.tool() == Figures.TABLETS and s.parts.tablets.up == {1: 1}, "on a shoulder it stays in hand: %d, %d, %d" % [p.on, t.up, p.tool()]); ok(s.players[1].anim == Figures.CARRIED | Figures.TABLETS << 5, "and everybody sees it there: %d" % s.players[1].anim)
-	ok(w.hud.hint.text.contains("lay it") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
+	ok(w.hud.hint.text.contains("{hit} lay") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
 	s.request(2, "lift", [1]); r.go.call(0.4); s.request(2, "throw", [s.players[1].pos, Vector3(0, 6, -11), 1]); r.go.call(0.2); ok(p.tumbling and t.up == 0 and p.tool() == 0 and not s.parts.tablets.list[0].whole, "thrown it is gone at once: %d, %d" % [t.up, p.tool()]); r.go.call(2.0)
 	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Who may not erase a tablet has a button that does nothing, and learns of it while the page is open.
@@ -992,7 +1011,7 @@ func test_smitten() -> void:
 func test_bells_hands() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("bells"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.yaw = 0.0; s.raid_t = 1e9; s.storm_t = 1e9; bo.pos = w.terrain.at(p.p2() + Vector2(0, -8))
 	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
-	r.put.call("workshop", Factory.tile(p.pos) + Vector2i(1, 0)); r.go.call(0.3); w.hud.open("workshop"); for i in 20: w.hud._frame(0.05)
+	r.put.call("workshop", Factory.tile(p.pos) + Vector2i(1, 0)); r.go.call(0.3); Armoury.page = 1; w.hud.open("workshop"); for i in 20: w.hud._frame(0.05)
 	var press: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Press" and b.is_visible_in_tree()); ok(press.size() == 1, "one card to press them: %d" % press.size()); if press: press[0].pressed.emit()
 	r.go.call(0.3); for i in 3: w.hud._frame(0.05)
 	ok(f.n == 3 and s.parts.bells.have.get(1, 0) == 3, "three of them: %d, %s" % [f.n, s.parts.bells.have]); ok(w.hud.win.find_children("*", "Label", true, false).any(func(q): return q.text == "3 bells" and q.is_visible_in_tree()), "and the card says so"); w.hud.close(); p.control = true
@@ -1025,7 +1044,7 @@ func test_plague_hands() -> void:
 	says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   6:20"); f.on("frogs", range(9).map(func(i): return [i + 1, 0, 0, false, 0.0, 0.0]) + [[10, 0, 2, true, 0.0, 0.0]]); says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   9 left   ·   6:20"); f.on("frogs", []); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
 	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var was: int = w.fac.count.get("lampstand", 0); w.fac.count.lampstand = 4
 	says.call({kind = "darkness", on = true, left = 210.0, n = 4}, "Darkness   ·   4 of 7 lampstands burn   ·   3:30"); ok(not w.fac.horn_anywhere, "but not after them")
-	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
+	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   lampstands lack power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
 	var springs := [[0.0, 0.0, true], [30.0, 0.0, false], [60.0, 0.0, false]]
 	says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {1: 10}}, "Blood   ·   1 of 3 springs healed   ·   10 wood   ·   8:00"); says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {}}, "Blood   ·   1 of 3 springs healed   ·   8:00")
 	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})

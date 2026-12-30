@@ -34,6 +34,18 @@ See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The 
 
 **Thick grass, flowers and full trees stand around `World.middle()`**, not around the camera: from behind that is you. The shaders read it as the global `middle`. A change from your own eyes to the view from behind therefore plants nothing anew. `Player._away` lets the camera go 60 m off, `Garden.BACK` allows for that.
 
+## Under water
+
+`Depths` (`scripts/client/depths.gd`) asks one thing: does the camera lie lower than `garden.level`, and the land lower than the camera? So lakes, rivers, the flood and every kind of camera are covered, a dug gallery is not, and nobody has to report going in or out. Everything else hangs on its `under`, 0 to 1 in 0.12 s. At 0 it draws, plays and sets nothing.
+
+- **The haze is the fog of the engine.** Open water is one flat sheet that nobody sees through, so whatever is visible from below is in the water, and no pixel has to ask on which side it lies. `SkyView.sink` mixes it over the air of the moment and gives that back exactly. Rays and the pen know fog already.
+- **The surface from below** is a second sheet, `under.gdshader`, drawn only while the eye is under: the sky in a round window straight above, a dark mirror outside. It shares its strokes with `river.gdshader` through `current.gdshaderinc`. Its normal points up, or ray tracing would light it as a ceiling.
+- **Shaders read the global `sunk`** (how far, height of the surface, light coming down): the net of light on the bed in `sand.gdshader`, no streaks of rain, specks instead of dust. The shafts of light are in `post.gdshader`, so without post-processing they are missing. The haze is not.
+- **Who is below, seen from above**, is a shade painted by `river.gdshader` (`diver`, up to 16 people), because the water itself is opaque.
+- **Sound**: a low-pass on the buses *Effects* and *Music*, switched off, not just opened, while nobody is under. *Voice* has none. `Sfx.leave` opens them in any case.
+
+`tools/shot.sh OUT 960x540 depths` shows all of it, `EXTRA="--only day,up"` some. Tests: `tests/depths_test.gd`.
+
 ## Surfaces
 
 `shaders/surf.gdshaderinc` draws every solid thing from two textures per material: `NAME` holds brightness and roughness, `NAME_n` the slope in two directions. `tools/art/textures.py` builds them.

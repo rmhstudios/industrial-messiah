@@ -21,7 +21,7 @@ func _body(p: Sim.P, a: Array) -> Sim.P:
 func _call(p: Sim.P, q: Sim.P) -> void:
 	var by := p if q.on < 0 else q; if by.on == 0 and place(by.p2()) or by.on and s.parts.village.bed_by(by.deck, L.bed + L.slack): raise(q, p, 1); return
 	if q.on < 0: return
-	if q.on == 0 and s.ents.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
+	if q.on == 0 and s.ents.values().any(func(e): return (Sim.on_foot(e) or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
 	raise(q, p, 2)
 ## Can somebody who lies there be called forth?
 func place(at: Vector2) -> bool:
@@ -46,6 +46,9 @@ func shorten(p: Sim.P) -> void:
 	bodies.erase(p.peer); p.pack = {}; p.dead = minf(p.dead, maxf(0.05, L.soon - (L.wait - p.dead)))
 func left(p: Sim.P) -> void:
 	bodies.erase(p.peer); linen.erase(p.peer); if not s.has_friend(p): _give_up()
+
+func luggage(p: Sim.P) -> Dictionary: return {linen = linen[p.peer]} if linen.has(p.peer) else {}
+func unpack(p: Sim.P, d: Dictionary) -> void: var t := Passing.num(d.get("linen"), 0.0, L.linen, 0.0); if t > 0.0: linen[p.peer] = t
 
 ## how: 1 called forth, with the whole pack, 2 where they fell, with half of it.
 func raise(who: Sim.P, by: Sim.P, how: int) -> void:

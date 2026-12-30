@@ -1,9 +1,21 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd Data.HOP -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd -->
 # Controls
 
-Every key and every controller button, by situation. Hints on screen follow the device you used last.
+Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
 
-Keys go by their place on an English keyboard. They cannot be changed.
+Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
+
+## Changing keys and buttons
+
+*Settings*, *Keys*, in the title menu or the pause menu. It lists every action with its key.
+
+- Click a key, then press the new one. Escape or a mouse click gives up.
+- Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, using or talking, takes one key only.
+- Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
+- *As it was* brings one key back, *All as they were* all of them.
+- The mouse buttons, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
+
+With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
 
 ## Keyboard and mouse
 
@@ -13,28 +25,23 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|
 | W A S D | walk |
 | Shift | run |
-| Space | jump. Hold it to [keep hopping](#hopping) |
-| Ctrl | broken steps: slow, and silent for serpents |
-| Alt | roll |
+| Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
+| Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
+| Alt | [dash](movement.md#dash), in the air too |
+| Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
 | C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
-| E | use, enter, get out |
+| E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
 | 1 2 3 4 | sword, tool, empty hands, jawbone once you have made one |
 | Q | next of these |
+| 6 | what only the [weapon](weapons.md) in hand can. Controller: right stick while you guard |
 | G | halo on or off, once you have one |
 | H | plant a ram's horn in front of you |
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
 | Tab | look from above |
-
-### Hopping
-
-Jump again the moment you land and you lose no speed. Holding Space does that for you: *Settings*, *Game*, *Hold jump to keep hopping*.
-
-- To gain speed in the air, hold A or D and turn the view to the same side. You can reach 22 m/s, where a run is 8.2 m/s. Out of deep water it is 5 m/s.
-- Walking on without a hop wears the extra speed off. Hitting a wall ends it at once.
 
 ### Windows
 
@@ -52,9 +59,10 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 |---|---|
 | N or a side button of the mouse (hold) | talk |
 | K | tongue of angels |
+| 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
-| F1 | hide everything on screen |
+| F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
 | F11 | window or full screen |
 | F12 | save a picture |
 | the key left of 1 | [developer console](console.md) |
@@ -66,7 +74,11 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
+| Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
 | X | take down: left mouse removes what you point at, X again to stop |
+| Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
+| Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
+| Ctrl + Z | [take back](buildings.md#taking-back) your last deed |
 
 ### Vehicles and mounts
 
@@ -74,6 +86,7 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 |---|---|---|
 | Harvester | W S A D | left mouse digging on or off, F autopilot, L cherub for giants, E get out |
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
+| Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
 | Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
@@ -101,11 +114,11 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 |---|---|
 | Left stick, press | walk, run until you stop |
 | Right stick, press | look, look from above |
-| A, B | jump, roll |
+| A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |
 | RT, LT | strike, guard |
-| RB (hold) | broken steps |
+| RB (hold) | broken steps, slide when fast, dive |
 | RB + left stick press | kneel |
 | LB | build |
 | D-pad up, down | camera closer, farther. Closest is first person |
@@ -115,17 +128,18 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 
 ### Hold View and press
 
-Tapped alone, View opens the map.
+Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen).
 
 | Button | | Button | |
 |---|---|---|---|
 | D-pad up | research | LB | ram's horn |
-| D-pad right | market | RB | save a picture |
+| D-pad right | market | RB (hold) | [look here](multiplayer.md#look-here) |
 | D-pad down | stores | LT | cherub |
 | D-pad left | deeds | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
-| X (hold) | dye your robe | Y | hide everything on screen |
+| X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
+| Menu | the [trowel](tiers.md) | | |
 
 ### Building
 
@@ -135,9 +149,13 @@ Tapped alone, View opens the map.
 | X, Y | turn, turn back |
 | B or LT | done |
 
+With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
+
 With a tablet in hand, LT mirrors it and only B ends it.
 
-When taking down, A or RT removes and B or LT ends.
+When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
+
+While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 
 ### Vehicles and mounts
 
@@ -145,6 +163,7 @@ When taking down, A or RT removes and B or LT ends.
 |---|---|---|
 | Harvester | left stick, or RT forward and LT back | A digging, Y autopilot, D-pad left cherub, X get out |
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
+| Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
 | Serpent | either stick steers. Pull the left one back to hold it back | X leap off, RB + left stick press make it cough |
 | Chariot | left stick | Y orders, X get out |
 

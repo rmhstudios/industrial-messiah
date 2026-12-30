@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -11,16 +11,53 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 |---|---|
 | Place | Left mouse, up to 60 m away |
 | Rotate before placing | R, Shift+R for the other way |
+| Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
+| Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
+| [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
 
-**Taking down** also brings back the goods inside. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+**Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Take one like it
+
+Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A storage port also keeps its number. Beside the name in your hand you read what comes along.
+
+- On empty ground you get the last thing you had in hand, with its settings.
+- It costs nothing until you place it.
+- It works while you build, take down or hold the trowel.
+- What you have not learned, and what nobody builds, cannot be taken.
+- What comes along stays until you hold something else. Chosen in the build menu, a building is a fresh one.
+- On the [deck of the Behemoth](behemoth-village.md) it takes the pieces that stand up there.
+
+On a controller press X while taking down or with the trowel.
+
+## Taking back
+
+Ctrl + Z, on a controller RB while building, taking down or holding the trowel, takes back the last thing **you** did. Press again for the one before, ten in all.
+
+| What you did | Taking it back |
+|---|---|
+| Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
+| Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
+| Took something down | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
+
+- You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.
+- What cannot come back is said: the ground is taken, something stands on it, or the stores do not hold the price. Press once more to give it up and go on to the deed before.
+- What is already gone is passed over. What raiders break is not your deed.
+- You must be within 60 m, 170 m for a line. It does not work while you are fallen or in a game, nor for what is built on the Behemoth.
+- The host remembers your deeds only until you leave.
+
+## Tiers
+
+Many buildings can be made better where they stand, see [Tiers](tiers.md). The tables on this page show the first tier.
 
 ## Where things may stand
 
@@ -95,6 +132,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
 
 <!-- /data -->
 
@@ -117,6 +155,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |
 | <img src="../../assets/icons/silo.png" width="48" alt=""> | **Granary** | 3×3 | 60 iron plate, 10 gearset |  | 500 | [Granaries](research.md), 2 | +1500 company storage for every item. |
+| <img src="../../assets/icons/cord.png" width="48" alt=""> | **Scarlet cord** | 1×1 | 6 iron plate, 4 copper wire |  | 80 |  | Ties itself to the nearest one within 80 m. |
 | <img src="../../assets/icons/track.png" width="48" alt=""> | **Golden track** | 1×1 | 1 fireforged steel, 1 iron plate |  | 60 | [Chariots of fire](research.md), 6 | That is for 2 tiles. Tracks that touch join. |
 | <img src="../../assets/icons/beacon.png" width="48" alt=""> | **Signal lamp** | 1×1 | 2 iron plate, 2 copper wire |  | 60 | [Chariots of fire](research.md), 6 | Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them. |
 | <img src="../../assets/icons/stop.png" width="48" alt=""> | **Chariot stop** | 4×4 | 40 iron plate, 10 fireforged steel |  | 400 | [Chariots of fire](research.md), 6 | Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each. |
@@ -153,7 +192,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 
 <!-- /data -->
 
-A spire takes manna from about 20 m around it, so several side by side share the same ground. Deep drilling makes it three times as fast.
+A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling is its second [tier](tiers.md#the-whole-fleet) and makes it three times as fast.
 
 ## Power
 
@@ -202,10 +241,10 @@ See [Serpents](serpents.md).
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/wall.png" width="48" alt=""> | **Bulwark** | 1×1 | 8 iron plate |  | 500 |  |  |
-| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. |
-| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. |
+| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. Fed glass, it sees further. |
+| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too. |
 | <img src="../../assets/icons/repair.png" width="48" alt=""> | **Balm of Gilead** | 1×1 | 10 fireforged steel, 6 circuit, 2 motor | -8 | 200 | [Balm of Gilead](research.md), 7 | Reaches 24 m. Mends harvesters too. |
-| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. |
+| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. Fed pots of manna, they strike harder. |
 | <img src="../../assets/icons/lampstand.png" width="48" alt=""> | **Lampstand** | 1×1 | 12 iron plate, 6 copper wire | -6 | 120 |  |  |
 
 <!-- /data -->

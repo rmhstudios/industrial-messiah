@@ -1386,10 +1386,10 @@ func _foes(dt: float) -> void:
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2())
+	var folk := PackedVector2Array(); var ups := PackedFloat32Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2()); ups.append(p.pos.y)
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach])
 	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Vector2(bait.x, bait.y) in folk: bait.z = -1.0
-	a = _wits.step(dt, a, folk, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
+	_wits.walls(terrain.standing, ups); a = _wits.step(dt, a, folk, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
 		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; i += ROW
@@ -1406,8 +1406,8 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
-		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
+			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and KeepWalls.between(terrain, KeepWalls.feet(terrain, e.pos), p.pos) and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6 and KeepWalls.clear(terrain, KeepWalls.feet(terrain, e.pos), g.pos): g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
 		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if e.sub != "gunner" else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)

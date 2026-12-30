@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/strongholds.gd scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
+<!-- from: scripts/client/features/forts.gd scripts/sim/forts.gd scripts/sim/parts/strongholds.gd scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
 # Held ground
 
 Some veins and rocks have owners already. Drive them out and the ground is yours to build on.
@@ -15,17 +15,27 @@ Some veins and rocks have owners already. Drive them out and the ground is yours
 The two nearest iron veins and the nearest copper vein are free. So are the rocks before the four farthest fields.
 
 - Nothing can be built within 45 m of a banner that stands: no machine, track, floor or [tablet](tablets.md), and nothing on a [Behemoth](behemoth-village.md) that is parked there. Rubble there cannot be raised until the ground is free.
-- For each further person near the camp about half as many more come out of the tents.
+- For each further person near the camp about half as many more come out.
 - What kinds of raiders a house sends is on [Houses and raids](houses-and-raids.md#the-four-houses). Before your first raid is won none of them has a halo.
 
 - A banner in the colour of the house stands at every held place. When you try to build too near, the ghost turns red and says who holds the ground.
 - The map and radar show a flag for each place in that colour, a green one once it is yours. The large map says how many are left in a camp you have been near.
 
+## Fortresses
+
+The houses beside the fields live in walled fortresses, squatters in tents. The banner stands in the middle, and the main gate faces the field.
+
+![The fortress of Gihon from the ground before its gate: walls and towers with blue cloth, guards in the way](img/fortress.jpg)
+
+- Walls stop you, your harvester and your camera alike. Neither a run, a hop nor a dash takes you over. Go in by a gate.
+- At night lamps and braziers burn.
+- Once you cut the banner, the whole fortress comes down in a few seconds. It stands again when the house takes the rock back.
+
 ## Taking it
 
 1. **Come near.** They keep to their camp until one of them sees you, at 26 m. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too.
 2. **Fell them all.** They follow no further than 45 m from the banner. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
-3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters comes down with it.
+3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and the camp comes down with it, tents or fortress.
 
 Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 

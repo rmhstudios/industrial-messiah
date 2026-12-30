@@ -13,10 +13,11 @@ static func _row(l: Array, m: String, deg: float, r: float, yaw: float) -> void:
 ## On a circle and looking out, from in, or (side 90) lying along the way from the middle.
 static func _ring(l: Array, m: String, deg: float, r: float, side := 0.0) -> void: _row(l, m, deg, r, wrapf(side - deg, -180.0, 180.0))
 
-## By house number, see Data.HOUSES. Pison (2) and Euphrates (3) are still to be built.
+## By house number, see Data.HOUSES. Euphrates (3) is still to be built.
 static func rows(house: int) -> Array:
 	match house:
 		1: return _gihon()
+		2: return _pison()
 	return []
 
 ## Two round walls, one within the other. The way: in at the gate, half round between the walls, in at the back. A second way in is folded into the outer
@@ -67,6 +68,44 @@ static func _gihon() -> Array:
 	for i in 5: l.append(["forts/gihon_flags", (i % 2) * 0.4 - 0.2, 6.0 + i * 2.0, 90.0 * (i % 2)])
 	return l
 
+## A square in terraces: walls at 28 m, four broad towers at its corners, the walls stepping back to them. The toll house with its two ways is the gate,
+## a small door is at the back. Inside a market, and behind the banner the counting house under its golden dome.
+static func _pison() -> Array:
+	var l := []
+	var lay := func(m: String, x: float, z: float, yaw: float) -> void: l.append(["forts/pison_" + m, x, z, yaw])
+	for i in 8:   # the long walls: the sides, the back but for the small door, the front beside the toll house
+		var s := -12.6 + i * 3.6
+		lay.call("wall_b" if i % 2 else "wall", 28.5, s, -90.0); lay.call("wall" if i % 2 else "wall_b", -28.5, s, 90.0)
+		if i != 1 and i != 2: lay.call("wall_b" if i % 2 else "wall", s, 28.0, 180.0)
+	lay.call("postern", -7.2, 28.0, 180.0)
+	for s: float in [-13.4, -9.8, 9.8, 13.4]: lay.call("wall_b" if absf(s) > 11.0 else "wall", s, -28.0, 0.0)
+	lay.call("gate", 0.0, -28.0, 0.0)
+	for q: Array in [[20.5, -20.5, 0.0], [-20.5, -20.5, 90.0], [-20.5, 20.5, 180.0], [20.5, 20.5, -90.0]]: lay.call("tower", q[0], q[1], q[2])
+	for q: Array in [[15.0, -28.0, 17.4, -24.6], [28.2, -14.0, 24.8, -17.2], [14.4, 28.0, 17.4, 24.6], [28.2, 14.0, 24.8, 17.2]]:   # the steps back, mirrored to the left
+		for side: float in [1.0, -1.0]:
+			var a := Vector2(q[0] * side, q[1]); var b := Vector2(q[2] * side, q[3]); var m := (a + b) * 0.5; var n := (b - a).orthogonal().normalized()
+			if n.dot(m) < 0.0: n = -n
+			lay.call("step", snappedf(m.x, 0.001), snappedf(m.y, 0.001), snappedf(rad_to_deg(atan2(-n.x, -n.y)), 0.1))
+	lay.call("house", 0.0, 14.5, 0.0)
+	var market := {
+		stall = [[-10.5, -17.0, -90.0], [-10.5, -9.5, -90.0], [10.5, -17.0, 90.0], [-19.5, -10.5, 90.0], [17.0, -14.0, -90.0], [-22.0, 11.0, 0.0], [20.0, 12.0, 90.0], [-20.0, 12.0, -90.0], [11.0, 23.0, 180.0]],
+		awning = [[-24.5, -10.0, -90.0], [23.5, -10.5, 90.0], [11.0, -23.0, 0.0], [-13.5, 23.0, 180.0]],
+		table = [[7.6, -20.5, 90.0], [-7.4, -13.5, -90.0], [-6.5, 7.6, 0.0], [6.5, 7.6, 0.0], [18.5, -11.0, -20.0]],
+		scales = [[9.6, -9.0, 25.0], [-17.5, -19.0, 45.0]],
+		chests = [[8.8, 12.5, 90.0], [-8.8, 12.5, -90.0], [-8.6, 17.6, -90.0], [8.6, 17.8, 90.0], [-25.0, 11.0, -90.0], [-10.8, -23.6, 0.0]],
+		bales = [[-25.5, -13.0, -80.0], [25.5, 11.5, 100.0], [15.5, -23.6, 10.0], [-3.5, 24.8, 0.0], [4.5, 24.6, 185.0]],
+		jars = [[-25.8, 9.0, -90.0], [25.8, -12.0, 90.0], [-14.8, -23.4, 0.0], [12.0, 9.0, 90.0], [-12.0, 9.0, -90.0]],
+		lamp = [[-5.8, -22.6, 0.0], [5.8, -22.6, 0.0], [-8.6, 8.8, 0.0], [8.6, 8.8, 0.0], [-3.8, 24.0, 0.0], [-15.0, -10.0, 0.0], [15.0, 10.0, 0.0]],
+		pillar = [[-5.2, -16.0, 0.0], [5.2, -16.0, 0.0], [-5.2, -7.5, 0.0], [5.2, -7.5, 0.0]],
+		toll = [[-6.2, -25.0, 0.0], [6.2, -25.0, 180.0]],
+		banner = [[-12.0, -26.7, 180.0], [12.0, -26.7, 180.0], [-27.3, -5.4, -90.0], [-27.3, 5.4, -90.0], [27.3, -5.4, 90.0], [27.3, 5.4, 90.0], [5.4, 26.7, 0.0]],
+	}
+	for n: String in market: for q: Array in market[n]: lay.call(n, q[0], q[1], q[2])
+	for i in 13: for k in [-1, 0, 1]: lay.call("flags", k * 2.45, -24.6 + i * 2.45, 0.0)   # the way, and the square before the counting house
+	for i in [-4, -3, -2, 2, 3, 4]: for k in 5: lay.call("flags", i * 2.45, -4.6 + k * 2.45, 0.0)
+	for i in 3: lay.call("flags", -7.2 + i * 0.4, 25.2 - i * 2.5, 0.0)
+	return l
+
 ## The fortress of whoever holds that field (number in Data.ERGS), in the world: [[model, place, heading], ...]. A heading as in `Strongholds.camp`.
 static func stands(ter: Terrain, field: int) -> Array:
 	var c: Vector2 = ter.outposts[field]; var way := Data.erg_center(field) - c; var h := atan2(-way.x, -way.y)
@@ -74,6 +113,12 @@ static func stands(ter: Terrain, field: int) -> Array:
 
 ## Where guards stand, in the fortress's own frame.
 static func posts(house: int) -> Array:
-	if house != 1: return []
-	return [[-3.0, -24.8], [3.0, -24.8], [16.1, -13.5], [-18.0, -16.0], [-16.9, 14.1], [21.3, 5.7], [-8.0, 20.0], [12.0, 18.5],
-		[-3.6, 15.0], [3.6, 15.0], [-7.0, 2.0], [7.0, 2.0], [-2.0, -5.6], [0.0, 7.5]].map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]))
+	var q := []
+	match house:
+		1: q = [[-3.0, -24.8], [3.0, -24.8], [16.1, -13.5], [-18.0, -16.0], [-16.9, 14.1], [21.3, 5.7], [-8.0, 20.0], [12.0, 18.5],
+		[-3.6, 15.0], [3.6, 15.0], [-7.0, 2.0], [7.0, 2.0], [-2.0, -5.6], [0.0, 7.5]]
+		2: q = [[-2.6, -23.0], [2.6, -23.0],   # inside the toll house
+			[-14.5, -15.5], [14.0, -13.5], [-6.0, -20.0],   # between the stalls
+			[-3.4, 7.0], [3.4, 7.0], [-11.2, 16.0], [11.2, 16.0], [-7.2, 22.0],   # by the counting house
+			[-14.0, 20.0], [14.0, 20.0], [-22.0, -14.0], [22.0, -14.0]]   # archers at the feet of the towers
+	return q.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))

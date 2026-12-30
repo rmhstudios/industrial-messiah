@@ -1,6 +1,6 @@
 extends Node3D
 ## A whole fortress laid out from scripts/sim/forts.gd, to look at: tools/fort.sh OUT_PREFIX [view ...]. Without a view all of them, one picture each.
-## HOUSE=1 (Gihon). The view `check` only says what the whole of it costs and what is wrong. FAR=1: made of what stands for it in the distance.
+## HOUSE=1 (Gihon) or 2 (Pison). The view `check` only says what the whole of it costs and what is wrong. FAR=1: made of what stands for it in the distance.
 
 ## name: [camera x, y, z, looks at x, y, z, hour 0 to 1, angle, [[x, z, yaw in degrees, kind of figure], ...]], metres in the fortress's frame
 const VIEWS := {
@@ -15,6 +15,20 @@ const VIEWS := {
 	hidden = [[20, 1.75, 38], [24.5, 3.0, 15], 0.40, 66.0, [[23, 27, 200, 1]]],
 	night = [[-5.5, 1.75, -55], [0.3, 7.6, -30], 0.92, 62.0, [[-2.6, -33.0, 170, 1], [2.9, -32.6, 195, 1]]],
 	nightin = [[-3.5, 1.75, -22.5], [-20, 3.6, -9], 0.92, 76.0, [[-10.5, -18.5, -60, 1]]],
+}
+## The same for the House of Pison.
+const VIEWS2 := {
+	field = [[-14, 1.75, -150], [0, 8, 0], 0.40, 30.0, []],
+	side = [[150, 1.75, -40], [0, 8, 0], 0.40, 30.0, []],
+	above = [[-34, 66, -58], [0, 0, 1], 0.40, 50.0, []],
+	plan = [[0, 108, -1], [0, 0, 0], 0.40, 40.0, []],
+	approach = [[-9.0, 1.75, -55], [0.5, 6.6, -30], 0.43, 62.0, [[-3.0, -33.0, 170, 1], [3.2, -32.6, 195, 1]]],
+	yard = [[-2.5, 1.75, -22.0], [0.5, 4.6, 8.0], 0.40, 80.0, [[2, -12, 190, 1]]],
+	market = [[-4.0, 1.75, -2.0], [-19, 3.4, -18], 0.40, 76.0, [[-13.0, -13.5, 30, 1]]],
+	house = [[-6.0, 1.75, -7.0], [1.5, 6.0, 14], 0.40, 76.0, [[-3, 6, 190, 1]]],
+	back = [[-24, 1.75, 50], [-4, 5.0, 24], 0.40, 66.0, [[-7.2, 31, 10, 1]]],
+	night = [[-9.0, 1.75, -55], [0.5, 6.6, -30], 0.92, 62.0, [[-3.0, -33.0, 170, 1], [3.2, -32.6, 195, 1]]],
+	nightin = [[-2.5, 1.75, -22.0], [0.5, 4.6, 8.0], 0.92, 80.0, [[2, -12, 190, 1]]],
 }
 const CELL := 0.25
 const N := 296   ## cells across, 37 m to each side
@@ -128,16 +142,23 @@ func _flaws(L: Dictionary, tris: Array) -> Array:
 	var seen := _flood(wide, start)
 	if not _in(seen, Vector2(0, 6)): r.append("no way 3 m wide from the field into the inner yard")
 	for i in posts.size(): if not _in(seen, posts[i]) and not _in(_flood(_grown(solid, 0.6), start), posts[i]): r.append("post %d %s cannot be reached" % [i, posts[i]])
-	for shut: Array in [["main gate", Forts.at(0, Forts.OUTER)], ["hidden gate", Forts.at(121, 28.9)]]:
+	## [name, middle of the way, how far round it one must bar]; through each of them 3.5 m: [name, middle, how far round it counts, from, to]
+	var ways: Array = [["main gate", Forts.at(0, Forts.OUTER), 4.2], ["hidden gate", Forts.at(121, 28.9), 4.2]]
+	var narrow: Array = [["main gate", Forts.at(0, Forts.OUTER), 5.0, Forts.at(0, 34), Forts.at(0, 26)], ["inner gate", Forts.at(180, Forts.INNER), 4.5, Forts.at(180, 15), Forts.at(180, 8.5)],
+		["hidden gate", Forts.at(122, 29), 9.0, Forts.at(136, 31.5), Forts.at(107, 28)]]
+	if house == 2:
+		ways = [["toll house", Vector2(0, -28), 6.0], ["small door", Vector2(-7.2, 28), 4.2]]
+		narrow = [["west way of the toll house", Vector2(-3, -28), 4.0, Vector2(-3, -31.5), Vector2(-3, -24.5)], ["east way of the toll house", Vector2(3, -28), 4.0, Vector2(3, -31.5), Vector2(3, -24.5)],
+			["small door", Vector2(-7.2, 28), 4.0, Vector2(-7.2, 31.5), Vector2(-7.2, 24.5)]]
+	for shut: Array in ways:
 		var g := wide.duplicate()
-		for y in N: for x in N: if _mid(Vector2i(x, y)).distance_to(shut[1]) < 4.2: g[y * N + x] = 1
+		for y in N: for x in N: if _mid(Vector2i(x, y)).distance_to(shut[1]) < shut[2]: g[y * N + x] = 1
 		if not _in(_flood(g, start), Vector2(0, 6)): r.append("no way in with the %s barred" % shut[0])
 	var both := wide.duplicate()
-	for y in N: for x in N: if _mid(Vector2i(x, y)).distance_to(Forts.at(0, Forts.OUTER)) < 4.2 or _mid(Vector2i(x, y)).distance_to(Forts.at(121, 28.9)) < 4.2: both[y * N + x] = 1
+	for w: Array in ways: for y in N: for x in N: if _mid(Vector2i(x, y)).distance_to(w[1]) < w[2]: both[y * N + x] = 1
 	if _in(_flood(both, start), Vector2(0, 6)): r.append("there is a third way in")
-	var gates := _grown(solid, 1.62)   # and through each gate 3.5 m: [name, middle, how far round it counts, from, to]
-	for q: Array in [["main gate", Forts.at(0, Forts.OUTER), 5.0, Forts.at(0, 34), Forts.at(0, 26)], ["inner gate", Forts.at(180, Forts.INNER), 4.5, Forts.at(180, 15), Forts.at(180, 8.5)],
-			["hidden gate", Forts.at(122, 29), 9.0, Forts.at(136, 31.5), Forts.at(107, 28)]]:
+	var gates := _grown(solid, 1.62)
+	for q: Array in narrow:
 		var g := gates.duplicate()
 		for y in N: for x in N: if _mid(Vector2i(x, y)).distance_to(q[1]) > q[2]: g[y * N + x] = 1
 		if _in(g, q[3]) or not _in(_flood(g, q[3]), q[4]): r.append("the %s is narrower than 3.5 m" % q[0])
@@ -149,7 +170,7 @@ func _flaws(L: Dictionary, tris: Array) -> Array:
 
 func _stage(out: String, a: PackedStringArray, L: Dictionary) -> void:
 	var lamps := []
-	for t: Transform3D in L.get("forts/gihon_lamp", []):
+	for t: Transform3D in L.get("forts/gihon_lamp", []) + L.get("forts/pison_lamp", []):
 		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.62, 0.30); l.omni_range = 9.0; l.light_energy = 3.0; l.position = t * Vector3(0, 2.7, 0); add_child(l); lamps.append(l)
 	var sky := SkyView.new(); add_child(sky); sky.sun.shadow_enabled = true; sky.sun.directional_shadow_max_distance = 220.0; var cam := Camera3D.new(); add_child(cam); cam.current = true; cam.far = 3000.0
 	for q: Array in [[3000.0, "stem", -0.03], [34.0, "rock", -0.01]]:
@@ -162,10 +183,11 @@ func _stage(out: String, a: PackedStringArray, L: Dictionary) -> void:
 	var figs := Figures.new(); add_child(figs)
 	var ly := CanvasLayer.new(); ly.layer = 0; add_child(ly); var post := ColorRect.new(); var ps := ShaderMaterial.new(); ps.shader = load("res://shaders/post.gdshader"); ps.set_shader_parameter("noise_t", Mats.tex("noise")); post.material = ps; post.set_anchors_preset(Control.PRESET_FULL_RECT); ly.add_child(post)
 	var qm := QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); im.set_shader_parameter("noise_t", Mats.tex("noise")); im.render_priority = -128; qm.material = im; var ink := MeshInstance3D.new(); ink.mesh = qm; ink.extra_cull_margin = 16384.0; ink.position.z = -1.0; cam.add_child(ink)
-	var names: Array = Array(a.slice(1)).filter(func(v): return v != "check") if a.size() > 1 else VIEWS.keys()
+	var views: Dictionary = VIEWS2 if house == 2 else VIEWS
+	var names: Array = Array(a.slice(1)).filter(func(v): return v != "check") if a.size() > 1 else views.keys()
 	var first := true
 	for v: String in names:
-		var q: Array = VIEWS[v]; cam.fov = q[3]; cam.position = Vector3(q[0][0], q[0][1], q[0][2]); cam.look_at(Vector3(q[1][0], q[1][1], q[1][2]), Vector3.BACK if v == "plan" else Vector3.UP); sky.clock = q[2]
+		var q: Array = views[v]; cam.fov = q[3]; cam.position = Vector3(q[0][0], q[0][1], q[0][2]); cam.look_at(Vector3(q[1][0], q[1][1], q[1][2]), Vector3.BACK if v == "plan" else Vector3.UP); sky.clock = q[2]
 		var F := []; for f: Array in q[4]: F.append([figs.nat.spawn(f[3], 1.0), f])
 		lamps.sort_custom(func(x, y): return x.position.distance_to(cam.position) < y.position.distance_to(cam.position))
 		for i in lamps.size(): lamps[i].visible = i < 14 and sky.clock > 0.7; lamps[i].shadow_enabled = i < 5

@@ -104,6 +104,8 @@ Friends may cross blades when both wish it. Each turns on **Blades** in the [set
 | Best of three | When the same two meet again within a minute |
 | Broken off | Without a loser when a raider or a serpent comes within 30 m, or one of you falls, drives off, is carried or leaves |
 
+![Through your own eyes in a duel: the two bars at the top with a round won, the friend across from you, and the ring of pale stones](img/duel.jpg)
+
 ## Fighting together
 
 - Friends who [ride along](giants-and-flight.md) have their hands free and can strike raiders below them.

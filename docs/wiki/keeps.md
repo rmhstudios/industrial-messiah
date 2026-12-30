@@ -1,0 +1,45 @@
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/keeps.gd Data.KEEPS -->
+# Keeps
+
+On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
+
+| Keep | On the rock beside | Whose | Its captain | Garrison, for one person |
+|---|---|---|---|---|
+| The king's bedchamber | Vale of Siddim | House of Hiddekel | Og of Bashan | 16 |
+| The house of veils | Valley of Dry Bones | House of Gihon | Agag | 20 |
+| The hunter's lodge | Field of Blood | House of Pison | Nimrod | 23 |
+| The first forge | Land of Nod | House of Euphrates | Tubal-cain | 26 |
+
+For each further person inside, about a third more come.
+
+## Inside
+
+- A chamber wakes when you come in, or when you are heard at its door from 6 m. On tiptoe you are heard from 2 m only. No more than 40 enemies are awake anywhere, the rest wait their turn.
+- Whoever you flee from follows one chamber far.
+- The dead stay dead as long as any of you has been inside within the last 10 minutes, so you can fall, wake at home and come back. After that the keep fills again, keepers and all.
+
+## The inner gate
+
+Two keepers, each a champion with more health, stand in halls of their own. Each one that falls lifts a bar off the inner gate. Friends may part and take one each. When both bars are off and everybody near the middle of the keep is in the captain's court, the gate falls shut behind you. It opens again if all of you fall or leave, and the captain is whole again.
+
+## Caskets and the angel
+
+- Three caskets stand in side chambers. Each opens once, with E, after its chamber is cleared: spoils or parts go into your stores.
+- An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free.
+
+## When the captain has fallen
+
+The altar in the court asks whether the keep shall fall or stand. Everybody has 60 seconds to answer. The most voices win, a tie goes to whoever struck him last, and if nobody answers it falls.
+
+| It falls | It stands |
+|---|---|
+| The walls fall down flat. The ground and its ore are free to build on, the court and the altar stay | It is yours. No enemy is in it. Build on its floors and in its court, not on its walls or on its ore. It can still be made to fall at the altar, once nothing of yours is built there |
+| With nothing built there for 20 minutes of play, it rises again, whole | With no bed and no machine in it for 20 minutes of play, it rises again, whole |
+
+At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
+
+## Where there are none
+
+A world from an older version with anything built on such a rock keeps that ground and never gets that keep. There are no keeps under the covenant Swords into plowshares, nor during the [flood](flood.md).
+
+[All pages](README.md) · [Held ground](held-ground.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md)

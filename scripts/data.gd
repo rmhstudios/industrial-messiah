@@ -776,3 +776,16 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
 static var SPOILS: Array = HELD.leaves.values()   ## nobody buys them in, asks for them or makes anything of them in a machine
+
+## The keeps of the captains, by house, see the part `keep`. Where they stand and what stands in them is in scripts/sim/keeps.gd.
+## garrison: how many for one person, the two keepers among them. crew: share more for each further person inside. keeper: his health against a champion's.
+## hear, creep: metres from a door within which a chamber wakes, on foot and on tiptoe. see: how far they make out somebody to follow. sleep: metres beyond the walls
+## at which all of them are numbers again. refill: seconds with nobody inside until it fills again. rise: seconds of play with nothing built until it stands again.
+## Reaches are metres. hold: seconds beside the angel. margin: metres beyond the walls on which nobody builds. ask: seconds the crew has at the altar. seals: what a second
+## fight costs. waking: seconds a captain takes to rise. gifts: what he leaves to each in the court, see the armoury. trophies: what goes home, once.
+const KEEPS := {garrison = [16, 20, 23, 26], crew = 0.35, keeper = 1.6, pay = 0.2, hear = 6.0, creep = 2.0, see = 26.0, sleep = 30.0, refill = 600.0, rise = 1200.0,
+	bond = 3.0, casket = 2.6, altar = 3.5, hold = 3.0, margin = 4.0, ask = 60.0, seals = 5, waking = 8.0,
+	names = ["The king's bedchamber", "The house of veils", "The hunter's lodge", "The first forge"], captains = ["Og of Bashan", "Agag", "Nimrod", "Tubal-cain"],
+	gifts = ["bed", "step", "eye", "furnace"], trophies = ["bed", "veils", "antlers", "anvil"],
+	spoils = {blade_shard = 4, shroud = 4, quill = 4, ember = 4, seal = 2},
+	parts = [{steel = 80, circuit = 40}, {steel = 120, circuit = 60, motor = 10}, {steel = 160, circuit = 100, motor = 25}, {steel = 220, circuit = 140, motor = 40}]}

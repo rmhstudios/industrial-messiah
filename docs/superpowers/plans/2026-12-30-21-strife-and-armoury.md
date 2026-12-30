@@ -1,6 +1,6 @@
 # Strife and the armoury
 
-Designs: `specs/2026-12-30-21-strife-design.md`, `specs/2026-12-30-22-armoury-design.md` and `specs/2026-12-30-23-strife-and-the-garden-design.md`, how both join the game that is there. `_constraints.md` holds for all of it, but for two lines: `Sim.FORMAT` and `Data.VERSION` go up once, in task 2, when buildings, items and messages have changed. Every task ends with `tools/check.sh` clean and `tests/run.sh` green, and with a commit.
+Designs: `specs/2026-12-30-21-strife-design.md`, `specs/2026-12-30-22-armoury-design.md` and `specs/2026-12-30-23-strife-and-the-garden-design.md`, how both join the game that is there, and `specs/2026-12-30-24-swords-and-works-design.md`, what fights and works give each other. `_constraints.md` holds for all of it, but for two lines: `Sim.FORMAT` and `Data.VERSION` go up once, in task 2, when buildings, items and messages have changed. Every task ends with `tools/check.sh` clean and `tests/run.sh` green, and with a commit.
 
 | Task | What | Files it owns | After |
 |---|---|---|---|
@@ -8,14 +8,15 @@ Designs: `specs/2026-12-30-21-strife-design.md`, `specs/2026-12-30-22-armoury-de
 | A | Models of the four weapons | `tools/blender/arms.py`, `assets/models/arms/` | |
 | B | Models of what stands on held ground | `tools/blender/camps.py`, `assets/models/camps/` | |
 | 2 | Held ground and spoils: rules | as 1 | 1 |
-| 3 | What is seen of 1 and 2: toasts, Standing, map, chains, banner, ghost, spoils on the ground, guide | `scripts/client/**` but `player.gd`, `figures.gd` | 1, B |
+| 2b | Writings, and defence that is supplied: rules, both runs of the balance bot | `scripts/data.gd`, `scripts/sim/**`, `native/src/factory.rs`, `tests/balance_sim.gd` | 2 |
+| 3 | What is seen of 1, 2 and 2b: toasts, Standing, map, chains, banner, ghost, spoils on the ground, guide | `scripts/client/**` but `player.gd`, `figures.gd` | 1, B |
 | 4 | Weapons: rules, tiers, imbuements as things that are made, the byte in the message | `scripts/sim/**`, `scripts/data.gd`, `scripts/wire.gd`, `scripts/net.gd` | 2 |
 | 5 | Weapons in the hand: strokes, beats, specials, particles, the shop's window | `native/src/strokes.rs`, `tempo.rs`, `figures.rs`, `scripts/client/**`, `shaders/` | 3, 4, A |
 | C | The keeps: pieces, and the first whole one, the king's bedchamber | `tools/blender/keeps.py`, `assets/models/keeps/`, `scripts/sim/keeps.gd` (the maps alone) | B |
 | 5b | The garden joins in: watchmen with a leash who go along, the seraph and the hare against parties, plagues, pilgrims, scroll, covenant, deeds, guide, old worlds, `GAME_DESIGN.md` | `scripts/sim/**`, `scripts/data.gd`, `scripts/client/**`, `tests/` | 5 |
 | 6 | Keeps: walls that hold people, blows and sight, the way through them, chambers that wake, gates, keepers, caskets | `scripts/sim/**`, `native/src/`, then `scripts/client/**` | 2, 3, C |
 | 7 | The other three keeps | as C | the first has been seen and liked |
-| 8 | The four captains, what they leave, and the four angels in bonds | to be laid out when 5 and 6 are played | 5, 6 |
+| 8 | The four captains, what they leave for people and for the works, and the four angels in bonds | to be laid out when 5 and 6 are played | 5, 6 |
 
 Tasks A and B work in a worktree of their own. No two tasks that run at once share a file.
 

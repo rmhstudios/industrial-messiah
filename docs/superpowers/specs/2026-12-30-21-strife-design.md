@@ -74,7 +74,7 @@ Announced and led as now, 45 s after the horn, 60 s more for whoever has the har
 - **Nobody builds within 45 m of a banner that stands.** The ghost is red and says "The House of Gihon holds this ground". `Factory._barred` already answers such questions.
 - A garrison is `raid_size(rank of the field)` × 0.8, times 1 + 0.55 for each further person near: from 2 at the Valley of Achor to about 15 in the Land of Nod, alone. The number hangs on the field, not on you, so they become easier with time. Health follows your rank as everywhere, because the client reckons it so (`EntView.wound`).
 - They keep to their post, see 26 m, and follow no further than 45 m from the banner. Watchmen at the edge call the rest, so it can be crept up on.
-- **Breaking one**: fell them all, then hold {use} at the banner for 3 s. It gives parts like a lost harvester, a weapon's pattern (see the armoury), and the ground.
+- **Breaking one**: fell them all, then hold {use} at the banner for 3 s. It gives parts like a lost harvester, a weapon's pattern (see the armoury), one writing for the works (see `24`), and the ground.
 - It is yours as long as anything of yours stands there. Left empty for 20 minutes of play, the house comes back.
 - Worlds from before: ground with a building on it, or beside a field with a charter, counts as broken.
 

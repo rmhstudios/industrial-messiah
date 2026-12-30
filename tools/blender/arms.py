@@ -34,15 +34,15 @@ class Arm:
     def mi(s, m):
         if m not in s.mats: s.mats.append(m)
         return s.mats.index(m)
-    def add(s, bm, m=None, tiers=ALL, sharp=35, wear=1., turn=True, sky=0.):
-        """m: one material for all of it, else the faces have their own from `mi`. sharp: edges beyond this angle stay hard. sky: least light a corner gets."""
+    def add(s, bm, m=None, tiers=ALL, sharp=35, wear=1., turn=True, sky=0., cold=False):
+        """m: one material for all of it, else the faces have their own from `mi`. sharp: edges beyond this angle stay hard. sky: least light a corner gets. cold: never cuts, wherever it is."""
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
         if turn: outward(bm)
         for f in bm.faces:
             f.smooth = True
             if m: f.material_index = s.mi(m)
         for e in bm.edges: e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0) < math.radians(sharp)
-        s.L.append((bm, tiers, wear, sky)); return bm
+        s.L.append((bm, tiers, wear, sky, cold)); return bm
     def seat(s, k, at, n, r): s.note.setdefault('setting %d' % k, []).append((Vector(at), Vector(n).normalized(), r))
     def _bake(s, far=.075, lift=.0012):
         rays = [Vector((sin(a)*r, cos(a)*r, math.sqrt(1-r*r))) for a, r in ((i*2.39996, math.sqrt((i+.5)/48)) for i in range(48))]; out = {}
@@ -51,7 +51,7 @@ class Arm:
             for bm, t, *_ in s.L:
                 if t[0] <= R[0] and t[1] >= R[1]: me = bpy.data.meshes.new('t'); bm.to_mesh(me); al.from_mesh(me); bpy.data.meshes.remove(me)
             tree = BVHTree.FromBMesh(al); al.free()
-            for i, (bm, t, wear, sky) in enumerate(s.L):
+            for i, (bm, t, wear, sky, _) in enumerate(s.L):
                 if t != R: continue
                 bm.normal_update(); C = []
                 for v in bm.verts:
@@ -64,11 +64,11 @@ class Arm:
         return out
     def save(s, out=OUT):
         info = s._bake(); al = bmesh.new(); y0, y1 = s.edge
-        for i, (bm, t, *_) in enumerate(s.L):
+        for i, (bm, t, _, _, cold) in enumerate(s.L):
             col = bm.loops.layers.float_color.new('Color'); uv = bm.loops.layers.uv.new('along'); uv2 = bm.loops.layers.uv.new('tiers'); vt = bm.verts.layers.float.get('tone'); ft = bm.faces.layers.float.get('tone'); bm.verts.index_update()
             for f in bm.faces:
                 for l in f.loops:
-                    v = l.vert; r, g, b = info[i][v.index]; k = (v[vt] if vt else 1.)*((f[ft] or 1.) if ft else 1.); a = s.hot(v.co); a = 0. if a < .04 else min(a, 1.)
+                    v = l.vert; r, g, b = info[i][v.index]; k = (v[vt] if vt else 1.)*((f[ft] or 1.) if ft else 1.); a = s.hot(v.co); a = 0. if a < .04 or cold else min(a, 1.)
                     l[col] = (unlit(lit(r)*k), max(min(g+max(k-1, 0)*2.2, 1), 0), b, a); l[uv].uv = ((v.co.y-y0)/(y1-y0), 1-max(min(v.co.x/max(s.half(v.co.y), .004), 1), -1)); l[uv2].uv = (t[0], 1-t[1])   # an export turns the second number round
             me = bpy.data.meshes.new('t'); bm.to_mesh(me); al.from_mesh(me); bpy.data.meshes.remove(me); bm.free()
         for n in ('tone',):
@@ -162,8 +162,8 @@ class Blade:
         a = abs(t); h = s.deep(y)*s.cut(a)
         if s.f: y0, y1, lip, dip = s.f; k = soft(y0, y0+.03, y)*soft(y1, y1-.10, y); h += (s.deep(y)*s.cut(max(a, lip))-h)*k-dip*k*soft(lip, lip*.80, a)   # its bed is flat
         return Vector((s.half(y)*t, y, side*(h+off)))
-    def body(s, ys, cols, wave=None, tone=None, jag=None, cloud=None, A=None, m=None, dull=()):
-        """cols: t from 0 to 1. wave(t, y, side) slides a line of the net along the face, tone(k, y, side) shades the strip between line k and k+1, cloud(q) a corner. dull: strips of the other steel, which does not shine."""
+    def body(s, ys, cols, wave=None, tone=None, jag=None, cloud=None, A=None, m=None):
+        """cols: t from 0 to 1. wave(t, y, side) slides a line of the net along the face, tone(k, y, side) shades the strip between line k and k+1, cloud(q) a corner. m(k): material of a strip."""
         bm = bmesh.new(); F = bm.faces.layers.float.new('tone'); T = bm.verts.layers.float.new('tone'); ts = [-t for t in cols[::-1]]+[t for t in cols if t > 0]; n = len(ts); R = []
         for y in ys:
             row = []
@@ -175,16 +175,16 @@ class Blade:
             for k in range(len(a)):
                 f = bm.faces.new((a[k], a[(k+1) % len(a)], b[(k+1) % len(a)], b[k]))
                 if tone: side = 1 if k < n-1 else -1; q = k if side > 0 else len(a)-1-k; q = max(q-(n-1)//2, (n-1)//2-1-q); f[F] = tone(q, (ys[i]+ys[i+1])/2, side)
-                if A: f.material_index = A.mi('strut' if q in dull else m)
+                if A: q = k if k < n-1 else len(a)-1-k; f.material_index = A.mi(m(max(q-(n-1)//2, (n-1)//2-1-q)))
         return bm
-    def skin(s, A, ys, lines, mats, off=.0004, sides=(1, -1), mirror=True):
+    def skin(s, A, ys, lines, mats, off=.0004, sides=(1, -1), mirror=True, tones=None):
         """Thin second skins on the faces: strips between lines t(y), each of its own material."""
-        bm = bmesh.new(); lines = [q if callable(q) else (lambda y, q=q: q) for q in lines]
+        bm = bmesh.new(); F = bm.faces.layers.float.new('tone'); lines = [q if callable(q) else (lambda y, q=q: q) for q in lines]
         for side in sides:
             for m in ((1, -1) if mirror else (1,)):
                 R = [[bm.verts.new(s(min(max(l(y), -1), 1)*m, y, side, off) if abs(l(y)) < 1 else Vector((s.half(y)*m*l(y), y, 0))) for l in lines] for y in ys]
                 for a, b in zip(R, R[1:]):
-                    for k in range(len(lines)-1): q = [a[k], a[k+1], b[k+1], b[k]]; f = bm.faces.new(q if side*m > 0 else q[::-1]); f.material_index = A.mi(mats[k])
+                    for k in range(len(lines)-1): q = [a[k], a[k+1], b[k+1], b[k]]; f = bm.faces.new(q if side*m > 0 else q[::-1]); f.material_index = A.mi(mats[k]); f[F] = tones[k] if tones else 1.
         bm.normal_update(); return bm
 
 def seat(A, k, at, n, r, tiers, rim='gild', stone='pearl', claws=6, seg=14):
@@ -199,14 +199,15 @@ def tassel(A, p, d, L, tiers, m='house', cap='gild', r=.011, seg=8):
     p, d = Vector(p), Vector(d).normalized(); q = p+d*L*.38; A.add(rod([p, p+d*L*.2+X*.003, q], lambda u: (.0028, .0028), 6), m, tiers); A.add(turned([(0,-.004),(r*.62,-.002),(r*.80,.005),(r*.62,.012)], seg, at=q, axis=d), cap, tiers, 50)
     A.add(turned([(r*.62,.010),(r*.95,L*.16),(r*1.22,L*.40),(r*1.30,L*.60),(r*.5,L*.58)], seg*2, at=q, axis=d, lobes=seg, depth=.16), m, tiers, 50)
 
-# Square letters, cut with a broad chisel: strokes (x0, y0, x1, y1, width) on a line of height 1
+# Square letters, cut with a broad chisel: strokes (x0, y0, x1, y1, width) on a line of height 1. What keeps two of them apart is drawn larger than a book would have it: the foot of
+# gimel with daylight beside it, the heel of dalet and bet, the round shoulder of resh and kaph, the foot of tav
 _h, _v = .20, .165; H = lambda a, b, y, w=_h: (a, y, b, y, w); V = lambda x, a, b, w=_v: (x, a, x, b, w)
-ABC = {'א': (.80, [(.06,.97,.74,.03,.20), (.70,1.,.54,.44,.16), (.24,.66,.08,.0,.17)]), 'ב': (.80, [H(.04,.68,.9), V(.60,.1,.9), H(0,.80,.1)]), 'ג': (.52, [V(.36,.18,1.), H(.12,.44,.9), (.36,.34,.06,.0,.16)]), 'ד': (.76, [H(0,.76,.9), V(.58,0,.9)]),
-    'ה': (.76, [H(0,.72,.9), V(.62,0,.9), V(.12,0,.62)]), 'ו': (.36, [V(.24,0,1.), H(.02,.32,.9)]), 'ח': (.78, [H(0,.78,.9), V(.10,0,.9), V(.66,0,.9)]), 'ט': (.78, [V(.09,.1,1.), H(.02,.74,.1), V(.67,.1,.9), H(.40,.74,.9), V(.42,.55,.9)]),
-    'י': (.34, [V(.22,.48,1.), H(.02,.30,.9)]), 'כ': (.68, [H(0,.62,.9), V(.55,.1,.9), H(0,.62,.1)]), 'ך': (.68, [H(0,.66,.9), V(.56,-.32,.9)]), 'ל': (.66, [V(.09,.8,1.38), H(.01,.64,.82), (.57,.86,.52,.46,.16), (.54,.50,.24,-.02,.17)]),
+ABC = {'א': (.80, [(.06,.97,.74,.03,.20), (.70,1.,.54,.44,.16), (.24,.66,.08,.0,.17)]), 'ב': (.88, [H(.04,.68,.9), V(.60,.1,.9), H(0,.88,.1)]), 'ג': (.66, [H(.12,.43,.9), V(.35,.42,1.), (.35,.52,.57,.0,.165), (.37,.40,.07,.0,.15)]), 'ד': (.84, [H(0,.84,.9), V(.57,0,.9)]),
+    'ה': (.76, [H(0,.72,.9), V(.62,0,.9), V(.12,0,.60)]), 'ו': (.36, [V(.24,0,1.), H(.02,.32,.9)]), 'ח': (.78, [H(0,.78,.9), V(.10,0,.9), V(.67,0,.9)]), 'ט': (.80, [V(.09,.1,1.), H(.01,.76,.1), V(.69,.1,.9), H(.44,.77,.9), V(.47,.56,.9)]),
+    'י': (.34, [V(.22,.48,1.), H(.02,.30,.9)]), 'כ': (.68, [H(0,.46,.9), (.36,.94,.62,.66,.18), V(.585,.27,.73), (.62,.34,.36,.06,.18), H(0,.46,.1)]), 'ך': (.68, [H(0,.48,.9), (.38,.94,.62,.68,.18), V(.585,-.32,.75)]), 'ל': (.66, [V(.09,.8,1.38), H(.01,.64,.82), (.57,.86,.52,.46,.16), (.54,.50,.24,-.02,.17)]),
     'נ': (.50, [V(.36,.1,1.), H(.14,.44,.9), H(0,.44,.1)]), 'ן': (.36, [V(.24,-.32,1.), H(.02,.32,.9)]), 'ס': (.78, [H(0,.76,.9), (.10,.9,.12,.36,.16), (.12,.42,.32,.06,.16), (.66,.9,.64,.36,.16), (.64,.42,.44,.06,.16), H(.28,.50,.08)]),
-    'ע': (.72, [(.10,1.,.30,.18,.17), (.64,1.,.54,.40,.17), (.56,.44,.02,-.04,.18)]), 'פ': (.76, [H(.04,.68,.9), V(.61,.1,.9), H(0,.68,.1), V(.12,.48,.9), H(.10,.38,.52,.15)]), 'צ': (.72, [(.08,1.,.60,.12,.18), (.62,1.,.36,.52,.16), H(0,.70,.1)]),
-    'ץ': (.62, [V(.28,-.32,.62), (.06,1.,.28,.50,.17), (.56,1.,.28,.46,.16)]), 'ר': (.68, [H(0,.60,.9), (.54,.96,.58,0,.17)]), 'ש': (.90, [V(.09,.1,1.), V(.44,.1,1.,.15), V(.79,.1,1.), H(.02,.87,.1)]), 'ת': (.80, [H(.04,.72,.9), V(.65,0,.9), V(.20,.1,.9), H(0,.24,.09)])}
+    'ע': (.76, [(.12,1.,.36,.20,.17), (.68,1.,.58,.40,.17), (.60,.46,.02,.00,.18)]), 'פ': (.76, [H(.04,.68,.9), V(.61,.1,.9), H(0,.68,.1), V(.12,.48,.9), H(.10,.38,.52,.15)]), 'צ': (.72, [(.08,1.,.60,.12,.18), (.62,1.,.36,.52,.16), H(0,.70,.1)]),
+    'ץ': (.62, [V(.28,-.32,.62), (.06,1.,.28,.50,.17), (.56,1.,.28,.46,.16)]), 'ר': (.68, [H(0,.48,.9), (.38,.94,.62,.68,.18), V(.585,0,.75)]), 'ש': (.96, [(.08,1.,.20,.06,.165), (.50,1.,.36,.10,.15), (.87,1.,.80,.06,.165), H(.12,.87,.1)]), 'ת': (.88, [H(.10,.84,.9), V(.75,0,.9), V(.28,.1,.9), H(0,.36,.1)])}
 def write(text, put, size, room, face):
     """text from right to left along s = 0 to room, spread out to fill it. put(s, t) -> a point on the surface, t from 0 to 1 up the line. face: the way the writing looks."""
     W = [(.46 if c == ' ' else ABC[c][0]*size) if c != ' ' else size*.42 for c in text]; gap = (room-sum(W))/max(len(text)-1, 1); s = 0.; bm = bmesh.new(); face = Vector(face)
@@ -241,7 +242,15 @@ def hammered(amount, seed):
         if abs(t) < .99: return Vector((0, 0, side*amount*(noise.noise(Vector((q.x*55+seed, q.y*26, side*3+seed)))-.3)))
         n = noise.noise(Vector((q.y*19, t*2, seed))); return Vector((-math.copysign(amount*(1.2*n+3.2*soft(.22,.42,n)), t), 0, 0))
     return f
-def smoky(seed): return lambda q: .80+.22*noise.noise(Vector((q.x*30+seed, q.y*9, q.z*200)))
+def shade(half, lo, a=.80, b=1., seed=None):
+    """A tone for `cloud`: the flat is deep in the middle and light only at the very edge, or the steel is lost against the sky. seed: with the smoke of the forge on it."""
+    return lambda q: (lo+(1-lo)*soft(a, b, abs(q.x)/max(half(q.y), 1e-4)))*(1. if seed is None else .95+.26*noise.noise(Vector((q.x*30+seed, q.y*9, q.z*200))))
+LO, FLAT = .82, 'paint2'   # the flat of good steel: deeper than any sky, and lavender, so that the edge and the grain are what shines
+TEMPER = (('gild','strut','sea','steel'), (1.,1.,.74,1.))   # what fire leaves on steel: straw, violet, blue, and the edge ground bright again
+def moon(A, pts, w, m, tiers, seg=8, n=9, thick=.62):
+    """A pair of horns that swell before their points. pts [(x, y)] for the right one."""
+    k = len(pts)-1; fx, fy = (curve([(i/k, q[j]) for i, q in enumerate(pts)]) for j in (0, 1)); g = curve([(0,1.), (.35,.72), (.62,.78), (.80,.86), (1,.04)])
+    for s in (-1, 1): A.add(rod([(s*fx(u), fy(u), 0) for u in spread(0, 1, n)], lambda u: (w*g(u), w*g(u)*thick), seg, square=1.7), m, tiers, 60, cold=True)
 # ---------------------------------------------------------------- the four
 @model
 def sword(A=None):
@@ -249,10 +258,11 @@ def sword(A=None):
     W = curve([(.10,.034),(.22,.030),(.42,.034),(.66,.043),(.80,.043),(.93,.033),(1.03,.016),(1.085,.0)]); D = curve([(.10,.0082),(.70,.0066),(1.0,.0050),(1.085,.0016)])
     A = Arm('sword', (.13, 1.085), W); ys = spread(.084, .94, 25)+[.975, 1.01, 1.04, 1.063, 1.085]
     # 1: out of the smith's hands, never ground
-    A.add(Blade(W, D, lambda t: 1-t*.42 if t < .62 else (1-.62*.42)*(1-t)/.38).body(ys[::3]+[.975,1.04,1.085], (0,.30,.64,1), jag=hammered(.0022, 2), cloud=smoky(1)), 'steel', (1,1), 17, turn=False)
+    A.add(Blade(W, D, lambda t: 1-t*.42 if t < .62 else (1-.62*.42)*(1-t)/.38).body(ys[::3]+[.975,1.04,1.085], (0,.30,.64,1), jag=hammered(.0022, 2), cloud=shade(W, .54, .66, 1., 1)), 'steel', (1,1), 17, .5, turn=False)
     B = Blade(W, D, lambda t: 1-t*.30 if t < .74 else (1-.74*.30)*(1-t)/.26, (.02, .82, .44, .0036))
-    A.add(B.body(ys, (0,.10,.36,.44,.53,.63,.74,1), water([(0,.10),(.53,.63)], 0., .060), lambda k, y, side: {1: .84, 2: .72, 6: .96}.get(k, 1.), A=A, m='steel', dull=(0,4)), None, (2,5), 22, turn=False)
-    A.add(B.skin(A, ys, (lambda y: .60+.05*sin(y*23)+.03*sin(y*41), lambda y: .75+.03*sin(y*31+1), .93, 1.012), ('strut','sea','steel')), None, (3,5), 40, 0., False)
+    A.add(B.body(ys, (0,.10,.36,.44,.53,.63,.74,.93,1), water([(0,.10),(.53,.63)], 0., .060), lambda k, y, side: {0: 1.2, 2: .90, 4: 1.2}.get(k, 1.), cloud=shade(W, LO, .88), A=A, m=lambda k: 'steel' if k in (0,4,7) else FLAT), None, (2,2), 22, .25, False)
+    A.add(B.body(ys, (0,.10,.36,.44,.74,1), water([(0,.10)], 0., .060), lambda k, y, side: {0: 1.2, 2: .90}.get(k, 1.), cloud=shade(W, LO, .88), A=A, m=lambda k: 'steel' if k == 0 else FLAT), None, (3,5), 22, .25, False)
+    A.add(B.skin(A, ys, (lambda y: .55+.03*sin(y*23)+.02*sin(y*41), lambda y: .61+.03*sin(y*23+.4)+.02*sin(y*41), lambda y: .77+.02*sin(y*31+1), .92, 1.012), TEMPER[0], tones=TEMPER[1]), None, (3,5), 40, 0., False)
     # 4: its verse. Psalm 45:3, gird thy sword upon thy thigh
     yb = spread(.135, .765, 14); A.add(B.skin(A, yb, (-.36, .36), ('strut',), mirror=False), None, (4,5), 40, 0., False); A.add(B.skin(A, yb+[.80,.86], (lambda y: .37*soft(.90,.74,y), lambda y: .37*soft(.90,.74,y)+.085*soft(.92,.80,y)), ('gild',), .0007), None, (4,5), 40, 0., False)
     for m, t in (('gild', (4,4)), ('halo', (5,5))): verse(A, B, 'חגור חרבך על ירך', .215, .745, -.3, .3, t, m, size=.0235)
@@ -263,12 +273,13 @@ def sword(A=None):
         for s in (-1, 1):
             c = [(s*x,y,0) for x, y in ((.0,.085),(.026,.083),(.052,.085),(.076,.093),(.097,.107),(.113,.126),(.123,.149),(.126,.170))]; w = curve([(0,.0125),(.3,.0095),(.55,.0085),(.72,.0135),(.86,.0125),(1,.0006)]); z = curve([(0,.0150),(.3,.0105),(.6,.0075),(1,.0006)]); A.add(rod(c, lambda u: (w(u), z(u)), 10, square=1.8), m, t, 62)
         A.add(turned([(.0,-.021),(.012,-.019),(.0225,-.010),(.0245,.0),(.021,.012),(.010,.024),(.0,.030)], 12, .74, (0,.088,0)), m, t, 30)
+    moon(A, [(.012,.080),(.038,.074),(.064,.058),(.082,.030),(.086,-.004),(.074,-.036)], .0125, 'gild', (4,5))   # 4: a second moon that looks back round the hand
     [seat(A, 1, (0,.087,s*.0165), Z*s, .0105, (3,5)) for s in (1, -1)]
     # behind the hand
     A.add(turned([(0,-.128),(.012,-.126),(.021,-.115),(.023,-.103),(.016,-.090),(.011,-.082)], 7, .85), 'strut', (1,1), 20)
     for m, t in (('steel', (2,2)), ('gild', (3,5))): pome(A, (0,-.086,0), .0245, m, t)
     # 5: two sprays of olive that hold the second place
-    [seat(A, 2, (0,.158,s*.0062), Z*s, .0088, (5,5)) for s in (1, -1)]; sprays(A, .112, .036, 5); tassel(A, (0,-.142,0), (.10,-1,0), .115, (5,5)); return A
+    [seat(A, 2, (0,.158,s*.0062), Z*s, .0088, (5,5)) for s in (1, -1)]; sprays(A, .118, .036, 6, 1.6); tassel(A, (0,-.142,0), (.10,-1,0), .115, (5,5)); return A
 def grips(A, a, b, r, m='cloth', collar=True):
     """Linen round the handle, and what keeps it at both ends."""
     A.add(wound(a, b, lambda y: r*(1+.10*sin(pi*(y-a)/(b-a))), .0185, .0030, 12, .82), m, ALL, 30); A.add(rod([(0,a-.006,0),(0,b+.012,0)], lambda u: (r*.98,r*.80), 12), m, ALL, 50)
@@ -285,18 +296,21 @@ def sprays(A, y, x, n, k=1.):
     bm = bmesh.new()
     for s in (-1, 1):
         for i in range(n):
-            u = i/(n-1); add(bm, leaf((s*x*(1-.10*u), y+.105*u*k, 0), (s*(.62-.30*u)*(1 if i % 2 == 0 else .15), 1, (0 if i % 2 == 0 else .16*(1 if i % 4 == 1 else -1))), Z, (.052-.014*u)*k, (.0115-.002*u)*k, .0032*k, 0.))
-    A.add(bm, 'gild', (5,5), 40)
+            u = i/(n-1); add(bm, leaf((s*x*(1-.10*u), y+.105*u*k, 0), (s*(.90-.40*u)*(1 if i % 2 == 0 else .30), 1, (0 if i % 2 == 0 else .16*(1 if i % 4 == 1 else -1))), Z, (.052-.014*u)*k, (.0115-.002*u)*k, .0032*k, 0.))
+    A.add(bm, 'gild', (5,5), 40, cold=True)
 
 @model
 def gideon(A=None):
     """The sword of Gideon (Judges 7): as tall as a man. Two shofars for a guard, gold in the fuller, a torch in the ring behind the hands."""
     W = curve([(.12,.030),(.27,.030),(.325,.036),(.37,.052),(.44,.056),(.75,.052),(1.02,.050),(1.10,.047),(1.17,.032),(1.225,.0)]); D = curve([(.12,.0120),(.35,.0105),(1.05,.0075),(1.225,.0020)])
     A = Arm('gideon', (.36, 1.225), W); A.note['second'] = -.270; ys = [.105,.15,.21,.27,.30,.325,.347,.37]+spread(.41,1.08,15)+[1.12,1.155,1.185,1.208,1.225]
-    A.add(Blade(W, D, lambda t: 1-t*.30 if t < .66 else (1-.66*.30)*(1-t)/.34, (.33, .95, .30, .0035)).body(ys[::2]+[1.225], (0,.20,.32,.66,1), jag=hammered(.0028, 9), cloud=smoky(5)), 'steel', (1,1), 17, turn=False)
+    A.add(Blade(W, D, lambda t: 1-t*.30 if t < .66 else (1-.66*.30)*(1-t)/.34, (.33, .95, .30, .0035)).body(ys[::2]+[1.225], (0,.20,.32,.66,1), jag=hammered(.0028, 9), cloud=shade(W, .54, .68, 1., 5)), 'steel', (1,1), 17, .5, turn=False)
     B = Blade(W, D, lambda t: 1-t*.26 if t < .70 else (1-.70*.26)*(1-t)/.30, (.30, 1.02, .40, .0045))
-    A.add(B.body(ys, (0,.33,.40,.455,.51,.565,.63,.70,1), water([(.455,.51),(.565,.63)], 3., .034), lambda k, y, side: {0: .80, 1: .72, 7: .96}.get(k, 1.), A=A, m='steel', dull=(3,5)), None, (2,5), 22, turn=False)
-    A.add(B.skin(A, [y for y in ys if y >= .30], begin(.30, lambda y: .64+.04*sin(y*19)+.025*sin(y*37), lambda y: .77+.025*sin(y*29+1), .93, 1.010), ('strut','sea','steel')), None, (3,5), 40, 0., False)
+    A.add(B.body(ys, (.32,.40,.70,1), cloud=shade(W, LO, .88)), FLAT, (2,5), 22, .25, False)
+    for k, ph in ((1, .4), (-1, 2.9)):   # 2: one broad stream on each side, and the edge
+        c = lambda y: k*(.625+.150*sin(y*17+ph)+.050*sin(y*39+ph*2)); w = lambda y: (.052+.022*sin(y*23+ph))*soft(.30,.42,y)*soft(1.17,1.02,y); A.add(B.skin(A, spread(.30, 1.17, 40), (lambda y: c(y)-w(y), lambda y: c(y)+w(y)), ('steel',), .0007, mirror=False), None, (2,2), 40, 0., False)
+    A.add(B.skin(A, [y for y in ys if y >= .30], begin(.30, .92, 1.010), ('steel',)), None, (2,2), 40, 0., False)
+    A.add(B.skin(A, [y for y in ys if y >= .30], begin(.30, lambda y: .60+.03*sin(y*19)+.02*sin(y*37), lambda y: .655+.03*sin(y*19+.4)+.02*sin(y*37), lambda y: .79+.02*sin(y*29+1), .93, 1.010), TEMPER[0], tones=TEMPER[1]), None, (3,5), 40, 0., False)
     # gold in the fuller from the first day: a thread, later the whole bed, later the frame of what is written there. Judges 7:14, the sword of Gideon the son of Joash
     bed = lambda k, a, b: (lambda y: k*soft(a-.002, a+.05, y)*soft(b+.002, b-.09, y))
     A.add(B.skin(A, spread(.345, .90, 14), (lambda y: -bed(.10,.345,.90)(y), 0, bed(.10,.345,.90)), ('gild','gild'), .0009, mirror=False), None, (1,1), 40, 0., False)
@@ -305,7 +319,8 @@ def gideon(A=None):
     for m, t in (('gild', (4,4)), ('halo', (5,5))): verse(A, B, 'חרב גדעון בן יואש', .395, .925, -.28, .28, t, m, size=.0315)
     # lugs that keep another blade off the hands
     for s in (-1, 1):
-        A.add(rod([(s*.024,.262,0),(s*.044,.268,0),(s*.062,.284,0),(s*.074,.306,0)], lambda u: (.0125*(1-u)**.6+.0006, .0075*(1-u*.8)), 6, square=1.6), 'steel', (1,2), 30); A.add(rod([(s*.024,.262,0),(s*.044,.266,0),(s*.066,.280,0),(s*.082,.306,0),(s*.086,.330,0)], lambda u: (.0135*(1-u)**.55+.0006, .0080*(1-u*.8)), 8, square=1.7), 'gild', (3,5), 60)
+        A.add(rod([(s*.024,.262,0),(s*.044,.268,0),(s*.062,.284,0),(s*.074,.306,0)], lambda u: (.0125*(1-u)**.6+.0006, .0075*(1-u*.8)), 6, square=1.6), 'steel', (1,2), 30, cold=True); A.add(rod([(s*.024,.262,0),(s*.044,.266,0),(s*.066,.280,0),(s*.082,.306,0),(s*.086,.330,0)], lambda u: (.0135*(1-u)**.55+.0006, .0080*(1-u*.8)), 8, square=1.7), 'gild', (3,3), 60, cold=True)
+    moon(A, [(.0275,.251),(.054,.250),(.088,.262),(.118,.292),(.130,.336),(.122,.384)], .0170, 'gild', (4,5))   # 4: grown to a moon as wide as the horns
     grip2(A); horns(A)
     [seat(A, 1, (0,.102,s*.0225), Z*s, .0140, (3,5), stone='tooth') for s in (1, -1)]; [seat(A, 2, (0,.205,s*.0113), Z*s, .0115, (5,5), stone='tooth') for s in (1, -1)]
     torch(A, -.472, .064); return A
@@ -338,17 +353,19 @@ def torch(A, y, R):
     for m, t in (('house', (1,2)), ('gild', (3,4)), ('glow', (5,5))): A.add(fire(tongue+sides, 1., .0085), m, t, 45)
     A.add(fire(tongue, .60, .0105), 'halo', (5,5), 45)
     A.add(turned([(0,-.018),(.009,-.015),(.0125,-.007),(.009,.002)], 12, .9, (0,y-R-.002,0)), 'strut', (1,2), 46); A.add(turned([(0,-.026),(.007,-.022),(.0135,-.009),(.0115,-.001),(.007,.004)], 12, .9, (0,y-R-.004,0)), 'gild', (3,5), 46)
-    [tassel(A, (s*R*.72, y-R*.74, 0), (s*.10,-1,0), .150-.02*s, (5,5), r=.0125) for s in (-1, 1)]
+    bm = bmesh.new()   # 5: the ring burns like a sun
+    for i in (-4,-3,-2,-1,1,2,3,4): a = i*tau/12; e = Vector((sin(a), -cos(a), 0)); add(bm, leaf(Vector((0,y,0))+e*(R+.006), e+Vector((e.y,-e.x,0))*.22*(1 if i > 0 else -1), Z, .066 if i % 2 else .044, .0125, .0065, rows=(0,.35,.7,1), shape=lambda t: 1-t**1.6*.97))
+    A.add(bm, 'gild', (5,5), 40); [tassel(A, (s*R*.72, y-R*.74, 0), (s*.10,-1,0), .150-.02*s, (5,5), r=.0125) for s in (-1, 1)]
 
 @model
 def abishai(A=None):
     """The spear of Abishai (2 Samuel 23:18), lifted up against three hundred. Ash, a long leaf of bronze, a red cord."""
     W = curve([(1.330,.013),(1.372,.026),(1.42,.047),(1.475,.056),(1.54,.053),(1.63,.041),(1.72,.024),(1.785,.010),(1.815,.0)]); D = curve([(1.330,.0150),(1.45,.0125),(1.70,.0085),(1.815,.0018)])
     A = Arm('abishai', (1.360, 1.815), W, lambda v: soft(1.24,1.44,v.y)*(.30+.70*soft(.25,1.,abs(v.x)/max(W(v.y), 1e-3)) if v.y > 1.33 else .30)); A.note['second'] = .440; ys = [1.330,1.350]+spread(1.375,1.72,13)+[1.75,1.775,1.797,1.815]
-    A.add(Blade(W, D, lambda t: 1-t*1.3 if t < .30 else .61*(1-t)/.70).body(ys, (0,.30,.66,1), jag=hammered(.0026, 6), cloud=smoky(3)), 'copper', (1,1), 17, turn=False)
+    A.add(Blade(W, D, lambda t: 1-t*1.3 if t < .30 else .61*(1-t)/.70).body(ys, (0,.30,.66,1), jag=hammered(.0026, 6), cloud=shade(W, .78, .60, 1., 3)), 'copper', (1,1), 17, turn=False)
     B = Blade(W, D, lambda t: 1-.25*(t/.16)**2 if t < .16 else (.44-.10*(t-.24) if t > .24 else .75-.31*(t-.16)/.08) if t < .68 else .396*(1-t)/.32)
     A.add(B.body(ys, (0,.09,.16,.24,.30,.42,.50,.59,.68,1), water([(.30,.42),(.50,.59)], 1., .035), lambda k, y, side: {0: 1., 1: .86, 2: .56, 4: .56, 6: .62, 8: .92}.get(k, .96)), 'copper', (2,5), 24, turn=False)
-    A.add(B.skin(A, ys[1:], begin(1.35, lambda y: .64+.05*sin(y*41)+.03*sin(y*67), lambda y: .78+.03*sin(y*47), .92, 1.010), ('strut','sea','steel')), None, (3,5), 40, 0., False)
+    A.add(B.skin(A, ys[1:], begin(1.35, lambda y: .59+.04*sin(y*41)+.02*sin(y*67), lambda y: .65+.04*sin(y*41+.4)+.02*sin(y*67), lambda y: .78+.03*sin(y*47), .92, 1.010), TEMPER[0], tones=TEMPER[1]), None, (3,5), 40, 0., False)
     yb = spread(1.39,1.70,9); A.add(B.skin(A, yb, (lambda y: .27, lambda y: .27+.33*soft(1.385,1.43,y)*soft(1.71,1.62,y)), ('strut',)), None, (4,5), 40, 0., False); A.add(B.skin(A, ys[1:-1], (-.17,0,.17), ('gild','gild'), .0006, mirror=False), None, (4,5), 40, 0., False)
     for m, t in (('gild', (4,4)), ('halo', (5,5))):   # he lifted up his spear
         verse(A, B, 'עורר', 1.430, 1.615, .29, .61, t, m, .0013); verse(A, B, 'חניתו', 1.430, 1.615, -.61, -.29, t, m, .0013)
@@ -373,8 +390,8 @@ def fork(A):
     bm = bmesh.new()
     for i in range(5): a = .12+.19*i; q = Vector((cos(a*tau*3), 0, sin(a*tau*3))); add(bm, leaf(q*.0215+Vector((0,.85+.19*a,0)), Y+q*.30+Vector((-q.z,0,q.x))*.5, q, .044, .0110, .0030, .1, rows=(0,.3,.65,1)))
     A.add(bm, 'gild', (4,5), 40); bm = bmesh.new()   # leaves that hold the second place
-    for s in (-1, 1): add(bm, leaf((s*.012,1.318,0), (s*.90,.55,0), Z, .082, .0145, .0055, .0)); add(bm, leaf((s*.012,1.300,0), (s*.85,-.10,0), Z, .052, .0105, .0045, .0))
-    A.add(bm, 'gild', (5,5), 40); [seat(A, 2, (0,1.322,s*.0165), Z*s, .0100, (5,5)) for s in (1, -1)]
+    for s in (-1, 1): add(bm, leaf((s*.014,1.292,0), (s*.95,-.12,0), Z, .128, .0180, .0060, .0)); add(bm, leaf((s*.018,1.262,0), (s*.72,-.70,0), Z, .104, .0150, .0055, .0))
+    A.add(bm, 'gild', (5,5), 40, cold=True); moon(A, [(.008,1.302),(.040,1.298),(.074,1.310),(.100,1.338),(.110,1.378),(.102,1.420)], .0130, 'gild', (4,5)); [seat(A, 2, (0,1.322,s*.0165), Z*s, .0100, (5,5)) for s in (1, -1)]
 
 class Block:
     """The head of the hammer as a surface: S(x, k) for the corners k of its section, 0 to 15, starting in the middle of the side that looks along +y."""
@@ -429,10 +446,14 @@ def breaker(A=None):
     r_ = [[bm.verts.new(R2(min(x,.187), k, o if x <= .187 else o)+X*max(x-.187, 0)) for x, o in rim] for k in range(24)]
     for k in range(24): [setattr(bm.faces.new((r_[k][i], r_[(k+1) % 24][i], r_[(k+1) % 24][i+1], r_[k][i+1])), 'material_index', A.mi(mats[i])) for i in range(len(rim)-1)]
     A.add(bm, None, (3,5), 30)
+    # 4: a beak behind, for the seams of the rock
+    hoop(R2, -.205, .032, .0080, 'gild', (4,5)); f = curve([(0,.0),(.35,-.002),(.7,-.022),(1,-.062)]); w = curve([(0,.050),(.18,.046),(.55,.031),(.85,.013),(1,.002)]); A.add(rod([(-.200-.150*u, HY+f(u), 0) for u in spread(0, 1, 8)], lambda u: (w(u), w(u)*.86), 8, square=3.4, turn=pi/8), 'strut', (4,5), 30)
     # its places
     A.add(turned([(.0225,.604),(.0320,.6065),(.0355,.616),(.0355,.638),(.0320,.6475),(.024,.650)], 16, .90), 'gild', (3,5), 40); [seat(A, 1, (0,.627,s*.0310), Z*s, .0150, (3,5)) for s in (1, -1)]
     A.add(turned([(.050,-.008),(.050,.002),(.044,.010),(.036,.014),(.034,.022),(.029,.026)], 16, .84, (0,HY+.100,0)), 'gild', (3,5), 36); A.add(turned([(.030,.024),(.022,.032),(.0,.036)], 14, .84, (0,HY+.100,0)), 'gild', (3,4), 60); seat(A, 2, (0,HY+.125,0), Y, .0185, (5,5))
-    cracks(A, R2, tree)
+    bm = bmesh.new()   # 5: it burns like a fire
+    for i in range(7): a = i/7*tau; e = Vector((cos(a), 0, sin(a)*.8)); add(bm, leaf(Vector((0,HY+.106,0))+e*.034, Y*(1. if i % 2 else .62)+e*.85, Y-e*.5, .105, .0190, .0060, .35, rows=(0,.3,.62,1)))
+    A.add(bm, 'gild', (5,5), 40, cold=True); cracks(A, R2, tree)
     for m, t in (('gild', (4,4)), ('glow', (5,5))):   # like a hammer, it breaketh, the rock
         for s in (-1, 1):
             for word, y, w in (('כפטיש', .046, .128), ('יפצץ', .000, .100), ('סלע', -.050, .086)):
@@ -458,37 +479,44 @@ def cracks(A, S, tree):
 
 # ---------------------------------------------------------------- the same from some metres on. What shows in the outline is there, what is written is a line of light
 def wide(pts, k): return curve([(y, w*k) for y, w in pts])   # a little broader than it is, or it is a hair at 20 m
-def edge_of(A, W, D, ys, m, bed, tone=.96):
-    """A blade with a ridge, its blue edge, and from tier 4 a line of gold in a dark bed. bed: (from, to, t)"""
-    B = Blade(W, D, lambda t: 1-t*.30 if t < .70 else .79*(1-t)/.30); A.add(B.body(ys, (0,.70,1), cloud=lambda q: .78), m, (1,1), 20, turn=False); A.add(B.body(ys, (0,.70,1), cloud=lambda q: tone), m, (2,5), 20, turn=False); A.add(B.skin(A, ys, (.72,1.02), ('sea',), .0008), None, (3,5), 40, 0., False)
-    a, b, t = bed; yb = [a, a+(b-a)*.1, a+(b-a)*.85, b]; k = lambda q: (lambda y: q*(a+.001 < y < b-.001)); A.add(B.skin(A, yb, (lambda y: -k(t)(y), 0, k(t)), ('strut','strut'), .0012, mirror=False), None, (4,5), 40, 0., False)
-    for q, i in (('gild', (4,4)), ('halo', (5,5))): A.add(B.skin(A, yb, (lambda y: -k(t*.45)(y), 0, k(t*.45)), (q, q), .0024, mirror=False), None, i, 40, 0., False)
+def edge_of(A, W, D, ys, m, bed, tone=.96, flat=None):
+    """A blade with a ridge, its blue edge, and from tier 4 a line of gold in a dark bed. bed: (from, to, t). flat: of what it is from tier 2 on."""
+    B = Blade(W, D, lambda t: 1-t*.30 if t < .70 else .79*(1-t)/.30); A.add(B.body(ys, (0,.70,1), cloud=shade(W, .60 if flat else .78, .65)), m, (1,1), 20, .4, False); A.add(B.body(ys, (0,.70,1), cloud=lambda q: tone), flat or m, (2,5), 20, .3, False)
+    A.add(B.skin(A, ys, (.74,.90,1.03), ('sea','steel'), .0008, tones=(.74,1.)), None, (3,5), 40, 0., False)
+    if flat: A.add(B.skin(A, ys, (.84,1.03), ('steel',), .0008), None, (2,2), 40, 0., False)
+    a, b, t = bed; yb = [a, a+(b-a)*.1, a+(b-a)*.85, b]; k = lambda q: (lambda y: q*(a+.001 < y < b-.001)); A.add(B.skin(A, yb, (lambda y: -k(t)(y), k(t)), ('strut',), .0012, mirror=False), None, (4,5), 40, 0., False)
+    for q, i in (('gild', (4,4)), ('halo', (5,5))): A.add(B.skin(A, yb, (lambda y: -k(t*.45)(y), k(t*.45)), (q,), .0024, mirror=False), None, i, 40, 0., False)
+def moon_far(A, pts, w): A.add(add(rod([(x,y,0) for x, y in pts], lambda u: (w*(1-u)**.5+.0008, w*.62*(1-u)**.5+.0008), 4, (0,0)), rod([(-x,y,0) for x, y in pts], lambda u: (w*(1-u)**.5+.0008, w*.62*(1-u)**.5+.0008), 4, (0,0))), 'gild', (4,5), 100, cold=True)
+def leaves_far(A, L, th=.006):
+    """L: [(from, towards, how long, how wide)], for both sides."""
+    bm = bmesh.new(); [add(bm, leaf((s*p[0],p[1],0), (s*d[0],d[1],0), Z, l, w, th, rows=(0,.45,1))) for p, d, l, w in L for s in (-1, 1)]; A.add(bm, 'gild', (5,5), 100, cold=True)
 def pair(A, make, m1, m2='gild', sharp=50): A.add(make(), m1, (1,2), sharp); A.add(make(), m2, (3,5), sharp)
 @model
 def sword_far():
-    W = wide([(.10,.034),(.22,.030),(.42,.034),(.66,.043),(.80,.043),(.93,.033),(1.03,.016),(1.085,.0)], 1.15); A = Arm('sword_far', (.13, 1.085), W); edge_of(A, W, lambda y: .0075, [.084,.22,.42,.66,.80,.93,1.03,1.085], 'steel', (.13,.80,.40), .86)
+    W = wide([(.10,.034),(.22,.030),(.42,.034),(.66,.043),(.80,.043),(.93,.033),(1.03,.016),(1.085,.0)], 1.15); A = Arm('sword_far', (.13, 1.085), W); edge_of(A, W, lambda y: .0075, [.084,.22,.42,.66,.80,.93,1.03,1.085], 'steel', (.13,.80,.40), LO, FLAT)
     A.add(rod([(0,-.09,0),(0,0,0),(0,.085,0)], lambda u: (.0190,.0160), 6), 'cloth', ALL, 70)
     pair(A, lambda: rod([(x,y,0) for x, y in ((-.126,.170),(-.113,.126),(-.076,.093),(0,.083),(.076,.093),(.113,.126),(.126,.170))], lambda u: ((.003,.003) if u in (0,1) else (.0165,.0130)), 5), 'strut'); pair(A, lambda: turned([(0,-.150),(.012,-.142),(.026,-.112),(.012,-.086)], 7), 'strut')
-    for s in (-1, 1): A.add(leaf((s*.030,.115,0), (s*.35,1,0), Z, .125, .020, .005, rows=(0,.5,1)), 'gild', (5,5), 40)
+    moon_far(A, [(.012,.080),(.064,.058),(.086,-.004),(.074,-.036)], .0160); leaves_far(A, [((.030,.120),(.95,1),.095,.021), ((.032,.180),(.75,1),.090,.019), ((.030,.235),(.45,1),.085,.017)])
     A.add(turned([(0,.0),(.012,.02),(.017,.075),(0,.080)], 6, at=(.004,-.150,0), axis=-Y), 'house', (5,5), 50); return A
 @model
 def gideon_far():
-    W = wide([(.12,.030),(.27,.030),(.325,.036),(.37,.052),(.44,.056),(.75,.052),(1.02,.050),(1.10,.047),(1.17,.032),(1.225,.0)], 1.12); A = Arm('gideon_far', (.36, 1.225), W); D = lambda y: .0105; ys = [.105,.30,.37,.44,1.02,1.10,1.17,1.225]; edge_of(A, W, D, ys, 'steel', (.335,1.,.36), .90)
+    W = wide([(.12,.030),(.27,.030),(.325,.036),(.37,.052),(.44,.056),(.75,.052),(1.02,.050),(1.10,.047),(1.17,.032),(1.225,.0)], 1.12); A = Arm('gideon_far', (.36, 1.225), W); D = lambda y: .0105; ys = [.105,.30,.38,1.02,1.12,1.18,1.225]; edge_of(A, W, D, ys, 'steel', (.335,1.,.36), LO, FLAT)
     A.add(Blade(W, D, lambda t: 1-t*.30 if t < .70 else .79*(1-t)/.30).skin(A, [.335,.40,.92,1.], (lambda y: -.30*(.34 < y < .99), 0, lambda y: .30*(.34 < y < .99)), ('gild','gild'), .0010, mirror=False), None, (1,3), 40, 0., False)
     A.add(rod([(0,-.41,0),(0,-.13,0),(0,.085,0)], lambda u: (.0205,.0170), 6), 'leather', ALL, 70); w = curve([(0,.0120),(.6,.0185),(1,.0345)])
     for s in (-1, 1):
-        c = [(s*x,y,0) for x, y in ((0,.098),(.072,.085),(.138,.107),(.162,.160),(.170,.198))]; A.add(rod(c, lambda u: (w(u)*1.12, w(u)*.9), 6, (0,1)), 'tooth', ALL, 70); d = Vector((s*.21,1,0)).normalized(); pair(A, lambda: turned([(.031,-.012),(.0400,.001),(.030,.003)], 6, .8, c[-1], d), 'strut')
-        pair(A, lambda: rod([(s*.022,.262,0),(s*.064,.280,0),(s*.084,.328,0)], lambda u: (.0120*(1-u)+.0006, .0080*(1-u)+.0006), 4), 'steel')
-    pair(A, lambda: turned([(0,-.028),(.033,-.012),(.030,.015),(0,.040)], 6, .72, (0,.100,0)), 'strut'); pair(A, lambda: rod([(sin(a)*.064, -.472-cos(a)*.064, 0) for a in spread(0, tau, 11)], lambda u: (.0125,.0135), 4, (0,0), turn=pi/4), 'strut')
-    for m, t in (('house', (1,2)), ('gild', (3,4)), ('glow', (5,5))): A.add(turned([(.005,.060),(.007,.014),(.019,-.014),(.016,-.034),(0,-.062)], 5, .5, (0,-.472,0)), m, t, 60)
-    [A.add(turned([(0,.02),(.012,.05),(.018,.125),(0,.130)], 5, at=(s*.046,-.52,0), axis=(s*.1,-1,0)), 'house', (5,5), 50) for s in (-1, 1)]; return A
+        c = [(s*x,y,0) for x, y in ((0,.098),(.085,.084),(.150,.118),(.170,.198))]; A.add(rod(c, lambda u: (w(u)*1.12, w(u)*.9), 5, (0,1)), 'tooth', ALL, 70); d = Vector((s*.21,1,0)).normalized(); pair(A, lambda: turned([(.031,-.012),(.0400,.001),(.030,.003)], 5, .8, c[-1], d), 'strut')
+        for m, t in (('steel', (1,2)), ('gild', (3,3))): A.add(rod([(s*.022,.262,0),(s*.064,.280,0),(s*.084,.328,0)], lambda u: (.0120*(1-u)+.0006, .0080*(1-u)+.0006), 3, (0,0)), m, t, 100, cold=True)
+    pair(A, lambda: turned([(0,-.028),(.033,.0),(0,.040)], 6, .72, (0,.100,0)), 'strut'); pair(A, lambda: rod([(sin(a)*.064, -.472-cos(a)*.064, 0) for a in spread(0, tau, 9)], lambda u: (.0125,.0135), 4, (0,0), turn=pi/4), 'strut')
+    for m, t in (('house', (1,2)), ('gild', (3,4)), ('glow', (5,5))): A.add(turned([(.006,.060),(.007,.014),(.019,-.018),(0,-.062)], 4, .5, (0,-.472,0)), m, t, 60)
+    moon_far(A, [(.016,.252),(.088,.262),(.130,.336),(.122,.384)], .0200); leaves_far(A, [((R*sin(a),-.472-R*cos(a)),(sin(a),-cos(a)),.074,.017) for R in (.066,) for a in (.45,1.25,2.05)], .008)
+    [A.add(turned([(0,.02),(.012,.05),(.018,.125),(0,.130)], 4, at=(s*.046,-.52,0), axis=(s*.1,-1,0)), 'house', (5,5), 50) for s in (-1, 1)]; return A
 @model
 def abishai_far():
     W = wide([(1.330,.013),(1.372,.026),(1.42,.047),(1.475,.056),(1.54,.053),(1.63,.041),(1.72,.024),(1.785,.010),(1.815,.0)], 1.22); A = Arm('abishai_far', (1.360, 1.815), W, lambda v: soft(1.24,1.44,v.y)*(.30+.70*soft(.25,1.,abs(v.x)/max(W(v.y), 1e-3)) if v.y > 1.33 else .30)); edge_of(A, W, lambda y: .013 if y < 1.7 else .008, [1.33,1.372,1.42,1.475,1.54,1.63,1.72,1.815], 'copper', (1.38,1.73,.55), .74)
     A.add(rod([(0,y,0) for y in (-.575,-.2,.3,.8,1.10)], lambda u: (.0215-.002*u,)*2, 6), 'leather', ALL, 70); A.add(rod([(0,1.05,0),(0,1.20,0)], lambda u: (.0255,.0255), 6), 'house', ALL, 70); A.add(turned([(.0215,1.195),(.0180,1.30),(.006,1.39)], 6), 'copper', ALL, 70)
     A.add(turned([(.026,1.212),(.030,1.244),(.026,1.275)], 7), 'gild', (3,5), 50); [A.add(rod([(0,q-.075,0),(0,q+.065,0)], lambda u: (.0225,.0225), 6), 'cloth', (2,5), 70) for q in (0, .44)]
     for t, L, r in (((1,2),.13,.014), ((3,5),.17,.018)): A.add(turned([(0,.0),(.007,L*.40),(r,L*.98),(0,L)], 6, at=(.033,1.108,.012), axis=(.1,-1,.02)), 'house', t, 50)
-    A.add(turned([(0,-.585),(.0075,-.555),(.0235,-.530),(.0235,-.455)], 6), 'copper', (2,2), 50); A.add(turned([(0,-.585),(.0075,-.555),(.0235,-.530),(.0235,-.455)], 6), 'gild', (3,5), 50); [A.add(leaf((s*.012,1.318,0), (s*.9,.5,0), Z, .085, .017, .006, rows=(0,.5,1)), 'gild', (5,5), 40) for s in (-1, 1)]; return A
+    A.add(turned([(0,-.585),(.0075,-.555),(.0235,-.530),(.0235,-.455)], 6), 'copper', (2,2), 50); A.add(turned([(0,-.585),(.0075,-.555),(.0235,-.530),(.0235,-.455)], 6), 'gild', (3,5), 50); moon_far(A, [(.008,1.302),(.074,1.306),(.110,1.372),(.102,1.420)], .0165); leaves_far(A, [((.014,1.292),(.95,-.12),.128,.021), ((.018,1.262),(.72,-.70),.104,.018)]); return A
 @model
 def breaker_far():
     face = .205; A = Arm('breaker_far', (HY-.115, HY+.115), lambda y: face, lambda v: soft(.02, face, v.x)*(v.y > HY-.16)*(1. if v.x > .13 else .75)+(.35*soft(-.05,-.2,v.x) if v.y > HY-.14 else 0))
@@ -497,6 +525,8 @@ def breaker_far():
     A.add(shell([ring(-.212,.048,.046,.022), ring(-.12,.090,.082,.030), ring(.07,.112,.102,.032), ring(.19,.108,.100,.030), ring(.205,.090,.086,.026)], (1,1)), 'stone', (1,1), 24); A.add(shell([ring(-.215,.046,.048,.014), ring(-.115,.088,.082,.022), ring(.105,.111,.105,.024), ring(.205,.110,.104,.024)], (1,1)), 'stone', (2,5), 24)
     A.add(shell([ring(-.013,.118,.112,.036), ring(.033,.122,.114,.036)]), 'strut', (1,1), 24); [A.add(shell([ring(x-.018,a,b,.026), ring(x+.018,a,b,.026)]), 'strut', (2,5), 24) for x, a, b in ((-.105,.100,.094), (.095,.119,.113))]
     A.add(shell([ring(.150,.120,.114,.026), ring(.185,.122,.116,.026)]), 'steel', (3,5), 24); A.add(shell([ring(.185,.122,.116,.026), ring(.208,.114,.108,.024), ring(.211,.092,.086,.020)]), 'sea', (3,5), 24); A.add(shell([ring(.180,.100,.094,.020), ring(.206,.098,.092,.020)], (0,1)), 'stone', (3,5), 24, 0., sky=.8)
+    A.add(rod([(-.200-.150*u, HY+d, 0) for u, d in ((0,0),(.5,-.010),(1,-.062))], lambda u: (.060*(1-u)**.75+.002, .052*(1-u)**.75+.002), 4, (0,0), square=2., turn=pi/4), 'strut', (4,5), 30); A.add(shell([ring(-.212,.062,.062,.016), ring(-.182,.072,.070,.018)]), 'gild', (4,5), 40)
+    leaves_far(A, [((.012,HY+.110),(.25,1),.105,.022), ((.026,HY+.106),(1,.8),.105,.022)], .012)
     A.add(rod([(0,-.51,0),(0,.1,0),(0,.70,0)], lambda u: (.0255,.0215), 6), 'twig', ALL, 65); A.add(rod([(0,.66,0),(0,.888,0)], lambda u: (.026,.022), 6), 'twig', (1,2), 70); [A.add(rod([(0,a,0),(0,b,0)], lambda u: (.0290,.0245), 6), m, t, 70) for a, b in ((-.425,-.255), (-.09,.09)) for m, t in (('cloth', (1,1)), ('leather', (2,5)))]
     [A.add(box((0,.575,s*.0225), (.040,.21,.007), 0), 'strut', (2,5), 30) for s in (-1, 1)]; A.add(turned([(.034,.606),(.037,.627),(.034,.648)], 7), 'gild', (3,5), 50); A.add(turned([(.052,-.006),(.036,.018),(0,.038)], 7, .85, (0,HY+.1,0)), 'gild', (3,5), 50); A.add(turned([(0,-.532),(.034,-.505),(.028,-.474)], 6), 'gild', (3,5), 50)
     for m, t in (('gild', (4,4)), ('glow', (5,5))):

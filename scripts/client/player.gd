@@ -635,15 +635,14 @@ func _camera(dt: float) -> void:
 		if tumbling: neck = Vector3.UP * 1.85   # over yourself, not round and round
 		elif anim & 31 in [Figures.CARRIED, Figures.FLOAT]: neck.y = maxf(neck.y, 0.12 if on < 0 else 0.42)   # with the head up, or there is only the back of whoever carries you, or your own chest
 		elif absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
-		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if not only and focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, maxf(w.terrain.height(own.x, own.z), w.fac.water - 0.07) + 0.25)
+		_eye = NativeFigures.head(_eye, neck, dt); var root := focus if not only and focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, maxf(w.terrain.height(own.x, own.z), w.fac.water - 0.07) + 0.25)
 		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
-		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
 	else: _eye = Vector3.UP * 1.55
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
 	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; rest = 0.0; return
-	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * (0.0 if want else 1.2) + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## No eye is under the ground, or under the flood.
 func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water)

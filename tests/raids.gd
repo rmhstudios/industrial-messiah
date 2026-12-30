@@ -131,7 +131,7 @@ func test_raid_allies() -> void:
 func test_raid_most() -> void:
 	for house in 4:
 		var q := siege_(house, 8, 15); var s: Sim = q[0]; s.crew = 2; s.add_part("wrath", Kind_.new()); if house == 2: s.raid.t = 42.0; run(s, 1.1)
-		s.raid.budget = 90.0; fight_(s); var most := most_(s); var help := false; ok(most == Data.WRATH.awake, "%s: %d at first" % [Raids.R.way[house], most]); if house == 2: ok(band_(s).filter(Raids.thing).size() > 2, "with their shields")
+		s.raid.budget = 140.0; fight_(s); var most := most_(s); var help := false; ok(most == Data.WRATH.awake, "%s: %d at first" % [Raids.R.way[house], most]); if house == 2: ok(band_(s).filter(Raids.thing).size() > 2, "with their shields")
 		for i in 600: s.tick(); hold_(s); most = maxi(most, most_(s)); help = help or s.ents.values().any(func(e): return e.kind == "guard" and e.band); if i == 150: for e in band_(s).slice(0, 12): s.hurt_enemy(e, 1e9)
 		ok(most <= Data.WRATH.awake, "%s: %d at most" % [Raids.R.way[house], most]); ok(help, "with friends among them: %s" % s.raid); ok(band_(s).all(func(e): return Raids.thing(e) or e.way == Raids.way(s.raid.style, e.sub)), "the second band fights like the first")
 	var c := siege_(0, 1, 8); var t: Sim = c[0]; var id: int = t.parts.wrath.muster("hold", 3, Vector2(0, 700), 500.0, {only = "raider"}); fight_(t); run(t, 2.0); ok(t.raid.state == "warn", "it waits for room"); fell_(t, id); run(t, 1.1); ok(t.raid.state == "fight", "and comes")

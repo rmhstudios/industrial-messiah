@@ -52,7 +52,7 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", strongholds = "res://scripts/sim/parts/strongholds.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -375,7 +375,10 @@ func request(peer: int, act: String, a: Array) -> void:
 		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
 		"build": _build(p, a[0], a[1], a[2])
-		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break
+		"line":
+			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
+			if no: toast(no, "bad", peer)   # once, not for every tile
+			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
@@ -565,10 +568,11 @@ func _clear_ruin(type: String, pos: Vector2i, rot: int) -> void:
 	for i in range(ruins.size() - 1, -1, -1): if ruins[i][0] == type and ruins[i][1] == pos and ruins[i][2] == rot: ruins.remove_at(i)
 ## Puts right everything within reach that the stores can pay for: rebuilds what was broken, then mends what is damaged.
 func _mend(p: P) -> void:
-	var up := 0; var fixed := 0; var spent := {}; var short := false
+	var up := 0; var fixed := 0; var spent := {}; var short := false; var barred := false
 	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 4 if r[0] == "beacon" else 3)   # a lamp stands on track
 	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < Data.MEND_REACH); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
 	for r in near:
+		if fac.holder((Vector2(r[1]) + Vector2.ONE * int(Data.BUILDINGS[r[0]].get("size", 1)) * 0.5) * Data.TILE) != "": barred = true; continue   # it waits until the ground is free again
 		if fac.can_place(r[0], r[1], r[2]) != "":
 			if order.call(r) != 2 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall, a lamp for its track
 			continue
@@ -582,7 +586,7 @@ func _mend(p: P) -> void:
 		var c := _part(Factory.price(b, covenant), Data.MEND * (1.0 - b.hp / b.maxhp)); if not can_afford(c): short = true; continue
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
 		b.hp = b.maxhp; fixed += 1; _upd(b)
-	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Nothing here needs mending", "bad" if short else "info", p.peer); return
+	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Others hold the ground it stood on" if barred else "Nothing here needs mending", "bad" if short or barred else "info", p.peer); return
 	var t := []; if up: t.append("%d rebuilt" % up)
 	if fixed: t.append("%d mended" % fixed)
 	var bill := []; for k in spent: if spent[k] > 0: bill.append("%d %s" % [spent[k], Data.ITEMS[k].name.to_lower()])
@@ -804,7 +808,7 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	if e.hp <= 0.0:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
-		happen("felled", players[peer].name if players.has(peer) else "", [e.sub])
+		happen("felled", players[peer].name if players.has(peer) else "", [e.sub]); parts.strongholds.fell(e)
 func hurt_worm(e: Ent, n: float, by := "") -> void:
 	if e.state == "roam": return
 	parts.jonah.hurt(e, n); e.hp -= n; e.hit = true; if by != "": e.by = by
@@ -1409,8 +1413,8 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
-	var foe: Ent = null; var bd := 70.0
-	for o: Ent in ents.values(): if o.kind == "enemy": var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
+	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
+	for o: Ent in ents.values(): if o.kind == "enemy" and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
@@ -1576,7 +1580,7 @@ func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "stays", "salt", "covenant", "brought"]
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
-const FORMAT := 4
+const FORMAT := 5
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
 func to_save(whole := true) -> Dictionary:
@@ -1619,4 +1623,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.gear = {"*": Data.GEAR.keys().filter(func(k): return k != "bag" and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	if d.format < 5: s.parts.strongholds.settle()
 	return s

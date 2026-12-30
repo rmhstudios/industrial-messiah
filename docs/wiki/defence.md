@@ -20,7 +20,7 @@ Each eye strikes the nearest raider in range once a second. It reaches further t
 
 ## Watchmen
 
-A tower keeps three watchmen. They go for raiders within 70 m of them, and a missing one is replaced after 20 seconds.
+A tower keeps three watchmen. They go for raiders within 70 m of them, but never further than 60 m from their tower, and leave [camps](held-ground.md) alone. A missing one is replaced after 20 seconds.
 
 - Each has 120 health and 12 more for every rank.
 - With the tempered blade researched they hit 1.5 times as hard, with the flaming sword twice as hard.

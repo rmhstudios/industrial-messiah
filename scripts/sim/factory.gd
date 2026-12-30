@@ -67,7 +67,7 @@ var struck := {}                       ## id -> B: hit since the crew was last t
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
-var keep_out: Array = []              ## [middle, metres] or [middle, metres, why]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
+var keep_out: Array = []              ## [middle, metres] or [middle, metres, why]: squares where nothing may be built, with a fourth value that is true a circle. Whoever puts something there says so, it is not saved here
 var water := -INF                      ## how high the flood stands, on both sides. What lies deeper than DROWN under it stands still, and nothing is built there
 const DROWN := 0.4
 var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
@@ -100,11 +100,16 @@ func _init(s) -> void:
 	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice); nat.wet_item = Data.IDX.water
 
 func kept(p: Vector2) -> bool:
-	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return true
+	for k in keep_out: if _in(k, p): return true
 	return false
+static func _in(k: Array, p: Vector2) -> bool: return absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1] and (k.size() < 4 or not k[3] or k[0].distance_to(p) < k[1])
 ## Why nothing may be built there, or "".
 func _barred(p: Vector2) -> String:
-	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return k[2] if k.size() > 2 else "Nothing may stand by the tree"
+	for k in keep_out: if _in(k, p): return k[2] if k.size() > 2 else "Nothing may stand by the tree"
+	return ""
+## Who holds the ground there, told in full, or "".
+func holder(p: Vector2) -> String:
+	for k in keep_out: if k.size() > 3 and k[3] and _in(k, p): return k[2]
 	return ""
 ## Machines of a kind, or of a type. Ask this instead of going through all of them.
 func of(kind: String) -> Array: return lists.get(kind, [])

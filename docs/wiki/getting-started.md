@@ -18,7 +18,7 @@ You land on a rock with 100 iron plates and 10 gearsets in the stores. In the fi
 1. Pitch the cottage on the rock. It is free, you can have one, and you can take it down and pitch it elsewhere. It gives stores, water, shade, 40 kW and a place to wake.
 2. Sift manna at the edge of First Meadow. The field is 235 m away and yours from the start. Unload at the cottage.
 3. Build a trade mast and sell the manna. Without a mast nobody buys.
-4. Dig iron ore by hand, then put an ore miner on the vein. There are four iron and three copper veins 58 to 95 m from where you land.
+4. Dig iron ore by hand, then put an ore miner on the vein. There are four iron and three copper veins 58 to 95 m from where you land. The nearest three are free, on the others [squatters](held-ground.md) have pitched their tents.
 5. Lead the ore by stream to a refiner's fire and the plates to the cottage. Build the same line for copper wire.
 6. Make gearsets in a craftsmen's hall. You need 20 for the first harvester alone.
 7. Build a scriptorium, research the manna harvester, build an Ark and buy the harvester there. The research needs rank 1.

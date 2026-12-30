@@ -97,6 +97,7 @@ static func near(p: Sim.P, at: Vector3, far: float) -> bool: return p.deck.dista
 func _piece(p: Sim.P, a: Array, far: float) -> Factory.B: var b := deck.piece(a[0]) if a and a[0] is int else null; return b if b and near(p, Deck.place(b), far) else null
 
 func _work(p: Sim.P, act: String, a: Array) -> void:
+	var no := s.fac.holder(_hull().pos) if act == "deck_line" and _hull() else ""; if no: s.toast(no, "bad", p.peer); return   # once, not for every piece
 	match act:
 		"deck_build": if a.size() > 2 and a[0] is String and a[1] is Vector2i and a[2] is int: _put(p, a[0], a[1], a[2])
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true)): break
@@ -107,7 +108,8 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false) -> bool:
 	if Data.BUILDINGS.has(type) and not s.has_tech(Data.BUILDINGS[type]): return false
 	if not near(p, Deck.AT + Vector3(at.x * 2.0 + 1.0, Deck.Y, at.y * 2.0 + 1.0), V.arm): return false
-	var why := deck.why(type, at, rot); if why != "":
+	var why := s.fac.holder(_hull().pos); if why == "": why = deck.why(type, at, rot)   # nor on what stands there
+	if why != "":
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
 	var cost := Data.scaled(Data.cost_in(type, s.covenant), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return false

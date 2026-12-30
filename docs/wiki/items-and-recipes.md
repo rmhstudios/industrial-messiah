@@ -38,6 +38,11 @@ Refined manna, pots of manna, manna essence and living water are what the market
 | Logic core | 190 | 90 |  | Craftsmen's hall | living water |
 | Manna essence | 135 | 700 |  | Refinery | living water |
 | Living water | 950 | 260 |  | Refinery |  |
+| Broken blade | 1 | 100 |  |  |  |
+| Shroud | 2 | 100 |  |  |  |
+| Black quill | 2 | 100 |  |  |  |
+| Live ember | 3 | 100 |  |  |  |
+| Seal of wrath | 10 | 50 |  |  |  |
 
 <!-- /data -->
 

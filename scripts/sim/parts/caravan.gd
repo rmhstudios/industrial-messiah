@@ -17,14 +17,14 @@ static func lifted(price: float, value: float, cost: float, people: int) -> floa
 static func pick(pack: Dictionary, last_: String, value: Callable, price: Callable, cost: float, people: int) -> String:
 	var best := ""; var most := 0.0001
 	for k: String in pack:
-		if k == last_ or pack[k] < C.sample or not Data.ITEMS.has(k): continue
+		if k == last_ or pack[k] < C.sample or not Data.ITEMS.has(k) or k in Data.SPOILS: continue
 		var now: float = price.call(k); var gain: float = (lifted(now, value.call(k), cost, people) - now) * float(Data.ITEMS[k].depth); if gain > most: most = gain; best = k
 	return best
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act == "sample" and a and a[0] is String: _sample(p, a[0])
 	return act == "sample"
 func _sample(p: Sim.P, k: String) -> void:
-	if not at.is_finite() or not Data.ITEMS.has(k) or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
+	if not at.is_finite() or not Data.ITEMS.has(k) or k in Data.SPOILS or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
 	var now := s.price(k); var to := lifted(now, s.value(k), s.cost_mul(), s.players.size())
 	if to <= now * 1.0001: s.toast("It cannot sell for more", "bad", p.peer); return
 	p.pack[k] -= C.sample; if p.pack[k] <= 0: p.pack.erase(k)
@@ -48,7 +48,7 @@ func _look() -> void:
 		camps += 1; _pitch(q); return
 	if _next >= GIVE_UP: _next = 0; _from = Vector2.INF
 func _good(q: Vector2) -> bool:
-	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q): return false
+	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
 	var lo := INF; var hi := -INF
 	for i in 9:
 		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)

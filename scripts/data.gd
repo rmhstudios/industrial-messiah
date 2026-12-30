@@ -840,7 +840,7 @@ const OBJECTIVES := [
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks refineries.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds while a banner stands there.", goal = 1, mark = "hold"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand.", goal = 40, mark = "", pick = "electronics"},
-	{id = "serpent", text = "Wake the crooked serpent and overcome it", why = "", goal = 1, mark = ""},
+	{id = "serpent", rank = 6, text = "Wake the crooked serpent and overcome it", why = "", goal = 1, mark = ""},
 	{id = "messiah", text = "Take all the manna this garden first held", why = "", goal = 1, mark = ""},
 ]
 ## The first rank at which one of these fields can be had by charter.

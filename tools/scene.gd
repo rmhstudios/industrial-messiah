@@ -25,7 +25,7 @@ func _ready() -> void:
 		var from := g * (Vector3(0, 0, 9.0) if name_.ends_with("gate") else Vector3(-4.0, 0, -22.0)); var folk := []
 		p.control = true; p.pos = from; p.yaw = atan2(g.basis.z.x, g.basis.z.z); Settings.profile.scenes = []
 		if name_.ends_with("wake"):   # the captain where the host would seat him, looking at his inner gate
-			var at := v.captain_at(); var door := v.world_at(Keeps.pairs(d.keep, "I")[0][0]); folk = [900 + row]; w.feature("captains").act(folk[0], "sit", at, atan2(at.x - door.x, at.z - door.z), 0.0)
+			var at := v.captain_at(); var door := v.world_at(Keeps.pairs(d.keep, "I")[0][0]); folk = [900 + row]; w.feature("captains")._new(folk[0], d.keep, at, 0.0); w.feature("captains").act(folk[0], "sit", at, atan2(at.x - door.x, at.z - door.z), 0.0)
 			print("SHOT %s sits at %s of his gate" % [d.keep, g.affine_inverse() * at])
 		if not Scene.play(name_, g, folk): printerr("SHOT no scene"); get_tree().quit(1); return
 		for i in times.size():

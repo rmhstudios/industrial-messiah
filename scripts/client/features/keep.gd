@@ -37,6 +37,8 @@ func flags(k: String) -> int: return rows[k][1] if rows.has(k) else 0
 func stands(k: String) -> bool: return flags(k) & 1 != 0
 
 # ---------------------------------------------------------------- what the host says
+## With the world, behind the loading cover: levelling the ground under a keep takes too long for a moment of play.
+func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void:
 	var told := {}
 	for r: Array in d.get("k", []):

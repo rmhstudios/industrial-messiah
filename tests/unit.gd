@@ -543,7 +543,7 @@ func test_chariot_room() -> void:
 	s.fac.add("track", t + Vector2i(n - 1, 0), 0); s.request(1, "chariot_buy", [b.id]); ok(c.list.size() == 1, "%d are enough" % n)
 	if c.list: s.request(1, "chariot_away", [c.list[0].id])
 	s.fac.remove(s.fac.at(t + Vector2i(2, 0))); s.fac.add("beacon", t + Vector2i(2, 0), 0); for i in 12: s.fac.add("track", t + Vector2i(n + i, 0), 0)
-	ok(s.fac.rails.put(777, t.x + 14, t.y, 1), "another one behind the lamp"); s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty() and toasts_(said).back().begins_with("Track taken"), "in the way: %s" % toasts_(said).back())
+	ok(s.fac.rails.put(777, t.x + 14, t.y, 1), "another one behind the lamp"); s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty() and toasts_(said).back().begins_with("The track is taken"), "in the way: %s" % toasts_(said).back())
 
 ## Where chariots meet serpents that swallow and friends who have fallen.
 func test_chariot_jonah() -> void:
@@ -2876,7 +2876,7 @@ func test_leviathan_yard() -> void:
 	# no place at all: it stays where it is and says so
 	var said := []; s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
 	e.pos = Data.erg_center(0); for y in range(-70, 71, 4): for x in range(-70, 71, 4): var v := Vector2i(x, y); if s.fac.at(v) == null and s.fac.piece(v, 0) == null: s.fac.add("floor", v, 0)
-	s._call_lifter(e); ok(e.call == 0.0 and said.any(func(q): return "of rock by home" in q), "says there is no place: %s" % [said])
+	s._call_lifter(e); ok(e.call == 0.0 and said.any(func(q): return "of flat rock near home" in q), "says there is no place: %s" % [said])
 	# a wall near the bite is hurt like any building
 	var w := s.fac.add("wall", Vector2i(200, 200), 0); var hp := w.hp; var o := s.spawn("worm", w.center() + Vector2(11, 0), "old"); s._bite(o); ok(w.hp < hp, "an old serpent breaks walls further out"); var n := NativeWorms.new(); n.setup(s.terrain.nat)
 	for i in 60: n.begin(); n.step(1, "circle", i / 60.0, Vector2(300, 300), 0.0, 2.0, 1.0 / 60.0)
@@ -4199,7 +4199,7 @@ func test_land_shrines() -> void:
 func test_land_shrines_smoke() -> void:
 	var s := sim(); for i in 5: s.fac.add("shrine", Vector2i(-200 + i * 7, 200), 0); s.fac.add("smelter", Vector2i(-200 + i * 7, 196), 0); s.fac.add("smelter", Vector2i(-200 + i * 7, 204), 0)
 	s._count_buildings(); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var said := []; var heard := func(m, q, _to = 0): if m == "ach" or m == "toast" and "pilgrim" in str(q[0]).to_lower(): said.append(q if m == "ach" else q[0])
-	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(said.size() == 1 and "grove" in str(said[0]).to_lower(), "said once: %s" % [said])
+	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(said.size() == 1 and "olives" in str(said[0]).to_lower(), "said once: %s" % [said])
 	var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); u.raid_t = 1e9; u.emit = heard; said.clear(); u.join(1, "A"); run(u, 6.0); ok(u.pilgrims() == 25 and said.is_empty(), "and not again after a load: %d, %s" % [u.pilgrims(), said]); u.parts.land.fix(1.0); ok(u.pilgrims() == 50, "all of them on living land"); u.parts.land.fix(0.0); ok(said.filter(func(q): return q != "pilgrims").is_empty(), "nor when they leave again")
 	var w := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); w.fac.remove(w.fac.of("shrine")[0]); ok(w.pilgrims() <= 50, "taken down before it opens")
 
@@ -5567,7 +5567,7 @@ func test_flood_kept() -> void:
 	var s := ended(); var log := []; s.archive = func(n: String) -> String: log.append([n, s.parts.flood.phase, s.ents.size()]); return "No room"
 	var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
 	var had := s.fac.all.size(); s.save_name = "Eden"; pour(s); ok(log.size() == 1 and log[0][0] == "Eden before the flood" and log[0][1] == 0, "written before the first drop: %s" % [log]); ok(s.parts.flood.phase == 0 and not s.ending() and s.fac.all.size() == had and s.fac.keep_out.size() == 1, "no save, no rain")
-	ok("Old garden not kept: No room. No rain" in said, "and it says why")
+	ok("The old garden could not be kept: No room. No rain falls" in said, "and it says why")
 	s.archive = func(_n: String) -> Variant: return null
 	pour(s); ok(s.parts.flood.phase == 0, "no answer is no good answer")
 	s.archive = func(_n: String) -> String: return ""

@@ -6,7 +6,7 @@ const BIG := 3.0; const UNIT := 1.75 * BIG
 ## does, t: a pose of native/src/crooked.rs and how long it has been at it. cam: [yaw, pitch, metres, fov, what it looks at]. 0 is in front of it, 90 its right side.
 const SHOTS := {
 	rear = {does = "rear", t = 0.6, cam = [66, 3, 320, 36, Vector3(0, 52, 18)], man = [Vector3(14, 0, -38)]},
-	strike = {does = "strike", t = 0.0, cam = [52, 9, 190, 34, Vector3(0, 14, -28)], man = [Vector3(21, 0, -86), Vector3(27, 0, -79)]},
+	strike = {does = "strike", t = 0.0, cam = [52, 9, 190, 34, Vector3(0, 14, -28)], man = [Vector3(17, 0, -82), Vector3(20, 0, -79), Vector3(15, 0, -77)]},
 	breathe = {does = "breathe", t = 0.5, cam = [64, 11, 300, 34, Vector3(0, 14, -48)], man = [Vector3(34, 0, -120)], breath = true, clock = 0.722},
 	coil = {does = "coil", t = 0.0, ring = 62.0, cam = [25, 35, 330, 36, Vector3(0, 0, 4)], man = [Vector3(4, 0, 6), Vector3(-5, 0, 2)]},
 	swim = {does = "swim", t = 4.0, cam = [55, 14, 340, 36, Vector3(0, 2, 55)], man = [Vector3(22, 0, -46)]},
@@ -19,7 +19,7 @@ const SHOTS := {
 	dist200 = {does = "rear", t = 0.6, at = Vector3(55, 0, 0), yaw = -75, cam = [0, 1.5, 200, 66, Vector3(0, 48, 0)], worm = Vector3(-90, 0, -5), man = [Vector3(-40, 0, -5)]},
 	dist200_low = {does = "swim", t = 4.0, at = Vector3(40, 0, 0), yaw = -90, cam = [0, 2.5, 200, 55, Vector3(0, 14, 0)], worm = Vector3(-70, 0, 0)},
 	dist200_mask = {does = "rear", t = 0.6, at = Vector3(55, 0, 0), yaw = -75, cam = [0, 1.5, 200, 66, Vector3(0, 48, 0)], worm = Vector3(-90, 0, -5), mask = true},
-	dist200_far = {does = "circle", t = 3.0, at = Vector3(70, 0, 0), cam = [0, 5, 200, 62, Vector3(0, 20, 0)], worm = Vector3(-90, 0, 0), far = true, mask = true},
+	dist200_far = {does = "rear", t = 0.6, at = Vector3(55, 0, 0), yaw = -75, cam = [0, 1.5, 200, 66, Vector3(0, 48, 0)], worm = Vector3(-90, 0, -5), far = true, mask = true},
 	sloughed = {does = "", skin = true, cam = [58, 34, 46, 38, Vector3(0, 0, 0)], man = [Vector3(5.5, 0, -8), Vector3(-4, 0, 9)]},
 }
 var sky: SkyView; var cam: Camera3D; var figs: Figures; var post: ColorRect; var ink: MeshInstance3D; var ground: MeshInstance3D; var nodes: Array[Node] = []

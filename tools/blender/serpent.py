@@ -49,6 +49,12 @@ def shields(M, m, S, items, lift=0., under=None):
     put(M, m, bm)
 def crown_(pts, k=1.12):
     r = V(*pts[0]); return [r+(V(*p)-r)*k for p in pts]
+def crown(M, pts, r0, r1=.03, seg=10):
+    """A horn of the crown: two bands of gold at its root, and its last kink plum, so that it stands off the sky."""
+    P = [V(*p) for p in pts]; n = len(P)-1; at = lambda i: r1+(r0-r1)*(1-i/n)**.85
+    horn(M, 'crownhorn', P[:n], r0, at(n-1), seg, .11); horn(M, 'hoarcrest', P[n-1:], at(n-1)*1.04, r1, seg)
+    if not FAR:
+        for t in (.45, .85): d = (P[1]-P[0]).normalized(); horn(M, 'gild', [P[0].lerp(P[1], t)-d*.09, P[0].lerp(P[1], t)+d*.09], r0*(1-t/n*.85)*1.18, r0*(1-t/n*.85)*1.16, seg)
 def horn(M, m, pts, r0, r1=.02, seg=8, ridges=0., flat=1.):
     """A tapering horn through pts, straight from one to the next: its kinks are what makes it crooked. ridges: rings of growth."""
     P = [V(*p) for p in pts]; K = []
@@ -199,16 +205,17 @@ def head(M):
     # nostrils, on a knob at the end of the snout: smoke goes out of them (Job 41:20)
     for s in (-1, 1):
         M.ball('hoar', (s*.62,8.35,.78), .50, (1,1.25,.85), lod(14, 6))
-        M.ball('maw', (s*.80,8.78,.92), .24, (1,.7,1.1), lod(10, 4))
+        M.ball('maw', (s*.78,8.80,.92), .16, (1,.6,1.2), lod(10, 4))
         if not FAR: horn(M, 'hoarcrest', [(s*1.0,8.15,.95), (s*1.28,7.4,1.5), (s*1.2,6.6,1.55)], .2, .02, 6)
     for s in (-1, 1): eye(M, s)
     tusks(M, UPPER, -.30, -1, lod([(8.55,1.25), (7.75,.55), (6.8,.45), (5.8,.6), (4.7,.5), (3.6,.95), (2.6,.55)], [(8.4,1.2), (3.6,.9)]))
     # the crown: seven long horns and their like, every one bent twice, swept back and up. One was broken long ago
     for s in (-1, 1):
-        if s < 0: horn(M, 'crownhorn', crown_([(s*1.5,.9,1.85), (s*2.3,-1.2,3.9), (s*2.2,-3.6,4.2), (s*3.2,-5.6,6.9), (s*3.0,-8.6,7.4)]), .82, .03, 10, .11)
+        if s < 0: crown(M, crown_([(s*1.5,.9,1.85), (s*2.3,-1.2,3.9), (s*2.2,-3.6,4.2), (s*3.2,-5.6,6.9), (s*3.0,-8.6,7.4)]), .82)
         else:
             horn(M, 'crownhorn', crown_([(s*1.5,.9,1.85), (s*2.3,-1.2,3.9), (s*2.2,-3.6,4.2), (s*2.65,-4.5,5.35)]), .82, .40, 10, .11)
-            horn(M, 'scar', crown_([(s*1.5,.9,1.85), (s*2.62,-4.42,5.25), (s*2.75,-4.75,5.55)])[1:], .42, .26, 10)
+            end = crown_([(s*1.5,.9,1.85), (s*2.65,-4.5,5.35)])[1]
+            for d, l in (((.15,-.25,.55), .9), ((-.2,-.5,.25), .55), ((.3,-.45,.1), .5)): horn(M, 'tusk', [end+V(*d)*.25, end+V(*d)*l*1.3], .2, .02, 5)   # what is left of it: splinters
         horn(M, 'crownhorn', crown_([(s*2.2,.1,1.0), (s*3.5,-1.8,1.9), (s*3.5,-3.9,1.5), (s*4.5,-6.2,2.9)]), .60, .03, 8, .11)
         horn(M, 'hoarcrest', [(s*2.35,-.2,.0), (s*3.4,-1.8,-.1), (s*3.3,-3.2,-.8), (s*4.0,-4.8,-.5)], .40, .02, 7, .08)
         horn(M, 'crownhorn', crown_([(s*.65,1.7,2.1), (s*.95,.2,3.9), (s*.8,-1.7,4.3), (s*1.15,-3.0,6.0)]), .40, .02, 8, .11)
@@ -217,7 +224,7 @@ def head(M):
     for y, h, z in ((6.1,.8,.8), (4.7,1.0,1.0), (3.2,1.45,1.55), (1.45,2.2,2.1), (-.35,3.3,1.95)):
         blade(M, 'hoarcrest', [(y+.7,z-.25), (y+.05,z+h*.55), (y-1.45,z+h), (y-.8,z+h*.45), (y-1.25,z+h*.28), (y-.85,z-.25)], .17)
     # an old welt across the snout and down one cheek
-    horn(M, 'scar', [(-1.05,6.3,.55), (-.3,6.0,.98), (.6,5.55,.98), (1.35,4.9,.35), (1.6,4.4,-.15)], .11, .03, 6)
+    horn(M, 'scar', [(-1.05,6.3,.55), (-.3,6.0,.98), (.6,5.55,.98), (1.35,4.9,.35), (1.6,4.4,-.15)], .14, .04, 6)
     if not FAR: horn(M, 'scar', [(-.75,7.0,.55), (.05,6.75,.93), (.85,6.3,.62)], .11, .03, 5)
     for s in (-1, 1): lid(M, s, 'lid%d' % (0 if s < 0 else 1), True)
     for s in (-1, 1): lid(M, s, 'lid%d' % (2 if s < 0 else 3), False)
@@ -243,7 +250,7 @@ def head(M):
 def scar(M):
     """An old wound healed: three welts across a flank, to lay on any ring."""
     S = ell(2.55, 2.40, -2.1, 1.9)
-    for k, (v0, v1, u, r) in enumerate(((.14, .29, .80, .09), (.17, .32, .60, .11), (.21, .30, .44, .08))):
+    for k, (v0, v1, u, r) in enumerate(((.13, .30, .80, .12), (.16, .33, .60, .14), (.20, .31, .44, .10))):
         P = [S(u-.35*t+.04*sin(t*7+k), v0+(v1-v0)*t) for t in [i/6 for i in range(7)]]; P = [p+V(p.x, 0, p.z).normalized()*.40 for p in P]; horn(M, 'scar', P[:4], r*.4, r, 6); horn(M, 'scar', P[3:], r, r*.3, 6)
 @model
 def mound(M):

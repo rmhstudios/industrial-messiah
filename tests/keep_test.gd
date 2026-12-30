@@ -164,7 +164,8 @@ func test_keep_cap() -> void:
 	var q := kept_(8); var s: Sim = q[0]; var k := k_(s, "tubal"); var p := KeepRules.plan("tubal")
 	for i in 8: stand_(s, p.chambers[i % p.chambers.size()], i + 1, "tubal")
 	run(s, 1.0); var total := 0; for c: int in k.living: total += k.living[c].size()
-	ok(s.count_ents("enemy") == Data.WRATH.awake and total > Data.WRATH.awake, "%d awake of %d" % [s.count_ents("enemy"), total])
+	var up: int = s.ents.values().filter(func(e): return e.kind == "enemy" and not Raids.thing(e)).size()   # the manna works beside it are a thing
+	ok(up == Data.WRATH.awake and total > Data.WRATH.awake, "%d awake of %d" % [up, total])
 	var left_ := 0; for c: int in k.inside: left_ += k.inside[c].size()
 	ok(left_ == total - Data.WRATH.awake, "the rest wait as numbers")
 	for i in 40: for e: Sim.Ent in foes_(s, "tubal"): s.hurt_enemy(e, 1e9, 1); run(s, 0.1)

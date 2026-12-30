@@ -48,7 +48,7 @@ func go_with(e: Sim.Ent, dt: float, p: Sim.P) -> void:
 		if not Sim.on_foot(o) or o.pos.distance_to(at) > (W.close if Strongholds.idle(o) else W.fight): continue
 		var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else at + back.rotated(fposmod(e.id * 2.1, 2.4) - 1.2) * (2.4 + e.id % 2)
-	var d := to - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
+	var d: Vector2 = s.parts.strongholds.way(e.pos, to) - e.pos; if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
 		e.state = "fight"
 		if e.cd <= 0.0:

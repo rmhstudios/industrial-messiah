@@ -6,6 +6,12 @@ class_name Forts extends RefCounted
 const R := 33.0       ## nothing reaches farther from the middle
 const OUTER := 30.0   ## the circle of Gihon's outer wall
 const INNER := 11.7   ## and of the inner one
+## What a body walks through here besides `Data.SOFT.all`: cloth, and moss. A hanging that closes the way stops it like a wall. THROUGH: plants.
+const CLOTH := ["house", "laurel", "sepal"]
+const HANGING := ["forts/gihon_screen"]
+const THROUGH := ["forts/euphrates_reeds", "forts/euphrates_creeper"]
+const CELLS := 140                               ## across a plan, half a metre each
+const PLANS := "res://assets/forts/plans.txt"   ## walls for the raiders, baked from the models: tools/forts_plan.gd
 
 ## -> [x, z] at so many degrees from the gate, so far from the middle.
 static func at(deg: float, r: float) -> Vector2: return Vector2(sin(deg_to_rad(deg)), -cos(deg_to_rad(deg))) * r
@@ -138,8 +144,23 @@ static func _euphrates() -> Array:
 
 ## The fortress of whoever holds that field (number in Data.ERGS), in the world: [[model, place, heading], ...]. A heading as in `Strongholds.camp`.
 static func stands(ter: Terrain, field: int) -> Array:
-	var c: Vector2 = ter.outposts[field]; var way := Data.erg_center(field) - c; var h := atan2(-way.x, -way.y)
-	return rows(field % Data.HOUSES.size()).map(func(q: Array) -> Array: return [q[0], c + Vector2(q[1], q[2]).rotated(-h), wrapf(h + deg_to_rad(q[3]), -PI, PI)])
+	var h := heading(ter, field)
+	return rows(field % Data.HOUSES.size()).map(func(q: Array) -> Array: return [q[0], out(ter, field, Vector2(q[1], q[2])), wrapf(h + deg_to_rad(q[3]), -PI, PI)])
+
+## Does a body walk through that material of that model?
+static func soft(model: String, material: String) -> bool:
+	return model in THROUGH or material in Data.SOFT.all or material in CLOTH and not model in HANGING
+
+## The plan of each house's walls, by house number: see native/src/fort.rs.
+static func plans() -> Dictionary:
+	var l := FileAccess.get_file_as_string(PLANS).split("\n\n", false); var r := {}
+	for i in l.size(): r[i + 1] = l[i]
+	return r
+
+## The heading of the fortress of that field, as `stands` turns it.
+static func heading(ter: Terrain, field: int) -> float: var way: Vector2 = Data.erg_center(field) - ter.outposts[field]; return atan2(-way.x, -way.y)
+## From the fortress's own frame into the world.
+static func out(ter: Terrain, field: int, p: Vector2) -> Vector2: return ter.outposts[field] + p.rotated(-heading(ter, field))
 
 ## Where guards stand, in the fortress's own frame.
 static func posts(house: int) -> Array:

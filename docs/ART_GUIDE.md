@@ -38,7 +38,7 @@ python tools/blender/eden.py serpent_head serpent_seg
 
 Needs `pip install bpy numpy`.
 
-`detail.py` holds what makes a building look built: `mass` (a leaning block of masonry with recessed openings), `plates` on a `Drum`, `Quad` or `Loft`, `slab`, `pipe`, `rail`, `ladder`, `cage`, `walk`. `sculpt.py` carves smooth bodies such as the statue from blended volumes. Keep a building between 5k and 30k triangles, the statue under 40k. Rails thinner than 6 cm across break up from afar.
+`detail.py` holds what makes a building look built: `mass` (a leaning block of masonry with recessed openings), `plates` on a `Drum`, `Quad` or `Loft`, `slab`, `pipe`, `rail`, `ladder`, `cage`, `walk`. `sculpt.py` carves smooth bodies such as the statue from blended volumes. Keep a building between 5k and 30k triangles, the statue under 40k, the Tower of Babel under 50k. Rails thinner than 6 cm across break up from afar.
 
 ### Machines are creatures, plants and small buildings
 
@@ -53,6 +53,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `behemoth` | tortoise with a garden on its shell (Job 40:15). A deck in the garden, a stair down over its tail, and from its last step a ladder of marble rungs between two vines where the ground falls away (`ladder`, one rung) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
+| `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
 | `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |

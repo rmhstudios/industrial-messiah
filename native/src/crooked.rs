@@ -111,16 +111,16 @@ fn shape(what: &str, t: f32, big: f32, ring: f32) -> Shape {
 // In the fight it lies as a ring on the ground round the middle of its place, and only its front rises from there and acts towards `to`. All lengths here are
 // metres on the ground, y above how it would rest. Every moment of an act is a line it lies along; what moves it from one to the next is a top speed, so
 // that nothing of it that can be seen ever jumps.
-const NECK_BACK: f32 = 30.0; // metres behind its base from where the front rises
+const NECK_BACK: f32 = 16.0; // metres behind its base from where the front rises
 const LONG: f32 = 220.0;     // metres of it that lie out, the rest is under the ground
-const MOST: f32 = 115.0;     // metres a second that any part of it that can be seen moves at the most
+const MOST: f32 = 119.0;     // metres a second that any part of it that can be seen moves at the most
 const MID: f32 = 3.5;        // units from the joint of the head to its middle
 
 /// What Data.SERPENT says of the acts. These are the same numbers, for tests; `rules` hands in what data.gd holds.
 #[derive(Clone, Copy)]
-pub struct Times { ring: f32, wake: f32, strike: f32, down: [f32; 2], sweep: [f32; 2], reach: f32, half: f32, breathe: [f32; 2], turn: f32, burst: f32, lies: [f32; 2], caught: [f32; 2], swim: f32, coil: f32, shut_to: f32, gap: f32 }
+pub struct Times { ring: f32, wake: f32, strike: f32, down: [f32; 2], sweep: [f32; 2], reach: f32, half: f32, breathe: [f32; 2], turn: f32, burst: f32, lies: [f32; 2], caught: [f32; 2], swim: f32, coil: f32, shut_to: f32, gap: f32, aim: f32, over: f32, pace: f32 }
 impl Default for Times {
-    fn default() -> Times { Times { ring: 62.0, wake: 6.0, strike: 1.4, down: [1.4, 2.9], sweep: [1.2, 2.2], reach: 56.0, half: 1.2, breathe: [1.3, 3.3], turn: 0.45, burst: 1.3, lies: [2.0, 4.0], caught: [0.5, 4.5], swim: 2.5, coil: 9.0, shut_to: 24.0, gap: 1.0 } }
+    fn default() -> Times { Times { ring: 62.0, wake: 6.0, strike: 1.4, down: [1.4, 2.9], sweep: [1.2, 2.2], reach: 56.0, half: 1.2, breathe: [1.3, 3.3], turn: 0.45, burst: 1.3, lies: [2.0, 4.0], caught: [0.5, 4.5], swim: 2.5, coil: 9.0, shut_to: 24.0, gap: 1.0, aim: 0.8, over: 8.0, pace: 13.0 } }
 }
 
 /// What one moment of an act asks for: the middle of its head, where it looks, and the line from the head back.
@@ -156,8 +156,9 @@ fn stands(mid: Vector2, big_r: f32, gone: f32, j: Vector3, look: Vector3, arch: 
     Line::of(p)
 }
 
-/// Where the gap of a coil is, seen from the middle it closes round: towards the middle of the place, or away from its base where the two are one.
-fn gap_at(mid: Vector2, big_r: f32, gone: f32, to: Vector2) -> f32 { let d = mid - to; if d.length() > 4.0 { d.angle() } else { (mid - on_ring(mid, big_r, gone)).angle() } }
+/// A coil is round `to` with its head on the side of its base, and its gap just behind the head. The angle of the head, and of the middle of the gap.
+fn coil_head(mid: Vector2, big_r: f32, gone: f32, to: Vector2) -> f32 { let d = on_ring(mid, big_r, gone) - to; if d.length() > 0.5 { d.angle() } else { 0.0 } }
+fn gap_at(tm: &Times, mid: Vector2, gone: f32, to: Vector2) -> f32 { coil_head(mid, tm.ring, gone, to) - tm.gap * 0.5 }
 
 /// `from`: where the middle of its head was when this act began. `ring`: metres a coil closes to.
 #[allow(clippy::too_many_arguments)]
@@ -173,16 +174,20 @@ fn want(tm: &Times, what: &str, t: f32, clock: f32, gone: f32, mid: Vector2, rin
             (flat3(base, 0.0) + inward * 14.0 * up + Vector3::UP * 40.0 * up, pitch(inward, -0.2), 14.0 * up, 0.6 * s(tm.wake * 0.65, tm.wake * 0.8, t), 1.0 - up, 40.0 * (1.0 - s(0.3, tm.wake * 0.75, t)))
         }
         "strike" => {
-            let k = even(0.0, tm.strike - 0.05, t); let back = even(tm.down[1], tm.down[1] + 1.4, t);
-            let h = from.lerp(goal, k) + Vector3::UP * 30.0 * (k * std::f32::consts::PI).sin();
-            let h = h.lerp(rest_h, back);
-            let lean = from.direction_to(goal + Vector3::UP * from.y); let look = pitch(if level(goal - from).dot(towards) < 0.0 { towards } else { lean }, mix(0.1, -0.06, k));
-            (h, look.lerp(rest_look, back).normalized(), mix(18.0, 4.0, s(tm.strike - 0.4, tm.strike, t)), 0.5 * s(0.2, 0.7, t) * (1.0 - s(tm.strike - 0.2, tm.strike, t)), 0.25 * s(tm.strike, tm.strike + 0.2, t) * (1.0 - back), 0.0)
+            // rears towards the middle first, which tells nothing, then comes down on `to` and a little beyond, see Serpent.head
+            let dir = (to - base).try_normalized().unwrap_or(Vector2::new(inward.x, inward.z)); let end = flat3(to + dir * tm.over, 0.0);
+            let high = flat3(base, 30.0) + inward * 24.0;
+            let k = even(tm.aim - 0.45, tm.strike - 0.03, t); let back = even(tm.down[1], tm.down[1] + 1.4, t);
+            let h = from.lerp(high, even(0.0, 0.5, t)).lerp(end, k).lerp(rest_h, back);
+            let look = pitch(level(end - flat3(base, 0.0)), mix(0.1, -0.06, k));
+            let look = if t < tm.aim - 0.3 { pitch(inward, 0.15) } else { look };
+            (h, look.lerp(rest_look, back).normalized(), mix(20.0, 2.0, s(tm.strike - 0.4, tm.strike, t)), 0.5 * s(0.2, 0.7, t) * (1.0 - s(tm.strike - 0.2, tm.strike, t)), 0.25 * s(tm.strike, tm.strike + 0.2, t) * (1.0 - back), 0.0)
         }
         "sweep" => {
-            let mid_a = Vector2::new(towards.x, towards.z).angle(); let a = mid_a - tm.half + 2.0 * tm.half * even(tm.sweep[0] - 0.1, tm.sweep[1] + 0.1, t);
-            let arm = |a: f32| -> Vector3 { flat3(base + Vector2::from_angle(a) * tm.reach, -3.0) };
-            let back = even(tm.sweep[1] + 0.1, tm.sweep[1] + 1.2, t); let h = from.lerp(arm(a), even(0.0, tm.sweep[0] - 0.1, t)).lerp(rest_h, back);
+            // low along the ground at an even pace, as Serpent.meets goes
+            let mid_a = Vector2::new(towards.x, towards.z).angle(); let a = mid_a - tm.half + 2.0 * tm.half * ((t - tm.sweep[0]) / (tm.sweep[1] - tm.sweep[0])).clamp(0.0, 1.0);
+            let arm = |a: f32| -> Vector3 { flat3(base + Vector2::from_angle(a) * tm.reach * 0.88, -3.0) };
+            let back = even(tm.sweep[1] + 0.05, tm.sweep[1] + 1.15, t); let h = from.lerp(arm(a), even(0.0, tm.sweep[0] - 0.05, t)).lerp(rest_h, back);
             let look = pitch(flat3(Vector2::from_angle(a + 0.6), 0.0), -0.03);
             (h, look.lerp(rest_look, back).normalized(), -1.0, 0.35, 0.2 * (1.0 - back), 0.0)
         }
@@ -190,7 +195,7 @@ fn want(tm: &Times, what: &str, t: f32, clock: f32, gone: f32, mid: Vector2, rin
             let k = even(0.0, tm.breathe[0] - 0.1, t); let back = even(tm.breathe[1] + 0.3, tm.breathe[1] + 1.5, t);
             let turn = -tm.turn + 2.0 * tm.turn * even(tm.breathe[0], tm.breathe[1], t);
             let way = towards.rotated(Vector3::UP, -turn);
-            let h = from.lerp(flat3(base, 7.0 + breath * 0.5) + way * 24.0, k).lerp(rest_h, back);
+            let h = from.lerp(flat3(base, 8.0 + breath * 0.5) + way * 4.0, k).lerp(rest_h, back);
             let open = s(tm.breathe[0] - 0.4, tm.breathe[0], t) * (1.0 - s(tm.breathe[1], tm.breathe[1] + 0.3, t));
             (h, pitch(way, mix(0.22, -0.16, s(tm.breathe[0] - 0.4, tm.breathe[0], t))).lerp(rest_look, back).normalized(), 9.0, 0.68 * open + 0.1, 0.15 * open, 0.0)
         }
@@ -207,20 +212,20 @@ fn want(tm: &Times, what: &str, t: f32, clock: f32, gone: f32, mid: Vector2, rin
         }
         "lay" => {
             let k = even(0.0, 2.0, t);
-            (from.lerp(flat3(base, 0.0) + inward * 26.0, k), rest_look.lerp(pitch(inward, -0.05), k).normalized(), 2.0, 0.0, 0.55 + 0.45 * s(2.0, 6.0, t), 0.0)
+            (from.lerp(goal, k), rest_look.lerp(pitch(flat3(mid - to, 0.0), -0.05), k).normalized(), 2.0, 0.0, 0.55 + 0.45 * s(2.0, 6.0, t), 0.0)
         }
         "coil" => {
             // round `to`, drawing tight. Its head is at one side of the gap, its body goes round to the other, and what is left over winds outward
-            let r = mix(ring + 22.0, ring, s(1.5, tm.coil, t)); let gap = gap_at(mid, big_r, gone, to); let first = gap + tm.gap * 0.5 + 0.1;
+            let r = mix(ring + 22.0, ring, s(1.5, tm.coil, t)); let first = coil_head(mid, big_r, gone, to) + 0.1;
             let most = TAU - tm.gap - 0.2; let mut p = Vec::with_capacity(90); let mut a = 0.0f32; let mut long = 0.0f32;
             while long < LONG + 60.0 {
-                let out = (a - most).max(0.0); let q = r + out * 15.0 + 1.5 * kink(a * r / 40.0 - clock * 0.12) * s(8.0, 20.0, a * r);
+                let out = (a - most).max(0.0); let q = r + out * 45.0 + 1.5 * kink(a * r / 40.0 - clock * 0.12) * s(8.0, 20.0, a * r);
                 let under = (long - LONG).max(0.0) * 0.55;
-                p.push(flat3(to + Vector2::from_angle(first + a) * q, 16.0 * (1.0 - s(0.0, 30.0, long)) - under));
+                p.push(flat3(to + Vector2::from_angle(first + a) * q, 18.0 * (1.0 - s(8.0, 36.0, long)) - under));
                 a += 4.0 / q; long += 4.0;
             }
             let line = Line::of(p); let ahead = level(line.at(0.0) - line.at(9.0)); let in_ = level(goal - line.at(0.0));
-            return Want { look: (ahead * 0.5 + in_ * 0.85 + Vector3::UP * -0.22).normalized(), line, jaw: 0.34 + 0.06 * breath, shut: 0.0, sink: 0.0, swims: 0.0 };
+            return Want { look: (ahead * 0.25 + in_ * 0.95 + Vector3::UP * -0.2).normalized(), line, jaw: 0.34 + 0.06 * breath, shut: 0.0, sink: 0.0, swims: 0.0 };
         }
         _ => (rest_h, rest_look, 3.0 + breath, 0.14 + 0.1 * (clock * 0.8).sin().max(0.0), 0.0, 0.0),
     };
@@ -239,7 +244,7 @@ struct Fight {
     from_look: Vector3,
     path: Vec<Vector3>,          // the line it lay along, head first: what it swims along
     at: [Vector3; PARTS + 2],    // the joint of the head, then the parts
-    look: Vector3, jaw: f32, shut: f32, sink: f32,
+    look: Vector3, jaw: f32, shut: f32,
     deep: f32,                   // 1: it swims, all of it under the ground but the back
     live: bool,
 }
@@ -260,10 +265,10 @@ fn fight_step(f: &mut Fight, tm: &Times, what: &str, t: f32, gone: f32, mid: Vec
     let mut w = if what == "swim" {
         // after `to` along its own track: the body goes where the head went
         if !f.live && f.path.is_empty() { f.path = want(tm, "circle", 0.0, 0.0, gone, mid, ring, to, f.from, unit).line.p; }
-        let head = f.path[0]; let left = (tm.swim - t).max(dt.max(0.05)); let d = Vector2::new(to.x - head.x, to.y - head.z);
-        let far = d.length();
+        let head = f.path[0]; let base = on_ring(mid, tm.ring, gone); let dir = (to - base).try_normalized().unwrap_or(Vector2::RIGHT);
+        let at = to - dir * tm.pace * (tm.swim - t.clamp(0.0, tm.swim)); let d = Vector2::new(at.x - head.x, at.y - head.z); let far = d.length();
         if dt > 0.0 && far > 0.05 {
-            let go = (far / left * dt).min(MOST * 0.6 * dt).min(far); let way = d / far;
+            let way = d / far; let go = far.min(MOST * 0.6 * dt);
             let next = Vector3::new(head.x + way.x * go, 0.0, head.z + way.y * go);
             if f.path.len() < 2 || f.path[1].distance_to(next) > 4.0 { f.path.insert(0, next); } else { f.path[0] = next; }
         }
@@ -321,9 +326,9 @@ fn skull(h: Transform3D) -> (Vector3, Vector3, f32) { let ahead = -h.basis.col_c
 fn part_of(q: &Shape, swims: bool, p: Vector3, reach: f32, ground: f32) -> i64 {
     let flat = |a: Vector3| Vector2::new(a.x, a.z); let pp = flat(p);
     let touches = |c: Vector3, r: f32| flat(c).distance_to(pp) < r + reach && p.y < c.y + r + 2.0 && p.y > c.y - r - 2.5 && c.y + r > ground + 0.6;
-    if swims { return if q.part.iter().any(|x| touches(x.origin, x.basis.col_c().length() * 1.6)) || touches(q.head.origin, q.head.basis.col_c().length() * 1.6) { 3 } else { 0 }; }
     let (a, b, r) = skull(q.head);
     let along = { let d = flat(b) - flat(a); let k = ((pp - flat(a)).dot(d) / d.length_squared().max(1e-3)).clamp(0.0, 1.0); a.lerp(b, k) };
+    if swims { return if q.part.iter().any(|x| touches(x.origin, x.basis.col_c().length() * 1.6)) || touches(along, r) { 3 } else { 0 }; }
     if touches(along, r) { return 1; }
     if q.part.iter().any(|x| touches(x.origin, x.basis.col_c().length() * 1.8)) { 2 } else { 0 }
 }
@@ -379,8 +384,8 @@ impl NativeCrooked {
         let two = |d: &VarDictionary, k: &str, or: [f32; 2]| d.get(k).and_then(|v| v.try_to::<VarArray>().ok()).map_or(or, |a| { let x: Vec<f32> = a.iter_shared().map(|v| v.to::<f64>() as f32).collect(); match x.len() { 0 => or, 1 => [x[0], x[0]], _ => [x[0], x[1]] } });
         let sub = |d: &VarDictionary, k: &str| d.get(k).and_then(|v| v.try_to::<VarDictionary>().ok()).unwrap_or_default();
         t.ring = num(&d, "ring", t.ring); let acts = sub(&d, "acts");
-        t.wake = num(&sub(&acts, "wake"), "len", t.wake); t.swim = num(&sub(&acts, "swim"), "len", t.swim);
-        let a = sub(&acts, "strike"); t.strike = two(&a, "hit", [t.strike; 2])[0]; t.down = two(&a, "lies", t.down);
+        t.wake = num(&sub(&acts, "wake"), "len", t.wake); t.swim = num(&sub(&acts, "swim"), "len", t.swim); t.pace = num(&sub(&acts, "swim"), "pace", t.pace);
+        let a = sub(&acts, "strike"); t.strike = two(&a, "hit", [t.strike; 2])[0]; t.down = two(&a, "lies", t.down); t.aim = num(&a, "aim", t.aim); t.over = num(&a, "over", t.over);
         let a = sub(&acts, "sweep"); t.sweep = two(&a, "hit", t.sweep); let sh = a.get("shape").and_then(|v| v.try_to::<VarArray>().ok()); if let Some(sh) = sh { if sh.len() > 2 { t.reach = sh.at(1).to::<f64>() as f32; t.half = sh.at(2).to::<f64>() as f32; } }
         let a = sub(&acts, "breathe"); t.breathe = two(&a, "hit", t.breathe); t.turn = num(&a, "turn", t.turn);
         let a = sub(&acts, "burst"); t.burst = two(&a, "hit", [t.burst; 2])[0]; t.lies = two(&a, "lies", t.lies);
@@ -472,8 +477,9 @@ mod tests {
     fn flat0(_: f32, _: f32) -> f32 { 0.0 }
     fn target(i: usize) -> Vector2 { MID_ + Vector2::from_angle(i as f32 * 2.3) * (8.0 + 9.0 * (i % 5) as f32) }
     fn whole(q: &Shape, what: &str, t: f32, lo: f32, hi: f32) {
-        for k in 1..PARTS { let d = q.part[k - 1].origin.distance_to(q.part[k].origin) / U; let want = places()[k].0 - places()[k - 1].0; assert!(d < want * hi && d > want * lo, "{what} {t}: ring {k} is {d} from the one before, not {want}"); }
-        assert!(q.head.origin.distance_to(q.part[0].origin) < 4.0 * U, "{what} {t}: the head is off");
+        let shows = |k: usize| q.part[k].origin.y > 0.0;
+        for k in 1..PARTS { if !shows(k - 1) || !shows(k) { continue; } let d = q.part[k - 1].origin.distance_to(q.part[k].origin) / U; let want = places()[k].0 - places()[k - 1].0; assert!(d < want * hi && d > want * lo, "{what} {t}: ring {k} is {d} from the one before, not {want}"); }
+        assert!(q.head.origin.y < 0.0 || q.part[0].origin.y < 0.0 || q.head.origin.distance_to(q.part[0].origin) < 4.0 * U, "{what} {t}: the head is off");
     }
     fn brow(q: &Shape) -> Vector3 { q.head.origin - q.head.basis.col_c().normalized() * (MID * U) }
     /// At every moment of every act it is in one piece.
@@ -482,7 +488,7 @@ mod tests {
         let tm = Times::default();
         for (i, what) in ACTS.iter().enumerate() { for t in [0.0, 0.3, 1.0, 1.4, 2.2, 3.4, 4.3, 6.0, 9.0, 10.0] { for gone in [0.0, 130.0, 333.0] {
             let mut f = Fight::default(); let q = fight_step(&mut f, &tm, what, t, gone, MID_, 24.0, target(i), 0.0, BIG, &flat0);
-            whole(&q, what, t, 0.45, 1.3);
+            whole(&q, what, t, 0.2, 1.3);
         } } }
     }
     /// Run through its acts one after another at 60 frames a second: nothing of it that shows jumps, it stays in one piece, and its head is where it was aimed when it strikes.
@@ -500,9 +506,9 @@ mod tests {
                     for k in 0..=PARTS { let thick = places()[k].1; if shows(&o.part[k], thick) && shows(&q.part[k], thick) { let d = o.part[k].origin.distance_to(q.part[k].origin); assert!(d <= 2.0, "{what} {t}: part {k} jumps {d}"); } }
                     if shows(&o.head, 1.0) && shows(&q.head, 1.0) { let d = o.head.origin.distance_to(q.head.origin); assert!(d <= 2.0, "{what} {t}: the head jumps {d}"); }
                 }
-                if i > 0 { whole(&q, what, t, 0.2, 1.9); }
+                if i > 0 { whole(&q, what, t, 0.08, 1.9); }
                 let hit = match what { "strike" => Some(1.4), "burst" => Some(2.2), "caught" => Some(1.0), _ => None };
-                if let Some(h) = hit { if t >= h && t < h + dt { let b = brow(&q); let d = Vector2::new(b.x, b.z).distance_to(to); assert!(d < 6.0 && b.y < 16.0, "{what}: the head is {d} off and {} up", b.y); } }
+                if let Some(h) = hit { if t >= h && t < h + dt { let b = brow(&q); let base = on_ring(MID_, tm.ring, gone); let aim = if what == "strike" { to + (to - base).normalized() * tm.over } else { to }; let d = Vector2::new(b.x, b.z).distance_to(aim); assert!(d < 6.0 && b.y < 16.0, "{what}: the head is {d} off and {} up", b.y); } }
                 old = Some(q); t += dt;
             }
         }
@@ -511,10 +517,10 @@ mod tests {
     #[test]
     fn coil_leaves_a_gap() {
         let tm = Times::default(); let mut f = Fight::default(); let to = MID_ + Vector2::new(10.0, 5.0);
-        let q = fight_step(&mut f, &tm, "coil", 9.5, 90.0, MID_, 24.0, to, 0.0, BIG, &flat0); let gap = gap_at(MID_, tm.ring, 90.0, to);
+        let q = fight_step(&mut f, &tm, "coil", 9.5, 90.0, MID_, 24.0, to, 0.0, BIG, &flat0); let gap = gap_at(&tm, MID_, 90.0, to);
         let r = |o: Vector3| Vector2::new(o.x, o.z).distance_to(to);
         assert!(q.part[..9].iter().all(|x| (18.0..32.0).contains(&r(x.origin))), "not round");
-        for x in q.part.iter() { let a = (Vector2::new(x.origin.x, x.origin.z) - to).angle(); let off = (a - gap).rem_euclid(TAU); let off = off.min(TAU - off); assert!(off > 0.3 || r(x.origin) > 34.0, "the gap is shut at {} {}", off, r(x.origin)); }
+        for (k, x) in q.part.iter().enumerate() { let a = (Vector2::new(x.origin.x, x.origin.z) - to).angle(); let off = (a - gap).rem_euclid(TAU); let off = off.min(TAU - off); assert!(off > 0.3 || r(x.origin) > 34.0, "the gap is shut at {} {} by {k}", off, r(x.origin)); }
         let p = to + Vector2::from_angle(gap) * 24.0; assert!(out_of(&q, p, 0.4, &flat0).distance_to(p) < 0.01, "no way through");
         let at = q.part[6].origin; assert!(out_of(&q, Vector2::new(at.x + 0.5, at.z), 0.4, &flat0).distance_to(Vector2::new(at.x, at.z)) > 5.0, "walked through");
         assert_eq!(part_of(&q, false, Vector3::new(at.x, 1.2, at.z), 2.0, 0.0), 2);

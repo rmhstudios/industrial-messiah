@@ -121,6 +121,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 		if not flesh: continue
 		if down: w.tempo.strike(2)
 		else: w.tempo.land(num, mini(blow, 3))
+	if w.feature("serpent").cut(o, yaw, weapon, blow): w.tempo.land(num, mini(blow, 3))
 	return ids
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
 func wound(e: Dictionary, dmg: float) -> bool:

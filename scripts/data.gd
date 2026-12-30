@@ -483,6 +483,9 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
+## Hopping, see Player.glide. reach: m/s you can always win in the direction you want, pull: how quickly, m/s2. most: m/s, wet: the same out of water.
+## wear: share of what is above a run that the ground takes, per second. early: seconds that a jump may be asked for before the feet are down. steps: per second.
+const HOP := {reach = 0.6, pull = 40.0, most = 22.0, wet = 5.0, wear = 5.0, early = 0.12, steps = 240.0}
 const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it

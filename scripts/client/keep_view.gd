@@ -204,32 +204,46 @@ static func hammer(t: float, late: bool) -> float:
 static func breath(t: float) -> float: var p := fposmod(t / BEAT.breath, 1.0); return smoothstep(0.60, 0.68, p) * (1.0 - smoothstep(0.93, 1.0, p))
 
 func leaf_open() -> bool: return _want.get("leaf", 0.0) > 0.5
+## What of a keep never moves, the same in every world, so it is made once and its instances are shared. L: what `lay` says. still: [MultiMesh, casts a shadow,
+## lies under a roof, how late it falls or -1], away, for the distance: [MultiMesh, how late or -1, is it fire].
+static var _plans := {}
+static func _plan(keep: String, house_: int) -> Dictionary:
+	if _plans.has(keep): return _plans[keep]
+	var L := lay(keep); var pre: String = STYLE[keep].pre; L["keeps/bonds_broken"] = L["keeps/bonds"]; if L.has("keeps/agag_veil"): L["keeps/agag_veil_cut"] = L["keeps/agag_veil"]; L["keeps/agag_veil_burnt"] = L["keeps/agag_veil"]
+	var yard := court(keep); var still := {}; var away := {}; var o := {L = L, still = [], away = []}
+	for n: String in L:
+		var k := n.trim_prefix("keeps/").trim_prefix(pre)
+		for t: Transform3D in L[n]:
+			var c := Keeps.tile(Vector2(t.origin.x, t.origin.z)); var stays := n == "camps/altar" or k.begins_with("floor") and yard.has(c); var hid := covered(keep, n, t)
+			if not k in MOVES: still.get_or_add([n, Vector2i((Vector2(t.origin.x, t.origin.z) / CELL).floor()) if L[n].size() > RARE else Vector2i.ZERO, stays, hid], []).append(t)
+			var d := distant(n); if d != "" and not hid and (not k in MOVES or k == "fire"): away.get_or_add([d, stays, k == "fire"], []).append(t)
+	for key: Array in still:
+		var l: Array = still[key]; var shade := not FLAT.any(func(f): return key[0].contains(f))
+		for q: Dictionary in parts(key[0], house_): o.still.append([_many(q.mesh, l.map(func(t): return t * q.xf)), shade, key[3] and L[key[0]].size() > RARE, -1.0 if key[2] else _late(null, l[0].origin)])
+	for key: Array in away:
+		var l: Array = away[key]
+		for q: Dictionary in parts(key[0], house_): o.away.append([_many(q.mesh, l.map(func(t): return t * q.xf)), -1.0 if key[1] else _late(null, l[0].origin), key[2]])
+	_plans[keep] = o; return o
+static func _many(mesh: Mesh, at: Array) -> MultiMesh:
+	var i := Mats.multi(mesh, at.size()); var m := i.multimesh; i.free(); for n in at.size(): m.set_instance_transform(n, at[n]); m.set_instance_custom_data(n, Color(0, 1, fmod(n * 0.618, 1.0), 0))
+	m.visible_instance_count = at.size(); return m
 func build(ter: Terrain, keep: String) -> void:
 	id = keep; house = Keeps.IDS.find(id); var u: Dictionary = STYLE[id]; var m := Keeps.middle(ter, id)
 	transform = Transform3D(Basis(Vector3.UP, -Keeps.turn(id) * PI * 0.5), Vector3(m.x, Keeps.floor_y(ter, id), m.y)); add_child(near); add_child(far); far.visible = false
 	angel_p = Keeps.pairs(id, "a")[0][0]; altar_p = Keeps.pairs(id, "A")[0][0]; gate_p = Keeps.pairs(id, "G")[0][0]; caskets = Keeps.all(id, "c"); _gate = transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(gate_p.x, 0, gate_p.y))
-	var L := lay(id); L["keeps/bonds_broken"] = L["keeps/bonds"]
-	if L.has("keeps/agag_veil"): L["keeps/agag_veil_cut"] = L["keeps/agag_veil"]; L["keeps/agag_veil_burnt"] = L["keeps/agag_veil"]; _veil.resize(L["keeps/agag_veil"].size()); _veil.fill(0)
-	var yard := court(id); var still := {}; var away := {}
+	var P := _plan(id, house); var L: Dictionary = P.L
+	if L.has("keeps/agag_veil"): _veil.resize(L["keeps/agag_veil"].size()); _veil.fill(0)
 	for n: String in L:
-		var k := n.trim_prefix("keeps/").trim_prefix(u.pre)
-		if k in MOVES:
-			pieces[k] = L[n]; _mm[k] = []
-			for q: Dictionary in parts(n, house): var i := _multi(near, q.mesh, L[n].map(func(t): return t * q.xf), k != "fire"); _mm[k].append([i.multimesh, q]); _rest.append([i, _late(i, L[n][0].origin)])
-		for t: Transform3D in L[n]:
-			var c := Keeps.tile(Vector2(t.origin.x, t.origin.z)); var stays := n == "camps/altar" or k.begins_with("floor") and yard.has(c); var hid := covered(id, n, t)
-			if not k in MOVES: still.get_or_add([n, Vector2i((Vector2(t.origin.x, t.origin.z) / CELL).floor()) if L[n].size() > RARE else Vector2i.ZERO, stays, hid], []).append(t)
-			var d := distant(n); if d != "" and not hid and (not k in MOVES or k == "fire"): away.get_or_add([d, stays, k == "fire"], []).append(t)
-	for key: Array in still:
-		var l: Array = still[key]
-		for q: Dictionary in parts(key[0], house):
-			var i := _multi(near, q.mesh, l.map(func(t): return t * q.xf), not FLAT.any(func(f): return key[0].contains(f))); if key[3] and L[key[0]].size() > RARE: i.visibility_range_end = INNER; i.visibility_range_end_margin = 6.0
-			if not key[2]: _rest.append([i, _late(i, l[0].origin)])
-	for key: Array in away:
-		var l: Array = away[key]
-		for q: Dictionary in parts(key[0], house):
-			var i := _multi(far, q.mesh, l.map(func(t): return t * q.xf), false); if not key[1]: _rest.append([i, _late(i, l[0].origin)])
-			if key[2]: _far_fire.append(i)
+		var k := n.trim_prefix("keeps/").trim_prefix(u.pre); if not k in MOVES: continue
+		pieces[k] = L[n].duplicate(); _mm[k] = []
+		for q: Dictionary in parts(n, house): var i := _multi(near, q.mesh, L[n].map(func(t): return t * q.xf), k != "fire"); _mm[k].append([i.multimesh, q]); _rest.append([i, _late(i, L[n][0].origin)])
+	for q: Array in P.still:
+		var i := MultiMeshInstance3D.new(); i.multimesh = q[0]; near.add_child(i); if not q[1]: i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if q[2]: i.visibility_range_end = INNER; i.visibility_range_end_margin = 6.0
+		if q[3] >= 0.0: _rest.append([i, q[3]])
+	for q: Array in P.away:
+		var i := MultiMeshInstance3D.new(); i.multimesh = q[0]; far.add_child(i); i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if q[1] >= 0.0: _rest.append([i, q[1]])
+		if q[2]: _far_fire.append(i)
 	_light(L, u)
 	for p: Vector2i in Keeps.all(id, "+"): var s := Keeps.spot(p.x, p.y); _jets.append(Vector3(s.x, 0.02, s.y))
 	if _jets: _mm.jet = []; for q: Dictionary in parts("keeps/fire", house): var i := _multi(near, q.mesh, _jets.map(func(s): return Transform3D(Basis.from_scale(Vector3.ZERO), s)), false); _mm.jet.append([i.multimesh, q]); _rest.append([i, 0.0])

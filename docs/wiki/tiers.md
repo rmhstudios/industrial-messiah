@@ -45,13 +45,13 @@ All three are made in the craftsmen's hall, each from the one before. Streams co
 
 On a controller: hold View and press Menu to take it. A raises, Y chooses the tier, B or LT ends.
 
-- You reach 60 m. You have to stand on the ground, not in a vehicle.
+- You reach 60 m. You have to stand on the ground, not in a vehicle. On the [deck of the Behemoth](behemoth-village.md) it works too, 22 m far.
 - The card under the crosshair shows the tier, what it does and what it costs. Gold light: it can be raised. Red: it cannot.
 - If the goods do not reach for everything you marked, the nearest are raised first.
 - Streams are drawn over on their own, apart from everything else.
 - Without the research, nothing is raised.
 
-**Other ways.** In the window of a machine or a chariot stop (E), press the *Raise* button. To build a higher tier at once, press Q while the ghost is out. That does not work on the [Behemoth](behemoth-village.md), nor while you have a free one of that building. The build menu lists each building once.
+**Other ways.** In the window of a machine or a chariot stop (E), press the *Raise* button. To build a higher tier at once, press Q while the ghost is out. That does not work while you have a free one of that building, except on the [Behemoth](behemoth-village.md), where free ones do not count. The build menu lists each building once.
 
 ## Lowering
 

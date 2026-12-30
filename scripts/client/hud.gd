@@ -669,7 +669,7 @@ func _build(c: Control) -> void:
 		v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k)); _price(co, k)
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok and not deck else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
+		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
 		if ok: b.pressed.connect(func(): close(); w.player.set_build(k))
 		r.add_child(b))
 

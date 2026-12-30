@@ -38,6 +38,8 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 
 At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
 
+The first time, each captain leaves something for your home: see [Trophies](trophies.md).
+
 ## Where there are none
 
 A world from an older version with anything built on such a rock keeps that ground and never gets that keep. There are no keeps under the covenant Swords into plowshares, nor during the [flood](flood.md).

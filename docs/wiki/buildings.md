@@ -127,6 +127,11 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/roof.png" width="48" alt=""> | **Roof garden** | 1×1 | 1 iron plate |  | 400 |  | Falls once no wall holds it. |
 | <img src="../../assets/icons/bed.png" width="48" alt=""> | **Bed** | 1×1 | 8 iron plate |  | 100 |  | You wake here after a fall. Raiders leave it alone. |
 | <img src="../../assets/icons/rack.png" width="48" alt=""> | **Shelves** | 1×1 | 15 iron plate |  | 100 |  | +300 company storage for every item. Raiders leave it alone. |
+| <img src="../../assets/icons/trophy_bed.png" width="48" alt=""> | **Og's bed** | 2×2 | free |  | 100 |  | You wake here after a fall. |
+| <img src="../../assets/icons/trophy_veils.png" width="48" alt=""> | **The veils of Agag** | 3×3 | free |  | 100 |  |  |
+| <img src="../../assets/icons/trophy_antlers.png" width="48" alt=""> | **The antlers of Nimrod** | 2×2 | free |  | 100 |  | Its hooks show the second weapon of whoever stands near. |
+| <img src="../../assets/icons/trophy_anvil.png" width="48" alt=""> | **The anvil of Tubal-cain** | 2×2 | free |  | 100 |  |  |
+| <img src="../../assets/icons/trophy_skin.png" width="48" alt=""> | **The skin of the crooked serpent** | 9×9 | free |  | 100 |  |  |
 | <img src="../../assets/icons/mast.png" width="48" alt=""> | **Trade mast** | 1×1 | 15 iron plate |  | 250 |  | Calls buyers and sellers. Without one nobody trades with you. |
 | <img src="../../assets/icons/study.png" width="48" alt=""> | **Scriptorium** | 2×2 | 20 iron plate, 4 gearset |  | 400 |  | All research happens here. Raiders leave it alone. |
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |

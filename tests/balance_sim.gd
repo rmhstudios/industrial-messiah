@@ -216,6 +216,7 @@ func _work(room: float) -> void:
 	for r in order:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
 		var rc: Dictionary = RC[r]; var p := of(r); var q: float = _does(rc.machine, r, m) * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water") or rc.has("of") and _rests_line(rc, p, protect): q = 0.0
+		if r == "canned" and (tiers or writs or gifts or arms) and protect.has("refined") and not protect.has("canned") and st.get("canned", 0.0) > cap() * 0.15: q = 0.0   # pots enough, the next goal waits for what they are filled with
 		for k in rc.input:
 			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (p != "gear" or st.get("gear", 0.0) > 600.0) else _hearth() if k == "fuel" else 0.0)) / rc.input[k]   # keep parts back for building
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)

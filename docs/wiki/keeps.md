@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/keeps.gd Data.KEEPS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd Data.KEEPS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -11,6 +11,15 @@ On each of the four farthest rocks stands a walled keep, full of enemies. No fri
 | The first forge | Land of Nod | House of Euphrates | Tubal-cain | 26 |
 
 For each further person inside, about a third more come.
+
+## Entrances
+
+The king's bedchamber shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
+
+- Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
+- While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
+- The second time in the same garden you see only the last 3 seconds.
+- It does not begin while an enemy is near you or a raid is on. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
 
 ## Inside
 

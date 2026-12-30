@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP -->
 # Items and recipes
 
-Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md).
+Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md), second recipes on [Writings](writings.md).
 
 ## Items
 
@@ -20,27 +20,27 @@ Brass fittings, gold fittings and cunning work are made one out of the other in 
 | Item | Price | Depth | Market sells at | Made in | Goes into |
 |---|--:|--:|--:|---|---|
 | Raw manna | 2 | 1,500 |  |  | refined manna |
-| Iron ore | 0.5 | 300 |  |  | iron plate |
+| Iron ore | 0.5 | 300 |  |  | iron plate, copper wire, fireforged steel |
 | Copper ore | 0.5 | 300 |  |  | copper wire |
 | White sand | 0.2 | 300 |  |  | glass |
 | Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale |
-| Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna |
+| Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna, circuit |
 | Copper wire | 1.8 | 160 | 7.2 | Refiner's fire | circuit, motor, brass fittings |
 | Glass | 2 | 160 | 8 | Refiner's fire | manna essence, circuit |
 | Refined manna | 11 | 1,400 |  | Refinery | manna essence, pot of manna, logic core |
 | Manna residue | 0.3 | 300 |  | Refinery | fireforged steel, manna fuel, serpent feed |
-| Manna fuel | 3 | 200 |  | Refinery |  |
-| Gearset | 8 | 140 | 32 | Craftsmen's hall | motor, heavy frame |
-| Circuit | 14 | 140 |  | Craftsmen's hall | logic core |
-| Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame, brass fittings |
-| Pot of manna | 30 | 1,100 |  | Craftsmen's hall |  |
+| Manna fuel | 3 | 200 |  | Refinery | fireforged steel, heavy frame |
+| Gearset | 8 | 140 | 32 | Craftsmen's hall, Refiner's fire | motor, heavy frame |
+| Circuit | 14 | 140 |  | Craftsmen's hall | logic core, motor |
+| Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame, brass fittings, gearset |
+| Pot of manna | 30 | 1,100 |  | Craftsmen's hall | serpent feed |
 | Serpent feed | 4 | 200 |  | Refinery | serpent gall, serpent scale |
 | Motor | 46 | 80 |  | Craftsmen's hall | logic core, gold fittings |
-| Heavy frame | 88 | 70 |  | Craftsmen's hall |  |
+| Heavy frame | 88 | 70 |  | Craftsmen's hall, Refiner's fire |  |
 | Serpent gall | 40 | 160 |  | Serpent basket | manna essence |
 | Serpent scale | 150 | 60 |  | Serpent basket | living water |
 | Logic core | 190 | 90 |  | Craftsmen's hall | living water, cunning work |
-| Manna essence | 135 | 700 |  | Refinery | living water, cunning work |
+| Manna essence | 135 | 700 |  | Refinery | living water, cunning work, logic core |
 | Living water | 950 | 260 |  | Refinery |  |
 | Brass fittings | 19 | 100 |  | Craftsmen's hall | gold fittings |
 | Gold fittings | 110 | 60 |  | Craftsmen's hall | cunning work |

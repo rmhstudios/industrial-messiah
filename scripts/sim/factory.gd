@@ -464,7 +464,8 @@ func set_recipe(b: B, r: String) -> void:
 func set_filter(b: B, item: String) -> void: b.filter = item
 ## The rules of the requests "recipe" and "filter", for the host and for a guess alike. False: it may not be, and nothing changed.
 func ask_recipe(b: B, r: Variant, can: Callable) -> bool:
-	if not r is String: return false
+	if not (r is String or r is StringName): return false   # a name straight out of Data.RECIPES is a StringName
+	r = String(r)
 	if b.kind == "port":
 		if not (r.is_valid_int() and int(r) in Data.PORT_KEEP): return false
 		r = str(int(r))

@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -42,12 +42,16 @@ func _reserve(crew: int) -> float: return Data.RESERVE * Data.CREWS[crew].reserv
 func _items() -> Array:
 	return _table(["Item", ">Price", ">Depth", ">Market sells at", "Made in", "Goes into"], Data.ITEMS.keys().map(func(k):
 		var made := Data.RECIPES.keys().filter(func(r): return Data.RECIPES[r].output.has(k)).map(func(r): return Data.BUILDINGS[Data.RECIPES[r].machine].name)
-		var into := Data.RECIPES.keys().filter(func(r): return Data.RECIPES[r].input.has(k)).map(func(r): return Data.ITEMS[r].name.to_lower())
+		var into := {}; for r in Data.RECIPES: if Data.RECIPES[r].input.has(k): into[Data.ITEMS[Data.RECIPES[r].output.keys()[0]].name.to_lower()] = true
 		var once := {}; for m in made: once[m] = true
-		var d: Dictionary = Data.ITEMS[k]; return [d.name, _num(d.value), _num(d.depth), _num(d.value * Data.BUY_MARKUP) if k in Data.BUYABLE else "", ", ".join(once.keys()), ", ".join(into)]))
+		var d: Dictionary = Data.ITEMS[k]; return [d.name, _num(d.value), _num(d.depth), _num(d.value * Data.BUY_MARKUP) if k in Data.BUYABLE else "", ", ".join(once.keys()), ", ".join(into.keys())]))
 func _recipes() -> Array:
-	return _table(["Makes", "Machine", "Out of", ">Seconds", ">A minute", "Research, rank"], Data.RECIPES.keys().map(func(k):
+	return _table(["Makes", "Machine", "Out of", ">Seconds", ">A minute", "Research, rank"], Data.RECIPES.keys().filter(func(r): return not Data.RECIPES[r].has("writ")).map(func(k):
 		var d: Dictionary = Data.RECIPES[k]; return [_goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), _num(60.0 / d.time * d.output[k]), _tech(d)]))
+func _writings() -> Array:
+	return _table(["Writing", "Makes", "Machine", "Out of", ">Seconds", "The usual way takes", ">Seconds", "At the scriptorium"], Writings.ids().map(func(k):
+		var d: Dictionary = Data.RECIPES[k]; var u: Dictionary = Data.RECIPES[d.of]; var p: Dictionary = Data.WRITING_PRICES[d.field]
+		return ["**%s**" % d.name, _goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), "%s for %s" % [_goods(u.input), _goods(u.output)], _num(u.time), "%s talents, %s" % [_num(p.cost), _goods(p.items)]]))
 func _buildings(cat: String) -> Array:
 	return _table(["", "Building", ">Tiles", "Cost", ">Power, kW", ">Health", "Research, rank", ""], Data.BUILDINGS.keys().filter(func(k): return Data.BUILDINGS[k].cat == cat).map(func(k):
 		var d: Dictionary = Data.BUILDINGS[k]; return [_pic(k), "**%s**" % d.name, "%d×%d" % [d.size, d.size], _goods(_kit() if d.kind == "kit" else d.cost), ("%+d" % d.power) if d.power else "", _num(d.hp) if d.kind != "kit" else "", _tech(d), d.desc]))

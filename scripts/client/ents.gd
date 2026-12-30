@@ -113,7 +113,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 		if e.kind != "enemy" or ground(e.pos) < low or e.state == "seized" or not Arms.met(weapon, blow, o, yaw, e.pos): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2
 		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Arms.meet(e, weapon, blow, ctx, was == "guard", now); if e.state != was: e.sure = now + 0.4
-		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); w.tempo.strike(0); continue
+		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); Sfx.play(weapon + "_block", at); w.tempo.strike(0); continue
 		if by: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id)
 		var flesh: bool = e.sub not in ["", "drone", "cover"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
@@ -686,6 +686,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 		var o: Array = over[id]; if o: at = o[0]; p.yaw = o[1]; p.look = o[2]; an = o[3]; wp = 0; p.spd = 0.0
 		else: hide = true
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
+	if not me: _heard(p, an, wp, at)
 	var arms: Feature = w.feature("arms")
 	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
@@ -696,6 +697,21 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
+## What a friend's weapon sounds like: when it comes to hand and when it moves. Your own you hear from `Player` without waiting.
+func _heard(p: Dictionary, an: int, wp: int, at: Vector3) -> void:
+	var n := Arms.named(p.get("arm", 0) & 31) if wp == 1 else ""; var doing: int = an if an in [Figures.LIGHT, Figures.HEAVY] else 0
+	if p.get("only", 0): doing = -p.only
+	if n and n != p.get("held", n): Sfx.play(n + "_draw", at)
+	if n: p.held = n
+	if n and doing and doing != p.get("did", 0): Sfx.play(n + ("_draw" if doing == -Arms.SPEAR_SET else "_swing"), at, 1.0, 0.85 if doing == Figures.HEAVY else 1.0)
+	p.did = doing
+## Steel meets something near `at`: a blow that landed (`hit`, whose it was is told) or a raised guard (`block`, the nearest one who holds it up).
+func ring(kind: String, at: Vector3, id := 0) -> void:
+	if id == 0:
+		var best := 2.5
+		for i: int in people: var d: float = (people[i].pos as Vector3).distance_to(at); if d < best: best = d; id = i
+	if not people.has(id): return
+	var n := Arms.named((w.player.arm() if id == w.my_id else people[id].get("arm", 0)) & 31); if n: Sfx.play(n + "_" + kind, at)
 ## Metres from a friend who runs along a wall to that wall, so that the feet are on it. 0: nobody knows.
 func _wall_by(at: Vector3, yaw: float, left: bool) -> float:
 	var far: float = Data.GAIT.reach; var o: Vector4 = w.terrain.nat.wall(at, far, Data.GAIT.ramp); var gap := o.y if o.w > 0.0 else far; var s: Vector3 = w.solid.beside(at, gap); if s: gap = s.y

@@ -682,7 +682,7 @@ func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); w.feature("offering").card(v, self); _psalms(v)
+	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); w.feature("offering").card(v, self); w.feature("writings").card(v, self); _psalms(v)
 	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
@@ -763,13 +763,14 @@ func _machine(c: Control) -> void:
 	if tip != "": c.add_child(UI.wrap(UI.label(tip, 14, UI.DIM), 556))
 	w.feature("trowel").window(c, b, self)
 	if b.kind == "crafter":
-		for k in Data.recipes_for(b.type):
+		for k in Writings.beside(b.type):
 			var d: Dictionary = Data.RECIPES[k]; if not w.can_make(k): continue
 			var bt := Button.new(); bt.custom_minimum_size = Vector2(546, 54); bt.focus_mode = Control.FOCUS_NONE; var on: bool = b.recipe == k; UI.faces(bt, on)
 			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
 			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
-			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0) * (Data.psalm(w.st.psalms, "skill") if b.tier > 1 else 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
+			r.add_child(UI.label(d.get("name", Data.ITEMS[d.output.keys()[0]].name), 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0) * (Data.psalm(w.st.psalms, "skill") if b.tier > 1 else 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
+			if d.has("of") and Data.RECIPES[d.of].machine != b.type: v.add_child(w.feature("writings").usual(d.of))
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
@@ -941,7 +942,12 @@ func _mine(v: Control, which: Callable) -> void:
 		live.append(func():
 			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto and not w.feature("wrath").chained.has(e.id) else "In chains" if w.feature("wrath").chained.has(e.id) else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
-	_head(c, "Workshop", _place("workshop")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460))
+	var x := UI.h(10); var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i); tabs.set_meta("main", true); x.add_child(tabs); x.add_child(_place("workshop")); _head(c, "Workshop", x)
+	var pages := UI.v(0); _scroll(c, pages, Vector2(860, 480)); var arms := UI.v(8); pages.add_child(arms); var v := UI.v(8); pages.add_child(v); v.set_meta("arms", arms)   # what features lay out here goes with the gear, the armoury on the first page
+	live.append(func():
+		arms.visible = Armoury.page == 0; v.visible = not arms.visible
+		for i in 2: var b: Button = tabs.get_child(0).get_child(i); b.add_theme_stylebox_override("normal", UI.box(UI.SPICE, 6) if i == Armoury.page else UI.clear_box())); live.back().call()
+	var arming: Feature = w.feature("arms"); arming.bench("workshop", v)   # at once: it is what you see first, and the highlight of a controller looks for it
 	var ids := Data.GEAR.keys(); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))
 	_rows(ids, func(k):
 		var d: Dictionary = Data.GEAR[k]; var known_: bool = w.st.techs.has(d.tech); var have: bool = w.has_gear(k)
@@ -951,7 +957,7 @@ func _workshop(c: Control) -> void:
 		if known_ and not first: t.add_child(UI.cost(d.cost, w.st.storage, 0.0, w.st.credits))
 		var b := UI.button("", _make.bind(k), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 		live.append(func(): var here := off("workshop") == 0.0; b.text = "Rank %d: %s" % [Data.TECHS[d.tech].level, Data.TECHS[d.tech].name] if not known_ else "Make the %s first" % String(Data.GEAR[first].name).to_lower() if first else ("Make" if here else _off_text("workshop")); b.disabled = not known_ or first != "" or here and w.cant_afford(d.cost) != ""); live.back().call())
-	_rows(w.features.values(), func(f: Feature): f.bench("workshop", v))
+	_rows(w.features.values().filter(func(f): return f != arming), func(f: Feature): f.bench("workshop", v))
 ## First what can be made now, then what is done, then what nobody knows yet.
 func _gear_order(k: String) -> int: return Data.GEAR.keys().find(k) + (20 if not w.st.techs.has(Data.GEAR[k].tech) or Data.GEAR[k].has("after") and not w.has_gear(Data.GEAR[k].after) else 10 if w.has_gear(k) else 0)
 func _make(k: String) -> void:

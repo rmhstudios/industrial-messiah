@@ -60,6 +60,8 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	votes = "res://scripts/sim/parts/votes.gd",
 	chronicles = "res://scripts/sim/parts/chronicles.gd",
 	tablets = "res://scripts/sim/parts/tablets.gd",
+	duel = "res://scripts/sim/parts/duel.gd",
+	watchmen = "res://scripts/sim/parts/watchmen.gd",
 	jawbone = "res://scripts/sim/parts/jawbone.gd",
 	bells = "res://scripts/sim/parts/bells.gd",
 	chariots = "res://scripts/sim/parts/chariots.gd",
@@ -87,10 +89,13 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	ledger = "res://scripts/sim/parts/ledger.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
 	arms = "res://scripts/sim/parts/arms.gd",
+	writings = "res://scripts/sim/parts/writings.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
-var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
+var rules := {blades = true, pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
+## Duels, next to `may_prank`, see the part `duel`.
+func may_fight(by: P, on: P) -> bool: return parts.duel.may(by, on)
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
 var kept_as := ""                  ## the name `archive` found for it. Not always the one it was asked for
 var desk := Callable()             ## (what, data) -> what only the machine that runs this world can do or know, see Net._desk. Without one, as in tests, nothing happens
@@ -245,7 +250,7 @@ func cost_of(type: String) -> Dictionary: return Data.scaled(Data.build_cost(typ
 func charter_cost(e: int) -> float: return Data.charter_cost(e, crew)
 func has_tech(def: Dictionary) -> bool: return Data.knows(def, techs)
 ## Whether a machine may be told to make this.
-func can_make(r: String) -> bool: return has_tech(Data.RECIPES[r]) or Data.RECIPES[r].machine in brought
+func can_make(r: String) -> bool: return has_tech(Data.RECIPES[r]) or Data.RECIPES[r].machine in brought and not Data.RECIPES[r].has("writ")
 func harv() -> Dictionary: return Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 func count_ents(kind: String) -> int:
 	var n := 0
@@ -1481,12 +1486,13 @@ func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
 	var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
+	var lead: P = parts.watchmen.leader(e.home); if lead: parts.watchmen.go_with(e, dt, lead); return   # they went along
 	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
 	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
-		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.psalm(psalms, "shelter") * mod("strike") * parts.arms.best())
+		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.psalm(psalms, "shelter") * mod("strike") * parts.arms.best() * parts.writings.harm(home))
 	elif d.length() > 1.5: e.state = "walk"; e.pos += d.normalized() * 5.2 * dt
 	else: e.state = "idle"
 
@@ -1520,7 +1526,7 @@ func _second() -> void:
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
-		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
+		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
 	if fac.made.get("plate", 0) > 0: ach("first_plate")
 	_obj_look()
 	if credits >= 1000000.0: ach("million")
@@ -1569,19 +1575,20 @@ func active_ids() -> PackedInt32Array:
 
 func _towers() -> void:
 	for b: Factory.B in fac.struck.values(): if fac.all.has(b.id): _upd(b)
-	fac.struck.clear(); watch(fac.of("turret"), fac.sat, func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to))
-	for b: Factory.B in fac.of("harpoon"):
-		for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range * mod("sight"): fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat * Data.psalm(psalms, "shelter") * mod("strike")); break
+	fac.struck.clear(); watch(fac.of("turret"), fac.sat, func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
+	parts.writings.bows()
 	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.sat)
 ## Watching eyes, on the ground and on the back of the Behemoth, see Village: each strikes the nearest enemy it sees. power: how much of what they need they get,
 ## place: where one of them is, shot: called with it and what it strikes.
-func watch(eyes: Array, power: float, place: Callable, shot: Callable) -> void:
+## fed: has this one been led glass? Those on the deck have no streams.
+func watch(eyes: Array, power: float, place: Callable, shot: Callable, fed := Callable()) -> void:
 	if eyes.is_empty(): return
 	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e): L.append(e); at.append(e.pos)
 	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
 	for b: Factory.B in eyes.duplicate():
 		if L.is_empty(): return
-		var c: Vector3 = place.call(b); var i := NativeFoes.nearest(at, Vector2(c.x, c.z), b.def.range * sight); if i < 0: continue
+		var c: Vector3 = place.call(b); var more: bool = fed.is_valid() and fed.call(b); var i := NativeFoes.nearest(at, Vector2(c.x, c.z), (b.def.range + (Data.SUPPLY.more if more else 0.0)) * sight); if i < 0: continue
+		if more: fac.nat.burn(b.id, 1.0)
 		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (b.def.get("pierce", 0.5) if Data.ENEMIES[e.sub].shield else 1.0))
 		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
 ## One balm for a second: the first worn piece in reach and every harvester but `not_`.

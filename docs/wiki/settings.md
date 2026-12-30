@@ -73,6 +73,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | Controls | **Vibration** |  |
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
+| Game | **Blades** | Friends may challenge you, and you them. |
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |

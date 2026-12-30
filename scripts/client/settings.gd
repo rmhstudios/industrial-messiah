@@ -61,6 +61,7 @@ const DEFS := {
 	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
 	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
+	blades = ["Blades", "Game", "bool", false, [], [], "Friends may challenge you, and you them."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],

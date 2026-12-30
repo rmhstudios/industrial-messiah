@@ -35,6 +35,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | Right mouse | guard, with the sword drawn |
 | 1 2 3 4 | sword, tool, empty hands, jawbone once you have made one |
 | Q | next of these |
+| 6 | what only the [weapon](weapons.md) in hand can. Controller: right stick while you guard |
 | G | halo on or off, once you have one |
 | H | plant a ram's horn in front of you |
 | L | call the cherub to a giant harvester |

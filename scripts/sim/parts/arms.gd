@@ -6,7 +6,7 @@ class_name Arms extends Part
 const A := Data.ARMS
 const HALO := 1; const GUARD := 2          ## what a blow gets past
 const SPEAR_SET := 1                       ## `only`: the spear is set against the ground
-const LIT := "\nlit"; const EYE := "\neye" ## keys of `state` that are no name: names have no line breaks
+const LIT := "\nlit"; const EYE := "\neye"; const KNOWN := "\nknown" ## keys of `state` that are no name: names have no line breaks
 ## Bits of `state()[LIT]`, which holds id << 6 | bits for each raider of whom there is something to see.
 const BURNS := 1; const SLOWED := 2; const OUT := 4; const VENOM := 8; const GALLED := 16
 
@@ -240,6 +240,7 @@ func second() -> void:
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary:
 	var d := {}; for p: Sim.P in s.players.values(): d[p.name] = row(p.name)
+	d[KNOWN] = Data.WEAPONS.keys().filter(func(w): return Data.WEAPONS[w].has("pattern") and known(w))   # a banner may stand again over a pattern that was taken long ago
 	var lit := PackedInt32Array()
 	for e: Sim.Ent in s.ents.values():
 		if e.kind != "enemy": continue

@@ -115,7 +115,7 @@ func _crowd(h: Camp, n: int) -> Array:
 	while l.size() < 2: l.append("raider")
 	return l
 func _living(h: Camp) -> int: return 0 if h.broken else h.left.size() if h.left != null else _crowd(h, 1).size()
-func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size()
+func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size() + s.parts.watchmen.counted(at, far)
 func _wake(h: Camp) -> void:
 	if h.left == null: h.met = maxi(1, _people(h.q.at, H.near[h.q.kind])); h.left = _crowd(h, h.met)
 	h.inside = h.left.duplicate(); h.alert = false; h.calm = 0.0; _rise(h, false)
@@ -209,7 +209,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _break(h: Camp, p: Sim.P) -> void:
 	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); _fence(h); var got := {}
 	if not h.ever: var g: Dictionary = H.gives[h.q.field]; for k in g: got[k] = roundi(g[k] * float(s.crew_def().reserve))
-	h.ever = true; s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
+	h.ever = true; s.parts.writings.field(h.q.field); s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
 	s.toast("%s drove out %s%s" % [p.name, who, ": " + ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(h.q.at), h.q.id)
 	if h.q.kind == SQUATTERS: s.happen("squatters", p.name)
 	else: s.happen("stronghold", p.name, [h.q.house]); s.parts.wrath.stronghold(h.q.house, h.q.at)

@@ -66,11 +66,11 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
-static var RULES := {pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
+static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
-const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
+const RULE_HELP := {blades = "Friends may duel. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
-const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
@@ -331,7 +331,24 @@ const RECIPES := {
 	cunning = {machine = "assembler", time = 180, input = {goldwork = 2, core = 1, essence = 1}, output = {cunning = 1}, tech = "logic"},
 	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
 	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
+	# Writings: another way to what is made already, never a better one. `of`: the usual recipe. `writ`: its own name, under which it is kept in `techs`
+	# once it is found. `field`: whose stronghold holds it, or whose rank asks for it at the scriptorium. keep: a captain's keep holds it. See the part `writings`.
+	cast_gear = {machine = "smelter", time = 5.0, input = {steel = 1}, output = {gear = 2}, writ = "cast_gear", of = "gear", field = 1, name = "Cast gearsets"},
+	iron_wire = {machine = "smelter", time = 3.0, input = {ore_fe = 2}, output = {wire = 1}, writ = "iron_wire", of = "wire", field = 2, name = "Iron wire"},
+	ore_steel = {machine = "smelter", time = 6.0, input = {ore_fe = 5, fuel = 1}, output = {steel = 2}, writ = "ore_steel", of = "steel", field = 3, name = "Steel from the ore"},
+	mind_motor = {machine = "assembler", time = 5.0, input = {circuit = 1, steel = 1, gear = 1}, output = {motor = 1}, writ = "mind_motor", of = "motor", field = 4, keep = true, name = "Motors with a mind"},
+	veiled_circuit = {machine = "assembler", time = 5.0, input = {glass = 2, plate = 1}, output = {circuit = 1}, writ = "veiled_circuit", of = "circuit", field = 5, keep = true, name = "Veiled circuits"},
+	hunt_feed = {machine = "refinery", time = 3.0, input = {canned = 1}, output = {feed = 12}, writ = "hunt_feed", of = "feed", field = 6, keep = true, name = "Feed of the hunt"},
+	forged_frame = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, writ = "forged_frame", of = "frame", field = 7, keep = true, name = "Forged frames"},
+	fire_core = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, writ = "fire_core", of = "core", field = 7, keep = true, name = "Cores of fire"},
 }
+## What a writing costs where it is learned at the scriptorium, by its field: talents and goods, scaled to the crew as research is.
+const WRITING_PRICES := [{}, {cost = 9000, items = {plate = 200}}, {cost = 20000, items = {gear = 100}}, {cost = 42000, items = {steel = 150}}, {cost = 64000, items = {circuit = 150}},
+	{cost = 90000, items = {circuit = 300}}, {cost = 130000, items = {motor = 150}}, {cost = 180000, items = {motor = 250, circuit = 300}}]
+## Defence that is led a stream does more while it has some and an enemy is within reach. The item and what it burns a minute stand with the building.
+## more: metres a watching eye sees further. harm: how much harder a great bow and a tower's watchmen strike. again: seconds until one of them stands again.
+## full: from so many it is shown as full.
+const SUPPLY := {more = 6.0, harm = 1.5, again = 5, full = 10, high = {turret = 3.3, harpoon = 4.6, barracks = 7.4}}   ## high: metres above its foot at which the mark stands
 
 ## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
 const BUILDINGS := {
@@ -383,10 +400,10 @@ const BUILDINGS := {
 	worm_pen = {name = "Serpent basket", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
-	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
-	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
+	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, burn = "glass", burn_rate = 6.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage. Fed glass, it sees further."},
+	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, burn = "steel", burn_rate = 6.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too."},
 	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
-	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
+	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, burn = "canned", burn_rate = 6.0, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards. Fed pots of manna, they strike harder."},
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
@@ -529,11 +546,11 @@ static func sword(has: Callable) -> float: return 2.0 if has.call("blade3") else
 ## quick blows, slow: after a heavy one. quick, heavy: harm at tier 1. reach: metres. arc: the least cosine to where the striker looks. two: both hands.
 ## pattern: the stronghold whose first fall shows how it is made. teeth: it is cut from a serpent's tooth. Damage a second is within a tenth for all.
 const WEAPONS := {   ## rows in the long form: `class` is a word of the language
-	sword = {"num": 1, "name": "Sword", "top": "Flaming sword", "class": "sword", "gap": 0.42, "slow": 0.8, "quick": 18.0, "heavy": 42.0, "reach": 3.2, "arc": 0.35, "two": false},
-	gideon = {"num": 2, "name": "Sword of Gideon", "class": "sword", "gap": 0.55, "slow": 0.95, "quick": 23.5, "heavy": 55.0, "reach": 3.5, "arc": 0.0, "two": true, "pattern": 6},
-	abishai = {"num": 3, "name": "Spear of Abishai", "class": "spear", "gap": 0.55, "slow": 1.0, "quick": 23.0, "heavy": 46.0, "reach": 4.4, "arc": 0.75, "two": true, "pattern": 4},
-	breaker = {"num": 4, "name": "Rock breaker", "class": "breaker", "gap": 0.95, "slow": 1.5, "quick": 42.0, "heavy": 80.0, "reach": 2.9, "arc": 0.35, "two": true, "pattern": 5},
-	fang = {"num": 5, "name": "Rahab's Fang", "class": "dagger", "gap": 0.26, "slow": 0.6, "quick": 11.0, "heavy": 28.0, "reach": 2.2, "arc": 0.35, "two": false, "teeth": true},
+	sword = {"num": 1, "name": "Sword", "top": "Flaming sword", "class": "sword", "gap": 0.34, "slow": 0.8, "quick": 18.0, "heavy": 42.0, "reach": 3.2, "arc": 0.35, "two": false},
+	gideon = {"num": 2, "name": "Sword of Gideon", "class": "sword", "gap": 0.55, "slow": 0.95, "quick": 27.0, "heavy": 55.0, "reach": 3.5, "arc": 0.0, "two": true, "pattern": 6},
+	abishai = {"num": 3, "name": "Spear of Abishai", "class": "spear", "gap": 0.55, "slow": 1.0, "quick": 26.5, "heavy": 46.0, "reach": 4.4, "arc": 0.75, "two": true, "pattern": 4},
+	breaker = {"num": 4, "name": "Rock breaker", "class": "breaker", "gap": 0.95, "slow": 1.5, "quick": 46.0, "heavy": 80.0, "reach": 2.9, "arc": 0.35, "two": true, "pattern": 5},
+	fang = {"num": 5, "name": "Rahab's Fang", "class": "dagger", "gap": 0.26, "slow": 0.6, "quick": 12.5, "heavy": 28.0, "reach": 2.2, "arc": 0.35, "two": false, "teeth": true},
 }
 ## Tiers 1 to 5. factor: times the harm. goods: what this step costs, the first being what a new weapon costs. rank, tech: from when it can be made.
 const ARM_TIERS := [
@@ -864,7 +881,7 @@ static func harvester_price(owned: int, crew: int) -> float:
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
 ## Whether the crew may build or make this. "also" names other research that will do.
-static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
+static func knows(d: Dictionary, techs: Variant) -> bool: return techs.has(d.writ) if d.has("writ") else not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 ## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
 static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
 ## What one costs under this covenant, before anything that passes makes it dearer.
@@ -930,4 +947,11 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
 	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+## Watchmen who come along, see the part `watchmen`. reach: from the tower one takes them, slack: what the line adds. fight: how far from their friend they go for somebody, close: for one who sits and has seen nobody.
+## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.
+## answer: seconds between the blows of an enemy who has nobody else within `answer_far` metres.
+const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
+## A duel between friends, see the part `duel`. ask: metres at which one challenges, hold: seconds of {use} for it, answer: to raise the blade. ring: metres across. hp: of each, and `harm` times the plain number of the weapon, so ten quick or four heavy blows of the sword.
+## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
+const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine

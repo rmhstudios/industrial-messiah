@@ -18,7 +18,7 @@ const fn o(lands: f32, next: f32, done: f32, bound: f32, free: f32, push: f32, s
 /// For each weapon in the order of `arms::ARMS`: three quick blows, the heavy one, what only it can. The strokes in `arms` are drawn to these.
 /// Places 5 and 6 are the fourth and fifth quick blow, which only the fang has.
 pub const BLOWS: [[Blow; 7]; 5] = [
-    [o(0.095, 0.42, 0.42, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.095, 0.42, 0.42, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.128, 0.42, 0.48, 0.0, 0.0, 0.03, 3.8, 0.0), o(0.345, 0.62, 0.72, 0.30, 0.42, 0.27, 6.0, 0.28), o(0.120, 0.42, 0.48, 0.0, 0.0, 0.04, 5.0, 0.0), o(0.095, 0.42, 0.42, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.095, 0.42, 0.42, 0.0, 0.0, 0.0, 3.4, 0.0)],
+    [o(0.095, 0.34, 0.36, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.095, 0.34, 0.36, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.128, 0.36, 0.40, 0.0, 0.0, 0.03, 3.8, 0.0), o(0.345, 0.62, 0.62, 0.30, 0.42, 0.27, 6.0, 0.28), o(0.120, 0.42, 0.48, 0.0, 0.0, 0.04, 5.0, 0.0), o(0.095, 0.34, 0.36, 0.0, 0.0, 0.0, 3.4, 0.0), o(0.095, 0.34, 0.36, 0.0, 0.0, 0.0, 3.4, 0.0)],
     [o(0.150, 0.42, 0.66, 0.08, 0.26, 0.06, 4.2, 0.0), o(0.150, 0.42, 0.66, 0.08, 0.26, 0.06, 4.2, 0.0), o(0.200, 0.50, 0.82, 0.05, 0.46, 0.08, 4.6, 0.0), o(0.430, 0.84, 1.00, 0.36, 0.64, 0.33, 6.0, 0.33), o(0.430, 0.84, 1.00, 0.36, 0.64, 0.33, 6.0, 0.33), o(0.150, 0.42, 0.66, 0.08, 0.26, 0.06, 4.2, 0.0), o(0.150, 0.42, 0.66, 0.08, 0.26, 0.06, 4.2, 0.0)],
     [o(0.125, 0.55, 0.62, 0.08, 0.17, 0.05, 3.0, 0.0), o(0.140, 0.55, 0.62, 0.09, 0.19, 0.06, 3.0, 0.0), o(0.225, 0.55, 0.74, 0.14, 0.32, 0.10, 2.4, 0.0), o(0.400, 0.80, 0.96, 0.30, 0.50, 0.26, 9.0, 0.24), o(0.300, 0.30, 0.40, 0.0, 0.0, 0.0, 0.0, 0.0), o(0.125, 0.55, 0.62, 0.08, 0.17, 0.05, 3.0, 0.0), o(0.140, 0.55, 0.62, 0.09, 0.19, 0.06, 3.0, 0.0)],
     [o(0.440, 0.95, 1.20, 0.33, 0.60, 0.33, 3.6, 0.0), o(0.440, 0.95, 1.20, 0.34, 0.60, 0.34, 3.6, 0.0), o(0.440, 0.95, 1.20, 0.33, 0.60, 0.33, 3.6, 0.0), o(0.530, 1.10, 1.32, 0.42, 0.88, 0.42, 4.5, 0.40), o(0.530, 1.10, 1.32, 0.42, 0.88, 0.42, 4.5, 0.40), o(0.440, 0.95, 1.20, 0.33, 0.60, 0.33, 3.6, 0.0), o(0.440, 0.95, 1.20, 0.34, 0.60, 0.34, 3.6, 0.0)],
@@ -45,7 +45,7 @@ impl NativeTempo {
         if (KINDS[k].stop + KINDS[k].keep) * long < left { return; } self.now = k; self.t = 0.0; self.long = long; self.on = true; if k != 5 { self.tired += if matches!(k, 0 | 6 | 8 | 14) { 0.45 } else { 0.30 }; }
     }
     /// A blow of this weapon (0 the old blade, then as in Figures.ARMS) meets somebody. blow: 0 to 2 quick, 3 heavy, 4 what only this weapon can.
-    #[func] fn land(&mut self, weapon: i64, blow: i64) { let heavy = (blow == 3) as i64; self.strike(match (weapon, blow) { (1, 4) => 12, (3, 4) => 13, (5, _) => 14 + heavy, (2..=4, _) => 4 + (weapon - 1) * 2 + heavy, _ => heavy }); }
+    #[func] fn land(&mut self, weapon: i64, blow: i64) { let heavy = (blow >= 3) as i64; self.strike(match (weapon, blow) { (1, 4) => 12, (3, 4) => 13, (5, _) => 14 + heavy, (2..=4, _) => 4 + (weapon - 1) * 2 + heavy, _ => heavy }); }
     /// -> [lands, next, done, bound, free, push, speed, raise] of a blow, see `Blow`. For whoever strikes, and for the rules.
     #[func] fn beats(weapon: i64, blow: i64, tier: i64) -> PackedFloat32Array { PackedFloat32Array::from(beat(weapon.clamp(1, 5) as usize, blow.clamp(0, 6) as usize, tier as i32)) }
     /// -> how fast the world runs now, 1 is as always.

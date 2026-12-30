@@ -384,7 +384,7 @@ func _find_(name: String) -> bool:
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
-	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}
+	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}; s.level = maxi(s.level, 2); s.storage.plate = 900; s.storage.gear = 900; s.parts.arms.rows = {}; Armoury.page = 0; Armoury.pick = "sword"
 	s.techs.dove = true; s.techs.eagle = true; for k in Data.BIRDS.dove.cost: s.storage[k] = 900
 	for type in ["study", "garage", "workshop", "airfield", "nest"]:
 		var b := raise(type); if b == null: check("place for " + type, false); continue
@@ -394,7 +394,7 @@ func stations() -> void:
 		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1); await wait(1.8); check("the gate is open: %.2f" % w.fac.at(b.pos).data.get("life", 0.0), w.fac.at(b.pos).data.get("life", 0.0) > 0.9)
 		if type == "nest": await offer(); await press("a"); await wait(0.6); check("A buys a dove", s.count_ents("dove") == 1)
-		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
+		if type == "workshop": await offer("Raise"); await press("a"); await wait(0.6); var me: String = s.players.values()[0].name; check("A raises the sword", s.parts.arms.tier(me, "sword") == 2); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
 	# away from everything a card sets the goal instead, and the shack has a hand press
 	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.pin], s.pin.size() == 2 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.pin.is_empty() and not hud.pin_card.visible); await press("b")

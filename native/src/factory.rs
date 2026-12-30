@@ -12,9 +12,9 @@ const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Rail, Stop, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "track" => Rail, "stop" => Stop, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 4 }
     /// Fills its tile and does nothing by itself.
     fn bare(self) -> bool { self.belt() || self == Kind::Rail }
@@ -157,7 +157,7 @@ impl NativeFactory {
             Kind::Hub => { if self.storage[it] >= self.cap { return false; } self.storage[it] += 1; true }
             Kind::Crate | Kind::Seller => { if m.total >= m.cap { return false; } m.inv[it] += 1; m.total += 1; true }
             Kind::Stop => { if m.total >= m.cap || m.acc < 1.0 { return false; } m.acc -= 1.0; m.inv[it] += 1; m.total += 1; true }
-            Kind::Burner => { if item != m.burn || m.inv[it] >= 20 { return false; } m.inv[it] += 1; true }
+            Kind::Burner | Kind::Supplied => { if item != m.burn || m.inv[it] >= 20 { return false; } m.inv[it] += 1; true }
             _ => false,
         }
     }
@@ -202,7 +202,7 @@ impl NativeFactory {
             match self.b[m.slot as usize].kind {
                 Kind::Wind => g += m.power * (1.0 + storm * 0.8) * m.go(), Kind::Solar => g += m.power * sun * m.hinder,
                 Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; self.used[m.burn as usize] += 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0); g += m.power * m.hinder; } }
-                k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { d -= m.power * if m.active || k == Kind::Other { 1.0 } else { 0.2 } },
+                k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { d -= m.power * if m.active || matches!(k, Kind::Other | Kind::Supplied) { 1.0 } else { 0.2 } },
             }
         }
         d *= 1.0 + self.dearer; self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(0.12) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
@@ -336,6 +336,14 @@ impl NativeFactory {
     }
     #[func] fn set_inv(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].inv = dict_vec(&v, self.items); self.m[m].total = v.as_slice().iter().sum(); } }
     #[func] fn set_out(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].out = dict_vec(&v, self.items); } }
+    /// Defence that is led a stream, see `Data.SUPPLY`: how much it has, in pieces, what is burning included.
+    #[func] fn supply(&self, id: i64) -> f32 { self.mach(id).map_or(0.0, |m| { let m = &self.m[m]; m.inv[m.burn as usize] as f32 + (m.timer.max(0.0) * m.rate / 60.0) }) }
+    /// So many seconds with an enemy in reach: it burns what it holds. False: it had nothing.
+    #[func] fn burn(&mut self, id: i64, seconds: f32) -> bool {
+        let Some(m) = self.mach(id) else { return false }; let m = &mut self.m[m]; let it = m.burn as usize; if it == 0 || m.rate <= 0.0 { return false; }
+        if m.timer <= 0.0 && m.inv[it] > 0 { m.inv[it] -= 1; m.timer += 60.0 / m.rate; }
+        if m.timer <= 0.0 { return false; } m.timer -= seconds; true
+    }
     /// Conveyor contents as (item, progress).
     #[func] fn belt_state(&self, id: i64) -> Vector2 { self.slot_of.get(&id).map_or(Vector2::ZERO, |&s| Vector2::new(self.b[s as usize].item as f32, self.b[s as usize].prog)) }
     /// Everything a save needs, in one call. Conveyors: ids, items, progress. Machines: ids, goods in, goods out (`items` numbers each), five state numbers each.

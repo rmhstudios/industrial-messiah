@@ -21,7 +21,7 @@ func _body(p: Sim.P, a: Array) -> Sim.P:
 func _call(p: Sim.P, q: Sim.P) -> void:
 	var by := p if q.on < 0 else q; if by.on == 0 and place(by.p2()) or by.on and s.parts.village.bed_by(by.deck, L.bed + L.slack): raise(q, p, 1); return
 	if q.on < 0: return
-	if q.on == 0 and s.ents.values().any(func(e): return (Sim.on_foot(e) and e.sub != "works" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
+	if q.on == 0 and s.ents.values().any(func(e): return (Sim.on_foot(e) and e.sub != "works" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
 	raise(q, p, 2)
 ## Can somebody who lies there be called forth?
 func place(at: Vector2) -> bool:

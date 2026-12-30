@@ -633,7 +633,7 @@ func status() -> bool:
 	key(KEY_SPACE, true); await says("Flying over home"); key(KEY_SPACE, false); p.enter(0, p.vpos, p.vyaw); Net.send("exit", [p.vpos, p.vy, p.vyaw]); await wait(0.5)
 	# worms
 	s.techs.thumpers = true; s.techs.hooks = true; s.gear["*"] = ["hooks"]; await put_at(deep); s.storage.plate = 500; s.storage.gear = 500; await wait(0.5); await tap(KEY_H); await wait(1.5); p.pitch = -0.5; for b: Factory.B in s.fac.machines: if b.kind == "thumper": Net.send("thump", [b.id])
-	await says("Calling a serpent in .*"); worm = s.spawn_worm(deep, false, true); worm.pos = deep + Vector2(20, 0); worm.state = "circle"; worm.t = 0.0; await says("Waiting to climb a serpent in .*"); p.ride(worm.id); Net.send("mount", [worm.id]); await says("Riding a serpent in .*")
+	await says("Calling a serpent in .*"); worm = s.spawn_worm(deep, false, true, "brood"); worm.pos = deep + Vector2(20, 0); worm.state = "circle"; worm.t = 0.0; await says("Waiting to climb a serpent in .*"); p.ride(worm.id); Net.send("mount", [worm.id]); await says("Riding a serpent in .*")
 	p.ride(0); Net.send("dismount"); await wait(0.5); s.ents.erase(worm.id); s.players[1].hp = 100.0; await wait(1.0)
 	# raids
 	await put_at(Vector2(0, 12)); s.level = 3; s.start_raid(1); await says("Running the works at home, House of Gihon on its way"); s.raid.t = 0.5; await says("Defending home against House of Gihon, \\d+ left"); await put_at(erg); await says("On foot in the First Meadow, House of Gihon attacking home|Fighting House of Gihon, \\d+ left")

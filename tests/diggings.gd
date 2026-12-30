@@ -75,7 +75,7 @@ func test_works_struck() -> void:
 	var hp := e.hp; to_(s, w.q.at + Vector2(0, 12)); p.cd = 0.0; s.request(1, "attack", [false, 0.0]); ok(e.hp == hp, "not from 12")
 	to_(s, from); s.parts.jawbone._throw(p, e, Vector2(0, -1)); ok(e.hp < hp and e.state != "thrown" and e.pos == w.q.at, "the jawbone hurts it and moves it not")
 	ok(Sim.steadfast("works") and Raids.thing(e), "a thing, firm")
-	var rows := s.ent_snapshot().filter(func(r): return r[2] == "works"); ok(rows.size() == 1, "sent"); var back: Array = Wire.unpack_ents(Wire.pack_ents(1.0, rows)[0])[1]; ok(back[0][2] == "works" and Wire.SUBS[-1] == "works" and Wire.SUBS.find(Data.BIG[0]) == Data.ENEMIES.size(), "and its name is the last on the wire, the others kept their numbers")
+	var rows := s.ent_snapshot().filter(func(r): return r[2] == "works"); ok(rows.size() == 1, "sent"); var back: Array = Wire.unpack_ents(Wire.pack_ents(1.0, rows)[0])[1]; ok(back[0][2] == "works" and Wire.SUBS.slice(-3) == ["works", "crooked", "brood"] and Wire.SUBS.find(Data.BIG[0]) == Data.ENEMIES.size(), "and its name comes after the older ones, which kept their numbers")
 	ok(Data.ENEMIES.keys()[-1] == "works", "last")
 
 ## A house whose works are broken takes no share of its field, though its stronghold stands.

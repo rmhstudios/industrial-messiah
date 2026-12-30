@@ -61,7 +61,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "leviathan_worm": var e := s.spawn_worm(_flat(s), false, false, "old"); e.pos = _flat(s) + Vector2(38, 22); e.yaw = 0.9; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
 	if Data.GIANTS.has(big) and n.ends_with("_up"): for e in s.giants(): e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
 	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
-	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560)); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.techs.hooks = true; s.gear["*"] = ["hooks"]
+	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560), false, false, "brood"); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.gear["*"] = ["hooks"]
 	if n == "beast": var at := _flat(s); var e := s.spawn_worm(at, false, false, String(o.get("sub", ""))); e.yaw = 0.9; e.pos = at + Vector2(sin(0.9), cos(0.9)) * 52.0; e.target = at; if not o.has("alone"): var h := s.spawn("harvester", at); h.maxhp = 600.0; h.hp = float(o.get("hp", "300")); h.yaw = 2.2
 	if n in ["wreck", "tow"]:
 		s.tick(1.05); var at: Vector2 = s.terrain.wrecks[0]; var h := s.spawn("harvester", at + at.normalized() * -14.5); h.maxhp = 600; h.hp = 600; h.yaw = atan2(at.x, at.y); h.state = "idle"
@@ -100,11 +100,13 @@ static func prepare(o: Dictionary) -> void:
 	if n in FLOOD: s.clock = float(o.get("clock", "0.40")); Stage.crew(s, 4); Stage.flood(s, float(o.get("sec", FLOOD[n][0])), int(o.get("storeys", FLOOD[n][1])))
 	s.parts.land.settle()   # as if all that had stood here for a long time
 	if n.begins_with("keep_"): _keep_stage(s, n.trim_prefix("keep_"), int(o.get("flags", "1")))
+	if n.begins_with("serpent"): _serpent_stage(s); if not o.has("clock"): s.clock = 0.40
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if String(a.shot).begins_with("keep_"): _keep_shots(String(a.shot).trim_prefix("keep_")); return
+	if String(a.shot).begins_with("serpent"): _serpent_shot(String(a.shot).trim_prefix("serpent").trim_prefix("_")); return
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
@@ -1345,7 +1347,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_"): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1721,6 +1723,51 @@ func _clearly(c: Node) -> bool:
 	while c is CanvasItem: k *= (c as CanvasItem).modulate.a; c = c.get_parent()
 	return k > 0.5
 
+# ---------------------------------------------------------------- the crooked serpent
+## `--shot serpent_strike`, `serpent_sweep`, `serpent_breathe`, `serpent_burst`, `serpent_coil`, any act of Data.SERPENT: the crooked serpent in that act through
+## the real client, seen by a pilgrim inside its ring. `serpent` alone: it circles. `--at 1.8` seconds into the act. `--hud` with its bar.
+## act: [seconds into it, the camera and where it looks, in metres from the middle with x towards the base of its neck, lens]
+const SERPENT_VIEWS := {
+	circle = [3.0, Vector3(-30, 7, 22), Vector3(42, 9, -8), 75], wake = [4.8, Vector3(-28, 3, 14), Vector3(45, 18, 0), 75], strike = [1.7, Vector3(-4, 4, 46), Vector3(28, 8, -8), 74],
+	sweep = [1.65, Vector3(-30, 8, 26), Vector3(30, 4, -4), 75], breathe = [2.2, Vector3(-6, 5, 40), Vector3(30, 5, 0), 74], burst = [1.4, Vector3(-30, 4, 30), Vector3(8, 14, -6), 74],
+	swim = [2.0, Vector3(-18, 7, 28), Vector3(8, 1, -4), 75], caught = [2.0, Vector3(-16, 6, 34), Vector3(12, 6, -6), 74], coil = [8.6, Vector3(-9, 9, 6), Vector3(20, 7, -5), 90], lay = [4.0, Vector3(-18, 4, 30), Vector3(16, 7, -4), 74],
+}
+## Stands where the rules will: says what the serpent does, and keeps it there.
+class SerpentStands extends Part:
+	var told := {}
+	func state() -> Dictionary: return told
+static func _serpent_stage(s: Sim) -> void:
+	s.ents.clear(); s.raid_t = Data.WRATH.never; s.worm_cd = 1e9; var p := SerpentStands.new(); p.id = "serpent"; p.s = s; s.parts.serpent = p
+func _serpent_shot(act: String) -> void:
+	if act == "": act = "circle"
+	cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var f: Feature = w.feature("serpent"); var part: SerpentStands = Net.sim.parts.serpent
+	for n in w.find_children("merchants*", "Node3D", true, false): n.visible = false
+	var D := Data.SERPENT; var mid: Vector2 = f.mid; var v: Array = SERPENT_VIEWS[act]; var long := float(a.get("at", str(v[0])))
+	var gone := float(a.get("gone", "0.0")); var turn: float = gone / D.ring
+	var g := func(q: Vector3) -> Vector3: var r := mid + Vector2(q.x, q.z).rotated(turn); return Vector3(r.x, w.terrain.height(r.x, r.y) + q.y, r.y)
+	var to := mid if act in ["wake", "coil"] else mid + Vector2(14, -6).rotated(turn); var round_: float = D.acts.coil.ring if act == "coil" else D.ring
+	var eye: Vector3 = g.call(v[1]); var look: Vector3 = g.call(v[2]); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); eye = g.call(Vector3(q[0], q[1], q[2])); if q.size() > 5: look = g.call(Vector3(q[3], q[4], q[5]))
+	cam.fov = v[3]; cam.look_at_from_position(eye, look)
+	var folk := [w.figs.nat.spawn(0, 1.0), w.figs.nat.spawn(1, 1.0), w.figs.nat.spawn(2, 1.0)]; var way := Vector2(look.x - eye.x, look.z - eye.z).normalized(); p.pos = w.terrain.at(Vector2(eye.x, eye.z) - way * 8.0); w.ward = 2
+	var coals := []; if act in ["breathe", "coil"]: for i in 3: var c: Vector2 = mid + Vector2(6.0 + i * 11.0, 16.0 - i * 13.0).rotated(turn); coals.append([c.x - 6.0, c.y - 2.0 + i, c.x + 6.0, c.y + 3.0 - i, i + 1, 30.0])
+	var told := func(what: String, sec: float) -> void: part.told = {a = [what, gone, to.x, to.y, round_, sec, 0], hp = 0.55 if act != "lay" else 0.0, open = a.has("open"), pinned = false, missing = [], coals = coals}
+	told.call("circle" if act != "lay" else "lay", 0.0); f.state(part.told)
+	RenderingServer.render_loop_enabled = false   # nobody sees the frames in between. Needs --fixed-fps
+	for i in 30: told.call(f.act, f.since); await get_tree().process_frame
+	if act != f.act: told.call(act, 0.0); f.state(part.told)
+	var i := 0
+	while f.since < long or i < 8:
+		RenderingServer.render_loop_enabled = f.since > long - 0.25
+		told.call(act, f.since)
+		for j in folk.size():
+			var q: Vector2 = Vector2(eye.x, eye.z) + way * (9.0 + 6.0 * j) + way.orthogonal() * [3.5, -4.0, 6.0][j]; var face := atan2(-way.x, -way.y) + PI
+			w.figs.nat.put(folk[j], w.terrain.at(q), face, face, Figures.IDLE, 0.0, 0.0, 1, 1.0, 0.0)
+		await get_tree().process_frame; i += 1
+	RenderingServer.render_loop_enabled = true; told.call(act, f.since)
+	if DisplayServer.get_name() != "headless":
+		for k in 3: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(a.out)
+	print("SHOT %s at %.2f" % [a.shot, f.since]); get_tree().quit()
 # ---------------------------------------------------------------- the keeps
 ## `--shot keep_og`, `keep_agag`, `keep_nimrod`, `keep_tubal`: a keep through the real client, at its gate, in a hall, in its court, and at the gate by night.
 ## `--only hall` takes just those, `field` from far off. `--flags 32` says something else of it than that it stands, see scripts/sim/parts/keep.gd. name: [camera, looks at, lens], metres from the middle of the keep.

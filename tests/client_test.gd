@@ -13,7 +13,7 @@ func frames(k: int) -> void: for i in k: await get_tree().process_frame
 func world(late := false) -> World:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
-		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS: s.techs[t] = true
+		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
 	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 func leave(w: World) -> void: Net.stop(false); w.free()
@@ -864,7 +864,7 @@ func test_along_seen() -> void:
 ## Behind the rider of a serpent, and thrown off by them. And the other way round: you ride, hold it back, and turn too hard.
 func test_along_worm_seen() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); s.gear["*"] = ["hooks"]; w.stat(2)
-	var e := s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); var pace := [0.0]
+	var e := s.spawn("worm", c, "brood"); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); var pace := [0.0]
 	var go := func(k: Callable, most := 4.0) -> bool:   # Benjamin steers it as his own machine would
 		var end := now() + int(most * 1000.0)
 		while not k.call() and now() < end:
@@ -880,7 +880,7 @@ func test_along_worm_seen() -> void:
 	# too fast to climb on, and he lets go while you sit there
 	stand.call(); await go.call(never, 0.5); stand.call(); await frames(1); ok(p.target.get("use", "") != "along", "not at %.0f m/s" % w.ents.view[e.id].spd); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); s.hold(me, e.id, 0); await go.call(never, 0.5); ok(p.on == e.id, "behind him again"); var at := p.pos; s.request(2, "dismount", []); s.tick(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "he is off, so are you, right there: %.1f m" % p.pos.distance_to(at)); await frames(1); await frames(1); ok(p.vel.y > -4.0 and Vector2(p.vel.x, p.vel.z).length() > 8.0, "with its speed: %s" % p.vel)
 	# you ride. The host is told where you are: 70 m at one stroke it would otherwise know only a thirtieth of a second later, and the serpent can be there before
-	s.ents.clear(); e = s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; await go.call(func(): return w.ents.worms.known(e.id)); p.yaw = e.yaw; Net.send("mount", [e.id]); ok(p.worm == e.id, "you ride"); s.hold(b, e.id, 0); var press := func(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
+	s.ents.clear(); e = s.spawn("worm", c, "brood"); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; await go.call(func(): return w.ents.worms.known(e.id)); p.yaw = e.yaw; Net.send("mount", [e.id]); ok(p.worm == e.id, "you ride"); s.hold(b, e.id, 0); var press := func(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
 	await go.call(never, 0.4); ok(p.trot == 21.0, "at a run"); p.control = true; press.call(KEY_S, true); ok(await go.call(func(): return p.trot == 9.0, 4.0), "held back: %.1f" % p.trot); w.hud._hint(); ok(w.hud.hint.text.contains("{rein}"), w.hud.hint.text); s.hold(s.join(3, "Cy"), e.id, 101); ok(await go.call(func(): return w.feature("jonah").full(e.id), 2.0), "with somebody in its belly"); w.hud._hint(); ok(w.hud.hint.text == w.hud.RIDING + "     {kneel} make it cough", w.hud.hint.text); s.leave(3); press.call(KEY_S, false); ok(await go.call(func(): return p.trot == 21.0, 4.0), "and off again")
 	var hard := now(); while b.on and now() - hard < 12000: p.yaw = e.yaw + 1.5; b.stamp = s.time; await get_tree().process_frame
 	ok(b.on == 0 and now() - hard > 1500, "a hard turn for %.1f s shakes him off" % ((now() - hard) * 0.001)); leave(w)
@@ -898,7 +898,7 @@ func uneven_(w: World, each := Callable()) -> Callable:
 ## Behind the rider of a serpent, and with somebody behind you, on a machine whose pictures never take equally long: how fast it goes, how fast you leave it and how long a hard turn lasts do not hang on that.
 func test_along_uneven() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); s.gear["*"] = ["hooks"]; w.stat(2); var pace := [9.0]
-	var e := s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); p.pos = s.terrain.at(c + Vector2(100, 100))
+	var e := s.spawn("worm", c, "brood"); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); p.pos = s.terrain.at(c + Vector2(100, 100))
 	var go := uneven_(w, func() -> void: if b.worm: e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * pace[0] * Data.TICK; b.steer = Vector3(e.pos.x, 0, e.pos.y); b.steer_yaw = e.yaw)
 	for i in 20: go.call()
 	s.request(2, "mount", [e.id]); for i in 120: go.call()
@@ -907,7 +907,7 @@ func test_along_uneven() -> void:
 	s.hold(me, e.id, 0); pace[0] = 21.0; for i in 100: go.call()
 	off = 0.0; for i in 40: go.call(); off = maxf(off, absf(f._vel.length() - 21.0))
 	ok(p.on == e.id and off < 3.0, "and so would you be, getting off: %.1f m/s off" % off); s.request(2, "dismount", []); for i in 30: go.call()
-	s.ents.clear(); e = s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; for i in 20: go.call()
+	s.ents.clear(); e = s.spawn("worm", c, "brood"); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; for i in 20: go.call()
 	p.yaw = e.yaw; Net.send("mount", [e.id]); s.hold(b, e.id, 0); for i in 12: go.call()
 	var hard := 0.0; while b.on and hard < 12.0: p.yaw = w.ents.view[e.id].yaw + 1.5; hard += go.call()
 	ok(p.worm == e.id and b.on == 0 and hard > Data.VILLAGE.whip_t - 0.1 and hard < Data.VILLAGE.whip_t + 0.6, "a hard turn shakes off after %.1f s" % hard); Net.set_process(true); leave(w)

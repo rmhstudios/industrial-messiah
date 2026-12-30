@@ -112,8 +112,10 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 
 At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
 
+The first time, each captain leaves something for your home: see [Trophies](trophies.md).
+
 ## Where there are none
 
 A world from an older version with anything built on such a rock keeps that ground and never gets that keep. There are no keeps under the covenant Swords into plowshares, nor during the [flood](flood.md).
 
-[All pages](README.md) · [Held ground](held-ground.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md)
+[All pages](README.md) · [Held ground](held-ground.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [The crooked serpent](crooked-serpent.md)

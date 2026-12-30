@@ -84,7 +84,7 @@ static func doing(w: World, seen: Dictionary) -> Array:
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.sub != "works" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
 		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]
-	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
+	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and w.feature("brood").answers(o) and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
 	if worm and w.has_gear("hooks") and not home: return ["Waiting to climb a serpent %s" % at, "worm", "", ""]
 	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a serpent %s" % at, "worm", "thumper", "Ram's horn"]
 	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
@@ -106,7 +106,7 @@ static func night(w: World) -> String: return " at night" if w.sky.clock < 0.21 
 static func danger(w: World, said: String) -> String:
 	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2()
 	if Net.halt: return ""
-	if not p.worm and not "serpent" in said and w.ents.view.values().any(func(e): return e.kind == "worm" and e.driver == 0 and e.state in ["approach", "emerge", "circle"] and e.pos.distance_to(here) < 130.0): return ", a serpent close by"
+	if not p.worm and not "serpent" in said and w.ents.view.values().any(func(e): return e.kind == "worm" and not Brood.ours(e.sub) and e.driver == 0 and e.state in ["approach", "emerge", "circle"] and e.pos.distance_to(here) < 130.0): return ", a serpent close by"
 	if s.raid and not Data.HOUSES[s.raid.house].name in said: return ", %s %s" % [Data.HOUSES[s.raid.house].name, "on its way" if s.raid.state == "warn" else "attacking home"]
 	return ", in a whirlwind" if s.storm > 0.5 and not "whirlwind" in said else ""
 static func place(w: World, p: Vector2, above := false) -> String:

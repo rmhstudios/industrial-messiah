@@ -36,6 +36,11 @@ const ALL := [
 		["Look here", "Hold 5, or View and RB, point and let go. Your crew sees a light there."],
 		["The ledger", "In the stores: what is made and used a minute, which machines make it and why some stand still."],
 		["The screen shows only what matters", "Gauges come when you need them, and keys fade once you know them. F1 shows everything, once more nothing."],
+		["The crooked serpent", "It sleeps under the largest deep and never comes to you. A ram's horn there and a seal of wrath wake it. What the four captains give breaks its guards."],
+		["Riding is a reward", "Only who has tamed the crooked serpent is answered by a ram's horn. Gardens where somebody has ridden keep it."],
+		["No serpent dies", "Beaten, a serpent of the grass sheds its skin and flees. The scales and gall are yours as before."],
+		["The shepherd's crook is given", "Nobody researches it any more. It comes with the third captain."],
+		["Trophies", "Each captain and the crooked serpent leave one to set up in your garden."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

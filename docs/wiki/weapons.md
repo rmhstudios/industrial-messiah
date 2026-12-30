@@ -65,7 +65,7 @@ With a controller the shoulder buttons turn between **Weapons** and **Gear**.
 | Spear of Abishai | The stronghold of the first field broken once, by anybody of the crew. See [Held ground](held-ground.md) |
 | Rock breaker | The stronghold of the second field |
 | Sword of Gideon | The stronghold of the third field |
-| Rahab's Fang | A serpent's tooth. Every grown serpent that is slain leaves one in the stores. It cannot be bought |
+| Rahab's Fang | A serpent's tooth. Every grown serpent that is put to flight leaves one in the stores. It cannot be bought |
 
 Under *Swords into plowshares* nobody holds anything, and you learn these at the ranks that open those fields.
 

@@ -122,7 +122,9 @@ func command(a: String) -> void:
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and stands() and not swims and not tumbling and not guide.is_valid(): _jump()
-		"roll": if able() and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded): _dash()
+		"roll":
+			if able() and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded): _dash()
+			else: w.hud.gasps()
 		_: var f: Feature = w.command(a); if f: _kept[a] = f
 
 # ---------------------------------------------------------------- what belongs to a feature

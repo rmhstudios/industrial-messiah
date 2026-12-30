@@ -5,11 +5,11 @@ class_name ImbueFx extends MultiMeshInstance3D
 
 const HELD := 320; const LOOSE := 1024      ## places for what rides on blades and marks, and for what has left them
 const FULL := 15.0                          ## metres up to which motes are shown, beyond it only the light along the blade
-const ON := {coal = 5, frost = 5, lightning = 3, water = 4, bees = 3, blossom = 4, gall = 4, stars = 6, bed = 3, step = 3, eye = 1, furnace = 6}   ## how many ride on a blade
-const BIG := {1: 0.095, 2: 0.13, 3: 0.12, 4: 0.095, 5: 0.12, 6: 0.115, 7: 0.10, 8: 0.13, 9: 0.11, 10: 0.12, 11: 0.17, 12: 0.12, 13: 0.10, 14: 0.19}
+const ON := {coal = 6, frost = 5, lightning = 3, water = 4, bees = 3, blossom = 4, gall = 4, stars = 6, bed = 3, step = 3, eye = 1, furnace = 6}   ## how many ride on a blade
+const BIG := {1: 0.145, 2: 0.13, 3: 0.12, 4: 0.095, 5: 0.12, 6: 0.115, 7: 0.10, 8: 0.13, 9: 0.11, 10: 0.12, 11: 0.17, 12: 0.12, 13: 0.10, 14: 0.19}
 const RATE := {1: 9.0, 2: 7.0, 3: 5.0, 4: 6.0, 5: 3.0, 6: 6.0, 7: 6.0, 8: 7.0, 9: 4.0, 10: 5.0, 11: 2.0, 12: 9.0}   ## motes a second that leave a blade
 ## What a raider shows: bit of Arms.LIT, kind, motes a second, how high they begin. The second row is the slowed: rime lies underfoot for it too.
-const ILLS := [[Arms.BURNS, 12, 9.0, 0.9], [Arms.SLOWED, 2, 5.0, 0.5], [Arms.VENOM, 13, 4.0, 1.3], [Arms.GALLED, 7, 4.0, 1.9], [Arms.OUT, 14, 2.0, 1.2]]
+const ILLS := [[Arms.BURNS, 12, 10.0, 0.9], [Arms.SLOWED, 2, 7.0, 0.5], [Arms.VENOM, 13, 8.0, 1.3], [Arms.GALLED, 7, 7.0, 1.9], [Arms.OUT, 14, 2.0, 1.2]]
 
 var w: World
 var lit := {}        ## id of a raider -> bits of Arms.LIT
@@ -76,4 +76,4 @@ func leap(a: Vector3, b: Vector3) -> void:
 func blossom(at: Vector3) -> void:
 	for i in 36:
 		var an := i * TAU / 36.0; var out := Vector3(cos(an), 0, sin(an))
-		mote(6, at + out * 0.6 + Vector3(0, 0.5 + (i % 3) * 0.3, 0), out * float(Data.ARMS.blossom) * 1.1, 0.95, 0.10)
+		mote(6, at + out * 0.6 + Vector3(0, 0.5 + (i % 3) * 0.3, 0), out * float(Data.ARMS.blossom) * 1.1, 0.95, 0.19)

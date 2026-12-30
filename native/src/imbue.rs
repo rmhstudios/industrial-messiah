@@ -93,11 +93,11 @@ impl NativeImbue {
                     let an = self.roll() * TAU; let out = Vector3::new(an.cos(), 0.0, an.sin());
                     let vel = if kind == 12 { Vector3::new(0.0, 0.5, 0.0) } else if kind == 7 { Vector3::new(0.0, -0.15, 0.0) } else { out * 0.2 + Vector3::new(0.0, 0.3, 0.0) };
                     let o = at + out * self.range(0.2, 0.45) + Vector3::new(0.0, q.w + self.range(-0.35, 0.25), 0.0); let life = self.range(0.6, 1.0);
-                    self.leave(kind, o, vel, life, self.big(kind) * if kind == 12 { 1.5 } else { 1.2 }, 0);
+                    self.leave(kind, o, vel, life, self.big(kind) * if kind == 12 { 2.0 } else { 1.6 }, 0);
                 }
             }
             if bits & ills.get(1).map_or(0, |q| q.x as i64) != 0 { // rime underfoot, keeping its places: the second row is the slowed
-                for i in 0..5 { let an = i as f32 * TAU / 5.0 + id; self.ride(2, at + Vector3::new(an.cos() * 0.5, 0.1, an.sin() * 0.5), Vector3::ZERO, 0.17, i as f32 * 0.2 + 0.01, 0, 1.0); }
+                for i in 0..5 { let an = i as f32 * TAU / 5.0 + id; self.ride(2, at + Vector3::new(an.cos() * 0.5, 0.1, an.sin() * 0.5), Vector3::ZERO, 0.24, i as f32 * 0.2 + 0.01, 0, 1.0); }
             }
         }
         self.ills = ills;

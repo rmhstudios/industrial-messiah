@@ -3167,8 +3167,8 @@ func test_wrath_escape() -> void:
 	var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 700: if w.bands.values().all(func(b): return b.state == "gather"): h.dig = true; s.tick()
 	ok(s.count_ents("enemy") >= 2, "they are there"); var least := INF; for e: Sim.Ent in w.of_band(w.bands.keys()[0]): least = minf(least, e.pos.distance_to(h.pos))
 	ok(least > 90.0 and least < 145.0, "from %.0f m off" % least); h.dig = false; var home := true
-	for i in 3000: h.pos = h.pos.move_toward(Vector2(0, 30), 0.95) if h.pos.length() > 60.0 else h.pos; s.players[1].pos = s.terrain.at(h.pos); s.tick(); home = home and s.ents.values().all(func(e): return e.kind != "enemy" or e.pos.length() > 100.0)
-	ok(h.chain == 0 and w.bands.is_empty(), "outrun: %s" % [w.bands]); ok(home and s.ruins.is_empty(), "no party comes to a base")
+	for i in 3000: h.pos = h.pos.move_toward(Vector2(0, 30), 0.95) if h.pos.length() > 60.0 else h.pos; s.players[1].pos = s.terrain.at(h.pos); s.tick(); home = home and s.ents.values().all(func(e): return e.kind != "enemy" or e.leash > 0.0 or e.pos.length() > 100.0)   # squatters sit nearer and stay where they are
+	ok(h.chain == 0 and w.bands.values().all(func(b): return b.kind == "hold"), "outrun: %s" % [w.bands]); ok(home and s.ruins.is_empty(), "no party comes to a base")
 	# an autopilot runs for the rock
 	q = calm_(); s = q[0]; w = s.parts.wrath; h = s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(0), []))); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "seek"; w.muster("party", 0, h.pos + Vector2(30, 0), 2.0, {only = "raider"}); w.bands[w.bands.keys()[0]].merge({state = "go", t = 0.0, after = h.id, from = h.pos + Vector2(30, 0), lie = false, idle = 0.0}, true)
 	run(s, 1.0); ok(h.state == "away", "runs: " + h.state); run(s, 30.0); ok(h.chain == 0, "and is not caught")

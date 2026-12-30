@@ -99,10 +99,12 @@ static func prepare(o: Dictionary) -> void:
 	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, MERCHANTS.get(n, cam_shot[0])))))
 	if n in FLOOD: s.clock = float(o.get("clock", "0.40")); Stage.crew(s, 4); Stage.flood(s, float(o.get("sec", FLOOD[n][0])), int(o.get("storeys", FLOOD[n][1])))
 	s.parts.land.settle()   # as if all that had stood here for a long time
+	if n.begins_with("keep_"): _keep_stage(s, n.trim_prefix("keep_"), int(o.get("flags", "1")))
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
+	if String(a.shot).begins_with("keep_"): _keep_shots(String(a.shot).trim_prefix("keep_")); return
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
@@ -1342,7 +1344,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1718,6 +1720,53 @@ func _clearly(c: Node) -> bool:
 	while c is CanvasItem: k *= (c as CanvasItem).modulate.a; c = c.get_parent()
 	return k > 0.5
 
+# ---------------------------------------------------------------- the keeps
+## `--shot keep_og`, `keep_agag`, `keep_nimrod`, `keep_tubal`: a keep through the real client, at its gate, in a hall, in its court, and at the gate by night.
+## `--only hall` takes just those, `field` from far off. `--flags 32` says something else of it than that it stands, see scripts/sim/parts/keep.gd. name: [camera, looks at, lens], metres from the middle of the keep.
+const KEEP_VIEWS := {
+	og = {gate = [Vector3(-53, 1.75, 5.5), Vector3(-30, 4.6, 0), 62], hall = [Vector3(17.4, 1.75, -10.6), Vector3(26, 2.3, 5), 76], court = [Vector3(-11.8, 1.75, 2.6), Vector3(6, 3.0, -0.4), 74], field = [Vector3(-185, 3.2, 26), Vector3(0, 7, 0), 26]},
+	agag = {gate = [Vector3(-54, 1.75, 6.5), Vector3(-30, 6.2, 0), 62], hall = [Vector3(-14.6, 1.75, -17.6), Vector3(6, 2.6, -20.2), 72], court = [Vector3(-7.6, 1.75, 4.0), Vector3(12, 3.6, -0.4), 76], field = [Vector3(-185, 3.2, 26), Vector3(0, 8, 0), 26]},
+	nimrod = {gate = [Vector3(-56, 1.75, 6.5), Vector3(-30, 6.0, 0), 62], hall = [Vector3(-24, 1.75, -18.6), Vector3(2, 2.8, -22.6), 74], court = [Vector3(-4.6, 1.75, 6.2), Vector3(9, 3.0, -2.0), 78], field = [Vector3(-185, 3.2, 26), Vector3(0, 8, 0), 26]},
+	tubal = {gate = [Vector3(-54, 1.75, 6.5), Vector3(-28, 6.0, 0), 62], hall = [Vector3(-13.4, 1.75, -18.8), Vector3(8, 2.2, -21.6), 74], court = [Vector3(-6.6, 1.75, 4.6), Vector3(13, 4.4, -0.6), 76], field = [Vector3(-185, 3.2, 26), Vector3(0, 8, 0), 26]},
+}
+## Stands where the rules will: says of one keep that it stands.
+class KeepStands extends Part:
+	var told := {}
+	func state() -> Dictionary: return told
+static func _keep_stage(s: Sim, k: String, flags := 1) -> void:
+	s.ents.clear(); s.raid_t = Data.WRATH.never   # no raid, and not above it: a world to which nobody ever comes has no keeps
+	var camps := Strongholds.places(s.terrain); for i in range(camps.size() - 1, -1, -1): if camps[i].field >= 4: camps.remove_at(i)   # the house gave up its camp for the keep
+	var held: Array = s.parts.strongholds.list; for i in range(held.size() - 1, -1, -1): if held[i].q.field >= 4: held.remove_at(i)
+	if s.parts.has("keep"): return
+	var p := KeepStands.new(); p.told = {k = [[Keeps.IDS.find(k), flags, 0, 0, 0, 20, 0]]}; s.add_part("keep", p)
+func _keep_shots(k: String) -> void:
+	cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var f: Feature = w.feature("keep")
+	RenderingServer.render_loop_enabled = false   # nobody sees the frames in between, and without a graphics card each takes seconds. Needs --fixed-fps
+	for i in 40: await get_tree().process_frame
+	print("SHOT %s ready" % a.shot); f.state(w.st.get("parts", {}).get("keep", {k = [[Keeps.IDS.find(k), 1, 0, 0, 0, 20, 0]]})); var v: Node3D = f.props(k); var x := v.transform
+	# Nobody levels the rock for a keep that only stands in a picture: the land is put away for a flat one. --ground keeps it
+	if not a.has("ground"): _keep_ground(v.position.y)
+	for n in w.find_children("merchants*", "Node3D", true, false): n.visible = false   # they camp where they like while no keep stands in their way
+	var only := String(a.get("only", "gate,hall,court,night")).split(","); var folk := [w.figs.nat.spawn(1, 1.0), w.figs.nat.spawn(2, 1.0)]; p.pos = v.world_at(Vector2(0, -70))
+	for n: String in ["gate", "hall", "court", "field", "night"]:
+		if not n in only: continue
+		var q: Array = KEEP_VIEWS[k]["gate" if n == "night" else n]; Net.sim.clock = float(a.get("clock", "0.9" if n == "night" else "0.4")); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
+		var eye: Vector3 = x * q[0]; var to: Vector3 = x * q[1]; cam.fov = q[2]; cam.look_at_from_position(eye, to)
+		var way := (to - eye); way.y = 0.0; way = way.normalized(); var side := way.cross(Vector3.UP)
+		for i in 45:
+			RenderingServer.render_loop_enabled = i >= 37
+			for j in 2:   # two for the size of things
+				var at := eye + way * (9.0 + 5.0 * j) + side * (-2.0 if j else 2.4); w.figs.nat.put(folk[j], Vector3(at.x, v.position.y, at.z), atan2(way.x, way.z), atan2(way.x, way.z), Figures.IDLE, 0.0, 0.0, 1, 1.0, 0.0)
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n)
+		RenderingServer.render_loop_enabled = false
+		print("SHOT %s %s, %d draws, %d objects" % [a.shot, n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+	RenderingServer.render_loop_enabled = true; await get_tree().process_frame
+	get_tree().quit()
+func _keep_ground(y: float) -> void:
+	w.tv.visible = false; w.garden.visible = false
+	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3000, 3000); g.mesh = pm; var m: ShaderMaterial = Mats.slot("stem").duplicate(); for c in ["tint", "tint2", "through"]: m.set_shader_parameter(c, Color("4aa866"))
+	m.set_shader_parameter("rough", 1.0); g.material_override = m; g.position.y = y - 0.01; w.add_child(g)
 ## `--shot camp`: held ground, a picture each for day, night, from the field, inside and after it has fallen. `--shot spoils`: the five in the grass.
 ## `--only near,night` takes just those.
 func _camp() -> void:

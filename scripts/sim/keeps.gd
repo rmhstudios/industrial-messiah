@@ -296,3 +296,21 @@ static func flaws(id: String) -> PackedStringArray:
 	for r in N: for c in N: if walked(at(id, c, r)):
 		if not inside(at(id, c - 1, r)) and not inside(at(id, c + 1, r)) or not inside(at(id, c, r - 1)) and not inside(at(id, c, r + 1)): if at(id, c, r) != "f": o.append("narrow at %d, %d" % [c, r])
 	return o
+
+# ---------------------------------------------------------------- where it stands in the world
+const IDS: Array[String] = ["og", "agag", "nimrod", "tubal"]   ## by house. The keep of house i stands on the rock beside field 4 + i
+static func field(id: String) -> int: return IDS.find(id) + 4
+static func of_field(f: int) -> String: return IDS[f - 4] if f >= 4 and f < 8 else ""
+## The middle, on even metres, so that tiles of a keep lie on tiles of the works.
+static func middle(ter: Terrain, id: String) -> Vector2: return ter.outposts[field(id)].snapped(Vector2(2, 2))
+## Quarter turns that bring the gate, which looks to -x on the map, to the side of the field.
+static func turn(id: String) -> int: return posmod(roundi((Data.erg_center(field(id)).angle() - PI) / (PI * 0.5)), 4)
+## From the map to the world and back. The first is for places, `.basis_xform` for directions.
+static func frame(ter: Terrain, id: String) -> Transform2D: return Transform2D(turn(id) * PI * 0.5, middle(ter, id))
+static func to_map(ter: Terrain, id: String, p: Vector2) -> Vector2: return frame(ter, id).affine_inverse() * p
+## How high its floor lies. The rock is all but flat there, and the floor covers what is left.
+static func floor_y(ter: Terrain, id: String) -> float: var m := middle(ter, id); return ter.height(m.x, m.y)
+## Whose walls are round this place, or nearer than `more` metres to it: "" for nobody's.
+static func here(ter: Terrain, p: Vector2, more := 0.0) -> String:
+	for id in IDS: var q := (p - middle(ter, id)).abs(); if maxf(q.x, q.y) < N * TILE * 0.5 + more: return id
+	return ""

@@ -39,6 +39,7 @@ const ROWS := {
 	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
 	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
 	stronghold = [45, ["And {who} cut down the banner, and {what} came no more unto the rock.", "And {what} dwelt upon the rock; and they dwell there no more.", "And they came up against the camp, and the fire in it was yet warm when they sat down by it."]],
+	captain = [75, ["And {what} fell, and the wall of his house stood no more as aforetime.", "How are the mighty fallen! For {what} stood in the midst, and standeth not.", "And {who} smote {what}, and they that stood with him took the spoil.", "And they that had feared {what} came near, and looked upon him, and held their peace."]],
 	squatters = [28, ["And {who} came unto them that sat upon the vein, and they sat there no longer.", "And there were men upon the ore that had not asked; and they went without asking also.", "And the vein was given back unto the garden, with a tent or two."]],
 	retaken = [26, ["And {what} came again unto the rock, for no man had built thereon.", "And the ground lay empty, and it lay not empty long.", "And a banner stood in the morning where none had stood at evening."]],
 	robbed = [30, ["And {what} filled their sacks from the hopper, and gave no thanks.", "And there was a load of manna, and it went home with {what}.", "The robbers came, and they were not in haste."]],
@@ -63,7 +64,7 @@ const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings tha
 const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
 const _WARES := {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores"}   ## goods that are counted. The others are called as they are
 const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised"]   ## never told, not even counted
-const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
+const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood", "captain"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]
 const _COUNT := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -99,6 +100,7 @@ static func what(key: String, data: Array) -> String:
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")

@@ -212,7 +212,7 @@ func stop(keep := true) -> void:
 	ticket = ""
 	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
-	saver.release()
+	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
 	_late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null

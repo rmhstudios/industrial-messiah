@@ -5,15 +5,15 @@
 # What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
 go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
-unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/works_test.gd tests/duel_test.gd"; client="tests/cockpit_test.gd tests/armoury_test.gd tests/imbue_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd"   # works_test.gd extends raids.gd, which extends fights.gd, which extends unit.gd: it runs all four
-PART=${PART:-unit client}; HALF=${HALF:-}
+keep_test=tests/keep_test.gd; unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/works_test.gd tests/duel_test.gd"; client="tests/cockpit_test.gd tests/keep_walls_test.gd tests/armoury_test.gd tests/imbue_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd"   # works_test.gd extends raids.gd, which extends fights.gd, which extends unit.gd: it runs all four
+PART=${PART:-unit client}; HALF=${HALF:-}; [[ " $PART " != *" unit "* ]] || PART+=" keep_test"   # the keeps have a file of their own
 [[ $HALF == "" || $HALF == [12] ]] || { echo "HALF is 1 or 2"; echo "TESTS FAILED"; exit 1; }
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
 if [ $# -gt 0 ]; then
-	U=(); C=(); for t in "$@"; do if grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
-	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
+	U=(); K=(); C=(); for t in "$@"; do if grep -q "^func $t(" $keep_test; then K+=("$t"); elif grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
+	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#K[@]} = 0 ] || go keep_test -s $keep_test -- "${K[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
 else
 	[ -z "$HALF" ] || for t in $(half $((3 - HALF))); do mkdir "$D/taken/$t"; done   # the other machine has those
 	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye arms_test; do go $i -s tests/$i.gd & done; fi   # these mostly wait

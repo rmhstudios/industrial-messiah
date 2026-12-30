@@ -12,7 +12,7 @@
 
 **The sample.** 20 of one item out of the pack. On foot, within reach, use: "Give 20 refined manna  ◎ 4.10 → 10.08". The pack may hold several things that would do. Then it is the one whose price has the most to gain, and the prompt names it before you press. Without enough of anything the prompt says what they want, and of the thing they had last it says that they still have it.
 
-**What it does.** That item's price goes up as if so many fewer had been sold, never above 125 % of its value. If it sells for more already it stays there. Alone a price of 37 % becomes 91 %, and one of 50 % becomes 123 %. The more of you there are the less one sample does, because more of you can go: `lift` is divided by the root of how many are here. The prompt says what the price is and what it will be, since nobody could guess that. From then on it is a price like any other: it goes back to 100 % with `MARKET_RECOVERY`, and selling brings it down sooner.
+**What it does.** That item's price goes up as if so many fewer had been sold, never above 125 % of its value. If it sells for more already it stays there. Alone a price of 37 % becomes 91 %, and one of 50 % becomes 123 %. The more of you there are the less one sample does, because more of you can go: `lift` is divided by how many are here to the power of `crowd`. The prompt says what the price is and what it will be, since nobody could guess that. From then on it is a price like any other: it goes back to 100 % with `MARKET_RECOVERY`, and selling brings it down sooner.
 
 **Why not always 125 %.** It was tried in `tests/balance_sim.gd`. With a trip every ten minutes that makes no difference to one or two players, but crews of four and eight were through in 25.5 h, and 30 is the least. They have hands to spare, and talents are what they wait for.
 
@@ -20,12 +20,14 @@
 |---|---|---|---|---|
 | Shortest campaign of eight, dressed, with fruit (1816 min without merchants) | 1551 | 1777 | 1791 | 1807 |
 
+With the pace of 0.5.2 the root of the crew was not enough: that campaign took 1795 min, and with a power of 0.75 it takes 1806. One player feels nothing of it.
+
 **They move on.** At once to another place, well away from the last. Nobody waits for them. What you see of the old camp stays until you are out of sight of it, so nothing vanishes before your eyes.
 
 **What everybody hears.** Who brought what. The first time they come, what they are for. The chronicle has a row for it.
 
 ## Numbers
-In `Data.CARAVAN`: level 2, sample 20, high 1.25, lift 0.9, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
+In `Data.CARAVAN`: level 2, sample 20, high 1.25, lift 0.9, crowd 0.75, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
 
 ## Who decides
 The host: where they are, whether the sample counts, the price. The client shows at once that the 20 are out of the pack and the camp has had its sample. Two who give in the same moment: the first counts, and the other keeps theirs, because the host moves the camp before it hears the second.

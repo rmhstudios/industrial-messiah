@@ -12,7 +12,7 @@ var _next := 0; var _bare := []    ## the next place to look at, and the row in 
 # ---------------------------------------------------------------- what a sample does
 ## The price after it. cost: `Data.CREWS`, people: how many are here.
 static func lifted(price: float, value: float, cost: float, people: int) -> float:
-	return maxf(price, minf(value * C.high, price * exp(C.lift / (cost * sqrt(maxi(1, people))))))
+	return maxf(price, minf(value * C.high, price * exp(C.lift / (cost * pow(maxi(1, people), C.crowd)))))
 ## Which of the things in a pack to give, "" for none: the one that has the most to gain. The client asks the same.
 static func pick(pack: Dictionary, last_: String, value: Callable, price: Callable, cost: float, people: int) -> String:
 	var best := ""; var most := 0.0001

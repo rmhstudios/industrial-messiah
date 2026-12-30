@@ -156,8 +156,10 @@ fn stands(mid: Vector2, big_r: f32, gone: f32, j: Vector3, look: Vector3, arch: 
     Line::of(p)
 }
 
-/// A coil is round `to` with its head on the side of its base, and its gap just behind the head. The angle of the head, and of the middle of the gap.
+/// A coil is round `to` with its head on the side of its base, and its gap just behind the head. The angle of the head.
 fn coil_head(mid: Vector2, big_r: f32, gone: f32, to: Vector2) -> f32 { let d = on_ring(mid, big_r, gone) - to; if d.length() > 0.5 { d.angle() } else { 0.0 } }
+/// The angle of the middle of the gap of a coil.
+#[cfg(test)]
 fn gap_at(tm: &Times, mid: Vector2, gone: f32, to: Vector2) -> f32 { coil_head(mid, tm.ring, gone, to) - tm.gap * 0.5 }
 
 /// `from`: where the middle of its head was when this act began. `ring`: metres a coil closes to.

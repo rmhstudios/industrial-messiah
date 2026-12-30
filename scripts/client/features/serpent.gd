@@ -137,7 +137,7 @@ func _body(head: Transform3D) -> void:
 	for x: Transform3D in nat.mounds(): _put("mound", x)
 	var breathe: Dictionary = D.acts.breathe
 	if act == "breathe" and since > breathe.hit[0] - 0.15 and since < breathe.hit[1] + 0.25:
-		var m: Transform3D = nat.mouth(); var k := UNIT * D.big * 0.72 * clampf((since - breathe.hit[0] + 0.15) * 4.0, 0.1, 1.0)
+		var m: Transform3D = nat.mouth(); var k := UNIT * D.big * 1.25 * clampf((since - breathe.hit[0] + 0.15) * 4.0, 0.1, 1.0)
 		_put("breath", Transform3D(m.basis * Basis(Vector3.BACK, sin(_time * 23.0) * 0.5) * Basis.from_scale(Vector3(k * 1.2, k * 1.2, k)), m.origin))
 
 ## The furrow it leaves where it swims, and the one that was there before anybody came.

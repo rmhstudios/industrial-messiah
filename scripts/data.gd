@@ -27,7 +27,7 @@ const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
-const BODY := ["derrick/drill", "miner/drill", "thumper/ram", "turret/head", "garage/gate"]
+const BODY := ["derrick/drill", "miner/drill", "thumper/ram", "turret/head", "garage/gate", "seller/shaft"]
 ## Materials one walks through. all: in every model. some: model/material, where it is a flower, a feather, a flag or a flame. thin: only those
 ## pieces of it that are as thin as a leaf.
 const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "bloom", "petal", "petalwhite", "frond", "bough", "boughrose", "halo", "flame", "water", "spice"],

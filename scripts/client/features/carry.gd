@@ -166,7 +166,7 @@ func _above(ground: float, dt: float) -> Vector3:
 	for i in range(-6, 5):   # half a second ahead, and back to where the camera is
 		var q := p.pos + way * (drift.speed * 0.1 * i if i > -3 else p.dist * (i + 2) * 0.25); var b: Factory.B = w.fac.at(Factory.tile(q)); if b == null or Factory.beltlike(b) and b.kind != "tunnel": continue
 		if b.kind == "tunnel" and i > -3: hole = true
-		top = maxf(top, maxf(b.data.xf.origin.y + Data.TOP.get(b.type, 2.0), w.solid.ground(Vector3(q.x, q.y + 90.0, q.z), 0.0).x))
+		top = maxf(top, maxf(b.data.xf.origin.y + Data.TOP.get(b.type, 2.0), w.solid.ground(Vector3(q.x, q.y + 12.0, q.z), 0.0).x))
 	return Vector3(p.pos.x, lerpf(p.focus.y if p.focus.is_finite() else p.pos.y, top, 1.0 - exp(-dt * 8.0)), p.pos.z) if hole else Vector3.INF
 ## Up, wherever they are: just out of a burrow the body is still coming up.
 func _stand(v: Vector3) -> void: var p := _me(); drift = null; p.unbind(); _rise(); p.vel = v; p.grounded = false; p.anim = 0

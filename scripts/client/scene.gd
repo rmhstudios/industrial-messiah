@@ -18,6 +18,7 @@ var id := ""; var t := 0.0
 var data := {}; var at := Transform3D.IDENTITY; var who := 0
 var holds: Callable = func() -> bool: return Binds.down("use") or Pad.held("use")   ## the use key, asked although nothing else of yours is
 var _held := 0.0; var _free := false; var _leave := -1.0; var _from := []   ## _free: the key was up since it began
+var _due := {}; var _shade: ColorRect; var _g := 0.0; var _doused := {}   ## _due: keep -> gate, the scene not yet played. _doused: lamp -> how bright it was
 var _at_pos := Vector3.ZERO; var _hurt := 0.0; var _down := {}; var _eye := Vector3.INF; var _fov := 70.0
 var _ui: Control; var _title: Control; var _ring: UI.Ring; var _woke := {}; var _dark := false
 
@@ -29,8 +30,12 @@ func _exit_tree() -> void:
 	stop(); if one == self: one = null
 func _ready() -> void:
 	var k: Feature = w.feature("keep"); if k and k.has_signal("at_gate"): k.at_gate.connect(_gate)
-func _gate(keep: String, g: Transform3D) -> void:
-	if (g.affine_inverse() * w.player.pos).z > -0.5: play(keep + "_gate", g)   # only from without
+func _gate(keep: String, g: Transform3D) -> void: _due[keep] = g
+## It is said once. With a window open, a raid on or an enemy by you it waits, and begins when you stand before that gate and nothing hinders.
+func _try_due() -> void:
+	for keep: String in _due:
+		var g: Transform3D = _due[keep]; var l := g.affine_inverse() * w.player.pos
+		if l.z > -0.5 and g.origin.distance_to(w.player.pos) < 14.0 and play(keep + "_gate", g): _due.erase(keep); return
 
 ## og_gate is the constant GATE in scenes/og.gd, og_wake WAKE.
 static func read(name_: String) -> Dictionary:
@@ -59,7 +64,7 @@ func begin(name_: String, at_: Transform3D, folk: Array = []) -> bool:
 	if not again: seen.append(_key(name_)); Settings.save()
 	t = maxf(float(d.len) - AGAIN, 0.0) if again else 0.0
 	who = int(folk[0]) if folk else _captain()
-	_held = 0.0; _free = false; _leave = -1.0; _eye = Vector3.INF; _at_pos = w.player.pos; _hurt = w.hurt; _dark = false
+	_held = 0.0; _free = false; _leave = -1.0; _eye = Vector3.INF; _at_pos = w.player.pos; _hurt = w.hurt; _dark = false; _g = 0.0
 	var p := w.player; p.pad_let_go(); p.control = false; p.filmed = true; p.film = self; _fov = p.cam.fov
 	var c := _captains(); if c and who: c.hold(who, true)
 	for q: Array in d.cues: if q[0] <= t: _cue(q, true)
@@ -84,11 +89,12 @@ func stop() -> void:
 			for c: Control in [h.main, h.right, h.radar, h.overlay]: c.modulate.a = 1.0
 	var c := _captains(); if c and who: c.hold(who, false)
 	var v := _keep(); if v and _dark: v.fires(true)
+	_douse(v, false)
 	if is_instance_valid(_ui): _ui.queue_free()
 	ended.emit()
 
 func _process(dt: float) -> void:
-	_watch()
+	_watch(); if id == "": _try_due()
 	if id == "": return
 	if w.hurt > _hurt + 0.001 or not _quiet(NEAR) or w.player.pos.distance_to(_at_pos) > 8.0: stop(); return
 	_hurt = w.hurt
@@ -159,19 +165,45 @@ var _last := Transform3D.IDENTITY; var _lens := 70.0
 func _light(k: float) -> void:
 	var dusk := _during("dusk"); if dusk and _leave < 0.0: w.sky.clock = lerp_angle(w.sky.clock * TAU, float(dusk[3]) * TAU, k) / TAU; w.sky.clock = fposmod(w.sky.clock, 1.0); w.sky.update()
 	var v := _keep(); var dark := not _during("dark").is_empty() and _leave < 0.0
-	if v and (dark or _dark): v.fires(not dark); _dark = dark
+	if v and (dark or _dark): v.fires(not dark); _douse(v, dark); _dark = dark
+	_g = move_toward(_g, _gloom(), get_process_delta_time() * 4.0); _shade.color.a = _g * k
 	var h = w.hud; for c: Control in [h.main, h.right, h.radar, h.overlay]: c.modulate.a = 1.0 - clampf(k * 3.0, 0.0, 1.0)
 	if is_instance_valid(_title):
-		var q: Array = data.title; _title.modulate.a = minf(clampf((t - q[0]) / 0.8, 0.0, 1.0), clampf((q[1] - t) / 0.8, 0.0, 1.0))
+		var q: Array = data.title; _title.modulate.a = minf(clampf((t - q[0]) / 0.5, 0.0, 1.0), clampf((q[1] - t) / 0.5, 0.0, 1.0))
+
+## Its flames out is not yet dark while its lamps still shine: they are turned down, and up again. The keep lights them by these rows.
+func _douse(v: KeepView, on: bool) -> void:
+	if on and v:
+		for l: Array in v.lamps: if l[4] != "angel" and not _doused.has(l): _doused[l] = l[3]; l[3] = 0.0
+	elif not on:
+		for l: Array in _doused.keys(): l[3] = _doused[l]
+		_doused.clear()
+## How black a "dark" row has made it: and a blow on the iron shows all of it for a moment.
+func _gloom() -> float:
+	var q := _during("dark"); if q.is_empty() or _leave >= 0.0: return 0.0
+	var g: float = q[3] if q.size() > 3 else 0.62
+	for c: Array in data.cues: if c[1] == "sound" and c[2] == "clang" and t >= float(c[0]) and t < float(c[0]) + 0.35: g *= clampf((t - float(c[0])) / 0.35, 0.15, 1.0)
+	return g
 
 ## The one title, and the ring that fills while {use} is held. Nothing else is written.
 func _screen() -> void:
 	_ui = Control.new(); _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.root.add_child(_ui); _ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade = ColorRect.new(); _shade.color = Color(UI.BONE.darkened(0.8), 0.0); _shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(_shade); _shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ring = UI.Ring.new(54.0); var key := UI.Keys.make("{use}", 16, 0.5); key.set_anchors_preset(Control.PRESET_FULL_RECT); key.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(key); _ring.color = UI.SPICE; _ring.visible = false; _ui.add_child(_ring)
 	_ring.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 36)
 	_title = null; if data.title.is_empty(): return
-	var v := UI.v(2); _title = v; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(v); v.modulate.a = 0.0
-	var names: Array = Data.KEEPS.names
-	for l: Label in [UI.title(names[Keeps.IDS.find(data.keep)], 40), UI.label(data.title[2], 22, UI.BONE, "body", 700)]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 10); l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.92)); v.add_child(l)
+	var v := _titles(Data.KEEPS.names[Keeps.IDS.find(data.keep)], data.title[2]); _title = v; _ui.add_child(v); v.modulate.a = 0.0
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+static func _titles(name_: String, line: String) -> Control:
+	var v := UI.v(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for l: Label in [UI.title(name_, 44, UI.INK), UI.label(line, 30, UI.INK, "body", 700)]:   # light letters rimmed dark: they stand on a bright floor as on a dark hall
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 14); l.add_theme_color_override("font_outline_color", UI.BONE)
+		l.add_theme_color_override("font_shadow_color", Color(UI.BONE, 0.5)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 3); l.add_theme_constant_override("shadow_outline_size", 26); v.add_child(l)
+	return v
+## Behind the loading cover: the letters of every title in their size, and the rows of every scene read. Called by the feature `captains`, as this is none.
+var _read := []
+func warm(stand: Node3D) -> void:
+	for keep: String in Keeps.IDS:
+		for part: String in ["_gate", "_wake"]:
+			var d := read(keep + part); _read.append(d)
+			if d.get("title", []): var v := _titles(Data.KEEPS.names[Keeps.IDS.find(keep)], d.title[2]); v.theme = w.hud.root.theme; stand.add_child(v)

@@ -166,5 +166,6 @@ func _show_bar(near: Dictionary) -> void:
 func warm(stand: Node3D) -> void:
 	for who: String in rows: var v: Node3D = View.new(who); stand.add_child(v); v.scale = Vector3.ONE * 0.02; v.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016); v.show_far(false)
 	for x: CaptainShow in shows.values(): x.warm(stand)
+	if w.cine: w.cine.warm(stand)
 	_ring.visible = true; _ring.scale = Vector3.ONE * 0.01; var r := _ring.duplicate() as MeshInstance3D; stand.add_child(r)
 	if _bar == null and w.hud: _make_bar(); _bar.visible = false

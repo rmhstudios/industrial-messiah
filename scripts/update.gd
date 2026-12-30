@@ -75,7 +75,13 @@ func _over(now: int) -> void:
 		if not _waits: _waits = true; print("UPDATE %s waits: another game runs from this folder" % version)
 		return
 	print("SERVER goes over to ", version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
-	Settings._disk.finish(); e = Core.again(); printerr("ERROR: ", e); get_tree().quit(1)
+	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), Net.save_name)); printerr("ERROR: ", e); get_tree().quit(1)
+
+## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has.
+static func onward(a: PackedStringArray, world: String) -> PackedStringArray:
+	var i := a.find("--fresh"); if i < 0 or i < a.find("--"): return a
+	a.remove_at(i); if i < a.size() and not a[i].begins_with("--"): a.remove_at(i)
+	return a + PackedStringArray(["--load", world])
 
 # ---------------------------------------------------------------- everything below runs in the thread
 ## Rust may only be called from the main thread, so this has it done there and waits. Null when somebody wants to quit.
@@ -104,7 +110,7 @@ func _look() -> void:
 	if was == "failed" or not _room(): _tell("byhand", rel.version); return
 	if not _there(func() -> bool: return _mine.take([b + "/lock"], true)): return   # another game is at it
 	var why := _bring(rel); if why == "": _tell("ready", rel.version); return
-	for f in ["ready", "ready.tmp", "new", "tried", "trial.log"]: wipe(b + "/" + f)
+	for f in ["ready", "ready.tmp", "new", "tried", "trial.log", "trial2.log"]: wipe(b + "/" + f)
 	_there(func() -> bool: _mine.leave(); return true); wipe(b + "/lock"); DirAccess.remove_absolute(b)   # the folder only if no part of a file waits in it
 	if _stop: return
 	if why.begins_with("!"): Core.note(Core.exe, rel.tag, "failed"); _tell("byhand", rel.version, why.trim_prefix("!"))
@@ -158,13 +164,14 @@ func _bring(rel: Dictionary) -> String:
 	wipe(part); var to := b + "/new/"; var files := names(DirAccess.get_files_at(to) + DirAccess.get_directories_at(to), _here.own, _single(), OS.get_name())
 	if files.is_empty(): _bad[rel.tag] = true; return "that is no game"
 	var x: String = to + files[0][0]; if OS.get_name() == "macOS": x += "/Contents/MacOS/"; x += "".join(DirAccess.get_files_at(x).slice(0, 1))
-	_run(x, ["--headless", "--log-file", b + "/trial.log", "--", "--trial", b + "/tried"], LIMIT); if _stop: return "stopped"
-	if not FileAccess.file_exists(b + "/tried"): DirAccess.remove_absolute("user://swift.try"); return "!%s does not run on this machine" % rel.version
+	_run(x, ["--headless", "--log-file", b + "/trial.log", "--", "--trial", b + "/tried"], LIMIT); if not FileAccess.file_exists(b + "/tried"): DirAccess.remove_absolute("user://swift.try")   # else the next start takes the low latency away
+	if _stop: return "stopped"
+	if not FileAccess.file_exists(b + "/tried"): return "!%s does not run on this machine" % rel.version
 	for f: Array in files: f.append(Core.weight(to + f[0]))
-	var e := _settle(b + "/new"); if e != "": return e
+	var e := _settle(b + "/new"); if e != "": _bad[rel.tag] = true; return e   # not again every hour
 	var f := FileAccess.open(b + "/ready.tmp", FileAccess.WRITE); if f == null: return "ready cannot be written"
 	f.store_string(JSON.stringify({version = rel.version, tag = rel.tag, by = Data.VERSION, own = _here.own, files = files})); f.close()
-	e = _settle(b + "/ready.tmp"); if e != "": return e
+	e = _settle(b + "/ready.tmp"); if e != "": _bad[rel.tag] = true; return e
 	DirAccess.rename_absolute(b + "/ready.tmp", b + "/ready"); _settle(b); return "" if Core.staged(_here) else "!the names here are too strange"
 
 ## Loads the file, from where an earlier try or an earlier start left off. Only one whose SHA-256 is right stays.
@@ -249,8 +256,13 @@ static func unzip(part: String, to: String, stop: Callable) -> String:
 	return ""
 ## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped.
 func _run(program: String, args: PackedStringArray, limit := 600) -> int:
-	var id := OS.create_process(program, args); if id < 0: return -1
-	var e := Time.get_ticks_msec() + limit * 1000
+	var e := Time.get_ticks_msec() + limit * 1000; var id := OS.create_process(program, args); var why := ""
+	while id < 0:   # Windows may refuse a program that was written a moment ago
+		var w = _there(func() -> String: return _mine.refused(program)); if w == null: return -1
+		if w != why: why = w; print("UPDATE the system does not start it yet: ", why)
+		if _stop or OS.get_name() != "Windows" or Time.get_ticks_msec() > e: return -1
+		_nap(1.0); id = OS.create_process(program, args)
+	e = Time.get_ticks_msec() + limit * 1000
 	while OS.is_process_running(id):
 		if _stop or Time.get_ticks_msec() > e: OS.kill(id); OS.delay_msec(50); OS.is_process_running(id); return -1   # asked once more, so that nothing is left of it
 		OS.delay_msec(20)

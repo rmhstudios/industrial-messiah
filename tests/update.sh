@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # update.sh BUILD : the game keeps itself up to date, with an exported build (IndustrialMessiah.x86_64 or .exe) and tests/update.py in the place of GitHub.
-# The new version is the same build with a few bytes more behind the end of its library, called 99.0.0. For Windows both kinds: unpacked, and as one single exe. RUN=wine on Linux, with a WINEPREFIX of its own.
+# The new version is the same build with a few bytes more behind the end of its library, called 99.0.0. For Windows both kinds: unpacked, and as one single exe. RUN=wine on Linux, with a WINEPREFIX of its own. KINDS=zip or one: only that.
 set -uo pipefail; cd "$(dirname "$0")/.."; PY=$(command -v python3 || command -v python); B=$(cd "$(dirname "$1")" && pwd); T=$(mktemp -d); R=0; T0=$SECONDS; PORT=${PORT:-24570}; H=$T/hub; mkdir "$T/data" "$H" "$T/next"; HUB=; WIN=; [[ $1 != *.exe ]] || WIN=1
 D=$T/data; U=$T/data; if command -v cygpath > /dev/null; then D=$(cygpath -w "$D"); elif [ -n "${RUN:-}" ]; then U=$(echo "$WINEPREFIX"/drive_c/users/*/AppData/Roaming); fi
 if [ $WIN ]; then export APPDATA=$D; U="$U/Godot/app_userdata/Industrial Messiah"; LIB=messiah_native.dll; X="My Garden.exe"; else export XDG_DATA_HOME=$T/data; U="$U/godot/app_userdata/Industrial Messiah"; LIB=libmessiah_native.so; X="My Garden.x86_64"; fi
@@ -32,10 +32,10 @@ if [ $WIN ]; then
 else (cd "$T/next" && tar cf - . | gzip -1 > "$H/IndustrialMessiah-linux.tar.gz") || exit 1; fi
 if command -v cygpath > /dev/null; then "$PY" tests/update.py "$(cygpath -w "$H")" & else "$PY" tests/update.py "$H" & fi; HUB=$!; until_ 10 test -f "$H/address" || exit 1; export MESSIAH_UPDATE_FEED=$(cat "$H/address"); G=$H; KIND=
 
-for KIND in $([ $WIN ] && echo zip one || echo tar); do echo "$KIND"
+for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 	# a server alone in its folder, and somebody on it from just before the new version is ready
 	fresh server cut; mkdir "$T/$KIND guest"; for f in "$OLD"/*; do n=${f##*/}; cp "$f" "$T/$KIND guest/${n/#IndustrialMessiah/Guest}"; done
-	game server -- --server x --update x --port $PORT --name Keep; SRV=$P; check "a server asks" until_ 30 ran
+	game server -- --server x --fresh x --update x --port $PORT --name Keep; SRV=$P; check "a server asks" until_ 30 ran
 	check "it goes on where the line broke" until_ 60 grep -q '^/signed/.*bytes=[1-9]' "$H/asked"; until_ 60 test -d "$N/new"; (cd "$T/$KIND guest" && exec ${RUN:-} "./Guest.${X##*.}" --headless --max-fps 30 -- --nosave --join 127.0.0.1:$PORT --name Guest) > "$T/guest.txt" 2>&1 & GUEST=$!
 	check "the new version is there" until_ 90 ready; sleep 14; check "never while somebody is on it" is old
 	if [ -n "${RUN:-}" ]; then wine taskkill /F /IM Guest.exe > /dev/null 2>&1; elif [ $WIN ]; then taskkill //F //IM Guest.exe > /dev/null 2>&1; else kill $GUEST; fi
@@ -53,11 +53,10 @@ for KIND in $([ $WIN ] && echo zip one || echo tar); do echo "$KIND"
 	game word; check "the word in the menu does it at once" until_ 90 is new; check "and the game is back" until_ 30 ran 1; rm "$G/override.cfg"; check "nothing is left lying about" until_ 30 clean
 
 	fresh wrong wrong; game wrong; until_ 60 grep -q ^/signed "$H/asked"; sleep 5; check "a file with another sum is thrown away" clean; check "and the game is as it was" is old
-	if [ $KIND != one ]; then   # that version has a library no system would load
-		mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
-		if [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-windows.zip"; else tar czf "$H/IndustrialMessiah-linux.tar.gz" -C "$T/broken$KIND" .; fi
-		fresh broken; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 10 clean; check "and the game is as it was" is old; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
-	fi
+	# that version has a library no system would load
+	mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
+	if [ $KIND = one ]; then "$PY" -I tools/ci/pck.py one "$T/broken$KIND/IndustrialMessiah.exe" "$H/IndustrialMessiah-windows.exe" || R=1; elif [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-windows.zip"; else tar czf "$H/IndustrialMessiah-linux.tar.gz" -C "$T/broken$KIND" .; fi
+	fresh broken; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 10 clean; check "and the game is as it was" is old; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
 	if [ -z $WIN ] && [ "$(id -u)" != 0 -o -n "$(command -v setpriv)" ]; then   # root may write everywhere
 		fresh closed; mkdir -p "$U"; chmod a-w "$G"; AS=; if [ "$(id -u)" = 0 ]; then chmod 755 "$T"; chown -R 65534 "$T/data"; AS="setpriv --reuid=65534 --clear-groups"; fi
 		(cd "$G" && HOME=$T/data exec $AS "./$X" --headless --max-fps 60) > "$T/closed.txt" 2>&1 & check "a folder that cannot be written" until_ 30 ran; sleep 2; check "nothing is loaded for it" test "$(asked file)" = 0; check "and the game is as it was" is old; chmod u+w "$G"

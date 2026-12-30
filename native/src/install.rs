@@ -63,8 +63,14 @@ fn settle(p: &Path, stop: &AtomicBool) -> io::Result<()> {
     if stop.load(Relaxed) { return Err(io::Error::other("stopped")); }
     let m = fs::symlink_metadata(p)?;
     if m.is_dir() { for e in fs::read_dir(p)? { settle(&e?.path(), stop)?; } #[cfg(unix)] File::open(p)?.sync_all()?; }
-    else if m.is_file() { OpenOptions::new().read(true).write(cfg!(windows)).open(p)?.sync_all()?; }
+    else if m.is_file() { patiently(|| OpenOptions::new().read(true).write(cfg!(windows)).open(p)?.sync_all())?; }
     Ok(())
+}
+/// Opens a program the way Windows does to start it, because the engine does not say why that failed. Then somebody else writing to it is an error.
+fn refused(p: &Path) -> io::Result<()> {
+    let mut o = OpenOptions::new(); o.read(true);
+    #[cfg(windows)] { use std::os::windows::fs::OpenOptionsExt; o.access_mode(0xA000_0000).share_mode(5); }
+    o.open(p).map(|_| ())
 }
 /// True if it is ours, or if this disk has no locks.
 fn lock(p: &Path, alone: bool) -> Option<Option<File>> {
@@ -96,6 +102,8 @@ impl NativeInstall {
     #[func] fn settle(&mut self, dir: GString) { let (d, s) = (path(&dir), self.stop.clone()); self.job = Some(std::thread::spawn(move || settle(&d, &s))); }
     #[func] fn busy(&self) -> bool { self.job.as_ref().is_some_and(|j| !j.is_finished()) }
     #[func] fn finish(&mut self) -> GString { match self.job.take().map(|j| j.join()) { Some(Ok(r)) => said(r), Some(Err(_)) => GString::from("the writer stopped"), None => GString::new() } }
+    /// Why the system does not start this program, "" if the file itself is no reason.
+    #[func] fn refused(program: GString) -> GString { said(refused(&path(&program))) }
     /// Removes a file or a whole folder. False if something is left.
     #[func] fn clear(what: GString) -> bool { remove(&path(&what)).is_ok() }
     /// Everything this game was started with. `OS.get_cmdline_args` leaves out what the engine understood, like --max-fps.

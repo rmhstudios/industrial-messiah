@@ -216,7 +216,7 @@ func attack(heavy: bool) -> void:
 
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits, w.ents.turned]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
 	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
@@ -439,6 +439,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
 	if weapon == 2 and not mining and on == 0: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
+	if a == Figures.WIND and anim & 31 != a: w.ents.drawn(yaw)
 	anim = manner if manner else a | (tool() << 5); if lmb: lmb_t += dt
 	mine_t = mine_t + dt if mining else 0.0
 	if mining and fmod(mine_t + 0.17, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos); w.blow(pos, fwd())

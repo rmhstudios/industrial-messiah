@@ -71,7 +71,7 @@ func _up(q: Vector2) -> Vector3: return s.terrain.at(q) + Vector3.UP * 1.2
 func _go(f: Fight, mv: Vector2) -> void:
 	var to := f.e.pos + mv; var w := KeepWalls.of(s.terrain, f.id)
 	if w: var q := w.slide(s.terrain.at(f.e.pos), Vector3(mv.x, 0.0, mv.y), C[f.id].size, 0.5); to = Vector2(q.x, q.z)
-	if _in_court(f.id, to): f.e.pos = to
+	if _in_court(f.id, to) and f.way.may(to): f.e.pos = to
 func _turn(f: Fight, at: Vector2, by: float) -> void: f.e.yaw = rotate_toward(f.e.yaw, _yaw(at - f.e.pos), by)
 
 # ---------------------------------------------------------------- what he does
@@ -99,6 +99,8 @@ func _pick(f: Fight, folk: Array) -> Sim.P:
 func _choose(f: Fight, folk: Array, dt: float) -> void:
 	var c: Dictionary = C[f.id]; var e := f.e
 	if not f.raged and e.hp <= e.maxhp * c.rage: f.raged = true; _begin(f, "rage"); return
+	var seen: Array = f.way.seen(folk); if seen.is_empty(): f.way.unseen(folk, dt); return
+	folk = seen
 	var p: Sim.P = s.players.get(f.prey); if p == null or not p in folk: p = _pick(f, folk); f.prey = p.peer
 	var d := p.p2() - e.pos; var far := d.length(); _turn(f, p.p2(), c.turn * dt)
 	if far > c.stop:
@@ -138,7 +140,7 @@ func tick(dt: float) -> void:
 			if e.hp <= 0.0: _fall(f); continue
 			s.ents[e.id] = e   # whatever sweeps the enemies away, he stays until the keep puts him to sleep
 		if s.parts.dev.still: continue
-		f.t += dt; e.t = f.t; var folk := _folk(f); var a: Dictionary = c.acts[f.act]
+		f.t += dt * f.way.pace(); e.t = f.t; var folk := _folk(f); var a: Dictionary = c.acts[f.act]
 		if f.act in ["sit", "rise"]:
 			if f.act == "sit" and f.t >= Data.KEEPS.waking - c.acts.rise.len: _begin(f, "rise")
 			elif f.act == "rise" and f.t >= a.len: _risen(f, folk)
@@ -177,7 +179,7 @@ func _judge(f: Fight, folk: Array) -> void:
 			var how := {air = p.pos.y - floor_, sneak = p.sneak, guard = p.block, dash = p.dodge > 0.0}
 			if not meets(f.id, f.act, times[i], e.pos, e.yaw, p.pos, how) or w and not w.sees(_up(e.pos), _up(p.p2())): continue
 			var up: bool = p.block and absf(angle_difference(p.yaw, _yaw(e.pos - p.p2()))) < 1.3
-			s.take_hit(p, C[f.id].acts[f.act].dmg * s.parts.arms.dulled(e), e.pos, true, answer(f.id, f.act, "" if not up else "parry" if p.block_t < 0.28 else "block"))
+			s.take_hit(p, C[f.id].acts[f.act].dmg * s.parts.arms.dulled(e) * f.way.harm(p), e.pos, true, answer(f.id, f.act, "" if not up else "parry" if p.block_t < 0.28 else "block"))
 func _fall(f: Fight) -> void:
 	f.way.over(); fights.erase(f.id); fallen[f.id] = true; f.e.hp = 0.0; _begin(f, "fall")
 	var folk := _folk(f).map(func(p: Sim.P): return p.peer)

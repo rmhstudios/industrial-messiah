@@ -4,7 +4,7 @@ extends CaptainShow
 
 const MOST := 48
 var fires: Array = []   ## [x, z, metres, seconds left, seconds until it burns]
-var hot := 0.0; var wet := 0.0; var bite := 0.0; var spit := 0.0; var who := 0
+var hot := 0.0; var wet := 0.0; var bite := 0.0; var spit := 0.0; var who := 0; var knocks := 0; var smoke := 0.0
 var _mm: MultiMeshInstance3D; var _flame: MultiMeshInstance3D; var _light: OmniLight3D; var _tongs: MeshInstance3D; var _used := false
 
 func _glow(c: Color) -> StandardMaterial3D:
@@ -25,9 +25,24 @@ func on(a: Array) -> void:
 		"hot": hot = a[1]
 		"wet": wet = a[1]; if w: w.fx.burst("puff", anvil() + Vector3.UP); Sfx.play("gulp", anvil(), 0.8)
 		"fire": fires.append([a[1], a[2], a[3], a[4], a[5]]); if fires.size() > MOST: fires.pop_front()
-		"over": fires = []; hot = 0.0; wet = 0.0
-func state(d: Dictionary) -> void: hot = d.get("h", 0.0); wet = d.get("w", 0.0); fires = d.get("f", []).duplicate(true)
-func gone(_c: Dictionary) -> void: fires = []; hot = 0.0; _draw()
+		"knock": knocks = a[1]; Sfx.play("clang", anvil(), 0.7 + 0.08 * knocks); if w: w.fx.sparks(anvil() + Vector3.UP, 12 + 2 * knocks)
+		"over": fires = []; hot = 0.0; wet = 0.0; knocks = 0
+func state(d: Dictionary) -> void: hot = d.get("h", 0.0); wet = d.get("w", 0.0); knocks = d.get("k", 0); fires = d.get("f", []).duplicate(true)
+func gone(_c: Dictionary) -> void: fires = []; hot = 0.0; knocks = 0; _draw()
+func smashed() -> bool: return knocks >= int(Data.CAPTAINS.tubal.knocks)
+func pace(c: Dictionary) -> float: return float(Data.CAPTAINS.tubal.angry) if smashed() and (c.act.begins_with("beat") or c.act.begins_with("hot")) else 1.0
+## By the anvil while he fights and it still stands.
+func _by_anvil(far: float) -> bool: return f.list.has(who) and f.list[who].who == "tubal" and f.list[who].act != "fall" and not smashed() and w.player.pos.distance_to(anvil()) < far
+func aim(dir: Vector3) -> Dictionary:
+	if wet > 0.0 or w.player.dead or not _by_anvil(3.3): return {}
+	var d := anvil() - w.player.pos; if Vector2(dir.x, dir.z).angle_to(Vector2(d.x, d.z)) ** 2 > 0.8: return {}
+	if w.my_stat()[6] < float(Data.CAPTAINS.tubal.pour): return {use = "", text = "Not enough water"}
+	return {use = "pour", text = "Pour water on the anvil"}
+func use(t: Dictionary) -> void: if t.use == "pour": ask(["water"])
+## A slow blow that meets the anvil counts against it.
+func blow(at: Vector3, way: Vector3) -> void:
+	if w.player.act != Figures.HEAVY or not _by_anvil(3.6): return
+	var d := anvil() - at; if Vector2(way.x, way.z).angle_to(Vector2(d.x, d.z)) ** 2 < 0.8: ask(["strike"])
 func _passed(c: Dictionary, t0: float, at: float) -> bool: return t0 < at and c.t >= at
 func begun(c: Dictionary, since: float) -> void:
 	if since < 0.3 and c.act == "tongs": Sfx.play("cloth", c.at + Vector3.UP * 2.5, 0.6)
@@ -58,7 +73,8 @@ func _process(dt: float) -> void:
 	if not w or not w.player: return
 	if spit <= 0.0 and fires: spit = 0.12; var q: Array = fires[randi() % fires.size()]; w.fx.burst("fire", Vector3(q[0], w.terrain.height(q[0], q[1]) + 0.3, q[1]))
 	var p: Vector3 = w.player.pos
-	if w.player.held("use") and wet <= 0.0 and f.list.has(who) and p.distance_to(anvil()) < 3.3 and bite <= 0.0: bite = 0.5; ask(["water"])
+	smoke -= dt
+	if smashed() and smoke <= 0.0: smoke = 0.35; w.fx.burst("puff", anvil() + Vector3.UP * 0.9)   # it lies cracked open
 	if bite > 0.0 or w.player.dead or Scene.running() or p.y - w.terrain.height(p.x, p.z) > 0.25: return
 	for q: Array in fires:
 		if q[4] <= 0.0 and Vector2(p.x - q[0], p.z - q[1]).length() <= q[2]:

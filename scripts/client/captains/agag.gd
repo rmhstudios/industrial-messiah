@@ -8,6 +8,8 @@ var others := {}    ## id of the Ent -> {view, t: seconds since it struck, < 0: 
 var _spare := {}    ## "agag_shade" or "agag" -> views that are made and wait
 var _fallen: Array = []   ## [view, seconds]: veils that sink to the ground
 var _dark := false
+var down := {}      ## veil -> "cut" or "burn"
+const Way := preload("res://scripts/sim/parts/captains/agag.gd")
 
 func _take(kind: String) -> Node3D:
 	var l: Array = _spare.get(kind, []); var v: Node3D = l.pop_back() if l else View.new(kind)
@@ -34,8 +36,24 @@ func _lights(on_: bool) -> void:
 	if on_ == not _dark: return
 	_dark = not on_
 	var k: Feature = w.feature("keep") if w else null; var v: Object = k.props("agag") if k and k.has_method("props") else null
-	if v: v.fires(on_)
-func state(d: Dictionary) -> void: _place(d.get("three", false), d.get("others", []))
+	if v: v.snuff(not on_)
+func _keep() -> KeepView:
+	var k: Feature = w.feature("keep") if w else null; return k.props("agag") if k and k.has_method("props") else null
+func _veil(k: int, how: String, at_once := false) -> void:
+	if how == "hang": down.erase(k)
+	else: down[k] = how
+	var v := _keep(); if v: v.veil(k, how, at_once)
+func state(d: Dictionary) -> void:
+	_place(d.get("three", false), d.get("others", []))
+	var v: Dictionary = d.get("v", {}); for k in v: _veil(int(k), v[k], true)
+## A blade before a hanging veil cuts it, while he fights.
+func blow(at: Vector3, way: Vector3) -> void:
+	if not f.list.values().any(func(c): return c.who == "agag" and not c.act in ["sit", "fall"]): return
+	var p := Vector2(at.x, at.z); var fwd := Vector2(way.x, way.z).normalized()
+	for k in Keeps.things("agag", "agag_veil").size():
+		if down.has(k): continue
+		var q: Array = Way.ends(w.terrain, k); var near := Geometry2D.get_closest_point_to_segment(p, q[0], q[1])
+		if near.distance_to(p) < 2.6 and fwd.dot((near - p).normalized()) > 0.4: ask(["veil", k, w.player.wielded()]); return
 func on(a: Array) -> void:
 	match a[0]:
 		"others": _place(a[1], a[2])
@@ -43,6 +61,10 @@ func on(a: Array) -> void:
 			var o: Dictionary = others.get(a[1], {}); if o.is_empty(): return
 			o.t = -(w.ents.beat.lag if w else 0.0); o.met = false; o.fixed = true; o.at = Vector3(a[2], w.terrain.height(a[2], a[3]) if w else 0.0, a[3]); o.yaw = a[4]
 		"over": _place(false, []); _lights(true)
+		"veil": _veil(a[1], a[2]); var q: Array = Way.ends(w.terrain, a[1]); var m: Vector2 = (q[0] + q[1]) * 0.5; Sfx.play("cloth", Vector3(m.x, w.terrain.height(m.x, m.y) + 2.0, m.y), 1.2)
+		"whole": for k: int in down.keys(): _veil(k, "hang", true)
+		"stir":
+			var v := _keep(); if v and a[1] >= 0: v.stir(a[1]); Sfx.play("cloth", w.player.pos, 0.7)
 ## Bangles on each beat of the true one.
 func step(c: Dictionary, t0: float, dt: float) -> void:
 	for h: float in c.hits: if t0 < h - 0.25 and c.t >= h - 0.25: Sfx.play("clang", c.at, 2.4 if c.act != "thrust" else 1.2)

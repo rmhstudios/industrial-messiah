@@ -32,6 +32,14 @@ func on(m: String, d: Variant) -> bool:
 	if m != "captain": return false
 	_begin(d); return true
 func crowns() -> bool: return _shows
+func aim(_o: Vector3, dir: Vector3) -> Dictionary:
+	if w.player.on or w.player.vehicle or w.player.worm or not w.player.hands(): return {}
+	for k: String in shows: var t: Dictionary = shows[k].aim(dir); if t: t.captain = k; return t
+	return {}
+func use(t: Dictionary) -> bool:
+	if not t.has("captain"): return false
+	shows[t.captain].use(t); return true
+func blow(at_: Vector3, way: Vector3, _most: int) -> void: for x: CaptainShow in shows.values(): x.blow(at_, way)
 
 func _new(id: int, who: String, at: Vector3, yaw: float) -> Dictionary:
 	var v: Node3D = View.new(who); add_child(v)
@@ -82,7 +90,7 @@ func step(dt: float) -> void:
 			var q := _new(e.id, e.sub, Vector3(e.pos.x, _floor(e.pos.x, e.pos.y), e.pos.y), e.yaw); if e.get("hp", 1.0) >= 1.0: q.act = "sit"
 	_shows = false; _ring.visible = false; var near := {}
 	for id: int in list.keys():
-		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); c.t += dt
+		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var was_t: float = c.t; c.t += dt * shows[c.who].pace(c)
 		if c.next and not c.hold: c.wait -= dt; if c.wait <= 0.0: _next(c, -c.wait)
 		if not e.is_empty(): c.seen = true; c.gone = 0.0
 		elif c.seen and not c.hold: c.gone += dt
@@ -96,7 +104,7 @@ func step(dt: float) -> void:
 		if not c.hold: c.yaw = lerp_angle(c.yaw, float(e.yaw) if over and not e.is_empty() else float(c.aim), 1.0 - exp(-dt * 8.0))
 		var far: bool = w.cam_pos().distance_to(c.at) > View.FAR
 		if far != c.view._far: c.view.show_far(far)
-		var t0: float = c.t - dt
+		var t0: float = was_t
 		c.view.put(c.at, c.yaw, "walk" if over else c.act, c.t, c.len, c.hits, c.far, c.going, dt, c.again); c.again = false
 		_effects(c, t0); shows[c.who].step(c, t0, dt); _judge(c); _ground(c)
 		var d: float = w.player.pos.distance_to(c.at)
@@ -139,7 +147,7 @@ func _judge(c: Dictionary) -> void:
 		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
 		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
 		if not Captains.meets(c.who, c.act, times[i], c.at, c.aim, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
-		w._struck([float(rows[c.who].acts[c.act].dmg), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
+		w._struck([float(rows[c.who].acts[c.act].dmg) * shows[c.who].harm(c), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:

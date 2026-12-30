@@ -68,6 +68,17 @@ func test_tubal_heats_burns_and_rings() -> void:
 	ok(rang, "a cold hammer on the anvil rings: %s" % f.act)
 func part_walk_(s: Sim) -> void: s.parts.captains._begin(f_(s), "walk")
 
+func test_tubal_anvil_breaks() -> void:
+	var s := up_(); var p: Sim.P = s.players[1]; var f := f_(s); var w: CaptainWay = f.way
+	w.hot = 20.0; put_(s, p, w.anvil() - w._east() * 2.0); said.clear()
+	s.request(1, "captain", [O, "strike"]); s.request(1, "captain", [O, "strike"]); ok(w.knocks == 1, "one swing counts once: %d" % w.knocks)
+	for i in int(T.knocks) - 2: s.time += 0.5; s.request(1, "captain", [O, "strike"])
+	ok(not w.smashed() and w.pace() == 1.0 and w.hot > 0.0, "seven are not enough")
+	s.time += 0.5; s.request(1, "captain", [O, "strike"]); ok(w.smashed() and w.hot == 0.0 and said.filter(func(q): return q[0] == "captain_x" and q[1][1] == "knock").size() == int(T.knocks), "the eighth breaks it")
+	f.queue = []; s.parts.captains._begin(f, "beat1"); var t := f.t; s.tick(); ok(is_equal_approx(f.t - t, Data.TICK * 1.2), "his beat is a fifth quicker: %.4f" % (f.t - t))
+	s.parts.captains._begin(f, "walk"); w.wait = 0.0; said.clear(); run(s, 20.0); ok(not "fetch" in acts_() and not "heat" in acts_() and w.hot == 0.0, "and never heated again")
+	s.parts.captains._begin(f, "walk"); w.begun("rage"); ok(w.hot == 0.0, "not by the broken floor either")
+
 func test_tubal_half_and_fall() -> void:
 	var s := up_(2); var f := f_(s); var e := f.e; var w: CaptainWay = f.way; ok(is_equal_approx(e.maxhp, T.hp * 1.75 * s.difficulty), "more for two")
 	e.hp = e.maxhp * 0.4; said.clear(); f.queue = []; s.parts.captains._begin(f, "walk"); f.rest = 0.0; w.wait = 99.0

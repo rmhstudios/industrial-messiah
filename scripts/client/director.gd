@@ -1744,13 +1744,14 @@ func _camp() -> void:
 		var q: Dictionary = held[v[1]]; var c: Vector2 = q.at; var way: Vector2 = ((Data.erg_center(q.field) if q.kind else Vector2.ZERO) - c).normalized(); var side := way.orthogonal()
 		var eye: Vector3 = ground.call(c + way * 11.0 + side * 5.0, 3.0); var to: Vector3 = ground.call(c + way * 1.0, 1.6)
 		if v[0] == "field": eye = ground.call(c + way * 55.0 + side * 8.0, 4.0); to = ground.call(c, 3.0)
-		if v[0] == "inside": eye = ground.call(c + way * 2.0 - side * 5.5, 1.7); to = ground.call(c + way * 2.0 + side * 3.0, 0.9)
+		if v[0] == "inside": eye = ground.call(c + way * 6.5 - side * 2.0, 2.4); to = ground.call(c - way * 3.0 + side * 1.0, 0.9)
 		p.pos = w.terrain.at(c + way * 30.0); s.players[w.my_id].pos = p.pos; s.players[w.my_id].stamp = s.time
 		if v[0] == "fallen":
 			await snap.call("standing", v[2], eye, to)
 			for h in part.list: if h.q.id == v[1]: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
-			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame
+			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame   # 30 a second: it comes down in 1.6
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_falling.png")
+			RenderingServer.render_loop_enabled = false; for i in 75: await get_tree().process_frame
 		await snap.call(v[0], v[2], eye, to)
 	if not only or "map" in only:
 		w.hud.visible = true; s.players[w.my_id].pos = w.terrain.at(Vector2(40, 40)); p.pos = s.players[w.my_id].pos; for h in part.list: f._seen[h.q.id] = true
@@ -1764,7 +1765,7 @@ func _ringside() -> void:
 	var c := Vector2(30, 60); var q: Sim.P = s.join(2, "Boaz"); q.guise = Look.any(5); w.looks[2] = q.guise; var me: Sim.P = s.players[w.my_id]
 	var stand := func(at: Vector2, to: Vector2) -> void: p.pos = w.terrain.at(at); p.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); p.body_yaw = p.yaw; p.weapon = 1; me.pos = p.pos; me.yaw = p.yaw; me.arm = Arms.byte("sword", 1)
 	var friend := func(at: Vector2, to: Vector2, anim: int) -> void: q.pos = w.terrain.at(at); q.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); q.look = q.yaw; q.anim = anim; q.arm = Arms.byte("sword", 1); q.block = anim == Figures.BLOCK; q.stamp = s.time
-	var only := String(a.get("only", "")).split(",", false)
+	var only := String(a.get("only", "")).split(",", false); while w.get_children().any(func(n): return n is Warm): await get_tree().process_frame   # `--only offer` alone would be taken through the loading cover
 	var shoot := func(n: String, eye: Vector3, to: Vector3, frames: int) -> void:
 		if only and not n in only: return
 		while not w.figs.dressed(): await get_tree().process_frame   # what they wear is still being read: limbs without bodies

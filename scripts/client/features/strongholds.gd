@@ -88,9 +88,14 @@ func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
 func _light(c: Dictionary) -> void:
 	var at: Vector3 = c.things[1][1].origin
 	var f := w.fx.emitter("spice", 22, w.fx.proc(0.7, 0.17, Vector2(0.5, 1.3), Vector3.UP, 12.0, Vector3(0.14, 0.03, 0.14), Vector3(0, 1.1, 0), 1.0), 0.7); f.position = at + Vector3.UP * 0.25; f.material_override = _flame(); c.node.add_child(f)
-	var s := w.fx.emitter("soft", 16, w.fx.proc(6.0, 0.3, Vector2(1.0, 1.5), Vector3.UP, 6.0, Vector3(0.1, 0.1, 0.1), Vector3(0.14, 0.12, 0.06), 2.6, 0.5), 6.0); s.position = at + Vector3.UP * 1.6; s.preprocess = 6.0; s.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(20, 18, 16)); c.node.add_child(s)
+	var s := w.fx.emitter("soft", 24, w.fx.proc(6.0, 0.55, Vector2(1.1, 1.6), Vector3.UP, 6.0, Vector3(0.1, 0.1, 0.1), Vector3(0.14, 0.12, 0.06), 2.6, 0.5), 6.0); s.position = at + Vector3.UP * 1.6; s.preprocess = 6.0; s.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(20, 18, 16)); s.material_override = _smoke(); c.node.add_child(s)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.64, 0.32); l.omni_range = 11.0; l.omni_attenuation = 1.1; l.light_specular = 0.2; l.position = at + Vector3.UP * 0.9; l.visible = false; l.distance_fade_enabled = true; l.distance_fade_begin = 160.0; c.node.add_child(l)
 	c.fire = [f, s]; c.light = l
+## Plum grey, thick enough to stand against a bright sky.
+var _sm: StandardMaterial3D
+func _smoke() -> StandardMaterial3D:
+	if _sm == null: _sm = _flame().duplicate(); _sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; _sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _sm.albedo_color = Color(0.48, 0.34, 0.52, 0.55)
+	return _sm
 ## Tongues of gold and coral that add to what is behind them.
 var _fm: StandardMaterial3D
 func _flame() -> StandardMaterial3D:
@@ -241,3 +246,4 @@ func warm(stand: Node3D) -> void:
 	for i in MODELS.size():
 		var s := Mats.node("camps/" + MODELS[i]); s.scale = k; stand.add_child(s); var g := MeshInstance3D.new(); g.mesh = _glow[i].mesh; g.scale = k; stand.add_child(g)
 	var f := w.fx.emitter("spice", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); f.material_override = _flame(); stand.add_child(f); _the_ring()
+	var s := w.fx.emitter("soft", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); s.material_override = _smoke(); stand.add_child(s)

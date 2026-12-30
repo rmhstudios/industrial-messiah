@@ -63,7 +63,6 @@ const DEFS := {
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
-	hop = ["Hold jump to keep hopping", "Game", "bool", true, [], [], ""],
 	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],

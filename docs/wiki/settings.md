@@ -98,7 +98,8 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 ## Saves
 
 - The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
-- *Continue* opens the world you played last.
+- An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
+- *Continue* opens the world on your computer that you played last.
 - A new expedition never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.
 

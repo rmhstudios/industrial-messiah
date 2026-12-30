@@ -22,6 +22,10 @@ func safe(_p: Sim.P) -> bool: return false
 func noises() -> Array: return []
 ## How much of a serpent's blow of `n` reaches somebody. All parts are asked in turn, 0 hurts nobody.
 func spare(_p: Sim.P, n: float, _e: Sim.Ent) -> float: return n
+## What somebody has here that would be gone when another machine takes over, and that goes along with them, see Passing. `unpack` gets it back over there,
+## after `joined`. It was written by another machine: believe nothing of it unread.
+func luggage(_p: Sim.P) -> Dictionary: return {}
+func unpack(_p: Sim.P, _d: Dictionary) -> void: pass
 ## Something worth telling happened, see `Sim.happen`. For recording and counting. No rule may hang on it, but for the few that docs/ARCHITECTURE.md names.
 func heard(_what: String, _who: String, _data: Array) -> void: pass
 ## For everyone, twice a second, so keep it small. Empty is not sent.

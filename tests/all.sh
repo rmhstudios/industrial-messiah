@@ -21,6 +21,7 @@ flood|1|tests/flood.sh|
 balance|2|tests/balance.sh|$RULES
 rust|2|(cd native && cargo test --locked)|native
 net|1|tests/net.sh|
+online|2|tests/online.sh|
 saves|1|tests/saves.sh|
 ui|1|tests/ui.sh|
 pad|1|tests/pad.sh|

@@ -54,6 +54,13 @@ func _off(p: Sim.P) -> void:
 func left(p: Sim.P) -> void:
 	if worn.has(p.peer): _off(p)
 	have.erase(p.peer); _owed.erase(p.peer)
+func luggage(p: Sim.P) -> Dictionary:
+	var r := {}; if have.has(p.peer): r.n = have[p.peer]
+	if worn.has(p.peer): r.by = worn[p.peer].by; r.t = worn[p.peer].t
+	return r
+func unpack(p: Sim.P, d: Dictionary) -> void:
+	if d.get("n") is int and d.n > 0: have[p.peer] = mini(d.n, B.most)
+	if d.get("by") is String: worn[p.peer] = {by = d.by.left(20), t = Passing.num(d.get("t"), 0.0, B.time, 0.0), knelt = 0.0, stood = false}
 func state() -> Dictionary: return {worn = worn.keys()} if worn else {}
 
 func noises() -> Array:

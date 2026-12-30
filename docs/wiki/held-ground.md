@@ -36,7 +36,7 @@ Breaking a stronghold angers its house, see [what angers them](houses-and-raids.
 | At the Singing Hills | 150 fireforged steel, 80 circuit, 20 motor |
 | At the Sea of Glass | 200 fireforged steel, 120 circuit, 50 motor |
 
-A Group finds twice as much.
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) finds twice as much.
 
 ## Keeping it
 

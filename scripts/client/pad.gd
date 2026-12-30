@@ -212,9 +212,9 @@ func _go(s: String) -> void:
 	if d.x != 0.0 and _adjust(int(d.x)): return
 	var a := at.get_global_rect(); var sc := _box(at); var seen := sc == null or sc.get_global_rect().intersects(a)
 	var near: Control = null; var best := INF
-	for pass_ in 2:   # the list you are in comes first, then the rest of the window
+	for pass_ in 2:   # the list you are in comes first, then the rest of the window. Outside of one all are alike: buttons below a list do not hide it
 		for c: Control in _targets(r):
-			var q := _box(c); if c == at or (q == sc) != (pass_ == 0) or (q != null and (q != sc or not seen) and not q.get_global_rect().grow(-4).intersects(c.get_global_rect())): continue
+			var q := _box(c); if c == at or sc != null and (q == sc) != (pass_ == 0) or (q != null and (q != sc or not seen) and not q.get_global_rect().grow(-4).intersects(c.get_global_rect())): continue
 			var b := c.get_global_rect(); var v := b.get_center() - a.get_center()
 			if not seen: var far := v.length(); if far < best: best = far; near = c   # scrolled away with the stick: pick up from what is on screen
 			if not seen or v.dot(d) < 4.0: continue

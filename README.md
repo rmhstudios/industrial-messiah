@@ -128,21 +128,9 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 ### With friends
 
-*New expedition* or *Load*, switch on *Let others join*. **A world is closed to others until you do**, also after *Continue*. Then *Invite friends* in the pause menu opens it while you play, and shows the address to send. People on your network see you under *Join a crew*.
+*Worlds* in the title menu, *Sign in with RMH Studios*, *New world*. A world online runs while anybody is in it, on the computer of one of the players, and goes over to another when that one leaves. *Invite friends* in the pause menu shows its code and copies a link. Friends put either into *Code or link*, or find the world in the list if it is open to everybody. The world you are playing goes online from the same page. Nobody has to forward a port, and no address is shown.
 
-Over the internet, your router has to let your friends in:
-
-1. The game asks the router to do that by itself (UPnP). If it will not, *Invite friends* says so.
-2. Then forward the port by hand, in the settings of the router: **UDP** 24545, to the address of your computer that *Invite friends* names. TCP is not used.
-3. Let the game through the firewall. Windows asks the first time you host. If you said no: *Windows Security*, *Firewall*, *Allow an app*.
-4. Send your friends the address with the port, such as `203.0.113.9:24545`. They need the same version of the game.
-
-Another port goes under *Port* before you open the expedition. To find your internet address the game asks a public STUN server, of Cloudflare or Google, when others can join. From inside your own network that address often does not work, so test it with somebody outside. If your provider shares one address between homes, forwarding cannot work: use a VPN such as Tailscale, or [a server](docs/SERVER.md).
-
-If a friend cannot get in, their menu says how far they came:
-
-- *Calling*, then *No answer*: nothing reached your game. The world is not open, or the router or the firewall holds them up.
-- *Connected*, then *sent no world*: the port is open. You do not have the same version of the game.
+Without an account: *Invite friends*, *Only your network*, *Open* lets in whoever is on your network, and [a server](docs/SERVER.md) is joined by its address. All of it: [Multiplayer](docs/wiki/multiplayer.md).
 
 **Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 

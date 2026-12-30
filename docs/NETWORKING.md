@@ -318,11 +318,12 @@ A player's own worlds, not those above. They live on this computer, and `scripts
 | What comes is damaged | The hash does not fit, and nothing here is replaced |
 | What comes is from a newer game | It is opened once before it replaces anything. Refused, and both stay |
 | What lies here is damaged | It does not go up |
-| Four are there already | The fifth stays here, and the player is told once |
+| The account has no room left | It stays here, and the player is told once. No player gets there: the site takes 1,000 worlds |
+| Two people sign in on one computer | A world of the one does not go to the other by itself, whether it is on their account or taken off (`_gather`) |
 | Taken off on another computer | It stays here and does not go up by itself again (`off`) |
 | The window is closed | The last save gets up to 4 s to go up, else it goes at the next start |
 
-Whoever wants to land waits up to 4 s for the site to say whether there is a newer one (`Cloud.LOOK`). After that the save here is opened. A dedicated server, `--nosave`, worlds of the title and online worlds have nothing to do with it. Somebody who signs in with worlds already here does not get them all sent up: each goes when it is next saved, or with *Put it on your account*.
+Whoever wants to land waits up to 4 s for the site to say whether there is a newer one (`Cloud.LOOK`). After that the save here is opened. A dedicated server, `--nosave`, worlds of the title and online worlds have nothing to do with it. Whoever signs in gets all the worlds of this computer sent up, one after the other (`Cloud._gather`).
 
 ## Testing
 

@@ -101,9 +101,10 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 
 Sign in with RMH Studios, and your worlds are kept on your account too. You then find them under *Continue* on every computer where you sign in.
 
-- An account keeps 4 worlds. A fifth stays on the computer where you made it.
+- You can have as many worlds there as you like. When you sign in, the ones on your computer go there by themselves.
 - Every save goes to your computer first and to your account right after, while you play on. Without the internet it goes there later.
-- A world goes on your account when it is saved while you are signed in. To put one there at once, choose *More* and *Put it on your account*. *Take it off* removes it from the account, and it stays on your computer.
+- To keep a world off your account, choose *More* and *Take it off*. It stays on your computer. *Put it on your account* brings it back there.
+- If somebody else signs in on your computer, your worlds do not go to their account by themselves.
 - If you played one world on two computers without the internet, *Continue* shows *Played on two computers*. *Choose* lets you go on with one of them. The other one is kept under *More*.
 - The account also keeps earlier saves of each world, among them the last one from each of the three latest versions you played.
 - A dedicated server keeps its world to itself.

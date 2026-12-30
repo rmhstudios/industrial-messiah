@@ -255,7 +255,7 @@ func _secret(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f,
 var own := {}   ## the row of `Cloud.rows` whose page is open
 const STATE := {here = "Only on this computer", there = "On your account", same = "On your account", up = "Going to your account", down = "Newer on your account", both = "Played on two computers"}
 func _own_worlds(c: Control) -> void:
-	var h: HBoxContainer = hud_tools.head(c, "Continue"); if safe.on() and safe.known: h.add_child(UI.label("%d of %d on your account" % [safe.used(), safe.most], 14, UI.DIM))
+	var h: HBoxContainer = hud_tools.head(c, "Continue"); if safe.on() and safe.known: h.add_child(UI.label("%d on your account" % safe.used(), 14, UI.DIM))
 	h.add_child(UI.button("Back", go.bind("home"))); var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(l, Vector2(740, 330 if me.state != "in" else 390)))
 	for s: Dictionary in safe.rows():
 		var r := UI.h(8); if s.state == "both": r.add_child(_named(UI.button("Choose", func(): own = s; go("clash"), true), s, "land"))

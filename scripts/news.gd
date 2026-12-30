@@ -7,7 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. An account keeps four."],
+		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
 		["Continue shows all your worlds", "Under More you put one on your account, take it off, or go back to an earlier save."],
 	]],
 	["0.5.7", [

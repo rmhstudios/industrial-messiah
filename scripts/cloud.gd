@@ -10,7 +10,6 @@ const LOOK := 4000          ## ms that somebody who wants to play waits for what
 const LAST := 4000          ## ms the end of the game waits for the last save to go up
 const AGAIN := [15000, 30000, 60000, 120000, 300000]   ## ms between two tries while the site does not answer
 var busy := "": set = _say  ## what is under way, for the player. "" for nothing
-var most := 4               ## worlds an account keeps, as the site says
 var known := false          ## has the site said what it has since we signed in?
 var _there := {}            ## id -> the newest version of each world on the account, as the site describes it
 var _due := {}              ## names of worlds whose save has still to go up
@@ -72,8 +71,9 @@ static func _fine(s: Variant) -> bool: return s is Dictionary and _hex(s.get("id
 ## "": nobody is signed in. "here": only on this computer. "there": only on the account. "same". "up": ours is newer. "down": theirs is newer. "both": each has gone on without the other.
 func state(n: String) -> String:
 	if not on(): return ""
-	var e := _link(n); if e.is_empty() or e.get("off", false): return "here"
+	var e := _link(n); if e.get("off", false): return "here"
 	if e.get("clash") is Dictionary: return "both"
+	if int(e.get("rev", 0)) == 0: return "up" if _due.has(n) or _sending == n else "here"   # it has never got there
 	var ours: bool = sha(_here(n)) != e.get("sha", ""); var theirs: bool = _there.has(e.id) and int(_there[e.id].rev) > int(e.rev) and _there[e.id].sha256 not in e.get("sent", [])
 	return ("both" if theirs else "up") if ours else "down" if theirs else "same"
 ## Every world, here or on the account, the last played first: {name, at, time, v, state, id, copies}. Of one that is newer on the account it says what stands there.
@@ -100,7 +100,6 @@ func look() -> Dictionary:
 	if me != _who or a.has("error"): return a if a.has("error") else {error = Account.AWAY, code = "away"}
 	if not a.get("saves") is Array: return {error = Account.AWAY, code = "away"}
 	_there = {}; for s in a.saves: if _fine(s): _there[s.id] = s
-	if a.get("most") is float: most = int(a.most)
 	if not known: known = true; _tries = 0; _next = 0
 	_match(); changed.emit(); return {}
 ## After a look: what was taken off elsewhere, what belongs together although nobody here knows it any more, and what has still to go up.
@@ -114,6 +113,12 @@ func _match() -> void:
 		if state(n) == "up": _due[n] = true
 		elif state(n) == "both" and not e.get("clash") is Dictionary: e.clash = _there[e.id]; _note(n, e)
 	for id in _there: if not linked.has(id): var n := _clean(_there[id].name); if not l.has(n) and sha(_here(n)) == _there[id].sha256: _note(n, _linked(_there[id], _there[id].sha256))
+	_gather()
+## Whoever signs in has all the worlds of this computer on the account, without being asked. Not one they took off, and none of somebody else's
+## who has signed in on this computer.
+func _gather() -> void:
+	var d := _all(); var l: Dictionary = d.get(_who) if d.get(_who) is Dictionary else {}
+	for s in Saves.list(): if (not l.has(s.name) or _link(s.name).get("rev", 1.0) == 0.0 and not _link(s.name).get("off", false)) and FileAccess.file_exists(Saves.file(s.name)) and not d.keys().any(func(k): return k != _who and d[k] is Dictionary and d[k].has(s.name)): _due[s.name] = true
 static func _new() -> String: return Crypto.new().generate_random_bytes(16).hex_encode()
 static func _linked(s: Dictionary, own: String) -> Dictionary: return {id = s.id, rev = int(s.rev), sha = own, at = _unix(s.get("savedAt"))}
 
@@ -146,7 +151,7 @@ func _send(n: String) -> Dictionary:
 				if there.sha256 == own: _note(n, _linked(there, own)); return {}
 				if there.sha256 in e.sent: e.rev = int(there.rev); _note(n, e); continue   # an answer was lost, and that is our own save from before
 				e.clash = there; _note(n, e); _tell(n, "%s was also played on another computer. Both are kept. Choose under Continue" % n); return r
-			"full": _note(n, {id = e.id, rev = 0, off = true}); _tell(n, "Your account keeps %d worlds. %s stays on this computer" % [most, n]); return r
+			"full": _tell(n, "Your account has no room left. %s is saved on this computer" % n); return r
 			"not_found": _note(n, {id = _new(), rev = 0, off = true}); _there.erase(e.id); _tell(n, "%s was taken off your account. It stays on this computer" % n); return r
 		return r
 	return {}
@@ -194,7 +199,8 @@ func put(n: String) -> Dictionary:
 ## Takes it off, with all its versions there. The newest is on this computer before anything goes.
 func take_off(s: Dictionary) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
-	var e := _link(r.name); if e.is_empty(): return r
+	await Account.until(func(): return _sending != r.name, 60000); _due.erase(r.name); var e := _link(r.name)
+	if e.is_empty(): _note(r.name, {id = _new(), rev = 0, off = true}); changed.emit(); return r
 	busy = "Taking it off your account"; var a: Dictionary = await Account.api(HTTPClient.METHOD_DELETE, "%s/%s" % [AT, e.id]); busy = ""
 	if a.has("error") and a.code != "not_found": return a
 	_due.erase(r.name); _there.erase(e.id); _turn += 1; _note(r.name, {id = _new(), rev = 0, off = true}); changed.emit(); return r

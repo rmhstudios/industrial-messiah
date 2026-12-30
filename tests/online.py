@@ -22,7 +22,7 @@ WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_ne
 class Site:
     LEASE = 30; HEARD = 13
     def __init__(s, port, ttl=3600):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow = {}, False, False, 0; s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.room = {}, False, False, 0, 1000; s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
         s.crossing = Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
@@ -68,7 +68,7 @@ class Site:
         if who is None or time.time() > until: raise No('sign_in')
         time.sleep(s.slow); p = path.split('/')[3:]; show = lambda i: dict({k: v for k, v in s.kept[i][2][-1].items() if k != 'raw'}, id=i, name=s.kept[i][1])
         with s.lock:
-            if not p: assert q == {'game': 'industrial-messiah'}; return {'saves': [show(i) for i in s.kept if s.kept[i][0] == who], 'most': 4}
+            if not p: assert q == {'game': 'industrial-messiah'}; return {'saves': [show(i) for i in s.kept if s.kept[i][0] == who]}
             i = p[0]; w = s.kept.get(i); assert re.fullmatch('[0-9a-f]{32}', i)
             if w and w[0] != who: raise No('not_found')
             if how == 'PUT':
@@ -78,7 +78,7 @@ class Site:
                 if not w and base: raise No('not_found')
                 if w and int(q['format']) < w[2][-1]['format']: raise No('newer_save', show(i))
                 if w and base != w[2][-1]['rev']: raise No('conflict', show(i))
-                if not w and sum(x[0] == who for x in s.kept.values()) >= 4: raise No('full')
+                if not w and sum(x[0] == who for x in s.kept.values()) >= s.room: raise No('full')
                 w = s.kept.setdefault(i, [who, '', []]); w[1] = q['name']; now = time.gmtime()
                 w[2].append(dict(rev=base + 1, sha256=sha, size=len(raw), version=q['version'], format=int(q['format']), playedSeconds=int(q['seconds']), device=q['device'], savedAt=time.strftime('%Y-%m-%dT%H:%M:%S.000Z', now), raw=raw)); return {'save': show(i)}
             if not w: raise No('not_found')
@@ -243,8 +243,8 @@ def played(s, g, name, more, copy=None):   # in, one belt more, saved and out ag
 def newest(s, name): return next(w[2][-1] for w in s.site.kept.values() if w[1] == name)
 
 def cloud(s):   # one player, two computers
-    a = Game(s, 'Adam'); s.ok(a('local', 'Eden') == '', 'a world without an account'); a('close'); s.ok(row(a, 'Eden')['state'] == '', 'nobody is signed in, and nothing is said of it'); a('sign_in'); time.sleep(1)
-    s.ok(at(s, a, 'Eden', 'here', 'signed in') and not s.site.kept, 'what was there before goes nowhere by itself'); n = first = played(s, a, 'Eden', 2); r = at(s, a, 'Eden', 'same', 'it goes up once it is played')
+    a = Game(s, 'Adam'); s.ok(a('local', 'Eden') == '', 'a world without an account'); a('close'); s.ok(row(a, 'Eden')['state'] == '', 'nobody is signed in, and nothing is said of it'); a('local', 'Nod'); a('close'); s.ok(not s.site.kept, 'nothing goes anywhere'); a('sign_in')
+    at(s, a, 'Eden', 'same', 'signed in, it goes up by itself'); at(s, a, 'Nod', 'same', 'and so does the other'); s.ok(not a('cloud', 'take_off', row(a, 'Nod')).get('error'), 'one of them off again'); n = first = played(s, a, 'Eden', 2); r = at(s, a, 'Eden', 'same', 'it goes up once it is played')
     s.ok(newest(s, 'Eden')['sha256'] == r.get('sha'), 'what is there is what lies on the disk')
     b = Game(s, 'Laptop', PLAYER='adam'); b('sign_in'); r = at(s, b, 'Eden', 'there', 'the other computer'); q = b('cloud', 'fetch', r); s.ok(q == {'name': 'Eden'}, f'fetched {q}'); m = played(s, b, 'Eden', 1); s.ok(m == n + 1, f'goes on with {n}'); at(s, b, 'Eden', 'same', 'and back up')
     q = a('cloud', 'fetch', row(a, 'Eden')); s.ok(q == {'name': 'Eden'} and row(a, 'Eden')['state'] == 'same', f'the first one takes what is newer {q}'); n = played(s, a, 'Eden', 1); s.ok(n == m + 1, f'and goes on with {m}'); at(s, a, 'Eden', 'same', 'up again')
@@ -265,9 +265,10 @@ def cloud_rough(s):   # what can go wrong on the way
     s.ok(a('own', 'Eden') == '' and a('stands', 60000), 'once more'); a('build', 'belt1', 15, 12); time.sleep(0.5); s.site.slow = 0.6; t = time.time(); a.start('quit'); a.p.wait(20); s.site.slow = 0; f = next(f'{d}/Eden.sav' for d, _, l in os.walk(a.home) if 'Eden.sav' in l and 'backups' not in d)
     s.ok(newest(s, 'Eden')['sha256'] == hashlib.sha256(open(f, 'rb').read()).hexdigest(), f'the window is closed: the last save goes up first, {time.time() - t:.1f} s'); s.ok(a.p.returncode == 0, 'and the game ends well')
     os.remove(next(f'{d}/cloud.json' for d, _, l in os.walk(a.home) if 'cloud.json' in l)); [os.remove(f'{d}/cloud.json.bak') for d, _, l in os.walk(a.home) if 'cloud.json.bak' in l]; a = Game(s, 'Adam', 'Adam3'); at(s, a, 'Eden', 'same', 'nobody knows any more what belongs together: found again'); 
-    for n in ['Nod', 'Ararat', 'Shinar']: s.ok(a('local', n) == '', n); a('close'); at(s, a, n, 'same', 'on the account')
-    s.ok(a('local', 'Uz') == '', 'a fifth'); a('save'); at(s, a, 'Uz', 'here', 'four are all'); a('close'); s.ok(len(s.site.kept) == 4, 'and none had to go'); q = a('cloud', 'put', 'Uz'); s.ok(q.get('code') == 'full', f'it says so {q}')
-    a('cloud', 'take_off', row(a, 'Nod')); q = a('cloud', 'put', 'Uz'); s.ok(not q.get('error') and row(a, 'Uz')['state'] == 'same', 'one off, one on'); a('sign_out'); s.ok(all(r['state'] == '' for r in a('rows')) and len(a('rows')) == 5, 'signed out: all five are still here')
+    for n in ['Nod', 'Ararat']: s.ok(a('local', n) == '', n); a('close'); at(s, a, n, 'same', 'on the account')
+    s.site.room = 3; s.ok(a('local', 'Uz') == '', 'no room for one more'); a('save'); time.sleep(1); s.ok(row(a, 'Uz')['state'] == 'here' and len(s.site.kept) == 3, 'it stays here, and none had to go'); a('close'); q = a('cloud', 'put', 'Uz'); s.ok(q.get('code') == 'full', f'it says so {q}'); s.site.room = 1000; a('cloud', 'look'); at(s, a, 'Uz', 'same', 'and goes up once there is')
+    a('cloud', 'take_off', row(a, 'Nod')); a('sign_out'); s.ok(all(r['state'] == '' for r in a('rows')) and len(a('rows')) == 4, 'signed out: all four are still here'); a('local', 'Ophir'); a('close')
+    a.p.kill(); a.p.wait(); a = Game(s, 'Adam', 'Adam4', PLAYER='eve'); a('sign_in'); at(s, a, 'Ophir', 'same', 'somebody else signs in here: what is on no account goes to theirs'); time.sleep(1); s.ok(all(row(a, n)['state'] == 'here' for n in ['Eden', 'Uz', 'Nod']) and sum(w[0] == 'eve' for w in s.site.kept.values()) == 1, 'and nothing of the one before, not even what they took off')
 
 def crew(s):
     s.site.ttl = 12; adam, eve, seth = s.crew('Adam', 'Eve', 'Seth')

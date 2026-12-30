@@ -343,6 +343,15 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
 
+## Weapons
+
+The part `arms` owns who has which weapon at what tier and what is set into it (`Arms.row(name)`), the shop's requests (`arm_make [weapon]`, `arm_raise [weapon]`, `arm_hold [first, second]`, `imbue_make [id]`, `imbue_set [weapon, place, id or ""]`) and every blow. Numbers: `Data.WEAPONS`, `ARM_TIERS`, `IMBUE`, `ARMS`.
+
+- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own.
+- **A blow:** `attack [heavy, yaw, hits, turned, weapon, blow]`, blows 0 to 2 quick, 3 heavy, 4 what only that weapon can. Without the last two it is the sword.
+- **One rule for both:** `Arms.meet(e, weapon, blow, ctx, up, now)` answers "halo", "guard" or "" as `Sim.struck` does, which it calls. `Arms.met` is reach and arc, `Arms.hit` the harm before imbuements.
+- **State:** `{name: {own, hold, have}}` for everybody who is there, and under `Arms.LIT` and `Arms.EYE`, keys no name can be, what burns or is slowed (`id << 6 | bits`) and whom the hunter's eye marks.
+
 ## Saves
 
 `user://saves/NAME.sav`, every 3 minutes, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.

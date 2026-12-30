@@ -108,6 +108,7 @@ func start() -> void:
 	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "depths": _depths(); return
+	if a.shot in ["camp", "spoils"]: _camp(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
@@ -1340,7 +1341,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1697,3 +1698,43 @@ func _clearly(c: Node) -> bool:
 	var k := 1.0
 	while c is CanvasItem: k *= (c as CanvasItem).modulate.a; c = c.get_parent()
 	return k > 0.5
+
+## `--shot camp`: held ground, a picture each for day, night, from the field, inside and after it has fallen. `--shot spoils`: the five in the grass.
+## `--only near,night` takes just those.
+func _camp() -> void:
+	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; var f: Feature = w.feature("strongholds"); var part = s.parts.strongholds; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	s.raid_t = 0.0; part._look(); f.state(part.state()); var held: Array = Strongholds.places(w.terrain)
+	var snap := func(n: String, clock: float, eye: Vector3, to: Vector3) -> void:
+		s.clock = clock; w.st.clock = clock; w.sky.clock = clock; w.sky._last = -1.0; w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); cam.fov = 62.0
+		for i in 16: cam.look_at_from_position(eye, to); RenderingServer.render_loop_enabled = i >= 13; await get_tree().process_frame   # drawn only at the end: without a card a picture takes seconds
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT camp ", n)
+	var ground := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
+	w.hud.visible = false
+	if a.shot == "spoils":
+		var at: Vector2 = held[0].at + Vector2(0, 9); p.pos = w.terrain.at(at + Vector2(0, 40))
+		var row := {at = [], spoils = PackedInt32Array()}; for i in 5: var q := at + Vector2((i - 2) * 1.1, 0); row.spoils.append_array([i + 1, i, roundi(q.x * 10.0), roundi(q.y * 10.0)])
+		var keep: Dictionary = part.state(); keep.spoils = row.spoils
+		for i in 5: var q := at + Vector2((i - 2) * 1.1, 0); part.spoils[i + 1] = [i, q, 300.0]
+		f.state(keep); await snap.call("day", 0.40, ground.call(at + Vector2(0.3, 3.6), 1.7), ground.call(at, 0.1)); await snap.call("night", 0.93, ground.call(at + Vector2(0.3, 3.6), 1.7), ground.call(at, 0.1))
+		get_tree().quit(); return
+	var views := []   ## [name, id of the place, clock]
+	for n in ["near", "night", "field", "inside", "fallen"]: views.append([n, 2, 0.93 if n == "night" else 0.40])
+	for h in [4, 5, 6]: views.append(["house%d" % held[h].house, h, 0.40])
+	for v: Array in views:
+		if only and not v[0] in only: continue
+		var q: Dictionary = held[v[1]]; var c: Vector2 = q.at; var way: Vector2 = ((Data.erg_center(q.field) if q.kind else Vector2.ZERO) - c).normalized(); var side := way.orthogonal()
+		var eye: Vector3 = ground.call(c + way * 11.0 + side * 5.0, 3.0); var to: Vector3 = ground.call(c + way * 1.0, 1.6)
+		if v[0] == "field": eye = ground.call(c + way * 55.0 + side * 8.0, 4.0); to = ground.call(c, 3.0)
+		if v[0] == "inside": eye = ground.call(c + way * 2.0 - side * 5.5, 1.7); to = ground.call(c + way * 2.0 + side * 3.0, 0.9)
+		p.pos = w.terrain.at(c + way * 30.0); s.players[w.my_id].pos = p.pos; s.players[w.my_id].stamp = s.time
+		if v[0] == "fallen":
+			await snap.call("standing", v[2], eye, to)
+			for h in part.list: if h.q.id == v[1]: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
+			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_falling.png")
+		await snap.call(v[0], v[2], eye, to)
+	if not only or "map" in only:
+		w.hud.visible = true; s.players[w.my_id].pos = w.terrain.at(Vector2(40, 40)); p.pos = s.players[w.my_id].pos; for h in part.list: f._seen[h.q.id] = true
+		w.hud.open("map"); for i in 30: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_map.png")
+	get_tree().quit()

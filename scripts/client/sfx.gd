@@ -65,7 +65,7 @@ func scene(w: World, dt: float) -> void:
 	if sunk > 0.0 or amb.has("rumble"): _amb("rumble", 0.45 * sunk); if sunk == 0.0 and amb.rumble.volume_db < -45.0: still("rumble")   # the weight of the water
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
-		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot", dove = "glide", eagle = "glide"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot", dove = "glide", eagle = "glide"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
 		if k == "" or not bank.has(k) or e.kind == "worm" and e.state == "pen" or k == "chariot" and e.hopper < 0.5: continue
 		if e.kind in Data.FLIES and not e.driver and e.state != "home" or e.kind == "harvester" and not e.driver and not e.auto: continue
 		if k == "glide":   # the air over its feathers, the faster the louder and higher

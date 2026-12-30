@@ -14,6 +14,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	chronicles = "res://scripts/client/features/chronicles.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
+	arms = "res://scripts/client/features/arms.gd",
 	plagues = "res://scripts/client/features/plagues.gd",
 	bells = "res://scripts/client/features/bells.gd",
 	chariots = "res://scripts/client/features/chariots.gd",
@@ -32,6 +33,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	flood = "res://scripts/client/features/flood.gd",
 	caravan = "res://scripts/client/features/caravan.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
+	strongholds = "res://scripts/client/features/strongholds.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",
@@ -372,6 +374,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"eaten": fx.burst("clod", p); fx.burst("blast", p); Sfx.play("land", p, 1.3); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
+		"banner": feature("strongholds").fell(x)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)

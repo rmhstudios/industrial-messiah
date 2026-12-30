@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 func sim() -> Sim:
 	var s := Sim.new(5); s.old_hub(); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
 	for t in Data.TECHS: s.techs[t] = true
-	s.gear["*"] = Data.GEAR.keys()
+	s.gear["*"] = Data.GEAR.keys() + ["blade2", "blade3"]   # the blades of before: a sword of tier 5
 	s.parts.land.fix(0.45)   # land that gives nothing and takes nothing. fix(-1.0) lets it live
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
@@ -365,7 +365,7 @@ func test_trust() -> void:
 ## Every byte of a row is 2 kbit/s for each guest of a full crew, and 8 guests on 256 kbit/s each have to fit with a late world around them.
 func test_wire_slim() -> void:
 	var s := sim(); for i in 8: var p := s.join(1000000000 + i, "P%d" % i); p.pos = Vector3(-1200.123 + i, 38.5, 933.77); p.yaw = -3.0; p.look = 3.1; p.pitch = 1.5 - i * 0.4; p.stamp = 36000.3 + i
-	var b := Wire.pack_people(s.player_snapshot()); ok(b.size() <= 8 * 24 + 1, "eight who walk are %d bytes" % b.size()); var r := Wire.unpack_people(b)
+	var b := Wire.pack_people(s.player_snapshot()); ok(b.size() <= 8 * 25 + 1, "eight who walk are %d bytes" % b.size()); var r := Wire.unpack_people(b)
 	for i in 8: ok(r[i][0] == 1000000000 + i and r[i][1].distance_to(Vector3(-1200.123 + i, 38.5, 933.77)) < 0.001 and absf(r[i][9] - 36000.3 - i) < 0.0002 and absf(r[i][2] + 3.0) < 0.001 and absf(r[i][12] - 3.1) < 0.001 and absf(r[i][3] - 1.5 + i * 0.4) < 0.01, "each as they were: %s" % [r[i]])
 	ok(Wire.KINDS.size() <= 16 and Wire.STATES.size() <= 64 and Wire.SUBS.size() <= 256, "one more than fits would spoil the rest of its row: %d kinds, %d states, %d of them" % [Wire.KINDS.size(), Wire.STATES.size(), Wire.SUBS.size()])
 	for i in 40: var e := s.spawn("enemy", Vector2(420.5 + i, -300.25), "raider"); e.state = "walk"; e.house = i % 4
@@ -383,7 +383,7 @@ func test_wire() -> void:
 	var rows := s.ent_snapshot(); var parts := Wire.pack_ents(12.5, rows); var back := []; for q in parts: ok(q.size() < 1200, "packet of %d bytes" % q.size()); var u := Wire.unpack_ents(q); ok(u[0] == 12.5 and u[3] == parts.size(), "header"); back.append_array(u[1])
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
-	for q in [[-3, 7], [70000, 255], [0, 0]]: p.on = q[0]; p.seat = q[1]; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v.size() == 15 and v[13] == q[0] and v[14] == q[1] and v[1] == p.pos, "held by %d on %d: %s" % [q[0], q[1], v.slice(13)])
+	for q in [[-3, 7], [70000, 255], [0, 0]]: p.on = q[0]; p.seat = q[1]; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v.size() == 17 and v[13] == q[0] and v[14] == q[1] and v[1] == p.pos, "held by %d on %d: %s" % [q[0], q[1], v.slice(13)])
 	for i in 7: s.join(1000000000 + i, "P")
 	var full := Wire.pack_people(s.player_snapshot()); ok(Wire.unpack_people(full).size() == 8 and full.size() < 1200, "eight people are %d bytes" % full.size())
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
@@ -2250,8 +2250,8 @@ func test_verses() -> void:
 	ok(Verses.ordinal(1) == "first" and Verses.ordinal(9) == "ninth" and Verses.ordinal(12) == "twelfth" and Verses.ordinal(20) == "twentieth" and Verses.ordinal(21) == "twenty-first" and Verses.ordinal(40) == "fortieth" and Verses.ordinal(99) == "ninety-ninth", "ordinals"); ok([100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal) == ["100th", "101st", "102nd", "103rd", "111th", "112th", "113th", "122nd"], "and large ones: %s" % [[100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal)])
 	ok(Verses.count(1) == "one" and Verses.count(12) == "twelve" and Verses.count(13) == "13", "counts"); ok(Verses.clean("") == "a certain labourer" and Verses.clean(" \n\t") == "a certain labourer" and Verses.clean("Da\nna\u0007") == "Dana" and Verses.clean("A".repeat(24)) == "A".repeat(24) and Verses.clean("A".repeat(40)) == "A".repeat(24) + "…", "names")
 	ok(Verses.fill("{who} and {what}, {none}{", {who = "{what}", what = "{who}"}) == "{what} and {who}, {", "nothing in a name is filled in again"); ok(Verses.ROWS.size() >= 30, "%d rows" % Verses.ROWS.size())
-	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"], sample = ["canned"]}
-	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs", sample = "pots of manna"}
+	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"], sample = ["canned"], anointed = ["sword"]}
+	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs", sample = "pots of manna", anointed = "the flaming sword"}
 	for k in thing: ok(Verses.what(k, about[k]) == thing[k], "%s: %s" % [k, Verses.what(k, about[k])])
 	for q in [["seller", "the Tower of Babel"], ["statue", "the Colossus of the Messiah"], ["repair", "the balm of Gilead"], ["garage", "the ark"], ["room", "a whole room"]]: ok(Verses.what("built", [q[0]]) == q[1], Verses.what("built", [q[0]]))
 	for q in [[0.2, "not one whole talent"], [1.0, "one talent"], [1.4, "one talent"], [2.0, "2 talents"]]: ok(Verses.what("sold", [q[0]]) == q[1], Verses.what("sold", [q[0]]))
@@ -2463,7 +2463,7 @@ func test_pranks_told() -> void:
 	dusk(s); ok(read.size() == 1 and read[0][1][1].map(kind_of).has("smote"), "read at dusk: %s" % [read])
 	var b := ringers([]); b.players[1].fair = true; b.players[2].fair = true; b.players[2].pos = b.terrain.at(Vector2(60, 60)); b.players[1].pos = b.terrain.at(Vector2(60, 61.2)); b.players[2].yaw = 0.0; b.players[2].fair = true; b.parts.chronicles._log.clear(); read.clear(); b.emit = func(m, d, _to = 0): if m in ["chronicle", "page"]: read.append([m, d])
 	b.request(1, "pin_bells", [2]); ok(b.parts.bells.worn.has(2), "pinned"); b.clock = 0.7499; b.tick(); b.tick(); run(b, 0.4)
-	ok(b.parts.bells.worn.has(2) and read.size() == 1 and read[0][1][1].map(kind_of) == [""] and not str(read).contains("bell") and b.parts.chronicles._log.is_empty() and not str(b.slow_state().parts).contains("Ada"), "the evening they hang there nothing is read of it, nor noted: %s" % [read]); read.clear()
+	ok(b.parts.bells.worn.has(2) and read.size() == 1 and read[0][1][1].map(kind_of) == [""] and not str(read).contains("bell") and b.parts.chronicles._log.is_empty() and not str(b.slow_state().parts.keys().filter(func(k): return k != "arms").map(func(k): return b.slow_state().parts[k])).contains("Ada"), "the evening they hang there nothing is read of it, nor noted: %s" % [read]); read.clear()
 	run(b, Data.BELLS.time); ok(not b.parts.bells.worn.has(2) and b.parts.chronicles._log.has(["belled", "Ada"]) and read.is_empty(), "off they are noted"); dusk(b); ok(read.size() == 1 and read[0][1][1].map(kind_of).has("belled"), "and read the next evening: %s" % [read])
 func test_chronicle() -> void:
 	var make := func() -> Sim: var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.join(1, "Dana"); s.join(2, "Bo"); return s
@@ -3575,10 +3575,10 @@ func test_workshop() -> void:
 	for k in Data.GEAR: ok(Data.TECHS.has(Data.GEAR[k].tech) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].cost: ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
 	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains("\t" + m.get_string(1) + " = [") or FileAccess.get_file_as_string("res://scripts/client/keys.gd").contains(m.get_string(1) + " = "), "a key with a name: " + k)
 	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
-	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
-	s.request(1, "build", ["workshop", Vector2i(4, -1), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
-	s.request(1, "craft", ["blade3"]); ok(not s.has_gear(a, "blade3"), "not what nobody knows"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
-	ok(Data.sword(func(k): return s.has_gear(a, k)) == 1.5 and Data.sword(func(k): return s.has_gear(b, k)) == 1.0, "the blade counts for its owner"); var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
+	s.request(1, "craft", ["bag"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
+	s.request(1, "build", ["workshop", Vector2i(4, -1), 1]); a.pos = s.terrain.at(Vector2(10, 6)); s.storage.glass = 100; s.storage.wire = 100; s.request(1, "craft", ["bag"]); ok(s.has_gear(a, "bag") and not s.has_gear(b, "bag") and s.storage.glass == 90, "one skin for one person"); s.request(1, "craft", ["bag"]); ok(s.storage.glass == 90, "never twice")
+	s.request(1, "craft", ["bag2"]); ok(not s.has_gear(a, "bag2"), "not what nobody knows"); s.request(1, "craft", ["blade2"]); ok(not s.has_gear(a, "blade2"), "the blades are weapons now, see the part `arms`"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
+	var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
 	s.techs.erase("blade2"); s.request(1, "craft", ["jawbone"]); ok(not s.has_gear(a, "jawbone"), "no jawbone without the plan for a blade"); s.techs.blade2 = true; var stock := [s.storage.gear, s.storage.steel]; for i in 2: s.request(1, "craft", ["jawbone"])
 	ok(s.has_gear(a, "jawbone") and not s.has_gear(b, "jawbone") and [s.storage.gear, s.storage.steel] == [stock[0] - 20, stock[1] - 10], "a jawbone for 20 gearsets and 10 steel, once"); ok(not old_world().gear["*"].has("jawbone"), "no old world has one")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); t.join(8, "Bo"); ok(t.has_gear(t.players[7], "shield") and not t.has_gear(t.players[8], "shield"), "saved by name"); t.hurt_player(t.players[7], 1e9, Vector2.ZERO); ok(t.has_gear(t.players[7], "shield"), "not lost in death")
@@ -6609,7 +6609,7 @@ func test_held_never() -> void:
 	s = held_(1, 5, "swords")[0]; run(s, 3); ok(s.parts.strongholds.state() == {} and s.fac.holder(s.terrain.outposts[1]) == "", "swords into plowshares")
 	s = held_()[0]; s.parts.sabbath.begin(); run(s, 0.3); ok(s.parts.strongholds.state().at.size() == 7, "the seventh day drives nobody out")
 func test_spoils() -> void:
-	var H := Data.HELD; ok(Data.SPOILS == ["blade_shard", "shroud", "quill", "ember", "seal"] and Data.ITEMS.keys().slice(-5).map(func(k): return String(k)) == Data.SPOILS, "the last five, so that no number of a thing has moved: %s" % [Data.ITEMS.keys().slice(-5)]); ok(H.leaves.keys().all(func(k): return Data.ENEMIES.has(k)), "of enemies there are")
+	var H := Data.HELD; ok(Data.SPOILS == ["blade_shard", "shroud", "quill", "ember", "seal", "fang"] and Data.ITEMS.keys().slice(-6).map(func(k): return String(k)) == Data.SPOILS, "the last six, so that no number of a thing has moved: %s" % [Data.ITEMS.keys().slice(-6)]); ok(H.leaves.keys().all(func(k): return Data.ENEMIES.has(k)), "of enemies there are")
 	for k in Data.SPOILS:
 		ok(not k in Data.BUYABLE and Data.ITEMS[k].value <= 10.0 and Data.HOUSES.all(func(o): return not k in o.wants), "%s: nobody asks for it" % k); for r in Data.RECIPES: ok(not Data.RECIPES[r].input.has(k) and not Data.RECIPES[r].output.has(k), r)
 		for o: Dictionary in [Data.BUILDINGS, Data.TECHS]: for b in o: ok(not (o[b].get("cost", {}) is Dictionary and o[b].get("cost", {}).has(k)), "%s costs no %s" % [b, k])
@@ -7193,3 +7193,114 @@ func test_beckon() -> void:
 	var e := s.spawn("enemy", p.p2() + Vector2(30, 0), "raider"); e.hp = 1e6; e.maxhp = 1e6; run(s, B.per); ok(say.call([part.THING, e.id, at]) == 1 and part.marks.has(1), "a raider"); run(s, 1.0); ok(part.marks.has(1), "kept while it lives"); s.ents.erase(e.id); run(s, 0.2); ok(part.marks.is_empty(), "gone with them")
 	p.dead = 5.0; ok(say.call([part.PLACE, 0, at]) == 0, "nobody who has fallen"); p.dead = 0.0; var w := s.spawn("worm", p.p2()); s.hold(p, w.id, Sim.BELLY); run(s, B.per); ok(s.in_belly(p) and say.call([part.PLACE, 0, at]) == 0, "nor from inside a serpent"); s.let_go(p)
 	s.request(1, "beckon", [part.PLACE, 0, at]); s.leave(1); ok(part.marks.is_empty(), "who goes takes theirs along")
+
+## The weapons: what they are worth, who has what, and the byte that says which is in hand.
+func test_arms_table() -> void:
+	var dps := Data.WEAPONS.keys().map(func(k): return Data.WEAPONS[k].quick / Data.WEAPONS[k].gap)
+	ok(dps.min() >= dps.max() * 0.9, "damage a second within a tenth: %s" % [dps]); ok(Data.ARM_TIERS.map(func(t): return t.factor) == [1.0, 1.25, 1.5, 1.75, 2.0], "five tiers")
+	for t in [1, 3, 5]: ok(Arms.hit("sword", t, 0) == Data.LIGHT_DMG * Data.ARM_TIERS[t - 1].factor and Arms.hit("sword", t, 3) == Data.HEAVY_DMG * Data.ARM_TIERS[t - 1].factor, "the sword strikes as it did")
+	for k in Data.WEAPONS: for t in range(1, 6): var x := Arms.byte(k, t); ok(x < 256 and Arms.named(x & 31) == k and x >> 5 == t, "the byte of %s %d" % [k, t])
+	ok(Arms.byte("", 1) == 0 and Arms.named(0) == "" and Arms.named([]) == "", "none")
+	for d: Dictionary in Data.IMBUE.values() + Data.ARM_TIERS: for i in d.get("goods", {}): ok(Data.ITEMS.has(i), "needs " + i)
+	ok(Data.ITEMS.keys()[-1] == "fang" and "fang" in Data.SPOILS and not "fang" in Data.BUYABLE, "the tooth is last, and nobody sells it")
+func test_arms_state() -> void:
+	var s := sim(); s.gear = {}; var p := s.join(1, "Ada"); var a: Arms = s.parts.arms
+	ok(a.row("Ada") == {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []} and s.slow_state().parts.arms.Ada == a.row("Ada"), "everybody has the sword")
+	s.gear = {Ada = ["blade2"]}; ok(a.tier("Ada", "sword") == 3, "a tempered blade is a sword of tier 3"); s.gear = {"*": ["blade2", "blade3"]}; ok(a.tier("Ada", "sword") == 5 and a.imbues("Ada", "sword") == ["coal"] and a.best() == 2.0, "the flaming sword has the coal in it")
+	s.gear = {}; ok(a.sane(p, Arms.byte("breaker", 5)) == 0 and a.sane(p, Arms.byte("sword", 5)) == Arms.byte("sword", 1) and a.sane(p, "x") == 0 and a.sane(p, 255) == 0, "a client is not believed what it does not own")
+	p.arm = Arms.byte("sword", 1); p.only = 1; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[15] == p.arm and v[16] == 1, "in the pose"); p.only = 0; ok(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0][16] == 0, "and nothing while nothing goes on")
+## A raider of that sort two metres before whoever stands at (60, 60) looking -Z, and a sturdy one.
+func arm_foe(s: Sim, sub: String, off := Vector2(0, -2)) -> Sim.Ent:
+	var e := s.spawn("enemy", s.players[1].p2() + off, sub); e.maxhp = 1e6; e.hp = 1e6; e.state = "walk"; e.yaw = PI; return e   # facing them
+func arm_crew(trusting := false) -> Sim:
+	var s := sim(); s.trust = trusting; s.gear = {}; var p := s.join(1, "Ada"); p.pos = s.terrain.at(Vector2(60, 60)); for k in Data.WEAPONS: s.parts.arms.equip(p, k, 1)
+	return s
+## One blow with that weapon: -> what it took from them.
+func arm_blow(s: Sim, e: Sim.Ent, w: String, blow: int, turned := []) -> float:
+	var p: Sim.P = s.players[1]; p.cd = 0.0; s.parts.arms._debt.clear(); var had := e.hp; s.request(1, "attack", [blow >= 3, 0.0, [e.id], turned, Data.WEAPONS[w].num, blow]); return had - e.hp
+func test_arms_halo() -> void:
+	var s := arm_crew(); var p: Sim.P = s.players[1]; var a: Arms = s.parts.arms; var e := arm_foe(s, "duelist")
+	var passes := func(w: String, blow: int) -> bool: e.shorn = -1e9; e.firm = -1e9; e.state = "walk"; return arm_blow(s, e, w, blow) > 0.0
+	for w in Data.WEAPONS: ok(not passes.call(w, 0), w + ": a quick blow from before is stopped")
+	ok(passes.call("sword", 3) and passes.call("gideon", 3) and passes.call("breaker", 3) and not passes.call("abishai", 3) and not passes.call("fang", 3), "the slow blade is the sword's, and the breaker's")
+	ok(passes.call("gideon", 2) and not passes.call("sword", 2), "the third of Gideon's cannot be stopped")
+	p.run = true; p.moving = true; ok(passes.call("abishai", 0) and not passes.call("abishai", 2) and not passes.call("sword", 0), "a thrust at a run goes through"); p.run = false
+	e.yaw = 0.0; ok(passes.call("fang", 0) and not passes.call("sword", 0), "from behind no halo helps against the fang"); e.yaw = PI
+	passes.call("breaker", 3); ok(Arms.shorn(e, s.time) and arm_blow(s, e, "sword", 0) > 0.0, "and the breaker puts it out for everybody"); run(s, Data.ARMS.shorn + 0.2); e.pos = p.p2() + Vector2(0, -2); ok(not Arms.shorn(e, s.time), "for a while")
+	e.state = "walk"; a.parried(p); ok(arm_blow(s, e, "sword", 0) == 18.0 and arm_blow(s, e, "sword", 0) == 0.0, "one thrust after a parry"); a.parried(p); run(s, 0.8); e.pos = p.p2() + Vector2(0, -2); ok(arm_blow(s, e, "sword", 0) == 0.0, "not late")
+	var c := {sub = "duelist", pos = Vector2(0, -2), yaw = PI, state = "walk", firm = -1e9, t = 0.0, cd = 0.0, row = 0, row_t = -1e9, heart = 1.0, owes = false}
+	ok(Arms.meet(c, "sword", 0, {from = Vector2.ZERO}, false, 5.0) == "halo" and Arms.meet(c, "breaker", 3, {from = Vector2.ZERO}, false, 5.0) == "" and c.state == "stagger" and Arms.meet(c, "sword", 0, {from = Vector2.ZERO}, false, 6.0) == "", "and a client reckons it the same")
+func test_arms_blows() -> void:
+	var s := arm_crew(); var p: Sim.P = s.players[1]; var e := arm_foe(s, "raider")
+	for w in Data.WEAPONS: e.state = "walk"; e.row = 0; ok(arm_blow(s, e, w, 0) == Data.WEAPONS[w].quick, w)
+	var side := arm_foe(s, "raider", Vector2(2.5, -0.1)); ok(Arms.met("gideon", 0, p.p2(), 0.0, side.pos) and not Arms.met("sword", 0, p.p2(), 0.0, side.pos), "half a circle")
+	ok(Arms.met("breaker", 3, p.p2(), 0.0, p.p2() + Vector2(0.3, -5.5)) and not Arms.met("breaker", 0, p.p2(), 0.0, p.p2() + Vector2(0, -5.5)), "the heavy blow runs along the ground")
+	ok(Arms.met("abishai", 0, p.p2(), 0.0, p.p2() + Vector2(0, -4.3)) and not Arms.met("fang", 0, p.p2(), 0.0, p.p2() + Vector2(0, -2.4)), "reach")
+	s.ents.clear(); e = arm_foe(s, "raider"); s.parts.arms.rows = {}; s.players[1].cd = 0.0; s.request(1, "attack", [false, 0.0, [], [], 4, 0]); ok(e.hp == 1e6 - 18.0, "a weapon they do not own is the sword")
+	s = arm_crew(true); p = s.players[1]; e = arm_foe(s, "raider"); var had := e.hp; for i in 40: s.request(1, "attack", [false, 0.0, [e.id], [], 1, 0])
+	ok(had - e.hp < 18.0 * 16 and had - e.hp >= 18.0 * 3, "a bunch is believed, a flood is not: %s" % [had - e.hp])
+func test_arms_fang() -> void:
+	var s := arm_crew(); var a: Arms = s.parts.arms; var e := arm_foe(s, "raider")
+	for i in 4: arm_blow(s, e, "fang", 0); e.state = "walk"; e.row = 0
+	ok(not a.sick.has(e.id), "four drops"); arm_blow(s, e, "fang", 0); ok(e.state == "stagger" and a.sick.has(e.id), "five stagger"); e.state = "walk"; e.row = 0; ok(is_equal_approx(arm_blow(s, e, "sword", 0), 24.0), "and a third more from everybody")
+	e = arm_foe(s, "champion"); e.yaw = 0.0; for i in 5: arm_blow(s, e, "fang", 0)
+	ok(e.state != "stagger" and a.sick.has(e.id), "a champion stands, but the venom works")
+func test_arms_spear() -> void:
+	var s := arm_crew(); var p: Sim.P = s.players[1]; var e := arm_foe(s, "raider", Vector2(0, -4)); p.arm = Arms.byte("abishai", 1); p.only = Arms.SPEAR_SET; p.yaw = 0.0
+	s.parts.arms.tick(0.1); ok(e.state == "stagger" and e.hp == 1e6 - 23.0, "whoever runs in is stopped"); var hp := e.hp; e.state = "walk"; s.parts.arms.tick(0.1); ok(e.state == "walk" and e.hp == hp, "not twice in a row, by the rules of every stagger")
+func test_arms_imbue() -> void:
+	var s := arm_crew(); var p: Sim.P = s.players[1]; var a: Arms = s.parts.arms; for i: String in Data.IMBUE: a.gift(p, i)
+	var set_ := func(l: Array) -> void: a.rows.Ada.own.sword = [5 if l.size() > 1 else 3, [l[0] if l else "", l[1] if l.size() > 1 else ""]]; s.ents.clear(); s.parts.arms._burn.clear(); s.parts.arms._mark.clear(); s.parts.arms._zap.clear()
+	set_.call(["coal"]); var e := arm_foe(s, "raider"); var n := arm_blow(s, e, "sword", 0); var had := e.hp; run_arms(s, 4.5); ok(absf((had - e.hp) / n - Data.ARMS.coal) < 0.01, "it burns on: %.2f" % [(had - e.hp) / n])
+	e = arm_foe(s, "duelist"); ok(arm_blow(s, e, "sword", 0) == 0.0, "stopped"); had = e.hp; run_arms(s, 4.5); ok(e.hp < had, "but it burns past the halo")
+	set_.call(["frost"]); e = arm_foe(s, "raider"); for i in 7: arm_blow(s, e, "sword", 0); e.state = "walk"; e.row = 0
+	ok(is_equal_approx(a.pace(e), 0.6), "slower by 40 % at most: %s" % a.pace(e))
+	set_.call(["gall"]); e = arm_foe(s, "raider"); arm_blow(s, e, "sword", 0); ok(a.dulled(e) == 0.75, "they deal less")
+	set_.call(["bees"]); e = arm_foe(s, "raider"); for i in 3: e.state = "wind"; e.row = 0; e.cd = 0.0; arm_blow(s, e, "sword", 0)
+	ok(e.cd >= 2.0 and e.state == "walk", "the swarm")
+	set_.call(["water"]); e = arm_foe(s, "raider"); e.hp = 1.0; p.hp = 50.0; p.water = 50.0; arm_blow(s, e, "sword", 0); ok(p.hp == 58.0 and p.water == 58.0, "water from whom you fell")
+	set_.call(["blossom"]); var q := s.join(2, "Bo"); q.pos = p.pos + Vector3(3, 0, 0); p.hp = 50.0; q.hp = 50.0; a.parried(p); ok(p.hp == 56.0 and q.hp == 56.0, "a parry heals")
+	set_.call(["stars"]); e = arm_foe(s, "duelist"); arm_blow(s, e, "sword", 3); ok(Arms.shorn(e, s.time) and (a.state()[Arms.LIT][0] & Arms.OUT), "the heavy blow puts the halo out, and all see it")
+	set_.call(["eye"]); e = arm_foe(s, "raider"); var first := arm_blow(s, e, "sword", 0); e.state = "walk"; ok(is_equal_approx(arm_blow(s, e, "sword", 0), first * 1.1) and a.state()[Arms.EYE] == {Ada = e.id}, "each a little more, and you see whom")
+	set_.call(["step"]); e = arm_foe(s, "raider"); e.state = "guard"; p.dodge = 0.3; a.tick(0.1); p.dodge = 0.0; ok(arm_blow(s, e, "sword", 0, [e.id]) == Arms.hit("sword", 3, 0) * 2.0, "twice, through the guard"); e.state = "walk"; ok(arm_blow(s, e, "sword", 0) == Arms.hit("sword", 3, 0), "once")
+	set_.call(["furnace"]); e = arm_foe(s, "raider"); var o := arm_foe(s, "raider", Vector2(1, -4)); e.hp = 1.0; e.maxhp = 100.0; arm_blow(s, e, "sword", 0); had = o.hp; run_arms(s, 4.5); ok(is_equal_approx(had - o.hp, 25.0), "the next one burns: %s" % (had - o.hp))
+	set_.call(["lightning"]); e = arm_foe(s, "raider"); o = arm_foe(s, "raider", Vector2(4, -5)); had = o.hp; for i in 4: arm_blow(s, e, "sword", 0); e.state = "walk"; e.row = 0
+	ok(is_equal_approx(had - o.hp, Arms.hit("sword", 3, 0) * Data.ARMS.leapt), "the fourth leaps: %s" % (had - o.hp))
+	set_.call(["bed"]); e = arm_foe(s, "raider"); o = arm_foe(s, "raider", Vector2(1, -5)); had = o.hp; arm_blow(s, e, "sword", 3); ok(o.hp < had, "a wave")
+func run_arms(s: Sim, sec: float) -> void: for i in int(sec * 10): s.time += 0.1; s.parts.arms.tick(0.1)
+## Each imbuement against what a weapon does by itself. Harm is counted over rows of three quick blows and a heavy one; the captains' are worth about a
+## quarter, the two that only harm a seventh. What slows, stops or heals is not harm and is not reckoned here.
+func test_arms_worth() -> void:
+	var A := Data.ARMS
+	for w: String in Data.WEAPONS:
+		var d: Dictionary = Data.WEAPONS[w]; var row: float = 3.0 * d.quick + d.heavy
+		var worth := {coal = A.coal, lightning = A.leapt * 2.0 / A.leap, bed = A.wave * d.heavy / row,   # one more in the wave
+			step = (d.quick + d.heavy) / 2.0 / row, eye = range(6).reduce(func(k, i): return k + minf(i * A.eye, A.eye_most), 0.0) / 6.0, furnace = A.fury}   # a dash in each row, before a quick or a slow blow; six blows upon one; each fallen passes on
+		for i: String in worth: var v: float = worth[i]; var won: bool = Data.IMBUE[i].get("won", false); ok(v >= (0.2 if won else 0.10) and v <= (0.32 if won else 0.18), "%s in the %s: %.2f" % [i, w, v])
+func test_arms_shop() -> void:
+	var s := base_sim(); var p: Sim.P = s.players[1]; var a: Arms = s.parts.arms; var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
+	for k: String in Data.ITEMS: s.storage[k] = 1000
+	s.techs.blade2 = true; s.request(1, "arm_raise", ["sword"]); ok(a.tier("Ada", "sword") == 1 and "carpenter's shop" in said[-1], "only at the shop: %s" % said)
+	s.request(1, "build", ["workshop", Vector2i(4, -1), 1]); p.pos = s.terrain.at(Vector2(10, 6))
+	var had: int = s.storage.plate; s.request(1, "arm_raise", ["sword"]); ok(a.tier("Ada", "sword") == 2 and s.storage.plate == had - 15, "raised, and paid"); s.request(1, "arm_raise", ["sword"]); s.request(1, "arm_raise", ["sword"]); ok(a.tier("Ada", "sword") == 3, "graven needs the flaming sword's plan")
+	s.techs.blade3 = true; s.request(1, "arm_raise", ["sword"]); s.request(1, "arm_raise", ["sword"]); s.request(1, "arm_raise", ["sword"]); ok(a.tier("Ada", "sword") == 5, "five is the last")
+	s.request(1, "arm_make", ["abishai"]); ok(a.tier("Ada", "abishai") == 0, "no pattern yet"); s.parts.strongholds.list.filter(func(h): return h.q.id == 4)[0].ever = true
+	s.request(1, "arm_make", [3]); ok(a.tier("Ada", "abishai") == 4 and a.tier("Ada", "gideon") == 0, "one under the best, never above four")
+	s.covenant = "swords"; s.level = Data.ERGS[2].level; ok(a.known("breaker") and not a.known("gideon"), "swords into plowshares: the rank of the field teaches it"); s.covenant = ""; s.level = 14
+	had = s.storage.fang; s.request(1, "arm_make", ["fang"]); ok(a.tier("Ada", "fang") == 4 and s.storage.fang == had - 2, "teeth for the fang"); s.request(1, "arm_raise", ["fang"]); ok(s.storage.fang == had - 3, "and one more for the fifth tier")
+	s.request(1, "arm_hold", ["fang", "sword"]); ok(a.row("Ada").hold == ["fang", "sword"], "both in hand"); s.request(1, "arm_hold", ["breaker", ""]); s.request(1, "arm_hold", ["fang", "fang"]); ok(a.row("Ada").hold == ["fang", "sword"], "only what they own, and not twice")
+	s.request(1, "imbue_set", ["fang", 0, "frost"]); ok(a.imbues("Ada", "fang").is_empty(), "not before it is made"); s.request(1, "imbue_make", ["frost"]); s.request(1, "imbue_make", ["gall"]); s.request(1, "imbue_make", ["bed"]); ok(a.row("Ada").have == ["frost", "gall"], "the captains' are not made: %s" % [a.row("Ada").have])
+	s.request(1, "imbue_set", ["fang", 0, "frost"]); s.request(1, "imbue_set", ["fang", 1, "frost"]); ok(a.imbues("Ada", "fang") == ["frost"], "never the same twice")
+	s.request(1, "imbue_set", ["abishai", 0, "frost"]); ok(a.imbues("Ada", "abishai") == ["frost"] and a.imbues("Ada", "fang").is_empty(), "it moves"); s.request(1, "imbue_set", ["abishai", 1, "gall"]); ok(a.row("Ada").own.abishai[1] == ["frost", ""], "one place at tier 4")
+	ok(a.grant(p, "bed") and a.grant(p, "eye") and not a.grant(p, "bed") and not a.grant(p, "coal"), "only the captains' four are given, once"); s.request(1, "imbue_set", ["fang", 0, "bed"]); s.request(1, "imbue_set", ["fang", 1, "eye"]); ok(a.imbues("Ada", "fang") == ["bed"], "one of the captains' in a weapon")
+	s.request(1, "imbue_set", ["fang", 1, ""]); s.request(1, "imbue_set", ["fang", 0, ""]); ok(a.imbues("Ada", "fang").is_empty(), "taken out again")
+	for bad in [["arm_make", []], ["arm_make", [{}]], ["arm_raise", ["x"]], ["arm_hold", [1]], ["imbue_make", [3]], ["imbue_set", ["fang", "0", "bed"]], ["imbue_set", ["fang", 7, "bed"]]]: s.request(1, bad[0], bad[1])
+	# kept, and garbage is borne
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); ok(t.parts.arms.row("Ada") == a.row("Ada"), "saved by name: %s / %s" % [t.parts.arms.row("Ada"), a.row("Ada")])
+	s.leave(1); s.join(3, "Ada"); ok(a.tier("Ada", "fang") == 5, "theirs when they come back")
+	for junk in [{rows = 3}, {rows = {Ada = 1}}, {rows = {Ada = {own = {sword = [9, ["x", "bed"]], nonsense = 1, fang = ["a", 2]}, hold = ["x", 3], have = [1, "nope"]}}}]: t.parts.arms.take(junk); ok(t.parts.arms.row("Ada").hold == ["sword", ""] and t.parts.arms.tier("Ada", "sword") in [1, 5] and t.parts.arms.imbues("Ada", "sword").size() <= 1, "%s" % junk)
+	# the ark
+	var n := Sim.new(6); for c: Dictionary in a.cargo(): if c.id in ["sword", "fang", "frost", "bed"]: n.parts.arms.unload(c)
+	n.join(1, "Zed"); ok(n.parts.arms.tier("Zed", "fang") == 5 and n.parts.arms.tier("Zed", "sword") == 5 and "frost" in n.parts.arms.row("Zed").have and "bed" in n.parts.arms.row("Zed").have, "what came in the ark is everybody's")
+func test_arms_tooth() -> void:
+	var s := arm_crew(); s.storage.fang = 0; var w := s.spawn_worm(Vector2(300, 0)); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a grown serpent leaves a tooth"); w = s.spawn_worm(Vector2(300, 0), false, false, "young"); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a young one none")

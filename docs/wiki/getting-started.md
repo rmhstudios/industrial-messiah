@@ -105,24 +105,26 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 13 | Build a second iron line, so you have three fires | A miner digs only so fast. When you wait for something, build its line twice. |
 | 14 | Place a wellhouse by your cottage and set it to plates with E | It sends goods from your stores back out onto streams. |
 | 15 | Lead the wellhouse into a craftsmen's hall, and from there back to your cottage | One machine's product is the next one's material. That is a factory. |
-| 16 | Build a whole room against your cottage | Indoors is shade and shelter. A bed and shelves go in there. |
-| 17 | Build a scriptorium with B | You can read about research anywhere, but you learn it here. |
-| 18 | Build a wind flower | Short of power, every machine runs slower. |
-| 19 | Research the manna harvester at the scriptorium with E |  |
-| 20 | Build an ark near your cottage | Harvesters roll out at its gate. Leave open ground in front of it. |
-| 21 | Buy a harvester at the ark, then drive it with E |  |
-| 22 | Dig 300 manna with it, and unload on a harvester pad | Machines in the open call serpents. When one comes, drive onto rock. |
-| 23 | Smoke beyond the hills. Hook the lost harvester to yours with E, and tow it to your cottage | Its old load counts as yours. The drag is loud: serpents come sooner. |
-| 24 | Research refining. Lead manna from the pad through a refinery to your cottage | 3 raw manna sell for 6. The refined manna they make sells for 11. |
-| 25 | Research the Tower of Babel and lead refined manna into it | It sells by itself, but the price falls when you sell a lot of one thing. |
-| 26 | Research ram's horns and plant one with H in deep grass | The serpent goes for the horn. Do not stand beside it. |
-| 27 | Survive a raid. 1 draws your sword | Shields only stop fast swings. Hold left mouse for a slow one. |
-| 28 | Buy the charter for a second field with P | A field gives less and less as it runs dry. |
-| 29 | Research the autopilot and switch it on with F | Harvesters then work without you, and run from serpents. A rogue one still gets them. |
-| 30 | Smelt 50 steel | It uses up residue, which blocks a refinery once your stores are full of it. |
-| 31 | Make 40 circuits | Glass comes from sand. Give each product its own line and join them at the craftsmen's hall. |
-| 32 | Make a shepherd's crook at a carpenter's shop, call a serpent and ride it | Climb on while it circles. |
-| 33 | Take as much manna as this garden held when you landed |  |
+| 16 | Drive the squatters from the vein | Fell them all, then hold E at their banner. |
+| 17 | Build a whole room against your cottage | Indoors is shade and shelter. A bed and shelves go in there. |
+| 18 | Build a scriptorium with B | You can read about research anywhere, but you learn it here. |
+| 19 | Build a wind flower | Short of power, every machine runs slower. |
+| 20 | Research the manna harvester at the scriptorium with E |  |
+| 21 | Build an ark near your cottage | Harvesters roll out at its gate. Leave open ground in front of it. |
+| 22 | Buy a harvester at the ark, then drive it with E |  |
+| 23 | Dig 300 manna with it, and unload on a harvester pad | Machines in the open call serpents. When one comes, drive onto rock. |
+| 24 | Smoke beyond the hills. Hook the lost harvester to yours with E, and tow it to your cottage | Its old load counts as yours. The drag is loud: serpents come sooner. |
+| 25 | Research refining. Lead manna from the pad through a refinery to your cottage | 3 raw manna sell for 6. The refined manna they make sells for 11. |
+| 26 | Research the Tower of Babel and lead refined manna into it | It sells by itself, but the price falls when you sell a lot of one thing. |
+| 27 | Research ram's horns and plant one with H in deep grass | The serpent goes for the horn. Do not stand beside it. |
+| 28 | Survive a raid. 1 draws your sword | Shields only stop fast swings. Hold left mouse for a slow one. |
+| 29 | Buy the charter for a second field with P | A field gives less and less as it runs dry. |
+| 30 | Research the autopilot and switch it on with F | Harvesters then work without you, and run from serpents. A rogue one still gets them. |
+| 31 | Smelt 50 steel | It uses up residue, which blocks a refinery once your stores are full of it. |
+| 32 | Break the hold of a house | Nobody builds on ground while a banner stands there. |
+| 33 | Make 40 circuits | Glass comes from sand. Give each product its own line and join them at the craftsmen's hall. |
+| 34 | Make a shepherd's crook at a carpenter's shop, call a serpent and ride it | Climb on while it circles. |
+| 35 | Take as much manna as this garden held when you landed |  |
 
 <!-- /data -->
 

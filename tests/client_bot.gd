@@ -188,6 +188,16 @@ func have(cost: Dictionary, n := 1) -> void:
 func put(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> void: await have(Data.BUILDINGS[type].cost, 1 if to.x == 9999 else absi(to.x - tile.x) + absi(to.y - tile.y) + 1); await place(type, tile, rot, to)
 func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y / 2))
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
+## The nearest camp of squatters, by hand: fight whoever gets up, then hold {use} at the banner.
+func _do_squat(g: Array) -> void:
+	var s := Net.sim; var p := w.player; var at: Vector2 = g[0]; var back := p.weapon; await walk(at + (p.p2() - at).normalized() * 9.0, 2.0); p.weapon = 1; var from := t
+	while t - from < 120.0 and not p.dead:
+		var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and e.pos.distance_to(at) < 40.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
+		if near == null: break
+		key(KEY_W, near.pos.distance_to(p.p2()) > 1.9); duel(near); await get_tree().process_frame
+	for q: Key in [KEY_W, KEY_S, KEY_SHIFT]: key(q, false)
+	mouse(false); mouse(false, MOUSE_BUTTON_RIGHT); p.weapon = back
+	await walk(at + (p.p2() - at).normalized() * 2.0, 0.6); await look(w.terrain.at(at) + Vector3.UP * 1.6); await wait(0.5); key(KEY_E, true); await wait(Data.HELD.hold + 0.6); key(KEY_E, false)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
 func _do_deposit(g: Array) -> void: await walk(g[0], 10.0); await tap(KEY_E)
 func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))

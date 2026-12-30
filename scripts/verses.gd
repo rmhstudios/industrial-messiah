@@ -49,6 +49,7 @@ const ROWS := {
 	chariot_bought = [16, ["And, behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder; and {who} had but asked for a ride home.", "And, behold, the mountain was full of horses and chariots of fire, and no man could find a place to walk.", "And {who} brought forth a chariot, and named it {other}, and was the last to get out.", "And the horses were fed with fire, and left nothing over."]],   # 2 Kings 2:11, 6:17
 	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
 	sample = [12, ["As cold waters to a thirsty soul, so is good news from a far country.", "And, behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh; and {who} gave them {what} besides.", "And {who} stood among the merchants, and praised {what} until the evening.", "And the merchants spake of {what} in every city, and of {who} in none."]],   # Prov 25:25, Gen 37:25
+	anointed = [14, ["And {who} anointed {what}, and wrote upon the blade.", "Gird thy sword upon thy thigh, O most mighty: and {who} girded it, and looked about.", "And {who} took {what} from the bench, and all that were in the shop stood back.", "And there was a smell of hot iron from the bench, and the men of the houses slept ill."]],   # Ps 45:3
 	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
 	removed = [5, ["Remove not the ancient landmark, which thy fathers have set.", "And {who} took away {what}, and gave no reason.", "And that which was built was unbuilt; ask of {who}."]],   # Prov 22:28
 	sold = [5, ["It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "And {who} came down from the market with {what}, and went softly.", "And {who} sold, and the merchants smiled also."]],   # Prov 20:14
@@ -91,6 +92,9 @@ static func what(key: String, data: Array) -> String:
 		"built", "removed", "lost":
 			if not Data.BUILDINGS.has(x): return str(x)
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
+		"anointed":
+			if not Data.WEAPONS.has(x): return "the sword"
+			var w: String = Data.WEAPONS[x].get("top", Data.WEAPONS[x].name); return w if "'" in w else "the " + _low(w)
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
 		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"

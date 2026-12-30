@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT -->
+<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
 # Combat
 
 You fight raiders and serpents with a sword, by timing your blows and your guard. Whoever only swings wins the first raid and loses most later ones. Watch what each enemy does and answer it.
@@ -58,9 +58,9 @@ Research it at rank 5 and make it at a carpenter's shop. G switches it on and of
 - Blows from champions always go through. From saboteurs they do from rank 6, and from shrouded duelists from rank 13. In later gardens they do so earlier.
 - On open ground it calls [serpents](serpents.md), even while you stand still. Switch it off away from rock.
 
-## Better blades
+## Weapons
 
-The tempered blade (rank 2) multiplies your damage by 1.5, the flaming sword (rank 9) by 2. Only the best one counts. Each player makes their own at a carpenter's shop, once, and keeps it for good. [Watchmen](defence.md) get the same bonus as soon as the research is done.
+The numbers on this page are the sword's at tier 1. There are five weapons with five tiers, and each meets a guard and a halo in its own way: [Weapons](weapons.md).
 
 ## What each enemy asks for
 
@@ -78,7 +78,7 @@ The numbers of each enemy are in [Raids](raids.md#how-big-a-raid-is).
 
 ![A raider thrown through the air by the jawbone](img/jawbone.jpg)
 
-You can make it at a carpenter's shop for 20 gearsets and 10 steel once the tempered blade is researched. Press 4 to take it in hand. It does little damage but throws people far.
+You can make it at a carpenter's shop for 20 gearsets and 10 steel once [Tempered blade](research.md) is researched. Press 4 to take it in hand. It does little damage but throws people far.
 
 - Click or hold to swing twice a second. It reaches 3 m, up to about 78° to each side.
 - Raiders take 6 damage and fly 9 m, halo or not. Champions, leaders and shields on wheels fly 2 m.

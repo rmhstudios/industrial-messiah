@@ -306,6 +306,7 @@ const ITEMS := {
 	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
 	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
 	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
+	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is slain, for Rahab's Fang
 }
 
 ## time in seconds for one craft at speed 1.
@@ -514,19 +515,57 @@ static func psalm(sung: Dictionary, id: String) -> float: return 1.0 + float(sun
 const HARVESTER_COST := {plate = 35, gear = 20}
 ## Personal gear. Research shows how, then everyone makes their own at a workshop, once. It is never lost and never wears out.
 const GEAR := {
-	blade2 = {name = "Tempered blade", tech = "blade2", cost = {plate = 20, gear = 5}, say = "Your sword does 50 % more damage", sword = 1.5},
 	bag = {name = "Water skin", tech = "windtraps", cost = {glass = 10, wire = 10}, say = "Your water lasts half as long again", water = 1.5},
 	bag2 = {name = "Large water skin", tech = "veins2", after = "bag", cost = {glass = 20, steel = 5}, say = "Your water lasts twice as long", water = 2.0},
 	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
 	hooks = {name = "Shepherd's crook", tech = "hooks", cost = {steel = 10, gear = 5}, say = "It lets you climb on while it circles"},
-	blade3 = {name = "Flaming sword", tech = "blade3", cost = {steel = 30, bile = 20}, say = "Your sword does double damage", sword = 2.0},
 	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
-static func sword(has: Callable) -> float:
-	var r := 1.0
-	for k in GEAR: if GEAR[k].has("sword") and has.call(k): r = maxf(r, GEAR[k].sword)
-	return r
+## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
+static func sword(has: Callable) -> float: return 2.0 if has.call("blade3") else 1.5 if has.call("blade2") else 1.0
+
+## The weapons, see the part `arms` and docs/superpowers/specs/2026-12-30-22-armoury-design.md. num: its number on the wire. gap: seconds between
+## quick blows, slow: after a heavy one. quick, heavy: harm at tier 1. reach: metres. arc: the least cosine to where the striker looks. two: both hands.
+## pattern: the stronghold whose first fall shows how it is made. teeth: it is cut from a serpent's tooth. Damage a second is within a tenth for all.
+const WEAPONS := {   ## rows in the long form: `class` is a word of the language
+	sword = {"num": 1, "name": "Sword", "top": "Flaming sword", "class": "sword", "gap": 0.42, "slow": 0.8, "quick": 18.0, "heavy": 42.0, "reach": 3.2, "arc": 0.35, "two": false},
+	gideon = {"num": 2, "name": "Sword of Gideon", "class": "sword", "gap": 0.55, "slow": 0.95, "quick": 23.5, "heavy": 55.0, "reach": 3.5, "arc": 0.0, "two": true, "pattern": 6},
+	abishai = {"num": 3, "name": "Spear of Abishai", "class": "spear", "gap": 0.55, "slow": 1.0, "quick": 23.0, "heavy": 46.0, "reach": 4.4, "arc": 0.75, "two": true, "pattern": 4},
+	breaker = {"num": 4, "name": "Rock breaker", "class": "breaker", "gap": 0.95, "slow": 1.5, "quick": 42.0, "heavy": 80.0, "reach": 2.9, "arc": 0.35, "two": true, "pattern": 5},
+	fang = {"num": 5, "name": "Rahab's Fang", "class": "dagger", "gap": 0.26, "slow": 0.6, "quick": 11.0, "heavy": 28.0, "reach": 2.2, "arc": 0.35, "two": false, "teeth": true},
+}
+## Tiers 1 to 5. factor: times the harm. goods: what this step costs, the first being what a new weapon costs. rank, tech: from when it can be made.
+const ARM_TIERS := [
+	{name = "Rough", factor = 1.0, goods = {plate = 20, gear = 5}, rank = 1},
+	{name = "Tempered", factor = 1.25, goods = {plate = 15, gear = 4}, rank = 2, tech = "blade2"},
+	{name = "Fireforged", factor = 1.5, goods = {steel = 12, gear = 6}, rank = 4, tech = "blade2"},
+	{name = "Graven", factor = 1.75, goods = {circuit = 12, tooth = 6}, rank = 7, tech = "blade3"},
+	{name = "Anointed", factor = 2.0, goods = {motor = 8, tooth = 8, seal = 3}, rank = 10, tech = "blade3"},
+]
+## What can be set into a weapon of tier 3, a second at tier 5. The first eight are made of spoils, the four `won` are left by the captains.
+const IMBUE := {
+	coal = {num = 1, name = "Coal from the altar", say = "Burns on for 4 s, past any halo", goods = {ember = 12, blade_shard = 10, seal = 1}},
+	frost = {num = 2, name = "Hoary frost", say = "Each blow slows by 8 %, up to 40 %", goods = {shroud = 12, blade_shard = 10, seal = 1}},
+	lightning = {num = 3, name = "Lightning", say = "Every fourth blow leaps to two more within 6 m", goods = {quill = 12, blade_shard = 10, seal = 1}},
+	water = {num = 4, name = "Living water", say = "Whoever you fell gives you 8 health and water", goods = {shroud = 10, ember = 10, seal = 1}},
+	bees = {num = 5, name = "Bees and honey", say = "The third blow upon the same one stops them striking for 2 s", goods = {quill = 10, shroud = 10, seal = 2}},
+	blossom = {num = 6, name = "Almond blossom", say = "A parry heals you and friends within 5 m by 6", goods = {blade_shard = 30, seal = 2}},
+	gall = {num = 7, name = "Serpent gall", say = "Whoever is struck deals a quarter less for 5 s", goods = {bile = 20, ember = 10, seal = 1}},
+	stars = {num = 8, name = "The stars in their courses", say = "A heavy blow puts a halo out", goods = {quill = 15, ember = 15, seal = 3}},
+	bed = {num = 9, name = "The iron bed", say = "A heavy blow sends a wave ahead", won = true},
+	step = {num = 10, name = "The delicate step", say = "The first blow after a dash strikes twice and cannot be guarded", won = true},
+	eye = {num = 11, name = "The hunter's eye", say = "Each blow on the same one does more. You see them through walls", won = true},
+	furnace = {num = 12, name = "The first furnace", say = "Whom you fell bursts into fire that catches the next", won = true},
+}
+## What the imbuements and the ways past a halo do, in numbers. coal: share of a blow that burns after it, burn: seconds. chill: a blow and most, chilled: seconds.
+## leap: every so many blows, share of the blow, metres. water: health and water. swarm: blows, seconds. blossom: metres, health. gall: share left, seconds.
+## shorn: seconds a halo is out. wave: share of the blow, metres. eye: more a blow and most. fury: share of the fallen one's health, metres. after: seconds after a parry
+## or a dash in which the blow counts. venom: drops, within seconds, seconds they take `sick` times as much. set: metres a spear set against the ground stops at, beyond its reach.
+const ARMS := {coal = 0.16, burn = 4.0, chill = 0.08, chill_most = 0.4, chilled = 4.0, leap = 4, leapt = 0.3, leap_far = 6.0, water = 8.0, swarm = 3, swarmed = 2.0,
+	blossom = 5.0, healed = 6.0, gall = 0.75, galled = 5.0, shorn = 6.0, wave = 0.6, wave_far = 6.0, eye = 0.1, eye_most = 0.4, fury = 0.25, fury_far = 4.0,
+	after = 0.5, stepped = 1.2, venom = 5, venom_in = 6.0, sick = 4.0 / 3.0, sick_for = 4.0, line = 1.2}
+
 ## The hand press in the shack: slow and wasteful, but it gets a crew going again that has spent its last plates.
 const PRESS := {plate = {ore_fe = 15}, wire = {ore_cu = 10}, gear = {plate = 15}}
 const PRESS_MAKES := 5
@@ -767,6 +806,7 @@ const OBJECTIVES := [
 	{id = "more", text = "Build a second iron line, so you have three fires", why = "A miner digs only so fast. When you wait for something, build its line twice.", goal = 3, mark = "ore_fe", pick = "miner"},
 	{id = "port", text = "Place a wellhouse by your cottage and set it to plates with {use}", why = "It sends goods from your stores back out onto streams.", goal = 1, mark = "hub", pick = "port"},
 	{id = "gear", text = "Lead the wellhouse into a craftsmen's hall, and from there back to your cottage", why = "One machine's product is the next one's material. That is a factory.", goal = 10, mark = "port", pick = "assembler"},
+	{id = "squat", text = "Drive the squatters from the vein", why = "Fell them all, then hold {use} at their banner.", goal = 1, mark = "squat"},
 	{id = "room", text = "Build a whole room against your cottage", why = "Indoors is shade and shelter. A bed and shelves go in there.", goal = 1, mark = "hub", pick = "room"},
 	{id = "study", text = "Build a scriptorium with {build}", why = "You can read about research anywhere, but you learn it here.", goal = 1, mark = "hub", pick = "study"},
 	{id = "power", text = "Build a wind flower", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
@@ -782,6 +822,7 @@ const OBJECTIVES := [
 	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
+	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds on ground while a banner stands there.", goal = 1, mark = "hold"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the craftsmen's hall.", goal = 40, mark = "", pick = "electronics"},
 	{id = "ride", text = "Make a shepherd's crook at a carpenter's shop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
@@ -889,4 +930,4 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
 	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
-static var SPOILS: Array = HELD.leaves.values()   ## nobody buys them in, asks for them or makes anything of them in a machine
+static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine

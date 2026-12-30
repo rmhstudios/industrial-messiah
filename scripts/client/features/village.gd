@@ -328,6 +328,7 @@ func ghost() -> void:
 	if not p.cursor.is_finite(): return
 	_plan(p, d); var cost: Dictionary = w.feature("trowel").build_cost(p.build); var n := p.path.size()
 	for i in n: var no := deck.why(p.build, p.path[i][0], p.path[i][1]); if no != "" and (i == 0 or d.get("layer", 0) != 1): p.why = no; break   # the middle of a roof rests on the pieces laid before it
+	var held := w.fac.holder(Vector2(_is.origin.x, _is.origin.z)); if held: p.why = held
 	if p.why == "" and deck.pieces() + n > V.pieces: p.why = Deck.FULL
 	if p.why == "": p.why = w.cant_afford(cost, n)
 	while p._ghosts.size() < n:

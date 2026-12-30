@@ -56,7 +56,7 @@ func scene(w: World, dt: float) -> void:
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
-		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
 		if k == "" or e.kind == "worm" and e.state == "pen" or k == "chariot" and e.hopper < 0.5: continue
 		if e.kind in Data.FLIES and not e.driver and e.state != "home" or e.kind == "harvester" and not e.driver and not e.auto: continue
 		if d < near.get(k, [LOOPS[k]])[0]: near[k] = [d, p, e] if k != "chariot" else [d, p, null, 0.8 + e.hopper / 14.0 * 0.35]

@@ -95,11 +95,14 @@ func test_caravan_price() -> void:
 	ok(Caravan.pick({raw_spice = 60, canned = 20}, "", worth, low, 1.0, 1) == "canned" and Caravan.pick({raw_spice = 60, canned = 20}, "canned", worth, low, 1.0, 1) == "raw_spice", "what gains most, but not what they had last")
 	ok(Caravan.pick({canned = C.sample - 1, nonsense = 99}, "", worth, low, 1.0, 1) == "" and Caravan.pick({plate = 50}, "", worth, func(k): return Data.ITEMS[k].value * C.high, 1.0, 1) == "", "nothing that is too little, unknown or as dear as can be")
 ## Whoever stands among them gives twenty of one thing. The price rises, falls again by itself and by selling, and they are gone to another place.
+## Flat rock that nobody holds is rare: they look on, one lot a second.
+func camped(c: Caravan) -> void:
+	for i in 300: if not c.at.is_finite(): c.second()
 func test_caravan() -> void:
 	var C := Data.CARAVAN; var s := sim(); s.raid_t = 1e9; var said := []; s.emit = func(m, d, _to = 0): if m == "toast": said.append(d[0])
 	s.join(1, "A"); var c: Caravan = s.parts.caravan; var p: Sim.P = s.players[1]; s.level = C.level - 1; c.second(); ok(not c.at.is_finite() and c.state().is_empty() and c.keep().is_empty(), "nobody before their rank")
-	s.level = C.level; c.second(); ok(c.at.is_finite() and s.fac.kept(c.at) and said.size() == 1, "they come, and it is said once: %s" % [said]); ok(s.fac._barred(c.at) == "The merchants are camped here", "nobody builds in their camp")
-	var give := func(k: Variant) -> bool: var was := c.camps; s.request(1, "sample", [k]); return c.camps > was
+	s.level = C.level; camped(c); ok(c.at.is_finite() and s.fac.kept(c.at) and said.size() == 1, "they come, and it is said once: %s" % [said]); ok(s.fac._barred(c.at) == "The merchants are camped here", "nobody builds in their camp")
+	var give := func(k: Variant) -> bool: var was := c.camps; s.request(1, "sample", [k]); camped(c); return c.camps > was
 	s.market_sell("canned", 1000); var low := s.price("canned"); p.pack = {canned = 45, plate = 19, raw_spice = 20}; p.pos = s.terrain.at(c.at + Vector2(C.reach + 5.0, 0)); ok(not give.call("canned"), "not from afar"); p.pos = s.terrain.at(c.at)
 	for k in ["plate", "nonsense", 7, null, ["canned"], {}]: ok(not give.call(k), "nothing for %s" % [k])
 	s.request(1, "sample", []); p.dead = 5.0; ok(not give.call("canned"), "nor of the dead"); p.dead = 0.0; p.on = 3; ok(not give.call("canned"), "nor from a seat"); p.on = 0; ok(p.pack == {canned = 45, plate = 19, raw_spice = 20} and is_equal_approx(s.price("canned"), low), "all of that cost nothing")
@@ -114,11 +117,11 @@ func test_caravan() -> void:
 func test_caravan_camp() -> void:
 	var C := Data.CARAVAN; var worst := 0
 	for sd in [1, 3, 5, 42]:
-		var s := Sim.new(sd); s.old_hub(); s.raid_t = 1e9; s.join(1, "A"); s.level = 5; var c: Caravan = s.parts.caravan; c.second(); var had := Vector2.INF
+		var s := Sim.new(sd); s.old_hub(); s.raid_t = 1e9; s.join(1, "A"); s.level = 5; var c: Caravan = s.parts.caravan; camped(c); var had := Vector2.INF
 		for i in 12:
 			var ter := s.terrain; ok(c.at.is_finite(), "world %d, camp %d" % [sd, i]); if not c.at.is_finite(): break
 			var d := c.at.distance_to(s.home()); ok(d >= C.near and d <= C.far and (not had.is_finite() or had.distance_to(c.at) >= C.apart), "%.0f m out" % d); ok(range(8).all(func(k): var q: Vector2 = c.at + Vector2.from_angle(k * TAU / 8.0) * 5.0; return ter.is_rock(q.x, q.y) and not ter.wet(q.x, q.y) and absf(ter.height(q.x, q.y) - ter.height(c.at.x, c.at.y)) <= C.flat), "level and dry")
-			had = c.at; var t0 := Time.get_ticks_usec(); c._go(); worst = maxi(worst, Time.get_ticks_usec() - t0); for k in 40: if not c.at.is_finite(): c.second()
+			had = c.at; var t0 := Time.get_ticks_usec(); c._go(); worst = maxi(worst, Time.get_ticks_usec() - t0); camped(c)
 		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.caravan.at == c.at and t.fac.kept(c.at) and t.parts.caravan.camps == c.camps, "kept in the save"); ok(t.parts.caravan.state() == c.state(), "and told alike")
 		for bad in [{}, {at = 3, last = 4, camps = "x"}, {at = Vector2(NAN, 0), last = "nonsense", camps = 2}, {at = Vector2(1e9, 0), camps = 1}, {at = Vector2(300, 0), camps = -1}]: var n_: int = s.fac.keep_out.size(); c.take(bad); ok(not c.at.is_finite() and c.last == "" and s.fac.keep_out.size() <= n_, "%s is no camp" % [bad])
 		c.second(); s.parts.flood.phase = 1; c.second(); ok(not c.at.is_finite(), "gone when the world ends")

@@ -480,7 +480,8 @@ func test_market_covenant() -> void:
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
 ## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
 func test_merchants() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); if not part.at.is_finite(): part._look()
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); var till := func() -> void: for i in 300: if not part.at.is_finite(): part._look()   # one lot a second, flat rock that nobody holds is rare
+	till.call()
 	var p := w.player; p.control = true; p.dead = false; ok(part.at.is_finite(), "there is a camp"); var at: Vector2 = part.at; part.last = ""; f.state(part.state()); ok(f.stands == at and f._camp.visible, "and it stands there"); ok(f._camp.position.distance_to(w.terrain.at(at)) < 1.2, "on the ground")
 	ok(w.statics.any(func(q): return q[0] == "merchants") and w.fac.kept(at), "rays see it, and nothing can be built on it")
 	var front := func(q: Vector2, d: float) -> void: var o: Vector3 = f._camp.transform * Vector3(0, 0, -d); p.pos = w.terrain.at(Vector2(o.x, o.z)); ok(absf(p.p2().distance_to(q) - d) < 0.6, "before it")
@@ -497,7 +498,7 @@ func test_merchants() -> void:
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
 	f.step(f.WAIT + 0.1); ok(look.call().get("use", "") == "sample", "the host never heard of it: they would take it still"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	# the host has it: they have moved on, what you see stays
-	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
+	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); till.call(); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
 	ok(f.at == next and f.stands == at and f._camp.visible and look.call().is_empty(), "the old camp is still there and offers nothing"); ok(w.fac.kept(next) and not w.fac.kept(at), "only the new place is kept free"); ok(f.marks().is_empty(), "no mark on the old one")
 	p.pos = w.terrain.at(at + Vector2(80, 0)); f.step(0.1); ok(f.stands == at, "80 m away it still stands"); p.pos = w.terrain.at(at + Vector2(100, 0)); f.step(0.1); ok(f.stands == next and w.statics.filter(func(q): return q[0] == "merchants").size() == 1, "out of sight it is at the new place, once")
 	p.pos = w.terrain.at(next + Vector2(100, 0)); ok(f.marks().size() == 1 and f.marks()[0][1] == "Merchants", "a mark from 100 m"); p.pos = w.terrain.at(next + Vector2(0, 300)); ok(f.marks().is_empty(), "none from 300 m")

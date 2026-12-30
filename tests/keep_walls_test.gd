@@ -49,15 +49,15 @@ func test_keep_walls() -> void:
 		for t in Keeps.all(id, "=s"): var s := Keeps.spot(t.x, t.y); ok(is_equal_approx(k.floor_y(k.world(Vector3(s.x, Keeps.LEDGE, s.y))), k.y + Keeps.LEDGE), "%s: ledge %s" % [id, t])
 		for t in Keeps.all(id, "/"): var s := Keeps.spot(t.x, t.y); ok(is_equal_approx(k.nat.height(s), Keeps.height(id, s)), "%s: stair %s as the map has it" % [id, t])
 		ok(KeepWalls.blocks(id).size() % 8 == 0 and Keeps.PROPS[id].size() < 1000, "%s blocks" % id)
-## The ground under a standing keep is flat, for heights, rays and rock alike, the same on every machine, and only there.
+## The ground under a standing keep is flat, for heights and rays alike, the same on every machine, and only there.
 func test_keep_ground() -> void:
 	var a := Terrain.clean(5); var b := Terrain.new(5); var was := Terrain.new(5); var half := Keeps.N * Keeps.TILE * 0.5
 	for id: String in Keeps.IDS:
 		var m := Keeps.middle(a, id); var y := Keeps.floor_y(a, id); var told := []; a.relevelled.connect(func(r): told.append(r), CONNECT_ONE_SHOT); a.level_keep(id); b.level_keep(id); a.level_keep(id)
 		var worst := 0.0; var rock := 0; var same := true
-		for i in range(-36, 37, 3): for j in range(-36, 37, 3): var q := m + Vector2(i, j) * half / 36.0; worst = maxf(worst, absf(a.height(q.x, q.y) - y)); rock += int(not a.is_rock(q.x, q.y))
+		for i in range(-36, 37, 3): for j in range(-36, 37, 3): var q := m + Vector2(i, j) * half / 36.0; worst = maxf(worst, absf(a.height(q.x, q.y) - y)); rock += int(a.is_rock(q.x, q.y) != was.is_rock(q.x, q.y))
 		for i in range(-60, 61, 5): for j in range(-60, 61, 5): var q := m + Vector2(i, j); same = same and a.height(q.x, q.y) == b.height(q.x, q.y)
-		ok(worst < 0.001 and rock == 0, "%s: flat to %.4f m, %d spots are no rock" % [id, worst, rock]); ok(same, "%s: the same on both" % id); ok(told.size() == 1 and told[0].has_point(m) and KeepWalls.at(a, m).id == id and KeepWalls.at(a, m + Vector2(half + 20.0, 0)) == null, "%s: told once, and its walls stand" % id)
+		ok(worst < 0.001 and rock == 0, "%s: flat to %.4f m, %d spots changed what they are of" % [id, worst, rock]); ok(same, "%s: the same on both" % id); ok(told.size() == 1 and told[0].has_point(m) and KeepWalls.at(a, m).id == id and KeepWalls.at(a, m + Vector2(half + 20.0, 0)) == null, "%s: told once, and its walls stand" % id)
 		for r in [half + Terrain.BLEND + 3.0, half + 80.0]: var q: Vector2 = m + Vector2(r, 0); ok(a.height(q.x, q.y) == was.height(q.x, q.y), "%s: further off nothing has changed" % id)
 		var step := 0.0; for i in 200: var p := m + Vector2(half - 2.0 + i * 0.09, 3.0); step = maxf(step, absf(a.height(p.x + 0.09, p.y) - a.height(p.x, p.y))); ok(step < 0.5, "%s: blended out, the steepest step is %.2f m" % [id, step])
 		var hit: Vector3 = a.nat.raycast(Vector3(m.x + 3, y + 20, m.y + 5), Vector3.DOWN, 60.0); ok(absf(hit.y - y) < 0.05, "%s: a ray meets the floor" % id)

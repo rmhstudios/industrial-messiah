@@ -32,9 +32,9 @@ class Captains_ extends Part:
 	var woken := []; var slept := []
 	func wake(id: String) -> void: woken.append(id)
 	func sleep(id: String) -> void: slept.append(id)
-class Arms_ extends Part:
+class Arms_ extends "res://scripts/sim/parts/arms.gd":
 	var got := []; var patterns := []
-	func grant(p: Sim.P, gift: String) -> void: got.append([p.peer, gift])
+	func grant(p: Sim.P, gift: String) -> bool: got.append([p.peer, gift]); return true
 	func pattern(id_: String) -> void: patterns.append(id_)
 class Angels_ extends Part:
 	var told := []
@@ -170,9 +170,9 @@ func test_keep_caskets() -> void:
 	kinds.sort(); ok(kinds == ["parts", "pattern", "spoils"], "%s" % [kinds])
 	for a in [[], [M], [M, "x"], [M, 99], ["nonsense", 1], [7, 1], [M, -5]]: s.request(1, "casket", a)
 	ok(row_(s)[4] == k.caskets, "told")
-	var t := kept_(); var u: Sim = t[0]; u.parts.erase("arms"); var l: Array = KeepRules.plan(M).caskets; var got := 0
+	var t := kept_(); var u: Sim = t[0]; var none: Part = load("res://scripts/sim/parts/arms.gd").new(); u.add_part("arms", none); var l: Array = KeepRules.plan(M).caskets; var got := 0
 	for cas: Array in l: away_(u); clear_(u, cas[0]); to_(u, spot_(u, cas[1]) + Vector2(0, 1)); var had: Dictionary = u.storage.duplicate(); u.request(1, "casket", [M, cas[0]]); got += int(u.storage != had)
-	ok(got == 3, "without an armoury the third holds spoils, too")
+	ok(got == 3, "with an armoury that has no patterns the third holds spoils, too")
 func test_keep_angel() -> void:
 	for trust in [false, true]:
 		var q := kept_(1, trust); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var at := KeepRules.angel_at(s.terrain, M)

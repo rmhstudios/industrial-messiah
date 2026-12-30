@@ -2249,6 +2249,19 @@ func test_crowns() -> void:
 	ok(near.call(c.basis.x.length(), a.basis.x.length() * 1.1) and near.call(c.origin.y, a.origin.y), "broader, and it is wider: %.3f to %.3f" % [a.basis.x.length(), c.basis.x.length()]); ok(near.call(d.origin.y, a.origin.y), "through their own eyes everybody is the same"); ok(f.shown(99, 2) == Transform3D(), "nobody has no head")
 	var plain := Look.plain(); plain[Look.HAIR] = 10; var full := Look.plain(); full[Look.HAIR] = 8; ok(Look.bulk(full) > Look.bulk(plain) + 0.01, "curls lift a crown: %.3f, %.3f" % [Look.bulk(plain), Look.bulk(full)])
 
+## Through your own eyes the sword stays in the picture from the first moment of a blow until it is held still again.
+func test_blade_in_view() -> void:
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var eye := [Vector3.UP * 1.55]; var dt := 1.0 / 60.0
+	var step := func(act: int, pitch: float) -> int:   # -> how many of ten places on the blade are seen, with the eye where Player puts it and the usual lens
+		f.draw(dt, 12.0); f.eyes(id, true, 0.0, pitch); f.put(id, Vector3.ZERO, 0.0, 0.0, act, 0.0, pitch, 1, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2); eye[0] = eye[0].lerp(f.neck(id), 1.0 - exp(-dt * 11.0))
+		var c := Transform3D(Basis.from_euler(Vector3(pitch, 0, 0)), eye[0] + Vector3(0, 0.125, -0.13 - 0.15 * smoothstep(0.35, 1.2, -pitch))).affine_inverse(); var up := tan(deg_to_rad(35.0)); var n := 0
+		for i in 10: var q: Vector3 = c * (f.hand(id) * Vector3(0, 0, lerpf(-0.12, -0.66, i / 9.0))); n += int(-q.z > 0.035 and absf(q.x) < -q.z * up * 16.0 / 9.0 and absf(q.y) < -q.z * up)
+		return n
+	for pitch: float in [-0.8, -0.05]: for q: Array in [["up", 4, 0.27], ["down", 4, 0.27], ["heavy", 5, 0.62]]:   # as in Figures
+		for i in 60: step.call(0, pitch)
+		var least := 10; for i in int((q[2] + 0.5) * 60.0): least = mini(least, step.call(q[1] if i < q[2] * 60.0 else 0, pitch))
+		ok(least >= 3, "%s, looking %.2f: at least %d of 10 are seen" % [q[0], pitch, least])
+
 func test_wordings() -> void:
 	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]]}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])

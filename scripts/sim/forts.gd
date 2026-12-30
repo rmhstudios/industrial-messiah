@@ -13,11 +13,12 @@ static func _row(l: Array, m: String, deg: float, r: float, yaw: float) -> void:
 ## On a circle and looking out, from in, or (side 90) lying along the way from the middle.
 static func _ring(l: Array, m: String, deg: float, r: float, side := 0.0) -> void: _row(l, m, deg, r, wrapf(side - deg, -180.0, 180.0))
 
-## By house number, see Data.HOUSES. Euphrates (3) is still to be built.
+## By house number, see Data.HOUSES.
 static func rows(house: int) -> Array:
 	match house:
 		1: return _gihon()
 		2: return _pison()
+		3: return _euphrates()
 	return []
 
 ## Two round walls, one within the other. The way: in at the gate, half round between the walls, in at the back. A second way in is folded into the outer
@@ -111,6 +112,40 @@ static func stands(ter: Terrain, field: int) -> Array:
 	var c: Vector2 = ter.outposts[field]; var way := Data.erg_center(field) - c; var h := atan2(-way.x, -way.y)
 	return rows(field % Data.HOUSES.size()).map(func(q: Array) -> Array: return [q[0], c + Vector2(q[1], q[2]).rotated(-h), wrapf(h + deg_to_rad(q[3]), -PI, PI)])
 
+## A ruin that a garden has broken and a house has made its own. Leaning, cracked walls held by roots, a great tree grown up through the back of it, halls of
+## reeds, water through the yard. The way in: the gate between two broken towers, or one of two gaps broken into the wall, to the right at the back and
+## to the left.
+static func _euphrates() -> Array:
+	var l := []
+	for n: String in ["wall_east", "wall_back", "wall_west", "tree", "channel"]: l.append(["forts/euphrates_" + n, 0.0, 0.0, 0.0])   # built where they stand
+	_row(l, "forts/euphrates_gate", 0.0, 29.3, 0.0)
+	for q: Array in [["hall", 8.6, -16.0, 24.0], ["hall", 17.0, 14.5, -50.0], ["hall_small", -17.5, 14.0, 52.0], ["hall_small", -14.5, -16.0, -36.0]]:
+		l.append(["forts/euphrates_" + q[0], q[1], q[2], q[3]])
+	for q: Array in [[24.0, 26.0], [-24.0, 26.0], [66.0, 26.0], [160.0, 25.5], [-145.0, 24.5]]: _ring(l, "forts/euphrates_perch", q[0], q[1], 180.0)
+	for q: Array in [["pillar_fallen", 5.5, -10.5, 32.0], ["pillar_fallen", -6.0, 24.0, -12.0], ["pillar_fallen", 10.0, 9.0, 40.0],
+			["pillar", 7.5, -22.0, 0.0], ["pillar", 10.5, -5.5, 70.0], ["pillar", -10.8, -5.0, 200.0], ["pillar", -12.3, 7.0, 130.0],
+			["boat", -13.5, 21.0, 40.0], ["wares", 21.5, -12.0, 120.0], ["wares", -9.0, -20.5, 40.0], ["wares", 11.0, 23.5, 200.0], ["wares", -22.0, -11.5, 250.0]]:
+		l.append(["forts/euphrates_" + q[0], q[1], q[2], q[3]])
+	for q: Array in [[9.0, 25.6], [-13.0, 25.0], [97.0, 28.0], [220.0, 26.0]]: _ring(l, "forts/euphrates_fire", q[0], q[1])
+	for q: Array in [[8.0, 9.0], [-52.0, 8.0], [50.0, 26.5], [130.0, 24.5], [228.0, 25.0], [-55.0, 26.5]]: _ring(l, "forts/euphrates_standard", q[0], q[1], 180.0 if q[1] > 10.0 else 0.0)
+	for q: Array in [[102.0, 30.0], [126.0, 30.0], [229.0, 29.8], [254.0, 29.6]]: _ring(l, "forts/euphrates_rubble", q[0], q[1], 90.0)   # the gaps
+	for a: float in [17.0, -17.0, 40.0, -38.0, 60.0, 130.0, -132.0, 146.0, 172.0, -166.0]: _ring(l, "forts/euphrates_stakes", a, 31.4)
+	for a: float in [28.0, -36.0, 62.0, -72.0, 96.0, -99.0, 144.0, -148.0, 188.0]: _ring(l, "forts/euphrates_thorns", a, 30.9)
+	for q: Array in [[-8.9, -12.0], [-11.8, 10.5], [-6.4, -20.5], [-11.0, 20.5], [-6.4, 20.0], [-10.4, -3.0], [-6.0, 4.5]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
+	for q: Array in [[-18.0, -13.5], [-3.0, -18.5], [13.5, -13.0], [19.0, 13.5], [-21.0, 13.0], [9.0, 4.0], [-9.5, 9.5], [3.0, 23.0], [-6.0, 14.0], [-15.0, -23.0], [18.0, -20.0]]:
+		l.append(["forts/euphrates_creeper", q[0], q[1], q[0] * 29.0 + q[1] * 11.0])
+	for q: Array in [[-13.0, 24.0], [22.0, 17.0], [-20.0, -19.0], [2.5, 26.0]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
+	# the worn way: in at the gate and on to the banner, and in at the gaps
+	for i in 12: l.append(["forts/euphrates_flags", 0.5 * sin(i * 2.1), -26.5 + i * 1.85, i * 47.0])
+	for a: float in [113.0, 241.5]:
+		for i in 7: var p := at(a + 3.0 * sin(i * 1.7), 25.5 - i * 2.9); l.append(["forts/euphrates_flags", p.x, p.y, i * 61.0])
+	return l
+
+## The fortress of whoever holds that field (number in Data.ERGS), in the world: [[model, place, heading], ...]. A heading as in `Strongholds.camp`.
+static func stands(ter: Terrain, field: int) -> Array:
+	var c: Vector2 = ter.outposts[field]; var way := Data.erg_center(field) - c; var h := atan2(-way.x, -way.y)
+	return rows(field % Data.HOUSES.size()).map(func(q: Array) -> Array: return [q[0], c + Vector2(q[1], q[2]).rotated(-h), wrapf(h + deg_to_rad(q[3]), -PI, PI)])
+
 ## Where guards stand, in the fortress's own frame.
 static func posts(house: int) -> Array:
 	var q := []
@@ -121,4 +156,6 @@ static func posts(house: int) -> Array:
 			[-14.5, -15.5], [14.0, -13.5], [-6.0, -20.0],   # between the stalls
 			[-3.4, 7.0], [3.4, 7.0], [-11.2, 16.0], [11.2, 16.0], [-7.2, 22.0],   # by the counting house
 			[-14.0, 20.0], [14.0, 20.0], [-22.0, -14.0], [22.0, -14.0]]   # archers at the feet of the towers
+		3: q = [[-2.9, -24.6], [2.1, -24.1], [21.4, -9.4], [-19.0, -11.4], [12.6, -16.9], [19.6, 11.9], [-14.6, 11.4], [-16.6, -13.1], [18.4, -18.1],
+			[-4.1, 19.4], [14.4, 10.9], [5.9, 1.4], [-4.1, -6.1], [-0.1, 6.4]]
 	return q.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))

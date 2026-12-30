@@ -6487,7 +6487,7 @@ func test_dev_deeds() -> void:
 	dev_(q, 1, "build " + Cvars.slug(Data.BUILDINGS.statue.name), {at = s.terrain.at(Vector2(at) * 2.0 + Vector2.ONE * Data.BUILDINGS.statue.size)}); ok(s.fac.count.get("statue", 0) == 1 and deeds_(q).is_empty(), "a statue for nothing: %s" % [q[2]])
 	q = dev_world_(); s = q[0]; d = q[1]; s.players[1].deaths = 9; dev_(q, 1, "hurtme 400"); ok(s.players[1].dead > 0.0 and deeds_(q).is_empty(), "the tenth fall by their own hand: %s" % [deeds_(q)])
 	q = dev_world_(); s = q[0]; d = q[1]; d.rcon = "w"; w = serpent(s, o); s.request(2, "dev", ["rcon", ["ent_fire", str(w.id), "hurt", "999999"]]); ok(s.ents.has(w.id), "a guest has no word")
-	dev_(q, 1, "rcon ent_fire %d hurt 999999" % w.id); ok(not s.ents.has(w.id) and deeds_(q).is_empty() and not d.busy, "nor through rcon: %s" % [deeds_(q)])
+	dev_(q, 1, "rcon ent_fire %d hurt 999999" % w.id); ok(w.state == "leave" and w.hp == 0.0 and deeds_(q).is_empty() and not d.busy, "nor through rcon: %s" % [deeds_(q)])
 	q = dev_world_(); s = q[0]; d = q[1]; for l in ["ent_fire 99999 hurt 5", "give nonsense", "build nonsense"]: dev_(q, 1, l)
 	q[2].clear(); s.ach("first_kill", 1); ok(deeds_(q) == ["first_kill"] and not d.busy and not d.cheated, "what came to nothing takes no deed away")
 	dev_(q, 1, "sv_cheats 0"); s.request(2, "dev_did", ["noclip"]); ok(not d.cheated, "no guest ends the deeds of a world without cheats"); dev_(q, 1, "sv_cheats 1"); s.request(2, "dev_did", ["noclip"]); q[2].clear(); s.ach("first_kill", 1); ok(d.cheated and deeds_(q).is_empty() and reopened(s).parts.dev.cheated, "a cheat of their own machine counts")

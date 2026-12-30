@@ -315,15 +315,15 @@ func _do_stake(g: Array) -> void:
 
 ## Every world has the forbidden tree somewhere else near home. Where fixed places are built on, it goes out of the way first.
 static func make_room(s: Sim) -> void: s.parts.fruit.uproot(); s.parts.fruit._root(Vector2(-90, -90))
-## One person alone against raids at one rank, each time by another house, with the blade one has by then. `--who swing` only runs up and swings, `--who guard` raises the blade
+## One person alone against raids at one rank, each time by another house, with the blade one has by then, and at rank 12 with a halo. `--who swing` only runs up and swings, `--who guard` raises the blade
 ## in time, now and then too early, leaves a raised guard alone and strikes whoever is open. Whoever falls has lost. `--rank 0` is the very first raid. See tests/raid.sh.
 func raid() -> bool:
 	var a := {who = "swing", rank = "5", tries = "5", seed = "1"}; var l := Array(OS.get_cmdline_user_args()); for i in l.size() - 1: if l[i].begins_with("--"): a[l[i].trim_prefix("--")] = l[i + 1]
 	var s := Net.sim; var p := w.player; var me: Sim.P = s.players[1]; var rank := int(a.rank); await wait(0.5); seed(int(a.seed)); s.rng.seed = int(a.seed); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; make_room(s)
 	Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -1), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings()
-	s.level = maxi(rank, 3); s.gear["*"] = ["blade3"] if rank >= 9 else ["blade2"] if rank >= 5 else []; await wait(1.2); var held := 0; var tries := int(a.tries)
+	s.level = maxi(rank, 3); s.gear["*"] = ["blade3", "shield"] if rank >= 12 else ["blade3"] if rank >= 9 else ["blade2"] if rank >= 5 else []; await wait(1.2); var held := 0; var tries := int(a.tries)
 	for k in tries:
-		me.hp = 100.0; me.water = 100.0; me.parries = 0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		me.hp = 100.0; me.water = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(k % 4); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0
 		while not s.raid.is_empty() and not p.dead and t - from < 240.0:
 			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()

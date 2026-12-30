@@ -36,6 +36,7 @@ const CLEAR: f32 = 4.5;     // metres from whoever strikes at which they are saf
 const LEAP: f32 = 0.4;      // seconds one step aside takes, the same in scripts/client/ents.gd
 const SLANT: f32 = 0.42;    // how far to the side of straight back
 const WAIT: f32 = 4.0;      // metres beyond the ring at which one can be given a turn
+const NEXT: f32 = 0.6;      // seconds before they could strike again at which they make room, so that the next is there by then
 const NEARER: f32 = 18.0; const FARTHER: f32 = 21.0;   // between these who shoots likes to stand
 const OFF: f32 = 20.0;      // metres at which what never strikes stops
 const LINE: f32 = 25.0; const MARCH: f32 = 0.6;        // how near those of one wall are to each other, and how slowly they go
@@ -129,7 +130,7 @@ impl NativeFoes {
             for i in 0..n {
                 let Some((far, _, Some(who))) = at[i] else { continue }; if who != m { continue; } let e = &mut rows[i * ROW..(i + 1) * ROW]; let d = &self.sorts[e[1] as usize]; if !d.waits || d.far() != shoots { continue; } let within = if shoots { d.range } else { self.f.round + WAIT };
                 if e[TURN] > 0.0 && far > within { e[TURN] = 0.0; }
-                if e[TURN] == 2.0 && e[5] == WALK && e[7] <= 0.0 { e[TURN] = 0.0; done.push((far, i)); continue; }
+                if e[TURN] == 2.0 && e[5] == WALK && e[7] <= NEXT { e[TURN] = 0.0; done.push((far, i)); continue; }
                 if e[TURN] > 0.0 || e[5] == WIND || e[5] == GUARD && e[OWES] > 0.0 { busy += 1; } else if e[5] == WALK && far <= within { wait.push((far + e[7] * 3.0 + e[TURN] * 2.0 - if d.first { 100.0 } else { 0.0 }, i)); }
             }
             for v in [&mut wait, &mut done] { v.sort_by(|a, b| a.0.total_cmp(&b.0)); } for (_, i) in wait.iter().chain(&done).take(self.f.ring.saturating_sub(busy)) { rows[i * ROW + TURN] = 1.0; }

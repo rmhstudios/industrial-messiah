@@ -159,7 +159,7 @@ func drawn(yaw: float) -> void:
 ## Where they are on that step. Seen a moment before the host's own, they stand at its end until that has caught up.
 func _leaps(e: Dictionary, dt: float) -> void:
 	var l: Array = e.leap; l[2] += dt; var there: Vector2 = e.pos; e.pos = l[0].lerp(l[1], minf(l[2] / LEAP, 1.0))
-	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there
+	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
 func _make(a: Array) -> Dictionary:
 	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
@@ -570,7 +570,7 @@ func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if e.sub != "champion" else Figures.HEAVY
 	if up > 0.0: an = Figures.TUMBLE
 	var went: Vector2 = e.pos - e.get("last", e.pos); e.last = e.pos; var face: float = e.yaw; if an == Figures.DODGE: face = atan2(-went.x, -went.y) if went.length() > 0.001 else e.get("face", face)   # a roll goes ahead
-	e.face = face
+	e.face = face; e.act = an
 	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), face, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
 	if e.get("shield"): e.shield.position = Vector3(e.pos.x, g + 1.0, e.pos.y); e.shield.visible = e.state != "stagger"; e.shield.material_override.set_shader_parameter("power", 0.35 + e.flash * 2.0)
 ## Heads follow you when you come close.

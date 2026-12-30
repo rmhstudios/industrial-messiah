@@ -77,10 +77,12 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 |---|---|---|
 | The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
 | Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
-| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it |
-| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push |
+| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it, and a shield breaks with it |
+| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |
+| The hunters, on whoever wears the mark | A hatch high in a wall of the court opens | Step away, guard, or have a shield between you and the hatch |
 
 - **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows count half as much again.
+- **Shields on wheels:** walk against one to push it. It rolls with its broad side first. It stops the long arrow once and then breaks. He never steps to where a shield would come between you and him.
 - **At half his health** he cuts the lamps down. He shoots quicker, and with more of you the mark goes from one to another with every arrow.
 
 ## Tubal-cain

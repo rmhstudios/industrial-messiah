@@ -8,6 +8,10 @@ var flying: Array = []   ## {node, from, way, far, gone, speed}
 var rain: Array = []     ## {at, left, ring, shut, falls}
 var mark: MeshInstance3D; var eyes: OmniLight3D; var dark := false
 var him := 0; var was := ""
+var shields := {}        ## as `Way.shields`
+var hunts: Array = []    ## [shutter, from, at, seconds to go, has flown]
+var push_t := 0.0
+const Way := preload("res://scripts/sim/parts/captains/nimrod.gd")
 var _ink: StandardMaterial3D
 
 func _paint() -> StandardMaterial3D:
@@ -49,7 +53,7 @@ func begun(c: Dictionary, since: float) -> void:
 ## He cuts the lamps down.
 func _lamps(on_: bool) -> void:
 	dark = not on_; var k: Feature = w.feature("keep"); var v: KeepView = k.props("nimrod") if k else null
-	if v: v.fires(on_)
+	if v: v.snuff(not on_)
 
 func step(c: Dictionary, t0: float, dt: float) -> void:
 	him = c.id
@@ -69,9 +73,47 @@ func step(c: Dictionary, t0: float, dt: float) -> void:
 	var marked: bool = c.act in ["mark", "arrow1", "arrow2", "arrow3"] and c.whom != 0
 	var at := _who(c.whom) if marked else Vector3.INF; mark.visible = at.is_finite()
 	if mark.visible: mark.position = at + Vector3.UP * 2.6; mark.rotation = Vector3(PI * 0.5, c.t * 3.0, 0)
+	_push(dt)
 	eyes.visible = dark and c.act != "fall"; if eyes.visible: eyes.position = c.view.joint(2).origin + Vector3(-sin(c.yaw), 0.1, -cos(c.yaw)) * 0.4
 	_rain(dt)
 
+func _view() -> KeepView:
+	var k: Feature = w.feature("keep") if w else null; return k.props("nimrod") if k else null
+func _shield(k: int, at: Vector2, q: int, whole: bool, at_once := false) -> void:
+	shields[k] = [at, q, whole]; Way.set_shield(w.terrain, k, at, q, whole)
+	var v := _view(); if v: v.shove(k, at, q * PI * 0.5, whole, at_once)
+func _whole() -> void:
+	for k in Keeps.things("nimrod", "nimrod_mantlet").size(): var h: Array = Way.shield({}, k); _shield(k, h[0], h[1], true, true)
+	shields.clear()
+## Which shield somebody pushes who stands at p and wants to go `want`: [which, x, z of the map], or empty.
+func shoving(p: Vector3, want: Vector3) -> Array:
+	var me := Keeps.to_map(w.terrain, "nimrod", Vector2(p.x, p.z)); var go := Keeps.to_map(w.terrain, "nimrod", Vector2(p.x + want.x, p.z + want.z)) - me
+	for k in Keeps.things("nimrod", "nimrod_mantlet").size():
+		var h: Array = Way.shield(shields, k); var half: Vector2 = Way.half(h[1]); var d: Vector2 = h[0] - me
+		if not h[2] or absf(d.x) > half.x + 0.6 or absf(d.y) > half.y + 0.6: continue
+		var x := absf(d.x) / half.x > absf(d.y) / half.y; var axis := Vector2i(int(signf(d.x)), 0) if x else Vector2i(0, int(signf(d.y)))
+		if go.dot(Vector2(axis)) > 0.7: return [k, axis.x, axis.y]
+	return []
+func _push(dt: float) -> void:
+	push_t -= dt
+	if push_t > 0.0 or w.player.dead or Scene.running(): return
+	var a := shoving(w.player.pos, w.player.wish()); if a: push_t = 0.1; ask(["push"] + a)
+## The arrows of the hunters: the hatch opens, the arrow comes, and this machine judges whether it met you.
+func _process(dt: float) -> void:
+	for h: Array in hunts.duplicate():
+		h[3] -= dt
+		var fly: float = (h[2] as Vector3).distance_to(h[1]) / 30.0
+		if not h[4] and h[3] <= fly: h[4] = true; f._sound("dart", h[1], 1.3); _fly(h[1], h[2], 30.0)
+		if h[3] > 0.0: continue
+		hunts.erase(h); var v := _view(); if v: v.shutter(h[0], false)
+		var p: Vector3 = w.player.pos
+		if w.player.dead or w.player.dodge_t > 0.0 or Scene.running() or Vector2(p.x - h[2].x, p.z - h[2].z).length() > 0.9: continue
+		var k := KeepWalls.of(w.terrain, "nimrod"); if k and not k.sees(h[1], p + Vector3.UP * 1.2): continue
+		w._struck([float(f.rows.nimrod.acts.hunt.dmg), Vector2(h[1].x, h[1].z), true, him, 0.0, 0.0, "nimrod", "hunt"])
+func harm(c: Dictionary) -> float:
+	if c.act != "push" or not w: return 1.0
+	var p: Vector3 = w.player.pos; var d := Vector2(p.x - c.at.x, p.z - c.at.z).normalized(); var k := KeepWalls.of(w.terrain, "nimrod")
+	return float(f.rows.nimrod.pinned) if k and k.reach(p + Vector3.UP * 1.2, Vector3(d.x, 0.0, d.y), 1.8) < 1.7 else 1.0
 func _rain(dt: float) -> void:
 	var r: float = f.rows.nimrod.rain_r
 	for q: Dictionary in rain.duplicate():
@@ -114,6 +156,7 @@ func _string(n: Node3D, nock_w: Vector3) -> void:
 	if a.visible: a.transform = Transform3D(Basis(Quaternion(Vector3.FORWARD, (Vector3(-0.03, 0, 0) - nock).normalized())), nock)
 
 func _clear() -> void:
+	hunts.clear()
 	for a: Dictionary in flying: a.node.queue_free()
 	flying.clear(); for q: Dictionary in rain.duplicate(): _drop(q)
 	mark.visible = false; eyes.visible = false; if dark: _lamps(true)
@@ -121,6 +164,15 @@ func gone(_c: Dictionary) -> void: _clear()
 func state(d: Dictionary) -> void:
 	for r: Array in d.get("r", []): _ring(r[0], r[1], r[2])
 	if d.get("dark", false): _lamps(false)
+	var moved: Dictionary = d.get("s", {}); for k in moved: _shield(int(k), moved[k][0], moved[k][1], moved[k][2], true)
 func on(a: Array) -> void:
 	if a[0] == "rain": _ring(a[1], a[2], a[3])
 	elif a[0] == "clear": _clear()
+	elif a[0] == "shield":
+		var broke: bool = not a[5]; _shield(a[1], Vector2(a[2], a[3]), a[4], a[5])
+		if broke: var at: Vector2 = Keeps.frame(w.terrain, "nimrod") * Vector2(a[2], a[3]); var p := Vector3(at.x, w.terrain.height(at.x, at.y) + 1.0, at.y); w.fx.burst("land", p); w.fx.sparks(p, 20); f._sound("explode", p, 1.4)
+	elif a[0] == "whole": _whole()
+	elif a[0] == "hunt":
+		var from_: Vector3 = Way.hatch(w.terrain, a[1]); var at := Vector3(a[2], w.terrain.height(a[2], a[3]) + 1.1, a[3])
+		var v := _view(); if v: v.shutter(a[1], true)
+		f._sound("cloth", from_, 1.6); hunts.append([a[1], from_, at, float(f.rows.nimrod.hunt_fly), false])

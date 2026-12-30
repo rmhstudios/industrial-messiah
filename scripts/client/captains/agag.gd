@@ -36,7 +36,7 @@ func _lights(on_: bool) -> void:
 	if on_ == not _dark: return
 	_dark = not on_
 	var k: Feature = w.feature("keep") if w else null; var v: Object = k.props("agag") if k and k.has_method("props") else null
-	if v: v.fires(on_)
+	if v: v.snuff(not on_)
 func _keep() -> KeepView:
 	var k: Feature = w.feature("keep") if w else null; return k.props("agag") if k and k.has_method("props") else null
 func _veil(k: int, how: String, at_once := false) -> void:

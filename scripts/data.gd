@@ -1029,6 +1029,7 @@ const CAPTAINS := {
 	nimrod = {hp = 3800.0, crew = 0.75, step = 2.6, turn = 2.4, size = 0.7, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.0, stop = 15.0, near = 6.0,
 		behind = "", behind_after = 1e9, grab = "", guard_after = 1e9, close = 5.0, leap = 8.0, leap_wait = 6.0, reach = 4.5, back = 12.0,
 		rain_r = 2.0, rain_after = 1.2, rain_wait = 3.5,
+		hunt_wait = 2.4, hunt_fly = 1.0, pinned = 1.7, shove = 0.2,
 		acts = {
 			mark = {len = 1.2, next = 1.2, aim = 8.0},
 			arrow1 = {len = 1.0, hit = [0.45], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.8, aim = 8.0},
@@ -1036,6 +1037,7 @@ const CAPTAINS := {
 			arrow3 = {len = 1.5, hit = [0.7], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 30.0, next = 1.1, aim = 8.0},
 			long = {len = 2.8, hit = [2.0], shape = ["line", 32.0, 0.8, 60.0], high = "all", guard = false, parry = false, dmg = 55.0, next = 2.8, aim = 8.0},
 			rain = {len = 1.6, hit = [0.7], dmg = 25.0},
+			hunt = {len = 1.0, guard = true, parry = false, dmg = 10.0},
 			staff1 = {len = 1.0, hit = [0.7], shape = ["arc", 3.4, 1.4], high = "breast", guard = true, parry = true, dmg = 22.0, next = 1.0},
 			staff2 = {len = 1.1, hit = [0.7], shape = ["arc", 3.4, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.1},
 			push = {len = 1.4, hit = [0.8], shape = ["line", 3.6, 1.0], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.4},

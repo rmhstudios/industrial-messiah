@@ -13,5 +13,6 @@ func on(_a: Array) -> void: pass                               ## what CaptainWa
 func aim(_dir: Vector3) -> Dictionary: return {}               ## what you can do at something of his with the use key, as `Feature.aim`
 func use(_t: Dictionary) -> void: pass                         ## that key
 func blow(_at: Vector3, _way: Vector3) -> void: pass           ## your own blade or tool has swung
+func harm(_c: Dictionary) -> float: return 1.0                ## as `CaptainWay.harm`, for your own player
 func pace(_c: Dictionary) -> float: return 1.0                 ## as `CaptainWay.pace`
 func ask(a: Array) -> void: Net.send("captain", [String(name)] + a)   ## to CaptainWay.request, which wants a String and not the node's StringName

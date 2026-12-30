@@ -12,6 +12,7 @@ mod foes;
 mod garden;
 mod herd;
 mod install;
+mod keep;
 mod land;
 mod leaves;
 mod mac_rays;

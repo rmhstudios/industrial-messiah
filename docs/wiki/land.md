@@ -53,6 +53,7 @@ Thorns grow only over streams on withered land. A stream under thorns runs at ha
 About 7.5 % of the open ground lies under water.
 
 - Wading slows you, by up to 42 % where it is 1 m deep. The current pushes you along.
+- In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest places have 5 to 7 m of water.
 - A river does not fill your water. The cottage does, and so does a dew lily within 9 m. See [Staying alive](staying-alive.md).
 - [Golden tracks](chariots.md) cannot lie in water, and beasts keep out of it.
 - Two of the [plagues](plagues.md) are ended at the water.

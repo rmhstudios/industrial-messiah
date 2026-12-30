@@ -177,7 +177,7 @@ func _piece(dt: float) -> void:
 		elif up < INF: soon = maxf(soon, up)
 	_speed(dt, flat, way); if here == INF or _shut(was + Vector3.UP, _body() + _off * _left() + Vector3.UP): let_go(false); return   # nobody goes through a machine: who comes against one drops before it
 	_legs = maxf(here, move_toward(_legs, maxf(here, soon), dt * 7.0)); p.pos = _body() + _off * _left(); var g: float = w.terrain.height(p.pos.x, p.pos.z); p.pos.y = maxf(p.pos.y, g)
-	if w.fac.water > p.pos.y + D.hang * 0.8: let_go(false)   # the flood is up to your neck
+	if p.water() > p.pos.y + D.hang * 0.8: let_go(false)   # the water is up to your neck
 func _speed(dt: float, flat: Vector3, way: Vector3) -> void:
 	var p := _me(); p.vel = way * _v; p.ground_speed = Vector2(p.vel.x, p.vel.z).length(); p.grounded = false; p.body_yaw = lerp_angle(p.body_yaw, atan2(-flat.x, -flat.z), 1.0 - exp(-dt * 11.0))
 ## How much is left of the way from where you took hold.

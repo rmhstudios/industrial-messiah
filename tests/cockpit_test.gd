@@ -42,16 +42,16 @@ func test_cockpit() -> void:
 
 ## As much of a client as being held needs, on the land of a real sim.
 class Hall:
-	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
+	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var garden := {level = -99.0}; var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
 	func wear(_fig: int, _look: PackedByteArray, _key: Variant) -> void: pass
 	func undress(_fig: int) -> void: pass
-	func gasps() -> void: pass
 	func on_build(_t: String) -> void: pass
 	func has_gear(_k: String, _id := 0) -> bool: return false
 	func feature(_id: String) -> Feature: return null
 	func busy() -> Feature: return null
 	func full() -> bool: return false
 	func strike(_k: int) -> void: pass
+	func gasps() -> void: pass
 ## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
 func test_held_ride() -> void:
 	var s := Sim.new(5); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var net = Net.get_script().new(); net.sim = s; var at := s.terrain.at(Vector2(70, 70)); for p: Sim.P in [a, b, c]: p.pos = at

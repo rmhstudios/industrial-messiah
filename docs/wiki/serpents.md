@@ -34,7 +34,7 @@ The next serpent comes no sooner than 45 seconds after the last. One is about at
 
 It appears about 330 m away and needs around 20 seconds to reach you. It heads for the loudest noise, and near ones count more than far ones.
 
-1. Run for rock. If it is too far, stop or use broken steps. If all noise ends, it swims to where it last heard something and only circles.
+1. Run for rock. If it is too far, stop, use broken steps or swim: in deep water they do not hear you. If all noise ends, it swims to where it last heard something and only circles.
 2. It rises, and 1.1 seconds later it bites. Dash or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-dash).
 3. It circles for 32 seconds and then dives. Stay more than 5 m from its head, or you lose 15 health every half second.
 

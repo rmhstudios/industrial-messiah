@@ -13,7 +13,7 @@ Posts with a cord between them. You hang on and ride, the fastest way over field
 
 ## Riding
 
-1. Jump at a cord, or stand under it and press **E**. It carries you the way you look.
+1. Jump at a cord, or stand or swim under it and press **E**. It carries you the way you look.
 2. You ride at 14 m/s, or as fast as you came if that was more. Downhill you get faster.
 3. At a post you go on to the cord you look towards.
 4. **Space** lets go with a leap, **E** just lets go. Either way you keep your speed, so begin a [hop or a slide](movement.md) from there.

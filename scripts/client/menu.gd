@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The first page: a painting that moves, the name of the game and what you can do. No world runs behind it, so it is there at once and
 ## costs next to nothing. The files of the game come in meanwhile, see Ahead. "Your likeness" stands on a stage of its own, see Booth.
 
-var root := Control.new(); var panel: Control; var note: Label; var o := {crew = 0, open = false, upnp = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var ip := ""; var past := ""
+var root := Control.new(); var panel: Control; var note: Label; var o := {crew = 0, open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var ip := ""; var past := ""
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
@@ -13,8 +13,10 @@ func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
 var row: VBoxContainer; var emblem: Control; var star: TextureRect   ## the first page: words below the name, all on one middle line. The star turns
 func _process(_d: float) -> void:
+	var way: String = Net.way_in(); if way != "": note.text = way
 	while lan.get_available_packet_count() > 0:
-		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and not found.has(from): found[from] = a; _news = true
+		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and a[3] is int:
+			var k := Invite.written(from, a[3]); if not found.has(k): found[k] = a; _news = true
 	if _news and page == "join" and not Pad.typing(): go("join", false)   # not while someone types an address on the screen
 	if glass and not booth and get_parent().ahead.folk(): booth = Booth.new(); booth.glass = glass; glass.in_ = booth; add_child(booth); get_viewport().disable_3d = false; create_tween().tween_property(bg, "modulate:a", 0.0, 0.5)
 	if page == "home" and is_instance_valid(star): star.rotation = fmod(Time.get_ticks_msec() * 0.00004, TAU)
@@ -57,9 +59,10 @@ func go(p: String, anim := true) -> void:
 			"new":
 				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(["Solo", "Group"], o.crew, _crew))); c.add_child(UI.wrap(UI.label("A group gets a richer planet, dearer research and harder raids. Up to 8 can play either way.", 14, UI.DIM), 540))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
-				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Password", _secret(o.get("lock", ""), func(t): o.lock = t))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				_others(c, "new"); if o.open: sz.y += 150.0
+				c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"load":
-				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
+				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(552, 320))); _others(c, "load"); sz.y += 200.0 if o.open else 50.0
 				for s in Saves.list():
 					var r := UI.h(8); if Saves.copies(s.name).size() > 0: r.add_child(UI.button("Earlier", _past.bind(s.name)))
 					r.add_child(UI.button("Land", func(): _host({save = s.name}), true)); l.add_child(_saved(s.name, s, r))
@@ -88,7 +91,7 @@ func _fit() -> void:
 	if page != "home": var z := panel.get_combined_minimum_size(); panel.scale = Vector2.ONE * minf(1.0, minf((root.size.x - 16.0) / z.x, (root.size.y - 16.0) / z.y)); return
 	var z := row.get_combined_minimum_size(); var k := minf(1.0, (root.size.y - 40.0) / (z.y + 520.0)); var mid := minf(400.0 * k, root.size.x * 0.5); var gap := minf(1.0, (root.size.y - 40.0 - (z.y + 520.0) * k) / 200.0) * 34.0   # the emblem is 450 tall
 	emblem.scale = Vector2.ONE * k * 0.94; emblem.position = Vector2(mid, 240.0 * k + gap); row.size = z; row.scale = Vector2.ONE * k; row.position = Vector2(mid - z.x * k * 0.5, 490.0 * k + gap * 1.6)
-func _crew(i: int) -> void: o.crew = i; o.open = i > 0; o.upnp = i > 0; go("new", false)
+func _crew(i: int) -> void: o.crew = i; o.open = i > 0; go("new", false)
 func _paint(f: String, r: Rect2) -> TextureRect:
 	var t := TextureRect.new(); t.texture = load("res://assets/ui/" + f); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; t.position = r.position; t.size = r.size; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; emblem.add_child(t); return t
 func _word(t: String, f: Callable, size := 34) -> Button: var b := Word.new(); b.text = t; b.big = size; b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
@@ -108,6 +111,10 @@ class Word extends Button:
 		var r := big * 0.24 * ease(k, 0.4); for x: float in [big * 0.42, size.x - big * 0.42]:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
+## Who may come in, for a new world and for one that goes on.
+func _others(c: Control, p: String) -> void:
+	c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x; go(p, false)))); if not o.open: return
+	c.add_child(_row("Password", _secret(o.get("lock", ""), func(t): o.lock = t))); for q in hud_tools.door(): c.add_child(_row(q[0], q[1]))
 func _secret(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
 func _past(n: String) -> void: past = n; go("past")
 func _top(c: Control, t: String, back := "home") -> void: hud_tools.head(c, t).add_child(UI.button("Back", go.bind(back)))
@@ -117,5 +124,5 @@ func _saved(t: String, s: Dictionary, x: Control) -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": var n := UI.label(t, 15); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.custom_minimum_size.x = 190; r.add_child(n)
 	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 14, UI.DIM)); r.add_child(UI.gap()); if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 14, UI.DIM))
 	r.add_child(x); return r
-func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.save(); Loading.open(get_tree()); Ahead.hurry = true; await get_tree().create_timer(Loading.IN).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": Loading.done(); notice(e)
-func _join(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); note.text = "Connecting"; var e := Net.join(a.strip_edges()); if e != "": notice(e)
+func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.save(); Loading.open(get_tree()); Ahead.hurry = true; await get_tree().create_timer(Loading.IN).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, int(Settings.profile.port), Settings.profile.upnp); if e != "": Loading.done(); notice(e)
+func _join(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); var e := Net.join(a); if e != "": notice(e)

@@ -109,7 +109,25 @@ func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
 	for p in ["new", "load", "join", "settings", "credits"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
-	m.notice("Could not reach that server"); ok(m.note.text != "", "says what went wrong"); m.free()
+	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
+## What a host reads about the way in from outside, whatever the router says.
+func test_way_out() -> void:
+	var hand := "Forward it."; ok(Net.told("203.0.113.9", "", "", hand) == {ip = "203.0.113.9", text = hand}, "forwarded by hand: the address from outside, not the one at home")
+	ok(Net.told("203.0.113.9", "", "Refused. ", hand) == {ip = "203.0.113.9", text = "Refused. " + hand}, "a router that says no hides nothing"); ok(Net.told("", "203.0.113.9", "", "") == {ip = "203.0.113.9", text = ""}, "the router alone knows it")
+	ok(Net.told("203.0.113.9", "100.70.0.1", "", "").ip == "" and Net.told("203.0.113.9", "192.168.0.2", "", "").ip == "203.0.113.9", "shared by the provider, or a second router"); ok(Net.told("", "", "", "").ip == "" and Net.told("", "", "", "").text != "", "nobody knows it")
+	for p in [0, 80, 70000, Net.LAN_PORT]: var e: String = Net.open_up(p, false); ok(e != "" and not Net.online, "port %d: %s" % [p, e])
+## A guest is told how far they have come, and is never left waiting without end.
+func test_way_in() -> void:
+	var said := []; var hear := func(t): said.append(t)
+	Net.failed.connect(hear); ok(Net.join("two words") != "" and Net.way_in() == "", "no address, no call")
+	for stage in [[Net.CALLING, Net.CALL], [Net.GREETED, Net.GREET]]:
+		said.clear(); ok(Net.join(" 127.0.0.1:9 ") == "" and Net.reached == Net.CALLING and "127.0.0.1:9" in Net.way_in(), "calling: " + Net.way_in())
+		Net.reached = stage[0]; Net._heard = Time.get_ticks_msec() - stage[1] + 2000; Net._patience(); ok(said.is_empty() and Net.way_in() != "", "waits: " + Net.way_in())
+		Net._heard -= 2100; Net._patience(); ok(said.size() == 1 and "127.0.0.1:9" in said[0] and not Net.online and Net.way_in() == "", "gives up and says why: %s" % [said])
+	Net.reached = Net.IN; Net._heard = 0; Net._patience(); ok(said.size() == 1, "whoever is in stays in"); Net.reached = Net.AWAY; Net.failed.disconnect(hear)
+	var m = load("res://scripts/client/menu.gd").new(); add_child(m); var words := func() -> Array: return m.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
+	for p in ["new", "load"]: m.o.open = false; m.go(p, false); await frames(1); ok(not "Port (UDP)" in words.call(), p + ": no port for who plays alone"); m.o.open = true; m.go(p, false); await frames(1); ok("Port (UDP)" in words.call() and "Password" in words.call(), p + ": can be opened to friends")
+	m.free()
 ## Every window at the start of a game and at its end: it opens, has something to choose and closes without a trace.
 func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)

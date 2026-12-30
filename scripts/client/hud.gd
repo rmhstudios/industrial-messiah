@@ -532,7 +532,7 @@ func _rebuild(anim := false) -> void:
 		"pause": sz = Vector2(432, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
 		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
-		"invite": sz = Vector2(632, 344); _invite(c)
+		"invite": sz = Vector2(632, 344 if Net.online else 420); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
 		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
@@ -714,13 +714,20 @@ func _crew(c: Control) -> void:
 	live.append(func(): if w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]) != ids: _rebuild.call_deferred())
 func _live() -> void: for f in cur.live: f.call()
 
+## How others get in from outside, as [label, control]. In the main menu too.
+func door() -> Array:
+	return [["Port (UDP)", UI.edit(str(int(Settings.profile.port)), str(Net.PORT), func(t): Settings.profile.port = Net.PORT if t.strip_edges() == "" else int(t), 110)], ["Open the port on my router (UPnP)", UI.toggle(Settings.profile.upnp, func(x): Settings.profile.upnp = x)]]
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")
-	if not Net.online: c.add_child(UI.wrap(UI.label("Anyone with the address can join.", 15, UI.DIM), 545)); c.add_child(UI.gap()); c.add_child(UI.button("Open to friends", func(): var e := Net.open_up(); if e != "": toast(e, "bad"); _rebuild(), true, 16)); return
+	if not Net.online:
+		c.add_child(UI.wrap(UI.label("Anyone with the address can join.", 15, UI.DIM), 545))
+		var pw := UI.edit(Net.lock, "None", func(t): Net.lock = t, 300); pw.secret = true; pw.max_length = 60
+		for q in [["Password", pw]] + door(): var d := UI.h(16); d.custom_minimum_size.y = 40; d.add_child(UI.label(q[0], 15)); d.add_child(UI.gap()); d.add_child(q[1]); c.add_child(d)
+		c.add_child(UI.gap()); c.add_child(UI.button("Open to friends", func(): Settings.save(); var e := Net.open_up(int(Settings.profile.port), Settings.profile.upnp); if e != "": toast(e, "bad"); _rebuild(), true, 16)); return
 	var r := UI.h(14); r.custom_minimum_size.y = 44; var a := UI.label("", 22, UI.BONE, "body", 500); var h := UI.label("", 14, UI.DIM); r.add_child(a); r.add_child(UI.gap()); var b := UI.button("Copy", func(): DisplayServer.clipboard_set(a.text); toast("Address copied", "good"), true); r.add_child(b); c.add_child(r); c.add_child(UI.wrap(h, 545))
 	live.append(func():
 		a.text = Net.party.at[0] if Net.party.at else ""; var out: bool = a.text != "" and not Invite.private(a.text.get_slice(":", 0)); b.disabled = a.text == ""
-		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Asking the router" if Net.finding() else "Works on your own network")))
+		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Looking for your internet address" if Net.finding() else "Works on your own network")))
 	live.back().call()
 
 func _map(c: Control) -> void:
@@ -781,7 +788,7 @@ func finale(d: Dictionary) -> void:
 	var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
 	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; var ru: Dictionary = w.st.rules; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm, rules = ru}, Net.online), false, 17))
+	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; var ru: Dictionary = w.st.rules; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, 17))
 
 # ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive

@@ -182,6 +182,19 @@ jobs:
           python3 -I tools/ci/pck.py same dist/IndustrialMessiah-macos/IndustrialMessiah.zip dist/IndustrialMessiah-linux/IndustrialMessiah.pck | tee same.txt
           echo "missing=$(grep -oE '[0-9]+ missing' same.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
+  # The release has the Windows build as one single file too. It has to start on a real Windows, with nothing beside it.
+  one-file:
+    name: Single exe (windows)
+    needs: whole
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-windows, path: windows }
+      - run: tests/one.sh windows/IndustrialMessiah.exe
+
   # Only after a change to a shader or a new Godot version. This build takes the place of the one from Linux, and what was compiled is kept
   # for the next push to the same pull request.
   mac:
@@ -213,8 +226,8 @@ jobs:
     name: Publish release
     if: |
       !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
-      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.whole.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
-    needs: [built, test, native-test, whole, mac]
+      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.whole.result == 'success' && needs.one-file.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
+    needs: [built, test, native-test, whole, one-file, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write, actions: read }

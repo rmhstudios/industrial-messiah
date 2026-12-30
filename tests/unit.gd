@@ -2367,6 +2367,14 @@ func test_format3() -> void:
 	o.parts = [1]; ok(not Sim.sound(o), "parts must be a dictionary"); o.erase("parts"); ok(not Sim.sound(o), "and there")
 func test_invite() -> void:
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
+	for q in [["1.2.3.4", ["1.2.3.4", 5]], [" 1.2.3.4:30000 ", ["1.2.3.4", 30000]], ["host.example:24545/", ["host.example", 24545]], ["udp://host.example", ["host.example", 5]], ["fe80::1", ["fe80::1", 5]], ["[fe80::1]:7000", ["fe80::1", 7000]], ["1.2.3.4 : 80", ["1.2.3.4", 80]],
+			["", []], [":24545", []], ["host:", []], ["host:abc", []], ["host:70000", []], ["host:0", []], ["two words", []], ["[fe80::1", []]]: ok(Invite.parse(q[0], 5) == q[1], "'%s' is %s" % [q[0], Invite.parse(q[0], 5)])
+	ok(Invite.written("1.2.3.4", 5) == "1.2.3.4:5" and Invite.parse(Invite.written("fe80::1", 7), 5) == ["fe80::1", 7], "written so that it can be read")
+	ok(Invite.likeliest(["172.20.0.1", "100.90.0.1", "192.168.1.20"], ["172.20.0.1"]) == ["192.168.1.20", "100.90.0.1", "172.20.0.1"], "the network of the house first")
+	var ask := Invite.question(); var head := func(n: int) -> PackedByteArray: return PackedByteArray([1, 1, 0, n]) + ask.slice(4, 20)   # 203.0.113.9
+	var hidden := PackedByteArray([0, 0x20, 0, 8, 0, 1, 1, 2, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 9 ^ 0x42]); var other := PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0])
+	ok(Invite.answer(head.call(20) + other + hidden, ask) == "203.0.113.9" and Invite.answer(head.call(12) + PackedByteArray([0, 1, 0, 8, 0, 1, 1, 2, 203, 0, 113, 9]), ask) == "203.0.113.9", "our address in an answer")
+	ok(Invite.answer(head.call(12) + hidden, Invite.question()) == "" and Invite.answer(head.call(12) + hidden.slice(0, 7), ask) == "" and Invite.answer(PackedByteArray([1, 1]), ask) == "", "an answer to somebody else, or half of one")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
 ## A worm that bursts out, circles, is ridden and dives: no ring ever jumps, tears off or turns over, and the rider stands still on it.
 func test_worm_body() -> void:

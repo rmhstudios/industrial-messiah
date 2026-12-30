@@ -2,6 +2,7 @@
 pck.py lacks GAME.pck: of the shaders named line by line on its input, those that are not in there.
 pck.py keep SHADERS DIR [KEPT]: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source, a library cut short, or another
 than metal/xcrun has in KEPT for that source: the source goes into DIR/bad/, for metal/xcrun why.
+pck.py one GAME.exe OUT.exe: the Windows build as one file, with GAME.pck and messiah_native.dll from beside it inside. See scripts/core.gd.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b):
@@ -10,6 +11,22 @@ def index(b):
         l = struct.unpack_from('<I', b, at)[0]; name = b[at+4:at+4+l].rstrip(b'\0').decode(); at += 4+l; o, s = struct.unpack_from('<QQ', b, at); at += 36
         if '.godot/shader_cache/' in name: r[name.split('.godot/shader_cache/')[1]] = b[base+o:base+o+s]
     return r
+def one(exe, out):
+    """What Godot does for embed_pck, and the library in there as well. Windows loads one only from the disk, so the list of libraries names the place where scripts/core.gd puts it."""
+    d = os.path.dirname(os.path.abspath(exe)); e = bytearray(open(exe, 'rb').read()); b = open(os.path.splitext(exe)[0]+'.pck', 'rb').read(); lib = open(d+'/messiah_native.dll', 'rb').read()
+    v, flags = struct.unpack_from('<I', b, 4)[0], struct.unpack_from('<I', b, 20)[0]; base, at = struct.unpack_from('<QQ', b, 24); end = at; n = struct.unpack_from('<I', b, at)[0]; at += 4; rows = {}
+    assert b[:4] == b'GDPC' and v in (3, 4) and flags == 2, 'Godot writes this file differently now, see save_pack in editor_export_platform.cpp'
+    for _ in range(n): l = struct.unpack_from('<I', b, at)[0]; rows[b[at+4:at+4+l].rstrip(b'\0')] = b[at+4+l:at+40+l]; at += 40+l
+    lst = b'.godot/extension_list.cfg'; was = struct.unpack_from('<QQ', rows[lst]); assert b[base+was[0]:base+was[0]+was[1]].split() == [b'res://native/messiah.gdextension'], 'There are other libraries now'
+    h = hashlib.sha256(lib).hexdigest()[:16].encode(); p = bytearray(b[:end])
+    for name, x in ((lst, b'user://native/'+h+b'/messiah.gdextension\n'), (b'native/bin/messiah_native.dll', lib), (b'native/bin/one', h)):
+        p += bytes(-len(p) % 16); rows[name] = struct.pack('<QQ16sI', len(p)-base, len(x), hashlib.md5(x).digest(), 0); p += x
+    p += bytes(-len(p) % 16); struct.pack_into('<Q', p, 32, len(p)); p += struct.pack('<I', len(rows))
+    for name, x in rows.items(): name += bytes(-len(name) % 4); p += struct.pack('<I', len(name))+name+x
+    e += bytes(-len(e) % 512); start = len(e); p += bytes(-(len(p)+12) % 8)
+    pe = struct.unpack_from('<I', e, 60)[0]; s = pe+24+struct.unpack_from('<H', e, pe+20)[0]; s = next(k for k in range(s, s+40*struct.unpack_from('<H', e, pe+6)[0], 40) if e[k:k+8] == b'pck'+bytes(5))
+    struct.pack_into('<2I', e, s+16, len(p), start)   # the program finds its files by this section
+    open(out, 'wb').write(e+p+struct.pack('<Q', len(p))+b'GDPC'); print('%s: %d files, %d MB' % (out, len(rows), os.path.getsize(out) >> 20))
 def mac(p):
     with zipfile.ZipFile(p) as z: return index(z.read(next(n for n in z.namelist() if n.endswith('.pck'))))
 def pieces(d, bad=None, kept=None):
@@ -31,6 +48,7 @@ def pieces(d, bad=None, kept=None):
         if ok: yield k, b[a:at]
         elif bad is not None: bad.setdefault(k, (b[a-src:a], []))[1].append(name)
 if __name__ == '__main__':
+    if sys.argv[1] == 'one': sys.exit(one(sys.argv[2], sys.argv[3]))
     if sys.argv[1] == 'keep':
         o = sys.argv[3]; os.makedirs(o, exist_ok=True); bad = {}; n = 0
         for k, b in dict(pieces(sys.argv[2], bad, sys.argv[4] if len(sys.argv) > 4 else None)).items(): open(os.path.join(o, k), 'wb').write(b); n += 1

@@ -32,6 +32,7 @@ tests/feel.sh                  # response times and smoothness on a bad line, wh
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
 tests/blink.sh OUT hub faces    # finds spots that blink dark or break, see docs/RENDERING.md
 tests/dye.sh                   # the dye reads exactly the pixels in the middle of the window, at every size. Needs a screen or xvfb
+tests/one.sh GAME.exe          # the Windows build as one single file starts with nothing beside it. On Linux with RUN=wine
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
@@ -49,7 +50,8 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
-| `scripts/net.gd` | Transport, LAN discovery, addresses for friends |
+| `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
+| `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |

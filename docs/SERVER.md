@@ -2,7 +2,7 @@
 
 You do not need one to play together: any player can host from the menu, and the world is there while they play. A server is for a crew that wants to come and go at any hour, without anyone's router being opened.
 
-- The Linux or Windows build is the server. It needs no graphics card. Everyone must have the same version of the game.
+- The Linux or Windows build is the server. It needs no graphics card. On Windows take the zip: the single exe starts itself again the first time, and whatever watches over it would believe it has ended. Everyone must have the same version of the game.
 - While nobody is on it the world stands still: no raids, no thirst, no manna either. `--awake x` keeps it going.
 - It saves every three minutes, when the last one leaves and when it is stopped.
 

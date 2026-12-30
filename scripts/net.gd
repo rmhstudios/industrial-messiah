@@ -22,8 +22,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); _lose(id))
 	multiplayer.peer_connected.connect(_be_patient)
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
-	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
+	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = Time.get_ticks_msec(); _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
+	multiplayer.connection_failed.connect(func(): stop(); failed.emit(NOBODY % _joined))
 	multiplayer.server_disconnected.connect(func(): var why := _why_over(); stop(); failed.emit(why))
 
 ## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
@@ -76,6 +76,20 @@ func unanswered() -> bool: return quiet >= QUIET
 func _word() -> void:
 	quiet = minf(quiet, 0.0); _heard = Time.get_ticks_msec(); if _heard - _woke > 2000: _stood = 0   # until then it may have been said before we stood still
 
+## How far a guest has come on the way in, for the menu to say, and how long each part may take. ENet by itself calls for 31 s, and somebody who answers but
+## never sends a world, such as a game too old to say why, would be waited for without end.
+enum {AWAY, CALLING, GREETED, IN}
+var reached := AWAY; const CALL := 15000; const GREET := 20000   ## ms. CALL: ENet has asked four times by then. GREET: without a word, so a slow line that still brings the world has all the time it needs
+const NOBODY := "No answer from %s. Is that world open to friends, and its UDP port open in router and firewall?"
+const DUMB := "%s answered, but sent no world. Do you both have the same version of the game?"
+func way_in() -> String:
+	if reached == CALLING: return "Calling %s" % _joined
+	if reached != GREETED: return ""
+	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
+func _patience() -> void:
+	var t := Time.get_ticks_msec() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
+	var why := (NOBODY if reached == CALLING else DUMB) % _joined; stop(); failed.emit(why)
+
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
 ## All that is kept about a line. What is new here has to be in here, in `stop`, and decided upon in `pass_on`.
@@ -104,10 +118,12 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n)
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true) -> String:
+	if not Invite.port_ok(port): return "The port must be a number from %d to %d" % Invite.PORTS
+	if port == LAN_PORT: return "Port %d is where games on a network find each other. Choose another" % port
 	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
-	if upnp: _upnp = Thread.new(); _upnp.start(_open_port.bind(port))
+	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _upnp = Thread.new(); _upnp.start(look_out.bind(port, upnp))   # a server knows its own address, and tests have no business out there
 	return ""
 
 # ---------------------------------------------------------------- being found
@@ -117,19 +133,28 @@ func finding() -> bool: return _upnp != null
 func _announce() -> void:
 	party.at = [] if dedicated else (["%s:%d" % [public_ip, my_port]] if public_ip != "" else []) + Invite.home_addresses().slice(0, 3).map(func(a): return "%s:%d" % [a, my_port])
 	_emit("party", party)
-func _open_port(port: int) -> void:
-	_map_port(port)
-	if Invite.private(public_ip): public_ip = ""; upnp_status = "Your provider shares one address between homes. Friends need a VPN such as Tailscale."
-func _map_port(port: int) -> void:
-	var u := UPNP.new(); var r := u.discover(2000)
-	if r == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
-		r = u.add_port_mapping(port, port, "Industrial Messiah", "UDP"); public_ip = u.query_external_address() if r == OK else ""; upnp_status = "" if r == OK else "Router refused. Forward UDP %d by hand." % port
-	else: upnp_status = "No UPnP router found. Forward UDP %d by hand." % port
+## Finds out, on a thread, how the crew gets in from outside: our address as the internet sees it, and with `upnp` the router is asked to let them through.
+## That it says no does not mean that nobody gets in: the port may be forwarded by hand. So the address is shown either way.
+static func look_out(port: int, upnp: bool, ask := Invite.outside) -> Dictionary:
+	var here := Invite.home_addresses(); var me: String = here[0] if here else "this computer"; var by_hand := "Friends get in once your router forwards UDP %d to %s." % [port, me]
+	if not upnp: return told(ask.call(), "", "", by_hand)
+	var u := UPNP.new(); var why := "Your router has no UPnP. "; var out := ""
+	if u.discover(2000) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
+		out = u.query_external_address(); why = "" if u.add_port_mapping(port, port, "Industrial Messiah", "UDP") == OK else "Your router refused UPnP. "; if u.get_gateway().igd_our_addr != "": me = u.get_gateway().igd_our_addr
+	return told(ask.call(), out, why, "" if why == "" else "Friends get in once your router forwards UDP %d to %s." % [port, me])
+## seen: our address as others see it. router: what the router believes it is, "" when it was not asked.
+static func told(seen: String, router: String, why: String, by_hand: String) -> Dictionary:
+	if router != "" and Invite.shared(router): return {ip = "", text = "Your provider shares one address between homes. Friends need a VPN such as Tailscale."}
+	if router != "" and Invite.private(router): router = ""; by_hand = "There is a second router in front of yours. It has to forward the port too."; why = ""
+	var ip := seen if seen != "" else router
+	return {ip = ip, text = why + by_hand + ("" if ip != "" else (" " if why + by_hand != "" else "") + "Your internet address could not be found.")}
 
 func join(ip: String, port := PORT) -> String:
-	stop(); _joined = ip if ip.contains(":") else "%s:%d" % [ip, port]; if ip.contains(":") and ip.count(":") == 1: port = int(ip.get_slice(":", 1)); ip = ip.get_slice(":", 0)
+	stop(); var to := Invite.parse(ip, port); if to.is_empty(): return "That address does not look right"
+	ip = to[0]; port = to[1]; _joined = Invite.written(ip, port)
+	if not ip.is_valid_ip_address(): var four := IP.resolve_hostname(ip, IP.TYPE_IPV4); if four != "": ip = four   # a home with both kinds of address forwards its port for this one
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _frame = Time.get_ticks_msec(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = Time.get_ticks_msec(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
 ## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that
 ## is lost the host takes the guest for silent and keeps their place for up to 40 s.
 const GOODBYE := 500   ## ms
@@ -142,8 +167,8 @@ func stop(keep := true) -> void:
 	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
-	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_late = []; hold = false; sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
+	_late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -362,7 +387,7 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 	elif msg == "state": _whole = data
 	if msg == "state": quiet = 0.0; data = _whole.duplicate(true)   # what we do ourselves is shown in it at once, see Guess
 	if msg == "welcome" and not _fits(data): stop(); failed.emit(OTHER); return
-	_word(); if msg == "welcome": _late = []; quiet = -1.0; _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there. What still waits is about another one
+	_word(); if msg == "welcome": reached = IN; _late = []; quiet = -1.0; _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there. What still waits is about another one
 	_hand(msg, data)
 @rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void:
 	_word(); if hold: return
@@ -382,8 +407,8 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 
 func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
-	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; _look_back(); return
-	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
+	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; _look_back(); _patience(); return
+	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
 	if halt and not online: _said(saver.poll()); return
 	if _rest(): _said(saver.poll()); _beacon(dt); return
@@ -432,7 +457,7 @@ func _swifts() -> void:
 			if id == 1 and not dedicated: swift.emit(q.id, b)
 			elif _sees(id): _swift.rpc_id(id, q.id, b)
 func _beacon(dt: float) -> void:
-	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
+	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), my_port, Data.VERSION]))
 ## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.
 var resting := false; var awake := false
 func _rest() -> bool:

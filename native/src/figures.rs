@@ -314,7 +314,7 @@ impl Fig {
     }
     /// The weapon of the armoury in their hands.
     fn armed(&self) -> Option<&'static Arm> { if self.tool == 1 && self.now[0] > 0 { Some(&ARMS[self.now[0] as usize - 1]) } else { None } }
-    fn stroke(&self) -> Option<&'static Stroke> { let a = self.armed()?; match self.anim { LIGHT => Some(&a.blows[self.stage]), HEAVY => Some(&a.blows[arms::HEAVY]), ONLY => Some(&a.blows[arms::ONLY]), _ => None } }
+    fn stroke(&self) -> Option<&'static Stroke> { let a = self.armed()?; match self.anim { LIGHT => Some(if self.stage < 3 { &a.blows[self.stage] } else { &a.more[(self.stage - 3).min(a.more.len() - 1)] }), HEAVY => Some(&a.blows[arms::HEAVY]), ONLY => Some(&a.blows[arms::ONLY]), _ => None } }
     fn stance(&self) -> [f32; 3] { match self.armed() { Some(_) if matches!(self.anim, LIGHT | HEAVY | ONLY) => [0.03, 0.05, 0.16], Some(a) if matches!(self.anim, 0 | PLACE | USE) => a.stance, _ => stance(self.anim, self.weapon) } }
     /// How the weapon is held at this moment, in the space of the chest or of the view. None: the arms are posed by their angles, as with any other tool.
     fn held_so(&self, r: &[[f32; 3]; J], off: Vector3) -> Option<Hold> {
@@ -326,7 +326,7 @@ impl Fig {
             h.at = pt + qt.transposed() * (qb.transposed() * (h.at - hips) + pb - pt); h.tip = q * h.tip; h.edge = q * h.edge; return Some(h);
         }
         match self.anim { BLOCK => return Some(if view { Hold::of(&a.guard_view) } else { Hold::of(&arms::curve(&a.guard, t)) }), WIND if !view => return Some(Hold::of(&arms::curve(&a.wind, t))), _ => {} }
-        if !a.two || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB) { return None; }
+        if !(a.two || a.carried) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB) { return None; }
         let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
         if !matches!(self.anim, DODGE | STAGGER) { let go = s(0.2, 2.0, flat(self.vel).length()); h.at += Vector3::new(0.0, br * 0.007 * (1.0 - go), 0.0) + if view { Vector3::ZERO } else { Vector3::new(0.0, 0.0, (self.arm[0].x - self.arm[1].x) * 0.045 * go) }; h.tip = (h.tip + Vector3::new(0.0, br * 0.012, 0.0)).normalized(); }
         Some(h)
@@ -525,7 +525,7 @@ impl Fig {
     /// A blow begins: which of the quick ones it is.
     fn blow(&mut self) {
         if self.anim != LIGHT { if matches!(self.anim, HEAVY | STAGGER | DEAD | ONLY) { self.struck = -9.0; } return; } if self.has[0] == 0 { return; } let k = self.has[0] as usize - 1; let n = ARMS[k].quick;
-        self.stage = if self.next >= 0 { self.next as usize % n } else if self.life - self.struck < tempo::BLOWS[k][self.stage].next + 0.5 { (self.stage + 1) % n } else { 0 }; self.next = -1; self.struck = self.life;
+        self.stage = if self.next >= 0 { self.next as usize % n } else if self.life - self.struck < tempo::BLOWS[k][of_stage(self.stage)].next + 0.5 { (self.stage + 1) % n } else { 0 }; self.next = -1; self.struck = self.life;
     }
     /// How wide and how high the model is drawn. Pilgrims are slimmer and taller than modelled, but not through their own eyes.
     fn size(&self) -> (f32, f32) { if self.model != 0 { return (self.scale, self.scale); } let (tall, broad) = if self.eyes.is_some() { (1.0, 1.0) } else { (self.tall, self.broad) }; (self.scale * 0.86 * broad, self.scale * 1.05 * tall) }
@@ -560,7 +560,7 @@ impl Fig {
     }
     /// The left hand holds on to whatever the right one swings: the arm is solved to reach a place on the handle.
     fn second_hand(&mut self, m: &mut [Transform3D; J], dt: f32) {
-        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (if self.now[0] == 1 { 0.088 } else { 0.055 }, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
+        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) if self.now[0] != 5 => (if self.now[0] == 1 { 0.088 } else { 0.055 }, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
         if on > 0.0 { self.grab = at; } let tool = if self.tool == 1 { W1 } else { W2 }; let hand = Vector3::new(0.240 + 2.0 * PALM.x - if self.tool == TABLETS { 0.24 } else { 0.0 }, 0.815, -0.045 + self.grab); let wr = m[FOREL] * PALMS[0]; let goal = wr.lerp(m[tool] * hand, g); reach(m, 0, goal);
     }
     /// Still what it was, though the hands do something else meanwhile? Nobody says so but the way they go: a slide has left the ground or has no way left, a wall was jumped off.
@@ -654,6 +654,8 @@ fn reach(m: &mut [Transform3D; J], i: usize, goal: Vector3) {
 }
 /// From the frame of a hand, where the edge looks down, to that of a model, where it looks to the right.
 fn edge_down() -> Basis { Basis::from_axis_angle(Vector3::BACK, -PI * 0.5) }
+/// Where the beats of a quick blow stand in `tempo`: the fourth and fifth come after the heavy one and the special.
+pub fn of_stage(stage: usize) -> usize { if stage < 3 { stage } else { stage + 2 } }
 fn dir_len(v: Vector3, yaw: f32) -> f32 { v.dot(fwd(yaw)) }
 /// Two bones from hip `h` to ankle `a`, knee towards `pole`. Returns both rotations, the knee and where the ankle ends up.
 fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector3, Vector3) {
@@ -751,13 +753,13 @@ impl NativeFigures {
     }
     /// The batches that draw weapons: three for each in the order of `arms::ARMS`, the whole model, the plain one, and the plain one as a shadow.
     #[func] fn armoury(&mut self, meshes: Array<Rid>) { self.arms = meshes.iter_shared().collect(); self.racks = vec![Vec::new(); self.arms.len()]; self.hung = vec![false; self.arms.len()]; }
-    /// Gives somebody a weapon: 0 none, then 1 sword, 2 Gideon's, 3 Abishai's spear, 4 rock breaker, tier 1 to 5. It is drawn in the hand while `put` says 1, else on the back.
+    /// Gives somebody a weapon: 0 none, then 1 sword, 2 Gideon's, 3 Abishai's spear, 4 rock breaker, 5 Rahab's Fang, tier 1 to 5. It is drawn in the hand while `put` says 1, else on the back.
     #[func] fn bear(&mut self, i: i64, weapon: i64, tier: i64) { if let Some(f) = self.f.get_mut(i as usize) { let w = weapon.clamp(0, ARMS.len() as i64) as u8; f.has = [w, tier.clamp(1, 5) as u8]; } }
     /// What is put into it, 0 for nothing, see shaders/arm.gdshader, and how strongly it shows, 0 to 1.
     /// What only this weapon can is going on: its kind, 0 for nothing. Call before `put`.
     #[func] fn only(&mut self, i: i64, kind: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.only = kind.clamp(0, 255) as u8; } }
     #[func] fn imbue(&mut self, i: i64, first: i64, second: i64, strength: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.glow = [first.clamp(0, 15) as u8, second.clamp(0, 15) as u8]; f.heat = if strength.is_finite() { strength.clamp(0.0, 1.0) } else { 0.0 }; } }
-    /// Which quick blow of the weapon they are in or were last: 0, 1, 2. Counted here, from how soon one follows the other.
+    /// Which quick blow of the weapon they are in or were last: 0, 1, 2, with the fang up to 4. Counted here, from how soon one follows the other.
     #[func] fn stage(&self, i: i64) -> i64 { self.f.get(i as usize).map_or(0, |f| f.stage as i64) }
     /// The next quick blow is this one, whatever came before.
     #[func] fn lead(&mut self, i: i64, stage: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.next = stage as i32; } }

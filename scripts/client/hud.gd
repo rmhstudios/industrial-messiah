@@ -655,7 +655,7 @@ func _build(c: Control) -> void:
 	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
 	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
-	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
+	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat] and (not Data.TROPHIES.has(q) or w.may_build(q))); var first := pick()
 	var known_ := func(q): return w.may_build(q)
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]

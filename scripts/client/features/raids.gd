@@ -3,7 +3,7 @@ extends Feature
 ## the lamps that burn low before an ambush. The rules are in scripts/sim/parts/raids.gd.
 
 const POLE := 0.62; const PENNON := 0.38   ## how large the banner of a camp is on the back of their leader, and on that of a friend
-const BACK := Vector3(0.0, 0.42, 0.24)     ## where its foot is on whoever carries it, from the ground between their feet
+const BACK := Vector3(0.0, 0.42, 0.24)     ## where its foot is on whoever carries it, from the ground between their feet. A small one sits higher, clear of the head
 const STAFF := ["twig", "steel", "pit", "gild", "house", "band"]   ## what of it they carry. The stones at its foot stay in the camp
 const LOW := 0.13                          ## of the light that is left
 var low: Array = []; var _k := 0.0; var _was: Array = []; var _t := 0.0   ## places where lamps burn low, how far they are down, 0 to 1, and where that was last
@@ -23,7 +23,7 @@ func step(dt: float) -> void:
 	flag.show_(led, foe); pennon.show_(helps, friend); cover.show_(covers, foe); _dim(dt)
 ## On their back, upright, and it leans a little with every step.
 func _on(e: Dictionary, k: float) -> Transform3D:
-	var b := Basis(Vector3.UP, e.yaw); return Transform3D(b * Basis(Vector3.RIGHT, 0.06 + minf(e.spd, 6.0) * 0.012 * (1.0 + 0.5 * sin(_t * 9.0 + e.id))) * Basis.from_scale(Vector3.ONE * k), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y) + b * BACK)
+	var b := Basis(Vector3.UP, e.yaw); return Transform3D(b * Basis(Vector3.RIGHT, 0.06 + minf(e.spd, 6.0) * 0.012 * (1.0 + 0.5 * sin(_t * 9.0 + e.id))) * Basis.from_scale(Vector3.ONE * k), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y) + b * (BACK + Vector3.UP * (POLE - k) * 2.4))
 ## It rolls over the ground as it lies, and gives way to a blow.
 func _stand(e: Dictionary) -> Transform3D:
 	var n := w.terrain.normal(e.pos.x, e.pos.y); var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var side := f.cross(n).normalized(); var b := Basis(side, n, side.cross(n)).orthonormalized()

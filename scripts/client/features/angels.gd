@@ -5,7 +5,7 @@ extends Feature
 const View := preload("res://scripts/client/angel_view.gd")
 const Rules := preload("res://scripts/sim/parts/angels.gd")
 const A := Data.ANGELS
-const SEEN := 90.0; const TOWER := 7.5; const MARKS := 40   ## metres a bound one is drawn from, height of a tower, how many it shows at once
+const SEEN := 90.0; const TOWER := 8.5; const MARKS := 40   ## metres a bound one is drawn from, height of a tower, how many it shows at once
 
 var have: Array = []; var chosen := ""; var who := ""; var tower := 0; var down := 0.0; var ready_in := 0.0; var blows := {}
 var loose := {}; var bound := {}   ## id of the keep -> view

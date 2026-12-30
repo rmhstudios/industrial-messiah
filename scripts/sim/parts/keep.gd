@@ -112,7 +112,7 @@ class Held:
 	var caskets := 0; var met := 1; var away := 0.0; var empty := 0.0
 	var band := {}; var inside := {}; var keeper := {}   ## chamber -> band, those for whom there was no room yet, id of the keeper who is out
 	var cap := 0; var waking := 0.0; var given := false; var trophy := ""   ## trophy: who may place what goes home, "" until there is one
-	var asking := false; var striker := ""; var rows: Array = []; var walls: Variant = null; var by := 0   ## by: what was found built there last
+	var asking := false; var striker := ""; var rows: Array = []; var by := 0   ## by: what was found built there last
 var list: Array[Held] = []
 var _on := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, seconds beside its angel]. _prev: id of an enemy -> where it was after the last tick
 
@@ -152,19 +152,19 @@ func _show(k: Held) -> void:
 	for r in k.rows: s.fac.keep_out.erase(r)
 	k.rows = rows(s.terrain, k.id, _flags(k)) if _on and not k.never and k.stood else []
 	s.fac.keep_out.append_array(k.rows)
-	if _on and not k.never and k.stood: _walls(k).stand(k.stands, k.bars, k.shut)
+	if _on and not k.never and k.stood: _shut(k)
+	else: KeepWalls.fall(s.terrain, k.id)
 func _flags(k: Held) -> int: return (STANDS if k.stands else 0) | (k.bars * BAR1) | (SHUT if k.shut else 0) | (ANGEL if k.angel else 0) | (FALLEN if k.fallen else 0) | (OWN if k.own else 0)
 
 # ---------------------------------------------------------------- walls
-## Until NativeKeep is here: nothing stands in anybody's way.
-class Straight:
-	func sees(_a: Vector3, _b: Vector3) -> bool: return true
-	func way(_from: Vector2, to: Vector2) -> Vector2: return to
-	func slide(from: Vector3, mv: Vector3, _r: float, _step: float) -> Vector3: return from + mv
-	func stand(_stands: bool, _bars: int, _shut: bool) -> void: pass
-func _walls(k: Held) -> Variant:
-	if k.walls == null: k.walls = Straight.new()
-	return k.walls
+## What NativeKeep is told, see KeepWalls: it stands or has fallen, and which of its gates are shut. A terrain is shared by all who look at it, so whoever
+## reads the world calls this anew.
+func _shut(k: Held) -> void:
+	var ter := s.terrain
+	if not k.stands: KeepWalls.fall(ter, k.id); return
+	if ter.has_method("level"): ter.call("level", k.id)
+	var w := KeepWalls.raise(ter, k.id); w.block(KeepWalls.INNER, k.shut or k.bars != 3 and not k.own); w.block(KeepWalls.GATE, false); w.block(KeepWalls.CELL, not k.angel and not k.bars & (1 << plan(k.id).angel))
+func _walls(k: Held) -> KeepWalls: var w := KeepWalls.of(s.terrain, k.id); return w if w else KeepWalls.raise(s.terrain, k.id)
 ## The next corner on the way there, for whoever walks in a keep or near it, in the world. Elsewhere straight on.
 func way(from: Vector2, to: Vector2) -> Vector2:
 	var id := Keeps.here(s.terrain, from, 12.0); if id == "": id = Keeps.here(s.terrain, to, 12.0)
@@ -258,7 +258,7 @@ func _garrison(k: Held, dt: float) -> void:
 ## Where they go and whom they are after. A blow at somebody they cannot see is not struck, and nobody walks through a wall, see NativeKeep.
 ## Whoever flees is followed one chamber far.
 func _lead(k: Held, c: int, dt: float) -> void:
-	var p := plan(k.id); var may: Dictionary = p.near.get(c, {}); var walls: Variant = _walls(k); var rest := s.resting(); var sees: float = Data.HELD.rest if rest else K.see
+	var p := plan(k.id); var may: Dictionary = p.near.get(c, {}); var walls := _walls(k); var rest := s.resting(); var sees: float = Data.HELD.rest if rest else K.see
 	var folk := s.players.values().filter(func(q: Sim.P): return _alive(q) and s.exposed(q) and not s.parts.dev.unseen.has(q.peer))
 	var after := folk.filter(func(q: Sim.P): var r := room(s.terrain, k.id, q.p2()); return (r == c or may.has(r)) and (r != OUT or q.p2().distance_to(Keeps.middle(s.terrain, k.id)) < Keeps.N * Keeps.TILE * 0.5 + K.sleep))
 	for e: Sim.Ent in s.parts.wrath.of_band(k.band[c]):
@@ -275,7 +275,7 @@ func _lead(k: Held, c: int, dt: float) -> void:
 			else: e.pos = was
 		_prev[e.id] = e.pos
 func _up(q: Vector2) -> Vector3: return s.terrain.at(q) + Vector3.UP * 1.2
-func _slide(walls: Variant, from: Vector2, mv: Vector2) -> Vector2: var q: Vector3 = walls.slide(s.terrain.at(from), Vector3(mv.x, 0.0, mv.y), 0.4, 0.5); return Vector2(q.x, q.z)
+func _slide(walls: KeepWalls, from: Vector2, mv: Vector2) -> Vector2: var q: Vector3 = walls.slide(s.terrain.at(from), Vector3(mv.x, 0.0, mv.y), 0.4, 0.5); return Vector2(q.x, q.z)
 
 # ---------------------------------------------------------------- once a second
 func second() -> void:

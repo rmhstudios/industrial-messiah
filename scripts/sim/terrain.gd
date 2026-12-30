@@ -11,6 +11,8 @@ const PLATEAU_H := 5.0
 
 var seed := 1
 var nat := NativeTerrain.new()
+var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
+var standing: Array[NativeKeep] = []
 var ores: Array = []               ## {item, pos: Vector2, r}
 var outposts := PackedVector2Array() ## one per erg
 var landmarks: Dictionary = {}     ## easter egg places

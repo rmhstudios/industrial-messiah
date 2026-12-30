@@ -37,11 +37,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump. Keep Space held to hop on without losing speed, and win more by turning the view while you hold A or D to that side | B | build |
-| Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
+| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it | B | build |
+| Ctrl | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
-| Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
-| Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
+| Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
+| Alt | dash, also in the air. Three breaths, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
@@ -85,6 +85,10 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
 
+**Speed is yours to keep.** There is no end to it. Dash, jump as you land, turn in the air, slide down the hill, lean into a steep slope and let it carry you, leap to a wall and run along it. Whoever carries a friend or a heavy load, or thirsts, only walks and jumps.
+
+**Scarlet cords are the quick way over the fields.** Each post ties itself to the nearest one within 80 m that it sees. Jump at a cord or stand under it and press E, and it carries you the way you look. Jump or E lets go, with all your speed. Press E at the foot of a post to tie a cord to another one by hand, or to untie it.
+
 **Halos stop fast blades.** Hold the attack for a slow one.
 
 **With a controller** everything works too, menus included. Press any button and the hints change over. PlayStation names are in brackets where they differ.
@@ -96,13 +100,13 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left stick, pressed | run until you stop | run | | |
 | Right stick, pressed | overview | overview | | |
 | A (Cross) | jump | place. Hold and look for a line | dig | |
-| B (Circle) | roll | done | | |
+| B (Circle) | dash | done | | |
 | X (Square) | use, enter, leave | rotate | leave | leave |
 | Y (Triangle) | sword, tool, hands, jawbone | rotate back | autopilot | |
 | RT (R2) | dig, cut. Hold for a slow blade | place | forward | climb |
 | LT (L2) | guard. Late guards parry | done | back | descend |
 | LB (L1) | build menu | build menu | build menu | build menu |
-| RB (R1) | broken steps. With the left stick pressed: kneel | broken steps | | |
+| RB (R1) | broken steps, slide when fast. With the left stick pressed: kneel | broken steps | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
 | D-pad left, right | dismantle, halo | dismantle, halo | cherub (giants), halo | halo |
 | Start (Options) | menu | menu | menu | menu |

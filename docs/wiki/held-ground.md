@@ -18,11 +18,14 @@ The two nearest iron veins and the nearest copper vein are free. So are the rock
 - For each further person near the camp about half as many more come out of the tents.
 - What kinds of raiders a house sends is on [Houses and raids](houses-and-raids.md#the-four-houses). Before your first raid is won none of them has a halo.
 
+- A banner in the colour of the house stands at every held place. When you try to build too near, the ghost turns red and says who holds the ground.
+- The map and radar show a flag for each place in that colour, a green one once it is yours. The large map says how many are left in a camp you have been near.
+
 ## Taking it
 
 1. **Come near.** They keep to their camp until one of them sees you, at 26 m. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too.
 2. **Fell them all.** They follow no further than 45 m from the banner. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
-3. **Cut the banner.** Hold E beside it for 3 seconds, on foot. Whoever falls or steps away begins anew.
+3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters comes down with it.
 
 Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
@@ -86,6 +89,6 @@ The works are mended after 30 minutes, once nobody is within 90 m. Fell the camp
 | Saboteur | Live ember |
 | Champion of wrath | Seal of wrath |
 
-A champion always leaves his, of the others every second one. It does not matter where they fell or who felled them. Walk over it within 5 minutes and it is in your stores. They sell for next to nothing, and [merchants](trade.md#merchants) do not want them.
+A champion always leaves his, of the others every second one. It does not matter where they fell or who felled them. It glows in the grass where they fell. Walk over it within 5 minutes and it is in your stores. They sell for next to nothing, and [merchants](trade.md#merchants) do not want them.
 
 [All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Defence](defence.md) · [Buildings](buildings.md)

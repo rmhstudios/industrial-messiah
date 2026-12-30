@@ -186,11 +186,17 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
 
-The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `_said` for many.
+The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `_said` for many. On the deck of the Behemoth `Village` answers `deck_raise` with `draised` through the same `Trowel.work`, and the tier is the sixth element of a row in `Deck.rows`.
 
 A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
 
 **A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
+
+The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
+
+## The offering
+
+From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim._progress` raises the rank when the manna is there and `lacks()` is empty. `Sim.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
 
 ## Who sends raiders
 
@@ -291,6 +297,29 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
+## Swift feet
+
+How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
+
+- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same.
+- **`Player._physics`** finds what is touched and where the body may go, in pieces of 0.3 m at most, so nothing is passed through at any speed. `slid` is for what is built, `_steep` for land one cannot stand on, `_beside_wall` for walls, `_climbs` and `_vault` for ledges.
+- **`NativeTerrain.face`, `clear`, `wall`** give the land rounded over a few metres. Its triangles would throw a fast body about.
+
+`_stride` is shared with the deck of the Behemoth, where all of it counts from the hull. Whatever else moves the body (`guide`, `unbind`, a saddle) calls or leads to `gait.still()`, and sets `vel` when it lets go: that speed is kept. A new limit of speed would be a mistake; what holds somebody back is `heavy()`.
+
+**Deep water** is another mode of the same body, `SWIM`. `Player._swim` decides by `water()`, the height of all open water, less the ground (`Flood.swims`), and asks `NativeGait.swim` for the velocity with a wish that may point up and down and the metres from the feet to the surface. `_go` finds the contacts as on land, but its floor is `_bed`, along which one glides. A fall changes over in the middle of a picture, and who leaves the water flies for the rest of theirs. `_loose()` says who may go under: nobody in the flood, and nobody who is `heavy()`. `dives()` says the same of those who have their keys, which no window does. Every entry costs speed: no leap before `Data.SWIM.stay`, and `want()` waits for it. For raiders whoever swims is out of reach (`Sim._out_of_reach`). The camera is never less than `Data.SWIM.eye` from the surface (`_beside_top`). Numbers: `Data.SWIM`, tests: `test_swim_*`, design: `docs/superpowers/specs/2026-12-30-21-swimming-design.md`.
+
+A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
+
+## Scarlet cords
+
+`scripts/sim/parts/cords.gd` owns which posts are tied, by the tiles they stand on, so a tablet, balm or an old save that brings posts needs to know nothing of it: whatever stands untied and is new gets tied. All sums about a cord are static there (`ring`, `along`, `way`, `bars`), and host and clients use the same.
+
+- **The tie is shared, the ride is your own.** The host ties and checks, clients see their own tie at once and take it back when the host has not agreed. Riding is `Player.guide` in `scripts/client/features/cords.gd`, nobody is asked. Others see the pose `Figures.HANG` and a place like of anybody who walks.
+- **What bars a cord** is land and water, never a building. What bars a rider is a building: they draw up their legs over a low one and let go before a high one or a wall.
+- **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
+- **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
@@ -314,6 +343,15 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
+
+## Weapons
+
+The part `arms` owns who has which weapon at what tier and what is set into it (`Arms.row(name)`), the shop's requests (`arm_make [weapon]`, `arm_raise [weapon]`, `arm_hold [first, second]`, `imbue_make [id]`, `imbue_set [weapon, place, id or ""]`) and every blow. Numbers: `Data.WEAPONS`, `ARM_TIERS`, `IMBUE`, `ARMS`.
+
+- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own.
+- **A blow:** `attack [heavy, yaw, hits, turned, weapon, blow]`, blows 0 to 2 quick, 3 heavy, 4 what only that weapon can. Without the last two it is the sword.
+- **One rule for both:** `Arms.meet(e, weapon, blow, ctx, up, now)` answers "halo", "guard" or "" as `Sim.struck` does, which it calls. `Arms.met` is reach and arc, `Arms.hit` the harm before imbuements.
+- **State:** `{name: {own, hold, have}}` for everybody who is there, and under `Arms.LIT` and `Arms.EYE`, keys no name can be, what burns or is slowed (`id << 6 | bits`) and whom the hunter's eye marks.
 
 ## Saves
 

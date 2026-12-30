@@ -54,7 +54,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 |---|---|---|---|
 | client to host | `send_state`: position, view, pose, flags, what is steered, time, and last (index 12, 0 for none) the id of the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
-| host to client | people, what they steer and what holds them (`Wire.pack_people`): 24 bytes each on foot, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
+| host to client | people, what they steer and what holds them (`Wire.pack_people`): 25 bytes each on foot, one more while they do what only their weapon can, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`), 17 to 30 bytes each | once per tick, 10 Hz | 1, unreliable |
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
 | host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
@@ -85,6 +85,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `game [{id, phase, left, spot, seeker, who}]`: the game as it stands, `{}` when there is none. `who`: `[peer, score, out]` of everybody in it | when the phase, a player or a score changes | 0, reliable |
 | host to client | `gate_no [i]`: you cannot have been at that gate, as the host sees it. Only to whoever said so | when it happens | 0, reliable |
 | host to client | `game_end [id, names, seconds]`: who has won. Seconds only for a race that somebody finished, else 0 | when it ends | 0, reliable |
+| client to host | cords: `cord_tie [tile, tile]`, `cord_untie [tile, tile]`. A new post is tied by the host itself, and each client foresees to which. Holding on, riding and letting go are never sent: a rider moves like anybody else, with the pose `HANG` | on use | 0, reliable |
+| host to client | `cords [x, y, x, y, ...]`: all that are tied, four numbers each | when it changes, and in the welcome | 0, reliable |
 | client to host | chariots: `chariot_buy [stop]`, `chariot_ride [id, seat]` (8: the reins), `chariot_pull [id, throttle, side]` at the reins, at most 10 Hz, `chariot_hit [id, true]`: it ran over you, `chariot_orders [id, [[stop, how, seconds], ...]]`, `chariot_cart [id, 1 or -1]`, `chariot_name [id, name]`, `chariot_away [id]`, `stop_set [stop, name, mode, item]`. See `scripts/sim/parts/chariots.gd` | on use | 0, reliable |
 | host to client | chariots: `chariot_way [id, carts, number of the way, first tile, turns, where it comes down or -1]`, `chariot_gone [id]`. How far along its way each is, and how fast, comes with everything else that moves (`route`, `x`, `hopper`) | when it changes, and in the welcome | 0, reliable |
 | client to host | `feed [id]`: ten pots of manna for the pilgrims of a shrine | on use | 0, reliable |

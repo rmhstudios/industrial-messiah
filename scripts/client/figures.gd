@@ -4,7 +4,7 @@ extends Node3D
 ## Pilgrims put on parts: hair, beard, raiment, crown, light, cloak. See `wear` and docs/ART_GUIDE.md, "Your likeness".
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
-enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND, CLIMB, SWIM }
+enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND, CLIMB, SWIM, SLIDE, WALL_L, WALL_R, VAULT, HANG }
 enum { LAMP = 3, PICK, STAKE, JAWBONE, TABLETS, ARMFUL }   ## what hands can hold besides nothing, a blade (1) and a pan (2). ARMFUL: both arms out, a feature draws what is on them
 const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, guard = 0, champion = 2, chief0 = 2, chief1 = 2, chief2 = 2, chief3 = 2}
 ## Metres a body may differ from its full shape: close by, further off, far away, and the one that only casts shadows. See NativeFigures.watch.
@@ -18,6 +18,7 @@ func _ready() -> void:
 	_paint = Image.create_empty(16, LOOKS, false, Image.FORMAT_RGBAH); _row(0, Look.plain())
 	if Mats.guise == null: Mats.guise = ImageTexture.create_from_image(_paint)
 	_model("worker", 1); _model("trooper"); _model("champion")
+	_armoury()
 	nat.usual(_parts(Look.plain(), PackedInt32Array(), true)); _part(Look.ROBE, LEAVES, true); for i: int in [Look.ROBE, Look.CROWN]: _part(i, LINEN[i], true)
 	var am := ShaderMaterial.new(); am.shader = load("res://shaders/arc.gdshader"); am.set_shader_parameter("noise_t", Mats.tex("noise")); arc.mesh = ArrayMesh.new(); arc.material_override = am; arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arc.extra_cull_margin = 4.0; add_child(arc)
 ## Four meshes, one for each of PLAIN, that everybody shares who wears this.
@@ -25,6 +26,37 @@ func _model(n: String, part := 0, hang := 0.0) -> void:
 	var full: ArrayMesh = Mats.model(n, true, part, hang)[0].mesh
 	for off: float in PLAIN:
 		var m := Mats.multi(Mats.plainer(full, off) if off > 0.0 else full, ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if off == PLAIN[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
+
+# ---- what they strike with. One MultiMesh for each kind of weapon, set into the hand or onto the back by NativeFigures, the tier hidden or shown per corner
+const ARMS := ["sword", "gideon", "abishai", "breaker", "fang"]   ## in the order of their numbers, see Data.WEAPONS
+func _armoury() -> void:
+	var list: Array[RID] = []
+	for n: String in ARMS:
+		var near := Figures.arm_mesh(n); var far := Figures.arm_mesh(n + "_far")
+		for q: Array in [[near, false], [far, false], [far, true]]:
+			var m := Mats.multi(q[0], ROWS); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); list.append(m.multimesh.get_rid())
+	nat.armoury(list)
+## The model of a weapon with surfaces that know about tiers.
+static func arm_mesh(n: String) -> Mesh:
+	var mesh: Mesh = Mats.model("arms/" + n)[0].mesh
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as ShaderMaterial
+		if m and m.shader.resource_path.ends_with("surf.gdshader"): mesh.surface_set_material(i, _armed(m))
+	return mesh
+static var _arm_shader: Shader; static var _arm_mats := {}
+## The surface of everything else, with three things changed: a corner whose tiers (UV2) do not hold this one folds away, the alpha of a corner says where it cuts and
+## is not the radius of a cable, and a coal in the blade makes the edge burn. Made from the one source, so it stays painted like the rest.
+static func _armed(of: ShaderMaterial) -> ShaderMaterial:
+	if _arm_mats.has(of): return _arm_mats[of]
+	if _arm_shader == null:
+		var code: String = (load("res://shaders/surf.gdshaderinc") as ShaderInclude).code
+		for q: Array in [["!own && c.z > 0.5", "false"], ["COLOR.a < 0.99 && !IN_SHADOW_PASS", "false"],
+			["VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL;", "VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; arm_hot = smoothstep(0.1, 1.0, COLOR.a) * c.z * step(0.5, 1.5 - abs(mod(c.y, 16.0) - 1.0));\n\tif (c.x < UV2.x - 0.5 || c.x > UV2.y + 0.5) { VERTEX = vec3(0.0); }"],
+			["moon * dark * (0.7 + 0.3 * wn.y);", "moon * dark * (0.7 + 0.3 * wn.y);\n\tEMISSION += vec3(2.4, 0.62, 0.08) * arm_hot;"]]:
+			assert(code.contains(q[0]), "surf.gdshaderinc changed under the weapons: " + q[0]); code = code.replace(q[0], q[1])
+		_arm_shader = Shader.new(); _arm_shader.code = "shader_type spatial;\nrender_mode cull_back, diffuse_burley, specular_schlick_ggx;\nvarying float arm_hot;\n" + code
+	var m := of.duplicate() as ShaderMaterial; m.shader = _arm_shader; for k: String in ["dust", "settle", "anim"]: m.set_shader_parameter(k, 0 if k == "anim" else 0.0)
+	_arm_mats[of] = m; return m
 
 # ---- what they wear. Every part is a model of its own that is loaded when somebody first puts it on
 const LOOKS := 64   ## rows of colours: 0 the pilgrim as modelled, then one for each who chose

@@ -303,7 +303,7 @@ func send(act: String, args := []) -> int:
 	var id := multiplayer.get_remote_sender_id(); if _deaf.has(id): _over(id, act, args); return
 	sim.request(id, act, args); _soon = true
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
-## the Behemoth on whose deck they walk or 0]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.
+## the Behemoth on whose deck they walk or 0, and if they like the weapon in hand (`Arms.byte`) and what only it is doing]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.
 func send_state(s: Array) -> void:
 	if sim: _apply_state(1, s)
@@ -317,6 +317,7 @@ func _apply_state(id: int, s: Array) -> void:
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
 	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
+	p.arm = sim.parts.arms.sane(p, s[13] if s.size() > 13 else 0); p.only = clampi(s[14], 0, 255) if p.arm and s.size() > 14 and s[14] is int else 0   # the weapon in hand
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if new and deck and p.on == 0: sim.parts.village.board(p, hull, s[0])   # `deck_on` got lost and comes again, but here they are up there. Only the first such word: later ones may be from before they left
 	if deck and deck == p.on and p.seat == Sim.WALKS and p.dead <= 0.0: p.turn = turn; p.deck = s[0].limit_length(60.0); p.pos = sim.seat_pos(p); return   # an old one from before they climbed up, or after, is about something else

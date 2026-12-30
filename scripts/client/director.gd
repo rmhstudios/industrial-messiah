@@ -3,7 +3,7 @@ extends Node
 ## Camera control for screenshots and the trailer. `--shot NAME --out FILE` renders one staged picture and quits.
 
 ## `--shot eyes` looks through the player's own eyes and takes one picture per row: name, weapon, action, seconds into it, look up or down, speed.
-const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["lamp", 3, 0, 1.0, -0.15, 0.0], ["lamp_run", 3, 0, 1.2, -0.05, 8.0], ["place", 3, 17, 0.09, -0.15, 0.0], ["use", 0, 18, 0.18, -0.1, 0.0], ["pick0", 4, 8, 0.30, -0.35, 0.0], ["pick1", 4, 8, 0.43, -0.35, 0.0], ["stake0", 5, 15, 0.34, -0.5, 0.0], ["stake1", 5, 15, 0.62, -0.5, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0], ["tablets", 7, 0, 1.0, -0.15, 0.0], ["tablets_run", 7, 0, 1.2, -0.05, 8.0]]
+const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["lamp", 3, 0, 1.0, -0.15, 0.0], ["lamp_run", 3, 0, 1.2, -0.05, 8.0], ["place", 3, 17, 0.09, -0.15, 0.0], ["use", 0, 18, 0.18, -0.1, 0.0], ["pick0", 4, 8, 0.30, -0.35, 0.0], ["pick1", 4, 8, 0.43, -0.35, 0.0], ["stake0", 5, 15, 0.34, -0.5, 0.0], ["stake1", 5, 15, 0.62, -0.5, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0], ["tablets", 7, 0, 1.0, -0.15, 0.0], ["tablets_run", 7, 0, 1.2, -0.05, 8.0], ["slide", 0, 27, 0.7, -0.05, 9.0], ["slide_down", 0, 27, 0.7, -0.9, 9.0], ["slide_sword", 1, 27, 0.7, -0.05, 9.0], ["slide_lamp", 3, 27, 0.7, -0.15, 9.0], ["wall_l", 1, 28, 0.6, -0.05, 9.0], ["wall_r", 1, 29, 0.6, -0.05, 9.0], ["wall_lamp", 3, 29, 0.6, -0.05, 9.0], ["dash", 1, 7, 0.14, -0.05, 13.0], ["vault", 1, 30, 0.12, -0.15, 5.0], ["hang", 0, 31, 0.7, -0.15, 14.0], ["leap", 1, 13, 0.6, -0.05, 25.0]]
 ## `--shot desert` goes round the empty desert and takes one picture per row: name, clock, where, eye height, steps back from it, degrees turned, look up or down, lens, storm.
 ## Prints the graphics time of each. `--only feet,mesa` takes just those.
 const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid", 0.33, "deep", 1.7, 20.0, 200.0, -0.10, 60, 0.0], ["far", 0.40, "deep", 14.0, 60.0, 20.0, -0.06, 55, 0.0], ["noon", 0.47, "deep", 40.0, 120.0, 300.0, -0.16, 60, 0.0], ["spice", 0.34, "spice", 2.2, 74.0, 160.0, -0.10, 60, 0.0], ["spicefeet", 0.34, "spice", 1.7, 0.0, 160.0, -0.5, 60, 0.0], ["spicehigh", 0.42, "spice", 60.0, 150.0, 160.0, -0.38, 60, 0.0], ["mesa", 0.36, "mesa", 1.7, 34.0, 0.0, 0.08, 65, 0.0], ["foot", 0.36, "mesa", 1.7, 9.0, 0.0, -0.12, 65, 0.0], ["mesafar", 0.37, "mesa", 6.0, 210.0, 0.0, 0.02, 40, 0.0], ["ribs", 0.31, "ribs", 1.7, 11.0, 60.0, -0.05, 60, 0.0], ["pan", 0.35, "pan", 1.7, 16.0, 200.0, -0.16, 60, 0.0], ["crest", 0.31, "crest", 1.7, 26.0, 300.0, 0.06, 60, 0.25], ["evening", 0.725, "deep", 1.9, 40.0, 95.0, -0.03, 60, 0.0], ["storm", 0.45, "deep", 1.7, 20.0, 200.0, -0.04, 60, 0.75]]
@@ -13,7 +13,7 @@ var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	frogs = [0.36, Vector3(8.8, 1.7, 42.4), Vector3(4.0, 0.3, 33.5), 55], locusts = [0.36, Vector3(-28, 2.4, 71), Vector3(-43, 3.4, 54), 60], darkness = [0.36, Vector3(-3, 1.75, 40), Vector3(-3, 1.3, 25), 65], blood = [0.36, Vector3.ZERO, Vector3.ZERO, 60], lampstand = [0.36, Vector3(-0.6, 1.5, 28.6), Vector3(-3, 1.0, 25), 45],
-	chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
+	swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
 ## Flying cranes at work. Clock, frames before the picture, camera, look at, person (all from the crawler), field of view.
@@ -54,6 +54,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["crane_land", "crane_off"] or n in FRUIT: Stage.home(s, 5)
 	if n in ["frogs", "locusts", "darkness", "blood", "lampstand"]: Stage.plague(s, n if n != "lampstand" else "")
 	if n in STATION: _stations(s, n)
+	if n == "depths": Stage.base(s); Stage.crew(s, 4)
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
 	var big: String = n.get_slice("_", 0); if Data.GIANTS.has(big): var e := s.spawn("harvester", _flat(s), big); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = not n.ends_with("_up"); e.quiet = 1e9; e.yaw = 0.5
@@ -79,6 +80,11 @@ static func prepare(o: Dictionary) -> void:
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n == "baskets": for q in [["shack", Vector2i(-8, 34)], ["silo", Vector2i(-14, 36)]]: Stage.put(s, q[0], q[1])
 	if n in CROWD: Stage.shrines(s, int(o.get("shrines", "3" if n == "vesper" else "24" if n == "follow_far" else "9")), Vector2i(0, 48))
+	if n == "cords": Stage.cords(s)
+	if n == "swift": Stage.cords(s); Stage.crew(s, 1)
+	if n == "swift":
+		var t := Factory.tile(Vector3(41, 0, 92)); for i in 12: s.fac.add("window" if i % 3 == 1 else "panel", t + Vector2i(6, -i), 0)
+		Stage.put(s, "port", t + Vector2i(-6, -3)); Stage.put(s, "crate", t + Vector2i(-10, -3))
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
 	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i(-16, 16))
 	elif n == "chariots" and ("hang" in String(o.get("only", "")) or "under" in String(o.get("only", ""))): Stage.overhead(s, Vector2i(-16, 16), true)
@@ -101,6 +107,8 @@ func start() -> void:
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
+	if a.shot == "depths": _depths(); return
+	if a.shot in ["camp", "spoils"]: _camp(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
@@ -121,6 +129,8 @@ func start() -> void:
 	if a.shot in ["belly", "bulge"]: _jonah(); return
 	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
+	if a.shot == "cords": _cords(); return
+	if a.shot == "swift": _swift(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "console": _console(); return
 	if a.shot == "chariots": _chariots(); return
@@ -330,6 +340,7 @@ const STATION := {
 	st_airfield = [0.36, "airfield", Vector3(17, 5.0, -14), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56], st_airfield_near = [0.66, "airfield", Vector3(6.4, 1.8, -7.6), Vector3(-1.5, 1.6, 1.0), Vector3(4.2, 0, -5.4), 66], st_airfield_night = [0.93, "airfield", Vector3(-15, 5.0, -19), Vector3(0, 2.4, 0), Vector3(3.4, 0, -7.4), 56],
 	nest = [0.36, "nest", Vector3(9.5, 4.2, -12.5), Vector3(0.4, 1.9, 0.4), Vector3(3.2, 0, -6.6), 56], st_nest_near = [0.66, "nest", Vector3(5.6, 1.8, -7.4), Vector3(-0.6, 1.4, 0), Vector3(3.6, 0, -5.8), 66], st_win_nest = [0.36, "nest", Vector3(13, 5.0, -18), Vector3(-1, 2.0, 0), Vector3(3.4, 0, -6.6), 56, "nest"],
 	st_win_research = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_win_away = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48, "research"], st_goal = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48],
+	st_win_offer = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_offer = [0.36, "study", Vector3(4.6, 2.2, -12), Vector3(0, 1.2, 0), Vector3(3, 0, -8), 56],   # a rank that asks for two goods, part of one given
 	st_win_garage = [0.36, "garage", Vector3(15, 3.0, -24), Vector3(0, 3.6, -2), Vector3(5.4, 0, -7.6), 52, "garage"], st_win_airfield = [0.36, "airfield", Vector3(15, 6.0, -20), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56, "airfield"],
 	st_win_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48, "workshop"], st_win_stores = [0.36, "shack", Vector3(6, 2.4, -8), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -5.0), 48, "stores"],
 }
@@ -337,6 +348,10 @@ static func _stations(s: Sim, n: String) -> void:
 	Stage.stations(s); var q: Array = STATION[n]
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
 	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.pin = ["hooks", "Ada"]; s.storage.steel = 24
+	if n.ends_with("_offer"):
+		s.level = 6; s.storage.brass = 90; s.storage.motor = 25; var o: Offering = s.parts.offering; o.given(); o._given = {brass = 60}; s.objective = Data.OBJECTIVES.size()
+		for k in Data.TECHS: if Data.TECHS[k].level <= 6: s.techs[k] = true
+		if n == "st_offer": s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[7].pct * 1.02; s.pin = []
 	if q[1] == "garage": var b := s.fac.station("garage", Vector2.ZERO); var f := Vector2(Factory.DIRS[b.rot]); var e := s.spawn("harvester", b.center() + f * (6.0 if n != "st_garage_near" else 1.0)); e.maxhp = 600; e.hp = 600; e.yaw = atan2(-f.x, -f.y); e.state = "out"; e.to = b.center() + f * 26.0; e.cd = 1e9
 	if q[1] == "nest": var b := s.fac.station("nest", Vector2.ZERO); var e := s.spawn("dove", b.center()); e.maxhp = 120; e.hp = 120; e.yaw = 0.7; e.state = "idle"; e.y = s.fac.floor_at(e.pos, 0.0); var c := s.spawn("eagle", b.center() + Vector2(11, 5)); c.maxhp = 260; c.hp = 260; c.yaw = -0.5; c.state = "idle"; c.y = s.terrain.height(c.pos.x, c.pos.y)
 	if q[1] == "airfield": var b := s.fac.station("airfield", Vector2.ZERO); var e := s.spawn("thopter", b.center()); e.maxhp = 200; e.hp = 200; e.yaw = 0.6; e.state = "idle"; var c := s.spawn("airlifter", b.center() + Vector2(0, 60)); c.state = "away"; c.t = 0.0
@@ -507,6 +522,85 @@ func _ford() -> Vector2:
 		for m in 8: var e := q + Vector2.from_angle(m * PI / 4.0) * 6.0; off += absf(g - w.terrain.height(e.x, e.y) - 0.5)
 		off += q.length() * 0.002; if off < low: low = off; best = q
 	print("FORD ", best, " ", low); return best
+## The scarlet cord: a post, the cords over the works, the ghost of a new one, somebody who rides, and the ride through their eyes. --only post,ghost,ride,eyes,far
+func _cords() -> void:
+	var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); cam = p.cam; cam.fov = 55; var f := w.feature("cords"); var only := String(a.get("only", "")).split(",", false); var l: Array = Stage.CORDS; var at := func(t: Vector2i, up := 0.0) -> Vector3: return w.terrain.at(Vector2(t) * 2.0 + Vector2.ONE) + Vector3.UP * up
+	p.pos = at.call(l[0]); get_viewport().disable_3d = true; while t < float(a.get("after", 6.0)): await get_tree().process_frame
+	for q: Array in [["post", l[1], Vector3(3.6, 1.9, 5.2), Vector3(0, 2.5, 0)], ["ghost", l[3], Vector3(3.0, 2.6, 13.0), Vector3(8.0, 0.0, 1.0)], ["ride", l[0], Vector3(9, 2.0, 7.5), Vector3(13, 2.4, 0)], ["eyes", l[0], Vector3.ZERO, Vector3.ZERO], ["far", l[1], Vector3(-30, 16, 60), Vector3(10, 0, 0)]]:
+		if only.size() and not q[0] in only: continue
+		get_viewport().disable_3d = true; p.build = ""; if p.bound: f.let_go(false)
+		p.pos = at.call(q[1]) + Vector3(-3, 0, 3)
+		if q[0] == "ghost": p.pos = at.call(l[3]) + Vector3(3.6, 0, 9.0); p.yaw = -0.4; p.control = true; p.set_build("cord")   # what is wished for stands where the camera looks
+		if q[0] in ["ride", "eyes"]:
+			var x: Vector3 = at.call(l[0]); var y: Vector3 = at.call(l[1]); p.first_person = q[0] == "eyes"; p.camera_owned = p.first_person; p.pos = x.lerp(y, 0.12); p.yaw = atan2(-(y - x).x, -(y - x).z); p.body_yaw = p.yaw; p.pitch = float(a.get("pitch", 0.05)); p.vel = Vector3.ZERO; p.control = true; f._fresh(); f.hold(Cords.key(l[0], l[1]), 0.12 if l[0] < l[1] else 0.88); p.control = false; var t0 := t
+			while t - t0 < 0.9: await get_tree().process_frame
+		if not p.camera_owned: var c: Vector3 = at.call(q[1]); cam.look_at_from_position(c + q[2], c + q[3])
+		get_viewport().disable_3d = false; for i in 6: await get_tree().process_frame; if not p.camera_owned and q[0] == "ride": var c := p.pos; cam.look_at_from_position(c + Vector3(3.6, 1.2, 4.6), c + Vector3(1.0, 1.6, 0))
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s %s" % [q[0], p.pos])
+	get_tree().quit()
+## `--shot swift`: fast feet by the real keys, you and 0.35 s behind you a friend as the net brings them. One picture per row, where the eye goes along:
+## where it is, keys (^ sneak, > dash, _ jump), m/s one comes with, seconds until the picture, the eye from the body: ahead, up, to the right. `--only slide,hall_l`,
+## `--own` through your own eyes, `--count 4 --step 0.05` several in a row.
+const SWIFT := {slide = ["flat", "W^", 10.0, 0.5, Vector3(0.9, 1.2, 3.2)], slide_down = ["hill", "W^", 11.0, 0.5, Vector3(1.2, 1.2, 3.8)],
+	cliff_l = ["cliff_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], cliff_r = ["cliff_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)], hall_l = ["hall_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], hall_r = ["hall_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)],
+	surf_l = ["ramp_l", "A", 12.0, 0.6, Vector3(1.6, 1.0, 4.2)], surf_r = ["ramp_r", "D", 12.0, 0.6, Vector3(1.6, 1.0, -4.2)],
+	dash_w = ["flat", "W>", 6.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_s = ["flat", "S>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_a = ["flat", "A>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_d = ["flat", "D>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_air = ["air", "W>", 8.0, 0.16, Vector3(1.4, 0.8, 3.6)],
+	vault_low = ["low", "W_", 6.0, 0.12, Vector3(0.9, 1.2, 3.6)], vault_high = ["high", "W_", 6.0, 0.2, Vector3(0.9, 1.4, 3.8)], cord = ["cord", "W", 8.0, 0.8, Vector3(0.6, 1.2, 3.8)], cord_off = ["cord", "W_", 8.0, 0.75, Vector3(0.6, 1.2, 3.8)]}
+func _swift() -> void:
+	var p := w.player; var s := Net.sim; var o: Sim.P = s.players[2]; w.looks[2] = o.guise; w.ents.dress(2); w.hud.visible = o_hud(); cam = p.cam; p.dist = float(a.get("dist", "4.4")); var only := String(a.get("only", "")).split(",", false); var own := a.has("own"); Settings.v.eyes = own; p.first_person = own; p.camera_owned = own; p._in = float(own)
+	var line := []; var note := func() -> void:
+		line.append([p.pos, p.body_yaw, p.yaw, p.pitch, p.anim, int(p.dodge_t > 0.0)]); o.stamp = s.time; if line.size() > 10: line.pop_front()
+		var q: Array = line[0]; o.pos = q[0]; o.yaw = q[1]; o.look = q[2]; o.pitch = q[3]; o.anim = q[4]; o.moving = true
+	var eye := [Vector3.ZERO, Vector3.FORWARD]; var see := func() -> void:
+		if own: return
+		var way: Vector3 = eye[1]; var e: Vector3 = p.pos + way * eye[0].x + Vector3.UP * eye[0].y + way.cross(Vector3.UP) * eye[0].z; e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.5); cam.near = 0.05; cam.fov = 55.0; cam.look_at_from_position(e, p.pos + Vector3.UP * 0.9 - way * 1.2)
+	RenderingServer.frame_pre_draw.connect(see); p.control = false; RenderingServer.render_loop_enabled = false; while t < 3.0 or not w.figs.dressed(): note.call(); await get_tree().process_frame
+	for n: String in SWIFT:
+		if only.size() and not n in only: continue
+		var q: Array = SWIFT[n]; var on := _swift_place(q[0]); if on.is_empty(): print("SHOT swift %s: no such place" % n); continue
+		var way: Vector3 = on[1]; var keys: Array = []; for k in String(q[1]): if k in "WASD": keys.append(OS.find_keycode_from_string(k))
+		for i in 2:   # once to have the land there, then in earnest
+			p.unbind(); p.gait.spend(-9.0); p.pos = on[0]; p.vel = Vector3.ZERO; p.grounded = false; p.dodge_t = 0.0; p.yaw = atan2(-way.x, -way.z); p.body_yaw = p.yaw; p._yaw = p.yaw; p.pitch = -0.08; line.clear(); if i: break
+			p.control = false; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); for k in 30: p.pos = on[0]; p.vel = Vector3.ZERO; note.call(); await get_tree().process_frame
+		p.control = true; p.vel = way * float(q[2]) + (on[2] as Vector3); p.grounded = q[0] in ["flat", "hill", "low", "high"]; for k in keys + [KEY_SHIFT] + ([KEY_CTRL] if "^" in q[1] else []): _key(k, true)
+		var toward: Vector3 = way.rotated(Vector3.UP, {W = 0.0, A = PI * 0.5, S = PI, D = -PI * 0.5}[String(q[1])[0]]) if ">" in q[1] else way
+		if ">" in q[1]: p.command("roll")
+		if q[0] == "cord": w.feature("cords")._fresh(); w.feature("cords").hold(on[3], on[4])
+		var t0 := t; var jumped: bool = q[0] in ["flat", "hill", "air"]; eye[0] = q[4]; eye[1] = toward; for shot in int(a.get("count", 1)):
+			var till := t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05)) + (4.0 if q[0] in ["low", "high"] and not jumped else 0.0)
+			while t < till - 0.001:
+				RenderingServer.render_loop_enabled = till - t < 0.07 and (jumped or q[0] not in ["low", "high"]); if "_" in q[1] and not jumped and (q[0] != "cord" and _swift_near(way) or q[0] == "cord" and t - t0 > 0.55): jumped = true; p.command("jump"); if q[0] != "cord": t0 = t; till = t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05))
+				if p.gait.mode() == NativeGait.SURF or p.gait.mode() == NativeGait.WALL and q[0].begins_with("cliff"): var f: Vector4 = w.terrain.nat.face(p.pos.x, p.pos.z); var u := Vector3(f.z, 0, -f.x).normalized(); way = u * signf(u.dot(way)); p.yaw = atan2(-way.x, -way.z); eye[1] = way
+				note.call(); await get_tree().process_frame
+				if t - t0 > 4.0: break
+			RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s%s%s.png" % ["own_" if own else "", n, "_%02d" % shot if a.has("count") else ""])
+			var r: Dictionary = w.ents.people[2]; print("SHOT swift %s: mode %d pose %d, %.1f m/s, feet %.2f up, friend pose %d %.1f m away, eye %.2f over the feet" % [n, p.gait.mode(), p.anim & 31, p.vel.length(), p.pos.y - w.terrain.height(p.pos.x, p.pos.z), r.get("act", -1), (r.at as Vector3).distance_to(p.pos), cam.global_position.y - p.pos.y])
+		RenderingServer.render_loop_enabled = false; for k in keys + [KEY_SHIFT, KEY_CTRL]: _key(k, false)
+	RenderingServer.render_loop_enabled = true; get_tree().quit()
+## Is what one climbs over near enough to jump?
+func _swift_near(way: Vector3) -> bool: return w.player.surface(w.player.pos + way * 0.9).size() > 2
+## [where one comes from, which way, m/s besides that way, cord, how far along it] for a row of SWIFT, or [].
+func _swift_place(k: String) -> Array:
+	var flat := w.terrain.at(Vector2(41, 92)); var ahead := Vector3(0, 0, -1); var side := -1.0 if k.ends_with("_l") else 1.0; var t := Factory.tile(flat)
+	match k.get_slice("_", 0):
+		"flat": return [flat, ahead, Vector3.ZERO]
+		"air": return [flat + Vector3.UP * 1.6, ahead, Vector3.ZERO]
+		"hall":
+			return [Vector3((t.x + 6) * 2.0 - side * 0.75, flat.y + 1.0, flat.z), ahead, Vector3(0, 2.5, 0)]
+		"low", "high":
+			var b: Factory.B = w.fac.at(t + Vector2i(-6 if k == "low" else -10, -3)); if b == null: return []
+			return [Vector3(b.center().x, flat.y, b.center().y + b.size + 3.5), ahead, Vector3.ZERO]
+		"cord": var l: Array = Stage.CORDS; var x := w.terrain.at(Vector2(l[0]) * 2.0 + Vector2.ONE); var y := w.terrain.at(Vector2(l[1]) * 2.0 + Vector2.ONE); return [x.lerp(y, 0.12) + Vector3.UP, ((y - x) * Vector3(1, 0, 1)).normalized(), Vector3.ZERO, Cords.key(l[0], l[1]), 0.12 if l[0] < l[1] else 0.88]
+	var r := RandomNumberGenerator.new(); r.seed = int(a.get("place", 7)); var nat := w.terrain.nat; var lo: float = {cliff = 0.14, ramp = 0.42, hill = 0.86}[k.get_slice("_", 0)]; var hi: float = {cliff = 0.32, ramp = 0.66, hill = 0.96}[k.get_slice("_", 0)]
+	for i in 80000:
+		var from := Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)); var f: Vector4 = nat.face(from.x, from.y); if f.y < lo or f.y > hi or w.terrain.wet(from.x, from.y): continue
+		var out := Vector2(f.x, f.z).normalized(); var go := out if k == "hill" else out.orthogonal() * -side; var good := true; var at := from
+		for m in 14:
+			f = nat.face(at.x, at.y); var n := Vector2(f.x, f.z).normalized(); if f.y < lo or f.y > hi or n.dot(out) < 0.85: good = false; break
+			if k != "hill" and ((nat.face(at.x + n.x * 8.0, at.y + n.y * 8.0) as Vector4).w > f.w - 4.0 or (nat.face(at.x - n.x * 3.0, at.y - n.y * 3.0) as Vector4).w < f.w + 3.0): good = false; break
+			at += (n if k == "hill" else n.orthogonal() * -side)
+		if good: var y: float = (nat.face(from.x, from.y) as Vector4).w; return [Vector3(from.x + out.x * 0.6, y, from.y + out.y * 0.6) if k.begins_with("cliff") else Vector3(from.x, y + (0.0 if k == "hill" else 0.3), from.y), Vector3(go.x, 0, go.y), Vector3(-out.x, 2.0, -out.y) if k.begins_with("cliff") else Vector3.ZERO]
+	return []
 func _stream() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; if a.has("river"): _root = _ford()
 	p.pos = w.terrain.at(_root + Vector2(-6, 18)); if a.has("river"): w.garden.update(p.pos, 0.0, true); w.tv.update(p.pos, 0.0)
@@ -1124,6 +1218,40 @@ func _glide() -> void:
 		var m := func(j: int) -> float: var l: Array = took[i].map(func(x): return x[j]); l.sort(); return l[l.size() / 2]
 		print("GLIDE %s: window %.1f ms, world %.1f ms" % [["drawn", "made"][i], m.call(0), m.call(1)])
 	print("SHOT glide"); get_tree().quit()
+## `--shot depths`: in the deepest lake near home. Each row is one picture: clock, eye and what it looks at, both from the middle of the lake and the heights from its surface,
+## degrees seen, and per friend: from where, which way, metres a second. --only up,bed. --look x,y,z,x,y,z for another look at it, --frames 3 for more of each, --deep: that lake by its place.
+const DEPTHS := {
+	day = [0.38, Vector3(0, -2.6, 0), Vector3(7, -3.4, 5), 68, []], up = [0.42, Vector3(0, -3.2, 0), Vector3(2.4, 0, 1.6), 74, [[Vector3(-0.4, -1.9, 0.6), Vector3(1, 0, 0.1), 2.6]]], high = [0.40, Vector3(0, -0.7, 0), Vector3(7, 0.6, 5), 68, []],
+	bed = [0.38, Vector3(0, -3.0, 0), Vector3(6, -4.2, 4), 62, [[Vector3(4.2, -3.6, 1.6), Vector3(0.4, -0.10, 0.9), 2.4], [Vector3(3.0, -4.4, 4.6), Vector3(0.95, 0.05, -0.2), 3.2]]], dash = [0.38, Vector3(0, -2.4, 0), Vector3(6, -3.0, 4), 62, [[Vector3(5.0, -3.6, 1.0), Vector3(-0.3, -0.05, 1.0), 8.5]]],
+	night = [0.93, Vector3(0, -2.2, 0), Vector3(6, -2.4, 4), 66, [[Vector3(4.2, -3.2, 1.6), Vector3(0.3, 0.0, 0.9), 2.4]]], moon = [0.93, Vector3(0, -3.0, 0), Vector3(-2.2, 0, -2.4), 74, []], dusk = [0.735, Vector3(0, -2.4, 0), Vector3(-6, -1.4, 4), 66, []],
+	blood = [0.40, Vector3(0, -2.6, 0), Vector3(6, -2.4, 4), 66, [[Vector3(3.6, -3.4, 1.6), Vector3(0.3, 0.0, 0.9), 2.4]]], blood_up = [0.40, Vector3(0, -3.0, 0), Vector3(2.0, 0, 1.6), 74, []],
+	above = [0.38, Vector3(-2.0, 1.3, -1.6), Vector3(2.4, -1.0, 2.0), 62, [[Vector3(0.6, -2.5, 1.2), Vector3(0.9, 0.0, -0.3), 2.4], [Vector3(3.0, -3.4, 1.0), Vector3(0.2, 0.0, 0.9), 2.4]]], over = [0.38, Vector3(4.0, 4.0, -3.0), Vector3(-0.6, -1.0, 1.4), 62, [[Vector3(0.0, -2.3, 1.4), Vector3(0.9, 0.0, -0.3), 2.4], [Vector3(2.4, -3.4, 0.8), Vector3(0.2, 0.0, 0.9), 2.4]]],
+	skim = [0.38, Vector3(0, 0.10, 0), Vector3(6, -0.1, 4), 68, []], dip = [0.38, Vector3(0, -0.10, 0), Vector3(6, -0.25, 4), 68, []], shore = [0.38, Vector3.INF, Vector3.INF, 68, []]}
+func _depths() -> void:
+	var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; cam.near = 0.05; var g: float = w.terrain.level; var at := Vector2.ZERO; var best := -1e9; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	for i in range(-75, 76): for j in range(-75, 76):
+		var q := Vector2(i, j) * 8.0; if g - w.terrain.height(q.x, q.y) < 4.5: continue
+		var low := 99.0; for m in 8: var e := q + Vector2.from_angle(m * PI / 4.0) * 9.0; low = minf(low, g - w.terrain.height(e.x, e.y))
+		var v := low - q.length() * 0.004; if v > best: best = v; at = q
+	if a.has("deep"): var q := String(a.deep).split_floats(","); at = Vector2(q[0], q[1])
+	print("LAKE ", at, " ", snappedf(g - w.terrain.height(at.x, at.y), 0.1)); var o := Vector3(at.x, g, at.y); p.pos = w.terrain.at(at + Vector2(0, 60)); var bank := at; while w.terrain.height(bank.x, bank.y) < g and bank.distance_to(at) < 90.0: bank += Vector2(0.5, 0.0)
+	var friends: Array = [2, 3, 4, 5].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise; q.pos = w.terrain.at(at + Vector2(0, 70)); q.stamp = s.time
+	w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); cam.look_at_from_position(o + Vector3(2, 3, 2), o); await _friends(0.6); var glass := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(glass, true)
+	for n: String in DEPTHS:
+		if only and not n in only: continue
+		var q: Array = DEPTHS[n]; var eye: Vector3 = o + q[1]; var to: Vector3 = o + q[2]; if n == "shore": eye = Vector3(bank.x - 5.0, g - 1.0, bank.y); to = Vector3(bank.x + 1.0, g - 0.7, bank.y + 1.0); eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 0.4)
+		if a.has("look"): var u := String(a.look).split_floats(","); eye = o + Vector3(u[0], u[1], u[2]); to = o + Vector3(u[3], u[4], u[5])
+		var red := n.begins_with("blood"); if red and not w.feature("plagues").here("blood"): s.level = maxi(s.level, Data.PLAGUE.level); s.parts.plagues.begin("blood"); w.feature("plagues").state(s.parts.plagues.state()); w.feature("plagues").view.settle()
+		elif not red and w.feature("plagues").here("blood"): s.parts.plagues.finish(false); w.feature("plagues").state(s.parts.plagues.state()); w.feature("plagues").view._red = 0.0; w.feature("plagues").view._wet(0.0)
+		s.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; cam.fov = q[3]; cam.look_at_from_position(eye, to); var t0 := t
+		while t - t0 < 2.4:
+			for i in friends.size():
+				var f: Sim.P = friends[i]; f.stamp = s.time; if i >= q[4].size(): f.pos = w.terrain.at(at + Vector2(i * 2, 70)); f.anim = 0; continue
+				var r: Array = q[4][i]; var d := (r[1] as Vector3).normalized(); f.pos = o + r[0] + d * r[2] * (t - t0 - 2.1); f.yaw = atan2(-d.x, -d.z); f.look = f.yaw; f.pitch = asin(d.y); f.anim = Figures.SWIM; f.moving = true
+			RenderingServer.render_loop_enabled = t - t0 > (1.4 if n == "dash" else 2.15); await get_tree().process_frame
+		var ms := []; for k in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; ms.append(RenderingServer.viewport_get_measured_render_time_gpu(glass)); get_viewport().get_texture().get_image().save_png("%s_%s%s.png" % [out, n, "" if k == 0 else str(k)])
+		ms.sort(); print("SHOT depths %s under %.2f, %d draws, gpu %.1f ms" % [n, w.depths.under, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ms[ms.size() / 2]])
+	get_tree().quit()
 ## `--shot bow`: a giant comes through the wood, a picture at every step. --what harvester|leviathan|behemoth, --frames N, --step metres.
 func _bow() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var what := String(a.get("what", "harvester")); var best := Vector3.INF; var most := 0
@@ -1213,7 +1341,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1557,3 +1685,43 @@ func _clearly(c: Node) -> bool:
 	var k := 1.0
 	while c is CanvasItem: k *= (c as CanvasItem).modulate.a; c = c.get_parent()
 	return k > 0.5
+
+## `--shot camp`: held ground, a picture each for day, night, from the field, inside and after it has fallen. `--shot spoils`: the five in the grass.
+## `--only near,night` takes just those.
+func _camp() -> void:
+	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; var f: Feature = w.feature("strongholds"); var part = s.parts.strongholds; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	s.raid_t = 0.0; part._look(); f.state(part.state()); var held: Array = Strongholds.places(w.terrain)
+	var snap := func(n: String, clock: float, eye: Vector3, to: Vector3) -> void:
+		s.clock = clock; w.st.clock = clock; w.sky.clock = clock; w.sky._last = -1.0; w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); cam.fov = 62.0
+		for i in 16: cam.look_at_from_position(eye, to); RenderingServer.render_loop_enabled = i >= 13; await get_tree().process_frame   # drawn only at the end: without a card a picture takes seconds
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT camp ", n)
+	var ground := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
+	w.hud.visible = false
+	if a.shot == "spoils":
+		var at: Vector2 = held[0].at + Vector2(0, 9); p.pos = w.terrain.at(at + Vector2(0, 40))
+		var row := {at = [], spoils = PackedInt32Array()}; for i in 5: var q := at + Vector2((i - 2) * 1.1, 0); row.spoils.append_array([i + 1, i, roundi(q.x * 10.0), roundi(q.y * 10.0)])
+		var keep: Dictionary = part.state(); keep.spoils = row.spoils
+		for i in 5: var q := at + Vector2((i - 2) * 1.1, 0); part.spoils[i + 1] = [i, q, 300.0]
+		f.state(keep); await snap.call("day", 0.40, ground.call(at + Vector2(0.3, 3.6), 1.7), ground.call(at, 0.1)); await snap.call("night", 0.93, ground.call(at + Vector2(0.3, 3.6), 1.7), ground.call(at, 0.1))
+		get_tree().quit(); return
+	var views := []   ## [name, id of the place, clock]
+	for n in ["near", "night", "field", "inside", "fallen"]: views.append([n, 2, 0.93 if n == "night" else 0.40])
+	for h in [4, 5, 6]: views.append(["house%d" % held[h].house, h, 0.40])
+	for v: Array in views:
+		if only and not v[0] in only: continue
+		var q: Dictionary = held[v[1]]; var c: Vector2 = q.at; var way: Vector2 = ((Data.erg_center(q.field) if q.kind else Vector2.ZERO) - c).normalized(); var side := way.orthogonal()
+		var eye: Vector3 = ground.call(c + way * 11.0 + side * 5.0, 3.0); var to: Vector3 = ground.call(c + way * 1.0, 1.6)
+		if v[0] == "field": eye = ground.call(c + way * 55.0 + side * 8.0, 4.0); to = ground.call(c, 3.0)
+		if v[0] == "inside": eye = ground.call(c + way * 2.0 - side * 5.5, 1.7); to = ground.call(c + way * 2.0 + side * 3.0, 0.9)
+		p.pos = w.terrain.at(c + way * 30.0); s.players[w.my_id].pos = p.pos; s.players[w.my_id].stamp = s.time
+		if v[0] == "fallen":
+			await snap.call("standing", v[2], eye, to)
+			for h in part.list: if h.q.id == v[1]: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
+			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_falling.png")
+		await snap.call(v[0], v[2], eye, to)
+	if not only or "map" in only:
+		w.hud.visible = true; s.players[w.my_id].pos = w.terrain.at(Vector2(40, 40)); p.pos = s.players[w.my_id].pos; for h in part.list: f._seen[h.q.id] = true
+		w.hud.open("map"); for i in 30: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_map.png")
+	get_tree().quit()

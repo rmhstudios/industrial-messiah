@@ -23,6 +23,7 @@ flowchart LR
 |---|---|
 | [Getting started](getting-started.md) | What to do in the first hour, step by step |
 | [Controls](controls.md) | Every key and controller button |
+| [Moving fast](movement.md) | Hops, dash, slide, slopes, walls, ledges, swimming and diving |
 | [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
@@ -50,6 +51,7 @@ flowchart LR
 | [Silver dove and great eagle](birds.md) | Flying by beating wings, breath, rising air, claws |
 | [Behemoth village](behemoth-village.md) | Living on the back of the Behemoth |
 | [Chariots](chariots.md) | Golden tracks, stops, orders, signal lamps |
+| [Scarlet cords](scarlet-cords.md) | Posts and cords to ride along |
 
 ## Danger
 
@@ -60,6 +62,7 @@ flowchart LR
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
+| [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
 | [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |
 

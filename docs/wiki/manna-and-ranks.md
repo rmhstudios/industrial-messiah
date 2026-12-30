@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs scripts/sim/parts/fertile.gd scripts/client/features/fertile.gd native/src/fertile.rs Data.FERTILE Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
+<!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs scripts/sim/parts/offering.gd scripts/sim/parts/fertile.gd scripts/client/features/fertile.gd native/src/fertile.rs Data.FERTILE Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
 # Manna and ranks
 
-All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing.
+All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing. From rank 5 on a rank also asks for an [offering](#the-offering) of goods.
 
 ![A harvester gathers manna](../../media/harvester.jpg)
 
@@ -97,7 +97,7 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 8 | **Firstfruits** | 250,200 | 500,400 | charter for the Vale of Siddim, seraph, great bows, set a watch, Psalm of Plenty |
 | 9 | **Voice in the Wilderness** | 427,500 | 855,000 | pilgrim shrines, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
 | 10 | **Prophet of Throughput** | 676,800 | 1,353,600 | charter for the Valley of Dry Bones, logic cores, mighty harvesters, skilful works |
-| 11 | **Divider of Waters** | 1,089,000 | 2,178,000 | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night |
+| 11 | **Divider of Waters** | 1,089,000 | 2,178,000 | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night, Psalm of Skill |
 | 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | pillar of fire |
 | 13 | **The Awaited** | 2,610,000 | 5,220,000 | charter for the Land of Nod, deep drilling, light of the camp, perfect works |
 | 14 | **Shadow of the Messiah** | 3,960,000 | 7,920,000 | leviathan, the colossus |
@@ -105,6 +105,38 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 16 | **Keeper of Eden** | 9,000,000 | 18,000,000 |  |
 
 <!-- /data -->
+
+## The offering
+
+From rank 5 on the manna alone is not enough: the next rank also asks for goods. Give them at the **scriptorium**, out of your stores, all at once or a part at a time.
+
+- The rank comes when both are there, the manna and the goods, in either order.
+- Manna goes on counting while the goods are wanting. If the manna is there first, you are told once.
+- Only the next rank can be given for. What is given does not come back.
+- A larger crew is asked for more.
+
+[Brass fittings, gold fittings and cunning work](items-and-recipes.md#goods-that-raise) are made in the craftsmen's hall.
+
+<!-- data:offering -->
+
+| Rank | Title | Solo | Group |
+|--:|---|---|---|
+| 5 | **Foreman of the Field** | 150 gearset | 300 gearset |
+| 6 | **Serpent Keeper** | 200 fireforged steel, 60 circuit | 400 fireforged steel, 120 circuit |
+| 7 | **Baron of Streams** | 500 brass fittings, 60 motor | 1,000 brass fittings, 120 motor |
+| 8 | **Firstfruits** | 2,000 brass fittings, 400 pot of manna | 4,000 brass fittings, 800 pot of manna |
+| 9 | **Voice in the Wilderness** | 6,000 brass fittings, 100 heavy frame | 12,000 brass fittings, 200 heavy frame |
+| 10 | **Prophet of Throughput** | 2,500 gold fittings | 5,000 gold fittings |
+| 11 | **Divider of Waters** | 8,000 gold fittings | 16,000 gold fittings |
+| 12 | **Rider of the Whirlwind** | 13,000 gold fittings, 150 logic core | 26,000 gold fittings, 300 logic core |
+| 13 | **The Awaited** | 2,000 cunning work, 12,000 brass fittings | 4,000 cunning work, 24,000 brass fittings |
+| 14 | **Shadow of the Messiah** | 6,000 cunning work | 12,000 cunning work |
+| 15 | **The Last Harvest** | 14,000 cunning work | 28,000 cunning work |
+| 16 | **Keeper of Eden** | 20,000 cunning work | 40,000 cunning work |
+
+<!-- /data -->
+
+## With each rank
 
 With rank come other things:
 

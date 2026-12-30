@@ -18,14 +18,16 @@ func act(a: String, d := []) -> void:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1)
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1)
 		"raise": w.feature("trowel").guess(q, d)
+		"offer": w.feature("offering").guess(q, d[0])
 		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b, w.covenant), 0.0, -1); _gone(q, b)
 		"rotate": if b and b.type not in ["hub", "hatch"]: w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
-		"deck_build": _raise(q, d[0], d[1], d[2])
-		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1])
+		"deck_build": _raise(q, d[0], d[1], d[2], d[3] if d.size() > 3 else 1)
+		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1], d[2] if d.size() > 2 else 1)
+		"deck_raise": w.feature("trowel").guess(q, d, true)
 		"deck_remove":
-			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [x.def.cost, x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
+			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [Tiers.price(x.type, x.tier, w.covenant), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
 			_spend(q, back, 0.0, -1)
 		"deck_load":
 			var f: Factory.B = w.feature("village").deck.piece(d[0]); var p: Dictionary = w.my_stat()[3].duplicate(); if f == null or f.kind != "crate": return
@@ -97,8 +99,8 @@ func _back(id: int) -> void: _temps.erase(id); w.gone(id, false); if _under.has(
 ## The host took it away meanwhile, so it does not come back.
 func lost(id: int) -> void: for k in _under.keys(): if _under[k][0] == id: _under.erase(k)
 ## The same on the back of the Behemoth. The feature `village` keeps what stands there.
-func _raise(q: int, type: String, at: Vector2i, rot: int) -> void:
-	var cost: Dictionary = w.build_cost(type); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next): _next += 1; _pay(q, cost)
+func _raise(q: int, type: String, at: Vector2i, rot: int, tier: int) -> void:
+	var cost: Dictionary = w.feature("trowel").build_cost(type, tier); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next, tier): _next += 1; _pay(q, cost)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _back(b.id)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:
@@ -115,4 +117,4 @@ func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _back(id)   # refused
-	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])
+	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

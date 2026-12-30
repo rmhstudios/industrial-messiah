@@ -20,7 +20,6 @@ func _ready() -> void:
 		works[q.field] = e
 static func _path(n: String) -> String:
 	var p := "diggings/" + n
-	if not ResourceLoader.exists("res://assets/models/%s.glb" % p): return "camps/tent_big"   # FALLBACK until the models of the works are in: take this line out
 	return p
 ## A model and its plain shape for the distance, the cloth of both in the colour of the house.
 func _both(n: String, house: int) -> Node3D:

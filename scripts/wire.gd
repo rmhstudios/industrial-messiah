@@ -35,11 +35,11 @@ static func unpack_ents(b: PackedByteArray) -> Array:   ## [stamp, rows, part, p
 		var a := [id, KINDS[f & 15], SUBS[sub], _placed(s), _placed(s), _angled(s), STATES[g & 63], s.get_half(), s.get_u8() / 255.0]
 		a.append_array([s.get_32() if f & 64 else 0, s.get_float() if f & 128 else 0.0, s.get_float() if g & 64 else 0.0, f & 16 > 0, s.get_8() if g & 128 else -1, f & 32 > 0]); rows.append(a)
 	return [stamp, rows, k, parts]
-## What somebody steers and what holds them is only there when it is so.
+## What somebody steers and what holds them is only there when it is so. Then the weapon in hand, see `Arms.byte`, and what only it can do while that goes on.
 static func pack_people(rows: Array) -> PackedByteArray:
 	var s := StreamPeerBuffer.new(); s.put_u8(rows.size())
 	for a in rows:
-		var steers: bool = a[5] != 0 or a[6] != 0; s.put_u8(int(a[7]) | int(a[8]) << 1 | int(a[5] != 0) << 2 | int(a[6] != 0) << 3 | int(a[13] != 0 or a[14] != 0) << 4)
+		var steers: bool = a[5] != 0 or a[6] != 0; s.put_u8(int(a[7]) | int(a[8]) << 1 | int(a[5] != 0) << 2 | int(a[6] != 0) << 3 | int(a[13] != 0 or a[14] != 0) << 4 | int(a[16] != 0) << 5)
 		s.put_32(a[0]); for i in 3: _place(s, a[1][i])
 		_angle(s, a[2]); _angle(s, a[12]); s.put_8(clampi(roundi(a[3] * 80.0), -127, 127)); s.put_u8(a[4]); s.put_u32(clampi(roundi(a[9] * 8192.0), 0, 0xffffffff))
 		if a[5]: s.put_u32(a[5])
@@ -47,13 +47,14 @@ static func pack_people(rows: Array) -> PackedByteArray:
 		if steers: for i in 3: _place(s, a[10][i])
 		if steers: _angle(s, a[11])
 		if a[13] or a[14]: s.put_32(a[13]); s.put_u8(a[14])
+		s.put_u8(a[15]); if a[16]: s.put_u8(a[16])
 	return s.data_array
 static func unpack_people(b: PackedByteArray) -> Array:
 	var s := StreamPeerBuffer.new(); s.data_array = b; var rows := []
 	for i in s.get_u8():
 		var f := s.get_u8(); var id := s.get_32(); var at := Vector3(_placed(s), _placed(s), _placed(s)); var yaw := _angled(s); var look := _angled(s); var pitch := s.get_8() / 80.0; var anim := s.get_u8(); var stamp := s.get_u32() / 8192.0
 		var a := [id, at, yaw, pitch, anim, s.get_u32() if f & 4 else 0, s.get_u32() if f & 8 else 0, f & 1 > 0, f & 2 > 0, stamp]
-		a.append_array([Vector3(_placed(s), _placed(s), _placed(s)), _angled(s)] if f & 12 else [Vector3.ZERO, 0.0]); a.append(look); a.append_array([s.get_32(), s.get_u8()] if f & 16 else [0, 0]); rows.append(a)
+		a.append_array([Vector3(_placed(s), _placed(s), _placed(s)), _angled(s)] if f & 12 else [Vector3.ZERO, 0.0]); a.append(look); a.append_array([s.get_32(), s.get_u8()] if f & 16 else [0, 0]); a.append(s.get_u8()); a.append(s.get_u8() if f & 32 else 0); rows.append(a)
 	return rows
 
 ## What has changed from `a` to `b`: [what is new or other, what is gone, the same for every dictionary in both]. Empty when nothing has.

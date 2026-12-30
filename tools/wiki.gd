@@ -4,8 +4,8 @@ extends SceneTree
 ## what follows a second colon is handed to it, as in `buildings:Power`.
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
-var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, fleet = _fleet, works = _works}
+var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -88,12 +88,21 @@ func _psalms() -> Array:
 	return _table([">Rank", "Psalm", ">First verse, talents", "Goods", "Each verse"], Data.PSALMS.values().map(func(d): return [d.level, "**%s**" % d.name, _num(d.cost), _goods(d.items), _gain(d.desc, d.gain)]))
 func _gear() -> Array:
 	return _table(["", "Gear", "Cost", "Research, rank", ""], Data.GEAR.keys().map(func(k): var d: Dictionary = Data.GEAR[k]; return [_pic("gear_" + k), "**%s**" % d.name, _goods(d.cost), _tech(d), d.say.format({shield = "G", jawbone = "4"})]))
+func _weapons() -> Array:
+	return _table(["Weapon", ">Quick", ">Every, s", ">Slow", ">Reach, m", "Hands"], Data.WEAPONS.values().map(func(d): return ["**%s**" % d.name, _num(d.quick), _num(d.gap), _num(d.heavy), _num(d.reach), "two" if d.two else "one"]))
+func _armtiers() -> Array:
+	return _table([">Tier", "", ">Harm", "Costs", ">Rank", "Research"], range(Data.ARM_TIERS.size()).map(func(i): var d: Dictionary = Data.ARM_TIERS[i]; return [i + 1, "**%s**" % d.name, "×%s" % _num(d.factor), _goods(d.goods), d.rank if d.has("tech") else "", "[%s](research.md)" % Data.TECHS[d.tech].name if d.has("tech") else ""]))
+func _imbues() -> Array:
+	return _table(["Imbuement", "What it does", "Made of"], Data.IMBUE.values().map(func(d): return ["**%s**" % d.name, d.say, "cannot be made" if d.get("won", false) else _goods(d.goods)]))
 func _ranks() -> Array:
 	return _table([">Rank", "Title"] + PLAYED.map(func(c): return ">" + Data.CREWS[c].name) + ["Opens"], range(Data.PROPHECIES.size()).map(func(i):
 		var p: Dictionary = Data.PROPHECIES[i]; var opens := Data.ERGS.filter(func(e): return e.level == i and e.charter > 0).map(func(e): return "charter for the %s" % e.name)
 		for k in Data.TECHS: if Data.TECHS[k].level == i: opens.append(Data.TECHS[k].name.to_lower())
 		for k in Data.PSALMS: if Data.PSALMS[k].level == i: opens.append(Data.PSALMS[k].name)
 		return [i, "**%s**" % p.title] + PLAYED.map(func(c): return _num(roundf(p.pct * _reserve(c)))) + [", ".join(opens)]))
+func _offering() -> Array:
+	return _table([">Rank", "Title"] + PLAYED.map(func(c): return Data.CREWS[c].name), range(Data.PROPHECIES.size()).filter(func(i): return Data.PROPHECIES[i].has("offer")).map(func(i):
+		return [i, "**%s**" % Data.PROPHECIES[i].title] + PLAYED.map(func(c): return _goods(Data.offer(i, c)))))
 func _fields() -> Array:
 	return _table(["Field", ">Rank", ">Charter, talents", ">Metres from home", ">Share of the manna"], Data.ERGS.map(func(e): return ["**%s**" % e.name, e.level, _num(e.charter) if e.charter else "yours", e.dist, "%d %%" % roundi(e.share * 100.0)]))
 func _soil() -> Array:

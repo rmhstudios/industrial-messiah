@@ -92,13 +92,26 @@ fn frame(y: Vector3, f: Vector3) -> Basis { let y = y.normalized(); let x = y.cr
 pub fn arm(cut: Cut, t: f32, view: bool) -> [Basis; 3] {
     let keys: &[Key] = match cut { Cut::Light(true) => if view { &DOWN_VIEW } else { &DOWN }, Cut::Light(false) => if view { &UP_VIEW } else { &UP }, Cut::Heavy => if view { &OVER_VIEW } else { &OVER }, Cut::Wind => &RAISED, Cut::Block => &GUARD };
     let (mut at, blade, edge) = along(keys, t); if view { at += match cut { Cut::Light(_) | Cut::Heavy => Vector3::ZERO, Cut::Block => Vector3::new(-0.02, 0.04, -0.06), _ => Vector3::new(0.0, 0.12, -0.08) }; }
+    solve(at, blade, edge, view, false)
+}
+/// The arm that puts the fist at `at`. free: a wrist does not hold the blade back, because two hands lead it and each lies on the haft as it can, see `grasp`.
+pub fn solve(at: Vector3, blade: Vector3, edge: Vector3, view: bool, free: bool) -> [Basis; 3] {
     let (s, e, h) = (v(S), v(E), v(H)); let (l1, l2) = ((e - s).length(), (h - e).length()); let to = at - s; let d = to.length().clamp(0.20, l1 + l2 - 0.012); let dir = to.normalized();
     // The elbow hangs down and out. When the hand is behind the shoulder it goes up and out instead, or the arm would break.
     let high = ((at.y - 1.55) / 0.3).clamp(0.0, 1.0); let pole = if view { Vector3::new(1.30, -0.85 + high * 0.6, 0.35) } else { Vector3::new(0.75, -0.85 + high * 0.9, 0.35 - high * 0.75) }; let side = pole - dir * pole.dot(dir); let side = if side.length() > 1e-3 { side.normalized() } else { Vector3::DOWN }; let c = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0);
     let elbow = s + (dir * c + side * (1.0 - c * c).sqrt()) * l1; let fist = s + dir * d; let front = -side; let rest = Vector3::FORWARD;
-    let upper = frame(s - elbow, front) * frame(s - e, rest).transposed(); let mut fore = frame(elbow - fist, front) * frame(e - h, rest).transposed();
+    let upper = frame(s - elbow, front) * frame(s - e, rest).transposed(); let mut fore = frame(elbow - fist, front) * frame(e - h, rest).transposed(); let axis = (h - e).normalized() * -1.0;
+    let sword = laid(blade, edge); if free { let twist = (fore.transposed() * grasp(blade, elbow - fist)).get_euler_with(EulerOrder::YXZ).y.clamp(-2.2, 2.2); fore = fore * Basis::from_axis_angle(axis, twist * 0.65); return [upper, upper.transposed() * fore, (fore.transposed() * sword).orthonormalized()]; }
     // The sword as it should lie, then what a wrist allows. Turning about its own length is the forearm's work.
-    let y = -(edge - blade * edge.dot(blade)).normalized(); let sword = Basis::from_cols(y.cross(-blade), y, -blade); let want = (fore.transposed() * sword).orthonormalized();
+    let want = (fore.transposed() * sword).orthonormalized();
     let r = want.get_euler_with(EulerOrder::YXZ); let twist = r.y.clamp(-2.2, 2.2); let wrist = Basis::from_euler(EulerOrder::YXZ, Vector3::new(r.x.clamp(-1.20, 0.55), twist * 0.35, r.z.clamp(-0.75, 0.75)));
-    let axis = (h - e).normalized() * -1.0; fore = fore * Basis::from_axis_angle(axis, twist * 0.65); [upper, upper.transposed() * fore, wrist]
+    fore = fore * Basis::from_axis_angle(axis, twist * 0.65); [upper, upper.transposed() * fore, wrist]
+}
+/// A blade that points and cuts this way: the tip along -z, the edge along -y.
+fn laid(blade: Vector3, edge: Vector3) -> Basis { let y = -(edge - blade * edge.dot(blade)); let y = if y.length() > 1e-3 { y.normalized() } else { Vector3::UP }; Basis::from_cols(y.cross(-blade).normalized(), (-blade).cross(y.cross(-blade)).normalized(), -blade) }
+/// How a fist lies round a haft that points along `blade`, thumb towards the tip: turned about it as the forearm comes, and slanted across it when that comes from too far
+/// along it. So a wrist bends about 40 degrees at most, and the haft lies through the palm at an angle as it does in a real one.
+pub fn grasp(blade: Vector3, elbow: Vector3) -> Basis {
+    let z = -blade; let e = elbow.normalized(); let y = e - z * e.dot(z); let y = if y.length() > 1e-3 { y.normalized() } else { Vector3::UP }; let b = Basis::from_cols(y.cross(z).normalized(), y, z);
+    let bend = e.dot(z).clamp(-1.0, 1.0).asin(); let more = (bend - bend.clamp(-0.7, 0.7)).clamp(-0.55, 0.55); b * Basis::from_axis_angle(Vector3::RIGHT, more)
 }

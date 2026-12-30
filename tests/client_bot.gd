@@ -188,6 +188,16 @@ func have(cost: Dictionary, n := 1) -> void:
 func put(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> void: await have(Data.BUILDINGS[type].cost, 1 if to.x == 9999 else absi(to.x - tile.x) + absi(to.y - tile.y) + 1); await place(type, tile, rot, to)
 func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y / 2))
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
+## The nearest camp of squatters, by hand: fight whoever gets up, then hold {use} at the banner.
+func _do_squat(g: Array) -> void:
+	var s := Net.sim; var p := w.player; var at: Vector2 = g[0]; var back := p.weapon; await walk(at + (p.p2() - at).normalized() * 9.0, 2.0); p.weapon = 1; var from := t
+	while t - from < 120.0 and not p.dead:
+		var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and e.pos.distance_to(at) < 40.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
+		if near == null: break
+		key(KEY_W, near.pos.distance_to(p.p2()) > 1.9); duel(near); await get_tree().process_frame
+	for q: Key in [KEY_W, KEY_S, KEY_SHIFT]: key(q, false)
+	mouse(false); mouse(false, MOUSE_BUTTON_RIGHT); p.weapon = back
+	await walk(at + (p.p2() - at).normalized() * 2.0, 0.6); await look(w.terrain.at(at) + Vector3.UP * 1.6); await wait(0.5); key(KEY_E, true); await wait(Data.HELD.hold + 0.6); key(KEY_E, false)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
 func _do_deposit(g: Array) -> void: await walk(g[0], 10.0); await tap(KEY_E)
 func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))
@@ -329,7 +339,7 @@ func raid() -> bool:
 		s._count_buildings()
 		me.hp = 100.0; me.water = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(house); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0; _stuck = 0.0; _side = 0.0; var stood := s.fac.all.size()
-		while not s.raid.is_empty() and not p.dead and t - from < 240.0:
+		while not s.raid.is_empty() and not p.dead and t - from < 160.0:
 			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()
 			else:
 				var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
@@ -339,7 +349,7 @@ func raid() -> bool:
 		var left := {}; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": left[e.sub] = left.get(e.sub, 0) + 1
 		var well: bool = s.raids_won > won and not p.dead; held += int(well); for q: Key in [KEY_W, KEY_S, KEY_SHIFT]: key(q, false)
 		mouse(false); mouse(false, MOUSE_BUTTON_RIGHT)
-		var why := "won" if well else "fell" if p.dead else "out of time" if t - from >= 240.0 else "lost the cottage"
+		var why := "won" if well else "fell" if p.dead else "out of time" if t - from >= 160.0 else "lost the cottage"
 		note("%s: %d raiders of house %d, %s after %.0f s, lowest health %.0f, %d parries, %d of %d buildings gone%s" % ["first raid" if rank == 0 else "rank %d" % rank, n, house, why, t - from, 0.0 if p.dead else low, _parried, stood - s.fac.all.size(), stood, "" if left.is_empty() else ", left %s" % left]); _parried = 0
 		if s.raid: s.parts.raids.end(false)
 		s.ruins.clear(); if p.dead: me.dead = 0.05
@@ -354,7 +364,7 @@ func _works(n: int) -> Array:
 		if out.size() < n and q.length() > 8.0 and Net.sim.fac.can_place(type, q) == "": out.append([type, q])
 	return out
 var _wound := {}; var _coming := {}; var _from := -1.0; var _early := 0.1; var _whom := 0; var _parried := 0   ## who has drawn back: when that blow lands. When a slow blow was begun, how long before it lands the blade is raised
-var _out := 0.0; var _most := 0.6; var _free := 0.0; var _last := Vector2.ZERO; var _stuck := 0.0; var _side := 0.0; var _way := 1.2
+var _out := 0.0; var _most := 0.6; var _free := 0.0; var _last := Vector2.ZERO; var _stuck := 0.0; var _side := 0.0; var _way := 1.2; var _back := false
 ## One picture of somebody who knows how to fight, by what they see and no more.
 func _fence() -> void:
 	var p := w.player; var o := p.p2(); var best := {}; var least := INF
@@ -383,12 +393,12 @@ func _fence() -> void:
 		if soon > 0.7 and t - _from > 0.3 and (window or t - _from > 0.9) and best.state != "aside" and (not best.auto or t - _from > 0.9): mouse(false); _from = -1.0
 	elif p.act == 0 and slow and soon > 0.9: _from = t; mouse(true)
 	elif p.act == 0 and not slow and soon > 0.45: mouse(true); mouse(false)
-## Forward or not, at a run or not, and round whatever is in the way: further to the side each time, and out into the open by the door if that is no good.
+## Forward or not, at a run or not, and round whatever is in the way: further to the side each time, and if that is no good into the open, by the door or away from the base in turn.
 func _go(on: bool, run: bool) -> void:
 	var p := w.player; key(KEY_S, false); key(KEY_W, on or _out > 0.0); key(KEY_SHIFT, run or _out > 0.0); _side = maxf(0.0, _side - 1.0 / 30.0); _out = maxf(0.0, _out - 1.0 / 30.0); _free += 1.0 / 30.0
 	_stuck = _stuck + 1.0 / 30.0 if (on or _out > 0.0) and p.p2().distance_to(_last) < 0.04 else 0.0; _last = p.p2(); if _free > 4.0: _most = 0.6
-	if _stuck > 0.3: _stuck = 0.0; _free = 0.0; _side = _most; _most += 0.6; _way = -_way if _most > 1.8 else _way; if _most > 3.0: _most = 0.6; _out = 4.0
-	if _out > 0.0: var d := Vector2(0, 14) - p.p2(); p.yaw = atan2(-d.x, -d.y)
+	if _stuck > 0.3: _stuck = 0.0; _free = 0.0; _side = _most; _most += 0.6; _way = -_way if _most > 1.8 else _way; if _most > 3.0: _most = 0.6; _out = 4.0; _back = not _back
+	if _out > 0.0: var d := Vector2(0, 14) - p.p2() if _back else p.p2(); p.yaw = atan2(-d.x, -d.y)
 	if _side > 0.0: p.yaw += _way
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)

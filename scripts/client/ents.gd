@@ -78,7 +78,8 @@ func crowd(ps: Array) -> void:
 			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.enter(p.beat, q[0], a[1] if frame(a[13], a[14]) == k else q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
 			elif p.on and on == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
 			p.on = on; p.seat = place
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.eyes = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.eyes = a[12]; if id != w.my_id: p.arm = a[15]; p.only = a[16]
+		if id == w.my_id or a[9] <= 0.0 or late: continue
 		p.beat.heard(a[9]); if frame(a[13], a[14]) == p.frame: p.track.push(a[9], a[1], a[2])   # else it is from before they changed over
 		var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
@@ -99,21 +100,27 @@ func load_() -> int:
 func dress(id: int) -> void: if people.has(id): w.figs.wear(people[id].fig, World.mine() if id == w.my_id else Look.clean(w.looks.get(id)), id)
 func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 
-## Your sword, judged by what you see. Shows the result and returns the ids for the host.
-func cut(heavy: bool, yaw: float) -> Array:
+## Your blow, judged by what you see and by the same rules as the host's. Shows the result and returns the ids for the host. blow: 0 1 2 quick, 3 heavy.
+func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
+	if blow < 0: blow = 3 if heavy else 0
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
-	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
+	var arms: Feature = w.feature("arms"); var tier: int = arms.tier(w.my_id, weapon); var num: int = Data.WEAPONS[weapon].num
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might()
+	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var girth: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - girth
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or e.state == "seized" or (far > 1.0 and f.dot(d.normalized()) < 0.35): continue
-		ids.append(e.id); var at: Vector3 = w.terrain.at((e.pos as Vector2).move_toward(o, girth)) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
-		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Sim.struck(e, heavy, was == "guard", now); if e.state != was: e.sure = now + 0.4
+		if e.kind != "enemy" or ground(e.pos) < low or e.state == "seized" or not Arms.met(weapon, blow, o, yaw, e.pos, girth): continue
+		ids.append(e.id); var at: Vector3 = w.terrain.at((e.pos as Vector2).move_toward(o, girth)) + Vector3.UP * 1.2
+		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Arms.meet(e, weapon, blow, ctx, was == "guard", now); if e.state != was: e.sure = now + 0.4
 		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); w.tempo.strike(0); continue
 		if by: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id)
 		var flesh: bool = e.sub not in ["", "drone", "cover", "works"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
-		var down := wound(e, dmg); if flesh: w.tempo.strike(2 if down else int(heavy))
+		var down := wound(e, dmg)
+		if not flesh: continue
+		if down: w.tempo.strike(2)
+		else: w.tempo.land(num, mini(blow, 3))
 	return ids
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
 func wound(e: Dictionary, dmg: float) -> bool:
@@ -657,7 +664,7 @@ var over := {}   ## peer -> [pos, yaw, look, action] to draw instead of what the
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
-	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
+	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = minf(pl.ground_speed, 14.0); p.vel = pl.vel
 	elif p.frame: _walker(p, dt)
 	else:
 		var o: Vector3 = p.pos; var tr: Vector4 = (p.track as NativeTrack).play(dt); p.pos = Vector3(tr.x, tr.y, tr.z); p.yaw = tr.w; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
@@ -670,25 +677,36 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.on > 0 and p.seat == Data.CLAWS.seat and view.get(p.on, {}).get("kind", "") == "eagle": an = Figures.CARRIED; wp = 0
 	elif p.dead:
-		an = Figures.DEAD; if w.fac.water > -INF and Flood.swims(w.fac.water - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = w.fac.water - 0.06   # where friends can see them
+		an = Figures.DEAD; var top: float = pl.water(); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
 	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
-	elif an == Figures.CLIMB: wp = 0   # both hands are needed
+	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):
 		var o: Array = over[id]; if o: at = o[0]; p.yaw = o[1]; p.look = o[2]; an = o[3]; wp = 0; p.spd = 0.0
 		else: hide = true
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
-	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
+	var arms: Feature = w.feature("arms")
+	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
+	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
+	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water() - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
+	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
+	elif me and an == Figures.VAULT and pl._over: w.figs.nat.meet(p.fig, pl._over[1].y - at.y)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
+## Metres from a friend who runs along a wall to that wall, so that the feet are on it. 0: nobody knows.
+func _wall_by(at: Vector3, yaw: float, left: bool) -> float:
+	var far: float = Data.GAIT.reach; var o: Vector4 = w.terrain.nat.wall(at, far, Data.GAIT.ramp); var gap := o.y if o.w > 0.0 else far; var s: Vector3 = w.solid.beside(at, gap); if s: gap = s.y
+	if not w.fac.shell.is_empty(): var r := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0); gap = minf(gap, w.player.panel(at, Vector3(signf(r.x), 0, 0) if absf(r.x) > absf(r.z) else Vector3(0, 0, signf(r.z))))
+	return gap if gap < far else 0.0
 ## The middle of a body and its face. Whoever is carried or floats lies where they are, all others stand on it.
-func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.98)
-func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) else Vector3.UP * 1.64)
+func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.42 if low(p) else 0.98)
+func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) or low(p) else Vector3.UP * 1.64)
 static func lies(p: Dictionary) -> bool: return p.get("act", 0) in [Figures.CARRIED, Figures.FLOAT]
+static func low(p: Dictionary) -> bool: return p.get("act", 0) == Figures.SLIDE
 func seat(e: Dictionary) -> Vector3: return e.hand if e.has("hand") else _hold(e)
 func _hold(e: Dictionary) -> Vector3:
 	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at

@@ -112,4 +112,4 @@ Friends may cross blades when both wish it. Each turns on **Blades** in the [set
 - If you are struck while you carry somebody on your shoulder, you drop them.
 - The [scapegoat](scapegoat-and-chronicle.md) draws raiders, takes a quarter less damage and hits a quarter harder.
 
-[All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Defence](defence.md) · [Serpents](serpents.md)
+[All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Defence](defence.md) · [Serpents](serpents.md) · [The crooked serpent](crooked-serpent.md)

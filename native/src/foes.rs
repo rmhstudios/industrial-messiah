@@ -1,11 +1,15 @@
 //! What raiders do, one game tick at a time: keep arm's length, choose somebody to strike or something to burn, walk there round what is not worth it.
+//! Some keep a post, some want a thing that is no building, a harvester above all: both are places in their row, and what happens there is the part `wrath`'s.
 //! Whom a blow hurts stays in `Sim._enemy_strike`. Same rules as before in script, see `tests/unit.gd` test_foes.
 use crate::{factory::NativeFactory, terrain::NativeTerrain};
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-/// Numbers per raider, in and out: [id, sort, x, z, yaw, state, t, cd, target x, z, building, how, veer]
-pub const ROW: usize = 13;
+/// Numbers per raider, in and out: [id, sort, x, z, yaw, state, t, cd, target x, z, building, how, veer, post x, z, leash, goal x, z, reach]
+/// leash: metres from the post at which nobody is worth following any more. With nobody in sight they walk back to it. 0: they keep none.
+/// reach: metres from the goal at which they have it. They stand there and wait for what `Sim` makes of it. 0: they want none, and burn buildings.
+pub const ROW: usize = 19;
+const POST: f32 = 1.5; // metres from it that count as there
 const WALK: f32 = 0.0; const WIND: f32 = 1.0; const STAGGER: f32 = 2.0; const STRUCK: f32 = 3.0; const COWED: f32 = 4.0; // STRUCK: goes on walking, and its blow lands now. COWED: a lion makes it stagger now
 
 #[derive(Clone, Copy, Default)]
@@ -56,10 +60,15 @@ impl NativeFoes {
     fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, people: &[[f32; 3]], guards: &[[f32; 3]], goat: [f32; 3], fac: &NativeFactory, land: &NativeTerrain) {
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == WIND { if e[6] >= d.wind { e[5] = STRUCK; e[7] = d.cd; e[6] = 0.0; } return; }
-        // the scapegoat, else somebody close by, else the nearest building worth burning
-        let foe = nearest(*p, people, d.see); let far = len([goat[0] - p[0], goat[1] - p[1]]);
-        let who = if far <= goat[2] { Some((far, [goat[0], goat[1]])) } else { nearest(*p, guards, foe.map_or(12.0, |f| f.0.min(12.0))).or(foe) };
-        let (bd, to) = match who { Some(w) => w, None => {
+        // the scapegoat, else somebody close by, else what they came for, else the nearest building worth burning. Whoever keeps a post sees only who comes near it:
+        // so they never stand at the end of the leash, one step to and one step fro
+        let (post, leash) = ([e[13], e[14]], e[15]); let held = |q: [f32; 2]| leash <= 0.0 || len([q[0] - post[0], q[1] - post[1]]) <= leash;
+        let near = |of: &[[f32; 3]], within: f32| if leash > 0.0 { nearest(*p, &of.iter().filter(|o| held([o[0], o[1]])).copied().collect::<Vec<_>>(), within) } else { nearest(*p, of, within) };
+        let foe = near(people, d.see); let far = len([goat[0] - p[0], goat[1] - p[1]]);
+        let who = if far <= goat[2] && held([goat[0], goat[1]]) { Some((far, [goat[0], goat[1]])) } else { near(guards, foe.map_or(12.0, |f| f.0.min(12.0))).or(foe) };
+        let aim = if who.is_some() { None } else if leash > 0.0 { Some((post, POST)) } else if e[18] > 0.0 { Some(([e[16], e[17]], e[18])) } else { None };
+        if let Some((q, _)) = aim.filter(|(q, reach)| len([q[0] - p[0], q[1] - p[1]]) <= *reach) { if leash <= 0.0 { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); } return; }
+        let (bd, to) = match who.or(aim.map(|(q, _)| (1e9, q))) { Some(w) => w, None => {
             let place = fac.place(e[10] as i64).or_else(|| { let id = fac.prey(p[0], p[1]); e[10] = id as f32; fac.place(id) });
             match place { Some((x, z, size)) => ((len([x - p[0], z - p[1]]) - size).max(0.0), [x, z]), None => (1e9, [0.0; 2]) }
         } };

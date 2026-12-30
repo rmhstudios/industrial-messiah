@@ -12,7 +12,7 @@ extends SceneTree
 ## tiers=1: they raise machines where they stand. writs=1: second recipes from strongholds and keeps. gifts=1: what captains leave for the works.
 ## arms=1: everybody's weapons and imbuements are made. strife=1: all four. None of it is in the game yet: the numbers are the constants PROPOSED_ below.
 ## rules=1: no campaign, only the arithmetic: is a higher tier dearer for the same work, and is each writing good for something but not for everything?
-## writ=3: only the third of the writings. raise=0.1: share of placing that raising takes. learn=2: lessons at twice the price. teach=0: writings cost no talents. goods=2: tiers for twice the goods. away=0: strongholds and keeps cost no time.
+## writ=3: only the third of the writings. raise=0.1: share of placing that raising takes. learn=2: lessons at twice the price. teach=0: writings and gifts cost no talents. goods=2: tiers for twice the goods. away=0: strongholds and keeps cost no time.
 ## pay=1.25 war=0.8 giving=0.05 truce=1: what the houses may become. Contracts by a quarter better, a fifth fewer raids, a twentieth of the income for gifts, three hours of peace with a house whose captain fell.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
@@ -386,17 +386,17 @@ const PROPOSED_PLACES := {
 	nimrod = {level = 11, takes = 20, arms = 4, parts = {frame = 40, motor = 120, circuit = 300}},
 	tubal = {level = 13, takes = 20, arms = 4, parts = {frame = 40, motor = 120, circuit = 300}},
 }
-## What a captain leaves for the works. cost: talents for it under a covenant of peace, where nobody fights for it.
+## What a captain leaves for the works. cost: talents until the scriptorium has learned to use it, as with a writing.
 const PROPOSED_GIFTS := {
-	og = {stores = 1.1, cost = 180000},
-	agag = {streams = 1.1, cost = 270000},
-	nimrod = {perch = 5, cost = 400000},   # nothing the bot could feel: with a seraph it loses no harvester as it is
-	tubal = {forge = true, cost = 700000},
+	og = {stores = 1.1, cost = 20000},
+	agag = {streams = 1.1, cost = 30000},
+	nimrod = {perch = 5, cost = 50000},   # nothing the bot could feel: with a seraph it loses no harvester as it is
+	tubal = {forge = true, cost = 80000},
 }
 ## Goods for the weapon somebody fights with, by tier, for each person. first: a second weapon, and it begins one tier below. gear: what is made beside it.
 const PROPOSED_ARMS := [{level = 1, goods = {}}, {level = 2, goods = {plate = 40, gear = 10}}, {level = 4, goods = {steel = 30, gear = 15}}, {level = 7, goods = {circuit = 40, steel = 30, bile = 20}}, {level = 10, goods = {motor = 30, frame = 5, tooth = 6}}]
 const PROPOSED_WEAPON := {steel = 20, gear = 20}   ## another weapon, at the tier below the best and never above the fourth, where the sword is there from the start
-const PEACE := 4.0        ## under *Swords into plowshares* a writing costs this many times the talents, and nobody fetches it
+const PEACE := 4.0        ## under *Swords into plowshares* writings and gifts cost this many times the talents, and nobody fetches them
 const PROPOSED_CROOK := {level = 11, cost = 300000, place = "nimrod"}   ## the shepherd's crook is found with the third captain, and then learned like a writing. Else what is studied at rank 6 today would cost nothing, and that alone is 1 %
 const RAISE_MIN := PLACE_MIN / 3.0   ## a guess. Drawn over a hundred at once it is less
 const STREAMED := 0.05    ## a guess: how much of the works waits for a stream and not for anything else
@@ -407,7 +407,7 @@ var T: Dictionary = Data.TECHS; var RC: Dictionary = Data.RECIPES; var ways := {
 var income := 0.0; var before := 0.0; var given := 0.0; var raised := 0
 func of(r: String) -> String: return RC[r].get("of", r) if RC.has(r) else r
 func _ways(p: String) -> Array: return ways.get(p, [p])
-func has_gift(id: String) -> bool: return gifts and (techs.has("gift_" + id) if _peace() else won.has(id))
+func has_gift(id: String) -> bool: return techs.has("gift_" + id)
 func _strife(c: Dictionary) -> void:
 	var all := c.has("strife"); tiers = all or c.has("tiers"); writs = all or c.has("writs"); gifts = all or c.has("gifts"); arms = all or c.has("arms")
 	_raise_min = PLACE_MIN * c.get("raise", RAISE_MIN / PLACE_MIN); _goods = c.get("goods", 1.0); _away = c.get("away", 1.0); war = c.get("war", 1.0); paid = c.get("pay", 1.0); giving = c.get("giving", 0.0); truce = c.has("truce"); og = c.get("og", og); lean = tiers or c.has("lean")
@@ -417,7 +417,7 @@ func _strife(c: Dictionary) -> void:
 	if writs:
 		RC = RC.duplicate(); for id in PROPOSED_WRITS.keys() if not c.has("writ") else [PROPOSED_WRITS.keys()[int(c.writ) - 1]]: var w: Dictionary = PROPOSED_WRITS[id]; ways[w.of] = ways.get(w.of, [w.of]); learn.call(id, {level = PROPOSED_PLACES[w.place].level, cost = w.cost * (PEACE if _peace() else c.get("teach", 1.0)), items = {}, place = w.place})
 	if gifts and not c.has("hooks"): T.hooks = T.hooks.merged(PROPOSED_CROOK, true); T.hooks.cost = c.get("crook", T.hooks.cost)
-	if gifts and _peace(): for id in PROPOSED_GIFTS: learn.call("gift_" + id, {level = PROPOSED_PLACES[id].level, cost = PROPOSED_GIFTS[id].cost, items = {}})
+	if gifts: for id in PROPOSED_GIFTS: T["gift_" + id] = {level = PROPOSED_PLACES[id].level, cost = PROPOSED_GIFTS[id].cost * (PEACE if _peace() else c.get("teach", 1.0)), items = {}, place = id}
 ## Everybody goes. It takes from their building what `FOCUS` leaves of those minutes.
 func _places() -> void:
 	if not writs and not gifts: return

@@ -1548,6 +1548,7 @@ func _keep_shots(k: String) -> void:
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n)
 		RenderingServer.render_loop_enabled = false
 		print("SHOT %s %s, %d draws, %d objects" % [a.shot, n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+	RenderingServer.render_loop_enabled = true; await get_tree().process_frame
 	get_tree().quit()
 func _keep_ground(y: float) -> void:
 	w.tv.visible = false; w.garden.visible = false

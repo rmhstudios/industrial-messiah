@@ -52,7 +52,9 @@ def section(kind, z, mid=(0,0), within=99., n=24):
     return r
 
 # -- what it is made of -------------------------------------------------------------------------------------------------
+def few(n): return n if n <= 8 else max(8, round(n*.6))   # the corners of a ring: enough to be round from where one sees it
 def circle(c, r, n=20, axis=(0,0,1)):
+    n = few(n)
     c, a = V(c), V(axis).normalized(); x = a.orthogonal().normalized(); y = a.cross(x); return [c+(x*cos(i*tau/n)+y*sin(i*tau/n))*r for i in range(n)]
 def rect(x, y, z, mid=(0,0)): return [V((mid[0]+sx*x, mid[1]+sy*y, z)) for sx, sy in ((1,1),(-1,1),(-1,-1),(1,-1))]
 def put(M, m, bm, smooth=False): bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -69,32 +71,31 @@ def band(M, m, loop, out=.07, h=.15, closed=True, axis=(0,0,1)):
                 na += q
         na.normalize(); e = [(b-p).normalized() if (b-p).length > 1e-5 else (p-a).normalized(), (p-a).normalized() if (p-a).length > 1e-5 else (b-p).normalized()]
         k = 1/max(.5, math.sqrt(max(0, (1+e[0].dot(e[1]))/2)))   # a corner reaches further, so the strip stays as thick along both sides
-        R.append([bm.verts.new(p+na*o*k+up*z) for o, z in ((-.02,-h/2),(out,-h*.26),(out,h*.26),(-.02,h/2))])
+        R.append([bm.verts.new(p+na*o*k+up*z) for o, z in ((-.02,-h/2),(out,0),(-.02,h/2))])
     for i in range(n if closed else n-1):
         a, b = R[i], R[(i+1) % n]
-        for j in range(3): bm.faces.new((a[j], a[j+1], b[j+1], b[j]))
+        for j in range(2): bm.faces.new((a[j], a[j+1], b[j+1], b[j]))
     put(M, m, bm)
-def hoop(M, m, c, axis, r, t=.05, n=9, seg=4):
-    n = min(n, 10)
+def hoop(M, m, c, axis, r, t=.05, n=9, seg=3):
     """A ring round a rib or a stem."""
-    P = circle(c, r, n, axis); a = V(axis).normalized(); bm = bmesh.new(); R = []
+    n = min(n, 8); P = circle(c, r, n, axis); a = V(axis).normalized(); bm = bmesh.new(); R = []
     for p in P:
         o = (p-V(c)).normalized(); R.append([bm.verts.new(p+(o*cos(k*tau/seg)+a*sin(k*tau/seg)*1.5)*t) for k in range(seg)])
     for i in range(n):
         for k in range(seg): bm.faces.new((R[i][k], R[(i+1) % n][k], R[(i+1) % n][(k+1) % seg], R[i][(k+1) % seg]))
     put(M, m, bm, True)
 def gem(M, m, c, r, sz=1.):
-    """A ball of few faces: 32 triangles."""
-    bm = bmesh.new(); c = V(c); top = bm.verts.new(c+V((0,0,r*sz))); bot = bm.verts.new(c-V((0,0,r*sz)))
-    R = [[bm.verts.new(c+V((cos(i*tau/6)*r*k, sin(i*tau/6)*r*k, z*r*sz))) for i in range(6)] for k, z in ((.82,.56),(.82,-.56))]
-    for i in range(6): j = (i+1) % 6; bm.faces.new((top, R[0][i], R[0][j])); bm.faces.new((R[0][i], R[1][i], R[1][j], R[0][j])); bm.faces.new((bot, R[1][j], R[1][i]))
+    """A ball of few faces: 12 triangles."""
+    bm = bmesh.new(); c = V(c); top = bm.verts.new(c+V((0,0,r*sz*1.1))); bot = bm.verts.new(c-V((0,0,r*sz*1.1)))
+    R = [bm.verts.new(c+V((cos(i*tau/6)*r, sin(i*tau/6)*r, 0))) for i in range(6)]
+    for i in range(6): j = (i+1) % 6; bm.faces.new((top, R[i], R[j])); bm.faces.new((bot, R[j], R[i]))
     put(M, m, bm, True)
 def spike(M, m, at, way, long, wide):
-    """A thorn: six triangles."""
+    """A thorn, open where it grows: three triangles."""
     at, d = V(at), V(way).normalized(); x = d.orthogonal().normalized(); y = d.cross(x); bm = bmesh.new(); tip = bm.verts.new(at+d*long)
     q = [bm.verts.new(at+(x*cos(i*tau/3)+y*sin(i*tau/3))*wide) for i in range(3)]
     for i in range(3): bm.faces.new((q[i], q[(i+1) % 3], tip))
-    bm.faces.new(q[::-1]); put(M, m, bm)
+    put(M, m, bm)
 def blade(M, m, root, way, side, long, wide):
     """A leaf, a petal or a plume: four triangles, bent along the middle."""
     p, d = V(root), V(way).normalized(); x = V(side); x = (x-d*x.dot(d)).normalized(); n = x.cross(d); bm = bmesh.new()
@@ -102,17 +103,17 @@ def blade(M, m, root, way, side, long, wide):
     for f in ((0,1,2),(0,2,3),(1,4,2),(2,4,3)): bm.faces.new([q[i] for i in f])
     M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=False)
 def bloom(M, at, face, r, m='rose', turn=0.):
-    """A blossom that looks the way of `face`: five broad petals, a gold heart, two leaves under it. About 40 triangles."""
+    """A blossom that looks the way of `face`: five broad petals, a gold heart, two leaves under it. About 18 triangles."""
     r *= 1.2; at, f = V(at), V(face).normalized(); x = f.orthogonal().normalized(); y = f.cross(x)
     for i in range(5):
         a = i*tau/5+turn; o = x*cos(a)+y*sin(a); s = o.cross(f); bm = bmesh.new()
         q = [bm.verts.new(v) for v in (at, at+o*r*.62+s*r*.52+f*r*.30, at+o*r+f*r*.34, at+o*r*.62-s*r*.52+f*r*.30)]
         bm.faces.new(q); M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=False)
     spike(M, 'gilt', at+f*r*.02, f, r*.5, r*.30)
-    k = 1 if turn % 2 < 1 else -1; blade(M, 'stem', at-f*r*.05, x*k+y*.3*k-f*.15, y, r*1.6, r*.8)
+    k = 1 if turn % 2 < 1 else -1; bm = bmesh.new(); d = (x*k+y*.3*k).normalized(); w = f.cross(d); b = at-f*r*.05; bm.faces.new([bm.verts.new(v) for v in (b, b+d*r*.9+w*r*.4, b+d*r*1.6-f*r*.2, b+d*r*.9-w*r*.4)]); M._add(bm, 'stem', (0,0,0), (0,0,0), 0, smooth=False)
 def garland(M, loop, count, r, lift=0., out=.6, start=0, closed=True, seed=3):
     """Blossoms strung along a loop, in turns of rose and white, looking out from its middle."""
-    rng = random.Random(seed); L = loop+loop[:1] if closed else loop; mid = sum(loop, V())/len(loop); step = [(b-a).length for a, b in zip(L, L[1:])]; all_ = sum(step)
+    rng = random.Random(seed); count = max(4, round(count*.62)); r *= 1.15; L = loop+loop[:1] if closed else loop; mid = sum(loop, V())/len(loop); step = [(b-a).length for a, b in zip(L, L[1:])]; all_ = sum(step)
     for k in range(count):
         s = (k+.5)/count*all_
         for i, d in enumerate(step):
@@ -133,8 +134,8 @@ class Trim:
         """A small lamp: a ball of light in a cup, on a post if it has to stand up."""
         M = s.M; x, y, z = at; r *= 1.2
         s.on(part, M.parts[part]['at'] if part in M.parts else (0,0,0))
-        if post: M.cyl(s.metal, (x, y, z-post), .05, post, seg=6, bevel=0)
-        M.cyl(s.metal, (x, y, z-r*1.15), r*.45, r*.55, r2=r*.95, seg=8, bevel=0); spike(M, s.metal, (x, y, z+r*.75), (0,0,1), r*1.2, r*.55)
+        if post: spike(M, s.metal, (x, y, z-post), (0,0,1), post*1.6, .09)
+        M.cyl(s.metal, (x, y, z-r*1.15), r*.45, r*.55, r2=r*.95, seg=5, bevel=0); spike(M, s.metal, (x, y, z+r*.75), (0,0,1), r*1.2, r*.55)
         if part == 'body': s.on('lamp')
         gem(M, m, at, r); s.on('body')
     def rim(s, half, z, out=.0, lamps=True, w=.17):
@@ -142,18 +143,18 @@ class Trim:
         M = s.M; a = half-.19
         band(M, s.metal, rect(a, a, z+.05), .15, .13)
         for sx in (-1,1):
-            for sy in (-1,1): M.box(s.metal, (sx*a, sy*a, z-.02), (w*2.0, w*2.0, .20), bevel=0); gem(M, s.metal, (sx*a, sy*a, z+.25), .11)
+            for sy in (-1,1): M.box(s.metal, (sx*a, sy*a, z-.02), (w*2.0, w*2.0, .20), bevel=0); spike(M, s.metal, (sx*a, sy*a, z+.16), (0,0,1), .24, .15)
         if not lamps: return
         spots = [(a, a)] if s.tier == 2 else [(a, a), (-a, a)] if s.tier == 3 else [(a, a), (-a, a), (a, -a), (-a, -a)]
         for x, y in spots: s.lamp((x, y, z+.95), .17, post=.85)
         if s.rich:
             for x, y in ((a, a), (-a, a), (a, -a), (-a, -a)):   # blossoms lie in the corners
                 o = V((x, y, 0)).normalized()
-                for k, (dx, dy, m) in enumerate(((0, 0, 'rose'), (-.34, .02, 'bloom2'), (.02, -.34, 'rose'))): bloom(M, (x+dx*math.copysign(1, x)-o.x*.14, y+dy*math.copysign(1, y)-o.y*.14, z+.20), o*.4+V((0,0,1)), .19 if k == 0 else .15, m, k*1.3+x)
+                for k, (dx, dy, m) in enumerate(((0, 0, 'rose'), (-.34, .02, 'bloom2'))[:2 if y > 0 else 1]): bloom(M, (x+dx*math.copysign(1, x)-o.x*.14, y+dy*math.copysign(1, y)-o.y*.14, z+.20), o*.4+V((0,0,1)), .19 if k == 0 else .15, m, k*1.3+x)
     def halo(s, at, r):
         """Tier IV: a ring of light over it, that swells and fades."""
-        r *= 1.25; s.on('light'); band(s.M, 'halo', circle(at, r, 20), .12, .13)
-        for i in range(6): a = i*tau/6; gem(s.M, 'holy', (at[0]+cos(a)*r, at[1]+sin(a)*r, at[2]), .16)
+        r *= 1.25; s.on('light'); band(s.M, 'halo', circle(at, r, 20), .14, .16)
+        for i in range(5): a = i*tau/5; gem(s.M, 'holy', (at[0]+cos(a)*r, at[1]+sin(a)*r, at[2]), .16)
         s.on('body')
 
 # -- one building after the other --------------------------------------------------------------------------------------
@@ -234,8 +235,8 @@ def smelter(T):
         band(M, T.metal, [V((s*1.54, 1.22, 2.60)), V((0, 1.22, 4.30))], .09, .1, False, (0,1,0))
     if T.rich:
         for s in (-1,1):
-            garland(M, [V((s*1.53, 1.0, 2.66)), V((s*1.53, -1.3, 2.66))], 6 if T.tier == 3 else 8, .2, 0, .9, s, False)
-            for k in range(1, 4 if T.tier == 4 else 3): p = V((s*1.52*k/3.4, 1.30, 4.24-1.68*k/3.4)); bloom(M, p, (s*.5, 1, .5), .2, 'bloom2' if k == 2 else 'rose')
+            garland(M, [V((s*1.53, 1.0, 2.66)), V((s*1.53, -1.3, 2.66))], 6 if T.tier == 3 else 7, .2, 0, .9, s, False)
+            for k in range(1, 3): p = V((s*1.52*k/3.4, 1.30, 4.24-1.68*k/3.4)); bloom(M, p, (s*.5, 1, .5), .2, 'bloom2' if k == 2 else 'rose')
         bloom(M, (0, 1.32, 4.32), (0,1,.3), .26)
     if T.tier == 4: T.halo((0, -.1, 5.95), .9)
 
@@ -245,12 +246,12 @@ def assembler(T):
     band(M, T.metal, rect(2.47, 2.30, 3.02, mid), .09, .22)
     for x in (-2.25, 2.25):
         for y in (-2.1, 2.0):
-            for z in (.95, 2.55): band(M, T.metal, circle((x, y, z), .18, 8), .07, .18)
-    for y in (-2.62, 2.52): T.lamp((0, y, 4.90), .2, post=.4)
+            for z in (.95, 2.55): band(M, T.metal, circle((x, y, z), .18, 6), .07, .18)
+    for y in (-2.62, 2.52) if T.tier < 4 else (2.52,): T.lamp((0, y, 4.90), .2, post=.4)
     band(M, T.metal, [V((0,-2.60,4.50)), V((0,2.50,4.50))], .09, .09, False)
     if T.rich:
-        for y in (-2.32, 2.24): garland(M, [V((-2.2, y, 2.95)), V((-1.1, y, 2.72)), V((0, y, 2.90)), V((1.1, y, 2.72)), V((2.2, y, 2.95))], 9 if T.tier == 3 else 12, .2, 0, 1.4, 0, False)
-        for s in (-1,1): garland(M, [V((s*2.50, -2.0, 3.1)), V((s*2.50, 1.9, 3.1))], 6 if T.tier == 3 else 9, .19, 0, 1.2, 1, False)
+        for y in (-2.32, 2.24): garland(M, [V((-2.2, y, 2.95)), V((-1.1, y, 2.72)), V((0, y, 2.90)), V((1.1, y, 2.72)), V((2.2, y, 2.95))], 8 if T.tier == 3 else 6, .2, 0, 1.4, 0, False)
+        for s in (-1,1): garland(M, [V((s*2.50, -2.0, 3.1)), V((s*2.50, 1.9, 3.1))], 6 if T.tier == 3 else 3, .19, 0, 1.2, 1, False)
     if T.tier == 4: T.halo((0, 0, 5.6), 1.2)
 
 @trim(2, 3, 4)
@@ -260,10 +261,10 @@ def refinery(T):
     for z, r, h in ((1.55, 1.09, .24), (2.95, .50, .18), (4.10, .65, .18)): band(M, T.metal, circle((0,0,z), r, 20), .08, h)
     gem(M, T.metal, (0,0,5.45), .2)
     if T.rich:
-        garland(M, circle((0,0,.52), 2.55, 24), 14 if T.tier == 3 else 22, .2, 0, .6)
-        garland(M, circle((0,0,1.75), 1.12, 14), 8 if T.tier == 3 else 10, .18, 0, 1.2, 1)
+        garland(M, circle((0,0,.52), 2.55, 24), 14 if T.tier == 3 else 15, .2, 0, .6)
+        garland(M, circle((0,0,1.75), 1.12, 14), 8 if T.tier == 3 else 7, .18, 0, 1.2, 1)
     if T.tier == 4:
-        garland(M, circle((0,0,4.3), .68, 10), 6, .16, 0, 1.2, 2); T.halo((0,0,6.55), 1.0)
+        garland(M, circle((0,0,4.3), .68, 10), 4, .16, 0, 1.2, 2); T.halo((0,0,6.55), 1.0)
 
 @trim()
 def worm_pen(T):
@@ -304,8 +305,8 @@ def silo(T):
     for z, h in ((1.55, .28), (4.55, .26)): band(M, T.metal, section('silo', z, (0,0), 3.0, 22), .10, h)
     band(M, T.metal, circle((0,0,5.42), .66, 14), .07, .2)
     if T.rich:
-        garland(M, section('silo', 4.70, (0,0), 3.0, 28), 14 if T.tier == 3 else 20, .24, .06, 1.1)
-        garland(M, section('silo', 1.72, (0,0), 3.0, 28), 10 if T.tier == 3 else 18, .22, .04, 1.3, 1)
+        garland(M, section('silo', 4.70, (0,0), 3.0, 28), 14 if T.tier == 3 else 15, .24, .06, 1.1)
+        garland(M, section('silo', 1.72, (0,0), 3.0, 28), 10 if T.tier == 3 else 11, .22, .04, 1.3, 1)
     if T.tier == 4: T.halo((0,0,7.1), 1.15)
 
 @trim()
@@ -346,10 +347,10 @@ def reactor(T):
     band(M, T.metal, circle((0,0,.42), 3.55, 22), .10, .24)
     for i in range(8):
         a = (i+.5)*tau/8; o = V((cos(a), sin(a), 0))
-        band(M, T.metal, circle(o*2.98+V((0,0,2.2)), .25, 8), .07, .24)
+        band(M, T.metal, circle(o*2.98+V((0,0,2.2)), .25, 6), .07, .24)
         gem(M, T.metal, o*3.30+V((0,0,5.40)), .17)
     if T.rich:
-        garland(M, circle((0,0,5.30), 3.30, 19), 22, .28, 0, .6)
+        garland(M, circle((0,0,5.30), 3.30, 19), 13, .28, 0, .6)
         for i in range(8): a = (i+.5)*tau/8; o = V((cos(a), sin(a), 0)); bloom(M, o*3.32+V((0,0,2.3)), o+V((0,0,.3)), .25, 'bloom2' if i % 2 else 'rose')
 
 @trim()

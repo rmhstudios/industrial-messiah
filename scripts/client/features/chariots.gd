@@ -328,7 +328,7 @@ func _changed() -> void:
 	if not _here(): return
 	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
 	if _sign() != _key: w.hud._rebuild.call_deferred()
-func _sign() -> Array: return [at, _adding, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
+func _sign() -> Array: var here := _building(at); return [at, here.tier if here else 0, _adding, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
 func _ask(act: String, d: Array) -> void:
 	var wait := _guessed(d); if d[0] in wait and not _new.has(d[0]): return   # it was refused or taken down
 	if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
@@ -370,6 +370,7 @@ func _goods(what: Callable, room: Callable) -> Control:
 func _stop(v: Control, id: int) -> void:
 	var q: Array = stops[id]; var b := _building(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(_called(id), func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
 	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [id, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
+	w.feature("trowel").window(v, b, w.hud, 1)
 	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("No track before it.", 15, UI.BAD))
 	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [id, q[0], q[1], k])
 	var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var any := UI.button("Anything", pick.bind(""), q[2] == ""); any.custom_minimum_size = Vector2(108, 50); g.add_child(any)

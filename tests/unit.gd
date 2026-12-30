@@ -34,6 +34,57 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
+func offer_all(s: Sim) -> void:
+	for i in Data.PROPHECIES.size():
+		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty(): return
+		for k in l: s.storage[k] = l[k]
+		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s._progress()
+## Puts the manna of a rank out of the ground, and lets the sim notice.
+func dug(s: Sim, rank: int) -> void: s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001); s._progress()
+## From rank 5 on a rank asks for goods besides manna, given at the scriptorium in any portions.
+func test_offering() -> void:
+	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; var o: Offering = s.parts.offering; var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	for r in range(1, 5): ok(Data.offer(r, 0).is_empty(), "rank %d asks for nothing" % r)
+	dug(s, 6); ok(s.level == 4, "manna alone brings no rank 5: %d" % s.level); var ask := Data.offer(5, 0); ok(o.lacks() == ask and ask == {gear = 150}, "it asks %s" % [ask])
+	ok(toasts_(said).filter(func(t): return t.contains("offering")).size() == 1, "the crew hears of it"); s._progress(); ok(toasts_(said).filter(func(t): return t.contains("offering")).size() == 1, "once")
+	var b := s.fac.add("study", Vector2i(30, 30), 0); s.storage.gear = 100; p.pos = s.terrain.at(Vector2(200, 200)); s.request(1, "offer", [""]); ok(o.given().is_empty() and s.storage.gear == 100, "only at the scriptorium")
+	p.pos = s.terrain.at(b.center() + Vector2(4, 0)); for a in [[], [5], [null], ["gear", "gear"], [{}]]: s.request(1, "offer", a)
+	s.request(1, "offer", ["plate"]); s.request(1, "offer", ["nothing"]); ok(o.given().is_empty() and s.storage.plate == 1000, "junk and what is not asked take nothing")
+	p.dead = 3.0; s.request(1, "offer", [""]); ok(o.given().is_empty(), "the fallen give nothing"); p.dead = 0.0
+	said.clear(); s.request(1, "offer", ["gear"]); ok(o.given() == {gear = 100} and s.storage.gear == 0 and o.lacks() == {gear = 50} and told_(said, "offered")[0].slice(1) == [[{gear = 100}, 5], 0], "a part of it: %s" % [told_(said, "offered")])
+	said.clear(); s.request(1, "offer", [""]); ok(toasts_(said) == ["Nothing in the stores to give"], "%s" % [toasts_(said)]); s._progress(); ok(s.level == 4, "not yet")
+	ok(s.welcome(1).parts.offering == {given = {gear = 100}}, "who joins hears what is given")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.offering.given() == {gear = 100} and t.level == 4 and t.parts.offering.told == 5, "kept in the save")
+	var bad: Dictionary = s.to_save(); bad.parts.offering = {given = {gear = 9000, plate = 5, x = 1, steel = "a"}, level = 5, told = "x"}; t = Sim.from_save(bad); ok(t.parts.offering.given() == {gear = 150}, "capped at what is asked: %s" % [t.parts.offering.given()])
+	bad.parts.offering = {given = 7, level = "x"}; ok(Sim.from_save(bad).parts.offering.given().is_empty(), "nonsense is nothing")
+	s.storage.gear = 80; said.clear(); s.request(1, "offer", [""]); ok(s.storage.gear == 30 and o.lacks().is_empty(), "the rest, and no more"); s._progress(); ok(s.level == 5, "both are there: %d" % s.level)
+	ok(o.given().is_empty() and told_(said, "offered")[-1][1] == [{}, 6] and o.lacks() == Data.offer(6, 0), "and the next one asks anew")
+	# goods first, then the manna
+	s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[5].pct; s.storage.steel = 1000; s.storage.circuit = 1000; s.request(1, "offer", [""]); s._progress(); ok(s.level == 5 and o.lacks().is_empty(), "waits for the manna"); dug(s, 6); ok(s.level == 6, "and comes with it")
+	s.request(1, "offer", [""]); offer_all(s); dug(s, 16); offer_all(s); ok(s.level == Data.PROPHECIES.size() - 1, "every rank in turn: %d" % s.level); ok(o.lacks().is_empty() and s.parts.offering.given().is_empty(), "nothing is asked after the last")
+	said.clear(); s.request(1, "offer", [""]); ok(toasts_(said) == ["Nothing is asked"], "%s" % [toasts_(said)])
+	# the console puts a rank there without an offering
+	var q := dev_world_(); var c: Sim = q[0]; c.raid_t = 1e9; dug(c, 6); c.storage.gear = 20; c.players[1].pos = c.terrain.at(c.home()); c.fac.add("study", Factory.tile(c.players[1].pos) + Vector2i(2, 0), 0); c.request(1, "offer", [""]); ok(c.level == 4 and c.parts.offering.given() == {gear = 20}, "a part"); dev_(q, 1, "rank 8"); ok(c.level == 8 and c.parts.offering.given().is_empty() and c.parts.offering.lacks() == Data.offer(9, 0), "rank 8 at once, without an offering: %d" % c.level)
+	ok(Data.offer(10, 1).goldwork == int(snappedf(Data.PROPHECIES[10].offer.goldwork * float(Data.CREWS[1].cost), 5.0)) and Data.offer(10, 1).goldwork > Data.offer(10, 0).goldwork, "a larger crew gives more")
+## The Psalm of Skill quickens what is raised, and nothing else.
+func test_skill() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var made := []
+	for i in 2:
+		var b := s.fac.add("smelter", Vector2i(14 + i * 6, 14), 0); s.parts.trowel.set_tier(b, i + 1); s.fac.set_recipe(b, "plate"); b.inv = {ore_fe = 5000}; s.fac.add("belt3", Vector2i(16 + i * 6, 14), 0); s.fac.add("crate", Vector2i(17 + i * 6, 14), 0); made.append(b)
+	for i in 6: s.fac.add("turbine", Vector2i(14 + i * 3, 30), 0)
+	var count := func() -> Array:
+		var was := made.map(func(b: Factory.B): return b.inv.ore_fe); run(s, 120.0); return range(2).map(func(i): return float(was[i] - made[i].inv.ore_fe))
+	var before: Array = count.call(); var draw := s.fac.draw; s.psalms.skill = 10; var after: Array = count.call()
+	ok(absf(after[0] - before[0]) <= 1.0, "tier I as it was: %s, %s" % [before, after]); ok(absf(after[1] / before[1] - Data.psalm(s.psalms, "skill")) < 0.05, "tier II quicker: %s, %s" % [before, after]); ok(is_equal_approx(s.fac.draw, draw), "for no more power")
+## The goods that raise are made in the craftsmen's hall, one out of the other, and the market does not sell them.
+func test_goods() -> void:
+	var s := sim(); s.raid_t = 1e9; var x := 14
+	for k in ["brass", "goldwork", "cunning"]:
+		var b := s.fac.add("assembler", Vector2i(x, 14), 0); x += 8; s.fac.set_recipe(b, k); b.inv = Data.RECIPES[k].input.duplicate(); run(s, Data.RECIPES[k].time + 3.0); ok(s.fac.made.get(k, 0) == 1 and not k in Data.BUYABLE and Data.RECIPES[k].machine == "assembler", "%s is made" % k)
+	for r in range(1, Data.PROPHECIES.size()):
+		for k in Data.PROPHECIES[r].get("offer", {}): ok(not Data.RECIPES[k].has("tech") or Data.TECHS[Data.RECIPES[k].tech].level < r, "rank %d asks for %s before it can be made" % [r, k])
+
 ## A sample lifts a price that has fallen, never above the most, and less the more people are here.
 func test_caravan_price() -> void:
 	var C := Data.CARAVAN; ok(is_equal_approx(Caravan.lifted(4.0, 10.0, 1.0, 1), 4.0 * exp(C.lift)) and Caravan.lifted(9.0, 10.0, 1.0, 1) == 10.0 * C.high, "from 40 %% to %.1f, and no higher than the most" % Caravan.lifted(4.0, 10.0, 1.0, 1))
@@ -927,7 +978,7 @@ func test_rest_under_way() -> void:
 	var said := []; s = morning(1, 7, said); var pen := s.fac.add("worm_pen", Vector2i(12, 12), 0); s.fac.nat.set_mstate(pen.id, PackedFloat32Array([0, 0, 0, Data.PEN.warn + 0.5, 0])); s.parts.sabbath.begin(); said.clear(); run(s, 30.0); ok(told_(said, "toast").size() <= 1 and s.fac.all.has(pen.id), "%d warnings" % told_(said, "toast").size())
 	s = morning(1); s.parts.chronicles._cuts = [[s.time, "A", 20]]; s.parts.sabbath.begin(); run(s, 30.0); ok(not s.parts.chronicles._log.has(["starved", "A"]), "who took a stream away before is not blamed for the rest")
 	# the last rank brings a raid and a serpent, so it waits
-	s = morning(1); s.level = 14; s.spice.nat.extracted = s.spice.reserve; s.parts.sabbath.begin(); run(s, 5.0); ok(s.level == 14 and s.raid.is_empty(), "the last rank waits"); s.parts.sabbath.time_left = 1.0; run(s, 3.0); ok(s.level >= 15 and not s.raid.is_empty(), "until after it")
+	s = morning(1); s.level = 14; s.spice.nat.extracted = s.spice.reserve; s.parts.offering._given = Data.offer(15, 0); s.parts.offering._for = 15; s.parts.sabbath.begin(); run(s, 5.0); ok(s.level == 14 and s.raid.is_empty(), "the last rank waits"); s.parts.sabbath.time_left = 1.0; run(s, 3.0); ok(s.level >= 15 and not s.raid.is_empty(), "until after it")
 	s = morning(1); s.players[1].water = 0.0; s.players[1].hp = 90.0; s.players[1].pos = s.terrain.at(c); s.parts.sabbath.begin(); run(s, 20.0); ok(s.players[1].hp == 90.0, "nobody weakens"); s.request(1, "build", ["belt1", Factory.tile(s.players[1].pos), 0]); s.clock = 0.99; s.parts.sabbath.time_left = 30.0; run(s, 31.0); ok(s.day() == 8 and s.parts.sabbath.till == 14 and s.parts.sabbath.next_day() == 14, "a rest that ends after midnight is blessed until the same day")
 ## For 300 seconds of rest: machines 8 % faster until first light of the next seventh day.
 func test_blessing() -> void:
@@ -2706,7 +2757,7 @@ func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
 	var told := []; s.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
 	s.spice.set_claims(s.claims); for e in Data.ERGS.size(): empty(s, e)
-	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
+	run(s, 2); offer_all(s); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
 	# it goes on: the sand fills up, more can be taken, steps follow and the market grows
 	var d0 := s.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the garden once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.depth("plate") > d0, "steps after the last rank")
 	ok(told.any(func(q): return q[0] == "toast" and String(q[1][0]).begins_with("Keeper of Eden ")), "a step is told")
@@ -6512,19 +6563,19 @@ func test_fertile_serpents() -> void:
 		var old := Sim.from_save(d); ok(old != null and old.spice.nat.amounts() == d.amt, "%s: as much manna as it had" % f); if old: old.forget()
 
 # ---------------------------------------------------------------- tiers
-## Every tier of everything: its price grows, more of the lower one is the cheaper way in goods and power, and the crew has to learn it first.
+## Every tier of everything: its price grows, each step is paid in the good of its height, and the crew has to learn it first.
 func test_tiers_table() -> void:
 	var worth := func(c: Dictionary) -> float: return c.keys().reduce(func(a, k): return a + c[k] * float(Data.ITEMS[k].value), 0.0)
 	for type: String in Tiers.OF:
-		var way: String = Tiers.OF[type].way; ok(Data.BUILDINGS.has(type) and Tiers.WAYS.has(way), type); ok(Tiers.row(type, 1) == Data.BUILDINGS[type], "the first %s is as ever" % type); var had := 0.0; var asks := 0.0
+		var way: String = Tiers.OF[type].way; ok(Data.BUILDINGS.has(type) and Tiers.WAYS.has(way), type); ok(Tiers.row(type, 1) == Data.BUILDINGS[type], "the first %s is as ever" % type)
 		for t in range(2, Tiers.count(type) + 1):
 			var n := "%s %d" % [type, t]; var r := Tiers.row(type, t); var was := Tiers.row(type, Tiers.from(type, t)); ok(Data.TECHS.has(r.tech), n + " can be learned")
-			ok(Tiers.OF[type].up[t - 2].cost.keys().all(func(k): return Data.ITEMS.has(k)) and worth.call(r.cost) > worth.call(was.cost), n + " costs more"); ok(r.kind == was.kind and r.size == was.size, n + " is the same thing"); ok(Tiers.says(type, t) != "" and r.desc == Tiers.says(type, t), n + " says what it does")
+			var cost: Dictionary = Tiers.OF[type].up[t - 2].cost; var good: String = ["brass", "goldwork", "cunning"][Tiers.rank(type, t) - 2]; ok(cost.has(good), "%s is paid in %s: %s" % [n, good, cost])
+			ok(cost.keys().all(func(k): return Data.ITEMS.has(k)) and worth.call(r.cost) > worth.call(was.cost), n + " costs more"); ok(r.kind == was.kind and r.size == was.size, n + " is the same thing"); ok(Tiers.says(type, t) != "" and r.desc == Tiers.says(type, t), n + " says what it does")
 			ok(Tiers.known(type, t, Data.TECHS) and not Tiers.known(type, t, {}), n + " has to be learned")
 			if way in ["vein", "works", "leaf", "fire"]:
-				var k: String = Tiers.WAYS[way].key; var before := float(was.get(k, 1.0)); var gain := float(r[k]) - before; var dear: float = worth.call(Tiers.OF[type].up[t - 2].cost) / gain; var first: float = worth.call(Data.BUILDINGS[type].cost) / float(Data.BUILDINGS[type].get(k, 1.0))
-				ok(gain > 0.0 and dear > maxf(first, had), "%s: a unit more costs %.2f, %.2f before" % [n, dear, maxf(first, had)]); had = maxf(first, dear)
-				if way in ["vein", "works"]: var p := (float(was.power) - float(r.power)) / gain; ok(p > maxf(asks, -float(Data.BUILDINGS[type].power) / float(Data.BUILDINGS[type].get(k, 1.0))), "%s: and more power" % n); asks = p
+				var k: String = Tiers.WAYS[way].key; ok(float(r[k]) > float(was.get(k, 1.0)), n + " gives more")
+				if way in ["vein", "works"]: ok(r.power < was.power, "%s: and more power" % n)
 	for k in Tiers.FLEET: for t in Tiers.FLEET[k]: ok(Data.TECHS.has(t), t)
 	for k in Tiers.WORN.bag: ok(Data.GEAR.has(k), k)
 	ok(Tiers.next("turret", 2) == [3, 4] and Tiers.next("turret", 3).is_empty() and Tiers.rank("turret", 4) == 3 and Tiers.rank("smelter", 4) == 4, "an eye becomes the one or the other"); ok(Tiers.best("belt1", {fast_belts = true}) == 2 and Tiers.best("smelter", {works3 = true}) == 1, "no tier is left out")
@@ -6532,8 +6583,8 @@ func test_tiers_table() -> void:
 func test_raise() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(30, 30)); var told := []; s.emit = func(m, d, _to = 0): if m == "raised": told.append(d)
 	var b := s.fac.add("smelter", Vector2i(14, 14), 0); b.inv = {ore_fe = 6}; s.fac.nat.set_mstate(b.id, PackedFloat32Array([1, 0.5, 0, 0, 0])); b.hp = b.maxhp * 0.5; var was := s.storage.duplicate()
-	s.request(1, "raise", [[b.id, b.id], 2]); ok(b.tier == 2 and b.def.rate == 1.5 and b.type == "smelter" and told == [[[[b.id, 2]], 1, p.seq]], "raised once: %s" % [told]); ok(was.steel - s.storage.steel == 4 and was.gear - s.storage.gear == 4, "paid once")
-	ok(b.inv == {ore_fe = 6} and is_equal_approx(b.prog, 0.5) and is_equal_approx(b.hp, b.maxhp * 0.5) and b.recipe == "plate", "it goes on where it was"); s.storage.steel = 4; s.request(1, "raise", [[b.id], 0]); ok(b.tier == 3, "the next one"); b.hp = b.maxhp
+	s.request(1, "raise", [[b.id, b.id], 2]); ok(b.tier == 2 and b.def.rate == 1.5 and b.type == "smelter" and told == [[[[b.id, 2]], 1, p.seq]], "raised once: %s" % [told]); ok(was.brass - s.storage.brass == Tiers.OF.smelter.up[0].cost.brass, "paid once")
+	ok(b.inv == {ore_fe = 6} and is_equal_approx(b.prog, 0.5) and is_equal_approx(b.hp, b.maxhp * 0.5) and b.recipe == "plate", "it goes on where it was"); s.storage.goldwork = Tiers.OF.smelter.up[1].cost.goldwork; s.request(1, "raise", [[b.id], 0]); ok(b.tier == 3, "the next one"); b.hp = b.maxhp
 	for k in s.storage: s.storage[k] = 1000
 	for i in 40: s.request(1, "raise", [[b.id], 1 + i % 4])
 	s.request(1, "raise", [[b.id], 1]); ok(b.tier == 1 and s.fac.raised.is_empty() and s.storage.values().all(func(n): return n <= 1000 + 6), "nobody gains: %s" % [s.storage])
@@ -6543,7 +6594,7 @@ func test_raise() -> void:
 	var l := s.fac.add("belt1", Vector2i(12, 20), 1); s.fac.nat.put_belt(l.id, Data.IDX.plate, 0.3); s.request(1, "raise", [[l.id], 3]); ok(l.type == "belt3" and l.item == "plate" and s.fac.count.belt3 == 1 and s.fac.count.belt1 == 0, "a stream keeps what is on it")
 	var full := s._cap; var g := s.fac.add("silo", Vector2i(20, 14), 0); s._count_buildings(); var mid := s._cap; s.request(1, "raise", [[g.id], 2]); ok(is_equal_approx(s._cap - mid, mid - full) and mid > full, "a granary holds more: %d, %d, %d" % [full, mid, s._cap])
 	b.hp = b.maxhp; c.hp = c.maxhp; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var b2: Factory.B = t.fac.all[b.id]; var c2: Factory.B = t.fac.all[c.id]; ok(b2.tier == 4 and b2.def.rate == 3.0 and b2.hp == b2.maxhp and c2.tier == 3 and c2.inv == {plate = 900} and t.fac.all[l.id].type == "belt3" and t._cap == s._cap, "kept in the save")
-	var had := s.storage.duplicate(); s.take_down(b); ok(s.storage.core - had.core == 2 and s.storage.essence - had.essence == 2 and s.storage.frame - had.frame == 1 and s.storage.plate - had.plate >= 16, "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
+	var had := s.storage.duplicate(); s.take_down(b); var paid := Tiers.price("smelter", 4); ok(paid.keys().all(func(k): return s.storage[k] - had[k] >= paid[k]) and paid.has("cunning") and paid.has("brass"), "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
 ## A tier makes what it says, and what breaks is raised again as it was.
 func test_tier_speed() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var made := []

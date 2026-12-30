@@ -18,6 +18,7 @@ func act(a: String, d := []) -> void:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1)
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1)
 		"raise": w.feature("trowel").guess(q, d)
+		"offer": w.feature("offering").guess(q, d[0])
 		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b, w.covenant), 0.0, -1); _gone(q, b)
 		"rotate": if b and b.type not in ["hub", "hatch"]: w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
@@ -115,4 +116,4 @@ func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _back(id)   # refused
-	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])
+	w.feature("village").caught_up(q); w.feature("trowel").caught_up(q); w.feature("offering").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

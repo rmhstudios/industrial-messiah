@@ -17,7 +17,7 @@ var _lit := {}; var _lit_key := -1; var _mats: Array[ShaderMaterial] = []
 var _card: PanelContainer; var _rows: VBoxContainer; var _card_key := 0
 
 func _ready() -> void:
-	for c: Color in [TRIM, NO]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); m.set_shader_parameter("col", c); m.set_shader_parameter("body", 0.25); _mats.append(m)
+	for c: Array in [[TRIM, 0.25], [NO, 0.25], [TRIM, 0.7], [NO, 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); m.set_shader_parameter("col", c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
 	_card = UI.tag(Vector4(18, 12, 18, 12)); _card.visible = false; _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rows = UI.v(6); _card.add_child(_rows); w.hud.main.add_child(_card)
 
 # ---------------------------------------------------------------- what the part says
@@ -186,6 +186,8 @@ func line_cost(t: String, path: Array) -> Dictionary:
 	var c := build_cost(t); var r := {}; for k in c: r[k] = c[k] * path.size()
 	return r
 func build_hint() -> String: return "{swap} tier     " if choosable(w.player.build) else ""
+## Behind the keys while you place: the trowel, once something can be raised with it.
+func hand_hint() -> String: return "     {trowel} trowel" if Tiers.OF.keys().any(func(t): return range(2, Tiers.count(t) + 1).any(func(q): return Tiers.known(t, q, w.st.techs))) else ""
 
 # ---------------------------------------------------------------- what menus and the world show
 ## " II" behind the name of what is higher than the first.
@@ -197,10 +199,11 @@ func card_pips(t: String) -> UI.Pips: return pips_of(t, build_tier(t)) if choosa
 func fleet_pips(tech: String) -> UI.Pips:
 	for k in Tiers.FLEET: var i: int = Tiers.FLEET[k].find(tech); if i >= 0: return UI.pips(i + 1, Tiers.FLEET[k].size())
 	return null
-## The window of a machine: pips beside its name, and a button for each tier it can be raised to now.
-func window(c: Control, b: Factory.B, hud: Node) -> void:
+## The window of a machine: pips beside its name, and a button for each tier it can be raised to now. The first child of `c` is the row with
+## the name, the pips go at `slot` in it.
+func window(c: Control, b: Factory.B, hud: Node, slot := 2) -> void:
 	if not raisable(b.type): return
-	var head: Control = c.get_child(0); var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, 2)
+	var head: Control = c.get_child(0); var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
 	for t: int in Tiers.next(b.type, Tiers.at(b.type, b.tier)):
 		if not Tiers.known(b.type, t, w.st.techs): continue
 		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), 14, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)
@@ -209,11 +212,23 @@ func window(c: Control, b: Factory.B, hud: Node) -> void:
 			var pay: Dictionary = {} if w.gratis else Trowel.bill(b, t, w.covenant, w.mod("build_cost"))[0]
 			hud._fill_cost(cost, pay); btn.disabled = w.cant_afford(pay) != ""
 		f.call(); hud.live.append(f)
+	if c.get_child_count() > rows: c.add_child(UI.Keys.make("{trowel} raise many at once", 13))
 
 # ---------------------------------------------------------------- every frame
 func step(_dt: float) -> void:
 	if out and not _may(): away()
-	_light(); _show_card()
+	_light(); _show_card(); _dress()
+## The ghost of the build menu wears the trim of the tier it would have. It is hung on a ghost once, not every frame.
+func _dress() -> void:
+	var t := w.player.build; if t == "": return
+	var q := build_tier(t)
+	for g: Node3D in w.player._ghosts: if g and g.get_meta("tier", 1) != q: _hang(g, t, q)
+func _hang(g: Node3D, t: String, q: int) -> void:
+	g.set_meta("tier", q)
+	for c in g.get_children(): if c.has_meta("trim"): c.queue_free()
+	var trim := "trim_%s_%d" % [t, q]; if q < 2 or not ResourceLoader.exists("res://assets/models/%s.glb" % trim): return
+	for part in Mats.model(trim):
+		var m := MeshInstance3D.new(); m.mesh = part.mesh; m.transform = part.xf; m.material_override = w.player.ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("trim", true); g.add_child(m)
 ## What would be raised glows, gold where it can be and red where it cannot.
 func _light() -> void:
 	var l := []; var ok := {}
@@ -226,14 +241,14 @@ func _light() -> void:
 	_lit_key = key; var by := {}
 	for x in l:
 		var b: Factory.B = x[0]; if not b.data.has("xf"): continue
-		var k := [w.builds.shape(b), x[1]]; if not by.has(k): by[k] = []
-		by[k].append((b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02))
+		var k := [w.builds.shape(b), x[1], Factory.beltlike(b)]; if not by.has(k): by[k] = []
+		by[k].append((b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02).translated(Vector3.UP * (0.04 if k[2] else 0.0)))
 	for k in _lit: for n in _lit[k]: n.queue_free()
 	_lit = {}
 	for k in by:
 		_lit[k] = []
 		for part in Mats.model(k[0]):
-			var n := Mats.multi(part.mesh, by[k].size(), false); n.material_override = _mats[0 if k[1] else 1]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _lit[k].append(n)
+			var n := Mats.multi(part.mesh, by[k].size(), false); n.material_override = _mats[(0 if k[1] else 1) + (2 if k[2] else 0)]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _lit[k].append(n)
 			for i in by[k].size(): n.multimesh.set_instance_transform(i, by[k][i] * part.xf)
 			n.multimesh.visible_instance_count = by[k].size()
 

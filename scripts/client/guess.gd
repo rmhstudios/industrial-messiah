@@ -16,8 +16,8 @@ func act(a: String, d := []) -> void:
 	var q := Net.send(a, d); if Net.sim: return
 	if a in ["build", "line", "remove", "raise"]: w.feature("undo").asked = q
 	match a:
-		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1)
-		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1)
+		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1, d.slice(4))
+		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"undo": w.feature("undo").guess(q)
@@ -73,7 +73,7 @@ func _drop(o: Array) -> bool:
 func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k in d: w.st.storage[k] = w.st.storage.get(k, 0) - d[k]
 func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
 
-func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 1) -> void:
+func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 1, set_up := []) -> void:
 	if type == "room":
 		var all := Data.scaled(w.fac.kit_cost(pos, rot), w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
 		_pay(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
@@ -85,6 +85,7 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 
 	if cost: _pay(q, cost)
 	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else null)
 	if tier > 1 and not free: w.feature("trowel")._fit(_next - 1, tier, false)
+	if set_up: var b: Factory.B = w.fac.all[_next - 1]; w.fac.set_up(b, set_up, w.can_make); w.builds.touch(b)
 ## Whether there is a gift of it left, after those that you put up and the host has not counted yet.
 func _free(type: String) -> bool:
 	var n: int = w.st.gifts.get(type, 0); if n > 0: for id in _temps: var b: Factory.B = w.fac.all.get(id); n -= int(b != null and b.type == type and Factory.given(b))

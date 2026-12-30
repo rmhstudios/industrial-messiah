@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN -->
+<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. One of you hosts, and the world is saved on that computer.
@@ -67,6 +67,19 @@ A password has up to 60 characters. It is never sent over the network, only a pr
 - With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
+
+## Look here
+
+Hold **5** (View + RB on a controller), look at what you mean and let go. A light stands there for 8 seconds in your colour, with your name and what it is. It shows on the map and the radar too.
+
+- You can point at the ground, a building, a raider, a serpent, a vehicle, a beast or a friend. A machine that stands still says why.
+- While you hold the key you read what you would point at.
+- You cannot point through ground, walls or roofs, nor further than you see, 300 m at most.
+- A light on something that moves goes with it, and goes out when it is gone.
+- You have one light at a time, and can point three times in ten seconds.
+- Your colour is that of your robe. If it has none, or somebody wears the same, you get another.
+- Fallen or swallowed you cannot point.
+- To cancel, open a window while you hold the key.
 
 ## The host
 

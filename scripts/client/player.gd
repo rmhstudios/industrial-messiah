@@ -219,8 +219,8 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if decked(): w.feature("village").lay()
-			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("trowel").more(build))
-			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("trowel").more(build))
+			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("copy").more(build))
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("copy").more(build))
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)

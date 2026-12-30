@@ -46,6 +46,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|
 | N or a side button of the mouse (hold) | talk |
 | K | tongue of angels |
+| 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | hide everything on screen |
@@ -60,6 +61,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
+| Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
 | X | take down: left mouse removes what you point at, X again to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
@@ -118,7 +120,7 @@ Tapped alone, View opens the map.
 | Button | | Button | |
 |---|---|---|---|
 | D-pad up | research | LB | ram's horn |
-| D-pad right | market | RB | save a picture |
+| D-pad right | market | RB (hold) | [look here](multiplayer.md#look-here) |
 | D-pad down | stores | LT | cherub |
 | D-pad left | deeds | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
@@ -138,7 +140,7 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 
 With a tablet in hand, LT mirrors it and only B ends it.
 
-When taking down, A or RT removes and B or LT ends.
+When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
 While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 

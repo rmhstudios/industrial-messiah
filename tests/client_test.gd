@@ -2283,3 +2283,85 @@ func test_undo() -> void:
 	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w._on("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w._on("bdel", [9001, false]); w._on("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
 	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
 	Net.sim = s; leave(w)
+# ---------------------------------------------------------------- take one like it
+## `masons_` with everything that stands put straight into the client's world, so that no place is too picky for it.
+func copiers_() -> Array:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; s.gifts.clear(); w.st.gifts = {}; var f = w.feature("copy")
+	var aim := func(at: Vector3) -> void:
+		for i in 12: var d := at - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
+	return [w, s, w.player, f, aim]
+## Where to look at it from the open ground south of it.
+func spot_(w: World, b: Factory.B) -> Vector3:
+	if b.kind != "shell": return w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) or b.type == "track" else 0.8)
+	var at := w.terrain.at(b.center()); at.y = b.level + [0.02, Data.ROOM_H, 2.0][b.def.layer]; return at
+func test_copy_every() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var t = w.feature("trowel"); var id := 5000; var seen := 0
+	for type: String in Data.BUILDINGS:
+		var d: Dictionary = Data.BUILDINGS[type]; if d.kind == "kit" or type in ["hub", "hatch"]: continue
+		for tier in range(1, (Tiers.count(type) if Tiers.OF.has(type) else 1) + 1):
+			id += 1; var rot := id % 2 if d.get("layer", 0) == 2 else id % 4; var at := Vector2i(41, 37)
+			w.placed([id, type, at, rot, float(d.hp), "", ""], false); var b: Factory.B = w.fac.all[id]; if tier > 1: t._fit(id, tier, false)
+			p.set_build(""); t.chosen.clear(); await aim.call(spot_(w, b)); p.command("copy"); seen += 1
+			ok(p.build == type and p.rot == b.rot and t.build_tier(type) == tier, "%s %d turned %d: %s %d %d" % [type, tier, b.rot, p.build, p.rot, t.build_tier(type)])
+			p.set_build(""); w.gone(id, false, true); await frames(1)
+	ok(seen > 40, "all of them: %d" % seen); leave(w)
+func test_copy_last() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var ground := w.terrain.at(Vector2(75, 74))
+	await aim.call(ground); p.command("copy"); ok(p.build == "", "nothing was in hand yet")
+	w.placed([6001, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6001]))
+	var had: Dictionary = w.st.storage.duplicate(); p.command("trowel"); p.command("copy"); ok(p.build == "assembler" and not w.feature("trowel").out and w.st.storage == had, "in hand, the trowel is put away, and nothing is paid")
+	ok(f.more("assembler") == [1, "frame", ""] and f.ghost_word("assembler", Vector2.ZERO) == Data.ITEMS.frame.name, "it comes along: %s %s" % [f.more("assembler"), f.ghost_word("assembler", Vector2.ZERO)])
+	await frames(2); p.set_build("belt1"); await frames(2); ok(f.along.is_empty(), "something else in hand")
+	p.set_build(""); await aim.call(ground); p.command("copy"); ok(p.build == "belt1", "the last one: %s" % p.build)
+	p.set_build(""); w.gone(6001, false, true); w.placed([6002, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6002])); p.command("copy")
+	p.set_build(""); await aim.call(ground); w.gone(6002, false, true); await frames(1); p.command("copy"); ok(p.build == "assembler" and p.rot == 1 and f.more("assembler") == [1, "frame", ""], "with its settings: %s %d %s" % [p.build, p.rot, f.more("assembler")])
+	p.command("remove"); p.command("copy"); ok(p.build == "assembler" and not p.removing, "also while taking down")
+	f.chose(); p.set_build("assembler"); ok(f.more("assembler").is_empty(), "chosen in the menu: a fresh one")
+	# what cannot be taken
+	p.set_build(""); w.st.techs = w.st.techs.filter(func(q): return String(q) != Data.BUILDINGS.smelter.get("tech", "")); w.placed([6003, "turret", Vector2i(41, 37), 0, 100.0, "", ""], false); w.st.techs = []
+	await aim.call(spot_(w, w.fac.all[6003])); p.command("copy"); ok(p.build == "", "not learned"); w.gone(6003, false, true)
+	w.placed([6004, "hub", Vector2i(39, 33), 0, 100.0, "", ""], false); await aim.call(spot_(w, w.fac.all[6004])); p.command("copy"); ok(p.build == "", "nobody builds a temple"); leave(w)
+func test_copy_settings() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var at := Vector2i(41, 37)
+	for q in [["assembler", "frame", "", "frame", ""], ["sorter", "", "glass", "", "glass"]]:
+		w.placed([7001, q[0], at, 0, 100.0, q[1], q[2]], false); var b: Factory.B = w.fac.all[7001]; await aim.call(spot_(w, b)); p.command("copy"); w.gone(7001, false, true)
+		var sim: Sim = Net.sim; await aim.call(w.terrain.at(b.center())); ok(p.why == "" and p.path.size() == 1, "a plan: %s %s" % [p.why, p.path]); var spot: Vector2i = p.path[0][0]
+		Net.sim = null; p._press(); p._release(); var mine: Factory.B = w.fac.at(spot); ok(mine != null and mine.recipe == q[3] and mine.filter == q[4], "%s at once on a guest: %s %s" % [q[0], mine.recipe if mine else "-", mine.filter if mine else "-"])
+		w.guess.caught_up(Net.sent); Net.sim = sim; await frames(2); p._press(); p._release(); var theirs: Factory.B = s.fac.at(spot)
+		ok(theirs != null and theirs.recipe == q[3] and theirs.filter == q[4] and w.fac.at(spot).recipe == q[3], "%s on the host: %s %s" % [q[0], theirs.recipe if theirs else "-", theirs.filter if theirs else "-"])
+		p.set_build(""); if theirs: s.request(1, "remove", [theirs.id]); await frames(2)
+	# a port keeps both its item and how many of it stay
+	var n := str(Data.PORT_KEEP[3]); s.request(1, "build", ["port", at, 0, 1, n, "glass"]); var port: Factory.B = s.fac.at(at); ok(port != null and port.filter == "glass" and Factory.keeps(port) == Data.PORT_KEEP[3], "a port: %s %s" % [port.recipe if port else "-", port.filter if port else "-"]); s.request(1, "remove", [port.id])
+	for bad in [["sword", "nothing"], [99, 99], [{}, []], ["plate", ""], ["", ""]]:
+		s.request(1, "build", ["assembler", at, 0, 1] + bad); var b: Factory.B = s.fac.at(at); ok(b != null and b.recipe == Data.recipes_for("assembler")[0] and b.filter == "", "ignored: %s" % [bad]); if b: s.request(1, "remove", [b.id])
+	s.techs.erase(Data.RECIPES.motor.get("tech", "")); ok(not s.can_make("motor"), "a lesson forgotten"); s.request(1, "build", ["assembler", at, 0, 1, "motor", ""]); var c: Factory.B = s.fac.at(at); ok(c != null and c.recipe != "motor", "a recipe nobody learned is ignored"); leave(w)
+
+# ---------------------------------------------------------------- look here
+func test_beckon_look() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var aim: Callable = h[4]; var f = w.feature("beckon"); var part = s.parts.beckon; var ground := w.terrain.at(Vector2(75, 74))
+	var point := func() -> Dictionary: f.command("beckon"); await frames(2); var d: Dictionary = f.aimed.duplicate(); f.released("beckon"); return d
+	await aim.call(ground); var d: Dictionary = await point.call(); ok(d.get("what") == part.PLACE and d.pos.distance_to(ground) < 1.5, "the ground: %s" % [d]); ok(f.stood.size() == 1 and part.marks.get(1, {}).get("what") == part.PLACE, "a light here and at the host")
+	ok(f.marks().size() == 1 and f.marks()[0][1].begins_with(String(w.my_stat()[1])), "named: %s" % [f.marks()]); await seconds(0.3); ok(f._lights[0].visible and f._lights[0].global_position.distance_to(d.pos) < 0.1, "and it stands there")
+	p.command("beckon"); await frames(2); ok(not f.holding and f.marks().size() == 1, "a key that is let go at once")
+	f.command("beckon"); await frames(2); f.dropped("beckon"); ok(not f.holding and part.marks[1].what == part.PLACE, "taken away, nothing is sent")
+	f._said.clear(); f.command("beckon"); w.hud.open("map"); await frames(3); var was: Vector3 = part.marks[1].pos; f.released("beckon"); ok(not f.holding and part.marks[1].pos == was, "a window cancels"); w.hud.close(); await frames(3)
+	# a chest, and a machine that waits
+	w.placed([8001, "assembler", Vector2i(41, 37), 0, 100.0, "frame", ""], false); var b: Factory.B = w.fac.all[8001]; w.stuck[8001] = Data.IDX.plate; await aim.call(spot_(w, b)); f.command("beckon"); await frames(1); w.stuck[8001] = Data.IDX.plate
+	ok(f.aimed.get("what") == part.BUILDING and f.aimed.id == 8001 and f.words(part.BUILDING, 8001) == "%s, needs %s" % [b.def.name, Data.ITEMS.plate.name.to_lower()], "why it stands: %s %s" % [f.aimed, f.words(part.BUILDING, 8001)]); f.dropped("beckon")
+	# not through a wall
+	var eye := p.cam.global_position; var far := w.terrain.at(Vector2(75, 66)) + Vector3.UP * 1.0; ok(f.sees(eye, far), "open ground"); ok(not f.sees(eye, far + Vector3.DOWN * 6.0), "not under the ground")
+	w.gone(8001, false, true); for x in range(36, 40): w.placed([8100 + x, "floor", Vector2i(x, 36), 0, 100.0, "", ""], false); w.placed([8200 + x, "panel", Vector2i(x, 37), 1, 100.0, "", ""], false)
+	var wall_: Factory.B = w.fac.all[8237]; var behind := Vector3(75, wall_.level + 1.0, 70); var before_ := Vector3(75, wall_.level + 1.0, 80)
+	ok(not f.sees(before_, behind), "a wall is in the way"); ok(f.sees(before_ + Vector3.UP * 6.0, behind + Vector3.UP * 6.0), "over it is not: %s" % [f._blocked(before_ + Vector3.UP * 6.0, Vector3(0, 0, -1), 9.5)])
+	await aim.call(Vector3(75, wall_.level + 1.2, 74)); var on_wall: Dictionary = f.pick(); ok(on_wall.get("what") == part.BUILDING and on_wall.id == 8237, "the wall itself: %s" % [on_wall])
+	for x in range(36, 40): w.gone(8100 + x, false, true); w.gone(8200 + x, false, true)
+	# a raider keeps the light while they walk, and takes it along
+	var e := s.spawn("enemy", Vector2(75, 72)); e.kind = "enemy"; e.sub = "raider"; e.hp = 1e6; e.maxhp = 1e6; e.state = "idle"; await seconds(1.0)
+	await aim.call(w.ents._at3(w.ents.view[e.id]) + Vector3.UP * 1.0); f._said.clear(); part._said.clear(); d = await point.call(); ok(d.get("what") == part.THING and d.id == e.id and f.words(d.what, d.id) == Data.ENEMIES.raider.name, "the raider: %s" % [d])
+	var first: Vector3 = f.stood[1].pos; e.pos += Vector2(5, 0); await seconds(1.0); ok(f.stood.has(1) and f.stood[1].pos.distance_to(first) > 1.0, "it goes with them: %s %s" % [first, f.stood.get(1, {}).get("pos")])
+	s.ents.erase(e.id); await seconds(0.8); ok(not f.stood.has(1), "gone with them")
+	# a friend's, and no more than three in ten seconds of your own
+	s.join(2, "Bo"); await seconds(0.8); w._on("beckon", [2, part.PLACE, 0, ground]); ok(f.stood.has(2) and f.marks().any(func(m): return m[1] == "Bo: Here"), "theirs: %s" % [f.marks()]); ok(f.colour(1) != f.colour(2), "in a colour of their own: %s %s" % [f.colour(1), f.colour(2)])
+	f._said.clear(); f.stood.clear(); await aim.call(ground); for i in 3: await point.call()
+	f.stood.clear(); await point.call(); ok(f.stood.is_empty(), "the fourth waits"); await seconds(Data.BECKON.per); await point.call(); ok(f.stood.has(1), "and goes later"); await seconds(Data.BECKON.life + 0.3); ok(f.stood.is_empty() and not f._lights[0].visible, "eight seconds")
+	leave(w)

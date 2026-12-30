@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -11,6 +11,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 |---|---|
 | Place | Left mouse, up to 60 m away |
 | Rotate before placing | R, Shift+R for the other way |
+| Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
@@ -23,6 +24,19 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 **Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Take one like it
+
+Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A storage port also keeps its number. Beside the name in your hand you read what comes along.
+
+- On empty ground you get the last thing you had in hand, with its settings.
+- It costs nothing until you place it.
+- It works while you build, take down or hold the trowel.
+- What you have not learned, and what nobody builds, cannot be taken.
+- What comes along stays until you hold something else. Chosen in the build menu, a building is a fresh one.
+- On the [deck of the Behemoth](behemoth-village.md) it takes the pieces that stand up there.
+
+On a controller press X while taking down or with the trowel.
 
 ## Taking back
 

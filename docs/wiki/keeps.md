@@ -96,7 +96,8 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 - **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows count half as much again. It stays hot for 25 seconds.
 - **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows count half as much again.
-- **Water:** hold E (on a controller, the use button) at the anvil to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Water:** look at the anvil and press E (on a controller, the use button) to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Break the anvil:** strike it with eight heavy blows. It is broken for good and he never heats the hammer again, but his beat, hot or cold, is a fifth quicker.
 - **Stagger:** only a parry staggers him, so only while the hammer is cold.
 - **At half his health** he breaks the floor open and fire burns along both sides of the court. From then on the hammer stays hot until water is poured on the anvil.
 - If all of you in the court fall or leave, he is at his bench again, whole.

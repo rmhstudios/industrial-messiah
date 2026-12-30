@@ -138,7 +138,7 @@ func tick(dt: float) -> void:
 			if e.hp <= 0.0: _fall(f); continue
 			s.ents[e.id] = e   # whatever sweeps the enemies away, he stays until the keep puts him to sleep
 		if s.parts.dev.still: continue
-		f.t += dt; e.t = f.t; var folk := _folk(f); var a: Dictionary = c.acts[f.act]
+		f.t += dt * f.way.pace(); e.t = f.t; var folk := _folk(f); var a: Dictionary = c.acts[f.act]
 		if f.act in ["sit", "rise"]:
 			if f.act == "sit" and f.t >= Data.KEEPS.waking - c.acts.rise.len: _begin(f, "rise")
 			elif f.act == "rise" and f.t >= a.len: _risen(f, folk)

@@ -11,6 +11,13 @@ var wet := 0.0       ## seconds the anvil is useless
 var fires: Array = []   ## [x, z, metres, seconds left, seconds until it burns]
 var broken := false  ## the floor is open: the hammer stays hot until somebody deals with the anvil
 var burnt := {}      ## peer -> seconds until a fire bites again, only without `trust`
+var knocks := 0      ## slow blows the anvil has taken, `C.knocks` of them break it for good
+var knocked := -9.0  ## when the last one counted, so that nobody counts twice with one swing
+
+func smashed() -> bool: return knocks >= C.knocks
+static func beats(act: String) -> bool: return act.begins_with("beat") or act.begins_with("hot")
+## With his anvil gone he is angry: the measure runs faster.
+func pace() -> float: return C.angry if smashed() and beats(f.act) else 1.0
 
 func anvil() -> Vector2: return Keeps.frame(s.terrain, f.id) * (Keeps.things(f.id, "tubal_anvil")[0][1] as Vector2)
 func _east() -> Vector2: return (Keeps.frame(s.terrain, f.id).basis_xform(Vector2.RIGHT)).normalized()
@@ -23,7 +30,8 @@ func fire(at: Vector2, r: float, long: float, after := 0.3) -> void:
 	fires.append([at.x, at.y, r, long, after]); tell(["fire", at.x, at.y, r, long, after])
 func begun(act: String) -> void:
 	if act != "rage": return
-	broken = true; wet = 0.0; _heated(1e6)
+	broken = true
+	if not smashed(): wet = 0.0; _heated(1e6)
 	var mid := part._seat(f.id); var east := _east(); var south := Vector2(-east.y, east.x)
 	for side: float in [-LANE, LANE]: for i in range(-3, 4): fire(mid + east * (i * 2.2) + south * side, 1.2, 1e6, 1.6)
 
@@ -39,7 +47,7 @@ func tick(folk: Array, dt: float) -> void:
 	for h: float in a.get("hit", []):
 		if f.t >= h and f.t - dt < h: _landed()
 	match f.act:
-		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0: part._begin(f, "fetch")
+		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0 and not smashed(): part._begin(f, "fetch")
 		"fetch": _fetch(dt)
 		"charge":
 			if f.t > 1.15 and f.t < 1.75: part._go(f, _ahead() * 9.0 * dt)
@@ -48,7 +56,7 @@ func tick(folk: Array, dt: float) -> void:
 ## A cold hammer that has come down on the anvil, a moment after the blow so that it has been judged everywhere.
 func _rings(far: float, side: float) -> bool:
 	var h: float = C.acts[f.act].hit[0]
-	if hot > 0.0 or f.t < h + 0.25 or f.done.has("rung"): return false
+	if smashed() or hot > 0.0 or f.t < h + 0.25 or f.done.has("rung"): return false
 	f.done["rung"] = true; var from: Vector2 = f.done.get("from", f.e.pos); var d := anvil() - from; var on := _ahead().dot(d)
 	if on < 0.0 or on > far or absf(_ahead().cross(d)) > side: return false
 	f.queue = []; return true
@@ -60,13 +68,13 @@ func _landed() -> void:
 ## To the anvil, from the court's side of it, and there he turns his back on all of them.
 func _fetch(dt: float) -> void:
 	var goal := anvil() - _east() * 2.2; var d := goal - f.e.pos
-	if wet > 0.0 or hot > 0.0: part._begin(f, "walk"); return
+	if wet > 0.0 or hot > 0.0 or smashed(): part._begin(f, "walk"); return
 	if d.length() < 0.3 or f.t > 7.0:
 		f.e.yaw = Captains._yaw(anvil() - f.e.pos); wait = C.cold; part._begin(f, "heat"); return
 	var w := KeepWalls.of(s.terrain, f.id); var to := goal if w == null or w.sees(part._up(f.e.pos), part._up(goal)) else w.way(f.e.pos, goal)
 	part._turn(f, to, C.turn * 2.0 * dt); part._go(f, (to - f.e.pos).limit_length(C.step * 1.3 * s.parts.arms.pace(f.e) * dt))
 func after(_folk: Array) -> bool:
-	if f.act == "heat": _heated(C.heat)
+	if f.act == "heat" and not smashed(): _heated(C.heat)
 	return f.act == "fetch"
 ## Only where nobody's own machine judges.
 func _burn(folk: Array, dt: float) -> void:
@@ -76,8 +84,13 @@ func _burn(folk: Array, dt: float) -> void:
 		for q: Array in fires:
 			if q[4] <= 0.0 and p.p2().distance_to(Vector2(q[0], q[1])) <= q[2]: burnt[p.peer] = 0.5; s.take_hit(p, C.acts.fire.dmg, Vector2(q[0], q[1]), true, ""); break
 ## "water": a skin of it over the anvil. The hammer cools, broken floor or not, until he can heat it again.
+## "strike": a slow blow of theirs has met it.
 func request(p: Sim.P, a: Array) -> void:
-	if a != ["water"] or wet > 0.0 or p.water < C.pour or p.p2().distance_to(anvil()) > 3.5: return
+	if smashed() or a.size() != 1 or p.p2().distance_to(anvil()) > 3.8: return
+	if a[0] == "strike" and s.time >= knocked + 0.45:
+		knocked = s.time; knocks += 1; tell(["knock", knocks])
+		if smashed(): wet = 0.0; _heated(0.0)
+	if a != ["water"] or wet > 0.0 or p.water < C.pour: return
 	p.water -= C.pour; wet = C.wet; wait = 0.0; _heated(0.0); tell(["wet", wet])
-func state() -> Dictionary: return {h = hot, w = wet, f = fires.map(func(q): return q.duplicate())}
+func state() -> Dictionary: return {h = hot, w = wet, k = knocks, f = fires.map(func(q): return q.duplicate())}
 func over() -> void: fires = []; hot = 0.0; tell(["over"])

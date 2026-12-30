@@ -18,7 +18,7 @@ var _air: GPUParticles3D   ## leaves that climb where the air does
 var _rows := {}            ## kind -> its numbers as the core wants them
 
 func _ready() -> void:
-	gauge = UI.Gauge.new(UI.Gauge.FEATHER, Vector2(34, 66), UI.STRAW); gauge.visible = false; w.hud.vitals.add_child(gauge)
+	gauge = UI.Gauge.new(UI.Gauge.FEATHER, Vector2(22, 40), UI.STRAW); gauge.visible = false; w.hud.vitals.add_child(gauge)
 	for k in Data.BIRDS: _rows[k] = Data.wings(k)
 	var u := Data.UPDRAFT; var p := w.fx.proc(7.0, 0.30, Vector2(3.5, 6.0), Vector3.UP, 9.0, Vector3(5, 3, 5), Vector3(u.wind.x * 0.5, 0.25, u.wind.y * 0.5), 1.0); p.damping_min = 0.0; p.damping_max = 0.2
 	_air = w.fx.emitter("leaf", 90, p, 7.0); _air.local_coords = false; _air.emitting = false; _air.visibility_aabb = AABB(Vector3(-300, -120, -300), Vector3(600, 260, 600)); add_child(_air)
@@ -45,7 +45,7 @@ func pad_mode() -> String: return "soar" if bird() else ""
 func hint() -> String:
 	if _hung: return "{use} let go"
 	var e := bird(); if e.is_empty(): return ""
-	return "{beat} beat the wings     {wings} beat lightly, slow down     {stoop} stoop     " + ("{hit} let go     " if mine else "{hit} seize     " if e.kind == "eagle" else "") + "{use} get off"
+	return "{beat} flap     {wings} slow down     {stoop} stoop     " + ("{hit} let go     " if mine else "{hit} seize     " if e.kind == "eagle" else "") + "{use} get off"
 
 # ---------------------------------------------------------------- the claws
 func press() -> bool:

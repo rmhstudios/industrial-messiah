@@ -22,5 +22,5 @@ func test_raid_lamps() -> void:
 ## Nothing on screen tells of an ambush, and the toll can be paid on the plate.
 func test_raid_told() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var votes = w.feature("votes"); s.raid_t = 1e9; s.raids_won = 1; s.level = 8; s.clock = 0.85; s.start_raid(1); r.go.call(1.2); ok(s.raid.house == 1 and w.st.raid.is_empty() and not w.hud.rank.text.contains("Gihon") and not Discord.doing(w, {work = "", left = 0.0, open = 0.0, still = 0.0})[0].contains("Gihon"), "no word of it: %s" % w.hud.rank.text)
-	s._end_raid(false); s.parts.votes.drop("goat"); s.credits = 1e9; r.go.call(6.0); s.start_raid(2); r.go.call(1.2); ok(votes.asks() and votes._title.text.contains("House of Pison asketh"), "asked: %s" % votes._title.text); ok(w.hud.rank.text.begins_with("House of Pison arrives in 10"), "and how long it is: %s" % w.hud.rank.text)
+	s._end_raid(false); s.parts.votes.drop("goat"); s.credits = 1e9; r.go.call(6.0); s.start_raid(2); r.go.call(1.2); ok(votes.asks() and votes._title.text.contains("House of Pison asketh"), "asked: %s" % votes._title.text); ok(w.hud.rank.text.begins_with("Pison   10"), "and how long it is: %s" % w.hud.rank.text)
 	r.key.call(KEY_1, true); r.key.call(KEY_1, false); r.go.call(0.8); ok(s.raid.is_empty() and s.credits < 1e9 and w.st.raid.is_empty(), "paid with a key")

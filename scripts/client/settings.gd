@@ -50,6 +50,7 @@ const DEFS := {
 	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
+	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
@@ -82,7 +83,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = "", seen = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = ""}
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
@@ -127,6 +128,11 @@ func _swift() -> void:
 func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
+
+## A key of the usual row is shown until it has been used this often.
+const LEARNT := 3
+func learn(a: String) -> void: if profile.used.get(a, 0) < LEARNT: profile.used[a] = profile.used.get(a, 0) + 1; save()
+func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
 
 ## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:

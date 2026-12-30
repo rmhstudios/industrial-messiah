@@ -9,7 +9,7 @@ const REEDS := 64; const SINKS := 0.3; const TALL := 2.2; const SOON := 0.5; con
 var now := {}             ## {id, phase, left, spot, seeker, who} as the host told it last, {}: none
 var best := {}            ## name -> seconds for the race
 var wreaths := []         ## names
-var crowns: Crowns
+var worn: Crowns
 var _clock := 0.0; var _tell := 0.0; var _asked := 0; var _score := 0; var _seated := 0   ## _tell: when the host hears it again. _asked: how often it said no to that. _score: gates it had counted a moment ago. _seated: in which serpent you already look ahead
 var _t := 0.0; var _times: Array[float] = []; var _cut: Array[float] = []; var _was := Vector2.INF; var _near := false   ## the race as your machine knows it: seconds, those at each gate, those the host said no to
 var _over := 0.0; var _seen := {}; var _hit := {}                                 ## the derby: seconds you are out of the ring, id -> [place, speed] of the others, id -> when it may jolt you again
@@ -40,7 +40,7 @@ static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floor
 
 # ---------------------------------------------------------------- what is there from the start
 func _ready() -> void:
-	crowns = Crowns.new(w, "wreath"); add_child(crowns); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
+	worn = Crowns.new(w, "wreath"); add_child(worn); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
 	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.58, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
@@ -64,7 +64,7 @@ static func _show(l: Array, n: int) -> void: for q in l: q[0].visible_instance_c
 # ---------------------------------------------------------------- what the host says
 func hello(d: Dictionary) -> void: best = d.get("best", {}); _take(d.get("game", {}), true)
 func state(d: Dictionary) -> void:
-	wreaths = d.get("wreaths", []); crowns.wear(w.st.get("players", []).filter(func(p): return p[1] in wreaths).map(func(p): return p[0]))
+	wreaths = d.get("wreaths", []); worn.wear(w.st.get("players", []).filter(func(p): return p[1] in wreaths).map(func(p): return p[0]))
 	if w.hud.win and w.hud.tab == "games" and (not w.resting() or playing()): w.hud.close()
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -162,7 +162,7 @@ func map(c: Control, at: Callable) -> void:
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
 	if _shown: return
-	_clock += dt; crowns.step(); if now: now.left = maxf(0.0, now.left - dt)
+	_clock += dt; worn.step(); if now: now.left = maxf(0.0, now.left - dt)
 	var on_: bool = now.get("phase", "") in ["set", "run"]; if on_: _garden(dt)
 	var in_: bool = on_ and playing(); if in_:
 		_face()
@@ -263,7 +263,7 @@ func _go(in_: bool, dt: float) -> void:
 var _shown := false      ## behind the cover: nothing else decides what is seen
 func warm(stand: Node3D) -> void:
 	_shown = true
-	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, crowns._all]: _put(l, 0, at); _show(l, 1)
+	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, worn._all]: _put(l, 0, at); _show(l, 1)
 	_a.text = "0123456789 / : . m left hidden"; _b.text = _a.text; _count.text = "0123456789"; _dark_n.text = _count.text; for c: Control in [_plate, _count, _leave, _eye]: c.visible = true
 	_dark.visible = true; _dark.modulate.a = 0.01
 	var id := -9; var e := w.ents._make([id, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[id] = e

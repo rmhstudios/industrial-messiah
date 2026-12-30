@@ -153,7 +153,7 @@ func guard(down: bool) -> bool: return down
 func pad_mode() -> String: return "reins" if mine() else ""
 func hint() -> String:
 	if mine() and w.resting(): return "{auto} orders     {use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
-	return "{walk} go, turn round, choose the way     {auto} orders     {use} get out" if mine() else ""
+	return "{walk} drive, steer     {auto} orders     {use} get out" if mine() else ""
 func command(a: String) -> bool:
 	if a != "auto" or not mine(): return false
 	open(mine()); return true

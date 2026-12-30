@@ -113,7 +113,7 @@ func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false, tier: 
 	if why != "":
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
-	var cost := Data.scaled(Tiers.price(type, tier, s.covenant), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return false
+	var cost := Data.scaled(Tiers.price(type, tier, s.covenant), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials", "bad", p.peer); return false
 	s.pay(cost); var b := deck.put(type, at, rot, 0, tier); s.emit.call("dadd", [b.id, type, at, b.rot, p.peer, p.seq, b.tier], 0); if b.kind == "bed": s.beds[p.name] = -b.id
 	_count(); s.happen("built", p.name, [type]); return true
 ## The trowel up there, as "raise" on the ground, see Trowel: the nearest first, as far as their arm reaches.
@@ -172,7 +172,7 @@ func _fallen() -> void:
 		var had := Tiers.price(b.type, b.tier, s.covenant); for k in had: cost[k] = cost.get(k, 0) + had[k]
 		s.refund(b.data.get("chest", {})); if b.kind == "bed": _no_bed(b.id)
 	for k in cost: cost[k] = floori(cost[k] * V.loss)
-	s.refund(cost); deck.clear(); s.emit.call("deck", [], 0); s.toast("The village fell. Half its price is in the stores", "bad"); _count(null)
+	s.refund(cost); deck.clear(); s.emit.call("deck", [], 0); s.toast("The village fell. Half refunded to stores", "bad"); _count(null)
 
 # ---------------------------------------------------------------- waking up there
 var _called := ""   ## whom a friend raises right now: they stay where they are

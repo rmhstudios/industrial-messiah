@@ -99,7 +99,7 @@ func _places(d: Dictionary) -> Array:
 func _same(r: Dictionary) -> Factory.B:
 	var b: Factory.B = s.fac.all.get(r.id); return b if b and b.pos == r.pos and (b.type == r.type or b.type in Tiers.ROADS and r.type in Tiers.ROADS) else null
 static func _no(type: String, why: String) -> String: return "%s: %s" % [Data.BUILDINGS[type].name, why]
-const POOR := "Not enough materials in company storage"
+const POOR := "Not enough materials"
 
 func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 	var done := 0; var no := []

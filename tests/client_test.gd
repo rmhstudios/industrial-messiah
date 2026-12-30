@@ -65,6 +65,20 @@ func test_breath_pips() -> void:
 	await frames(40); ok(h._gasp == 0.0 and h.r_breath.color == UI.BONE and h.breath.offset_left == 0.0, "for a moment"); h.pad_do("roll", true); ok(h._gasp == 1.0, "by a controller too"); p.vehicle = 7; h._gasp = 0.0; h.pad_do("roll", true); ok(h._gasp == 0.0, "not at a wheel"); p.vehicle = 0
 	p.gait.spend(-9.0); await frames(12); ok(h.breath.visible and h.breath.modulate.a == 1.0, "full again, still there for a moment"); await frames(30); ok(h.breath.visible and h.breath.modulate.a < 1.0, "it fades: %.2f" % h.breath.modulate.a); await frames(40); ok(not h.breath.visible, "and is gone"); leave(w)
 
+## Only what matters is on the picture, F1 brings the rest and then takes all away.
+func test_hud_what_matters() -> void:
+	var was: Array = [Settings.temp, Settings.v.hud, Settings.v.guide, Settings.profile.used.duplicate()]; Settings.temp = true; Settings.v.hud = 0; Settings.v.guide = false; Settings.profile.used = {}
+	var w := world(true); var h = w.hud; w.set_process(false); var p := w.player; p.control = true; p.grounded = true; p.weapon = 0; var me := w.my_stat(); me[2] = 100.0; me[3] = {}; me[6] = 80.0; h.refresh(); h._show_known(true)
+	ok(not h.r_wa.visible and not h.hp_box.visible and not h.r_pack.visible and not h.vit.visible, "fresh water, whole and empty-handed: no plate"); ok(not h.rank.visible and not h.pw_box.visible, "no rank and no power")
+	me[6] = 40.0; h._show_known(true); ok(h.r_wa.visible and h.vit.visible, "half the water gone"); me[6] = 80.0; h._show_known(false); ok(h.r_wa.visible, "it stays a moment")
+	ok(h.hint.shows().contains("{build}"), "a key not known yet: %s" % h.hint.shows()); for i in Settings.LEARNT: Settings.learn("build")
+	h._hint(); ok(not h.hint.shows().contains("{build}") and h.hint.text.contains("{build}"), "used often enough it goes, and the row still says all")
+	p.weapon = 1; h._hint(); ok(h.hint_box.visible and h.hint.shows() == h.hint.text, "a sword explains itself"); for i in 100: h._fade_keys(0.1)
+	ok(not h.hint_box.visible, "for a while"); p.weapon = 0; h._hint(); p.weapon = 1; h._hint(); ok(h.hint_box.visible, "and again when it is drawn again"); p.weapon = 0
+	h.command("bare"); h._frame(0.02); ok(Settings.v.hud == 1 and h.r_wa.visible and h.rank.visible and h.pw_box.visible and h.hint.shows() == h.hint.text, "F1: everything")
+	h.command("bare"); ok(not h.root.visible, "again: nothing"); h.command("bare"); ok(h.root.visible and Settings.v.hud == 0, "and back to what matters")
+	Settings.temp = was[0]; Settings.v.hud = was[1]; Settings.v.guide = was[2]; Settings.profile.used = was[3]; leave(w)
+
 ## Hints name keys and buttons, for each kind of controller.
 func test_hints() -> void:
 	var all := {}; for o in Data.OBJECTIVES: all[o.text] = o.id
@@ -309,7 +323,7 @@ func test_gauge_colour() -> void:
 	for c: Color in [UI.BONE, UI.SPICE]:
 		var g := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 30), c); ok(g.m.get_shader_parameter("color") == c, "made in %s, drawn in %s" % [c, g.m.get_shader_parameter("color")])
 		g.color = UI.BAD; ok(g.m.get_shader_parameter("color") == UI.BAD, "then red"); g.color = c; ok(g.m.get_shader_parameter("color") == c, "and back"); g.free()
-	var w := world(); await frames(3); var h = w.hud; for k: String in ["r_hp", "r_sh", "r_pack", "r_wa", "r_threat", "r_power", "bar", "obj_bar", "prompt_g"]: var g: UI.Gauge = h.get(k); ok(g.m.get_shader_parameter("color") == g.color, "%s is %s, drawn in %s" % [k, g.color, g.m.get_shader_parameter("color")])
+	var w := world(); await frames(3); var h = w.hud; for k: String in ["r_hp", "r_sh", "r_pack", "r_wa", "bar", "obj_bar", "prompt_g"]: var g: UI.Gauge = h.get(k); ok(g.m.get_shader_parameter("color") == g.color, "%s is %s, drawn in %s" % [k, g.color, g.m.get_shader_parameter("color")])
 	leave(w)
 ## Every message a host may send, to the world and what stands on the screen.
 func test_messages() -> void:
@@ -459,8 +473,8 @@ func test_merchants() -> void:
 	pack.call({refined = 19}); ok(look.call().get("text", "") == "Bring 20 of one thing", "19 are too few")
 	s.glut.refined = s.depth("refined"); w.st = s.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var now := s.price("refined"); var to: float = Caravan.lifted(now, s.value("refined"), s.cost_mul(), 1)
 	ok(t.get("use", "") == "sample" and t.get("item", "") == "refined" and t.text == "Give 20 refined manna  ◎ %.2f → %.2f" % [now, to] and to > now, "the one with the most to gain: %s" % t)
-	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They still have refined manna. Bring something else"}, "the same again: %s" % look.call()); f.last = ""
-	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "What you carry cannot sell for more", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
+	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They have refined manna. Bring another thing"}, "the same again: %s" % look.call()); f.last = ""
+	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "Nothing you carry can rise", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
 	front.call(at, 8.0); ok(look.call().is_empty(), "too far"); front.call(at, 4.0)
 	# as a guest: at once, and only once
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
@@ -1032,7 +1046,7 @@ func test_deck_plague() -> void:
 	# frogs
 	for i in 12: s.fac.add("belt1", Vector2i(-20 + i, 20), 1)
 	q.begin("frogs"); q.frogs = []; q._frog(s.fac.at(Vector2i(-20, 20)).id, Vector2(-39, 41)); q._frog(s.fac.at(Vector2i(-12, 20)).id, Vector2(-23, 41)); q._changed(); q.frogs[0].at = 0; q.frogs[0].by = 1; q._changed(); await frames(2); ok(w.full() and v.mine.size() == 1, "one in hand")
-	behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return p.decked() and not f.hangs(), 6.0), "up with it"); key_(KEY_W, false); await until.call(never, 0.5); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1, "still in hand"); ok(v.hint() == "You can let them go on the ground", v.hint()); p._press(); p._release(); await until.call(never, 0.3); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1 and w.full(), "nor let go by a click"); p.set_build("lampstand"); ok(p.build == "", "and nothing is built with full hands")
+	behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return p.decked() and not f.hangs(), 6.0), "up with it"); key_(KEY_W, false); await until.call(never, 0.5); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1, "still in hand"); ok(v.hint() == "Let them go on the ground", v.hint()); p._press(); p._release(); await until.call(never, 0.3); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1 and w.full(), "nor let go by a click"); p.set_build("lampstand"); ok(p.build == "", "and nothing is built with full hands")
 	s.request(1, "deck_off", [p.pos]); p.be_held(0, 0, to_(w, e, Vector3(0, 0, 60))); p.pos = s.terrain.at(Vector2(p.pos.x, p.pos.z)); p.grounded = true; await until.call(never, 0.3); p._press(); p._release(); await until.call(never, 0.3); ok(v.mine.is_empty() and not w.full(), "on the ground it goes"); leave(w)
 ## Somebody else on it, on the clock of their own machine: no tremble, no slide, and no jump where they climb up.
 func test_deck_seen() -> void:
@@ -1295,7 +1309,7 @@ func _told_why(w: World, f, id: int) -> void:
 	f.open(stop); await frames(3); ok(not says.call(many), "room for more"); for i in Data.CHARIOT.max: f.list[-100 - i] = {name = "X", load = {}, orders = [], at = 0, say = ""}
 	await get_tree().create_timer(0.7).timeout; ok(says.call(many), "why there are no more"); w.hud.close(); f.list.clear(); f.list.merge(kept[0]); f.stops.clear(); f.stops.merge(kept[1]); f._asked = asked
 	var was := Pad.on; for on: bool in [false, true]:
-		Pad.on = on; w.hud._hint(); var t: String = w.hud.hint.text; ok("turn round" in t and "choose the way" in t and "{auto} orders" in t and "{use} get out" in t, "all one can do at the reins: %s" % t); ok(w.hud.hint._rows.size() == 1, "in one line")
+		Pad.on = on; w.hud._hint(); var t: String = w.hud.hint.text; ok("{walk} drive, steer" in t and "{auto} orders" in t and "{use} get out" in t, "all one can do at the reins: %s" % t); ok(w.hud.hint._rows.size() == 1, "in one line")
 	Pad.on = was; w.hud._hint(); for i in [0, 3, 8]: ok(Voice._room(0, 7, i) == 0, "voices on seat %d are not muffled" % i)
 func _turned_round(s: Sim, w: World, f, id: int) -> void:
 	var p: Player = w.player; for i in 3: Net.send("chariot_cart", [id, 1])
@@ -2250,9 +2264,9 @@ func test_offering_hud() -> void:
 	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; s.level = 5; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[5].pct; await seconds(0.7)
 	var says := func() -> Array: return w.hud.owed.find_children("*", "Label", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.text)
 	var a: Dictionary = f.asks(); for k in a: s.storage[k] = 0
-	w.hud.refresh(); ok(w.hud.owed.visible and says.call() == a.values().map(func(n): return "0 / %s" % UI.short(n)), "under the rank: %s" % [says.call()]); ok(w.hud.rank.text.contains("next in") and w.hud.bar.color == UI.SPICE, "manna first: %s" % w.hud.rank.text)
+	w.hud.refresh(); ok(not w.hud.owed.visible, "with the manna still to take, the goods wait"); Settings.v.hud = 1; w.hud.refresh(); ok(w.hud.owed.visible and says.call() == a.values().map(func(n): return "0 / %s" % UI.short(n)), "all asked for, under the rank: %s" % [says.call()]); ok(w.hud.rank.text.contains("next in") and w.hud.bar.color == UI.SPICE, "manna first: %s" % w.hud.rank.text)
 	s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[6].pct * 1.01; await seconds(1.2); ok(s.level == 5 and w.st.ext >= Data.PROPHECIES[6].pct * w.st.reserve, "the manna is there, the rank is not: %d" % s.level)
-	ok(w.hud.rank.text.contains("offering") and w.hud.bar.color == UI.COPPER and w.hud.bar.value == 0.0, "the bar says what is wanting: %s" % w.hud.rank.text)
+	ok(w.hud.rank.text.contains("offering") and w.hud.bar.color == UI.COPPER and w.hud.bar.value == 0.0, "the bar says what is wanting: %s" % w.hud.rank.text); Settings.v.hud = 0; w.hud.refresh(); ok(w.hud.owed.visible and w.hud.rank.visible, "and it stays in view")
 	ok(Discord.rank(w.st, f.waits()).contains("offering") and not Discord.rank(w.st).contains("offering"), Discord.rank(w.st, f.waits()))
 	var o := range(Data.OBJECTIVES.size()).filter(func(i): return Data.step_rank(i) == 6); ok(not o.is_empty(), "a step of that rank"); w.obj = [o[0], 0]; Settings.v.guide = true; w.hud._step = -1; w.hud.refresh()
 	ok(w.hud._lack(o[0]) == 0.0 and w.hud._owes(o[0]) and w.hud.obj_text.text == "Make what the offering asks for", "the guide: %s" % w.hud.obj_text.text)

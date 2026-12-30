@@ -49,7 +49,7 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 		var c := bill(b, to, s.covenant, s.mod("build_cost")); if not s.can_afford(c[0]): short = true; continue
 		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
 	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
-	if short: s.toast("Not enough materials in company storage", "bad", p.peer)
+	if short: s.toast("Not enough materials", "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return done
 func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s._count_buildings(); s.parts.land.forget_balms()

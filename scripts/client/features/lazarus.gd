@@ -46,8 +46,8 @@ func load_() -> int: var q := w.ents.load_(); return q if bodies.has(q) else 0
 func busy() -> bool: return load_() != 0
 func press() -> bool: return true   # nobody throws the fallen
 func guard(down: bool) -> bool: return down
-func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "Kneel at a bed or at home"   # how to set them down stands below the crosshair
-func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise here, half the pack is lost"
+func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "Kneel at a bed or home"   # how to set them down stands below the crosshair
+func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise, lose half the pack"
 ## Can somebody be called forth there?
 func place(at: Vector3) -> bool:
 	if w.feature("village").bed_by(at, L.bed): return true

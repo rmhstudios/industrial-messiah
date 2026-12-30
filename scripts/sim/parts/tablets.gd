@@ -73,11 +73,11 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
 	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
+	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks left out: not carvable", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
-	_add(q[0], p.name, p.id); if q[1]: s.toast("1 piece was unknown and left out" if q[1] == 1 else "%d pieces were unknown and left out" % q[1], "info", p.peer)
+	_add(q[0], p.name, p.id); if q[1]: s.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1], "info", p.peer)
 func _full(p: Sim.P) -> bool:
 	if list.size() < Data.TABLET.list: return false
 	s.toast("%d tablets are carved. Erase one first" % Data.TABLET.list, "bad", p.peer); return true

@@ -98,6 +98,6 @@ static func resume(s: Sim, x: Variant) -> void:
 		e.id = r[0]; e.kind = r[1]; s.next_ent = maxi(s.next_ent, e.id + 1); s.ents[e.id] = e
 	for id: int in found: if found[id].hold: s.ents[found[id].hold.id].chain = id
 	w.bands = found; w._ids = maxi(w._ids, top); var raid := _shape(x.get("raid"), RAID)
-	if raid.size() >= RAID.size() - 2 and raid.has("house") and raid.house >= 0 and raid.house < Data.HOUSES.size() and raid.get("state") in ["warn", "fight", "leave"] and (raid.state == "warn" or found.has(raid.get("band", 0))): 
+	if raid.size() >= RAID.size() - 2 and raid.has("house") and raid.house >= 0 and raid.house < Data.HOUSES.size() and raid.get("state") in ["warn", "fight", "leave"] and (raid.state == "warn" or found.has(raid.get("band", 0))):
 		var more := _shape(x.raid, MORE); if not more.get("style", "plain") in Raids.WAYS or not more.get("helped", -1) in range(-1, Data.HOUSES.size()): return
 		s.raid = RAID.merged(raid, true).merged(more)

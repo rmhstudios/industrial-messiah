@@ -13,7 +13,7 @@ func _init(t: Terrain, total: float, fields: Array = []) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); _ergs.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
 	_lay(total)
 var _t: Terrain; var _ergs := PackedFloat32Array(); var _total_ := 0.0
-func _lay(total: float) -> void: 
+func _lay(total: float) -> void:
 	_total_ = total; nat.setup(_t.nat, _t.seed, total, _ergs)
 	var f: Dictionary = Data.FERTILE
 	nat.fertilize(_t.seed, _t.outposts, PackedFloat32Array([f.base, f.noise, f.meadow, f.meadow_noise, f.rich, f.rich_noise, f.full, f.none, Terrain.OUTPOST_R + 12.0, f.held]))

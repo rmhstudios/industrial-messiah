@@ -40,10 +40,12 @@ func _ready() -> void:
 	_here = Core.here; _mine = ClassDB.instantiate("NativeInstall"); _due = Time.get_ticks_msec() + 2000
 func _exit_tree() -> void: _halt()
 func _halt() -> void:
-	_stop = true; if _th: _th.wait_to_finish(); _th = null
+	_stop = true; if _th: _joined()
+## What the thread has started ends with it.
+func _joined() -> void: _th.wait_to_finish(); _th = null; _mine.end()
 func _process(_dt: float) -> void:
 	_slow = Net.online and (Net.sim == null or Net.sim.players.size() > (0 if Net.dedicated else 1)); var now := Time.get_ticks_msec()
-	if _th and not _th.is_alive(): _th.wait_to_finish(); _th = null
+	if _th and not _th.is_alive(): _joined()
 	var on: bool = server or Settings.v.update
 	if on != _on: _on = on; _stop = not on; _due = now + 2000; _clean = not on
 	if not on:   # nothing stays that would still take over
@@ -254,19 +256,12 @@ static func unzip(part: String, to: String, stop: Callable) -> String:
 		var x := z.read_file(n); var f := FileAccess.open(to + "/" + n, FileAccess.WRITE); if f == null or not f.store_buffer(x) or x.is_empty(): return n + " cannot be written"
 		f.flush(); var ok := f.get_error() == OK; f.close(); if not ok: return n + " cannot be written"
 	return ""
-## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped.
+## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped: then `_joined` ends it.
 func _run(program: String, args: PackedStringArray, limit := 600) -> int:
-	var e := Time.get_ticks_msec() + limit * 1000; var id := OS.create_process(program, args); var why := ""
-	while id < 0:   # Windows may refuse a program that was written a moment ago
-		var w = _there(func() -> String: return _mine.refused(program)); if w == null: return -1
-		if w != why: why = w; print("UPDATE the system does not start it yet: ", why)
-		if _stop or OS.get_name() != "Windows" or Time.get_ticks_msec() > e: return -1
-		_nap(1.0); id = OS.create_process(program, args)
-	e = Time.get_ticks_msec() + limit * 1000
-	while OS.is_process_running(id):
-		if _stop or Time.get_ticks_msec() > e: OS.kill(id); OS.delay_msec(50); OS.is_process_running(id); return -1   # asked once more, so that nothing is left of it
-		OS.delay_msec(20)
-	return OS.get_process_exit_code(id)
+	var why = _there(func() -> String: return _mine.start(program, args)); if why: print("UPDATE the system does not start %s: %s" % [program.get_file(), why])
+	if why != "": return -1
+	var e := Time.get_ticks_msec() + limit * 1000; while _there(func() -> bool: return _mine.runs()) and Time.get_ticks_msec() < e: _nap(0.05)
+	var r = _there(func() -> int: return _mine.end()); return -1 if r == null else r
 
 ## [name in the new version, name here] of every file, the program first and the .pck last, see Core.swap. The player may call the game what they like,
 ## and the .pck has to be called like it. [] if that is no game.

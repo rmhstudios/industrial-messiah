@@ -20,8 +20,9 @@ static func _off(from: Variant) -> Vector2: return Vector2(from.x, from.z) if fr
 ## Seconds after its beginning at which an act asks whether it meets somebody so many metres away. A ring takes its time to get there.
 static func when(id: String, act: String, far: float) -> Array:
 	var a: Dictionary = C[id].acts.get(act, {}); if not a.has("shape"): return []
-	if a.shape[0] != "ring": return a.hit
-	return [a.hit[0] + far / a.shape[2]] if far <= a.shape[1] else []
+	var speed: float = a.shape[2] if a.shape[0] == "ring" else a.shape[3] if a.shape[0] == "line" and a.shape.size() > 3 else 0.0   # a ring runs, an arrow flies
+	if speed <= 0.0: return a.hit
+	return [a.hit[0] + far / speed] if far <= a.shape[1] else []
 ## Does the blow meet somebody at `at` at that moment? since: seconds since the act began. from, yaw: as the message said them. how: {air: metres over the floor,
 ## sneak: they crouch, guard, dash}. A guard does not make it miss: what a guard or a parry is worth against it, `answer` says.
 static func meets(id: String, act: String, since: float, from: Variant, yaw: float, at: Vector3, how: Dictionary) -> bool:

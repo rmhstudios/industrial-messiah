@@ -45,5 +45,7 @@ func put(at: Vector3, yaw: float, act: String, t: float, len: float, hits: Packe
 	var w := nat.weapon(); for n in _weapon: n.transform = root * Transform3D(w.basis.orthonormalized(), w.origin * c)
 ## Joint j in the world, the numbers of figures.rs.
 func joint(j: int) -> Transform3D: var x := nat.joint(j); return root * Transform3D(x.basis.orthonormalized(), x.origin * c)
+## The hollow of a fist in the world, the right one or the left.
+func fist(right: bool) -> Vector3: return root * (nat.fist(right) * c)
 ## A point of the weapon in the world, metres from the fist towards its end.
 func reach(metres: float) -> Vector3: var w: Transform3D = _weapon[0].transform; return w * Vector3(0, 0, -metres)

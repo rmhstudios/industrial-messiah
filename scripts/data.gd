@@ -698,6 +698,7 @@ const ENEMIES := {
 	## a captain is an enemy to every weapon, the rest of him is in CAPTAINS. His health here is out of reach, so that nobody's own machine decides that he falls
 	og = {name = "Og of Bashan", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 	tubal = {name = "Tubal-cain", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	nimrod = {name = "Nimrod", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
@@ -1009,4 +1010,21 @@ const CAPTAINS := {
 			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, fetch = {len = 0.0}, heat = {len = 3.0}, rung = {len = 2.5}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
 		rows = [[3.0, 0.0, 5.5, ["beat1", "beat2", "beat3", "beat4"]], [1.5, 3.5, 10.0, ["charge"]], [2.0, 6.0, 22.0, ["tongs"]]],
 		raged = {}},
+	## Nimrod keeps his distance. A line with a fourth number is an arrow: metres a second, so it takes its time. `rain` falls where his way says, `leap` is his jump back.
+	nimrod = {hp = 3800.0, crew = 0.75, step = 2.6, turn = 2.4, size = 0.7, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.2, stop = 15.0, near = 6.0,
+		behind = "", behind_after = 1e9, grab = "", guard_after = 1e9, close = 5.0, leap = 8.0, leap_wait = 6.0, reach = 4.5, back = 12.0,
+		rain_r = 2.0, rain_after = 1.2, rain_wait = 3.5,
+		acts = {
+			mark = {len = 1.2, next = 1.2, aim = 8.0},
+			arrow1 = {len = 1.0, hit = [0.45], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.8, aim = 8.0},
+			arrow2 = {len = 0.8, hit = [0.25], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.6, aim = 8.0},
+			arrow3 = {len = 1.5, hit = [0.7], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 30.0, next = 1.1, aim = 8.0},
+			long = {len = 2.8, hit = [2.0], shape = ["line", 32.0, 0.8, 60.0], high = "all", guard = false, parry = false, dmg = 55.0, next = 2.8, aim = 8.0},
+			rain = {len = 1.6, hit = [0.7], dmg = 25.0},
+			staff1 = {len = 1.0, hit = [0.7], shape = ["arc", 3.4, 1.4], high = "breast", guard = true, parry = true, dmg = 22.0, next = 1.0},
+			staff2 = {len = 1.1, hit = [0.7], shape = ["arc", 3.4, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.1},
+			push = {len = 1.4, hit = [0.8], shape = ["line", 3.6, 1.0], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.4},
+			leap = {len = 0.9}, sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 2.0}, free = {len = 0.6}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 5.0, ["staff1", "staff2", "push"]], [4.0, 4.0, 32.0, ["mark", "arrow1", "arrow2", "arrow3"]], [2.0, 7.0, 32.0, ["long"]]],
+		raged = {arrow1 = ["arrow1", "arrow2", "arrow1"]}},
 }

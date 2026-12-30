@@ -62,4 +62,26 @@ func test_keep_ground() -> void:
 		var step := 0.0; for i in 200: var p := m + Vector2(half - 2.0 + i * 0.09, 3.0); step = maxf(step, absf(a.height(p.x + 0.09, p.y) - a.height(p.x, p.y))); ok(step < 0.5, "%s: blended out, the steepest step is %.2f m" % [id, step])
 		var hit: Vector3 = a.nat.raycast(Vector3(m.x + 3, y + 20, m.y + 5), Vector3.DOWN, 60.0); ok(absf(hit.y - y) < 0.05, "%s: a ray meets the floor" % id)
 		KeepWalls.fall(a, id); a.level_keep(id); ok(KeepWalls.of(a, id) == null and a.standing.is_empty(), "%s: fallen stays fallen" % id); KeepWalls.raise(a, id); ok(KeepWalls.of(a, id) != null and a.standing.size() == 1, "and rises again"); KeepWalls.fall(a, id)
+	var t := Terrain.clean(5); var tv := TerrainView.new(); add_child(tv); tv.setup(t, SpiceField.new(t, Data.RESERVE, [])); var m := Keeps.middle(t, "agag"); t.level_keep("agag")
+	var y := Keeps.floor_y(t, "agag"); var i := int((m.x + 8.0 + 1024.0) / 128.0); var j := int((m.y + 8.0 + 1024.0) / 128.0); var off := 0.0; var seen := 0
+	for l in TerrainView.LEVELS:
+		for v: Vector3 in tv.chunks[j * TerrainView.SIDE + i][1][l].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var q := Vector2(v.x, v.z) + Vector2(i, j) * 128.0 - Vector2.ONE * 1024.0; var d := (q - m).abs()
+			if v.x > 0.0 and v.x < 128.0 and v.z > 0.0 and v.z < 128.0 and maxf(d.x, d.y) < half and absf(v.y - y) < 5.0: off = maxf(off, absf(v.y - y)); seen += 1
+	ok(seen > 0 and off < 0.001, "the view builds it again: %d points, off by %.3f" % [seen, off]); tv.free()
 	var c := Terrain.clean(5); ok(c != a and c.levelled.is_empty() and Terrain.of(5) == c, "a new world gets the planet as it was"); c.level_keep("og"); Terrain.drop_levelled(); ok(Terrain.of(5) != c, "and so does the next game")
+## The hooks of bodies, eyes, blows and fliers, and where there is no keep they change nothing.
+func test_keep_hooks() -> void:
+	var t := Terrain.clean(5); var far := Vector3(100, t.height(100, 100), 100); var r := [far + Vector3(1, 0, 0), Vector3.ONE]
+	ok(KeepWalls.body(t, far, r) == r and KeepWalls.floor_at(t, far, 0.5, far.y) == far.y and KeepWalls.head_at(t, far, INF) == INF and KeepWalls.clear(t, far, Vector2(101, 100)) and KeepWalls.landing(t, Vector2(3, 4)) == Vector2(3, 4), "no keep, nothing")
+	t.level_keep("og"); var k := KeepWalls.of(t, "og"); var half := Keeps.N * Keeps.TILE * 0.5
+	var west := k.world(Vector3(-35.0, 1.0, -7.0)); var in_ := k.world(Vector3(-31.0, 1.0, -7.0))   # the outer wall, on this row from -32 to -30
+	var b := KeepWalls.body(t, west, [west + (in_ - west) * 4.0, Vector3.ONE]); ok(k.local(b[0]).x < -32.2 and (b[1].x == 0.0 or b[1].z == 0.0), "a body is stopped: %s %s" % [k.local(b[0]), b[1]])
+	ok(not KeepWalls.clear(t, west, Vector2(k.world(Vector3(-27.0, 0, -7.0)).x, k.world(Vector3(-27.0, 0, -7.0)).z)), "no blow through it")
+	ok(k.local(KeepWalls.eye(t, west + Vector3.UP, k.world(Vector3(-27.0, 2.0, -7.0)))).x < -32.0, "nor the camera")
+	for h in [3.0, 13.0]:
+		var was := k.world(Vector3(-half - 3.0, h, 5.0)); var to := k.world(Vector3(-half + 3.0, h, 7.0)); var q := k.local(KeepWalls.flier(t, to, (to - was) / 0.1, 0.1)); ok(is_equal_approx(snappedf(q.x, 0.01), -half - 1.0) and absf(q.z - 7.0) < 0.01, "turned aside at %.0f m: %s" % [h, q])
+	var high := k.world(Vector3(0, 20.0, 0)); ok(KeepWalls.flier(t, high, Vector3(30, 0, 0), 0.05) == high, "high above it is free")
+	var dive := k.world(Vector3(0, 9.0, 0)); var held := KeepWalls.flier(t, dive, Vector3(0, -100, 0), 0.06); ok(is_equal_approx(held.y, k.y + KeepWalls.CEILING) and Vector2(held.x, held.z).distance_to(k.mid) < 1.0, "and nobody lands")
+	var at_ := KeepWalls.landing(t, k.mid); ok(k.local(Vector3(at_.x, k.y, at_.y)).distance_to(Vector3(-36, 0, 0)) < 0.1, "down before the gate: %s" % at_)
+	var s := Sim.new(5); ok(s.terrain.levelled.is_empty() and s.terrain != t, "a new world starts with rough rock"); s.forget()

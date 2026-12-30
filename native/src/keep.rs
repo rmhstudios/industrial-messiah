@@ -41,7 +41,7 @@ impl Cube {
         let (mut lo, mut hi) = (0.0f32, 1.0f32); let mut inside = true;
         for (i, r) in [self.x, self.y, self.z].into_iter().enumerate() {
             if a[i] <= r[0] || a[i] >= r[1] { inside = false; }
-            if d[i].abs() < 1e-9 { if a[i] <= r[0] || a[i] >= r[1] { return None; } continue; }
+            if d[i].abs() < 1e-5 { if a[i] < r[0] - 1e-4 || a[i] > r[1] + 1e-4 { return None; } continue; }
             let (mut p, mut q) = ((r[0] - a[i]) / d[i], (r[1] - a[i]) / d[i]); if p > q { std::mem::swap(&mut p, &mut q); } lo = lo.max(p); hi = hi.min(q);
         }
         (!inside && lo <= hi).then_some(lo)

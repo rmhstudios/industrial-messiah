@@ -49,7 +49,7 @@ func _show(k: String, at_once: bool) -> void:
 	v.fires(up); v.bars(3 if beaten else f >> 1 & 3, at_once)
 	var open: bool = f & 8 == 0 and (beaten or f & 6 == 6); if not at_once and v.leaf_open() != open: Sfx.play("clang", v.world_at(Keeps.pairs(k, "I")[0][0], 2.0), 1.0, 0.6)
 	v.gate(open, at_once); v.angel(f & 16 != 0, at_once)
-	var c := Keeps.all(k, "c"); for i in c.size(): v.casket(i, rows[k][4] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
+	var c := v.caskets; for i in c.size(): v.casket(i, rows[k][4] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
 func _chamber(k: String, t: Vector2i) -> int:
 	for n: int in _rooms[k]: if t in _rooms[k][n]: return n
 	return 0
@@ -64,13 +64,13 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.on or p.vehicle or p.worm or not p.hands() or w.playing(): return {}
 	var q := _where(p.pos); var k: String = q[0]; if k == "" or not rows.has(k) or not keeps[k].visible: return {}
 	var v: KeepView = keeps[k]; var f := flags(k); if absf(p.pos.y - v.position.y) > 2.0: return {}
-	var a: Vector2 = Keeps.pairs(k, "a")[0][0]
+	var a := v.angel_p
 	if f & 1 and not f & 16 and q[1].distance_to(a) < float(K.get("bond", 3.0)) and _facing(dir, v.world_at(a)): return {use = "bond", keep = k, text = "Free the angel (hold)"}
-	var c := Keeps.all(k, "c")
+	var c := v.caskets
 	for i in c.size():
 		var s := Keeps.spot(c[i].x, c[i].y); var n := _chamber(k, c[i])
 		if f & 1 and q[1].distance_to(s) < float(K.get("casket", 2.6)) and not rows[k][4] & 1 << n and not _sure.has("%s/%d" % [k, i]) and _facing(dir, v.world_at(s)): return {use = "casket", keep = k, n = n, i = i, text = "Open"}
-	var al: Vector2 = Keeps.pairs(k, "A")[0][0]
+	var al := v.altar_p
 	if f & 32 and q[1].distance_to(al) < float(K.get("altar", 3.5)) and _facing(dir, v.world_at(al)): return {use = "altar", keep = k, text = "Altar"}
 	return {}
 func use(t: Dictionary) -> bool:
@@ -103,7 +103,7 @@ func step(dt: float) -> void:
 	for k: String in keeps:
 		var v: KeepView = keeps[k]; if not v.visible: continue
 		var by := Vector2(cam.x - v.position.x, cam.z - v.position.z).length(); var away: bool = by > FAR_AT + (0.0 if v.far.visible else BACK); v.near.visible = not away; v.far.visible = away
-		v.step(dt, clock, by); if by < 60.0: _under(k, v, cam); roof = maxf(roof, float(_roofed(k, v, cam)))
+		v.step(dt, clock, by); if by < 60.0: var under := _roofed(k, v, cam); roof = maxf(roof, float(under)); _under(k, v, under)
 	w.sky.under = move_toward(w.sky.under, roof, dt / DOOR)
 	_lamps(dt, cam); _gates()
 func _holding(dt: float) -> void:
@@ -113,11 +113,10 @@ func _holding(dt: float) -> void:
 	var long: float = K.get("hold", 3.0); _ring.value = _hold / long; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
 	if _hold >= long: Net.send("bond", [_keep]); _hold = -1.0; _ring.visible = false
 func _roofed(k: String, v: KeepView, p: Vector3) -> bool:
-	var q := Keeps.to_map(w.terrain, k, Vector2(p.x, p.z)); var c := Keeps.tile(q)
-	return not v.down and p.y - v.position.y < float(Keeps.HIGH[k]) + 1.5 and Keeps.inside(Keeps.at(k, c.x, c.y)) and Keeps.roofed(k, c.x, c.y)
+	return not v.down and p.y - v.position.y < float(Keeps.HIGH[k]) + 1.5 and KeepView.under_roof(k, Keeps.tile(Keeps.to_map(w.terrain, k, Vector2(p.x, p.z))))
 ## The colour of the shade is that of the keep you are in, and stays while its light fades.
-func _under(k: String, v: KeepView, cam: Vector3) -> void:
-	if _roofed(k, v, cam): w.sky.hush = [KeepView.STYLE[k].shade, KeepView.STYLE[k].dim]
+func _under(k: String, v: KeepView, under: bool) -> void:
+	if under: w.sky.hush = [KeepView.STYLE[k].shade, KeepView.STYLE[k].dim]
 	var q := _where(w.player.pos); if q[0] != k or v.down: return
 	var n := _chamber(k, Keeps.tile(q[1])); if n: _seen[k][n] = true
 ## The nearest flames are lamps: six with shadows, eight without. A lamp that is wanted no more goes out slowly before it lights another.

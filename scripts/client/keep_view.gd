@@ -119,6 +119,8 @@ var id := ""; var house := 0; var near := Node3D.new(); var far := Node3D.new()
 var lamps := []           ## [where in the world, colour, reach, energy, "fire", "channel" or "angel"]
 var pieces := {}          ## kind -> where each of those that move stands, as `lay` says
 var down := false         ## its walls have fallen: the court and the altar stay
+var angel_p := Vector2.ZERO; var altar_p := Vector2.ZERO; var gate_p := Vector2.ZERO; var caskets: Array[Vector2i] = []   ## in map metres and tiles, looked up once
+var _gate := Transform3D.IDENTITY
 var _mm := {}             ## kind -> [[MultiMesh, the part it shows]]
 var _far_fire: Array[MultiMeshInstance3D] = []
 var _rest: Array = []     ## [node, how late it falls]: everything but the court
@@ -148,6 +150,14 @@ static func distant(model: String) -> String:
 	if k.begins_with("wall_"): return "keeps/" + pre + "wall_a_far"
 	if k == "roof_gap": return "keeps/" + pre + "roof_far"
 	return model if k in ["plate", "ridge", "fire", "floor_a", "floor_b", "floor_c"] else ""
+static var _roofs := {}
+## Is that tile inside and under a roof? As `Keeps` has it, asked once: it looks around itself for the answer, and is asked every frame.
+static func under_roof(keep: String, t: Vector2i) -> bool:
+	if not _roofs.has(keep):
+		var b := PackedByteArray(); b.resize(Keeps.N * Keeps.N)
+		for r in Keeps.N: for c in Keeps.N: b[r * Keeps.N + c] = int(Keeps.inside(Keeps.at(keep, c, r)) and Keeps.roofed(keep, c, r))
+		_roofs[keep] = b
+	return t.x >= 0 and t.y >= 0 and t.x < Keeps.N and t.y < Keeps.N and _roofs[keep][t.y * Keeps.N + t.x] == 1
 ## Is it under a roof, so that nobody sees it from outside?
 static func covered(keep: String, model: String, t: Transform3D) -> bool:
 	for w: String in ["rafter", "beam", "swag", "chain"]: if model.ends_with(w): return true
@@ -157,7 +167,7 @@ static func covered(keep: String, model: String, t: Transform3D) -> bool:
 	var at: Array[Vector2] = [p]
 	if model.contains("wall_") or model.contains("sluice") or model.ends_with("buttress") or model.ends_with("brace") or model.ends_with("horn"): at = [p - z * Keeps.TILE]
 	elif model.ends_with("door") or model.ends_with("gate"): at = [p + z * Keeps.TILE, p - z * Keeps.TILE]
-	for q in at: var c := Keeps.tile(q); if not Keeps.inside(Keeps.at(keep, c.x, c.y)) or not Keeps.roofed(keep, c.x, c.y): return false
+	for q in at: if not under_roof(keep, Keeps.tile(q)): return false
 	return true
 ## The tiles of the court, found from the altar.
 static func court(keep: String) -> Dictionary:
@@ -197,6 +207,7 @@ func leaf_open() -> bool: return _want.get("leaf", 0.0) > 0.5
 func build(ter: Terrain, keep: String) -> void:
 	id = keep; house = Keeps.IDS.find(id); var u: Dictionary = STYLE[id]; var m := Keeps.middle(ter, id)
 	transform = Transform3D(Basis(Vector3.UP, -Keeps.turn(id) * PI * 0.5), Vector3(m.x, Keeps.floor_y(ter, id), m.y)); add_child(near); add_child(far); far.visible = false
+	angel_p = Keeps.pairs(id, "a")[0][0]; altar_p = Keeps.pairs(id, "A")[0][0]; gate_p = Keeps.pairs(id, "G")[0][0]; caskets = Keeps.all(id, "c"); _gate = transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(gate_p.x, 0, gate_p.y))
 	var L := lay(id); L["keeps/bonds_broken"] = L["keeps/bonds"]
 	if L.has("keeps/agag_veil"): L["keeps/agag_veil_cut"] = L["keeps/agag_veil"]; L["keeps/agag_veil_burnt"] = L["keeps/agag_veil"]; _veil.resize(L["keeps/agag_veil"].size()); _veil.fill(0)
 	var yard := court(id); var still := {}; var away := {}
@@ -274,10 +285,10 @@ func falling() -> bool: return _now.get("fall", 0.0) != _want.get("fall", 0.0)
 ## Where things are, in the world, for whoever puts something there.
 func world_at(p: Vector2, up := 0.0) -> Vector3: return transform * Vector3(p.x, up, p.y)
 func angel_at() -> Transform3D: var q: Array = Keeps.pairs(id, "a")[0]; var d: Vector2 = Keeps.cell(id)[0] - q[0]; return transform * Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(q[0].x, 0, q[0].y))
-func altar_at() -> Vector3: return world_at(Keeps.pairs(id, "A")[0][0])
+func altar_at() -> Vector3: return world_at(altar_p)
 func captain_at() -> Vector3: var t: Vector2i = Keeps.all(id, "B")[0]; return world_at(Keeps.spot(t.x, t.y))
 ## The middle of the gate, looking in.
-func gate_at() -> Transform3D: var q: Array = Keeps.pairs(id, "G")[0]; return transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(q[0].x, 0, q[0].y))
+func gate_at() -> Transform3D: return _gate
 
 func _pose(kind: String, i: int, t: Transform3D, only := "", extra := Transform3D.IDENTITY) -> void:
 	for q: Array in _mm.get(kind, []): q[0].set_instance_transform(i, t * q[1].xf * (extra if only == "" or q[1].name == only else Transform3D.IDENTITY))

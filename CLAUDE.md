@@ -61,7 +61,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
 | `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
-| `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Keeps every dab of paint on its place in the world. See "The painter" in `docs/RENDERING.md` |
+| `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Paint texture *Screen*: keeps every dab on its place in the world. See "The painter" in `docs/RENDERING.md` |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |

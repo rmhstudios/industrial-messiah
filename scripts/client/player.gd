@@ -580,9 +580,10 @@ func see(own: bool) -> void:
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
+var rest := 0.0   ## degrees the camera sees while nothing widens its view: no speed, no blow. 0: as many as it has. Dabs of paint keep to this, see World._lens
 func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite())
 func _camera(dt: float) -> void:
-	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
+	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): rest = _fov; return
 	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var only := want and only_eyes(); if only: _in = 1.0; _sit = 0.0; _glass = 0.0   # at once
 	var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
@@ -620,8 +621,8 @@ func _camera(dt: float) -> void:
 	else: _eye = Vector3.UP * 1.55
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
-	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; return
-	cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; rest = 0.0; return
+	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## No eye is under the ground, or under the flood.
 func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water)

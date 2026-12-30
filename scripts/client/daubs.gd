@@ -1,11 +1,12 @@
 class_name Daubs
 extends CompositorEffect
-## Keeps every dab of paint on its place in the world, see shaders/daubs.glsl. Sits on the camera that is painted, runs once the world is drawn and
+## Keeps every dab of the paint texture `Screen` on its place in the world, see shaders/daubs.glsl. Sits on the camera that is painted, runs once the world is drawn and
 ## before the painter reads `tex`. One layer for each size of dab.
 
 const SIZE := [0.030, 0.0135]   ## in screen heights, as in post.gdshader
 var tex: Array[Texture2DRD] = [Texture2DRD.new(), Texture2DRD.new()]
 var drift := Vector2.ZERO; var clip := Vector2(0.08, 4200.0); var layers := 2   ## what World.drift says: how far the view has turned, near and far, how many layers are painted
+var again := false   ## it rested, so what it saw last is no picture to go on from
 var _sh := RID(); var _pipe := RID(); var _near := RID(); var _l := [{}, {}]; var _was := PackedFloat32Array(); var _t := 0; var _n := 0; var _eye := Vector3.ZERO
 func _init() -> void: effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; needs_motion_vectors = true; access_resolved_depth = true
 ## Has it laid out anything yet? Until then the painter keeps to a grid.
@@ -16,7 +17,7 @@ func _render_callback(_ty: int, data: RenderData) -> void:
 	if not _pipe.is_valid(): _sh = rd.shader_create_from_spirv((load("res://shaders/daubs.glsl") as RDShaderFile).get_spirv()); _pipe = rd.compute_pipeline_create(_sh); _near = rd.sampler_create(RDSamplerState.new())
 	var c := sd.get_cam_transform(); var pr := sd.get_cam_projection(); var z := rb.get_target_size(); var asp := float(z.x) / maxf(z.y, 1.0); var b := c.basis; var o := c.origin
 	var cam := PackedFloat32Array([b.x.x, b.x.y, b.x.z, absf(1.0 / pr.x.x), b.y.x, b.y.y, b.y.z, absf(1.0 / pr.y.y), b.z.x, b.z.y, b.z.z, clip.x, o.x, o.y, o.z, 1.0 / clip.y])
-	var now := Time.get_ticks_usec(); var dt := clampf((now - _t) * 1e-6, 0.0, 0.1); _t = now; var cut := _was.is_empty() or o.distance_to(_eye) > 12.0; if cut: _was = cam
+	var now := Time.get_ticks_usec(); var dt := clampf((now - _t) * 1e-6, 0.0, 0.1); _t = now; var cut := again or _was.is_empty() or o.distance_to(_eye) > 12.0; if cut: _was = cam; again = false
 	_n = (_n + 1) % 4096; _eye = o
 	for k in layers:
 		var s: float = SIZE[k]; var g := Vector2i(ceili(asp / s) + 3, ceili(1.0 / s) + 3); var l: Dictionary = _l[k]; var new: bool = l.get("grid") != g; if new: _make(rd, k, g); l = _l[k]

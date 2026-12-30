@@ -58,7 +58,7 @@ func add_feature(id: String, f: Feature) -> void:
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
 	if Con.w == self: Con.w = null
-	if Con.w == null: Engine.time_scale = 1.0   # else the next garden stands already and has its own
+	if Con.w == null: Engine.time_scale = 1.0; RenderingServer.global_shader_parameter_set("strokes_lens", 1.0)   # else the next garden stands already and has its own
 	Voice.leave(self); Sfx.leave()
 	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
 	for t in daubs.tex: t.texture_rd_rid = RID()
@@ -67,18 +67,24 @@ func _exit_tree() -> void:
 var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
 var daubs := Daubs.new()
-## The brush marks lie on the world and not on the glass: Daubs keeps each on its place. Where it cannot, they at least turn with the view.
+## With the paint texture on the screen, brush marks still lie on the world and not on the glass: Daubs keeps each on its place. Where it cannot, they at least turn with the view.
 func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
-	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
+	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas == Settings.Paint.SCREEN; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
 	if c.compositor and on != c.compositor.compositor_effects.has(daubs):
 		var l := c.compositor.compositor_effects
 		if on: l.append(daubs)
 		else: l.erase(daubs)
 		c.compositor.compositor_effects = l
 	var laid := on and daubs.ready(); if laid != (_pm.get_shader_parameter("held") == true):   # without a picture behind it a texture must not reach the shader
-		_pm.set_shader_parameter("held", laid); for i in 2: _pm.set_shader_parameter(["seeds_a", "seeds_b"][i], daubs.tex[i] if laid else null)
+		daubs.again = laid; _pm.set_shader_parameter("held", laid); for i in 2: _pm.set_shader_parameter(["seeds_a", "seeds_b"][i], daubs.tex[i] if laid else null)
+## Strokes on things are as large as the view at rest asks for. What widens it for a moment, speed or a blow, would otherwise change dabs all over the picture.
+func _lens() -> void:
+	var c := get_viewport().get_camera_3d(); if c == null: return
+	var now := tan(deg_to_rad(c.fov) * 0.5); var calm := tan(deg_to_rad(player.rest) * 0.5) if player.camera_owned and player.rest > 0.0 else now; sky.lens = calm
+	if not is_equal_approx(calm / now, _calm): _calm = calm / now; RenderingServer.global_shader_parameter_set("strokes_lens", _calm)
+var _calm := 0.0   ## as told last. 0: not yet, so that a new world does not go on with what the one before it said
 func _opts() -> void:
 	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
@@ -371,6 +377,6 @@ func _process(dt: float) -> void:
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
 	Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02 and not player.within; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
+	ambient.emitting = sky.storm > 0.02 and not player.within; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

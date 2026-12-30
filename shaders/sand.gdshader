@@ -3,6 +3,7 @@ render_mode cull_back;
 // The desert. The mesh gives the big dunes; ripples, prints, bare ground, spice, glitter and rock are all per pixel.
 // What the light does with it is at the end: beyond the reach of the shadow map every spot knows when the sun leaves it.
 uniform sampler2D noise_t : filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://shaders/strokes.gdshaderinc"
 uniform sampler2D sand_t : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ripple_t : filter_linear_mipmap_anisotropic, repeat_enable;   // slope along and across the wind, height
@@ -160,7 +161,7 @@ void meadow(float gd, vec2 p, float dist, float cav, vec4 m1, vec4 m2, vec4 m3, 
 	
 }
 void fragment() {
-	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp), rk = COLOR.r; vec4 gr = texture(ground_t, (p + 1.0) / 2048.0 + 0.5); vec3 n = vec3(gr.x, 0.0, gr.y); float cav = gr.z; crest(n, cav, rk);
+	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp), rk = COLOR.r; vec4 gr = texture(ground_t, (p + 1.0) / 2048.0 + 0.5); vec3 n = vec3(gr.x, 0.0, gr.y); float cav = gr.z; crest(n, cav, rk); vec3 side = n;
 	vec4 m1 = texture(noise_t, p * 0.0017), m2 = texture(noise_t, p * 0.013), m3 = texture(noise_t, p * 0.11); float lee = smoothstep(0.26, 0.46, dot(n.xz, WD));   // slip face
 	vec3 base = sand_color.rgb, c = sand_tint(base, m1, m2, cav, lee), g = vec3(0.0); float ro = 0.94, grain = 1.0;
 	// ---- who walked here
@@ -193,6 +194,7 @@ void fragment() {
 		c = mix(c, turf, smoothstep(0.86, 0.96, n.y) * gd * 0.94); }   // on top of a flat stone it is the same meadow
 	// ---- light and air
 	vec2 su = sun_on(p, dist); lit = su.x; c = mix(c, sand_color.rgb, storm * 0.25); float dust = low_dust(CAMERA_POSITION_WORLD.y, dist); glint.w *= 1.0 - dust;
+	if (strokes > 0.0) { vec3 rise; c = painted(c, wp, dFdx(wp), dFdy(wp), side, dist / abs(PROJECTION_MATRIX[1][1]), 0.7, rise); g += rise * (1.0 - smoothstep(60.0, 260.0, dist)); }
 	vec3 wn = normalize(n + g); ALBEDO = c * (1.0 - dust); EMISSION = haze.rgb * vec3(1.0, 0.94, 0.86) * dust; ROUGHNESS = gd > 0.5 && rk < 0.35 ? 1.0 : min(ro, 0.93); SPECULAR = 0.25 * (1.0 - dust); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); AO = (1.0 - smoothstep(-0.2, 1.6, cav) * 0.35) * mix(0.55, 1.0, su.y);
 }
 void light() {

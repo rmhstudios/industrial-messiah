@@ -8,6 +8,7 @@ signal labels   ## other names for controller buttons
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
+enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
 ## key: [label, group, kind, default, options or range, preset values, help]
 const DEFS := {
 	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
@@ -44,8 +45,8 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	canvas = ["Paint texture", "World", "bool", true, [], [false, true, true, true, true], ""],
-	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture."],
+	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
+	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
@@ -101,12 +102,16 @@ func _ready() -> void:
 	if auto: _choose()
 	apply()
 
-## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full.
+## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while.
 static func _carry(c: ConfigFile) -> void:
-	var b = c.get_value("options", "brush", -1); if b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", b > 0); c.set_value("options", "fine", b > 1)
+	var b = c.get_value("options", "brush", -1); var x = c.get_value("options", "canvas", -1)
+	if x is bool: c.set_value("options", "canvas", Paint.WORLD if x else Paint.OFF)
+	elif b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", Paint.WORLD if b > 0 else Paint.OFF); c.set_value("options", "fine", b > 1)
 
 ## How the finished picture is painted, for every material of post.gdshader.
-func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas else 0.0); m.set_shader_parameter("small", v.fine)
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
+## How strongly things show strokes of their own: the global `strokes` of the surface shaders, see `apply`. Without the painter the picture stays bare.
+func strokes() -> float: return v.post if v.canvas == Paint.WORLD else 0.0
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false
@@ -165,7 +170,7 @@ func apply() -> void:
 	if not temp:
 		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
-	cap(); get_window().content_scale_factor = v.ui
+	cap(); get_window().content_scale_factor = v.ui; RenderingServer.global_shader_parameter_set("strokes", strokes())
 	changed.emit()
 
 ## The picture of the world: the window itself, or with frame generation one of its own. `shown` pictures come from each one that is drawn, see Between.

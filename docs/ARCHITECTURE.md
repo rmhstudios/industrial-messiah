@@ -80,6 +80,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `unload(row)` | Such a row, in the new world, before anybody is in it |
 | `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
+| `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
@@ -123,6 +124,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | What | `data` | When |
 |---|---|---|
 | `joined` | | Somebody came |
+| `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
 | `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |

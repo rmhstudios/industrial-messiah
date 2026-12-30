@@ -75,7 +75,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 8 | **Great bows** | 110,000 | 40 heavy frame, 80 motor | Great bow. Fight back against rogue serpents. |
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | Flaming sword. It turns every way. Double damage. Made at a carpenter's shop. |
-| 9 | **Deepest veins** | 160,000 | 200 motor, 120 heavy frame | Water skin of the desert. Miners, whelk pumps and dew lilies can be raised to III. |
+| 9 | **Deepest veins** | 160,000 | 200 motor, 120 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Not consumed** | 170,000 | 100 heavy frame, 500 circuit | Bushes and pillars of fire can be raised to II. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
@@ -125,8 +125,8 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 |---|---|---|---|---|
 | <img src="../../assets/icons/gear_blade2.png" width="48" alt=""> | **Tempered blade** | 20 iron plate, 5 gearset | [Tempered blade](research.md), 2 | Your sword does 50 % more damage |
 | <img src="../../assets/icons/gear_bag.png" width="48" alt=""> | **Water skin** | 10 glass, 10 copper wire | [Dew lilies](research.md), 3 | Your water lasts half as long again |
-|  | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
-|  | **Water skin of the desert** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
+| <img src="../../assets/icons/gear_bag2.png" width="48" alt=""> | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
+| <img src="../../assets/icons/gear_bag3.png" width="48" alt=""> | **Water skin of the wilderness** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
 | <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd's crook** | 10 fireforged steel, 5 gearset | [Shepherd's crook](research.md), 6 | It lets you climb on while it circles |
 | <img src="../../assets/icons/gear_blade3.png" width="48" alt=""> | **Flaming sword** | 30 fireforged steel, 20 serpent gall | [Flaming sword](research.md), 9 | Your sword does double damage |

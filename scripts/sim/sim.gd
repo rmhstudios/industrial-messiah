@@ -52,7 +52,31 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", trowel = "res://scripts/sim/parts/trowel.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {   ## name -> script of a feature's rules, see Part. One row for each, so that two branches can add theirs
+	carry = "res://scripts/sim/parts/carry.gd",
+	fruit = "res://scripts/sim/parts/fruit.gd",
+	scapegoat = "res://scripts/sim/parts/scapegoat.gd",
+	votes = "res://scripts/sim/parts/votes.gd",
+	chronicles = "res://scripts/sim/parts/chronicles.gd",
+	tablets = "res://scripts/sim/parts/tablets.gd",
+	jawbone = "res://scripts/sim/parts/jawbone.gd",
+	bells = "res://scripts/sim/parts/bells.gd",
+	chariots = "res://scripts/sim/parts/chariots.gd",
+	jonah = "res://scripts/sim/parts/jonah.gd",
+	lazarus = "res://scripts/sim/parts/lazarus.gd",
+	land = "res://scripts/sim/parts/land.gd",
+	beasts = "res://scripts/sim/parts/beasts.gd",
+	sabbath = "res://scripts/sim/parts/sabbath.gd",
+	games = "res://scripts/sim/parts/games.gd",
+	plagues = "res://scripts/sim/parts/plagues.gd",
+	village = "res://scripts/sim/parts/village.gd",
+	multitude = "res://scripts/sim/parts/multitude.gd",
+	flood = "res://scripts/sim/parts/flood.gd",
+	dev = "res://scripts/sim/parts/dev.gd",
+	caravan = "res://scripts/sim/parts/caravan.gd",
+	wrath = "res://scripts/sim/parts/wrath.gd",
+	trowel = "res://scripts/sim/parts/trowel.gd",
+}
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world

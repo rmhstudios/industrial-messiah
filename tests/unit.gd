@@ -5671,6 +5671,10 @@ func test_cord_limits() -> void:
 		var t := crew_(["A"])[0] as Sim; var l := sight_(t, far, no); ok(l.size() == 2, "a place with%s sight over %d m" % ["out" if no else "", far]); if l.is_empty(): continue
 		cord_(t, l[0]); cord_(t, l[1]); ok(tied_(t, l[0], l[1]) != no, "%d m, %s" % [far, "land between" if no else "clear"])
 	var t := crew_(["A"])[0] as Sim; var a := Vector2i(-20, 30); cord_(t, a); cord_(t, a + Vector2i(41, 0)); ok(t.parts.cords.ties.is_empty(), "82 m are too far"); cord_(t, a + Vector2i(1, 0)); ok(not tied_(t, a, a + Vector2i(1, 0)), "and 2 m too near")
+	# over a lake it counts from the water, not from the bed
+	var land := t.terrain; var o := Vector2.INF; for i in 40000: var p := Vector2.from_angle(i * 2.4) * (30.0 + i * 0.02); if range(-4, 5).all(func(k): return land.height(p.x + k * 2.0, p.y) < land.level - 1.5): o = p; break
+	var over := func(up: float) -> String: return Cords.bars(land, Vector3(o.x - 8.0, land.level + up, o.y), Vector3(o.x + 8.0, land.level + up, o.y))
+	ok(o.is_finite() and over.call(1.2) != "" and over.call(3.0) == "", "over a lake: %s %s" % [o, over.call(1.2)])
 	# the shape of one
 	var x := Vector3(0, 5, 0); var y := Vector3(60, 9, 20); ok(Cords.along(x, y, 0.0) == x and Cords.along(x, y, 1.0) == y and Cords.along(x, y, 0.5).y < 7.0 and Cords.along(x, y, 0.5).y > 5.8, "it sags a little: %s" % Cords.along(x, y, 0.5))
 	var w := Cords.way(x, y, 0.3); ok(w.dot((Cords.along(x, y, 0.301) - Cords.along(x, y, 0.299)).normalized()) > 0.99999, "and runs where it says")

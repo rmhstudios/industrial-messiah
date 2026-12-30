@@ -357,21 +357,21 @@ def box_(c, s, rot=(0,0,0), taper=1.):
 def icon(P, c, s):
     """The face of an angel: an egg, a long thin nose out of two high brows, and nothing where a mouth would be."""
     q = [(p-o)/s for p, o in zip(P, c)]; m = (np.abs(q[0]), q[1], q[2]); d = smin(ball(q, (0,-.006,.034), (.074,.092,.094)), ball(q, (0,.024,-.045), (.045,.064,.088)), .05); d = smax(d, -ball(m, (.034,.108,.000), (.026,.026,.022)), .012)
-    d = smin(d, curve(m, [(.004,.094,-.004),(.014,.094,.028),(.036,.084,.038),(.058,.062,.024)], [.0060,.0065,.0060,.0040]), .006); return smin(d, rod(q, (0,.088,.020), (0,.112,-.046), .0065, .0100), .006)*s
+    d = smin(d, curve(m, [(.004,.094,-.004),(.014,.094,.028),(.036,.084,.038),(.058,.062,.024)], [.0060,.0065,.0060,.0040]), .006); return smin(d, rod(q, (0,.088,.020), (0,.106,-.046), .0065, .0090), .010)*s
 def angel_(P, robe, over, cut=.0, wide=1., girdle='gild', hair_='band', curl=0, sleeves=.13):
     """Brass where there is flesh, eyes that are only light and never shut, no mouth. A robe to the ground of which every fold falls straight."""
     B = P.B; H = (0,.018,B['head'][2]+.088); s = .98; brass = 'gild'; T = [(.98,.120*wide,.098,.0),(1.06,.112*wide,.092,.0),(1.18,.130*wide,.104,.004),(1.32,.168*wide,.116,.004),(1.42,.172*wide,.104,-.004),(1.49,.110*wide,.080,-.004),(1.54,.055,.058,.004)]
-    P.carve(brass, lambda Q: smin(icon(Q, H, s), rod(Q, (0,-.012,1.46), (0,-.014,H[2]-.04), .043, .036), .014), (-.10,-.10,1.44), (.10,.16,H[2]+.14), lod(.0056,.010), 2000, lambda c: two('torso', 'head', smooth(1.48, 1.55, c.z)), 0)
+    P.carve(brass, lambda Q: smin(icon(Q, H, s), rod(Q, (0,-.012,1.46), (0,-.014,H[2]-.04), .043, .036), .014), (-.10,-.10,1.44), (.10,.16,H[2]+.14), lod(.0056,.010), 1700, lambda c: two('torso', 'head', smooth(1.48, 1.55, c.z)), 0)
     for k in (-1, 1): bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0335*s, H[1]+.0800*s, H[2]+.001)) @ Matrix.Rotation(k*.38, 4, 'Z').inverted() @ Matrix.Diagonal((.0190,.010,.0125,1))); P.add('holy', bm, 'head', 0., solid=True); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0345*s, H[1]+.0765*s, H[2]+.001)) @ Matrix.Rotation(k*.38, 4, 'Z').inverted() @ Matrix.Diagonal((.0270,.0100,.0185,1))); P.add('pit', bm, 'head', 0., solid=True)
     n = 15; g = lambda Q: round_(Q, [(-.02,.215*wide,.200,-.01),(.25,.190*wide,.176,-.006),(.60,.158*wide,.142,.0),(.90,.134*wide,.114,.0)]+[(z,a+.012,b+.012,m) for z, a, b, m in T[1:-1]])-pleats(Q, n, 1.02, .0, .036, .0, .3)+.0022*np.cos(np.arctan2(Q[0], Q[1])*n)*step(1.02, 1.20, Q[2])
-    P.carve(robe, lambda Q: smax(smax(g(Q), -(g(Q)+.03), .01), cut+.018*np.sin(np.arctan2(Q[0], Q[1])*n)-Q[2], .008), (-.32*wide,-.30,-.03), (.32*wide,.28,1.52), lod(.0105,.017), 2900, skirt(.16), .1)
+    P.carve(robe, lambda Q: smax(smax(g(Q), -(g(Q)+.03), .01), cut+.018*np.sin(np.arctan2(Q[0], Q[1])*n)-Q[2], .008), (-.32*wide,-.30,-.03), (.32*wide,.28,1.52), lod(.0105,.017), 2300, skirt(.16), .1)
     for sd, d in SIDES:
         M = lambda Q, sd=sd: (Q[0]*sd, Q[1], Q[2]); a, b = sorted((sd*.10, sd*.46)); hz = B['hand']
-        P.carve(brass, lambda Q: smin(rod(M(Q), (mix(B['fore'][0],hz[0],.3),0,1.05), (hz[0],.004,.885), .036, .025), fist(M(Q), B, 1.0, .017), .012), (a,-.08,.72), (b,.14,1.10), lod(.0060,.011), 1000, arm_(B, d), .1)
+        P.carve(brass, lambda Q: smin(rod(M(Q), (mix(B['fore'][0],hz[0],.3),0,1.05), (hz[0],.004,.885), .036, .025), fist(M(Q), B, 1.0, .017), .012), (a,-.08,.72), (b,.14,1.10), lod(.0060,.011), 800, arm_(B, d), .1)
         def sl(Q):   # a sleeve that opens like a bell
             X, Y, Z = M(Q); d_ = smin(rod((X,Y,Z), B['arm'], B['fore'], .068*wide, .060), rod((X,Y,Z), B['fore'], (hz[0],-.012,.93), .060, sleeves*.72), .03); return smax(smax(d_+.004*np.sin(Z*60+X*25), -smax(d_+.012, Z-1.03, .01), .006), .925-.35*np.clip(-Y, 0, .2)-Z, .008)
-        P.carve(robe, sl, (a,-.17,.82), (b,.16,1.53), lod(.0088,.014), 1000, arm_(B, d), .1)
-        P.ring(girdle, (sd*hz[0],.004,.905), .032, .006, 'fore'+d, .016, seg=16)
+        P.carve(robe, sl, (a,-.17,.82), (b,.16,1.53), lod(.0088,.014), 750, arm_(B, d), .1)
+        if not FAR: P.ring(girdle, (sd*hz[0],.004,.905), .032, .006, 'fore'+d, .016, seg=16)
     # over it a stole, crossed on the breast, that falls before and behind to the hem
     for y in (1, -1): P.drape(over, lambda u, v, y=y: (lambda z, k: V(k*mix(.055,.085,v)*wide, y*(np.interp(z, [-.02,.25,.60,.90,1.06,1.18,1.32,1.42,1.49], [.232,.206,.172,.142,.118,.128,.138,.126,.100])+.010*sin(k*3+v*6)+.012), z))(mix(1.485, cut+.13, v)-.035*abs(u*2-1), u*2-1), 4, 18, .010, skirt(.16), .1)
     P.ring(girdle, (0,.002,1.055), (.128*wide,.110), .009, 'torso', .020, seg=28); P.ring(girdle, (0,-.002,1.478), (.118*wide,.094), .010, 'torso', .014, (.06,0,0), 26)
@@ -390,9 +390,9 @@ def angel_camp(P): angel_(P, 'cloth2', 'dawn', cut=.50, wide=1.02)
 @model(2000)
 def angel_altar(P): angel_(P, 'dawn', 'sail', wide=.94, hair_='sail', curl=1)
 
-def quill(bm, p, d, up, l, w, bend=0.):
+def quill(bm, p, d, up, l, w, bend=0., k=4):
     """One feather: a blade with a spine, `l` long, that hangs from p along d."""
-    d = d.normalized(); x = d.cross(up).normalized(); n = x.cross(d); k = lod(4, 2); R = []
+    d = d.normalized(); x = d.cross(up).normalized(); n = x.cross(d); k = lod(k, 2); R = []
     for i in range(k+1): t = i/k; c = p+d*l*t+x*bend*l*t*t-n*.05*l*t*t; q = w*(.55+.75*t)*(1-t**5*.92) if t < 1 else w*.10; R.append([bm.verts.new(v) for v in (c-x*q, c+n*(.010+.10*q), c+x*q*.8, c-n*.006)])
     for a, b in zip(R, R[1:]): [bm.faces.new((a[i], a[(i+1)%4], b[(i+1)%4], b[i])) for i in range(4)]
     bm.faces.new(R[0][::-1]); bm.faces.new(R[-1])
@@ -402,13 +402,13 @@ def wings(T, bone, a0, a1, L0, L1, w, slots, n=15, bend=.10, part=True, y=-.10, 
     for sd in only:
         sl = slots if isinstance(slots, list) else slots[sd]; S = lambda q: V(q.x*sd, q.y, q.z)
         if part: M.part('left' if sd < 0 else 'right', (0,0,0))
-        for q, (k, lk) in enumerate(((1., 0.), (.62, .1), (.36, .2))):
-            bm = bmesh.new(); m = n if q == 0 else n+2*q; m = lod(m, max(5, m//2))
+        for q, k in enumerate((1., .62, .36)[:lod(3, 2)]):
+            bm = bmesh.new(); m = n if q == 0 else n+2*q; m = lod(m, max(5, m//3))
             for i in range(m):
-                u = (i+.5*(q%2))/(m-1+.5*(q%2)); a = math.radians(mix(a0, a1, u**1.15)); p = f(u); d = V(cos(a), y*.4, sin(a)); quill(bm, S(p+V(0,.022*q-.0,0)), S(d), V(0,1,0), mix(L0, L1, u**.8)*k*(1+.04*sin(i*2.1)), w*(1.0 if q == 0 else .85)*lod(1, 1.8), -bend*sd)
+                u = (i+.5*(q%2))/(m-1+.5*(q%2)); a = math.radians(mix(a0, a1, u**1.15)); p = f(u); d = V(cos(a), y*.4, sin(a)); quill(bm, S(p+V(0,.022*q-.0,0)), S(d), V(0,1,0), mix(L0, L1, u**.8)*k*(1+.04*sin(i*2.1)), w*(1.0 if q == 0 else .85)*lod(1, 2.4), -bend*sd, 4 if q == 0 else 3)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, sl[q], (0,0,0), (0,0,0), 0, smooth=True)
         M.tube(sl[2], [S(q+V(0,.02,.0)) for q in K[::lod(2, 4)]], .050, lod(7, 4), .022)
-SPREAD = dict(mill=dict(bone=[(.06,-.06,.0),(.42,-.22,.34),(.98,-.20,.52),(1.42,-.12,.46)], a0=-92, a1=-34, L0=1.05, L1=1.20, w=.115, n=12), sword=dict(bone=[(.05,-.06,.0),(.22,-.20,.62),(.62,-.20,1.30),(1.02,-.12,1.62)], a0=-90, a1=62, L0=1.30, L1=1.55, w=.060, n=20, bend=.0),
+SPREAD = dict(mill=dict(bone=[(.06,-.06,.0),(.42,-.22,.34),(.98,-.20,.52),(1.42,-.12,.46)], a0=-92, a1=-34, L0=1.05, L1=1.20, w=.115, n=12), sword=dict(bone=[(.05,-.06,.0),(.22,-.20,.62),(.62,-.20,1.30),(1.02,-.12,1.62)], a0=-90, a1=62, L0=1.30, L1=1.55, w=.066, n=18, bend=.0),
     camp=dict(bone=[(.05,-.06,.0),(.50,-.26,.40),(1.20,-.30,.62),(1.80,-.20,.44)], a0=-100, a1=-8, L0=.90, L1=1.50, w=.090, n=16, bend=.16), altar=dict(bone=[(.05,-.06,.0),(.34,-.20,.18),(.66,-.22,.62),(.78,-.16,1.10)], a0=-60, a1=96, L0=.80, L1=1.50, w=.075, n=17, bend=-.18))
 SHUT = dict(mill=dict(bone=[(.06,-.08,.0),(.26,-.22,.24),(.42,-.22,.30),(.52,-.10,.10)], a0=-96, a1=-86, L0=1.20, L1=1.15, w=.110, n=9), sword=dict(bone=[(.05,-.08,.0),(.12,-.22,.55),(.22,-.22,.86),(.32,-.12,.62)], a0=-92, a1=-90, L0=1.70, L1=1.80, w=.055, n=10, bend=.0),
     camp=dict(bone=[(.05,-.08,.0),(.22,-.24,.30),(.36,-.24,.36),(.46,-.10,.14)], a0=-98, a1=-78, L0=1.10, L1=1.30, w=.085, n=10), altar=dict(bone=[(.05,-.08,.0),(.22,-.24,.10),(.40,-.20,.02),(.50,-.08,-.22)], a0=-96, a1=-70, L0=.95, L1=1.05, w=.072, n=11, bend=.16))
@@ -492,7 +492,7 @@ def angel_blade(T):
     M.tube('gild', [(-.24,.20,0),(-.10,.125,0),(0,.11,0),(.10,.125,0),(.24,.20,0)], .022, lod(8, 4), .030); M.lathe('gild', (0,-.30,0), [(.001,0),(.036,.02),(.036,.05),(.020,.08),(.020,.40)], lod(10, 5), (-90,0,0))
 def tongues(M, m, n, r0, r1, h, seed, th, side=None, z0=0.):
     """Flames: n tongues in a ring, each a blade broad below the middle that ends in a curl, all twisted one way."""
-    r = random.Random(seed); bm = bmesh.new(); k = lod(9, 4)
+    r = random.Random(seed); bm = bmesh.new(); k = lod(6, 3)
     for i in range(n):
         a = (i+.4*r.random())/n*tau if side is None else side+pi*(i+.5)/n-pi/2; l = h*(.55+.45*r.random()); R_ = mix(r0, r1, r.random()); w0 = th*(.8+.5*r.random()); ph = r.random()*6; R = []
         for q in range(k+1):
@@ -504,7 +504,7 @@ def tongues(M, m, n, r0, r1, h, seed, th, side=None, z0=0.):
 def angel_pillar(T):
     """Below his girdle he is a pillar: cloud on his left hand, fire on his right. 1.5 m high, he stands in it. Part `cloud` and part `fire`, that each can turn about the middle."""
     M = T.M; r = random.Random(8); M.part('cloud', (0,0,0))
-    for i in range(lod(30, 14)): t = i/lod(30, 14); a = pi/2+pi*r.random(); R_ = .10+.30*sin(pi*min(1,.25+.75*(1-t)))*r.random()**.5; w = mix(.24, .13, t)*(.8+.4*r.random()); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=lod(2, 1), radius=w, matrix=Matrix.Translation((cos(a)*R_, sin(a)*R_, .16+1.28*t)) @ Matrix.Diagonal((1.15,1.15,.80,1))); M._add(bm, 'cloth2' if i % 3 == 0 else 'cloud', (0,0,0), (0,0,0), 0, smooth=True)
+    for i in range(lod(18, 9)): t = i/lod(18, 9); a = pi/2+pi*r.random(); R_ = .10+.30*sin(pi*min(1,.25+.75*(1-t)))*r.random()**.5; w = mix(.27, .16, t)*(.8+.4*r.random()); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=lod(2, 1), radius=w, matrix=Matrix.Translation((cos(a)*R_, sin(a)*R_, .16+1.28*t)) @ Matrix.Diagonal((1.15,1.15,.80,1))); M._add(bm, 'cloth2' if i % 3 == 0 else 'cloud', (0,0,0), (0,0,0), 0, smooth=True)
     M.part('fire', (0,0,0)); tongues(M, 'glow', lod(10, 5), .28, .42, 2.0, 1, .125, side=-.45); tongues(M, 'dawn', lod(10, 4), .36, .48, 1.45, 2, .095, side=-.35); tongues(M, 'wick', lod(6, 2), .44, .52, .75, 3, .065, side=-.45)
 @model(400)
 def angel_flame(T):
@@ -515,7 +515,7 @@ def angel_rays(T):
     """Light behind the one with the sword: a gate of narrow rays."""
     M = T.M; n = lod(17, 9)
     for i in range(n): a = pi*(i+.5)/n; l = .95+.55*sin(a)**3+.16*(i%2); M.tube('halo', [(cos(a)*.34,0,sin(a)*.40),(cos(a)*l*.6,0,sin(a)*l)], .014, 4, .003)
-FAR_K = (.15, 4)
+FAR_K = (.13, 5)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); json.dump(BUILD, open(os.path.join(OUT, 'build.json'), 'w'), indent=1)   # the same table for whoever moves them
     for n in sys.argv[1:] or [n for n in REG if not n.endswith('_far')]:

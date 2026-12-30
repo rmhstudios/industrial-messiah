@@ -68,6 +68,8 @@ var SHOTS := {
 	angel_altar_free = {"who": [["angel_altar", "altar_free", -0.6, -1.05, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "ffb060", 2.2, 6]]},
 	angel_face = {"who": [["angel_mill", "mill_free", 0, 0, 180]], "cam": [165, 0, 3.0, 2.2, 24], "bg": "field"},
 	far40 = {"who": [["og", "og_stand", 8, 0, 0, 0, true], ["agag", "agag_stand", 3.4, 0, 0, 0, true], ["nimrod", "nimrod_stand", -1.6, 0, 0, 0, true], ["tubal", "tubal_stand", -6.4, 0, 0, 0, true], ["man", "idle", -9, 0, 0]], "cam": [0, 3, 40, 2, 28], "bg": "field"},
+	agag_c = {"who": [["agag", "agag_dance", -0.6, -1.05, 95]], "cam": [60, 6, 6.5, 1.9, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
+	nimrod_c = {"who": [["nimrod", "nimrod_aim", -0.6, -1.05, 150]], "cam": [60, 6, 6.5, 2.0, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
 	four_mask = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "mask"},
 }
 

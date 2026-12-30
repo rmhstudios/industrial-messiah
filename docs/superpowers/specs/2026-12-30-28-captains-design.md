@@ -16,7 +16,7 @@
 
 ## Og of Bashan
 
-**Outline.** A mountain with a small crown on it: 4.3 m, wider than a gate, no neck, and beside him the bedpost with a piece of its rail. **The feeling:** you fight a house. He is tired, and never in a hurry.
+**Outline.** A mountain with a small crown on it: 4.4 m to the points of the crown, broad as a door, no neck, and beside him the bedpost with a piece of its rail. **The feeling:** you fight a house. He is tired, and never in a hurry.
 
 | Blow | How it is seen | What answers it |
 |---|---|---|
@@ -32,7 +32,7 @@
 
 ## Agag
 
-**Outline.** A heron: a crown that opens like a lily, five plumes blown back, two curved blades, legs on the tips of their feet. 2.8 m, and no wider than you are. **The feeling:** he is polite. All of him is slow but his hands.
+**Outline.** A heron: a crown that opens like a lily, five plumes blown back, two curved blades, legs on the tips of their feet. 2.8 m without the plumes, and no wider than you are. **The feeling:** he is polite. All of him is slow but his hands.
 
 | Blow | How it is seen | What answers it |
 |---|---|---|
@@ -65,7 +65,7 @@ He keeps 12 to 18 m away and leaps back when somebody comes within 5, but never 
 
 ## Tubal-cain
 
-**Outline.** Two arms with an anvil's worth of hammer above them: 2.9 m, head low, beard in two horns, an apron like a bell. His right side was in the fire once, and there is still some in it. **The feeling:** you are the work-piece.
+**Outline.** Two arms with an anvil's worth of hammer above them: 2.7 m, head low, beard in two horns, an apron like a bell. His right side was in the fire once, and there is still some in it. **The feeling:** you are the work-piece.
 
 | Blow | How it is seen | What answers it |
 |---|---|---|
@@ -85,12 +85,12 @@ Brass where there is flesh, white eyes that never shut, no mouth. **Bound:** fol
 
 | Angel | Bound | Free | What it does, and how that is seen |
 |---|---|---|---|
-| **With the millstone** (Revelation 18:21), Og's keep | The stone is behind its head like a halo, and weighs on it | It bears the stone over its head on both hands. Short, broad wings of stone | Throws it down among the enemies: a shadow grows on the ground, then the blow. The stone rises back by itself |
-| **That stood in the way** (Numbers 22:23), Agag's | The sword hangs before it, point down, out of reach. Wings shut like a gate | Narrow. The sword upright before its face, a gate of rays, wings straight up like blades | Steps between you and an enemy and stands. Whoever comes on is turned back: one stroke of white, straight across |
-| **That went before the camp** (Exodus 14:19), Nimrod's | A pillar to the knee, half cloud, half fire | From the girdle down a pillar of cloud on one hand and fire on the other, one wing of each. It points the way | Goes ahead. The cloud lies between the crew and those who shoot, the fire lights the dark for the crew |
-| **In the flame of the altar** (Judges 13:20), Tubal-cain's | The flame at its feet is as low as a wick, wings hang | It rises in the flame, hands and wings up, a shape like a drop | A flame goes up under the fiercest enemy, and where it stood friends are warmed and heal |
+| **With the millstone** (Revelation 18:21), Og's keep | The stone is behind its head like a halo, and weighs on it | It bears the stone over its head on both hands. Short, broad wings of stone | Every 20 s it casts the stone, which throws down all within 4 m: a shadow grows on the ground, then the blow. The stone rises back into its hands |
+| **That stood in the way** (Numbers 22:23), Agag's | The sword hangs before it, point down, out of reach. Wings shut like a gate | Narrow. The sword upright before its face, a gate of rays, wings straight up like blades | Once in 3 minutes the blow that would fell you does not: it stands before you, wings shut like a gate, and the blow breaks on its sword in one stroke of white |
+| **That went before the camp** (Exodus 14:19), Nimrod's | A pillar to the knee, half cloud, half fire | From the girdle down a pillar of cloud on one hand and fire on the other, one wing of each. It points the way | Shows every enemy within 40 m through walls and lights dark halls: it goes ahead of you, its fire burns higher, and its hand points at the nearest |
+| **In the flame of the altar** (Judges 13:20), Tubal-cain's | The flame at its feet is as low as a wick, wings hang | It rises in the flame, hands and wings up, a shape like a drop | Fire does you no harm, and every fifth blow of yours burns: its flame runs along your blade on the fourth, and flames bend away from your feet |
 
-What each does in numbers stands in `23`, and that wins where the two differ.
+What they do is settled in `23`. This is only how it is seen.
 
 ## What is made, and what is missing
 

@@ -143,6 +143,7 @@ func tick(dt: float) -> void:
 			elif f.act == "rise" and f.t >= a.len: _risen(f, folk)
 			continue
 		_scale(f, folk.size()); _watch(f, folk, dt); f.way.tick(folk, dt); if fights.get(id) != f: continue
+		a = c.acts[f.act]   # his way may have begun another
 		if e.state == "stagger" and f.act != "stagger":   # a parry has reached him, see `Sim.reel`
 			if s.time >= f.resist: f.resist = s.time + c.acts.stagger.len + c.resist; f.queue = []; f.way.staggered(); _begin(f, "stagger"); continue
 			e.state = "walk" if f.act == "walk" else "wind"

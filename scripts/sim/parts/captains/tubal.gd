@@ -39,7 +39,7 @@ func tick(folk: Array, dt: float) -> void:
 	for h: float in a.get("hit", []):
 		if f.t >= h and f.t - dt < h: _landed()
 	match f.act:
-		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0 and f.rest <= 0.0: part._begin(f, "fetch")
+		"walk": if hot <= 0.0 and wait <= 0.0 and wet <= 0.0: part._begin(f, "fetch")
 		"fetch": _fetch(dt)
 		"charge":
 			if f.t > 1.15 and f.t < 1.75: part._go(f, _ahead() * 9.0 * dt)

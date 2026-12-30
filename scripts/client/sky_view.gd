@@ -7,6 +7,9 @@ var dark := 0.0; var clock := 0.35; var storm := 0.0; var rain := 0.0; var deep 
 var gloom := 0.0; var sight := 9.0; var _seen := 0.0; var _shone := 0.0; var _clear := 0.0004   ## the thick darkness, 0 to 1, how many metres from the camera one sees in it, and how thick the air is without it
 ## `rain`: how hard it falls, `deep`: how far the flood has come, both 0 to 1. The higher the water the duskier the day.
 const PLUM := Color("2c1d3d")
+var lens := 0.70: set = _see   ## tangent of half the angle the eye sees at rest. Strokes on the sky are as large as that asks for, like those on the ground
+func _see(x: float) -> void:
+	if not is_equal_approx(x, lens): lens = x; mat.set_shader_parameter("lens", x)
 var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
 func _ready() -> void:

@@ -10,7 +10,7 @@ extends SceneTree
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
-const FOCUS := 0.62           ## share of time spent building; the rest is raids, worms, looking at sunsets
+const FOCUS := 0.58           ## share of time spent building; the rest is raids, worms, looking at sunsets
 const EARLY := 8; const EARLY_WAIT := 60
 const MIN_HOURS := 30.0
 const MAX_HOURS := 75.0; const MAX_SECOND := 90.0   ## a second garden is larger
@@ -28,7 +28,7 @@ func f_(key: String) -> float: return Fruit.of(eaten, curses, key) * _v(key)
 var second := false; var vow := {}; var share: Array = Data.ERGS.map(func(e): return float(e.share)); var streams := 1   ## second: a covenant was made, vow: its row, and what is tried in its place. share: of all the manna, by field. streams: what one costs, in those of other gardens
 func _v(key: String) -> float: return float(vow.get("mods", {}).get(key, 1.0))
 const HUNTED := 0.98   ## of their time is left where old serpents roam
-const RAIDS := 0.06; const SALVAGE := 0.5   ## share of their time that raids take from rank 3 on, 2 to 3 minutes of 41 and the way there and back, and what they leave of the income beside the market. The rest are contracts
+const RAIDS := 0.10; const SALVAGE := 0.5   ## share of their time that raids take from rank 3 on, 2 to 3 minutes of 25 and the way there and back, and what they leave of the income beside the market. The rest are contracts
 func _peace() -> bool: return _v("raids") == 0.0
 ## Half of the first day is light. Sunflowers follow it, and the whirlwinds, if they are played: how much they blow, and what they do to fields, wind flowers and sunflowers.
 func _sun() -> float: var k := _v("day"); return 2.0 * k / (1.0 + k) * (1.0 - 0.7 * _storms())

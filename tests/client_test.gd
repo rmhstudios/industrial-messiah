@@ -1,6 +1,6 @@
 extends Node
 ## Unit tests of what the player sees and touches, by the real classes in a real world without a screen. Run by tests/client.gd.
-var fails := 0; var n := 0
+var fails := 0; var n := 0; var update: Update   ## a menu asks the node it hangs under, as main has it
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 ## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
@@ -56,6 +56,68 @@ func test_hints() -> void:
 	for mode in [[false, false], [true, false], [true, true]]: Pad.on = mode[0]; Pad.sony = mode[1]; for o in Data.OBJECTIVES: ok(not Pad.say(o.text).contains("{"), "%s for %s: %s" % [o.id, mode, Pad.say(o.text)])
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
+# ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_update_newer() -> void:
+	for q in [["0.5.10", "0.5.9"], ["0.10.0", "0.9.9"], ["1", "0.99"], ["0.5.2.1", "0.5.2"]]: ok(Core.newer(q[0], q[1]) and not Core.newer(q[1], q[0]), "%s is newer than %s" % q)
+	for q in [["0.5.2", "0.5.2"], ["0.5", "0.5.0"], ["latest", "0.5.2"], ["", "0.5.2"], ["1.0.0-beta", "0.5.2"], ["1.0.0\n", "0.5.2"], ["9999999999999999999", "1"], ["1..2", "1"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+	var row := ["0.5.2", "0.5.2.1", "0.5.3", "0.5.10"]; for i in 4: for k in 4: ok(Core.newer(row[i], row[k]) == (i > k), "%s and %s" % [row[i], row[k]])
+	for q in [["0.5.2", "0.5.2.0"], ["0.5.2.0", "0.5.2"], ["v0.5.3", "0.5.2"], ["0.5.3a", "0.5.2"], [".5.3", "0.5.2"], ["0.5.3.", "0.5.2"], ["0.5. 3", "0.5.2"], ["-1.0.0", "0.5.2"], ["+9.0.0", "0.5.2"], ["9,0,0", "0.5.2"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+func test_update_file() -> void:
+	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
+	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
+	ok(ci.contains("out/%s" % Update.called("$1", "${f#pack/}")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
+	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
+func test_update_pick() -> void:
+	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
+	var n := "linux.tar.gz"; var url := Update.RELEASES + "download/v9.0.0/" + Update.called("v9.0.0", n); var sha := "ab".repeat(32)
+	var say := func(tag: Variant, a: Dictionary, more := {}) -> Dictionary: return Update.pick(JSON.parse_string(JSON.stringify({tag_name = tag, draft = false, prerelease = false, assets = [{name = "other"}, {name = Update.called(str(tag), n), browser_download_url = url, size = 300, digest = "sha256:" + sha}.merged(a, true)]}.merged(more, true))), n, "0.5.2")
+	ok(say.call("v9.0.0", {}) == {tag = "v9.0.0", version = "9.0.0", url = url, sha = sha, size = 300}, "a newer one")
+	for t in ["v0.5.2.1", "0.5.2.1", "v0.5.3", "v0.5.10"]: ok(say.call(t, {}).get("version") == t.trim_prefix("v"), "tag " + t)
+	for t in ["v0.5.2", "v0.5.2.0", "v0.5.1", "v0.5.1.9", "latest", "", "v", "vv9.0.0", "V9.0.0", "v9.0.0-rc1", "v9.0.0 ", "release-9.0.0", null, 9]: ok(say.call(t, {}).is_empty(), "not %s" % [t])
+	for a in [{digest = null}, {digest = ""}, {digest = "sha256:12"}, {digest = "md5:" + sha}, {digest = "sha256:" + "x".repeat(64)}, {size = 0}, {size = -5}, {size = 1e12}, {size = "300"}, {name = "else"}, {name = "IndustrialMessiah-linux.tar.gz"}, {name = "IndustrialMessiah-latest-linux.tar.gz"}, {name = "IndustrialMessiah-v9.0.0-windows.zip"}]: ok(say.call("v9.0.0", a).is_empty(), "not with %s" % [a])
+	for m in [{draft = true}, {prerelease = true}, {assets = null}, {assets = ["x", null]}]: ok(say.call("v9.0.0", {}, m).is_empty(), "not with %s" % [m])
+	for x in [null, [], "v9.0.0", {}]: ok(Update.pick(x, n, "0.5.2").is_empty(), "not %s" % [x])
+	for bad: String in ["http" + url.trim_prefix("https"), url.replace("github.com", "github.com.evil.org"), url.replace("rmhstudios", "someone"), url.replace("v9.0.0/", "../../../x/"), url.replace("v9.0.0/", "../"), Update.RELEASES + "download/v9.0.0/../" + n, url + "?a", url + "#a", "https://a@github.com", "file:///etc/passwd", "http://127.0.0.1:80/" + n, ""]: ok(say.call("v9.0.0", {browser_download_url = bad}).is_empty(), "not from " + bad)
+	ok(Update.ours("http://127.0.0.1:81/x", "http://127.0.0.1:81/latest") and not Update.ours("http://127.0.0.1:82/x", "http://127.0.0.1:81/latest"), "a test may name its own place, and only that")
+	ok(Update.address("https://a.b/c?d=e%2F") == {tls = true, host = "a.b", port = 443, path = "/c?d=e%2F"}, "an address"); for bad in ["http://a.b/", "https://u@a.b/", "https://a.b/\r\nx", "ftp://a.b/", "a.b", ""]: ok(Update.address(bad).is_empty(), "no address: " + bad)
+func test_update_names() -> void:
+	ok(Update.names(["IndustrialMessiah.pck", "libmessiah_native.so", "IndustrialMessiah.x86_64"], "My Garden.x86_64", false, "Linux") == [["IndustrialMessiah.x86_64", "My Garden.x86_64"], ["libmessiah_native.so", "libmessiah_native.so"], ["IndustrialMessiah.pck", "My Garden.pck"]], "under the player's name, the .pck last")
+	ok(Update.names(["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "messiah", false, "Linux")[1][1] == "messiah.pck", "a name without an ending")
+	ok(Update.names(["IndustrialMessiah-windows.exe"], "game (1).exe", true, "Windows") == [["IndustrialMessiah-windows.exe", "game (1).exe"]], "the single exe"); var mac := Core.place("/Applications/Garden.app/Contents/MacOS/Industrial Messiah", "macOS")
+	ok(mac == {dir = "/Applications", app = "/Applications/Garden.app", own = "Garden.app/Contents/MacOS/Industrial Messiah", beside = "/Applications/IndustrialMessiah-update"} and Update.names(["Industrial Messiah.app"], mac.own, false, "macOS") == [["Industrial Messiah.app", "Garden.app"]], "the app: %s" % mac)
+	for q in [[["IndustrialMessiah.pck"], "Linux"], [["IndustrialMessiah.x86_64", "x"], "Linux"], [[], "macOS"], [["a", "b.app"], "macOS"], [["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "Windows"]]: ok(Update.names(q[0], "a.x86_64", false, q[1]).is_empty(), "no game: %s" % [q])
+	for f in ["../x", "a/b", "", "..", 3, null, "a\\b"]: ok(not Core._flat(f), "no name: %s" % [f])
+## A folder with an old game, and beside it a new one that waits. The new one has a file more.
+func _waiting(at: String) -> Array:
+	Update.wipe(at); var b := at + "/" + Core.BESIDE; DirAccess.make_dir_recursive_absolute(b + "/new"); var r := []
+	for q in [["IndustrialMessiah.x86_64", "g.x86_64", "old program"], ["core.so", "core.so", "old core"], ["more.txt", "more.txt", ""], ["IndustrialMessiah.pck", "g.pck", "old rules"]]:
+		_put(b + "/new/" + q[0], "new " + q[1]); r.append([q[0], q[1], Core.weight(b + "/new/" + q[0])]); if q[2]: _put(at + "/" + q[1], q[2])
+	return r
+func _put(f: String, t: String) -> void: var o := FileAccess.open(f, FileAccess.WRITE); o.store_string(t); o.close()
+func _all(at: String, new: bool) -> bool:
+	for q in [["g.x86_64", "old program"], ["core.so", "old core"], ["g.pck", "old rules"]]: if FileAccess.get_file_as_string(at + "/" + q[0]) != ("new " + q[0] if new else q[1]): return false
+	return FileAccess.file_exists(at + "/more.txt") == new
+func test_update_swap() -> void:
+	var n = ClassDB.instantiate("NativeInstall"); var at := OS.get_cache_dir().path_join("messiah-swap-%d" % OS.get_process_id()); var b: String = at + "/" + Core.BESIDE; var f := _waiting(at)
+	ok(Core.swap(n, b, at, f) == "" and _all(at, true), "all of it goes over"); ok(FileAccess.get_file_as_string(b + "/old/g.pck") == "old rules", "the old one is kept"); ok(Core.swap(n, b, at, f) == "" and _all(at, true), "a second time changes nothing")
+	ok(Core.undo(n, b, at, f) and _all(at, false), "and back")
+	for i in 5:   # cut off after so many files
+		f = _waiting(at); DirAccess.make_dir_absolute(b + "/old"); for k in i: if k < f.size(): n.trade(b + "/new/" + f[k][0], at + "/" + f[k][1], b + "/old/" + f[k][1])
+		ok(Core.swap(n, b, at, f) == "" and _all(at, true), "goes on after %d files" % i)
+	for k in 4:   # a virus scanner took one of the new files away, or left half of it
+		f = _waiting(at); DirAccess.remove_absolute(b + "/new/" + f[k][0]); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "%s is gone: nothing changes" % f[k][0])
+		f = _waiting(at); _put(b + "/new/" + f[k][0], "ne"); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "half of %s: nothing changes" % f[k][0])
+	f = _waiting(at); DirAccess.make_dir_recursive_absolute(b + "/old/g.pck.none/x"); DirAccess.remove_absolute(at + "/g.pck"); DirAccess.make_dir_absolute(at + "/g.pck"); _put(at + "/g.pck/in", "way"); f[3][2] = 99; ok(Core.swap(n, b, at, f) != "" and FileAccess.get_file_as_string(at + "/core.so") == "old core", "what does not fit is not begun")
+	ok(Update.wipe(at) and not DirAccess.dir_exists_absolute(at), "nothing is left")
+func test_update_staged() -> void:
+	var at := OS.get_cache_dir().path_join("messiah-ready-%d" % OS.get_process_id()); var h := Core.place(at + "/g.x86_64", "Linux"); DirAccess.make_dir_recursive_absolute(h.beside); var good := {version = "9.0.0", tag = "v9.0.0", by = "0.5.2", own = "g.x86_64", files = [["a", "b", 3]]}
+	ok(Core.staged(h).is_empty(), "nothing waits"); _put(h.beside + "/ready", JSON.stringify(good)); ok(Core.staged(h).get("version") == "9.0.0", "it waits")
+	for bad in [{own = "other"}, {files = [["a", "../b", 3]]}, {files = [["a", "b"]]}, {files = 3}, {by = null}, {tag = 3}]: _put(h.beside + "/ready", JSON.stringify(good.merged(bad, true))); ok(Core.staged(h).is_empty(), "not with %s" % [bad])
+	_put(h.beside + "/ready", "{"); ok(Core.staged(h).is_empty(), "not half of it"); var z := ZIPPacker.new(); var zip := at + "/z.zip"; var out: String = h.beside + "/new"; DirAccess.make_dir_absolute(out)
+	for q in [["a.txt", ""], ["../a.txt", "a strange name in it: ../"], ["in/a.txt", "a strange name in it: in/"]]: z.open(zip); z.start_file(q[0]); z.write_file("hello".to_utf8_buffer()); z.close_file(); z.close(); var said := Update.unzip(zip, out, func() -> bool: return false); ok(said == q[1], "unpacks %s: %s" % [q[0], said])
+	ok(FileAccess.get_file_as_string(out + "/a.txt") == "hello" and not FileAccess.file_exists(h.beside + "/a.txt"), "only where it belongs"); Update.wipe(at)
+	var me := "/nowhere/%d" % OS.get_process_id(); Core.note(me, "v1", "installed"); Core.note(me, "v2", "failed"); ok(Core.noted(me).tags == {v1 = "installed", v2 = "failed"} and Core.noted("/else").tags.is_empty(), "it remembers what became of them"); DirAccess.remove_absolute(Core.NOTES + me.md5_text() + ".txt")
+
 # ---------------------------------------------------------------- settings and small helpers
 func test_settings() -> void:
 	var kept := Settings.v.duplicate(); var was: int = Settings.preset
@@ -65,12 +127,44 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
-## Settings of older versions: the paint used to be one option.
+## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
+func test_hush() -> void:
+	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
+	var master: Array = bus.call("Master"); for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)   # without a screen there are none
+	Settings.sound.connect(Sfx._vol); Settings.v.merge({master = 0.7, music = 1.0, sfx = 1.0, hush = true}, true); var look := func(x: int) -> Dictionary: Settings.notification(x); return {Music = bus.call("Music"), Effects = bus.call("Effects"), Master = bus.call("Master"), Voice = bus.call("Voice")}
+	var here: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN); var gone: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = false; var off: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = true; look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); var back: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN)
+	for b in ["Music", "Effects"]: ok(absf(here[b][0] + 10.0) < 0.5 and not here[b][1], "%s at 100 %%: %s" % [b, here[b]]); ok(gone[b][1], b + " is silent in the background"); ok(off[b] == here[b], b + " goes on without the option"); ok(back[b] == here[b], b + " is back as before")
+	ok(absf(here.Master[0] - linear_to_db(0.7)) < 0.01, "the master volume is what was set: %s" % [here.Master]); for b in ["Master", "Voice"]: ok(gone[b] == here[b] and not gone[b][1], b + " stays as it is")
+	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
+	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
+	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
+## Settings of older versions: the paint used to be one option, then a switch.
 func test_old_paint() -> void:
-	var S = Settings.get_script()
-	for t in [[{brush = 0}, false, false], [{brush = 1}, true, false], [{brush = 2}, true, true], [{brush = 0, canvas = true, fine = false}, true, false], [{}, "none", "none"]]:
+	var S = Settings.get_script(); var P := Settings.Paint
+	var olds := [[{brush = 0}, P.OFF, false], [{brush = 1}, P.WORLD, false], [{brush = 2}, P.WORLD, true], [{canvas = false, fine = true}, P.OFF, true], [{canvas = true, fine = false}, P.WORLD, false], [{brush = 0, canvas = true, fine = false}, P.WORLD, false], [{}, "none", "none"]]
+	for i: int in P.values(): olds.append([{canvas = i, fine = true}, i, true]); olds.append([{brush = 2, canvas = i, fine = false}, i, false])
+	for t in olds:
 		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
-		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+		S._carry(c); var x = c.get_value("options", "canvas", "none"); ok(typeof(x) == typeof(t[1]) and x == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+## Paint texture, back and forth while playing: only `Screen` has the pass and its dabs, only `World` the strokes on things.
+func test_paint() -> void:
+	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.canvas = P.OFF; Settings.apply(); await frames(3)
+	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
+		Settings.v.canvas = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
+		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
+		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
+	for i: int in P.values(): Settings.v.canvas = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	Settings.v = kept; Settings.apply(); leave(w)
+## Speed and blows widen the view for a moment. Strokes on things keep the size the view at rest asks for, and the sky has the same lens as the ground.
+func test_paint_lens() -> void:
+	var w := world(); await frames(3); var p := w.player; var c := p.cam; var t := func(deg: float) -> float: return tan(deg_to_rad(deg) * 0.5)
+	p.rest = 70.0; c.fov = 70.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(70.0)), "at rest dabs are as the camera says: %s" % w._calm)
+	c.fov = 86.0; w._lens(); ok(is_equal_approx(w._calm, t.call(70.0) / t.call(86.0)) and is_equal_approx(w.sky.lens, t.call(70.0)), "a wider view for a moment leaves them alone: %s" % w._calm)
+	ok(is_equal_approx(w.sky.mat.get_shader_parameter("lens"), t.call(70.0)), "the sky knows the lens")
+	p.rest = 0.0; c.fov = 40.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(40.0)), "a mirror or a long lens is a view of its own: %s" % w._calm)
+	p.rest = 70.0; p.camera_owned = false; c.fov = 55.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(55.0)), "so is a camera somebody else holds: %s" % w._calm)
+	p.camera_owned = true; leave(w)
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 ## The Tower of Babel ends in its cloud, higher than anybody flies, and that cloud never comes down to earth.
 func test_babel() -> void:
@@ -125,9 +219,45 @@ func test_ahead() -> void:
 # ---------------------------------------------------------------- menu and windows
 func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
-	for p in ["new", "load", "join", "settings", "credits"]:
+	for p in ["new", "load", "join", "settings", "credits", "news"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
+## What is new comes up once after an update, and never for somebody who has just begun.
+func test_news() -> void:
+	ok(News.ALL[0][0] == Data.VERSION, "scripts/news.gd says what %s brought" % Data.VERSION); for q in News.ALL: ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
+	for t in [[true, "", "news"], [true, "0.0.1", "news"], [true, Data.VERSION, "home"], [false, "", "home"]]:
+		S._known = t[0]; S.profile.seen = t[1]; var m = Menu_.new(); add_child(m); ok(m.page == t[2], "%s opens %s, not %s" % [t, t[2], m.page]); ok(S.profile.seen == Data.VERSION and not S.updated(), "and only once"); m.free()
+	S._known = known; S._save_in = -1.0; S.temp = true
+## Everybody moves and holds what they hold in the second world of an evening, too, and after a look into the mirror of the menu.
+func test_figures_again() -> void:
+	var a := Figures.new(); add_child(a); a.nat.spawn(0, 1.0); a.update(0.016, Vector3.ZERO); var m := Mats.slot("cloth", 0, true); var d := Mats.dyed("cloth", 6); a.free()
+	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
+	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
+	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
+func test_view_behind() -> void:
+	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)
+	var own := w.middle(); ok(own.distance_to(w.cam_pos()) < 0.01, "through your own eyes: where they are"); p.first_person = false; p._in = 0.0; await frames(90)
+	ok(w.cam_pos().distance_to(p.pos) > 5.0, "from behind the camera stands off: %.1f m" % w.cam_pos().distance_to(p.pos)); ok(w.middle().distance_to(own) < 2.5, "and the middle stays with you: %.1f m" % w.middle().distance_to(own))
+	ok(w.figs.close > w.cam_pos().distance_to(p.pos), "your own body is drawn in full"); p.camera_owned = false; ok(w.middle() == w.cam_pos(), "a film looks for itself"); leave(w)
+## Hopping: straight on you win nothing, with the view turning you do, and as much at 30 pictures a second as at 240.
+func test_hop() -> void:
+	var fly := func(fps: float, sec: float, turn: float) -> float:   # turn: radians a second, with A held
+		var hv := Vector3(0, 0, -Player.RUN); var last := Vector3(-1, 0, 0) if turn else Vector3(0, 0, -1); var n := int(sec * fps)
+		for i in n: var wd := last if turn == 0.0 else Vector3(-1, 0, 0).rotated(Vector3.UP, turn * (i + 1) / fps); hv = Player.glide(hv, last, wd, Player.RUN, 1.0 / fps); last = wd
+		return hv.length()
+	ok(is_equal_approx(fly.call(60.0, 7.0, 0.0), Player.RUN), "straight on: no faster"); var best := []; for fps in [30.0, 60.0, 144.0, 240.0]: best.append(fly.call(fps, 4.0, 2.0))
+	ok(best.min() > Player.RUN * 1.3 and best.max() < best.min() * 1.05, "four seconds of strafing, at 30, 60, 144 and 240 pictures: %s" % [best]); ok(fly.call(60.0, 60.0, 1.5) <= Data.HOP.most + 0.01, "and there is an end to it"); ok(fly.call(60.0, 4.0, 12.0) < best.min(), "whoever whirls about wins less: %.1f" % fly.call(60.0, 4.0, 12.0))
+	var still := Vector3.ZERO; for i in 40: still = Player.glide(still, Vector3(0, 0, -1), Vector3(0, 0, -1), Player.WALK, 1.0 / 60)
+	ok(still.length() > Player.WALK * 0.6 and still.length() <= Player.WALK, "from standing you still get over a wall: %.1f" % still.length()); var back := Vector3(0, 0, -Player.RUN); for i in 20: back = Player.glide(back, Vector3(0, 0, 1), Vector3(0, 0, 1), Player.RUN, 1.0 / 60)
+	ok(back.z > -1.0, "backwards brakes"); var fast := Vector3(0, 0, -16); var a := Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 0.05); ok(a.length() > 14.0 and a.length() < 16.0, "a hop that comes late costs a part: %.1f" % a.length())
+	for i in 90: fast = Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 1.0 / 60)
+	ok(absf(fast.length() - Player.RUN) < 0.1, "who stays down soon runs as ever"); ok(Player.legs(Vector3(0, 0, -16), Vector3.ZERO, 0.0, 0.2).length() < 2.0, "and who lets go stops")
+	var w := world(false); var p: Player = w.player; await frames(3); p.puppet = false; p.control = true; p.pos = w.terrain.at(Vector2(60, 90)); p.vel = Vector3(0, 0, -14); p.grounded = true; Settings.v.hop = true
+	p.command("jump"); ok(not p.grounded and p.vel.y > 6.0 and absf(Vector2(p.vel.x, p.vel.z).length() - 14.0) < 0.01, "off the ground with all of it"); p.command("jump"); ok(p._hop > 0.0 and p.vel.y > 6.0, "asked for in the air: kept, not done")
+	p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.05; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(not p.grounded and p.vel.z < -13.9, "a little early is in time: %s" % p.vel); p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.0; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(p.grounded and p.vel.z > -13.9, "and without a jump the ground holds you")
+	leave(w)
 ## What a host reads about the way in from outside, whatever the router says.
 func test_way_out() -> void:
 	var hand := "Forward it."; ok(Net.told("203.0.113.9", "", "", hand) == {ip = "203.0.113.9", text = hand}, "forwarded by hand: the address from outside, not the one at home")
@@ -157,11 +287,22 @@ func _windows(late: bool) -> void:
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
 		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules" and t != "crew": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
+	var rules := Data.RULES; var ends := []
+	for q in [rules, {}]:   # one button more or less: two in a row, and only the way back and the way out may stand alone
+		Data.RULES = q; h.open("pause"); var rows: Array = h.win.find_children("*", "HBoxContainer", true, false).map(func(r): return r.get_children().filter(func(b): return b is Button and b.text != "✕").map(func(b): return b.text)).filter(func(r): return r); h.close(); await frames(1)
+		ends.append(rows[-1].size()); ok(rows[0] == ["Return"] and rows[-1][-1] == "Quit to desktop" and rows.slice(1, -1).all(func(r): return r.size() == 2), "the menu: %s" % [rows])
+	Data.RULES = rules; ends.sort(); ok(ends == [1, 2], "with an odd number quitting stands alone: %s" % [ends])
 	if late:
 		for i in 4: h.market_tab = i; h.open("market"); h.market_tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
+## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
+func test_autopilot_told() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w._on("state", s.slow_state())
+	var marks := func(state: String) -> Array: h.state = state; w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); return w.hud._marks().map(func(m): return m[1])
+	marks.call("idle"); w.player.vehicle = h.id; w.hud._hint(); ok(not w.hud.hint.text.contains("autopilot"), "not before it is researched"); s.techs.autopilot = true; w._on("state", s.slow_state()); w.hud._hint(); ok(w.hud.hint.text.contains("{auto} autopilot"), "then it is: %s" % w.hud.hint.text); w.player.vehicle = 0
+	h.auto = true; ok("No manna left on your fields" in marks.call("idle"), "nothing to dig"); ok("Needs a harvester pad" in marks.call("wait"), "nowhere to go"); w.fac.add("pad", Vector2i(-6, 34), 0); ok("No room to unload" in marks.call("wait"), "all is full"); ok(marks.call("dig") == marks.call("home"), "and nothing while it works"); leave(w)
 ## Every message a host may send, to the world and what stands on the screen.
 func test_messages() -> void:
 	var w := world(true); await frames(2); var h = w.hud; var p: Vector3 = w.player.pos
@@ -1244,3 +1385,329 @@ func test_multitude_seen() -> void:
 	var q := c.place(0); ok(f.bodies(q).size() > 0 and f.bodies(q + Vector3(5000, 0, 0)).is_empty(), "rays meet those who are near"); var g: Feature = w.feature("games"); g.now = {id = "hide", phase = "run", left = 60.0, spot = Vector2(q.x, q.z), seeker = 1, who = {}}; for i in 12: f.step(0.1)
 	ok(f.bodies(q).is_empty() and c.around(q, 40.0).w == 0.0, "nobody stands where people hide"); g.now = {}; for i in 12: f.step(0.1)
 	ok(f.bodies(q).size() > 0, "they come back"); g.now = {id = "race", phase = "run", left = 60.0, spot = Vector2.ZERO, seeker = 0, who = {}}; f.step(0.1); ok(f._race.size() > 60, "the way of a race is free"); g.now = {}; f.step(0.1); ok(f._race.is_empty(), "until it is over"); Settings.v.pilgrims = was; Settings.v.shadow_dist = far; leave(w)
+
+# ---------------------------------------------------------------- the console
+## One key, down and up, as the window hears it. `letter`: what it writes.
+func tap_(k: Key, letter := "", shift := false) -> void:
+	for down in [true, false]: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; v.shift_pressed = shift; v.unicode = letter.unicode_at(0) if letter and down else 0; Input.parse_input_event(v)
+	Input.flush_buffered_events(); await frames(2)
+func words_(t: String) -> void: for l in t: await tap_(KEY_SPACE if l == " " else OS.find_keycode_from_string(l) as Key, l)
+func console_() -> void: Con.close(); Con.deaf = false; Con.wipe(); Con.past = []; Con.place = Rect2(); Con._far.clear()
+func quiet_() -> void: Con.close(); Con.deaf = true; Con.w = null; Con.wipe(); Con.past = []; Con.place = Rect2(); Pad.on = false
+func test_console_key() -> void:
+	console_(); await tap_(KEY_QUOTELEFT, "`"); ok(Con.shown() and Con.typing() and Con.view.entry.text == "" and Con.view.entry.is_editing(), "opens in the menu, and does not write itself: \"%s\"" % Con.view.entry.text)
+	await tap_(KEY_G, "ĝ"); ok(Con.view.entry.text == "g", "nor its sign on the first letter: \"%s\"" % Con.view.entry.text); await tap_(KEY_E, "ê"); ok(Con.view.entry.text == "gê", "later ones are meant"); await tap_(KEY_QUOTELEFT, "^", true); ok(not Con.shown(), "closes, with Shift too")
+	await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.entry.text == "", "empty again"); await tap_(KEY_ESCAPE); ok(not Con.shown(), "Escape closes it")
+	Settings.v.console = false; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "not when it is off"); Con.run("showconsole"); ok(not Con.shown(), "nor by its command"); Con.run("con_enable 1"); ok(Settings.v.console, "until somebody wants it"); Con.run("showconsole"); ok(Con.shown(), "then it does"); Con.run("con_enable 0"); await frames(2); ok(not Con.shown(), "and it goes when it is turned off"); Settings.v.console = true
+	for q in ["dedicated", "title"]: Net.set(q, true); await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "not when " + q); Net.set(q, false)
+	Con.deaf = true; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "nor without a picture"); Con.deaf = false; Pad.on = true; Con.open(); ok(Con.shown() and not Pad.on, "the keyboard takes over"); Pad._switch(true); ok(not Con.shown(), "a controller closes it"); quiet_()
+func test_console_world() -> void:
+	console_(); var w := world(); Con.w = w; await frames(3); var h = w.hud; var p := w.player; Con.close(); h.close(); var free := func() -> bool: return Pad._free
+	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key(KEY_W), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key(KEY_W) and free.call(), "nothing stays held")
+	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.unicode = 119; e.pressed = true; e.echo = true; Input.parse_input_event(e); await frames(2); ok(Con.view.entry.text == "", "nor does it go on into the line"); key_(KEY_W, false)
+	await words_("bt1"); ok(h.win == null and p.weapon == 0 and Con.view.entry.text == "bt1", "no window opens under it: \"%s\"" % Con.view.entry.text); await tap_(KEY_F1); ok(h.root.visible, "nor F1")
+	Con.view.text.grab_focus(); await tap_(KEY_M, "m"); ok(h.win == null and Con.view.entry.text == "bt1m", "a letter finds its way back to the line"); p.control = true; Pad.mouse(false); await frames(2); ok(not p.control and free.call(), "whoever sets the player free has to wait"); await tap_(KEY_ESCAPE)
+	ok(not Con.shown() and h.win == null and p.control and not free.call(), "Escape opens no menu, and you go on")
+	# over a window, which goes while it is up
+	await tap_(KEY_B); ok(h.win != null, "build"); Con.open(); await frames(2); Con.close(); ok(h.win != null and not p.control and free.call(), "the window has its state back"); Con.open(); h.close(); await frames(2); ok(not p.control and free.call(), "it closes underneath"); Con.close(); ok(p.control and not free.call(), "then nothing holds you")
+	Con.open(); h.open("map"); Con.close(); ok(h.win != null and not p.control and free.call(), "one that came meanwhile has you"); h.close()
+	h._chat(true); Con.open(); await words_("a"); ok(h.chat.text == "" and h.chat.visible, "the talk hears nothing"); Con.close(); ok(not p.control and free.call() and h.chat.has_focus() and h.chat.is_editing(), "and goes on after it"); h._chat(false)
+	p.dead = true; await tap_(KEY_QUOTELEFT); ok(Con.shown(), "when fallen"); p.dead = false; Con.close(); h._freeze(true); await tap_(KEY_QUOTELEFT); ok(Con.shown(), "while the world stands still"); await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "and closes"); h._freeze(false)
+	w._on("vote", ["ui", "Which?", ["One", "Two"], 30.0, true]); w.feature("votes").step(9.0); Con.open(); await words_("1"); ok(w.feature("votes").picked < 0 and Con.view.entry.text == "1", "a digit answers no question"); Con.view.text.grab_focus(); await words_("2"); ok(w.feature("votes").picked < 0, "nor from the log"); Con.close(); w._on("vote_end", ["ui", -2, []])
+	w.feature("beasts")._open("hart"); await frames(2); Con.open(); await frames(2); await words_("x"); ok(Con.view.entry.text == "x" and w.feature("beasts").edit.text == "", "a name that is asked for waits: \"%s\"" % Con.view.entry.text); await tap_(KEY_ESCAPE); ok(w.feature("beasts").open_ and not Con.shown() and free.call(), "Escape was for the console"); w.feature("beasts").drop()
+	# the world goes, and another one comes
+	await frames(2); Con.open(); leave(w); await frames(2); ok(Con.shown() and Con._playing() == false, "the world is gone, the console is not"); Con.run("echo still"); ok(Con.log[-1][0] == "still", "and answers"); w = world(); Con.w = w; await frames(3); ok(Con.shown() and not w.player.control and Pad._free, "over the next one"); Con.close(); ok(w.player.control and not Pad._free, "which is yours when it closes"); Con.w = null; leave(w); Con.open(); Con.close(); ok(Pad._free, "without a world the pointer is free"); quiet_()
+func test_console_loading() -> void:
+	console_(); var l := Loading.open(get_tree()); await frames(2); await tap_(KEY_QUOTELEFT); ok(Con.shown() and Con.view.layer > l.layer, "over the loading picture"); var w := World.new(); add_child(w); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var d: Dictionary = Net.sim.welcome(1); d.you = 1; d.pos = Net.sim.players[1].pos; Con.w = w; w.up(d)
+	var n := 0; while w.soft: await frames(1); n += 1; if n % 3 == 0: Con.close(); Con.open()
+	ok(n > 5 and Con.shown() and not w.player.control and Pad._free, "opened and closed all the while: %d" % n); Con.close(); ok(w.player.control and not Pad._free, "then you play"); Loading.done(); if is_instance_valid(l): l.queue_free()
+	Con.w = null; leave(w); quiet_()
+func test_console_line() -> void:
+	console_(); var got := []; for k in ["zz_ark", "zz_bell", "zz_crook"]: Con.c.add_cmd(k, func(a, _r): got.append([k, a]))
+	Con.c.add_var("zz_dew", "5"); Con.open(); var v = Con.view; await words_("zz"); ok(v.list.visible and v._rows.size() == 4 and v._worth[3].text == "5", "completes, with values: %s" % [v._rows]); await tap_(KEY_TAB); ok(v.entry.text == "zz_ark", "Tab takes the first"); await tap_(KEY_DOWN); ok(v.entry.text == "zz_bell", "down the next"); await tap_(KEY_UP); await tap_(KEY_UP); ok(v.entry.text == "zz_dew", "up goes round: " + v.entry.text); await tap_(KEY_TAB, "", true); ok(v.entry.text == "zz_crook", "Shift and Tab back"); ok(v.list.visible and v.list.get_global_rect().end.y <= v.entry.global_position.y, "the list stands on the line")
+	v._btns[1].pressed.emit(); await frames(1); ok(v.entry.text == "zz_bell", "a click takes one"); await words_(" 7"); await tap_(KEY_ENTER); ok(got.size() == 1 and got[0][0] == "zz_bell" and Array(got[0][1]) == ["7"] and v.entry.text == "" and not v.list.visible and v.entry.is_editing(), "Enter runs it: %s" % [got]); ok(Con.log[-1] == ["] zz_bell 7", "echo"], "%s" % [Con.log[-1]])
+	await words_("zz"); await tap_(KEY_ESCAPE); ok(Con.shown() and not v.list.visible and v.entry.text == "zz", "Escape closes the list first"); v._line(""); Con.run("zz_ark"); Con.run("zz_ark"); v._hi = Con.past.size(); ok(Con.past == ["zz_bell 7", "zz_ark"], "remembered once"); await tap_(KEY_UP); await tap_(KEY_UP); await tap_(KEY_UP); ok(v.entry.text == "zz_bell 7" and not v.list.visible, "back to the first line: " + v.entry.text); await tap_(KEY_DOWN); ok(v.entry.text == "zz_ark", "and on"); await tap_(KEY_DOWN); await tap_(KEY_DOWN); ok(v.entry.text == "", "to the empty one")
+	for i in 30: Con.c.add_cmd("zy_%02d" % i, func(_a, _r): pass)
+	v._line("zy"); v._ask(); ok(v._btns.filter(func(b): return b.visible).size() == v.ROWS, "twelve at most"); for i in 20: v._step(1)
+	ok(v.entry.text == "zy_19" and v._btns.any(func(b): return b.visible and v._names[v._btns.find(b)].text == "zy_19"), "and it rolls along"); v._line("  "); v.submit(); ok(Con.past.size() == 2, "nothing is no line")
+	for q in [["zz_ark", false], ["zz_secret lilies", true], ["ZZ_Secret \"li; lies\"", true], ["echo a; zz_secret lilies; echo lilies2", true], ["alias x \"zz_secret lilies\"", true], ["bind k \"echo a; zz_secret lilies\"", true], ["zz_secret\"lilies\"", true], ["\"zz_secret\" lilies", true], ["zz_secret", false], ["zz_secrets lilies", false], ["toggle zz_secret lilies roses", true]]:
+		Con.c.add_var("zz_secret", "", "", Cvars.PROTECTED); Con.wipe(); Con.past = []; Con._veiled = {}; Con.run(q[0]); var said: String = Con.log[0][0]; ok((said != "] " + q[0]) == q[1] and not (q[1] and said.contains("lilies") and not q[0].contains("lilies2")), "%s -> %s" % [q[0], said])
+		Con._store("user://zz_console.cfg"); var kept: Array = Con.past; Con.past = []; Con._recall("user://zz_console.cfg"); ok(Con.past == ([] if q[1] else [q[0]]) and kept == [q[0]], "on the disk: %s" % [Con.past])
+	Con.wipe(); Con.c.run("alias x"); ok(Con.log.size() == 1 and not Con.log[0][0].contains("lilies"), "an alias that is listed: %s" % [Con.log]); Con.wipe(); Con.c.run("zz_secret"); Con.c.run("cvarlist zz_"); ok(Con.log[0][0].contains("PROTECTED***\"") and Con.log.any(func(q): return q[0].begins_with("zz_secret\t: ***")), "and what may be read stays: %s" % [Con.log])
+	Con.past = range(200).map(func(i): return "echo %d" % i); Con.place = Rect2(30, 40, 600, 400); Con._store("user://zz_console.cfg"); Con.past = []; Con.place = Rect2(); Con._recall("user://zz_console.cfg"); ok(Con.past.size() == Con.PAST and Con.past[-1] == "echo 199" and Con.place == Rect2(30, 40, 600, 400), "64 lines and its place come back")
+	var f := FileAccess.open("user://zz_console.cfg", FileAccess.WRITE); f.store_string("[console]\nplace=\"x\"\npast=[1, \"echo a\", null]"); f.close(); Con.past = []; Con.place = Rect2(); Con._recall("user://zz_console.cfg"); ok(Con.past == ["echo a"] and Con.place == Rect2(), "a strange file is borne"); DirAccess.remove_absolute("user://zz_console.cfg")
+	for k in Con.c.cmds.keys() + Con.c.vars.keys(): if k.begins_with("zz_") or k.begins_with("zy_"): Con.c.cmds.erase(k); Con.c.vars.erase(k)
+	Con.c.aliases.clear(); Con.c._names.clear(); quiet_()
+func test_console_list() -> void:
+	console_(); for i in 40: Con.c.add_cmd("zy_%02d" % i, func(_a, _r): pass)
+	Con.open(); var v = Con.view; for i in 100: Con.say("row %d" % i)
+	await frames(5); v._line("zy"); v._ask(); await frames(2); ok(v.bar.visible and v._names[0].text == "zy_00" and v.list.get_global_rect().encloses(v.bar.get_global_rect()), "one sees that there is more")
+	var turn := func(b: MouseButton, at: Vector2) -> void:
+		for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = at; e.global_position = at; v.get_viewport().push_input(e, true)
+		await frames(1)
+	var mid: Vector2 = v._btns[4].get_global_rect().get_center(); var was: float = v.text.get_v_scroll_bar().value; await turn.call(MOUSE_BUTTON_WHEEL_DOWN, mid); ok(v._names[0].text == "zy_03" and v.bar.value == 3.0, "the wheel goes on: " + v._names[0].text); ok(v.get_viewport().is_input_handled(), "and nothing below hears it")
+	for i in 20: await turn.call(MOUSE_BUTTON_WHEEL_DOWN, mid)
+	ok(v._names[v.ROWS - 1].text == "zy_39", "to the last: " + v._names[v.ROWS - 1].text); for i in 20: await turn.call(MOUSE_BUTTON_WHEEL_UP, mid)
+	ok(v._names[0].text == "zy_00" and v.text.get_v_scroll_bar().value == was and v.entry.text == "zy", "and back, the log stays"); v.bar.value = 9.0; ok(v._names[0].text == "zy_09", "its bar can be pulled"); await turn.call(MOUSE_BUTTON_LEFT, mid); ok(v.entry.text == "zy_13", "a click takes what stands there: " + v.entry.text)
+	v._line("zy"); v._ask(); v._step(1); await turn.call(MOUSE_BUTTON_WHEEL_DOWN, mid); ok(v._names[0].text == "zy_03", "away from the row the keys are at"); v._step(1); ok(v._names[0].text == "zy_01" and v._pick == 1, "which comes back with them: " + v._names[0].text)
+	var look := func(i: int, k: String) -> StyleBox: return v._btns[i].get_theme_stylebox(k)
+	ok(look.call(0, "normal") != look.call(1, "hover") and look.call(1, "hover").low == UI.WARM and look.call(0, "normal").bar == UI.SPICE and look.call(1, "hover").bar.a == 0.0, "chosen is not pointed at")
+	v._line("zy_3"); v._ask(); ok(not v.bar.visible, "no bar when all are there")
+	Con.place = Rect2(20, 20, 1, 1); v._lay(); v._rows = [["a_name_that_is_longer_than_the_smallest_window_is_wide", "MetalFX Temporal"], ["x", "a value that is longer than the smallest window is wide, all of it and more"], ["cl_showfps", "1"]]; v._put_list(); await frames(2)
+	for i in 3: ok(v._names[i].get_global_rect().end.x <= v._worth[i].get_global_rect().position.x and v._names[i].size.x > 8.0 and v._btns[i].get_global_rect().encloses(v._worth[i].get_global_rect()), "the name ends before the value: %s %s" % [v._names[i].get_global_rect(), v._worth[i].get_global_rect()])
+	# what stands in the log
+	var f := UI.font("num", 500); var stops: PackedFloat32Array = v.text.tab_stops
+	for q in Con.c.vars.values(): for o in q.options + [q.def]: ok(f.get_string_size(q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x < stops[0] and f.get_string_size(": " + o, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x < stops[1], "fits its column: %s %s" % [q.name, o])
+	for k in UI.SAYS: for g: Color in [UI.SUNK, UI.MARK]: var a := g.srgb_to_linear().get_luminance() + 0.05; var b: float = UI.SAYS[k].srgb_to_linear().get_luminance() + 0.05; ok(a / b >= 4.5, "\"%s\" can be read on %s: %.2f" % [k, g.to_html(false), a / b])
+	for k in Con.c.cmds.keys(): if k.begins_with("zy_"): Con.c.cmds.erase(k)
+	Con.c._names.clear(); quiet_()
+func test_console_place() -> void:
+	console_(); Con.open(); var v = Con.view; var room: Vector2 = v.root.size; var all := Rect2(Vector2.ZERO, room); ok(room.x > 400.0 and all.encloses(v.win.get_global_rect()), "on the picture: %s in %s" % [v.win.get_global_rect(), room])
+	var drag := func(at: Vector2, to: Vector2) -> void:
+		for q in [[at, 1], [at.lerp(to, 0.5), 2], [to, 2], [to, 0]]:
+			var e: InputEventMouse = InputEventMouseMotion.new() if q[1] == 2 else InputEventMouseButton.new(); if e is InputEventMouseButton: e.button_index = MOUSE_BUTTON_LEFT; e.pressed = q[1] == 1
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT if q[1] else 0; e.position = q[0]; e.global_position = q[0]; v.get_viewport().push_input(e, true); await frames(1)
+	var r: Rect2 = v.win.get_global_rect(); await drag.call(r.position + Vector2(300, 30), r.position + Vector2(250, 60)); ok(v.win.get_global_rect().position.is_equal_approx(r.position + Vector2(-50, 30)) and v.win.size == r.size, "moved by its band: %s to %s" % [r, v.win.get_global_rect()])
+	r = v.win.get_global_rect(); await drag.call(r.get_center(), r.get_center() + Vector2(40, 40)); ok(v.win.get_global_rect() == r, "and by nothing else")
+	for q in [[30.0, Control.CURSOR_MOVE], [UI.HEAD + 6.0, Control.CURSOR_ARROW]]: var over := InputEventMouseMotion.new(); over.position = r.position + Vector2(300, q[0]); over.global_position = over.position; v.get_viewport().push_input(over, true); ok(v.win.mouse_default_cursor_shape == q[1], "the pointer says so: %s" % [q])
+	await drag.call(r.position + Vector2(300, 30), Vector2(-900, -900)); ok(all.encloses(v.win.get_global_rect()), "never off it: %s" % v.win.get_global_rect())
+	r = v.win.get_global_rect(); await drag.call(r.end - Vector2(12, 12), r.end + Vector2(-112, -62)); ok(v.win.size.is_equal_approx(r.size - Vector2(100, 50)) and v.win.position == r.position, "pulled smaller at its corner: %s to %s" % [r.size, v.win.size]); r = v.win.get_global_rect(); await drag.call(r.end - Vector2(12, 12), Vector2(9000, 9000)); ok(all.encloses(v.win.get_global_rect()) and v.win.position == r.position, "as far as there is picture"); r = v.win.get_global_rect(); await drag.call(r.end - Vector2(12, 12), Vector2.ZERO); ok(v.win.size.is_equal_approx(v.LEAST), "and not to nothing: %s" % v.win.size)
+	# every size tests/ui.sh knows, and places left by a larger one
+	for z in [Vector2(1600, 900), Vector2(1600, 1000), Vector2(2150, 900), Vector2(1333, 750), Vector2(1143, 643), Vector2(1000, 562), Vector2(2286, 1286), Vector2(400, 220)]: for p: Rect2 in [Rect2(), Rect2(1900, 1100, 900, 540), Rect2(-50, -50, 9000, 9000), Rect2(300, 200, 1, 1)]: var q: Rect2 = v.fit(p, z); ok(Rect2(Vector2.ZERO, z).encloses(q) and q.size.x >= minf(v.LEAST.x, z.x - 24.0) and q.size.y >= minf(v.LEAST.y, z.y - 24.0), "%s in %s: %s" % [p, z, q])
+	for s: Vector2 in [v.LEAST, Vector2(900, 540)]:
+		Con.place = Rect2(Vector2(20, 20), s); v._lay(); v._line("c"); v._ask(); await frames(2); var inner: Rect2 = v.win.get_global_rect(); ok(v.win.size == s, "it can be that small: %s" % v.win.size)
+		for c: Control in [v.text, v.entry, v.entry.get_parent().get_child(1), v.grip]: ok(inner.encloses(c.get_global_rect()) and c.size.x > 20.0 and c.size.y > 20.0, "%s inside: %s" % [c, c.get_global_rect()])
+		ok(all.encloses(v.list.get_global_rect()) and v.list.visible and v.list.size.x <= v.entry.size.x + 1.0, "and the list: %s" % v.list.get_global_rect())
+	quiet_()
+func test_console_log() -> void:
+	console_(); Con.open(); var v = Con.view; await frames(2); var heard := []; var hear := func(t: String, k: String): heard.append([t, k])
+	Con.printed.connect(hear)
+	var th := Thread.new(); th.start(func(): Con.say("\n".join(range(50).map(func(i): return "row %d" % i))); push_warning("a warning from afar"))
+	th.wait_to_finish(); await frames(3); ok(Con.log.filter(func(q): return q[0].begins_with("row ")).size() == 50, "from another thread, in order: %d" % Con.log.size()); ok(Con.log.any(func(q): return q[1] == "warn" and q[0].contains("a warning from afar") and q[0].contains("client_test.gd:")), "and what goes wrong there"); ok(heard.size() == Con.log.size(), "every row once"); Con.printed.disconnect(hear)
+	Con.wipe(); print("not yet"); await frames(2); ok(Con.log.is_empty(), "prints only for developers: %s" % [Con.log]); Con.run("developer 1"); print("now\nand here"); Con.say("too", "dev"); await frames(2); ok(["now", "dev"] in Con.log and ["and here", "dev"] in Con.log and ["too", "dev"] in Con.log, "%s" % [Con.log]); Con.run("developer 0")
+	# whoever listens makes an error for every row: it must not become a row, or they would never end
+	Con.wipe(); var angry := func(_t: String, _k: String): push_warning("inside"); Con.say("deeper")
+	Con.printed.connect(angry); Con.say("once"); await frames(5); Con.printed.disconnect(angry); ok(Con.log == [["once", ""]], "one row stays one: %s" % [Con.log.slice(0, 4)]); Con.say("after"); ok(Con.log[-1][0] == "after", "and it still speaks")
+	Con.wipe(); await frames(2); var t0 := Time.get_ticks_usec(); for i in 5000: Con.say("%d\tof many rows that come at once, as wide as rows are" % i)
+	var took := (Time.get_ticks_usec() - t0) / 1000.0; ok(Con.log.size() == Con.KEEP and Con.log[-1][0].begins_with("4999\t"), "the last of them: %d" % Con.log.size()); var worst := 0.0; var n := 0
+	while v._at < Con.total and n < 500: t0 = Time.get_ticks_usec(); await frames(1); worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0); n += 1
+	print("  tick  5000 rows said in %.1f ms, shown in %d pictures, the longest %.1f ms" % [took, n, worst]); ok(n >= Con.KEEP / v.BATCH and n < 60 and v._n == v.text.get_paragraph_count() and v._n == Con.KEEP, "in batches: %d pictures, %d rows" % [n, v.text.get_paragraph_count()]); await frames(2); ok(v._low(), "and it follows the last")
+	worst = 0.0; var most := 0; var shown: RichTextLabel = v.text; var turns := 0; for i in 3000: Con.say("one more %d" % i); if i % 10 == 9: t0 = Time.get_ticks_usec(); await frames(1); worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0); most = maxi(most, v.text.get_paragraph_count()); turns += int(v.text != shown); shown = v.text; if turns == 1 and not v._low(): ok(false, "at the end after a turn")
+	print("  tick  300 pictures with ten rows more each: %.1f ms at worst, %d rows at most" % [worst, most]); ok(turns >= 2 and v._n == v.text.get_paragraph_count() and most < Con.KEEP * 2 and v.text.get_parsed_text().ends_with("one more 2999") and v.text.visible and not v.spare.visible, "the oldest go: %d turns, %d rows" % [turns, v._n]); await frames(1); ok(v._low(), "still at the end"); v._roll(-3.0); await frames(1); var at: float = v.text.get_v_scroll_bar().value; for i in 10: Con.say("read on")
+	await frames(2); ok(absf(v.text.get_v_scroll_bar().value - at) < 1.0 and not v._low(), "whoever reads is left alone"); Con.view._line("echo x"); v.submit(); await frames(3); ok(v._low(), "until they say something")
+	v._line(""); v.text.select_all(); await frames(1); ok(v.text.get_selected_text().length() > 1000, "it can be marked"); Con.close(); var stood: int = v._at; Con.say("unseen"); await frames(3); ok(v._at == stood, "nothing is laid out while it is shut"); Con.open(); await frames(2); ok(v._at == Con.total, "but then"); Con.run("clear"); await frames(2); ok(v.text.get_parsed_text() == "" and Con.log.is_empty(), "clear")
+	Con.run("con_filter_enable 1; con_filter_text manna; con_filter_text_out raw"); for t in ["Manna", "raw manna", "water"]: Con.say(t)
+	ok(Con.log.filter(func(q): return q[1] == "") == [["Manna", ""]], "filtered: %s" % [Con.log]); Con.run("con_filter_enable 0; con_filter_text \"\"; con_filter_text_out \"\""); Con.say("x".repeat(9000)); ok(Con.log[-1][0].length() == Con.WIDE + 1, "a row has an end")
+	var name_ := "zz_%d" % Time.get_ticks_usec(); Con.run("con_logfile ../%s.cfg" % name_); Con.say("written"); await frames(2); Con.run("con_logfile \"\""); var p := "user://%s.cfg.log" % name_; ok(FileAccess.get_file_as_string(p).contains("written\n"), "a file beside the saves, and no other kind"); DirAccess.remove_absolute(p); Con.run("condump"); var last: String = Con.log[-1][0].trim_prefix("Console dumped to "); ok(FileAccess.get_file_as_string(last).contains("written\n"), last); DirAccess.remove_absolute(last); quiet_()
+func test_console_paged() -> void:
+	console_(); Con.open(); for i in 300: Con.say("row %d" % i)
+	await frames(8); var v = Con.view; ok(v._low(), "at the end"); await tap_(KEY_PAGEUP); ok(not v._low() and v.entry.has_focus(), "a page back"); await tap_(KEY_PAGEDOWN); await tap_(KEY_PAGEDOWN); ok(v._low(), "and on again"); Con.close()
+	Con.open(); Con.run("history"); ok(Con.log.any(func(q): return q[0].strip_edges() == "1  history"), "%s" % [Con.log.slice(-2)]); Con.run("hideconsole"); ok(not Con.shown(), "hidden"); Con.run("toggleconsole"); ok(Con.shown(), "and back"); Con.view._line("c"); Con.view._ask(); ok(Con.view.list.visible, "a list"); Con.close(); Con.open(); ok(not Con.view.list.visible, "is not there the next time"); quiet_()
+
+# ---------------------------------------------------------------- what the console can do here
+## Everything the console said since it was last asked.
+func said_() -> String: var t := "\n".join(Con.log.map(func(q): return q[0])); Con.wipe(); return t
+## A folder of its own for each process: others run tests beside this one.
+var CFG_ := "user://cfg_test_%d/" % OS.get_process_id()
+func wipe_() -> void:
+	for f in DirAccess.get_files_at(CFG_) if DirAccess.dir_exists_absolute(CFG_) else PackedStringArray(): DirAccess.remove_absolute(CFG_ + f)
+	DirAccess.remove_absolute(CFG_)
+func con_(cheats := false) -> World:
+	ConCommands.dir = CFG_; wipe_()
+	ConCommands.binds.clear(); Con.c.aliases.clear(); var w := world(); await frames(3); if cheats: Con.run("sv_cheats 1"); ok(Con.c.on("sv_cheats"), "cheats are on")
+	said_(); return w
+func uncon_(w: World) -> void:
+	leave(w); await frames(2); ConCommands.binds.clear(); Con.c.aliases.clear(); wipe_(); ConCommands.dir = "user://cfg/"; Con.wipe(); Con.past = []; ok(Con.w == null and Engine.time_scale == 1.0 and not Con.c.on("sv_cheats"), "nothing is left of it")
+func test_con_settings() -> void:
+	var c: Cvars = Con.c; var seen := {}; var old := RegEx.create_from_string("(^|_)(spice|sand|worm|thumper|drum|hooks|thopter|carryall|airlifter|lifter|orbital|shield|blade3|windtrap|turbine|solar|generator|reactor|turret|harpoon|silo|catapult|bile|tooth|garage|beacon|erg|deep|solaris|crowd)(_|$)")
+	for k: String in Settings.DEFS:
+		var n := ConCommands.named(k); var d: Array = Settings.DEFS[k]; ok(c.vars.has(n) and not c.cmds.has(n), "%s is a variable: %s" % [k, n]); ok(not seen.has(n), "%s has its own name" % k); seen[n] = true; ok(old.search(n) == null, "no old word: " + n)
+		if d[2] == "mic": continue
+		for i in 3:   # there and back, at the ends and in the middle
+			var x: Variant = d[3]; var t := ""
+			match d[2]:
+				"bool": x = i > 0; t = str(int(x))
+				"opt": x = [0, d[4].size() / 2, d[4].size() - 1][i]; t = ConCommands._options(k)[x]
+				"range": x = snappedf(lerpf(d[4][0], d[4][1], i * 0.5), d[4][2]); if d[3] is int: x = int(x)
+			if d[2] == "range": t = str(x)
+			c.run("%s \"%s\"" % [n, t]); ok(is_equal_approx(float(Settings.v[k]), float(x)) and typeof(Settings.v[k]) == typeof(d[3]), "%s %s: %s" % [n, t, Settings.v[k]]); Settings.v[k] = x; ok(c.text(n) == Cvars._tidy(c.vars[n], t), "%s reads %s" % [n, c.text(n)])
+		var was = Settings.v[k]; c.run(n + " rubbish"); ok(typeof(Settings.v[k]) == typeof(d[3]) and (d[2] == "range" or k == "console" or Settings.v[k] == was), "%s bears rubbish" % n)
+	c.run("fps_max 0"); ok(Settings.v.fps == 0, "without a limit"); c.run("fps_max 144"); ok(Settings.DEFS.fps[4][Settings.v.fps] == "144" and c.num("fps_max") == 144.0, "a limit by its number"); c.run("fps_max 60"); ok(Settings.DEFS.fps[4][Settings.v.fps] == "60", "60 is no place in a list"); c.run("mat_vsync 0"); ok(Settings.v.vsync == 0, "by number"); c.run("mat_vsync adaptive"); ok(Settings.v.vsync == 2, "by name"); c.run("r_farz 99999"); ok(Settings.v.view == 2600, "and no farther than the slider")
+	var w := await con_(); c.run("fov 100"); ok(w.player._fov == 100.0, "seen at once"); c.run("cl_firstperson 0"); ok(not w.player.first_person, "from behind"); c.run("firstperson"); ok(w.player.first_person and Settings.v.eyes, "and back"); await uncon_(w)
+func test_con_binds() -> void:
+	var w := await con_(); var c: Cvars = Con.c; var p := w.player; p.control = true; var log_ := []; for n in ["+zz", "-zz", "zz"]: c.add_cmd(n, func(_a, _r): log_.append(n))
+	c.run("bind k zz; bind KP_PLUS \"+zz; zz\"; bind mouse3 zz; bind w \"+back\"; bind o +forward"); key_(KEY_K, true); await frames(2); ok(log_ == ["zz"] and not Input.is_physical_key_pressed(KEY_K), "runs, and the game does not hear of it: %s" % [log_]); key_(KEY_K, false); await frames(2); ok(log_ == ["zz"], "nothing to end")
+	log_.clear(); key_(KEY_KP_ADD, true); await frames(3); ok(log_ == ["+zz", "zz"], "both: %s" % [log_]); key_(KEY_KP_ADD, false); await frames(2); ok(log_ == ["+zz", "zz", "-zz"], "and its end: %s" % [log_])
+	log_.clear(); var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_MIDDLE; b.pressed = true; Input.parse_input_event(b); await frames(2); ok(log_ == ["zz"], "a button"); b = b.duplicate(); b.pressed = false; Input.parse_input_event(b); await frames(2)
+	key_(KEY_W, true); await frames(3); ok(p.key(KEY_S) and not p.key(KEY_W), "one key is another"); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_S) and ConCommands._out.is_empty() and ConCommands._held.is_empty(), "and lets go")
+	c.run("bind w +forward"); key_(KEY_W, true); await frames(3); ok(p.key(KEY_W), "a key that presses itself"); await frames(5); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_W) and not Input.is_physical_key_pressed(KEY_W), "does not stick")
+	# whatever takes the keys away lets them go
+	var ways := {"a window": func(on: bool): w.hud.call.callv(["open", "map"] if on else ["close"]), "the focus": func(on: bool): Settings.away = on, "the console": func(on: bool): Con.deaf = not on; Con.call("open" if on else "close")}
+	for q: String in ways:
+		key_(KEY_O, true); await frames(3); ok(Input.is_physical_key_pressed(KEY_W), "walks before " + q); ways[q].call(true); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._held.is_empty(), "stands: " + q); key_(KEY_O, false); await frames(2); ways[q].call(false); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W), "still stands")
+	Con.deaf = false; Con.open(); c.run("+forward"); await frames(2); ok(not Input.is_physical_key_pressed(KEY_W), "not while it is up"); Con.close(); Con.deaf = true; await frames(2); ok(p.key(KEY_W), "typed there it goes on after it"); c.run("-forward"); await frames(2); ok(not p.key(KEY_W), "until its end")
+	said_(); c.run("bind escape zz"); c.run("bind ` zz"); ok(not ConCommands.binds.has("escape") and not ConCommands.binds.has("`") and said_().count("can't be bound") == 2, "not these two"); c.run("bind foo zz"); ok(said_() == "\"foo\" isn't a valid key", "no such key"); c.run("bind k"); ok(said_() == "\"k\" = \"zz\"", "what it does"); c.run("bind p"); ok(said_() == "\"p\" is not bound", "or not"); c.run("key_findbinding forward"); ok(said_() == "\"o\" = \"+forward\"\n\"w\" = \"+forward\"", "found"); c.run("unbind k"); ok(not ConCommands.binds.has("k"), "gone")
+	c.run("bind f7 zz"); log_.clear(); w.hud.open("map"); await frames(1); key_(KEY_F7, true); await frames(2); key_(KEY_F7, false); await frames(2); ok(log_ == ["zz"], "over a window too"); w.hud.close(); c.run("bind g \"bind g zz\""); key_(KEY_G, true); await frames(2); key_(KEY_G, false); await frames(2); ok(ConCommands.binds.g == "zz", "a bind may bind")
+	key_(KEY_O, true); await frames(3); await uncon_(w); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._out.is_empty(), "nor when the world goes"); key_(KEY_O, false); for n in ["+zz", "-zz", "zz"]: c.cmds.erase(n)
+	c._names.clear()
+func test_con_files() -> void:
+	var w := await con_(); var c: Cvars = Con.c; for n in ["../x", "..", "/etc/passwd", "a/b", "a\\b", "C:x", "", ".cfg", "con", "NUL.cfg", "x\n", "~", "x.gd", "user://x"]: ok(ConCommands.file(n) == "", "no file: %s" % n)
+	ok(ConCommands.file("my binds") == ConCommands.dir + "my binds.cfg" and ConCommands.file("a.cfg") == ConCommands.file("a"), "in its folder"); DirAccess.make_dir_recursive_absolute(ConCommands.dir)
+	var put := func(n: String, t: String): var f := FileAccess.open(ConCommands.dir + n, FileAccess.WRITE); f.store_string(t); f.close()
+	put.call("a.cfg", "// mine\necho one // here\nexec b; echo three\r\n"); put.call("b.cfg", "echo two"); c.run("exec a; echo four"); ok(said_() == "execing a.cfg\none\nexecing b.cfg\ntwo\nthree\nfour", "in their order"); c.run("exec nothing"); ok(said_() == "exec: couldn't exec nothing", "not there")
+	put.call("loop.cfg", "exec loop; exec loop"); var t0 := Time.get_ticks_msec(); c.run("exec loop"); ok(Time.get_ticks_msec() - t0 < 1000 and said_().contains("loop.cfg left out"), "no circle without end")
+	# config.cfg comes back as it was
+	c.add_var("zz_kept", "1", "", Cvars.ARCHIVE); c.add_var("zz_secret", "", "", Cvars.ARCHIVE | Cvars.PROTECTED); c.add_var("zz_free", "1"); c.run("zz_kept 7; zz_secret lilies; zz_free 3; rcon_password lilies; fov 90")
+	c.run("bind k \"echo a; echo b\"; bind ' \"+forward\"; bind / \"say it's // so\"; bind l \"rcon_password lilies\"; alias two \"echo 1; echo 2\"; alias said bind k \"echo a; echo c\"; alias odd echo \"a  b\" c"); await frames(1); var binds: Dictionary = ConCommands.binds.duplicate(); var al := c.aliases.duplicate(); binds.erase("l")
+	c.run("host_writeconfig mine"); var t := FileAccess.get_file_as_string(ConCommands.dir + "mine.cfg"); ok(t.contains("zz_kept \"7\"") and not t.contains("lilies") and not t.contains("zz_free") and not t.contains("fov"), "only what belongs there: %s" % t)
+	ConCommands.binds.clear(); c.aliases.clear(); c.run("zz_kept 1; bind p gone; exec mine"); ok(ConCommands.binds == binds, "the same keys: %s and %s" % [ConCommands.binds, binds]); ok(c.aliases == al, "the same aliases: %s and %s" % [c.aliases, al]); ok(c.text("zz_kept") == "7", "the same variable")
+	c.run("host_writeconfig"); ok(not FileAccess.file_exists(ConCommands.dir + "config.cfg"), "a game that keeps nothing keeps this neither"); c.run("host_writeconfig ../../x"); ok(said_().contains("no name for a file"), "nor elsewhere")
+	Settings.temp = false; ConCommands._loaded = true; ConCommands._text = ""; ConCommands.keep(); ok(FileAccess.get_file_as_string(ConCommands.dir + "config.cfg") == t, "by itself"); Settings.temp = true; ConCommands._loaded = false
+	put.call("config.cfg", "bind z zoo"); put.call("autoexec.cfg", "bind x ox"); Settings.temp = false; ConCommands._start(); Settings.temp = true; ConCommands._loaded = false; ok(ConCommands.binds.get("z") == "zoo" and ConCommands.binds.get("x") == "ox", "read when the game starts")
+	c.run("rcon_password \"\""); for n in ["zz_kept", "zz_secret", "zz_free"]: c.vars.erase(n)
+	c._names.clear(); await uncon_(w); ConCommands.dir = CFG_; DirAccess.make_dir_recursive_absolute(CFG_); put.call("server.cfg", "sv_cheats 1; host_timescale 2"); w = world(); Settings._save_in = -1.0; Settings.temp = false; await frames(3); Settings.temp = true; ok(Con.c.on("sv_cheats") and Net.sim.parts.dev.c.num("host_timescale") == 2.0, "server.cfg, when a world starts"); await uncon_(w)
+func test_con_noclip() -> void:
+	var w := await con_(); var p := w.player; p.control = true; Con.run("noclip"); ok(not p.guide.is_valid() and said_().contains("sv_cheats"), "it is a cheat"); Con.run("sv_cheats 1; noclip"); ok(p.guide.is_valid(), "off you go")
+	var solid := func(x: Factory.B) -> bool: var c := x.center(); return p.surface(Vector3(c.x, w.terrain.height(c.x, c.y) + 0.5, c.y)).size() > 2
+	p.pitch = -0.4; await frames(5); Con.run("build refinery"); await frames(10); var hub: Factory.B = null; for x in w.fac.all.values(): if x.data.has("xf") and solid.call(x): hub = x
+	if hub == null: ok(false, said_()); await uncon_(w); return
+	ok(hub != null, "a building to go through"); var m := Vector3(hub.center().x, 0, hub.center().y); m.y = w.terrain.height(m.x, m.z); p.pos = m + Vector3(0, 1, 14); p.yaw = 0.0; p.pitch = 0.0
+	var in_it := false; key_(KEY_W, true); for i in 200: await frames(1); in_it = in_it or p.surface(p.pos).size() > 2; if p.pos.z < m.z - 12.0: break
+	key_(KEY_W, false); ok(in_it and p.pos.z < m.z - 12.0, "straight through: %s" % p.pos); await frames(30); var y := p.pos.y; key_(KEY_SPACE, true); await frames(30); key_(KEY_SPACE, false); ok(p.pos.y > y + 3.0, "up"); await frames(60); y = p.pos.y; await frames(30); ok(absf(p.pos.y - y) < 0.05, "and it stays there"); key_(KEY_SHIFT, true); key_(KEY_W, true); var z := p.pos.z; await frames(60); key_(KEY_SHIFT, false); key_(KEY_W, false); ok(absf(p.pos.z - z) > 35.0, "fast: %.0f m" % absf(p.pos.z - z))
+	p.pos = m + Vector3(0, 0.5, 0); p.vel = Vector3.ZERO; ok(p.surface(p.pos).size() > 2, "inside of it"); Con.run("noclip"); ok(not p.guide.is_valid() and p.pos.y > m.y + 1.0 and p.surface(p.pos).size() < 3, "on top of it after that: %s" % (p.pos - m)); await frames(30); ok(p.pos.y > m.y + 1.0, "and stands")
+	var far := Vector3(60, 0, 60); far.y = w.terrain.height(60, 60); Con.run("noclip"); p.pos = far + Vector3.DOWN * 2.5; Con.run("noclip"); ok(p.pos.y >= far.y - 0.05, "not under the ground")
+	Con.run("noclip"); p.pos = far + Vector3.UP * 30.0; Con.run("sv_cheats 0"); await frames(2); ok(not p.guide.is_valid(), "ends with the cheats"); await frames(200); ok(p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 1.0, "and comes down")
+	Con.run("sv_cheats 1; noclip"); p.pos = far + Vector3.UP * 30.0; Con.run("kill"); await frames(20); ok(p.dead and not p.guide.is_valid() and p.pos.y < far.y + 2.0, "whoever falls lies on the ground: %.1f" % (p.pos.y - far.y)); said_(); Con.run("noclip"); ok(not p.guide.is_valid(), "and flies no more")
+	p.dead = false; w.my_stat()[2] = 100.0; Net.sim.players[1].dead = 0.0; Net.sim.players[1].hp = 100.0; await frames(40); Con.run("noclip"); ok(p.guide.is_valid(), "up again"); p.be_held(-7, 0, Vector3.ZERO); await frames(2); ok(not p.guide.is_valid() and not w.feature("dev")._on, "a friend takes you"); Con.run("noclip"); ok(not p.guide.is_valid(), "not from there"); p.be_held(0, 0, far); await frames(2)
+	Con.run("noclip"); p.unbind(); p.enter(99, Vector2(60, 60), 0.0); await frames(1); ok(not w.feature("dev")._on, "nor in a vehicle"); p.vehicle = 0; await uncon_(w)
+func test_con_places() -> void:
+	var w := await con_(true); var p := w.player; Con.run("setpos 60 -40 70"); ok(p.pos.is_equal_approx(Vector3(60, 70, -40)), "x y and the height: %s" % p.pos); Con.run("noclip; setpos 10.5 20.25 55; setang -12.5 135 0"); await frames(2); said_(); Con.run("getpos"); var t := said_().get_slice("\n", 1); var at := p.pos; var yaw := p.yaw; var pitch := p.pitch; ok(t.begins_with("setpos ") and t.contains(";setang "), t)
+	Con.run("setpos 0 0 90;setang 0 0 0"); ok(p.pos.y == 90.0 and p.yaw == 0.0, "elsewhere"); Con.run(t); ok(p.pos.distance_to(at) < 0.001 and absf(p.yaw - yaw) < 0.001 and absf(p.pitch - pitch) < 0.001, "and back"); ok(absf(pitch - deg_to_rad(12.5)) < 0.001, "below zero is up")
+	Con.run("noclip; setpos 60 60 -500"); ok(p.pos.y >= w.terrain.height(60, 60) - 0.05, "not into the ground"); var was := p.pos; for l in ["setpos", "setpos a b", "setpos nan 1 2", "setpos inf 1 2", "setpos 1", "setpos 1 2 3 4"]: Con.run(l)
+	ok(p.pos == was, "rubbish moves nobody"); Con.run("setpos 1e30 -1e30 1e30"); ok(p.pos.is_finite() and absf(p.pos.x) <= 1000.0, "nor out of the world"); Con.run("cam_idealdist 20"); ok(p.dist == 20.0, "the camera"); Con.run("thirdperson"); ok(not Settings.v.eyes, "from behind"); Con.run("sv_cheats 0; setpos 5 5"); ok(said_().contains("sv_cheats"), "a cheat"); await uncon_(w)
+func test_con_cheats() -> void:
+	var w := await con_(true); var c: Cvars = Con.c; var p := w.player; Con.run("host_timescale 3; ent_text 2; mat_debugdraw unshaded; r_drawviewmodel 0; sv_freebuild 1; god; fadeout 0"); await frames(40)
+	ok(c.num("host_timescale") == 3.0 and Engine.time_scale > 1.0 and w.speed == 3.0, "time runs: %.2f" % Engine.time_scale); ok(w.gratis and w.build_cost("refinery").is_empty() and w.cant_afford({plate = 1e9}) == "" and w.line_cost("belt", [[Vector2i.ZERO, 0]]).is_empty(), "nothing costs"); ok(w.ward == 2, "a god"); ok(get_viewport().debug_draw == Viewport.DEBUG_DRAW_UNSHADED, "the bare picture"); ok(w.feature("dev")._fade.color.a == 1.0, "dark")
+	var hp: float = w.my_stat()[2]; w._struck([50.0, p.p2() + Vector2.UP, false, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); Con.run("god; buddha"); await frames(40); ok(w.ward == 1, "only on their feet"); for i in 3: w._struck([90.0, p.p2() + Vector2.UP, false, 0, 0.0])
+	ok(w.my_stat()[2] >= 1.0 and not p.dead, "hurt, but does not fall: %.1f" % w.my_stat()[2]); Con.run("sv_cheats 0"); await frames(40); for n in c.vars: if c.vars[n].flags & Cvars.CHEAT: ok(c.vars[n].value == c.vars[n].def, "%s is as before" % n)
+	ok(Engine.time_scale == 1.0 and w.speed == 1.0 and not w.gratis and w.ward == 0 and get_viewport().debug_draw == 0 and w.feature("dev")._fade.color.a == 0.0, "and so is all else"); said_(); Con.run("host_timescale 5"); ok(said_().contains("sv_cheats") and w.speed == 1.0, "nor again"); await uncon_(w)
+func test_con_time() -> void:
+	var w := await con_(true); var s := Net.sim; var pass_ := func(n: int) -> float: var t := s.time; await frames(n); return s.time - t
+	var one: float = await pass_.call(60); Con.run("host_timescale 4"); await frames(35); var four: float = await pass_.call(60); ok(absf(four / one - 4.0) < 0.6, "four times as much happens: %.2f and %.2f s" % [one, four]); Con.run("host_timescale 0.5"); await frames(80); var half: float = await pass_.call(60); ok(absf(half / one - 0.5) < 0.2, "or half: %.2f s" % half)
+	# a blow holds the breath of whatever time there is
+	Settings.v.tempo = true; Con.run("host_timescale 2"); await frames(35); w.tempo.strike(3); var least := 9.0; for i in 40: await frames(1); least = minf(least, Engine.time_scale)
+	ok(least < 1.6, "slower in a blow: %.2f" % least); await frames(120); ok(is_equal_approx(Engine.time_scale, 2.0), "and on: %.2f" % Engine.time_scale); Net.online = true; w.tempo.strike(3); await frames(4); ok(is_equal_approx(Engine.time_scale, 2.0) and w.slow < 1.0, "with others only what you see of it: %.2f" % w.slow); Net.online = false; await uncon_(w)
+func test_con_rcon() -> void:
+	var w := await con_(); var d: Dev = Net.sim.parts.dev; d.rcon = "myrrh"; var s := Net.sim; Net.sim = null; Con.run("rcon status"); ok(said_().contains("rcon_password"), "a word first"); Con.run("rcon_password myrrh"); Net.sim = s; ConCommands._asked = ["say hi", "status"]
+	var talk := []; var was := s.emit; s.emit = func(m, x, to):
+		if m == "chat": talk.append(x[1])
+		else: was.call(m, x, to)
+	Net.send("rcon_ask", []); ok(talk == ["hi"] and ConCommands._asked.is_empty(), "the word is known: %s" % [talk]); ok(said_().contains("hostname"), "and it answers"); ConCommands.salted("rubbish"); ConCommands.salted(PackedByteArray([1])); s.emit = was; Con.run("rcon_password \"\""); await uncon_(w)
+func test_con_everything() -> void:
+	var w := await con_(true); var c: Cvars = Con.c; var not_ := ["quit", "exit", "condump", "con_logfile"]; var had := {}; for n in c.vars: had[n] = c.vars[n].value
+	for n: String in Dev.CMDS: ok(c.cmds.has(n), "from the host's table: " + n)
+	for n: String in Dev.vars(): ok(c.vars.has(n) and c.vars[n].flags & Cvars.SERVER, "variable: " + n)
+	for n in "map maps load save saves_list disconnect connect retry killserver ping quit exit version pause unpause setpause bind unbind unbindall key_listboundkeys key_findbinding exec host_writeconfig +forward -forward +back +moveleft +moveright +jump +duck +speed +use +attack +attack2 +voicerecord +showscores -showscores noclip setpos setang getpos thirdperson firstperson stats screenshot play stopsound soundlist fadein fadeout shake rcon status".split(" "): ok(c.cmds.has(n), "the command " + n)
+	for n in "password name cam_idealdist cl_drawhud cl_showfps cl_showpos net_graph ent_text mat_debugdraw r_drawviewmodel host_speeds sv_cheats host_timescale sensitivity fov volume rcon_password".split(" "): ok(c.vars.has(n), "the variable " + n)
+	var both := 0; var all: Array = c.cmds.keys() + c.vars.keys(); all.sort()
+	for n: String in all:
+		if n in not_: continue
+		for l in ["", "\"\"", "rubbish", "-1 nan inf", "99999999999999999999 1e308 -5", "\"a b\" ; ; //", "€ ☃ \\ %s %d", "all", "1 2 3 4 5 6 7 8 9"]:
+			c.run("%s %s" % [n, l]); both += 1; w.hud._freeze(false)
+		c.complete(n + " "); c.complete(n + " a b "); if both % 60 == 0: await frames(1)
+		if not c.on("sv_cheats"): c.run("sv_cheats 1")
+	await frames(60); ok(both > 1500 and is_instance_valid(w) and Net.sim != null, "%d lines run" % both); c.run("unbindall"); for n in had: if c.vars.has(n) and not c.vars[n].flags & Cvars.SERVER and not ConCommands.kept.has(n): c._put(c.vars[n], had[n], false)
+	await frames(5); await uncon_(w); for n in ["give", "noclip", "getpos", "ping", "pause"]: Con.c.run(n); ok(said_().contains("not connected" if n not in ["give", "noclip"] else "sv_cheats"), n + " without a world")
+	Con.deaf = true; ConCommands.dir = CFG_; for n: String in all: if not n in not_: for l in ["", "rubbish", "1 2 3"]: Con.c.run("%s %s" % [n, l])
+	ok(Con.w == null and Net.sim == null, "nor does any of them make one here"); Con.c.reset(Cvars.CHEAT); Con.c.reset(Cvars.SERVER); Con.c.run("unbindall"); for n in had: if Con.c.vars.has(n) and not Con.c.vars[n].flags & Cvars.SERVER and not ConCommands.kept.has(n): Con.c._put(Con.c.vars[n], had[n], false)
+	wipe_(); ConCommands.dir = "user://cfg/"
+func test_con_views() -> void:
+	var w := await con_(true); var f: Feature = w.feature("dev"); Con.run("cl_showpos 1; cl_showfps 2; net_graph 3; host_speeds 1; ent_text 2; npc_create raider"); await frames(60); ok(f._pos.visible and f._pos.text.begins_with("pos: "), f._pos.text); ok(f._fps.visible and f._net.visible and f._graph.visible and f._speeds.visible and f._speeds.text != "", "readings: %s" % f._speeds.text); ok(f._tags[0].visible or not w.ents.view.is_empty(), "names over them")
+	for l: Label in f._tags: if l.visible: ok(not l.text.contains("|") and l.text.contains("#"), l.text)
+	ok(Probe.on and Probe.parts.size() < 20, "the probe keeps nothing"); Con.run("host_speeds 0; net_graph 0; cl_showpos 0; cl_showfps 0; ent_text 0; +showscores"); await frames(3); ok(f._crew.visible and f._rows[0].text == w.st.players[0][1], "the crew"); Con.run("-showscores"); await frames(3); ok(not Probe.on and not [f._pos, f._fps, f._net, f._graph, f._speeds, f._crew].any(func(q): return q.visible), "nothing left")
+	Con.run("cl_drawhud 0"); ok(not w.hud.root.visible, "no hud"); Con.run("cl_drawhud 1"); ok(w.hud.root.visible, "again"); Con.run("pause"); ok(Net.halt and w.hud.frozen, "time stands"); Con.run("pause"); ok(not Net.halt, "and goes on"); Net.online = true; Con.run("pause"); ok(not Net.halt, "not with others"); Net.online = false
+	# what you look at, and nothing else
+	w.player.pitch = -0.4; await frames(20); Con.run("ent_remove_all raider; build refinery; ent_text 1"); await frames(20); var what: Dictionary = f.look(); ok(w.fac.all.has(what.building) and w.fac.all[what.building].type == "refinery" and what.ent == 0, "a building: %s" % what)
+	ok(f._tags[0].visible and f._tags[0].text.begins_with("Refinery\n#") and not f._tags[1].visible, "its name: %s" % f._tags[0].text); var c: Dictionary = f.ctx(); ok(c.at.is_finite() and c.building == what.building and c.yaw == w.player.yaw, "and the host is told: %s" % c)
+	Con.run("build_remove"); await frames(20); ok(f.look().building == 0 and not f._tags[0].visible, "gone"); Con.run("npc_create raider"); await frames(10); for e in w.ents.view.values(): if e.kind == "enemy": var at: Vector3 = f._middle(e) - w.player.cam.global_position; w.player.yaw = atan2(-at.x, -at.z); w.player.pitch = atan2(at.y, Vector2(at.x, at.z).length())
+	await frames(4); ok(w.ents.view.has(f.look().ent), "a raider: %s" % f.look())
+	await uncon_(w)
+## Hard cases of the console on the player's machine. `wheel_`: one notch, with or without the word that it is over.
+func wheel_(b: MouseButton, ends := true) -> void: for d in [true, false] if ends else [true]: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = d; Input.parse_input_event(e)
+func test_con_held() -> void:
+	var w := await con_(); var c: Cvars = Con.c; var p := w.player; p.control = true; var down := func(k: Key) -> bool: return Input.is_physical_key_pressed(k)
+	c.run("bind o +forward; bind p +forward; bind i \"wait 10; +forward\"; bind u +use")
+	key_(KEY_O, true); await frames(3); key_(KEY_W, true); await frames(3); key_(KEY_W, false); await frames(4); ok(down.call(KEY_W), "the game's own key let go, the bound one still down: walks on"); key_(KEY_O, false); await frames(3); ok(not down.call(KEY_W), "then stands")
+	key_(KEY_W, true); await frames(3); key_(KEY_O, true); await frames(3); key_(KEY_O, false); await frames(3); ok(down.call(KEY_W), "the bound one let go, the game's own still down: walks on"); key_(KEY_W, false); await frames(3); ok(not down.call(KEY_W) and ConCommands._real.is_empty(), "then stands")
+	key_(KEY_O, true); await frames(3); key_(KEY_P, true); await frames(3); key_(KEY_O, false); await frames(3); ok(down.call(KEY_W), "two keys hold one pair: the second still does"); key_(KEY_P, false); await frames(3); ok(not down.call(KEY_W) and ConCommands._want.is_empty(), "until it is up too")
+	var used := [0]; var uses := func(e: InputEvent) -> void: if e is InputEventKey and e.physical_keycode == KEY_E and e.pressed and e.device == ConCommands.MINE and not get_viewport().is_input_handled(): used[0] += 1
+	var seen := Heard_.new(); seen.f = uses; get_tree().root.add_child(seen)
+	key_(KEY_U, true); await frames(3); key_(KEY_E, true); await frames(3); key_(KEY_E, false); await frames(5); ok(down.call(KEY_E) and used[0] == 1, "held again for the engine alone: nothing is used twice, %d" % used[0]); key_(KEY_U, false); await frames(3); ok(not down.call(KEY_E), "and let go"); seen.free()
+	key_(KEY_I, true); await frames(2); key_(KEY_I, false); await frames(30); ok(not down.call(KEY_W) and ConCommands._want.is_empty(), "a + that waited until its key was up begins nothing"); c.run("+forward"); await frames(3); ok(down.call(KEY_W), "one that is typed does"); c.run("-forward"); await frames(3)
+	key_(KEY_O, true); await frames(3); c.run("-forward"); await frames(3); ok(not down.call(KEY_W), "what is typed ends it for every key"); key_(KEY_O, false); await frames(2)
+	var log_ := []; c.add_cmd("zz", func(_a, _r): log_.append("zz")); c.run("bind mwheelup zz; bind mwheeldown +jump"); wheel_(MOUSE_BUTTON_WHEEL_UP, false); await frames(3); wheel_(MOUSE_BUTTON_WHEEL_UP); await frames(3); ok(log_ == ["zz", "zz"] and ConCommands._held.is_empty(), "a wheel that never says it is over turns again: %s" % [log_])
+	wheel_(MOUSE_BUTTON_WHEEL_DOWN, false); await frames(4); ok(not down.call(KEY_SPACE) and ConCommands._out.is_empty(), "and holds nothing down"); c.cmds.erase("zz"); c._names.clear()
+	await uncon_(w); c.run("+forward; +showscores"); ok(ConCommands._want.is_empty(), "in the menu nothing begins"); w = await con_(); w.player.control = true; await frames(5); ok(not down.call(KEY_W) and not ConCommands.on("showscores"), "so nobody walks into the next world"); await uncon_(w)
+## Hears keys before the game does.
+class Heard_ extends Node:
+	var f: Callable
+	func _unhandled_input(e: InputEvent) -> void: f.call(e)
+func test_con_host() -> void:
+	var w := await con_(); var c: Cvars = Con.c; var f: Feature = w.feature("dev"); var fov = Settings.v.fov; var me: String = Settings.profile.name; var p := w.player; p.control = true
+	# a host may be anybody. It sets its own variables and says rows, and that is all
+	f.state({vars = {fov = "110", name = "Judas", con_logfile = "evil", volume = "0", con_enable = "0", rcon_password = "x", password = "pw", developer = "1", hostname = "h".repeat(100000), host_timescale = "nan"}})
+	ok(Settings.v.fov == fov and Settings.profile.name == me and Settings.v.console and Settings.v.master > 0.0, "no setting of this machine"); ok(Con._file == null and not FileAccess.file_exists("user://evil.log"), "no file"); ok(c.text("rcon_password") == "" and Net.key == "" and not Con._dev, "no word and no switch")
+	ok(c.text("hostname").length() <= ConCommands.LONG, "a name of a sane length"); for x in ["nan", "inf", "-5", "0", "1e30", 1e30, -INF, null, [], "abc"]: f.state({vars = {host_timescale = x}}); ok(w.speed >= Data.DEV.slow and w.speed <= Data.DEV.quick, "time stays sane with %s: %s" % [x, w.speed])
+	for d in [{vars = 5}, {vars = {5: 6}, god = 7, buddha = "x", free = "yes"}, {vars = []}]: f.state(d); ok(w.ward == 0 and not w.gratis, "rubbish is nothing: %s" % d)
+	said_(); for d in [[], "x", 5, null, ["salt"], [1, 2], ["cheats"], ["exec", "quit"], ["run", "map 5"]]: for m in ["dev", "dev_do"]: f.on(m, d)
+	ok(is_instance_valid(w) and Net.sim != null and Con.w == w, "and nothing it sends is run")
+	var s := Net.sim; Net.sim = null; ConCommands._room = ConCommands.ROWS; ConCommands._full = false; var t0 := Time.get_ticks_msec(); var had := Con.total; f.on("dev", ["", "x\n".repeat(200000)]); for i in 20000: f.on("dev", ["bad", "row %d" % i])
+	for i in 2000: ConCommands.told({hostname = "h%d" % i, sv_cheats = i % 2})
+	Net.sim = s; var most: float = ConCommands.ROWS + 50 + (Time.get_ticks_msec() - t0) * 0.001 * ConCommands.PACE; ok(Con.total - had < most, "it cannot say without end: %d rows in %d ms" % [Con.total - had, Time.get_ticks_msec() - t0]); var n := said_().count("more than there is room for"); ok(n >= 1 and n <= 1 + most / ConCommands.ROWS, "and that is said once for each time the room was used up: %d" % n); f.on("dev", ["purple", "a row"]); ok(Con.log[-1] == ["a row", ""], "a kind nobody knows is plain")
+	# what the host gave ends when its word no longer has it
+	f.state({}); Con.run("sv_cheats 1; god; sv_freebuild 1; host_timescale 4; noclip; ent_text 2"); await frames(40); ok(w.ward == 2 and w.gratis and w.speed == 4.0 and f._on, "a god who builds for nothing and flies"); f.state({}); ok(w.ward == 0 and not w.gratis and w.speed == 1.0 and not f._on and not p.guide.is_valid() and c.text("ent_text") == "0" and not c.on("sv_cheats"), "all of it ends with the state: %s" % [[w.ward, w.gratis, w.speed, f._on, p.guide.is_valid(), c.text("ent_text"), c.on("sv_cheats")]])
+	Con.run("sv_cheats 1; sv_cheats 0; noclip"); ok(not c.on("sv_cheats") and not f._on and said_().contains("Can't use cheat command noclip"), "after the host's `sv_cheats 0` this machine knows it too"); Con.run("sv_cheats 1; noclip"); await frames(40); f.state({vars = {sv_cheats = "0"}}); ok(not f._on and not c.on("sv_cheats"), "a 0 that is said aloud ends it too"); await frames(40)
+	# gone at once with the world, for the rest of the line
+	Con.run("sv_cheats 1; host_timescale 3"); await frames(5); ok(ConCommands._out_of_it() and not c.on("sv_cheats") and c.num("host_timescale") == 1.0, "nothing of the host's outlasts `disconnect`"); await uncon_(w)
+func test_con_free() -> void:
+	var w := await con_(true); var st: Dictionary = w.st; var g: Guess = w.guess; Con.run("sv_freebuild 1"); await frames(40); ok(w.gratis, "nothing costs"); var had: Dictionary = st.storage.duplicate(); var at := Factory.tile(w.player.pos) + Vector2i(6, 6)
+	# what a guest shows before the host has answered: as the host will have it, so nothing is taken for the meantime
+	g._put(7, "belt1", at, 0); ok(w.fac.at(at) != null and w.fac.at(at).id >= Guess.TEMP, "a belt, guessed"); ok(st.storage == had, "and the stores do not dip for it"); g._put(8, "room", at + Vector2i(12, 0), 0); ok(st.storage == had, "nor for a room")
+	var s := Net.sim; Net.sim = null; var o: Variant = g.owe({plate = 5}); Net.sim = s; ok(st.storage == had, "nor for what is paid later"); g.spare(o); ok(st.storage == had, "and nothing comes back that was never taken")
+	g.caught_up(9); Con.run("sv_freebuild 0"); await frames(40); had = w.st.storage.duplicate(); g._put(10, "belt1", at + Vector2i(0, 3), 0); ok(w.st.storage != had, "with a price it is taken again"); g.caught_up(11); await uncon_(w)
+func test_con_strides() -> void:
+	var w := await con_(true); var p := w.player; p.control = true; p.pos = w.terrain.at(Vector2(60, 60)); p.yaw = 0.0; await frames(30)
+	var walk := func(n: int) -> float: var a := p.p2(); var t := Net.sim.time; key_(KEY_W, true); await frames(n); key_(KEY_W, false); var r := a.distance_to(p.p2()) / (Net.sim.time - t); await frames(20); return r
+	var one: float = await walk.call(60); ok(w.strides == 1, "one step a picture as ever"); Con.run("host_timescale 8"); await frames(40); var eight: float = await walk.call(40); ok(w.strides == 3, "several when time runs: %d" % w.strides)
+	ok(absf(eight / one - 1.0) < 0.15, "and one walks as fast as the world goes: %.2f and %.2f m in each of its seconds" % [one, eight]); Con.run("host_timescale 0.5"); await frames(40); ok(w.strides == 1, "never more than needed"); await uncon_(w)
+func test_con_did() -> void:
+	var w := await con_(); var c: Cvars = Con.c; var d: Dev = Net.sim.parts.dev
+	# the host hears of a cheat that only this machine sees: once, and only when something came of it
+	Con.run("noclip; ent_text 1"); await frames(70); ok(not d.cheated, "without cheats there is nothing to tell")
+	Con.run("sv_cheats 1; setpos"); w.player.fling(Vector3.UP * 3.0); Con.run("noclip"); await frames(70); ok(not d.cheated and ConCommands._cheated.is_empty(), "what was refused is no cheat"); await frames(120)
+	Con.run("noclip"); ok(d.cheated and ConCommands._cheated.keys() == ["noclip"], "flying is: %s" % [ConCommands._cheated]); Con.run("noclip; noclip; noclip"); ok(ConCommands._cheated.size() == 1, "said once"); d.cheated = false; Con.run("mat_debugdraw unshaded"); await frames(70); ok(d.cheated and ConCommands._cheated.has("mat_debugdraw"), "a variable that leaves its default too")
+	d.cheated = false; await frames(130); ok(not d.cheated, "and not again every second"); Con.run("mat_debugdraw off; r_drawviewmodel 0"); await frames(70); ok(d.cheated, "each by its own name")
+	# such a world gives no deed for the next garden either, by whichever way one goes there
+	var st: Dictionary = Net.sim.welcome(1).stats; ok(st.parts.dev.get("cheated") == true, "the mark is in what a client is told"); var n: int = Settings.profile.planets; Settings.achievements.erase("ng_plus"); World.onward(st); ok(Settings.profile.planets == n and not Settings.achievements.has("ng_plus"), "no deed from a cheated world")
+	World.onward({parts = {dev = 5}}); World.onward({}); ok(Settings.profile.planets == n + 2 and Settings.achievements.has("ng_plus"), "an honest one gives it"); Settings.profile.planets = n; Settings.achievements.erase("ng_plus")
+	ok(not FileAccess.get_file_as_string("res://scripts/client/hud.gd").contains("unlock(\"ng_plus\")") and not FileAccess.get_file_as_string("res://scripts/client/main.gd").contains("unlock(\"ng_plus\")"), "and nobody gives it past that"); await uncon_(w)
+func test_con_caught() -> void:
+	var w := await con_(true); var p := w.player; p.control = true; var f: Feature = w.feature("dev"); var far: Vector3 = w.terrain.at(Vector2(60, 60))
+	for how in ["within", "shut"]:
+		Con.run("setpos 60 60"); await frames(20); Con.run("noclip"); ok(f._on, "flies"); p.pos = far + Vector3.UP * 12.0; p.set(how, true); await frames(3); ok(not f._on and not p.guide.is_valid(), "nobody flies about once %s" % how); said_(); Con.run("noclip"); ok(not f._on, "nor begins to"); p.set(how, false); await frames(200); ok(p.grounded, "and comes down")
+	Net.hold = true; said_(); Con.run("noclip; setpos 1 1; getpos"); ok(not f._on and said_().count("not connected") == 3, "behind the loading picture nobody stands anywhere"); Net.hold = false
+	# time stands: its windows go by the clock on the wall
+	Con.run("host_timescale 6"); await frames(40); ok(Engine.time_scale == 6.0, "time runs"); Con.run("pause"); await frames(3); ok(get_tree().paused and Engine.time_scale == 1.0, "not for the window of a world that stands: %.1f" % Engine.time_scale); Con.run("unpause"); await frames(3); ok(Engine.time_scale == 6.0, "and on")
+	# a guest keeps the pace of what arrives
+	var s := Net.sim; Net.sim = null; w.ents._stamp = 100.0; ok(w._keep_pace(0.016) == 6.0, "by the host's word at first"); for i in 130: w.ents._stamp += 0.016 * 6.0; w._keep_pace(0.016)
+	ok(w.pace == 6.0, "and as long as the host keeps it"); for i in 260: w.ents._stamp += 0.016 * 2.5; w._keep_pace(0.016)
+	ok(absf(w.pace - 2.5) < 0.1, "a host that falls behind is followed: %.2f" % w.pace); for i in 260: w._keep_pace(0.016)
+	ok(absf(w.pace - 2.5) < 0.1, "silence is no pace"); for i in 260: w.ents._stamp += 0.016 * 0.3; w._keep_pace(0.016)
+	ok(w.pace == 1.0, "never slower than time is"); w.ents._stamp = 5.0; ok(w._keep_pace(0.016) == 6.0, "a host that starts over is believed again"); Net.sim = s; await uncon_(w)
+func test_con_names() -> void:
+	for n in ["con ", "NUL  ", "com1 ", "lpt9 .cfg", "aux ", "prn "]: ok(ConCommands.file(n) == "", "Windows takes it for a machine: \"%s\"" % n)
+	ok(ConCommands.file("console") != "" and ConCommands.file("com 1") != "", "others are files"); ConCommands.dir = CFG_; wipe_(); Con.c.run("bind k zz"); ok(ConCommands._put(ConCommands.file("a"), "x") and ConCommands._put(ConCommands.file("a"), "y"), "written, and again")
+	ok(Array(DirAccess.get_files_at(CFG_)) == ["a.cfg"] and FileAccess.get_file_as_string(CFG_ + "a.cfg") == "y", "and nothing lies beside it: %s" % [DirAccess.get_files_at(CFG_)]); DirAccess.make_dir_absolute(CFG_ + "b.cfg"); ok(not ConCommands._put(ConCommands.file("b"), "x") and DirAccess.get_files_at(CFG_).size() == 1, "nor when it cannot be written")
+	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
+	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
+	Con.c.run("con_logfile \"\""); said_()

@@ -967,6 +967,15 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
 ## A duel between friends, see the part `duel`. ask: metres at which one challenges, hold: seconds of {use} for it, answer: to raise the blade. ring: metres across. hp: of each, and `harm` times the plain number of the weapon, so ten quick or four heavy blows of the sword.
 ## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
+## The four angels in bonds, one for each keep, see the part `angels`. down: seconds it is gone once struck down. wear: seconds enemies must stand within `near` metres
+## of it until then, it has no health bar. at_home: metres round its tower that it guards. every: seconds between two stones, far: how far it casts one, fall: how long
+## the stone flies, ring: metres in which it throws down. again: seconds until it can stand before you once more. shows: metres. fifth: which blow burns, burn: share of a
+## sword blow that goes on burning.
+const ANGELS := {down = 120.0, wear = 8.0, near = 2.2, at_home = 40.0,
+	og = {name = "The angel with the millstone", every = 20.0, far = 22.0, fall = 1.2, ring = 4.0, dmg = 30.0},
+	agag = {name = "The angel that stood in the way", again = 180.0},
+	nimrod = {name = "The angel that went before the camp", shows = 40.0},
+	tubal = {name = "The angel in the flame", fifth = 5, burn = 0.8}}
 const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,

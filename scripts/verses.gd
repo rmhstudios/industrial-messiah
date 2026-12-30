@@ -61,7 +61,7 @@ const ROWS := {
 }
 const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 1:5
 const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
-const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
+const _SAID := {sweat = "the sweat of the face", room = "a whole room", trophy_bed = "the bed of Og", trophy_veils = "the veils of Agag", trophy_antlers = "the antlers of Nimrod", trophy_anvil = "the anvil of Tubal-cain", trophy_skin = "the skin of the crooked serpent"}   ## what its name on the button would not read well as
 const _WARES := {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores"}   ## goods that are counted. The others are called as they are
 const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood", "captain"]   ## each makes a page the moment it happens

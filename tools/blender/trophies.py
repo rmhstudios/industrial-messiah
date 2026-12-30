@@ -14,7 +14,7 @@ def trophy_bed(M):
 @model
 def trophy_veils(M):
     """Three lengths on a rod between two posts, 6 m wide. The cloth is a part of its own: it moves in the wind, from the rod at 3.9 m down."""
-    M.fine = 9; M.floor = .7; S_ = Stone(M, 'stone', 3); [S_.box((s*2.75,0,-.1), .24, .34, .34, cham=.05) for s in (-1, 1)]; S_.done()
+    M.fine = 9; M.floor = .7; S_ = Stone(M, 'stone', 3); [S_.box((s*2.75,0,-.1), .24, .34, .42, cham=.05) for s in (-1, 1)]; S_.box((0,0,-.15), 2.55, .62, .40, cham=.07); S_.done()
     for s in (-1, 1): M.lathe('gild', (s*2.75,0,.2), [(.11,0),(.07,.25),(.06,3.7),(.13,3.85),(.05,3.95),(.14,4.15),(.02,4.42)], 8)
     M.tube('gild', [(-2.75,0,3.9),(2.75,0,3.9)], .055, 8)
     M.part('cloth', fine=.22)

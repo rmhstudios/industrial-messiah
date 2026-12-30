@@ -1931,6 +1931,7 @@ func test_con_names() -> void:
 # ---------------------------------------------------------------- the keeps, as seen. What the host says is made up here, the rules have tests of their own
 func test_keep_view() -> void:
 	var w := world(true); await frames(2); var f = w.feature("keep"); var s: Sim = Net.sim; Net.set_process(false); var v: KeepView = f.props("og")
+	f.state({})   # with the rules in, the host has already said which stand
 	ok(f.keeps.size() == 4 and not v.visible and v.lamps.size() > 20, "built, and hidden until the host says that they stand")
 	var say := func(flags: int, awake := 0, cleared := 0, caskets := 0) -> void: f.state({k = [[0, flags, awake, cleared, caskets, 20, 0]]})
 	var veins := func() -> Array: return w.get_children().filter(func(n): return n.get_class() == "Node3D" and w.terrain.ores.any(func(o): return Keeps.here(w.terrain, o.pos) == "og" and Vector2(n.position.x, n.position.z) == o.pos))

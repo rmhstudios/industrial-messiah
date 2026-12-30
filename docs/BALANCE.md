@@ -1,19 +1,29 @@
 # Balance
 
-All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaign for solo and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, or if one in the first 8 hours passes 60: that is when people decide whether to stay.
+All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, or if one in the first 8 hours passes 60: that is when people decide whether to stay.
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 33.1 h | 50 min | 27 min | +118 % |
+| Alone | 33.1 h | 50 min | 27 min | +118 % |
 | Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
 | Group of 4 | 32.1 h | 51 min | 27 min | +107 % |
 | Group of 8 | 31.2 h | 56 min | 34 min | +107 % |
+
+**A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
+
+| Grows after | Two people | Four people | One, the other left |
+|---|---|---|---|
+| 1 h | 35.9 h, 54 min | 32.8 h, 64 min | 43.3 h, 85 min |
+| 10 h | 38.6 h, 63 min | 34.2 h, 62 min | 39.8 h, 87 min |
+| 20 h | 36.7 h, 72 min | 36.2 h, 71 min | |
+
+All of it is inside 30 to 75 hours. Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
 | Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Solo | 32.8 | **31.8** | 32.2 | 32.5 | 33.0 | 32.9 | 32.8 | 32.8 |
+| Alone | 32.8 | **31.8** | 32.2 | 32.5 | 33.0 | 32.9 | 32.8 | 32.8 |
 | Group of 2 | 33.2 | 33.8 | 33.1 | 33.4 | 33.0 | 33.4 | **32.9** | 33.4 |
 | Group of 4 | 31.3 | 31.6 | 31.3 | 31.7 | 31.8 | **31.1** | 31.6 | 31.5 |
 | Group of 8 | 30.8 | 31.7 | 32.3 | 30.7 | 32.5 | 31.7 | 31.0 | 33.4 |
@@ -24,7 +34,7 @@ Four and eight people are closest to the limit, so more orders were played for t
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 32.2 h | 47 min | 28 min | +127 % |
+| Alone | 32.2 h | 47 min | 28 min | +127 % |
 | Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
 | Group of 4 | 31.5 h | 50 min | 26 min | +109 % |
 | Group of 8 | 30.7 h | 50 min | 33 min | +109 % |
@@ -35,7 +45,7 @@ The gains are as large as 30 hours in all of them allow. Discernment weighs most
 
 | Crew, resting every seventh day | Land left out | Dress | Subdue | With fruit (order) | Dress, fruit | Subdue, fruit | Mixed, fruit |
 |---|---|---|---|---|---|---|---|
-| Solo | 32.5 | 33.0 | 32.6 | 32.2 (8) | 31.8 (8) | 31.6 (8) | 31.9 (8) |
+| Alone | 32.5 | 33.0 | 32.6 | 32.2 (8) | 31.8 (8) | 31.6 (8) | 31.9 (8) |
 | Group of 2 | 34.2 | 34.7 | 34.5 | 32.9 (8) | 33.1 (2) | 32.8 (2) | 33.0 (2) |
 | Group of 4 | 32.5 | 32.8 | 32.7 | 31.5 (13) | 31.7 (18) | 31.6 (21) | 31.6 (23) |
 | Group of 8 | 34.5 | 32.0 | 32.3 | 30.8 (34) | 30.8 (48) | 30.6 (13) | 31.0 (36) |
@@ -44,7 +54,7 @@ So the shortest way of every crew is one without the rest, by 6 to 26 minutes, a
 
 | Crew | Never resting | Resting | Resting, no blessing (`bless=1.0`) | The blessing as a gift (`free=1`) |
 |---|---|---|---|---|
-| Solo | 32.3 | 32.4 | 32.6 | 31.9 |
+| Alone | 32.3 | 32.4 | 32.6 | 31.9 |
 | Group of 2 | 33.1 | 33.4 | 33.7 | 32.9 |
 | Group of 4 | 31.6 | 32.0 | 32.1 | 31.5 |
 | Group of 8 | 31.4 | 31.5 | 31.6 | 31.2 |
@@ -57,7 +67,7 @@ The rest costs 3 % of the time. The blessing makes up for most of it, everybody 
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Solo | 32.9 | 32.6 | 32.4 | 31.4 (order 1) | 31.8 (2) |
+| Alone | 32.9 | 32.6 | 32.4 | 31.4 (order 1) | 31.8 (2) |
 | Group of 2 | 33.8 | 34.0 | 33.8 | 32.8 (2) | 32.5 (6) |
 | Group of 4 | 32.1 | 32.3 | 32.1 | 31.2 (9) | 31.1 (19) |
 | Group of 8 | 32.1 | 31.5 | 31.6 | 30.3 (45) | 30.4 (14) |
@@ -72,7 +82,7 @@ The bot believes that one grove keeps 12 machines green (`TENDS`). By the real r
 
 | Crew | Shortest, no plagues (`plagues=0`) | Shortest | Average, no plagues | Average |
 |---|---|---|---|---|
-| Solo | 1871, 1890 | 1887, 1893 | 1935, 1929 | 1937, 1945 |
+| Alone | 1871, 1890 | 1887, 1893 | 1935, 1929 | 1937, 1945 |
 | Group of 2 | 1876, 1963 | 1948, 1968 | 1979, 2009 | 1993, 2013 |
 | Group of 4 | 1853, 1884 | 1866, 1892 | 1889, 1918 | 1891, 1923 |
 | Group of 8 | 1816, 1832 | 1813, 1838 | 1876, 1904 | 1882, 1907 |
@@ -89,7 +99,7 @@ The bot buys both giants by itself. `idle=1` lets them stand still, which shows 
 
 | Crew | To the last rank, idle | $ an hour after it, idle | working |
 |---|---|---|---|
-| Solo | 38.8 h | 1.82 M | 2.38 M |
+| Alone | 38.8 h | 1.82 M | 2.38 M |
 | Group of 2 | 50.7 h | 2.80 M | 4.63 M |
 | Group of 4 | 49.0 h | 2.64 M | 4.53 M |
 | Group of 8 | 48.9 h | 2.48 M | 3.68 M |

@@ -18,6 +18,7 @@ class P:
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	var from := 0              ## the hull their last word about their place counted from, or 0: the ground. See Net._apply_state
 	var left := -1e9           ## when something last let go of them
+	var view := []             ## [yaw, pitch] for whoever has come back to where they were, see Passing: their own machine takes it from `welcome`
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	## Metres to somebody else. On the deck they are counted there: while it drives or flies every machine has the hull a little elsewhere.
 	func apart(q: P) -> float: return deck.distance_to(q.deck) if on > 0 and on == q.on and seat == WALKS and q.seat == WALKS else pos.distance_to(q.pos)
@@ -266,6 +267,7 @@ func _done(id: String) -> float:
 ## `was`: who they were in the garden before this one. Then they are that again, and nothing is said about it: nobody has come.
 func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var who := was.id if was else folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
+	var back: Dictionary = aboard.get(who, {}) if was == null else {}; aboard.erase(who)
 	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
 	var asked := name.strip_escapes().strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
 	p.name = was.name if was else _own_name(peer, asked, who)
@@ -273,6 +275,9 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	if was:
 		p.seq = was.seq; p.guise = was.guise; p.out = was.out; p.heard = was.heard; for q: Part in parts.values(): q.joined(p)
 		return p
+	if back:   # they never left: another machine has taken over
+		for q: Part in parts.values(): q.joined(p)
+		Passing.back(self, p, back); return p
 	if players.size() > 1: toast(p.name + " joined the crew")
 	var low := asked.to_lower()
 	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
@@ -305,7 +310,16 @@ const DOUBT := 3600; var _behind := 0   ## seconds for which the clock has shown
 func _folk_second() -> void:
 	var now: float = wall.call(); _behind = _behind + 1 if stays.values().any(func(r): return r[1] > now) else 0
 	if _behind >= DOUBT: for r: Array in stays.values(): r[1] = minf(r[1], now)
-	for p: P in players.values(): if folk.has(p.id): var r: Array = stays.get_or_add(p.id, [0.0, now]); r[0] += 1.0; r[1] = maxf(r[1], now)
+	for p: P in players.values(): if folk.has(p.id): var r: Array = stays.get_or_add(p.id, [0.0, now]); r[0] += 1.0; r[1] = maxf(r[1], now); if r[0] >= Data.FLOOD.played and r[0] < Data.FLOOD.played + 1.0 and _another(p): grow(p.name)
+## There is one kind of world. It begins with the numbers for one, `Data.CREWS[0]`, and gets those for a group the moment a second person has played in it
+## for an hour, for good. Asked only at that moment: a world from before, in which several had their hour already, stays what somebody chose then.
+## The same name twice is one person on another computer, unless both are here.
+func _another(p: P) -> bool: return folk.keys().any(func(k: String): return k != p.id and settled(k) and (folk[k][0].to_lower() != folk[p.id][0].to_lower() or players.values().any(func(q: P): return q.id == k)))
+## What is left and what was taken grow alike, so nobody is a step nearer to the next rank or farther from it.
+func grow(who := "") -> void:
+	if crew != 0: return
+	var k: float = Data.CREWS[1].reserve / crew_def().reserve; crew = 1; spice.widen(k); spice.set_claims(claims); stats.extracted = spice.extracted; _cap = hub_cap()
+	emit.call("grown", [crew, k], 0); toast("%s is a stranger no more. The garden yields twofold, and asks twofold" % who if who != "" else "Ye are many. The garden yields twofold, and asks twofold", "faith"); happen("grown", who)
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
 ## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
 func _own_name(peer: int, asked: String, who: String) -> String:
@@ -345,11 +359,20 @@ func leave(peer: int) -> void:
 	_exit(p); let_go(p); holder_gone(-peer); refund(p.pack); if p.press != "": refund(Data.PRESS[p.press])
 	toast(p.name + " left the crew"); players.erase(peer)
 
+## Those for whom their place and what they carry is kept, while the machine that runs this world is another one than a moment ago: `folk_key` -> what
+## `Passing.of` says of them. Whoever joins gets it back. Seconds until it goes to the stores, counted while anybody is here.
+var aboard := {}; var _kept_t := 0.0
+func _keep_second() -> void:
+	_kept_t -= 1.0; if _kept_t > 0.0: return
+	for r in aboard.values(): refund(Passing.goods(r))
+	aboard = {}
+
 ## `peer`: who it is for. Without one the parts have nobody to greet.
 func welcome(peer := 0) -> Dictionary:
 	var p: P = players.get(peer); var hi := {}; if p: for q: Part in parts.values(): hi[q.id] = q.hello(p)
-	return {seed = seed, crew = crew, planet = planet, covenant = covenant, buildings = fac.save(), amt = spice.nat.amounts().to_byte_array().compress(FileAccess.COMPRESSION_ZSTD), extracted = spice.extracted,
-		stats = slow_state(), obj = [objective, obj_n], looks = looks(), parts = hi}
+	var more := {}; if p and p.view: more.view = p.view; if p.vehicle and ents.has(p.vehicle): var e: Ent = ents[p.vehicle]; more.wheel = [e.id, e.pos, e.yaw, e.y]
+	return more.merged({seed = seed, crew = crew, planet = planet, covenant = covenant, buildings = fac.save(), amt = spice.nat.amounts().to_byte_array().compress(FileAccess.COMPRESSION_ZSTD), extracted = spice.extracted,
+		stats = slow_state(), obj = [objective, obj_n], looks = looks(), parts = hi})
 ## What everybody looks like, see Look. Who has not said so yet is not in it.
 func looks() -> Dictionary:
 	var r := {}; for p: P in players.values(): if p.guise: r[p.peer] = p.guise
@@ -1444,7 +1467,8 @@ func _second() -> void:
 	if not calm(): _beasts()
 	for b: Factory.B in fac.of("station"): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0)
 	for p: P in players.values(): p.greet += 1; if p.greet == 6 and gifts.has("study") and fac.station("study", p.p2()) == null: toast("Research and new vehicles now need stations. Your first ones are free: {build}", "good", p.peer)
-	_folk_second(); guards_t -= 1.0
+	_folk_second(); if aboard: _keep_second()
+	guards_t -= 1.0
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
@@ -1578,6 +1602,10 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
 const FORMAT := 4
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
+## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.
+const SHAPES := {psalms = TYPE_DICTIONARY, glut = TYPE_DICTIONARY, days = TYPE_INT, storming = TYPE_BOOL, great = TYPE_BOOL, raids_won = TYPE_INT, contracts = TYPE_ARRAY, rep = TYPE_ARRAY, finished = TYPE_BOOL, next_ent = TYPE_INT, ruins = TYPE_ARRAY, beds = TYPE_DICTIONARY, wrecks = TYPE_DICTIONARY, gifts = TYPE_DICTIONARY, gear = TYPE_DICTIONARY, pin = TYPE_ARRAY, made = TYPE_DICTIONARY, parts = TYPE_DICTIONARY}
+const NUMBERS := ["credits", "extracted", "time"]; const MAYBE := ["clock", "storm", "storm_t", "threat", "worm_cd", "rogue_t", "raid_t", "contract_t", "obj_n"]
+static func _number(x: Variant) -> bool: return (x is float or x is int) and is_finite(x)
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
 func to_save(whole := true) -> Dictionary:
 	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
@@ -1586,15 +1614,28 @@ func to_save(whole := true) -> Dictionary:
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]
 	for p: P in players.values(): if p.press != "": for k in Data.PRESS[p.press]: d.storage[k] = d.storage.get(k, 0) + Data.PRESS[p.press][k]   # nobody is aboard when it is opened again
+	for r in aboard.values(): var g := Passing.goods(r); for k in g: d.storage[k] = d.storage.get(k, 0) + g[k]
 	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter", "airlifter"] and e.sub not in Data.LENT: d.harvesters.append([e.id, e.kind, e.to if e.state in ["out", "land"] or e.sub != "" and e.lift > 0.0 else e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
 	return d
+## The whole world for another machine that takes over, while the peers in `staying` stay in it: what they carry and where they are goes along, see
+## Passing, and so does a fight. Everybody else leaves, so their things go to the stores as ever. It opens like any save.
+func to_pass(staying: Array) -> Dictionary:
+	var d := to_save(); var kept := aboard.duplicate(true)
+	for k in kept: _take_out(d.storage, Passing.goods(kept[k]))
+	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
+	d.aboard = kept; d.now = Passing.now(self); return d
+static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false
 	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return false
 	if not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536 or d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
 	if d.format > 2 and not d.get("parts") is Dictionary: return false
-	for k in ["credits", "extracted", "time"]: if not (d.get(k) is float or d.get(k) is int) or not is_finite(d[k]): return false
+	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return false
+	for k in NUMBERS: if not _number(d.get(k)): return false
+	for k in MAYBE: if d.has(k) and not _number(d[k]): return false
+	for k in d.storage: if not _number(d.storage[k]): return false
+	if d.has("rep") and (d.rep.size() != 4 or not d.rep.all(_number)) or d.level < 0 or d.level >= Data.PROPHECIES.size() or d.claims.size() != Data.ERGS.size(): return false
 	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return false
 	for h in d.harvesters: if not h is Array or h.size() < 8: return false
 	return true
@@ -1619,4 +1660,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.gear = {"*": Data.GEAR.keys().filter(func(k): return k != "bag" and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	s.aboard = Passing.clean(d.get("aboard")); s._kept_t = Passing.WAIT; Passing.resume(s, d.get("now"))
 	return s

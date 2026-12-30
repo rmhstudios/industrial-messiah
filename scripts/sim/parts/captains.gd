@@ -87,6 +87,7 @@ func _blow(f: Fight, act: String, p: Sim.P) -> void:
 	_begin(f, act, p.peer if p else 0)
 func _start(f: Fight, row: Array, p: Sim.P) -> void:
 	f.queue = []; for n: String in row: f.queue.append_array(C[f.id].raged.get(n, [n]) if f.raged else [n])
+	f.queue = f.way.row(f.queue)
 	f.prey = p.peer; _blow(f, f.queue.pop_front(), p)
 ## After each row another, whoever struck him last or stands nearest: friends share him.
 func _pick(f: Fight, folk: Array) -> Sim.P:

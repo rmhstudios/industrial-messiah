@@ -697,6 +697,7 @@ const ENEMIES := {
 	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
 	## a captain is an enemy to every weapon, the rest of him is in CAPTAINS. His health here is out of reach, so that nobody's own machine decides that he falls
 	og = {name = "Og of Bashan", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	tubal = {name = "Tubal-cain", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
@@ -988,4 +989,24 @@ const CAPTAINS := {
 			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 3.0}, free = {len = 1.0}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
 		rows = [[3.0, 0.0, 5.0, ["sweep1", "sweep2"]], [1.0, 0.0, 5.0, ["sweep1", "sweep2", "great"]], [2.0, 2.0, 7.0, ["great"]]],
 		raged = {great = ["great3", "great3", "great3"]}},
+	## Tubal-cain: the measure of the forge. heat: seconds his hammer stays hot, cold: from one heating to the next, fire: seconds and metres of what it leaves,
+	## wet: seconds the anvil is useless with water on it, pour: water that takes. See parts/captains/tubal.gd.
+	tubal = {hp = 5500.0, crew = 0.75, step = 2.4, turn = 1.8, size = 0.9, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.4, stop = 3.0, near = 5.0,
+		behind = "spin", behind_after = 2.0, grab = "beat1", guard_after = 2.5, heat = 25.0, cold = 14.0, fire = [4.0, 1.3], wet = 20.0, pour = 30.0,
+		acts = {
+			beat1 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
+			beat2 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
+			beat3 = {len = 1.5, hit = [0.7], shape = ["arc", 4.6, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.4, step = 0.8},
+			beat4 = {len = 2.0, hit = [1.0], shape = ["arc", 4.4, 0.8], high = "all", guard = true, parry = true, dmg = 36.0, next = 2.0, step = 0.8},
+			hot1 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 24.0, next = 0.9, step = 0.8},
+			hot2 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 24.0, next = 0.9, step = 0.8},
+			hot3 = {len = 1.5, hit = [0.7], shape = ["arc", 4.6, 1.6], high = "low", guard = false, parry = false, dmg = 26.0, next = 1.4, step = 0.8},
+			hot4 = {len = 2.0, hit = [1.0], shape = ["arc", 4.4, 0.8], high = "all", guard = false, parry = false, dmg = 36.0, next = 2.0, step = 0.8},
+			spin = {len = 2.0, hit = [1.0], shape = ["arc", 4.0, 3.15], high = "low", guard = false, parry = false, dmg = 24.0, next = 2.0},
+			tongs = {len = 1.8, hit = [1.1], shape = ["line", 18.0, 0.7], high = "all", guard = false, parry = true, dmg = 24.0, next = 1.8},
+			charge = {len = 2.4, hit = [1.0], shape = ["line", 10.0, 1.1], high = "all", guard = false, parry = false, dmg = 40.0, next = 2.4},
+			fire = {len = 0.0, guard = false, parry = false, dmg = 7.0},
+			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, fetch = {len = 0.0}, heat = {len = 3.0}, rung = {len = 2.5}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 5.5, ["beat1", "beat2", "beat3", "beat4"]], [1.5, 3.5, 10.0, ["charge"]], [2.0, 6.0, 22.0, ["tongs"]]],
+		raged = {}},
 }

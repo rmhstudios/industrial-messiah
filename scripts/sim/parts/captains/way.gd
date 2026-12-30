@@ -5,6 +5,7 @@ class_name CaptainWay extends RefCounted
 var part: Captains; var s: Sim; var f: Captains.Fight
 
 func _init(p: Captains, f_: Captains.Fight) -> void: part = p; s = p.s; f = f_
+func row(r: Array) -> Array: return r                        ## a row is about to begin: what he does instead
 func risen() -> void: pass                                     ## he stands and the fight begins
 func begun(_act: String) -> void: pass                         ## an act has just begun and was told
 func tick(_folk: Array, _dt: float) -> void: pass              ## while he fights, whatever he does

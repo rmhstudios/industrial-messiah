@@ -23,7 +23,7 @@ The two nearest iron veins and the nearest copper vein are free. So are the rock
 
 ## Taking it
 
-1. **Come near.** They keep to their camp until one of them sees you, at 26 m. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too.
+1. **Come near.** They keep to their camp until one of them sees you, at 26 m. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too. Tents and stakes stand in their way as in yours, and they come round them.
 2. **Fell them all.** They follow no further than 45 m from the banner. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
 3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters comes down with it.
 

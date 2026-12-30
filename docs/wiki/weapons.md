@@ -47,6 +47,8 @@ Champions, leaders and captains stagger from a parry only, venom and set spear i
 
 Make it at a carpenter's shop, each player for themselves, out of company stores.
 
+![The workshop window: the five weapons on the left, the Sword of Gideon with its tier, what raising it costs, and the imbuements below](img/armoury.jpg)
+
 In the shop's window, **Weapons** lists the five; **Gear** has everything else made there. Choose a weapon on the left, then:
 
 | Button | |

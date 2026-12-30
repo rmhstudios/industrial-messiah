@@ -79,7 +79,7 @@ func _banner(c: Control, q: Vector2, col: Color) -> void:
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): m.draw_arc(to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, 0, TAU, 64, Data.HOUSES[i % 4].color.lightened(0.12), 5.0, true)
 func map_side(v: VBoxContainer) -> void:
-	var g := UI.grid(2, 8); v.add_child(g)
+	var g := UI.grid(4, 12); v.add_child(g)
 	for d: Dictionary in Data.HOUSES: var h := UI.h(8); var c := ColorRect.new(); c.color = d.color.lightened(0.12); c.custom_minimum_size = Vector2(9, 9); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(c); h.add_child(UI.label(d.name.trim_prefix("House of "), 13, UI.DIM)); g.add_child(h)
 
 ## How long until its load is gone, over every harvester but your own: that one says so at the foot of the picture.

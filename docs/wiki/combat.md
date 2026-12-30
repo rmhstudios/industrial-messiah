@@ -47,7 +47,7 @@ The tempered blade (rank 2) multiplies your damage by 1.5, the flaming sword (ra
 
 ## What each enemy asks for
 
-The numbers of each enemy are in [Houses and raids](houses-and-raids.md).
+The numbers of each enemy are in [Raids](raids.md#how-big-a-raid-is).
 
 | Enemy | How he fights | What works |
 |---|---|---|

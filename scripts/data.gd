@@ -569,6 +569,19 @@ const WRATH := {dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30
 	step = 16.0, rest = 300.0, least = 2.0, size = 0.35, crew = 0.55, near = 150.0, delay = Vector2(20, 40), off = 120.0, lie = 30.0, cast = 3.5, hold = 180.0, linger = 30.0, stay = 240.0, away = 40.0, flee = 40.0, pay = 0.2,
 	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
 	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own"}}
+## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
+## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
+## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
+## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
+const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
+	dig = -3.0, giant = -5.0, load = -1.0, loads = 600.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -5.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
+	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
+## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
+## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
+## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.
+const FIGHT := {firm = 4.0, guard = 2, up = 1.1, open = 0.9, aside = 2.4, again = 5.0, ring = 2, round = 4.5}
+## How each house attacks, by its number: way: see `Raids.WAYS`. Leaders come from rank `lead` on. toll: seconds to pay, price: of what a gift costs. ally: seconds until those who help are there, and how many.
+const RAIDS := {lead = 5, way = ["wall", "hunt", "shoot", "sap"], toll = 60.0, price = 1.5, ally = 20.0, allies = Vector2i(2, 4)}
 ## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
 ## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.

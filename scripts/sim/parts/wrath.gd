@@ -40,8 +40,21 @@ func chartered(field: int) -> void: anger(field % 4, W.charter, {what = "charter
 func hooked(e: Sim.Ent) -> void: if not e.home in towed: towed.append(e.home); anger(house_at(e.pos), W.wreck, {what = "wreck", id = e.id, sure = true})
 func stronghold(house: int, at: Vector2) -> void: anger(house, W.stronghold, {what = "stronghold", at = at})
 ## A bargain has no place: it counts, and whoever is angry comes after the next decision that has one. Hiddekel and Pison are rivals, Gihon and Euphrates.
-func filled(house: int) -> void: anger((house + 2) % 4, W.filled)
-func failed(house: int) -> void: anger(house, W.failed)
+func filled(house: int) -> void: s.rep[house] = minf(100.0, s.rep[house] + 10.0); anger((house + 2) % 4, W.filled)
+func failed(house: int) -> void: s.rep[house] = maxf(-40.0, s.rep[house] - 8.0); anger(house, W.failed)
+func gift(_p: Sim.P, house: int) -> void:
+	var c := s.gift_cost(); if s.credits < c: return
+	s.credits -= c; s.rep[house] = minf(100.0, s.rep[house] + 15.0); s.toast("%s accepts your gift." % Data.HOUSES[house].name, "good"); soothe(house)
+## What a contract with that house pays, of the usual.
+func pays(_house: int) -> float: return 1.0
+## Another house is at the walls: who sends fighters to help, or -1.
+func ally_for(_foe: int) -> int: return -1
+## How large a raid of that house is, of the usual.
+func might(_house: int) -> float: return 1.0
+## The captain in the keep of that house has fallen.
+func captain(_house: int) -> void: pass
+## One of its strongholds that was broken is theirs again.
+func regained(_house: int) -> void: pass
 ## However many are sent at once, they buy no more than one gift's worth of quiet beforehand.
 func soothe(house: int) -> void: full_of[house] = maxf(0.0, full_of[house] - W.gift); grown[house] = maxf(-W.gift, grown[house] - W.gift)
 ## Whoever is angry the most. Where nobody is angry yet any of them, a friend next to never.

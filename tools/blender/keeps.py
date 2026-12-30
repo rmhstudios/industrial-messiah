@@ -1,7 +1,8 @@
 """The keeps of the captains, in pieces on tiles of 2 m: python3 tools/blender/keeps.py [name ...]
 scripts/sim/keeps.gd says where each goes. Origin: the middle of its tile, on the ground, its face to +y. Every piece is one MultiMesh, and each
 material on it one more draw: so walls are `ash`, all that carries and all that is walked on is `dusk`, and a new piece should do with those. Built to a giant's measure: nothing
-here is as high as a man, it is half as high or three times. NAME_far is the same for the distance."""
+here is as high as a man, it is half as high or three times. NAME_far is the same for the distance. The other three keeps are in keeps_agag.py, keeps_nimrod.py
+and keeps_tubal.py, each with walls, floors and roofs of its own, and are built from here, too."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 import camps
@@ -16,7 +17,7 @@ class Stone:
     def __init__(s, M, m, seed=1): s.M, s.m, s.bm, s.r = M, m, bmesh.new(), random.Random(seed)
     def face(s, x0, x1, z0, z1, y, cham=.05, deep=.16, lump=.022, l=1., r=1.):
         """A block that looks to +y. l, r: 0 where the stone runs on into the next tile, so no joint shows there."""
-        nx = max(2, round((x1-x0)/.6)); v = s.bm.verts.new; cx = lambda k: x0+cham*l+(x1-cham*r-x0-cham*l)*k/nx; zs = (z0+cham, (z0+z1)/2, z1-cham); o = s.r.uniform(0, 90)
+        nx = 1 if lump < .01 else max(2, round((x1-x0)/.6)); v = s.bm.verts.new; cx = lambda k: x0+cham*l+(x1-cham*r-x0-cham*l)*k/nx; zs = (z0+cham, (z0+z1)/2, z1-cham); o = s.r.uniform(0, 90)
         g = [[v((cx(k), y+(lump*(noise.noise(V(cx(k)*1.9+o, z*1.9, 7))*2) if 0 < k < nx or j == 1 and (l if k == 0 else r) else 0), z)) for k in range(nx+1)] for j, z in enumerate(zs)]
         for a, b in zip(g, g[1:]): [s.bm.faces.new((a[k+1], a[k], b[k], b[k+1])) for k in range(nx)]
         lo, hi = [v((mix(x0,x1,k/nx), y-deep, z0)) for k in range(nx+1)], [v((mix(x0,x1,k/nx), y-deep, z1)) for k in range(nx+1)]
@@ -30,8 +31,30 @@ class Stone:
         for z, x, y, k in (([(cham, a, b, 1)] if under else [])+[(cham if under else 0, a, b, 0)][0 if not under else 1:]+[(h-cham, A, B, 0), (h, A-cham, B-cham, 0)]) if not under else ((0, a-cham, b-cham, 0), (cham, a, b, 0), (h-cham, A, B, 0), (h, A-cham, B-cham, 0)): R.append([s.bm.verts.new(w(Q @ V(x*i, y*j, z))) for i, j in ((-1,-1),(1,-1),(1,1),(-1,1))])
         for p, q in zip(R, R[1:]): [s.bm.faces.new((p[i], p[(i+1)%4], q[(i+1)%4], q[i])) for i in range(4)]
         s.bm.faces.new(R[-1]); under and s.bm.faces.new(R[0][::-1]); return s
+    def flags(s, Q, z0=None, w=.07, d=.026, under=False):
+        """Paving: stones (x0, x1, y0, y1, z) edge to edge, with shallow grooves between them. Nothing in them is steep: chamfers of 45 degrees and open joints
+        turn from everywhere far off into a dot of ink here and there, and a whole floor of those is a rash. z0: how far down its sides go."""
+        v = s.bm.verts.new; low = min(q[4] for q in Q)-d   # all grooves are equally deep, or one sees the grass between two pieces
+        for x0, x1, y0, y1, z in Q:
+            a, b = [(x0,y0),(x1,y0),(x1,y1),(x0,y1)], [(x0+w,y0+w),(x1-w,y0+w),(x1-w,y1-w),(x0+w,y1-w)]; R = ([[v((x,y,z0)) for x, y in a]] if z0 is not None else [])+[[v((x,y,low)) for x, y in a], [v((x,y,z)) for x, y in b]]
+            for p, q in zip(R, R[1:]): [s.bm.faces.new((p[i], p[(i+1)%4], q[(i+1)%4], q[i])) for i in range(4)]
+            s.bm.faces.new(R[-1]); under and z0 is not None and s.bm.faces.new(R[0][::-1])
+        return s
     def done(s, smooth=True): put(s.M, s.m, s.bm, smooth)
+def ceiling(S, z, e=.06, d=.04):
+    """The underside of a slab, its edges knocked off."""
+    v = S.bm.verts.new; A = [v((x, y, z+d)) for x, y in ((-1,-1),(-1,1),(1,1),(1,-1))]; B = [v((x*(1-e), y*(1-e), z)) for x, y in ((-1,-1),(-1,1),(1,1),(1,-1))]; [S.bm.faces.new((A[i], A[(i+1)%4], B[(i+1)%4], B[i])) for i in range(4)]; S.bm.faces.new(B)
 def plane(M, m, quads, smooth=False): bm = bmesh.new(); [bm.faces.new([bm.verts.new(p) for p in q]) for q in quads]; put(M, m, bm, smooth)
+def B(M, m, at, size, taper=(1,1), rot=(0,0,0), bevel=.04, shift=(0,0)):
+    """As M.box, but plain: that one clads whatever is large and of iron in riveted sheets, and a keep has hundreds of them."""
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts: t = v.co.z > 0; v.co = V(v.co.x*size[0]*(taper[0] if t else 1)+(shift[0] if t else 0), v.co.y*size[1]*(taper[1] if t else 1)+(shift[1] if t else 0), (v.co.z+.5)*size[2])
+    return M._add(bm, m, at, rot, bevel, 1)
+FOLD = {}   # {piece: {material: the one it is made of instead}}. Every material on a piece is one draw more, so what is only a detail takes that of the thing it is on
+def fold(M, to):
+    for p in M.parts.values():
+        old = [to.get(m, m) for m in p['mats']]; new = list(dict.fromkeys(old)); p['mats'] = new
+        for f in p['bm'].faces: f.material_index = new.index(old[f.material_index])
 COURSE = ((-.4,.92,.96),(.92,2.22,.86),(2.22,3.42,.82),(3.42,4.62,.78),(4.62,5.78,.74))   # from, to, how far out. The same in every piece, so that a stone can run on into the next
 def courses(M, cuts, seed, skip=(), top=5.78):
     """The face of a wall. cuts: for every course where its joints are, and None at an end where the stone runs on."""
@@ -84,7 +107,7 @@ def cap(M):
     """The coping on every tile of wall."""
     M.fine = 9; M.floor = .6; S = Stone(M, 'ash', 3)
     if FAR(): S.box((0,0,5.72), 1.0, 1.0, .40, cham=.04, under=False)
-    else: S.box((-.32,0,5.70), .68, 1.0, .42, cham=.06, under=True); S.box((.68,0,5.70), .32, 1.0, .38, cham=.05, under=True)
+    else: S.flags(((-1,.36,-1,1,6.12),(.36,1,-1,1,6.10)), 5.70, .07, .035, True)
     S.done()
 @piece()
 def post(M):
@@ -120,7 +143,7 @@ def roof(M):
     """One slab of the ceiling, 5.25 to 6.12. Farther from the walls it lies .7 higher each time, so its edge is seen from both sides."""
     M.fine = 9; M.floor = .55; S = Stone(M, 'dusk', 5)
     if FAR(): S.box((0,0,5.25), 1.0, 1.0, .87, cham=.03)
-    else: S.box((0,0,5.25), 1.0, 1.0, .82, cham=.05, under=True); S.box((-.45,.08,6.05), .50, .86, .09, cham=.03, lump=.02); S.box((.52,-.05,6.05), .42, .90, .06, cham=.03, lump=.02)
+    else: S.flags(((-1,.08,-1,1,6.10),(.08,1,-1,.1,6.09),(.08,1,.1,1,6.10)), 5.29); ceiling(S, 5.25)
     S.done()
 @piece()
 def roof_gap(M):
@@ -146,7 +169,7 @@ FLOOR = 'dusk'
 @piece()
 def floor_a(M):
     """Three great flags. Their top lies .06 over the ground."""
-    M.fine = 9; M.floor = .75; S = Stone(M, FLOOR, 2); S.box((-.40,.36,-.12), .59, .63, .18, cham=.035, lump=.006); S.box((-.40,-.64,-.12), .59, .35, .17, cham=.035); S.box((.60,0,-.12), .39, .99, .175, cham=.035, lump=.006); S.done()
+    M.fine = 9; M.floor = .75; S = Stone(M, FLOOR, 2); S.flags(((-1,.2,-.28,1,.06),(-1,.2,-1,-.28,.055),(.2,1,-1,1,.058))); S.done()
 @piece()
 def floor_b(M):
     """Broken ones, with grass between them: Eden takes it back."""
@@ -309,6 +332,7 @@ def stool(M):
     """As high as a man's breast."""
     M.fine = 9; M.floor = .5; M.lathe('leather', (0,0,1.12), [(.001,0),(.72,0),(.78,.06),(.78,.18),(.70,.24),(.001,.20)], 12); [M.box('leather', (cos(a)*.60,sin(a)*.60,-.1), (.26,.26,1.28), taper=(.8,.8), rot=(0,0,math.degrees(a)), bevel=.04, shift=(-cos(a)*.10,-sin(a)*.10)) for a in (.5,2.6,4.7)]
 if __name__ == '__main__':
+    import keeps as K, keeps_agag, keeps_nimrod, keeps_tubal; REG = K.REG   # this file runs a second time under its own name: theirs are written there, too
     os.makedirs(OUT, exist_ok=True); names = {n.rstrip('_') if n.endswith('_') else n: n for n in REG}
-    for n in (sys.argv[1:] or names):
-        f, camps.FAR = REG[names[n]]; M = Model(n); f(M); report(M, OUT)
+    for n in ([k for k in names if k in sys.argv[1:] or any(a.endswith('*') and k.startswith(a[:-1]) for a in sys.argv[1:])] or names):
+        f, camps.FAR = REG[names[n]]; M = Model(n); f(M); fold(M, K.FOLD.get(n.removesuffix('_far'), {})); report(M, OUT)

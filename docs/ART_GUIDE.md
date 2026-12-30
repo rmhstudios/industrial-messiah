@@ -23,9 +23,9 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 
 ## The painter
 
-`shaders/post.gdshader` turns the picture into strokes that follow the shapes, then adds lines and paper. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. With *Paint texture* off, strokes and canvas go, colours and lines stay.
+`shaders/post.gdshader` softens the colours and adds plum lines. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. *Paint texture* sets where strokes come from: with *World* surfaces show their own, with *Screen* the painter lays strokes and canvas over the whole picture, with *Off* there are none. Colours and lines always stay.
 
-- Fine texture is wasted: a stroke swallows it. Put the work into colour and silhouette.
+- Fine texture is wasted: with *Screen* a stroke swallows it. Put the work into colour and silhouette.
 - It holds bright greens back a little. Do not make up for that in a material.
 
 ## Models

@@ -98,7 +98,7 @@ func _fly(q: int, dt: float) -> void:
 	if b.is_empty() or not Sim.stands(b.on, b.seat) or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
 	if a.down == 0.0:
 		a.v.y -= Player.G * dt; var s := p.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
-		var f: float = p.surface(a.at)[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)
+		var f: float = p.surface(a.at, Solid.STEP + maxf(0.0, -a.v.y * dt))[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)
 	else: a.down += dt; if a.has("spot"): a.at = w.feature("village").off_deck(a.spot)
 	if a.ease == 0.0:
 		var shown: float = b.beat.lag + 0.1   # what they say is drawn that much later

@@ -198,13 +198,13 @@ func walk(dt: float) -> void:
 	q.y -= _low; _low = move_toward(_low, 0.0, dt * LIFT); p.pos = _is * q
 	if f == -INF: p.vel += Deck.slides(q).rotated(Vector3.UP, yaw); _leave()
 	elif q.z > RIM and Deck.stair_y(q) > 0.0 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: _leave()
-var _legs: Solid   ## your own up there, as Player.legs on the ground
+var _legs: Solid   ## your own up there, as Player.feet on the ground
 func _stops(a: Vector3, b: Vector3) -> bool: return deck.wall(a + Deck.AT, b + Deck.AT) != null or Deck.rail(a + Deck.AT, b + Deck.AT)
 ## As Player._rise.
 func _rise(by: float) -> float:
 	if by > 0.0 and _deck != null and _legs.loose == 0:
 		var most := maxf(deck.solid.head(q - Deck.AT) - Solid.TALL - q.y, 0.0); if by > most: by = most; w.player.vel.y = 0.0
-	q.y += by; return maxf(Deck.STEP, 0.05 - by)
+	q.y += by; return Deck.STEP + maxf(0.0, -by)
 ## Along the deck in short steps, sliding along whatever is in the way as Player._slide does it, so that no step of the stair is missed. In the
 ## frame of the hull. Says which ways were free, as 1 or 0.
 func _go(mv: Vector3) -> Vector3:
@@ -245,7 +245,7 @@ func _climb(dt: float) -> void:
 	if _down <= 0.0 and by >= 0.0: _down = -1.0; q = Vector3(clampf(q.x, Deck.STAIR_X.x, Deck.STAIR_X.y), 0, minf(q.z, Deck.STAIR[0].x - 0.05)); q.y = Deck.stair_y(q); p.vel = wd * CLIMB; p.pos = _is * q; return
 	_down = maxf(_down, 0.0); _slack = _slack.move_toward(Vector3.ZERO, GRASP * dt); q = _rung() + _slack; p.pos = _is * q; p.vel = Vector3.ZERO
 	p.body_yaw = lerp_angle(p.body_yaw, t.basis.get_euler().y, 1.0 - exp(-dt * 14.0)); p._pose(dt, false, false, false, 0.0); if p.act == 0: p.anim = Figures.CLIMB
-	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.25)
+	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.05)
 	if by < -0.1 and _lies() and far - _down < 0.1: _down = -1.0; p.vel = wd * CLIMB; _leave()
 ## It is let down and rolled up in time, never through the ground, and stays as long as anybody on it needs.
 func _let_down(e: Dictionary, dt: float) -> void:

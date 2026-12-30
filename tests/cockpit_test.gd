@@ -613,6 +613,7 @@ func test_why_over() -> void:
 	var over := func(heard: int) -> String: read.clear(); n._heard = Time.get_ticks_msec() - heard; n.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
 	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
 	n._stood = 0; n._frame = Time.get_ticks_msec(); n._meanwhile(func(): n._frame -= 25000); n._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
+	n._answer_for_us(null, [true]); ok(n._wire.try_lock(), "with no line left there is nobody to answer, and nothing stays locked"); n._wire.unlock()   # it comes back at once
 	n._stood = 0; n._frame = Time.get_ticks_msec(); for i in 3: n._frame -= 10000; n._process(0.016)
 	said = over.call(30); ok(said == closed, "half a minute in which no frame took long: %s" % said); hall.free()
 ## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
@@ -1454,3 +1455,17 @@ func test_games_seek() -> void:
 	# once more, and touched
 	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.1); g.time_left = 0.0; r.go.call(0.1); g.seeker = [1, 2]; g._tell(); p.pos = s.terrain.at(T); cy.pos = s.terrain.at(T + Vector2(20, 0)); r.go.call(0.3); ok(g.phase == "run" and w.hidden(3), "hidden again")
 	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths and toasts.size() > 1, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()
+## `host_timescale` is about the world: the host does as many ticks as its clock asks for, and whoever stands at the door is waited for by the clock on the wall.
+func ran_(s: Sim, scale: float, fps: float) -> float:
+	Engine.time_scale = scale; Net._acc = 0.0; var t := s.time; for i in int(fps): Net._process(scale / fps)
+	Engine.time_scale = 1.0; return s.time - t
+func test_net_scaled_ticks() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; await get_tree().process_frame
+	for q in [[10.0, 60.0], [10.0, 15.0], [4.0, 15.0], [1.0, 30.0]]: var got := ran_(s, q[0], q[1]); ok(absf(got / q[0] - 1.0) < 0.06, "%d times as fast at %d pictures: %.1f s in one" % [q[0], q[1], got])
+	var slow := ran_(s, 1.0, 2.0); ok(absf(slow - 0.8) < 0.11, "a host that stood for half a second still does not catch all of it up: %.1f s" % slow); ok(Engine.time_scale == 1.0, "and time is as it was"); Net.stop(false)
+func waited_(scale: float) -> int:
+	Engine.time_scale = scale; var done := [false]; Net._wait(0.3).connect(func(): done[0] = true); var k := 0
+	while not done[0] and k < 200: await get_tree().process_frame; k += 1
+	Engine.time_scale = 1.0; return k
+func test_net_scaled_door() -> void:
+	var one: int = await waited_(1.0); var ten: int = await waited_(10.0); var tenth: int = await waited_(0.1); ok(one >= 15 and one <= 21, "0.3 s at the door: %d pictures" % one); ok(absi(ten - one) <= 1 and absi(tenth - one) <= 1, "the same however fast the world goes: %d and %d" % [ten, tenth])

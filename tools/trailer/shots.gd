@@ -147,8 +147,9 @@ func start() -> void:
 	if S.has("eden"): w.rt._rocks = {}
 	if is_instance_valid(Loading.now): Loading.now.queue_free()
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.open(a.open)
-	if a.has("bare"):
-		for k in ["strength", "paint"]: w._pm.set_shader_parameter(k, 0.0)   # the picture before the brush, to tune post.gdshader on
+	if a.has("bare"):   # the picture before the brush, to tune post.gdshader on
+		for k in ["strength", "paint"]: w._pm.set_shader_parameter(k, 0.0)
+		RenderingServer.global_shader_parameter_set("strokes", 0.0)
 	if S.has("wrath"): w.sky.mat.set_shader_parameter("wrath", S.wrath); w._pm.set_shader_parameter("wrath", S.wrath); w.aura.multimesh.mesh.material.set_shader_parameter("strength", 1.0 - 0.72 * S.wrath)
 	if S.get("ride"): var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
 	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 0 if S.has("stroll") else 1; cam.attributes = null; return

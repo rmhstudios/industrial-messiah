@@ -63,7 +63,7 @@ varying flat vec3 tone; varying flat vec4 hemmed; varying vec2 seam_at;   // hem
 uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the simulated cloth, native/src/cloth.rs
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
-varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds
+varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds, 3 what you hold yourself while you look through your own eyes
 uniform bool flesh = false;
 const ivec2 CAPE = ivec2(17, 21);
 vec3 cape_at(ivec2 q, int row) { q = clamp(q, ivec2(0), CAPE - 1); return texelFetch(capes, ivec2(q.y * CAPE.x + q.x, row), 0).xyz; }
@@ -259,7 +259,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb == 1.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { away = true; }   // your own arms are never in your view, only what they hold
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { away = true; } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -438,7 +438,7 @@ void fragment() {
 	if (strokes > 0.0 && !chevrons) {
 		float dist = length(VERTEX), keen = 1.0;
 #ifdef FIGURE
-		keen = flesh ? 0.25 : op.y > 1.50 ? 0.35 : 0.60; dist *= 0.5;   // people are small, and a face must stay a face
+		keen = flesh ? 0.25 : op.y > 1.50 ? 0.35 : 0.60; dist = limb > 2.5 ? 0.0 : dist * 0.5;   // people are small, and a face must stay a face. What you hold out comes nearer and goes with every step and blow: it keeps the finest dabs, or they would change on it all the time
 #endif
 		c = painted(c, op + shift * 8.0, dx / uv_scale, dy / uv_scale, n, dist / (big * abs(PROJECTION_MATRIX[1][1])), keen, rise); rise *= 1.0 - smoothstep(60.0, 260.0, length(VERTEX));
 	}

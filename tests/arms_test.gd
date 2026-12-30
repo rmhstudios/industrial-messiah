@@ -5,12 +5,12 @@ var bad := 0
 func ok(yes: bool, what: String) -> void: if not yes: bad += 1; print("FAIL ", what)
 func _initialize() -> void:
 	for num in range(1, 6):
-		for q: Array in [["rest", 0, 1.0], ["heavy", 5, 0.5], ["quick", 4, 0.15], ["guard", 6, 0.6]]:
+		for q: Array in [["rest", 0, 1.0], ["heavy", 5, 0.5], ["quick", 4, 0.15], ["guard", 6, 0.6], ["slide", 27, 0.6]]:
 			for eyes: bool in [false, true]:
 				if eyes and q[0] != "rest": continue
 				var nat := NativeFigures.new(); nat.setup(8); var f := nat.spawn(0, 1.0); nat.bear(f, num, 3); var low := 9.0
 				for k in 40 + int(q[2] * 60.0):
-					nat.put(f, Vector3.ZERO, 0.0, 0.0, 0 if k < 40 else q[1], 0.0, 0.0, 1, 0.0, 0.0)
+					nat.put(f, Vector3.ZERO, 0.0, 0.0, 0 if k < 40 else q[1], 9.0 if q[1] == 27 else 0.0, 0.0, 1, 0.0, 0.0)
 					if eyes: nat.eyes(f, true, 0.0, 0.0)
 					nat.update(1.0 / 60.0, Vector3.ZERO, 100.0, [], 8)
 					var e := nat.edge(f); if k >= 40 and e.size() == 2: low = minf(low, minf(e[0].y, e[1].y))

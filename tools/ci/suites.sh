@@ -8,7 +8,7 @@ run() {
 		unit) PART=unit tests/run.sh ;;
 		client) PART=client tests/run.sh ;;
 		covenants) tests/balance.sh covenants ;;
-		crew*) SHARE=${1#crew} tests/crew.sh ;;   # crew2/4. All shares, or some scenes run nowhere
+		crew*) SHARE=${1#crew} tests/crew.sh ;;   # all scenes. Should they get too many for one machine: crew1/2 and crew2/2, and never only some shares, or some scenes run nowhere
 		play) LIMIT=900 tests/play.sh ;;
 		dye) sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null && tests/dye.sh ;;   # looks at a real window
 		frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches

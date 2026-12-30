@@ -45,11 +45,21 @@ func _pass() -> void:
 	_first = false; var h := _line.get_data(4); if h[0] == OK: h = _line.get_data((h[1] as PackedByteArray).decode_u32(0))
 	if h[0] != OK: _alone(); return
 	var x: Array = bytes_to_var(h[1]); _told = x[1]; if part == "guest": _ms = x[0]
-	Net.clock = int(_ms)
+	Net.clock = int(_ms); _carry()
 func _give() -> void: var b := var_to_bytes([_ms, _say]); var n := PackedByteArray([0, 0, 0, 0]); n.encode_u32(0, b.size()); _line.put_data(n + b)
 func _alone() -> void:
 	get_tree().process_frame.disconnect(_pass); if is_instance_valid(bot) and bot.good and not bot.over: bot.over = true; print("CREW %s stops: the other game was gone while this one waited for %s" % [part, bot._doing])
 	get_tree().quit(1)
+
+## The line between the two. By itself a word and its answer would take two pictures, as long as a tap on a key: whatever is to be there "at once" could as
+## well have waited for the host, and no scene would see it. So the host's game carries every packet from one socket to another once in a picture, and an
+## answer takes three, 50 ms, as between two homes. Nothing gets lost and nothing overtakes.
+var _door := UDPServer.new(); var _lines := []   ## [to the guest, to the host], a new one whenever they join
+func _open() -> void: _lines = []; _door.stop(); if part == "host" and _door.listen(int(a.port) + 1, "127.0.0.1") != OK: printerr("ERROR: port %d is in use" % (int(a.port) + 1))
+func _carry() -> void:
+	if not _door.is_listening(): return
+	_door.poll(); while _door.is_connection_available(): var h := PacketPeerUDP.new(); h.connect_to_host("127.0.0.1", int(a.port)); _lines.append([_door.take_connection(), h])
+	for l: Array in _lines: for i in 2: while l[i].get_available_packet_count() > 0: l[1 - i].put_packet(l[i].get_packet())
 
 ## The host takes the first that nobody has and says so. "": there are none any more.
 func _next() -> String:
@@ -63,7 +73,8 @@ func _play(s: String) -> void:
 	var t0 := Time.get_ticks_msec(); var name_ := s.get_slice(".", s.get_slice_count(".") - 1); _keep(); print("CREW %s begins %s" % [part, s]); if a.has("turns"): seed(hash(name_))   # what a look or a sound is drawn from. The world has a seed of its own
 	bot = load("res://tests/crew_bot.gd").new(); bot.pair = self; bot.scene = name_; bot.part = part; get_parent().add_child(bot)
 	Net.my_name = NICK[part]; Net.who = ID[part]; var wall: bool = a.has("turns") and load("res://tests/crew/%s.gd" % name_).get_script_constant_map().has("REAL")
-	var e: String = Net.host({seed = 5, crew = 1, name = "test"}, true, int(a.port)) if part == "host" else Net.join("127.0.0.1:%s" % a.port); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
+	if a.has("turns"): _open()
+	var e: String = Net.host({seed = 5, crew = 1, name = "test"}, true, int(a.port)) if part == "host" else Net.join("127.0.0.1:%d" % (int(a.port) + int(a.has("turns") and not wall))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
 	_say = "play " + s if part == "host" else ""
 	if wall: if part == "host": _give()
 	if wall: real = true; _at = Time.get_ticks_usec()

@@ -3,13 +3,13 @@
 # Usage: tests/crew.sh [scene ...]   Without a name all of them. JOBS scenes at a time, one for every core.
 # The two games take turns, one picture each, and a picture is 1/60 s however long it takes, see tests/crew_pair.gd. So nobody waits for the wall, a scene is the same on
 # every machine, and a pair of games needs one core. It plays one scene after the other, each in a world of its own: the engine starts once per pair and not per scene.
-# SHARE=2/4 takes the second quarter of all of them: machines share them on GitHub, see .github/workflows/build.yml. Only all shares together are all.
+# SHARE=1/2 takes every other one of them, 2/2 the rest: for two machines, see tools/ci/suites.sh. Only all shares together are all.
 # LAG=one way ms puts tools/lag_proxy.py between the two, with JITTER=ms and LOSS=% (30 and 2). A line is late by the wall, so then every scene has two games of its own that
 # run side by side at 60 pictures a second, a pair for every two cores. WALL=1 is the same on a straight line.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; WALL=${WALL:-}; [ "$LAG" = 0 ] || WALL=1; D=$(mktemp -d); export CREW_DIR=$D; R=0
 SHARE=${SHARE:-1/1}; [[ $SHARE =~ ^([1-9])/([1-9])$ ]] && [ "${SHARE%/*}" -le "${SHARE#*/}" ] || { echo "SHARE is 1/4 to 4/4 or the like"; exit 1; }
 JOBS=${JOBS:-$(($(nproc 2> /dev/null || sysctl -n hw.ncpu) / (${WALL:-0} + 1)))}; [ "$JOBS" -ge 1 ] || JOBS=1
-LONGEST=${WALL:+120}; LONGEST=${LONGEST:-300}   # seconds on the wall. A bot gives up by itself after 100 of the game, this is for one that cannot
+LONGEST=${LONGEST:-${WALL:+120}}; LONGEST=${LONGEST:-300}   # seconds on the wall. A bot gives up by itself after 100 of the game, this is for one that cannot
 LONG="race helper flood multitude console carry orders chariots"   # the longest. They begin, so that no machine is left with one at the end
 BAD='SCRIPT ERROR|Parse Error|handle_crash|^(USER )?ERROR'; LEAK='leaked at exit|still in use'
 # Only what this script started and what still runs: the shell keeps the list. `timeout` passes the signal on to its game.

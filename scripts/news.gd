@@ -5,6 +5,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["0.6.0", [
+		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
 		["Tablets remember how high the machines were raised", ""],
 		["Better machines take goods of their own", "Brass fittings, gold fittings and cunning work, each made from the one before."],

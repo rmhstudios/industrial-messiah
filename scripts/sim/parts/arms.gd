@@ -33,9 +33,9 @@ static func byte(weapon: String, tier: int) -> int: return Data.WEAPONS[weapon].
 static func hit(weapon: String, tier: int, blow: int, _imbues: Array = []) -> float:
 	var d: Dictionary = Data.WEAPONS.get(weapon, Data.WEAPONS.sword); return float(d.heavy if blow >= 3 else d.quick) * float(Data.ARM_TIERS[clampi(tier, 1, 5) - 1].factor)
 ## Does a blow of this weapon from `o`, looking `yaw`, meet who stands at `at`? Reach and arc, and the line the breaker's heavy blow runs along the ground.
-static func met(weapon: String, blow: int, o: Vector2, yaw: float, at: Vector2) -> bool:
+static func met(weapon: String, blow: int, o: Vector2, yaw: float, at: Vector2, girth := 0.0) -> bool:
 	var w: Dictionary = Data.WEAPONS[weapon]; var d := at - o; var f := Vector2(-sin(yaw), -cos(yaw))
-	if d.length() < float(w.reach) + (0.4 if blow >= 3 else 0.0) and (d.length() < 1.0 or f.dot(d.normalized()) > float(w.arc)): return true
+	if d.length() < float(w.reach) + (0.4 if blow >= 3 else 0.0) + girth and (d.length() < 1.0 or f.dot(d.normalized()) > float(w.arc)): return true
 	return weapon == "breaker" and blow >= 3 and f.dot(d) > 0.0 and f.dot(d) <= A.wave_far and absf(f.cross(d)) < A.line
 static func behind(e: Variant, from: Vector2) -> bool: return Vector2(-sin(e.yaw), -cos(e.yaw)).dot(from - e.pos) < 0.0
 static func shorn(e: Variant, now: float) -> bool: var u: Variant = e.get("shorn"); return u != null and now < u
@@ -164,7 +164,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 	var seen := {}; var landed: Array = []
 	for e: Sim.Ent in s.ents.values():
 		if Sim.on_foot(e):
-			if not (e.pos.distance_to(o) < 14.0 and hits.has(e.id) if s.trust else met(w, blow, o, yaw, e.pos)) or not KeepWalls.clear(s.terrain, p.pos, e.pos): continue
+			if not (e.pos.distance_to(o) < 14.0 and hits.has(e.id) if s.trust else met(w, blow, o, yaw, e.pos, Data.ENEMIES[e.sub].get("girth", 0.0))) or not KeepWalls.clear(s.terrain, p.pos, e.pos): continue
 			any = true; seen[e.id] = true
 			var by := meet(e, w, blow, ctx, e.id in turned if s.trust and turned != null else e.state == "guard", s.time)
 			if by:

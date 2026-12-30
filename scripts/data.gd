@@ -695,6 +695,7 @@ const ENEMIES := {
 	chief2 = {name = "Master of the bow", hp = 480.0, dmg = 12.0, speed = 4.0, range = 22.0, wind = 0.7, cd = 1.8, shield = false, cost = 6.0, lead = true},
 	chief3 = {name = "Layer of snares", hp = 480.0, dmg = 24.0, burn = 80.0, speed = 5.4, range = 2.8, wind = 1.3, cd = 2.6, shield = false, cost = 6.0, lead = true},
 	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
+	works = {name = "Manna works", hp = 600.0, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true, girth = 4.0},   # last: see `Wire.SUBS`. It stands still, see the part `diggings`, which has its `hp` by field. girth: metres from its middle at which a blow meets it
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
@@ -711,7 +712,7 @@ static func offer(rank: int, crew: int) -> Dictionary:
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
 ## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot
-## brings home, for all of them together never more than one point in `loads` seconds. charter. wreck: a lost harvester hooked on. stronghold: one broken.
+## brings home, for all of them together never more than one point in `loads` seconds. charter. wreck: a lost harvester hooked on. stronghold: one broken. works: manna works broken.
 ## filled: a contract, with the rival of whoever is glad of it. failed: a contract. gift: what one takes away again. friend: what is left of all that for a friend.
 ## Parties: step: wrath that sends one. rest: seconds from one to the next. least, size, crew: how strong, in raiders, in shares of `raid_size`, and for each person
 ## more within `near` metres. delay: seconds until they are there, off: metres from which they come. lie: metres at which those who lie in wait for a wreck get up.
@@ -721,16 +722,16 @@ static func title(rank: int, taken: float, reserve: float) -> String: var n := l
 ## horn, never less than a hare needs. wave: seconds into the fight until the second wave, wave_size: its share for each further person within `home` metres.
 ## fair: seconds after which one leaves its whole salvage again, less if it comes sooner: then nobody lives off raids better than when a clock sent them.
 ## awake: raiders that fit into the messages. never: a `raid_t` above that sends no party either.
-const WRATH := {dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30.0, wreck = 15.0, stronghold = 20.0, filled = 10.0, failed = 15.0, gift = 25.0, friend = 0.5,
+const WRATH := {works = 12.0, dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30.0, wreck = 15.0, stronghold = 20.0, filled = 10.0, failed = 15.0, gift = 25.0, friend = 0.5,
 	step = 16.0, rest = 300.0, least = 2.0, size = 0.35, crew = 0.55, near = 150.0, delay = Vector2(20, 40), off = 120.0, lie = 30.0, cast = 3.5, hold = 180.0, linger = 30.0, stay = 240.0, away = 40.0, flee = 40.0, pay = 0.2,
 	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
-	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own"}}
+	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own", works = "The %s cometh for its works"}}
 ## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
 ## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
 ## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
 ## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
 const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
-	dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
+	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
 	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
 ## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
 ## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
@@ -955,6 +956,15 @@ const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0
 ## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
 const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
+## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
+## at least `turn` radians to one side of the line to the field, on ground as flat as can be had within `level` metres. room: nobody builds within that of it.
+## solid: what of a whole one nobody walks through, [x, z, metres] in its own frame, the field towards -z, as tools/blender/diggings.py builds it. wake: how near somebody must be for it and its guards to stand there. guards: their share of a camp of that field. hp: by field.
+## pay: what a broken one gives, by field, times how full its store is and `reserve` of the crew. fill: seconds until the store is full again. down: seconds it stays broken,
+## and after that until nobody is within `clear` metres. less: how much smaller the raids of its house are for each that is broken.
+const DIGGINGS := {fields = [1, 2, 3, 4, 5, 6, 7], near = Vector2(44, 56), turn = 0.4, level = 7.0, room = 9.0, wake = 70.0, guards = 0.5,
+	hp = [600.0, 800.0, 1000.0, 1300.0, 1600.0, 1900.0, 2300.0], fill = 2400.0, down = 1800.0, clear = 90.0, less = 0.15,
+	solid = [[0.0, -1.4, 2.4], [-4.3, -0.5, 1.45], [4.3, -0.5, 1.45]],
+	pay = {refined = [40, 70, 110, 150, 200, 260, 330], plate = [30, 40, 50, 60, 70, 80, 90], steel = [10, 20, 30, 50, 70, 90, 120]}}
 ## The keeps of the captains, by house, see the part `keep`. Where they stand and what stands in them is in scripts/sim/keeps.gd.
 ## garrison: how many for one person, the two keepers among them. crew: share more for each further person inside. keeper: his health against a champion's.
 ## hear, creep: metres from a door within which a chamber wakes, on foot and on tiptoe. see: how far they make out somebody to follow. sleep: metres beyond the walls

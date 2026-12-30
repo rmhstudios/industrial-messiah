@@ -17,6 +17,7 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 - In a world that has grown, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
 - Every garden after the first adds 35 % to the size, and to the health and damage of each raider.
 - There are never more than 40 fighters awake at once, friends and shields on wheels included.
+- Each camp of a house that you [hold](held-ground.md) makes its raids a fifth smaller, each of its [manna works](held-ground.md#manna-works) that lies broken 15 %. Never below a fifth of the size.
 - Champions and leaders come from rank 5. Nobody carries a halo until you have beaten one raid.
 
 <!-- data:enemies -->

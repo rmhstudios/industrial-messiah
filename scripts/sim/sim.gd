@@ -89,6 +89,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	beckon = "res://scripts/sim/parts/beckon.gd",
 	ledger = "res://scripts/sim/parts/ledger.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
+	diggings = "res://scripts/sim/parts/diggings.gd",
 	arms = "res://scripts/sim/parts/arms.gd",
 	writings = "res://scripts/sim/parts/writings.gd",
 	keep = "res://scripts/sim/parts/keep.gd",
@@ -908,7 +909,8 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	if time < parts.arms.sick.get(e.id, 0.0): n *= Data.ARMS.sick
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
-		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
+		ents.erase(e.id); if e.sub == "works": parts.diggings.broke(e, peer); return
+		fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
 		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
 		happen("felled", players[peer].name if players.has(peer) else "", [e.sub]); parts.strongholds.fell(e)
@@ -1462,7 +1464,7 @@ var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
 	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
-		if on_foot(e): L.append(e)
+		if on_foot(e) and e.sub != "works": L.append(e)
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
 	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other
@@ -1512,7 +1514,7 @@ func _guard(e: Ent, dt: float) -> void:
 	if not home: ents.erase(e.id); return
 	var lead: P = parts.watchmen.leader(e.home); if lead: parts.watchmen.go_with(e, dt, lead); return   # they went along
 	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
-	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
+	for o: Ent in ents.values(): if on_foot(o) and o.sub != "works" and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
@@ -1608,7 +1610,7 @@ func _towers() -> void:
 ## fed: has this one been led glass? Those on the deck have no streams.
 func watch(eyes: Array, power: float, place: Callable, shot: Callable, fed := Callable()) -> void:
 	if eyes.is_empty(): return
-	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e): L.append(e); at.append(e.pos)
+	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e) and e.sub != "works": L.append(e); at.append(e.pos)
 	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
 	for b: Factory.B in eyes.duplicate():
 		if L.is_empty(): return

@@ -1,4 +1,4 @@
-extends "res://tests/raids.gd"
+extends "res://tests/diggings.gd"
 ## Writings and supplied defence. Run by tests/run.sh with everything in unit.gd.
 
 func works_(covenant := "") -> Sim:

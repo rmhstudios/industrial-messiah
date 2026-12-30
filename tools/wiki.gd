@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -121,7 +121,7 @@ func _vehicles() -> Array:
 	r.append([_pic("thopter"), "**%s**" % Data.TECHS.thopter.name, _tech({tech = "thopter"}), "", "", _goods(Data.THOPTER.cost), _num(Data.THOPTER.price)])
 	return _table(["", "Vehicle", "Research, rank", ">Manna a minute", ">Hold", "Parts", ">Talents"], r)
 func _enemies() -> Array:
-	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
+	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().filter(func(e): return e.name != Data.ENEMIES.works.name).map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
 func _houses() -> Array:
 	return _table(["House", "Wants", "Sends most"], Data.HOUSES.map(func(h):
 		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d %%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))
@@ -129,9 +129,14 @@ func _bonds() -> Array:
 	var B := Data.BONDS; var l: Array = B.levels.keys(); l.reverse(); var does := {ally = "Sends fighters when another house raids you. No parties, no raids", friend = "No parties, no raids", neutral = "Parties, but no raids", hostile = "Parties and raids", sworn = "Parties and raids, sooner and %d %% larger" % roundi((B.large - 1.0) * 100.0)}
 	return _table(["Level", ">From", "What the house does", ">Its contracts pay"], l.map(func(k): return ["**%s**" % B.names[k], _num(B.levels[k]), does[k], "×" + _num(B.pays.get(k, 1.0))]))
 func _favour() -> Array:
-	var B := Data.BONDS; var what := {gift = "Send a gift", filled = "Deliver a contract", load = "Loads that autopilots bring home, all together", dig = "Dig a load with a [harvester](harvesters.md) you drive", wreck = "Tie a lost harvester to yours", giant = "Set a [giant](giants-and-flight.md) digging", charter = "Buy a [charter](manna-and-ranks.md#fields)", failed = "Miss the time of a contract you accepted"}
-	var whose := {gift = "the house you send it to, and its rival %s" % _num(B.rival), filled = "the house that made the offer, and its rival %s" % _num(B.rival), failed = "the house that made the offer", wreck = "the house of the nearest field"}
+	var B := Data.BONDS; var what := {gift = "Send a gift", filled = "Deliver a contract", load = "Loads that autopilots bring home, all together", dig = "Dig a load with a [harvester](harvesters.md) you drive", wreck = "Tie a lost harvester to yours", giant = "Set a [giant](giants-and-flight.md) digging", charter = "Buy a [charter](manna-and-ranks.md#fields)", works = "Break [manna works](held-ground.md#manna-works)", failed = "Miss the time of a contract you accepted"}
+	var whose := {gift = "the house you send it to, and its rival %s" % _num(B.rival), filled = "the house that made the offer, and its rival %s" % _num(B.rival), failed = "the house that made the offer", wreck = "the house of the nearest field", works = "the house whose works they are"}
 	return _table(["What you do", ">Change", "With whom"], what.keys().map(func(k): return [what[k], ("+" if B[k] > 0.0 else "") + _num(B[k]) + (", once in %d minutes at most" % roundi(B.loads / 60.0) if k == "load" else ""), whose.get(k, "the house of the field")]))
+## What broken manna works give with a full store, by field.
+func _works() -> Array:
+	var D := Data.DIGGINGS; var rows := []
+	for i in D.fields.size(): rows.append([Data.ERGS[D.fields[i]].name, _num(D.hp[i])] + D.pay.keys().map(func(k): return _num(D.pay[k][i])))
+	return _table(["Field", ">Health"] + D.pay.keys().map(func(k): return ">" + String(Data.ITEMS[k].name)), rows)
 func _gifts() -> Array: return _table(["Gift", "For good"], Data.FRUIT.gifts.values().map(func(d): return ["**%s**" % d.name, _gain(d.say, d.gain)]))
 func _curses() -> Array: return _table(["", "Curse", "While it lasts"], Data.FRUIT.curses.keys().map(func(k): var d: Dictionary = Data.FRUIT.curses[k]; return [_pic("curse_" + k, 32), "**%s**" % d.name, d.say]))
 func _covenants() -> Array: return _table(["Covenant", "In the next garden"], Data.COVENANTS.values().map(func(d): return ["**%s**" % d.name, d.say]))

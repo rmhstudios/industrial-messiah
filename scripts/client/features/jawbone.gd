@@ -42,8 +42,8 @@ func _smite() -> void:
 		if not _meets(o, f, a.at) or w.fac.wall(p.pos, a.at, false): continue   # nobody is shown a blow the host would refuse
 		peers.append(id); rest[id] = _now + J.rest; _struck[id] = _now + 1.0; at = a.at; w.fx.burst("puff", at + Vector3.UP * 1.1)
 	for e: Dictionary in w.ents.view.values():
-		var there := w.terrain.at(e.pos); if e.kind != "enemy" or not _meets(o, f, there, Data.VILLAGE.below if p.on else HIGH) or not KeepWalls.clear(w.terrain, p.pos, e.pos): continue
-		ids.append(e.id); at = there; w.fx.sparks(at + Vector3.UP * 1.2, 8); if w.ents.wound(e, J.harm): continue
+		var there := w.terrain.at((e.pos as Vector2).move_toward(o, Data.ENEMIES.get(e.sub, {}).get("girth", 0.0))); if e.kind != "enemy" or not _meets(o, f, there, Data.VILLAGE.below if p.on else HIGH) or not KeepWalls.clear(w.terrain, p.pos, e.pos): continue
+		ids.append(e.id); at = there; w.fx.sparks(at + Vector3.UP * 1.2, 8); if w.ents.wound(e, J.harm) or e.sub == "works": continue
 		w.ents.toss(e, Jawbone.path(w.terrain, w.fac, e.pos, Jawbone._way(o, f, e.pos), J.heavy if Sim.steadfast(e.sub) else J.throw)[0])
 	Net.send("smite", [p.yaw, peers, ids]); if not at.is_finite(): return
 	Sfx.play("smite", at + Vector3.UP); Pad.buzz(0.8, 0.8, 0.15); w.tempo.strike(2); w.shake(0.12)

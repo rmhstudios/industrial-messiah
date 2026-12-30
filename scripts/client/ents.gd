@@ -275,7 +275,7 @@ func _drop(e: Dictionary) -> void:
 ## The brothers are a dozen different men and women, and each stays who he or she is.
 func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	if sub == "cover": return
+	if sub == "cover" or sub in CAPTAINS: return   # a captain stays lying where he fell, see the feature
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if Figures.KIND.get(sub, 0) == 2 else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
 	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])

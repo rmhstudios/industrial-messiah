@@ -36,7 +36,7 @@ func crowns() -> bool: return _shows
 
 func _new(id: int, who: String, at: Vector3, yaw: float) -> Dictionary:
 	var v: Node3D = View.new(who); add_child(v)
-	var c := {id = id, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = at, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, done = 0, gone = 0.0, seen = false}
+	var c := {id = id, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = at, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, gone = 0.0, seen = false, next = [], wait = 0.0}
 	list[id] = c; return c
 func _who(id: int) -> String: var e: Dictionary = w.ents.view.get(id, {}) if w else {}; return e.sub if View.WHO.has(e.get("sub", "")) else "og"
 func _floor(x: float, z: float) -> float: return w.terrain.height(x, z) if w else 0.0
@@ -45,10 +45,13 @@ func _begin(d: Array) -> void:
 	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), p, d[4])
 	if c.hold: return
 	if not w or not w.ents.view.has(id): c.at = p
-	var lag: float = w.ents.beat.lag if w else 0.0; _set_act(c, d[1], float(d[5]) - lag); c.aim = d[4]; c.whom = d[6]
+	# He is seen as late as every enemy is. Until then what he was doing goes on, or a blow near its end would be cut off.
+	var since: float = float(d[5]) - (w.ents.beat.lag if w else 0.0); c.next = [d[1], d[4], d[6]]; c.wait = -since
+	if since >= 0.0: _next(c, since)
+func _next(c: Dictionary, since: float) -> void: var q: Array = c.next; c.next = []; _set_act(c, q[0], since); c.aim = q[1]; c.whom = q[2]
 func _set_act(c: Dictionary, name_: String, since: float) -> void:
 	var a: Dictionary = rows.get(c.who, {}).get("acts", {}).get(name_, {})
-	c.act = name_; c.t = since; c.len = float(a.get("len", 2.0)); c.hits = PackedFloat32Array(a.get("hit", [])); c.again = true; c.met = {}; c.done = 0; c.gone = 0.0
+	c.act = name_; c.t = since; c.len = float(a.get("len", 2.0)); c.hits = PackedFloat32Array(a.get("hit", [])); c.again = true; c.met = {}; c.gone = 0.0
 	if since < 0.3 and name_ in ["sweep1", "sweep2", "great", "great3", "hand", "stamp"]:
 		if name_ == "stamp" and w: for i in 5: w.fx.burst("land", c.at + Vector3(cos(i * 2.4) * 3.0, 4.0, sin(i * 2.4) * 3.0))   # dust comes down from overhead
 		_sound("cloth" if name_ == "stamp" else "swing", c.at + Vector3.UP * 3.0, 0.45)
@@ -57,11 +60,11 @@ func _sound(n: String, at: Vector3, pitch := 1.0) -> void: Sfx.play(n, at, pitch
 # ---------------------------------------------------------------- for scenes
 func act(id: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
 	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), at_, yaw)
-	c.at = at_; c.yaw = yaw; c.aim = yaw; _set_act(c, name_, since)
+	c.at = at_; c.yaw = yaw; c.aim = yaw; c.next = []; _set_act(c, name_, since)
 ## A scene moves him: the act alone, where he already is.
 func pose(id: int, name_: String, since: float) -> void:
 	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), Vector3.ZERO, 0.0)
-	_set_act(c, name_, since)
+	c.next = []; _set_act(c, name_, since)
 func hold(id: int, on_: bool) -> void:
 	var c: Dictionary = list.get(id, {}); if c.is_empty(): if not on_: return
 	if c.is_empty(): c = _new(id, _who(id), Vector3.ZERO, 0.0)
@@ -77,6 +80,7 @@ func step(dt: float) -> void:
 	_shows = false; _ring.visible = false; var near := {}
 	for id: int in list.keys():
 		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); c.t += dt
+		if c.next and not c.hold: c.wait -= dt; if c.wait <= 0.0: _next(c, -c.wait)
 		if not e.is_empty(): c.seen = true; c.gone = 0.0
 		elif c.seen and not c.hold: c.gone += dt
 		if c.gone > (LIES if c.act == "fall" else 1.0): c.view.queue_free(); list.erase(id); continue

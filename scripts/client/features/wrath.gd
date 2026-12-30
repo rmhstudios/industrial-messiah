@@ -44,7 +44,7 @@ func holds(id: int) -> bool:
 	if not chained.has(id): return false
 	var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty() or w.ents.aloft(e): return false
 	var b := _band(id); var far: float = NEAR + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
-	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and (b.is_empty() or o.house == b[2]) and (o.pos.distance_to(e.pos) < far or b and o.pos.distance_to(Vector2(b[3], b[4])) < NEAR): return true
+	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and o.sub != "works" and (b.is_empty() or o.house == b[2]) and (o.pos.distance_to(e.pos) < far or b and o.pos.distance_to(Vector2(b[3], b[4])) < NEAR): return true
 	return false
 ## Where the host holds it: the driver's machine is always a little ahead, so it is drawn back that far.
 func place(e: Dictionary) -> Array: var at: Vector2 = chained[e.id].at; return [at if at.is_finite() else e.srv, e.srv_yaw]

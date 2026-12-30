@@ -74,7 +74,7 @@ func use(t: Dictionary) -> bool:
 	return true
 func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() == _whom else w.ents.people[_whom].at) else L.here
 ## The same as the host asks, or the bar would fill for nothing.
-func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
+func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
 func _kneel(dt: float) -> void:
 	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.pos) else beside() if mine_ == 0 else 0
 	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and (p.wish() != Vector3.ZERO or p.swims): q = 0

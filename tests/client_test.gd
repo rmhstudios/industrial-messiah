@@ -97,7 +97,8 @@ func test_update_newer() -> void:
 func test_update_file() -> void:
 	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
 	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
-	ok(ci.contains("out/%s" % Update.called("$1", "${f#pack/}")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
+	var line := RegEx.create_from_string("for f in (.*); do ln").search(ci); ok(line != null and [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]].all(func(q): return Update.file(q[0], "x86_64", q[1]) in line.get_string(1).split(" ")), "under the names games look for as well, not only those for people")
+	ok(ci.contains("UP+=(\"out/%s#" % Update.called("$1", "$f")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
 	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
 func test_update_pick() -> void:
 	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); var bare := PackedStringArray(["--", "--nosave", "--fresh"]); ok(Update.onward(bare.duplicate(), "") == bare, "one that saves nothing has none to load"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
@@ -753,8 +754,8 @@ func test_belly() -> void:
 	w.my_stat()[2] = 20.0; w._struck([24.0, c, true, 0, 0.0]); ok(not p.dead and p.on == e.id and w.my_stat()[2] == 20.0, "a blow that was on its way reaches nobody in there"); w.my_stat()[2] = 100.0
 	s.parts.jonah.out(e.id, "wound"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "out again"); await frames(2); ok(w.ents.worm_mm.visible and (not w.ents.view.has(e.id) or w.ents.view[e.id].node.visible), "and there it is"); await until.call(func(): return not p.tumbling); p.first_person = true; Settings.v.eyes = true
 	# the host does not see it so
-	var from := p.pos; e = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); f._close(e.id, 20.0); ok(p.bound, "the lid closes"); ok(await until.call(func(): return f._in == e.id), "your own machine says so"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "refused"); ok(not p.within and w.sky.dim == 1.0 and p.pos.distance_to(from) < 1.5, "back where you stood: %s, %s" % [p.pos, from]); await until.call(func(): return f._shut == 0.0); ok(not f._lid.visible, "and the lid is open")
-	p.dodge_t = 0.4; f._close(e.id, 20.0); ok(not f._then.is_valid(), "whoever rolls away is not swallowed"); var beat := AudioStreamPlayer.new(); Sfx.add_child(beat); Sfx.amb.belly = beat; leave(w); ok(not Sfx.amb.has("belly") and beat.is_queued_for_deletion(), "no heart beats in the menu")
+	var from := p.pos; e = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); f._close(e.id, 20.0, e.pos, w.stood(w.ents.beat.t)); ok(p.bound, "the lid closes"); ok(await until.call(func(): return f._in == e.id), "your own machine says so"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "refused"); ok(not p.within and w.sky.dim == 1.0 and p.pos.distance_to(from) < 1.5, "back where you stood: %s, %s" % [p.pos, from]); await until.call(func(): return f._shut == 0.0); ok(not f._lid.visible, "and the lid is open")
+	p.dodge_t = 0.4; w._stand(); f._close(e.id, 20.0, e.pos, w._stood[-1]); ok(not f._then.is_valid(), "whoever rolls away is not swallowed"); var beat := AudioStreamPlayer.new(); Sfx.add_child(beat); Sfx.amb.belly = beat; leave(w); ok(not Sfx.amb.has("belly") and beat.is_queued_for_deletion(), "no heart beats in the menu")
 ## You lie as a body, seen from above, are carried and may wake. A friend who lies is carried home with the real keys and called forth, in linen.
 func test_body() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("lazarus"); s.worm_cd = 1e9; var me: Sim.P = s.players[1]; var b := s.join(2, "Benjamin"); var L := Data.LAZARUS
@@ -2137,6 +2138,29 @@ func test_con_free() -> void:
 	g._put(7, "belt1", at, 0); ok(w.fac.at(at) != null and w.fac.at(at).id >= Guess.TEMP, "a belt, guessed"); ok(st.storage == had, "and the stores do not dip for it"); g._put(8, "room", at + Vector2i(12, 0), 0); ok(st.storage == had, "nor for a room")
 	var s := Net.sim; Net.sim = null; var o: Variant = g.owe({plate = 5}); Net.sim = s; ok(st.storage == had, "nor for what is paid later"); g.spare(o); ok(st.storage == had, "and nothing comes back that was never taken")
 	g.caught_up(9); Con.run("sv_freebuild 0"); await frames(40); had = w.st.storage.duplicate(); g._put(10, "belt1", at + Vector2i(0, 3), 0); ok(w.st.storage != had, "with a price it is taken again"); g.caught_up(11); await uncon_(w)
+## What is drawn in red across other streams is not laid: it would turn or replace them.
+func test_red_stream() -> void:
+	var w := world(); await frames(3); var s := Net.sim; var p := w.player; s.storage.plate = 500; s.raid_t = 1e9; s.storm_t = 1e9; w.set_process(false); var o := Factory.tile(p.pos) + Vector2i(4, 4)
+	for y in 3: Net.send("build", ["belt1", o + Vector2i(2, y - 1), 1])
+	await frames(3); var across: Factory.B = s.fac.at(o + Vector2i(2, 0)); ok(across != null and across.rot == 1 and w.fac.at(across.pos) != null, "a stream runs across"); if across == null: leave(w); return
+	var draw := func(row: int) -> void: p.build = "belt1"; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); p.path = range(5).map(func(x): return [o + Vector2i(x, row), 0]); p._release()
+	var n := s.fac.all.size(); draw.call(0); await frames(3); ok(across.rot == 1 and s.fac.at(across.pos) == across and s.fac.all.size() == n and w.fac.at(across.pos).rot == 1, "nothing turns and nothing is laid: %d of %d" % [s.fac.all.size(), n])
+	ok(w.hud.toasts.get_child_count() > 0 and p.drag.x == 9999 and p.path.is_empty(), "it says why, and the next one can be drawn")
+	draw.call(4); await frames(3); ok(s.fac.all.size() == n + 5, "where nothing is in the way it lies: %d" % s.fac.all.size())
+	# whoever starts on a stream turns that tile: one that ended beside a machine has turned into it, and has to lead on from there
+	p.build = "belt1"; p.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p._blocked() != "" and p._blocked(false) == "", "a warning, no more"); p._release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); n = s.fac.all.size()
+	p.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.drag = o; p._release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == n, "but not into it from the side"); p.set_build(""); leave(w)
+## With full stores a loaded pack does not keep you from opening them.
+func test_full_stores() -> void:
+	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()
+	me[3] = {plate = 9, gear = 2}; ok(not w.can_unload(), "nothing of it fits"); me[3] = {plate = 9, wire = 9}; ok(w.can_unload(), "some of it does")
+	me[3] = {plate = 9, gear = 2, wire = 9}; var sim := Net.sim; Net.sim = null; w.guess.act("deposit"); Net.sim = sim; ok(w.my_stat()[3] == {plate = 9, gear = 2, wire = 4} and w.st.storage == {plate = 100, gear = 140, wire = 100}, "a guest sees at once what stays: %s %s" % [w.my_stat()[3], w.st.storage]); leave(w)
+## The windows of what you built are called as it is.
+func test_station_titles() -> void:
+	var w := world(); await frames(3)
+	for k: String in ["garage", "airfield", "workshop"]:
+		w.hud.open(k); await frames(1); var all: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text.to_lower()) if w.hud.win else []; ok(Data.BUILDINGS[k].name.to_lower() in all, "%s: %s" % [k, all.slice(0, 4)]); w.hud.close()
+	leave(w)
 func test_con_strides() -> void:
 	var w := await con_(true); var p := w.player; p.control = true; p.pos = w.terrain.at(Vector2(60, 60)); p.yaw = 0.0; await frames(30)
 	var walk := func(n: int) -> float: var a := p.p2(); var t := Net.sim.time; key_(KEY_W, true); await frames(n); key_(KEY_W, false); var r := a.distance_to(p.p2()) / (Net.sim.time - t); await frames(20); return r
@@ -2210,6 +2234,13 @@ func test_keep_view() -> void:
 	var a: KeepView = f.props("agag"); f.state({k = [[1, 1, 0, 0, 0, 20, 0]]}); a.veil(0, "cut"); ok(a._veil[0] == 1, "a veil cut"); a.veil(1, "burn"); for i in 20: a.step(0.1, 1.0 + i * 0.1, 10.0)
 	ok(a._burns.is_empty() and a._veil[1] == 2 and not v.visible, "and one burnt, and the keep the host no longer names is gone")
 	f.state({}); ok(not a.visible and veins.call().all(func(n): return n.visible), "none of them, and the ore is there"); Net.set_process(true); leave(w)
+## Pointing sees no further than the walls of a keep.
+func test_keep_sight() -> void:
+	var w := world(true); await frames(2); var t: Terrain = w.terrain; var f = w.feature("beckon"); t.level_keep("og"); var k := KeepWalls.raise(t, "og")   # in a quiet world its walls are down
+	var from := k.world(Vector3(-35.0, 1.6, -7.0)); var to := k.world(Vector3(-27.0, 1.6, -7.0)); ok(not f.sees(from, to), "not through the outer wall")
+	ok(f.sees(from, from + Vector3.UP * 3.0), "beside it one sees")
+	var d := (to - from).normalized(); var s: Array = f._blocked(from, d, 8.0); ok(s[0] < 4.0, "the mark stops at the wall, after %.1f m" % s[0])
+	KeepWalls.fall(t, "og"); ok(f.sees(from, to), "and a fallen one hides nothing"); leave(w)
 # ---------------------------------------------------------------- the trowel
 ## You stand on open ground with full stores, eyes on what you are told to.
 func masons_() -> Array:
@@ -2278,9 +2309,13 @@ func test_strongholds() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("strongholds"); var part = s.parts.strongholds; var p: Player = w.player; s.raid_t = 0.0   # over `never`, nobody would hold anything
 	var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 4 == 0: await get_tree().process_frame
 	await pump.call(30); ok(f.camps.size() == part.list.size() and f.camps.size() >= 7, "every held place stands: %d" % f.camps.size()); if f.camps.is_empty(): leave(w); return
+	var stand := Node3D.new(); w.feature("watchmen").warm(stand); stand.free(); for i in 12: w.figs._parts(Look.any(100 + i), PackedInt32Array())
+	ok(w.figs.dressed(), "no watchman has anything still to be read")
 	var c: Dictionary = f.camps[0]; var at := Vector2(c.at.x, c.at.z); var tile := Vector2i(((at + Vector2(14, 0)) / Data.TILE).floor()); ok(w.fac.can_place("miner", tile) == "Squatters hold this ground", "the ghost says why: '%s'" % w.fac.can_place("miner", tile))
 	var hold: Dictionary = f.camps[4]; ok(w.fac.holder(Vector2(hold.at.x - 20.0, hold.at.z)).ends_with("holds this ground"), "a house too"); ok(hold.things.size() == 2 and c.things.size() > 3, "of a house only the banner, of squatters the camp")
 	ok(f.round(at, 0.4).distance_to(at) > 0.6, "the banner is walked around")
+	await pump.call(8); var tent: Array = c.things.filter(func(m): return m[0].begins_with("tent"))[0]; var mid: Vector3 = (tent[1] as Transform3D).origin + Vector3.UP * 0.8; var side: Vector3 = (tent[1] as Transform3D).basis.x
+	ok(p.solid.reach(mid + side * 6.0, -side, 12.0) < 6.0, "the camera stops before a tent: %.1f" % p.solid.reach(mid + side * 6.0, -side, 12.0))
 	p.pos = w.terrain.at(at + Vector2(2.0, 0)); s.players[1].pos = p.pos; var o: Vector3 = p.pos + Vector3.UP * 1.6; var dir: Vector3 = (c.at + Vector3.UP * 1.6 - o).normalized()
 	f._seen.clear(); var t: Dictionary = f.aim(o, dir); ok(t.get("use", "x") == "" and t.text.contains("still hold"), "while some live: %s" % t)
 	await pump.call(20); var foes: Array = s.ents.values().filter(func(e): return e.kind == "enemy"); ok(foes.size() > 0, "the garrison is up")
@@ -2290,7 +2325,7 @@ func test_strongholds() -> void:
 	await pump.call(70); t = f.aim(o, dir); ok(t.get("use", "") == "banner", "nobody left: %s" % t)
 	ok(f.use(t), "held"); f.step(1.0); ok(f._ring.visible and f._ring.value > 0.2, "the ring fills"); f.released("use"); ok(not f._ring.visible, "let go")
 	f.use(t); for i in 7: f.step(0.5)
-	await pump.call(30); ok(c.broken and part.list[0].broken, "the banner is cut"); ok(w.fac.can_place("miner", tile) != "Squatters hold this ground", "the ground is free"); ok(f.round(at, 0.4) == at, "nothing in the way of who walks there")
+	await pump.call(30); ok(c.broken and part.list[0].broken, "the banner is cut"); ok(w.fac.can_place("miner", tile) != "Squatters hold this ground", "the ground is free"); ok(f.round(at, 0.4) == at, "nothing in the way of who walks there"); var down: Array = c.things.filter(func(m): return m[0].begins_with("tent"))[0]; var was: Vector3 = (down[1] as Transform3D).origin + Vector3.UP * 0.8; ok(p.solid.reach(was + (down[1] as Transform3D).basis.x * 6.0, -(down[1] as Transform3D).basis.x, 12.0) > 6.0, "nor of the camera")
 	var q := at + Vector2(0, 12); part.spoils[77] = [0, q, 100.0]; await pump.call(20); ok(f.left.has(77), "lies there"); var had: int = s.storage.get("blade_shard", 0); p.pos = w.terrain.at(q); s.players[1].pos = p.pos; await pump.call(40)
 	ok(not f.left.has(77) and s.storage.get("blade_shard", 0) == had + 1, "walked up: %s %d" % [f.left, s.storage.get("blade_shard", 0)]); leave(w)
 

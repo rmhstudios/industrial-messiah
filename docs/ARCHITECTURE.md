@@ -140,6 +140,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
 | `toll` | house | `who` paid a raid to go away |
+| `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `robbed` | house | A party took a load of manna |
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
@@ -224,6 +225,7 @@ The part `strongholds` holds ground against the crew: squatters on four veins of
 - **Where, and what stands there, is never sent.** `Strongholds.places(terrain)`, `camp(terrain, id)` and `posts(terrain, id)` are static and give the same on every machine. `state().at` says who lives there and what is broken, `Strongholds.bar(kind, house, at)` is the row for `keep_out` on both sides.
 - **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
 - **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
+- **The houses on fields 1 to 3 live in fortresses.** `scripts/sim/forts.gd` says which models of `assets/models/forts/` stand where. The feature `forts` draws them, one mesh for each material of a fortress near and far, lights their lamps, bakes their triangles into blocks of 16 m of `NativeSolid` (`lay`: they claim only tiles no building has) and brings them down when `broken` turns true. Nothing of this is sent.
 - **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
 - **Keeps** on the rocks 4 to 7 are a part of their own, `keep` (`KeepRules`), with its numbers in `Data.KEEPS` and tests in `tests/keep_test.gd`. A garrison is a list per chamber until somebody comes or is heard, then a band of kind "hold" per chamber, never more awake than `Data.WRATH.awake`. Chambers are worked out from the map (`KeepRules.plan`). `KeepRules.rows(ter, id, flags)` gives the rows for `keep_out` on both sides. Whoever fells a captain calls `parts.keep.fallen(id, folk)`, who struck last first.
 
@@ -429,14 +431,16 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | Power cut in the middle of a swap | The next start finishes it. The gap: Windows cannot exchange a program that runs in one step. Cut just between its two names, the `.exe` lies in `IndustrialMessiah-update\old` and has to be moved back by hand |
 | Automatic updates are switched off | What was loaded is thrown away |
 | The player has put another version there by hand | What was staged is thrown away |
-| Tagged without raising `Data.VERSION` | Loaded once and not again: what was put in is noted by its tag |
+| A release whose files say another number than its tag | Loaded once and not again: what was put in is noted by its tag |
 
 | Where | What |
 |---|---|
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-The files of a release are called `IndustrialMessiah-TAG-windows.exe`, `windows.zip`, `macos.zip` and `linux.tar.gz`, see `tools/ci/release.sh`: games out there look for exactly these. Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, else the newest published number with its last part raised by one, and `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build made here has the number that stands in `data.gd`, and does not get into a game with a published one. A merge that changes nothing a player gets is not published. `tests/number.sh` tries all of it.
+
+**The files of a release**, see `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`.github/workflows/disk.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 
 ## Adding things
 

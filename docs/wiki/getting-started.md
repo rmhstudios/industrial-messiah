@@ -137,7 +137,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 26 | Lead refined manna into a Tower of Babel | Research it first. Selling a lot lowers the price. |
 | 27 | Plant a ram's horn in deep grass with H | Research it first. Stand clear of it. |
 | 28 | Survive a raid. 1 draws your sword | Hold left mouse: a slow blade passes halos. |
-| 29 | Buy the charter for a second field with P | Fields give less as they run dry. |
+| 29 | Buy the charter for a second field with P | Fields run dry spot by spot. |
 | 30 | Research the autopilot and switch it on with F | Rogue serpents still catch its harvesters. |
 | 31 | Smelt 50 steel | It uses up residue, which blocks refineries. |
 | 32 | Break the hold of a house | Nobody builds while a banner stands there. |

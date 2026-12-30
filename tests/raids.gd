@@ -1,5 +1,5 @@
 extends "res://tests/fights.gd"
-## How each house attacks a base, its leader, its toll, and the friends who come to help. The last of the chain: tests/run.sh runs this one, and with it unit.gd and fights.gd.
+## How each house attacks a base, its leader, its toll, and the friends who come to help. tests/diggings.gd follows it in the chain.
 
 const AWAY := Vector2(700, 700)
 ## A crew at home by night, or one of whom nobody is there, and the raid of that house at the end of its warning. Pison is refused.

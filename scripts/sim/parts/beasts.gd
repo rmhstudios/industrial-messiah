@@ -176,7 +176,7 @@ func _scares() -> PackedFloat32Array:
 	for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, -F.run])
 	for e: Sim.Ent in s.ents.values():
 		var half: float = Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else (Data.FRUIT.hulls[e.kind].y if e.kind in ["harvester", "wreck"] else 0.0); if half > 0.0 and e.lift <= 0.0: r.append_array([e.pos.x, e.pos.y, half + (F.wheels if e.driver or e.dig else F.hull)]); continue   # from its middle: a Behemoth is 77 m long
-		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT and not Brood.ours(e.sub) else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
+		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT and not Brood.ours(e.sub) else (F.raider if e.kind == "enemy" and e.sub != "works" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
 	return r
 ## Every tile with a mosaic floor, gathered again when a piece of a room came or went.
 func _shut() -> PackedInt32Array:

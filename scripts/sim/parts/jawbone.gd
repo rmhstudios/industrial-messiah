@@ -22,7 +22,9 @@ func _smite(p: Sim.P, yaw: float, peers: Array, ids: Array) -> void:
 	if Sim.stands(p.on, p.seat): for q: Sim.P in s.players.values():   # from a seat only raiders are struck
 		if s.may_prank(p, q) and _afoot(q) and s.time >= _rest.get(q.peer, 0.0) and not s.parts.carry.weary(q) and _meets(o, f, q.p2(), q.peer in peers) and (s.trust or s.fac.wall(p.pos, q.pos, false) == null): _strike(p, q, _way(o, f, q.p2()), w)
 	w.hold = false; _said(w)
-	for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and _meets(o, f, e.pos, e.id in ids): _throw(p, e, _way(o, f, e.pos))
+	for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and _meets(o, f, e.pos.move_toward(o, Data.ENEMIES[e.sub].get("girth", 0.0)), e.id in ids):
+			if Data.CAPTAINS.has(e.sub): s.hurt_enemy(e, J.harm, p.peer)   # nobody throws such a one
+			else: _throw(p, e, _way(o, f, e.pos))
 func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not s._safe(p)
 func _meets(o: Vector2, f: Vector2, at: Vector2, named: bool) -> bool: return named and o.distance_to(at) < FAR if s.trust else o.distance_to(at) <= J.reach and f.dot(_way(o, f, at)) >= J.arc
 ## From one to the other, or where the striker looks when both stand in one place.
@@ -62,7 +64,7 @@ func _said(w: Dictionary) -> void:
 
 # ---------------------------------------------------------------- raiders
 func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:
-	s.hurt_enemy(e, J.harm, p.peer); if e.hp <= 0.0: return
+	s.hurt_enemy(e, J.harm, p.peer); if e.hp <= 0.0 or e.sub == "works": return
 	var way := path(s.terrain, s.fac, e.pos, dir, J.heavy if Sim.steadfast(e.sub) else J.throw); e.state = "thrown"; e.t = 0.0; e.from = e.pos; e.to = way[0]; _flying[e.id] = [way[1], p.peer]
 ## How far something thrown gets: [the last free place, does anything stand behind it].
 static func path(terrain: Terrain, fac: Factory, from: Vector2, dir: Vector2, metres: float) -> Array:

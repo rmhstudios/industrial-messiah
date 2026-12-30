@@ -1,4 +1,4 @@
-extends "res://tests/raids.gd"
+extends "res://tests/diggings.gd"
 ## Writings and supplied defence. Run by tests/run.sh with everything in unit.gd.
 
 func works_(covenant := "") -> Sim:
@@ -61,3 +61,20 @@ func test_supplied_tower() -> void:
 	foe_(s, "raider", b.center() + Vector2(30, 0))
 	for i in int(Data.SUPPLY.again): s.parts.writings.second()
 	ok(guards.call() == 1 and b.inv.canned < 3, "one stands after %d s" % Data.SUPPLY.again)
+
+## Tents and stakes stop raiders as they stop players, and none of them gets stuck: from all sides of every camp to all sides, straight at whatever stands between.
+func test_camps_walked_round() -> void:
+	var s := works_(); s.raid_t = 0.0; var part: Strongholds = s.parts.strongholds; part._look(); var e := Sim.Ent.new(); var walks := 0; var round_ := 0; var bad := []; var inside := 0.0
+	for h in part.list:
+		var l := Strongholds.caps(s.terrain, h.q.id); var c: Vector2 = h.q.at; var at := []
+		for r: float in [3.0, 8.0, 17.0]: for i in 10: var p := c + Vector2.from_angle(i * TAU / 10.0 + r) * r; if Strongholds.deep(l, p)[0] < -0.1: at.append(p)
+		for i in at.size(): for k in [at.size() / 2, at.size() / 3, 1]:
+			var p: Vector2 = at[i]; var goal: Vector2 = at[(i + k) % at.size()]; e.id += 1; var n := 0; var turned := false
+			while p.distance_to(goal) > 0.3 and n < 600:
+				var d := (goal - p).limit_length(0.25); var q := part.past(e, p, p + d); s.time += 0.05; n += 1; turned = turned or not q.is_equal_approx(p + d); inside = maxf(inside, Strongholds.deep(l, q)[0]); p = q
+			walks += 1; round_ += int(turned); if p.distance_to(goal) > 0.3: bad.append([h.q.id, at[i] - c, goal - c, p - c])
+	ok(walks > 300 and round_ > 30, "walks that met something: %d of %d" % [round_, walks]); ok(bad.is_empty(), "%d stuck: %s" % [bad.size(), bad.slice(0, 4)]); ok(inside < 0.03, "none goes through: %.2f" % inside)
+	var tent: Array = Strongholds.camp(s.terrain, 0).filter(func(m): return m[0] == "tent_small")[0]; var p: Vector2 = tent[1] + Vector2(3, 0)
+	for i in 80: p = part.past(e, p, p + (tent[1] + Vector2(-3, 0) - p).limit_length(0.25)); s.time += 0.05
+	ok(p.distance_to(tent[1] + Vector2(-3, 0)) < 0.4, "round a tent, from one side to the other: %s" % (p - tent[1]))
+	part.list[0].broken = true; ok(part.past(e, tent[1] + Vector2(2, 0), tent[1]) == tent[1], "a fallen camp is in nobody's way")

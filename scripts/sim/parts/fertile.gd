@@ -1,6 +1,6 @@
 class_name Fertile extends Part
 ## Fertile land, see `Data.FERTILE` and native/src/fertile.rs. Here: serpents hear more on rich ground, and a house that holds the
-## stronghold beside a field takes its share of what is dug there. The part `strongholds` says who holds, where there is one.
+## stronghold beside a field takes its share of what is dug there, unless its manna works there are broken. The part `strongholds` says who holds, where there is one.
 
 var held: Array = []   ## fields whose stronghold a house holds
 
@@ -18,7 +18,7 @@ func second() -> void:
 	var who: Part = s.parts.get("strongholds")
 	held = []
 	for e in Data.ERGS.size():
-		var on: bool = who != null and who.holds(e)
+		var works: Part = s.parts.get("diggings"); var on: bool = (who != null and who.holds(e) or s.parts.has("keep") and s.parts.keep.holds(e)) and not (works != null and works.down(e))   # fields 4 to 7 have a keep besides
 		s.spice.set_held(e, on)
 		if on: held.append(e)
 func state() -> Dictionary: return {held = held} if held else {}

@@ -114,6 +114,7 @@ func start() -> void:
 	if a.shot == "depths": _depths(); return
 	if a.shot == "friends": _ringside(); return
 	if a.shot in ["camp", "spoils"]: _camp(); return
+	if a.shot in FORTS: _forts(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
@@ -1346,7 +1347,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1798,7 +1799,7 @@ func _keep_shots(k: String) -> void:
 	for n: String in ["gate", "hall", "court", "field", "night"]:
 		if not n in only: continue
 		var q: Array = KEEP_VIEWS[k]["gate" if n == "night" else n]; Net.sim.clock = float(a.get("clock", "0.9" if n == "night" else "0.4")); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
-		var eye: Vector3 = x * q[0]; var to: Vector3 = x * q[1]; cam.fov = q[2]; cam.look_at_from_position(eye, to)
+		var eye: Vector3 = x * q[0]; var to: Vector3 = x * q[1]; cam.fov = q[2]; eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 2.5); cam.look_at_from_position(eye, to)
 		var way := (to - eye); way.y = 0.0; way = way.normalized(); var side := way.cross(Vector3.UP)
 		for i in 45:
 			RenderingServer.render_loop_enabled = i >= 37
@@ -1840,19 +1841,61 @@ func _camp() -> void:
 		var q: Dictionary = held[v[1]]; var c: Vector2 = q.at; var way: Vector2 = ((Data.erg_center(q.field) if q.kind else Vector2.ZERO) - c).normalized(); var side := way.orthogonal()
 		var eye: Vector3 = ground.call(c + way * 11.0 + side * 5.0, 3.0); var to: Vector3 = ground.call(c + way * 1.0, 1.6)
 		if v[0] == "field": eye = ground.call(c + way * 55.0 + side * 8.0, 4.0); to = ground.call(c, 3.0)
-		if v[0] == "inside": eye = ground.call(c + way * 2.0 - side * 5.5, 1.7); to = ground.call(c + way * 2.0 + side * 3.0, 0.9)
+		if v[0] == "inside": eye = ground.call(c + way * 6.5 - side * 2.0, 2.4); to = ground.call(c - way * 3.0 + side * 1.0, 0.9)
 		p.pos = w.terrain.at(c + way * 30.0); s.players[w.my_id].pos = p.pos; s.players[w.my_id].stamp = s.time
 		if v[0] == "fallen":
 			await snap.call("standing", v[2], eye, to)
 			for h in part.list: if h.q.id == v[1]: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
-			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame
+			f.state(part.state()); f.fell(v[1]); for i in 12: cam.look_at_from_position(eye, to); await get_tree().process_frame   # 30 a second: it comes down in 1.6
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_falling.png")
+			RenderingServer.render_loop_enabled = false; for i in 75: await get_tree().process_frame
 		await snap.call(v[0], v[2], eye, to)
 	if not only or "map" in only:
 		w.hud.visible = true; s.players[w.my_id].pos = w.terrain.at(Vector2(40, 40)); p.pos = s.players[w.my_id].pos; for h in part.list: f._seen[h.q.id] = true
 		w.hud.open("map"); for i in 30: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_map.png")
 	get_tree().quit()
+## `--shot fort_gihon`, `fort_pison`, `fort_euphrates`: the fortress from the ground before its gate, guards there. `fort_yard`: inside. `fort_fall`: half way down.
+## `manna_works`: the works of a field, of the first one, or --field N. --clock 0.92 for the night, --view far or above for another look at the fortress.
+## name: [field, camera, looks at, angle, [[guard at, yaw in degrees], ...]], in the fortress's frame
+const FORTS := {
+	fort_gihon = [1, Vector3(-5.5, 1.75, -55), Vector3(0.3, 7.6, -30), 62.0, [[Vector2(-2.6, -33), 0.0], [Vector2(2.9, -32.6), 0.0]]],
+	fort_pison = [2, Vector3(-9, 1.75, -55), Vector3(0.5, 6.6, -30), 62.0, [[Vector2(-3, -33), 0.0], [Vector2(3.2, -32.6), 0.0]]],
+	fort_euphrates = [3, Vector3(-8, 1.75, -54), Vector3(0.5, 7.0, -28), 62.0, [[Vector2(-2.9, -32), 0.0], [Vector2(2.4, -31.5), 0.0]]],
+	fort_yard = [1, Vector3(5.6, 1.75, 8.0), Vector3(-2, 7, -8), 80.0, [[Vector2(-3.6, -3), 160.0], [Vector2(2.5, -6), 190.0]]],
+	fort_fall = [2, Vector3(30, 19.0, -56), Vector3(0, 2.0, -8), 62.0, []],
+	manna_works = [1, Vector3(-8, 4.0, -19), Vector3(0, 2.0, 0), 60.0, []]}
+func _forts() -> void:
+	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = false; var q: Array = FORTS[a.shot]; var field := int(a.get("field", str(q[0]))); var out := String(a.out).trim_suffix(".png")
+	s.parts.dev.still = true; s.raid_t = 0.0; s.storm_t = 1e9; s.rogue_t = 1e9; s.worm_cd = 1e9; var part: Strongholds = s.parts.strongholds; part._look(); w.feature("strongholds").state(part.state()); s.parts.diggings.second(); w.feature("diggings").state(s.parts.diggings.state())
+	var c: Vector2 = w.terrain.outposts[field]; var way := Data.erg_center(field) - c; var yaw := 0.0
+	if a.shot == "manna_works": var d: Dictionary = Diggings.places(w.terrain).filter(func(x): return x.field == field)[0]; c = d.at; yaw = d.yaw
+	else: yaw = atan2(-way.x, -way.y)
+	var at := func(v: Vector3) -> Vector3: var o := c + Vector2(v.x, v.z).rotated(-yaw); return Vector3(o.x, w.terrain.height(c.x, c.y) + v.y, o.y)
+	var eye: Vector3 = at.call(q[1]); var to: Vector3 = at.call(q[2]); var fov: float = q[3]
+	if a.get("view", "") == "far": eye = at.call(Vector3(-20, 4, -150)); to = at.call(Vector3(0, 8, 0)); fov = 30.0
+	if a.get("view", "") == "above": eye = at.call(Vector3(-34, 60, -58)); to = at.call(Vector3(0, 0, 1)); fov = 55.0
+	if a.shot == "manna_works": eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 3.0)
+	p.pos = w.terrain.at(c + (Vector2(eye.x, eye.z) - c).normalized() * minf(70.0, Vector2(eye.x, eye.z).distance_to(c))); s.players[w.my_id].pos = p.pos; s.players[w.my_id].stamp = s.time
+	for g: Array in q[4]:
+		var e := s.spawn("enemy", c + (g[0] as Vector2).rotated(-yaw), "raider"); e.house = field % Data.HOUSES.size(); e.maxhp = 99999.0; e.hp = 99999.0; e.yaw = yaw + deg_to_rad(g[1]); e.post = e.pos; e.leash = Strongholds.STILL; e.state = "idle"
+	var clock := float(a.get("clock", "0.40")); var see := func(frames: int, drawn: int) -> void:
+		for i in frames:
+			s.clock = clock; w.st.clock = clock; w.sky.clock = clock; w.sky._last = -1.0; s.players[w.my_id].stamp = s.time; cam.fov = fov; cam.look_at_from_position(eye, to); RenderingServer.render_loop_enabled = i >= frames - drawn; await get_tree().process_frame   # drawn only at the end: without a card a picture takes seconds
+	w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); await see.call(24, 6)
+	if a.shot == "fort_fall":
+		for h in part.list: if h.q.kind == Strongholds.HOLD and h.q.field == field: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
+		w.feature("strongholds").state(part.state()); w.feature("forts").state({}); await see.call(int(a.get("frames", "86")), 20)
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + ".png"); print("SHOT %s draws %d, primitives %d" % [a.shot, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	if a.has("cost"): await _cost(see, field)
+	get_tree().quit()
+## --cost: what the fortress adds to the picture, drawn and hidden: draw calls, triangles and the milliseconds of the card.
+func _cost(see: Callable, field: int) -> void:
+	var f: Feature = w.feature("forts"); var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	for shown: int in [1, 0]:
+		for n: GeometryInstance3D in f.forts[field].near + f.forts[field].far: n.layers = shown
+		var ms := 1e9; for i in 4: await see.call(1, 1); await RenderingServer.frame_post_draw; if i > 1: ms = minf(ms, RenderingServer.viewport_get_measured_render_time_gpu(vp) + RenderingServer.viewport_get_measured_render_time_cpu(vp))
+		print("SHOT cost %s: draws %d, primitives %d, %.0f ms" % ["with" if shown else "without", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), ms])
 ## `--shot friends`: two in the ring from outside and through the eyes, and the watchmen behind somebody who walks into a camp.
 func _ringside() -> void:
 	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; var out := String(a.out).trim_suffix(".png")
@@ -1860,7 +1903,7 @@ func _ringside() -> void:
 	var c := Vector2(30, 60); var q: Sim.P = s.join(2, "Boaz"); q.guise = Look.any(5); w.looks[2] = q.guise; var me: Sim.P = s.players[w.my_id]
 	var stand := func(at: Vector2, to: Vector2) -> void: p.pos = w.terrain.at(at); p.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); p.body_yaw = p.yaw; p.weapon = 1; me.pos = p.pos; me.yaw = p.yaw; me.arm = Arms.byte("sword", 1)
 	var friend := func(at: Vector2, to: Vector2, anim: int) -> void: q.pos = w.terrain.at(at); q.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); q.look = q.yaw; q.anim = anim; q.arm = Arms.byte("sword", 1); q.block = anim == Figures.BLOCK; q.stamp = s.time
-	var only := String(a.get("only", "")).split(",", false)
+	var only := String(a.get("only", "")).split(",", false); for i in 60: await get_tree().process_frame   # or `--only offer` alone is taken while the windows are still rehearsing
 	var shoot := func(n: String, eye: Vector3, to: Vector3, frames: int) -> void:
 		if only and not n in only: return
 		while not w.figs.dressed(): await get_tree().process_frame   # what they wear is still being read: limbs without bodies

@@ -55,7 +55,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | World | **Pilgrims** |  |
 | World | **Soft particles** | Dust fades where it touches the ground. |
 | World | **Goods distance** |  |
-| World | **Small building distance** | Belts, splitters and walls. |
+| World | **Small building distance** | Streams, partings of waters and walls. |
 | World | **People distance** |  |
 | World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
 | World | **Paint texture** | Screen paints over the whole picture, World the things themselves. |
@@ -73,6 +73,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | Controls | **Vibration** |  |
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
+| Game | **Entrance scenes** |  |
 | Game | **Blades** | Friends may challenge you, and you them. |
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
@@ -120,7 +121,7 @@ The game keeps the last 4 copies, the last one of each of the 6 latest hours and
 The game asks GitHub for the newest numbered version and loads it while you play. It takes over at the next start. *Update to* in the title menu does it at once. With friends in your game it loads slowly, so that the line stays free.
 
 - *Settings*, *Game*, *Automatic updates* turns this off. Then nothing is asked.
-- *Get* in the title menu instead of *Update to* means that the game cannot replace itself, and opens the page to download from. Put the game into a folder that you may write to. On a Mac, move the app out of the folder it was unpacked in.
+- *Get* in the title menu instead of *Update to* means that the game cannot replace itself, and opens the page to download from. Put the game into a folder that you may write to. On a Mac, pull the app out of the disk image into *Applications*.
 - *What's new* in the title menu tells what the last versions changed.
 - On Steam, Steam does the updating.
 

@@ -58,6 +58,7 @@ func reach() -> float: return minf(B.reach, float(Settings.v.view))
 ## How far along a way of length `far` one sees before ground, a wall, a roof or a building is in it, and the piece of a room that is, or null.
 func _blocked(o: Vector3, d: Vector3, far: float) -> Array:
 	var hit: Vector3 = w.terrain.nat.raycast(o, d, far); if hit.is_finite(): far = o.distance_to(hit)
+	far = minf(far, KeepWalls.reach_at(w.terrain, o, d, far))
 	var t := 0.0
 	while t < far:   # the native shapes look a hundred metres at a time
 		var span := minf(100.0, far - t); var r: float = w.player.solid.reach(o + d * t, d, span); if r < span - 0.01: far = t + r; break
@@ -76,7 +77,9 @@ func _blocked(o: Vector3, d: Vector3, far: float) -> Array:
 	return [far, null]
 ## Whether the line from one to the other is clear. Everything that may hide something from whoever points is in here.
 func sees(from: Vector3, to: Vector3) -> bool:
-	var v := to - from; var far := v.length() - 0.5; return far <= 0.0 or _blocked(from, v.normalized(), far)[0] >= far - 0.01
+	var v := to - from; var far := v.length() - 0.5
+	if not KeepWalls.between(w.terrain, from + Vector3.DOWN * 1.2, to + Vector3.DOWN * 1.2): return false   # `between` asks from the eyes of who stands there
+	return far <= 0.0 or _blocked(from, v.normalized(), far)[0] >= far - 0.01
 
 ## {what, id, pos} for what you look at, or {} for the sky.
 func pick() -> Dictionary:

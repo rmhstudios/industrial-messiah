@@ -43,7 +43,7 @@ const DEFS := {
 	pilgrims = ["Pilgrims", "World", "opt", 3, ["0", "60", "120", "240"], [1, 1, 2, 3, 3], ""],
 	soft = ["Soft particles", "World", "bool", true, [], [false, false, true, true, true], "Dust fades where it touches the ground."],
 	belts = ["Goods distance", "World", "range", 220, [40, 600, 1], [70, 120, 180, 260, 450], ""],
-	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
+	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Streams, partings of waters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
 	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
@@ -61,6 +61,7 @@ const DEFS := {
 	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
 	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
+	scenes = ["Entrance scenes", "Game", "bool", true, [], [], ""],
 	blades = ["Blades", "Game", "bool", false, [], [], "Friends may challenge you, and you them."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
@@ -84,7 +85,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = []}
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
@@ -135,10 +136,10 @@ const LEARNT := 3
 func learn(a: String) -> void: if profile.used.get(a, 0) < LEARNT: profile.used[a] = profile.used.get(a, 0) + 1; save()
 func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
 
-## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known
+	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # most versions come by themselves and have no words of their own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

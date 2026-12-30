@@ -147,6 +147,17 @@ impl NativeTerrain {
     }
 
     /// How high the water stands when this share of the open ground lies under it.
+    /// Flat at `y` within `half` metres of `mid` to all four sides, and over `blend` metres beyond that back to what it was. What is flat is rock.
+    #[func]
+    fn level_square(&mut self, mid: Vector2, half: f32, blend: f32, y: f32) {
+        if self.h.len() != N * N || !(mid.x.is_finite() && mid.y.is_finite() && y.is_finite() && half > 0.0 && blend > 0.0) { return; }
+        let span = |m: f32| (((m - half - blend + HALF) / STEP).max(0.0) as usize, (((m + half + blend + HALF) / STEP).ceil().max(0.0) as usize).min(N - 1));
+        let ((i0, i1), (j0, j1)) = (span(mid.x), span(mid.y));
+        for j in j0..=j1 { for i in i0..=i1 {
+            let d = (((i as f32 * STEP - HALF) - mid.x).abs() - half).max(0.0).hypot((((j as f32 * STEP - HALF) - mid.y).abs() - half).max(0.0));
+            if d >= blend { continue; } let k = j * N + i; self.h[k] = lerp(y, self.h[k], smooth(0.0, blend, d)); if d <= 0.0 { self.rock[k] = 255; }
+        } }
+    }
     #[func] pub fn sea(&self, share: f32) -> f32 { crate::garden::water_level(self, share) }
     #[func]
     pub fn height(&self, x: f32, z: f32) -> f32 {

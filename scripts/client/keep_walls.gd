@@ -57,7 +57,7 @@ static func at(ter: Terrain, p: Variant, more := 8.0) -> KeepWalls:
 	for k: KeepWalls in ter.walls.values(): var d := (q - k.mid).abs(); if maxf(d.x, d.y) < Keeps.N * Keeps.TILE * 0.5 + more: return k
 	return null
 static func of(ter: Terrain, keep: String) -> KeepWalls: return ter.walls.get(keep)
-## The walls stand from now on. `Terrain.level` does it the first time, so this is for a keep that rises again.
+## The walls stand from now on. `Terrain.level_keep` does it the first time, so this is for a keep that rises again.
 static func raise(ter: Terrain, keep: String) -> KeepWalls:
 	if not ter.walls.has(keep): ter.walls[keep] = make(ter, keep); _list(ter)
 	return ter.walls[keep]

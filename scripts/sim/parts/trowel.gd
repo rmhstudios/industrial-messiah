@@ -33,7 +33,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	var l := []; var seen := {}
 	for id in Array(a[0]).slice(0, MOST): if id is int and not seen.has(id): seen[id] = true; var b: Factory.B = s.fac.all.get(id); if b and Factory.gap(b, p.p2()) <= REACH: l.append(b)
 	l.sort_custom(func(x, y): return x.center().distance_squared_to(p.p2()) < y.center().distance_squared_to(p.p2()))
-	var done := []; var no := ""; var short := false
+	var done := []; var deed := []; var no := ""; var short := false
 	for b: Factory.B in l:
 		var to: int = a[1]
 		if to == 0:
@@ -41,8 +41,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
 		var c := bill(b, to, s.covenant, s.mod("build_cost")); if not s.can_afford(c[0]): short = true; continue
-		s.pay(c[0]); s.refund(c[1]); s.fac.refit(b, to); done.append([b.id, to])
-	if done: _said(done, p.peer, p.seq); s.happen("raised", p.name, [done.size()])
+		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); s.fac.refit(b, to); done.append([b.id, to])
+	if done: _said(done, p.peer, p.seq); s.parts.undo.raised(p, deed); s.happen("raised", p.name, [done.size()])
 	else: s.emit.call("raised", [[], p.peer, p.seq], p.peer)   # so that whoever showed it already takes it back
 	if short: s.toast("Not enough materials in company storage", "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)

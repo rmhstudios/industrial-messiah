@@ -2064,3 +2064,22 @@ func test_trowel_build() -> void:
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
 	# one water skin after the other
 	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)
+
+## Taking back: the host's own game does it, and a guest sees it before the host has answered. The host's word wins.
+func test_undo() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f = w.feature("undo"); p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos
+	var row := func(x: int) -> Array: return range(4).map(func(i): return [Vector2i(x + i, 36), 0])
+	ok(f.hinted("done") == "done", "nothing to take back, nothing offered"); w.guess.act("line", ["wall", row.call(36)]); await seconds(0.4)
+	ok(f.deeds.size() == 1 and f.deeds[0][0] == "built" and f.deeds[0][1].size() == 4, "told of it: %s" % [f.deeds]); ok(f.hinted("done\nWall") == "done     {undo} take back\nWall", "offered: %s" % f.hinted("done\nWall"))
+	var had: int = s.storage.values().reduce(func(a, n): return a + n, 0); p.command("undo"); await seconds(0.4)
+	ok(w.fac.at(Vector2i(36, 36)) == null and s.fac.at(Vector2i(36, 36)) == null and f.deeds.is_empty() and s.storage.values().reduce(func(a, n): return a + n, 0) > had, "taken back: %s" % [f.deeds])
+	# as a guest
+	w.guess.act("line", ["wall", row.call(36)]); await seconds(0.4); var told := []; var ids: Array = f.deeds[-1][1].duplicate(); s.emit = func(m, d, _to = 0): told.append([m, d])
+	var plate: int = w.st.storage.plate; Net.sim = null; p.command("undo"); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage.plate > plate and f.deeds.is_empty(), "gone at once, and paid back")
+	w._on("undo", [Net.sent, [], []]); ok(ids.all(func(id): return w.fac.all.has(id)) and w.fac.at(Vector2i(39, 36)) != null, "the host kept them: there again")
+	Net.sim = s; w._on("undo", [Net.sent, [["built", ids, Undo.REACH]], null]); Net.sim = null; p.command("undo"); w._on("undo", [Net.sent, [], ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and f._kept.is_empty(), "the host took them: they stay gone")
+	# what is still on its way is left to the host: nothing older disappears in its place
+	w._on("undo", [Net.sent, [["built", [], Undo.REACH], ["built", [ids[0]], Undo.REACH]], null]); w.placed([ids[0], "wall", Vector2i(36, 36), 0, 100.0, "", ""], false)
+	w.guess.act("build", ["wall", Vector2i(40, 40), 0]); var temp: int = w.fac.at(Vector2i(40, 40)).id; p.command("undo"); ok(w.fac.all.has(ids[0]) and w.fac.all.has(temp) and f.deeds.size() == 2, "waits for the host"); w._on("badd", [9001, "wall", Vector2i(40, 40), 0, 100.0, "", ""]); w._on("bdel", [9001, false]); w._on("undo", [Net.sent, [["built", [], Undo.REACH]], [9001]]); w.guess.caught_up(Net.sent)
+	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
+	Net.sim = s; leave(w)

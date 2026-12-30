@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -15,6 +15,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
+| [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
@@ -22,6 +23,23 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 **Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Taking back
+
+Ctrl + Z, on a controller RB while building, taking down or holding the trowel, takes back the last thing **you** did. Press again for the one before, ten in all.
+
+| What you did | Taking it back |
+|---|---|
+| Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
+| Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
+| Took something down | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
+
+- You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.
+- What cannot come back is said: the ground is taken, something stands on it, or the stores do not hold the price. Press once more to give it up and go on to the deed before.
+- What is already gone is passed over. What raiders break is not your deed.
+- You must be within 60 m, 170 m for a line. It does not work while you are fallen or in a game, nor for what is built on the Behemoth.
+- The host remembers your deeds only until you leave.
 
 ## Tiers
 

@@ -9,10 +9,16 @@ var erg_left: PackedFloat32Array: get = _left
 
 ## fields: the only ones that bear any, all of it. Empty: every one its share.
 func _init(t: Terrain, total: float, fields: Array = []) -> void:
-	var e := PackedFloat32Array()
-	var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
-	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); e.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
-	nat.setup(t.nat, t.seed, total, e)
+	_t = t; var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
+	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); _ergs.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
+	_lay(total)
+var _t: Terrain; var _ergs := PackedFloat32Array(); var _total_ := 0.0
+func _lay(total: float) -> void: _total_ = total; nat.setup(_t.nat, _t.seed, total, _ergs)
+## `k` times as much of everything: what lies there, what was taken and what there was at the start. So every share stays what it was. Whoever holds `nat`
+## keeps it. The claims have to be set again.
+func widen(k: float) -> void:
+	var a := nat.amounts(); var had := nat.extracted; _lay(_total_ * k); for i in a.size(): a[i] *= k
+	nat.load_amounts(a); nat.extracted = had * k
 
 func _reserve() -> float: return nat.reserve
 func _extracted() -> float: return nat.extracted

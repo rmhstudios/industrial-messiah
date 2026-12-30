@@ -3,7 +3,7 @@ extends SceneTree
 ## says what is old. A page asks for a table with a line `<!-- data:NAME -->` and ends it with `<!-- /data -->`. NAME is a key of `TABLES`, and
 ## what follows a second colon is handed to it, as in `buildings:Power`.
 const DIR := "res://docs/wiki/"
-const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
+const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
 	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings}
 
@@ -94,7 +94,7 @@ func _beasts() -> Array: return _table(["", ">Group", ">Runs, m/s", "Once tame"]
 func _deeds() -> Array: return _table(["Deed", "How"], Data.ACHIEVEMENTS.values().filter(func(d): return not d.has("secret")).map(func(d): return ["**%s**" % d.name, d.desc]))
 func _secrets() -> Array: return _table(["Deed", "How"], Data.ACHIEVEMENTS.values().filter(func(d): return d.has("secret")).map(func(d): return ["**%s**" % d.name, d.desc]))
 func _crews() -> Array:
-	return _table(["Size", ">Players", ">Manna in the garden", ">Talents for research, charters", ">Raids", ">Harvesters"], PLAYED.map(func(i): var c: Dictionary = Data.CREWS[i]; return ["**%s**" % c.name, c.players, _num(_reserve(i)), "×" + _num(c.cost), "×" + _num(c.raid), c.fleet]))
+	return _table(["", ">Raids reckon with", ">Manna in the garden", ">Talents for research, charters", ">Raids", ">Harvesters"], PLAYED.map(func(i): var c: Dictionary = Data.CREWS[i]; return ["**%s**" % c.name, c.players, _num(_reserve(i)), "×" + _num(c.cost), "×" + _num(c.raid), c.fleet]))
 func _guide() -> Array:
 	var keys := {build = "B", hit = "left mouse", use = "E", market = "P", swap = "1", plant = "H", auto = "F"}
 	return _table([">Step", "Do", "Why"], range(Data.OBJECTIVES.size()).map(func(i): var d: Dictionary = Data.OBJECTIVES[i]; return [i + 1, d.text.format(keys), d.why.format(keys)]))

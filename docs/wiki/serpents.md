@@ -57,7 +57,7 @@ Deep grass is marked on the map with a ring. There are five places, each 60 m to
 
 ## Killing one
 
-A serpent has 900 health and 12 % more for every rank. In a world for a [Group](multiplayer.md#crew-size) it has 1.6 times as much.
+A serpent has 900 health and 12 % more for every rank. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it has 1.6 times as much.
 
 - Strike it while it rises or circles, from within 13 m of its head. The sword does 80 % of its damage.
 - Great bows shoot it while it circles.

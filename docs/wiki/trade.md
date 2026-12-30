@@ -17,9 +17,9 @@ Every good has a price and a depth, listed under [Items](items-and-recipes.md#it
 - **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass.
 - **Selling all the time.** A line that sells a ninth of the depth every minute settles at 37 % of the price, and that is the most one good can earn. A line that sells more earns less. At half that rate you keep 61 % of the price and still earn 82 % of the most.
 
-For Solo that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
+For one person that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
 
-**What makes the market deeper:** a Group has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
+**What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
 
 ## Buying
 
@@ -35,7 +35,7 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 2. Find the camp on the map (M), a green dot.
 3. Press **E** in front of them. The line shows the price before and after. If you carry several things, they take the one that gains the most.
 
-- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: in a Group with four it is 17 %.
+- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: with four it is 17 %.
 - Above the full price it sinks back by itself, as fast as a low price recovers.
 - They then move on, at least 250 m away, and do not take the same thing twice in a row.
 - Nothing can be built within 7 m of the camp.
@@ -67,9 +67,9 @@ From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a tim
 
 | Rank | 0 | 3 | 6 | 9 | 12 and later |
 |---|--:|--:|--:|--:|--:|
-| Solo, talents | 200 | 1,850 | 17,150 | 158,860 | 1,471,170 |
+| Talents | 200 | 1,850 | 17,150 | 158,860 | 1,471,170 |
 
-A Group pays twice that. An early gift is the cheap one, and standing does not fade by itself.
+A world that has grown pays twice that. An early gift is the cheap one, and standing does not fade by itself.
 
 Standing goes from -40 to 100. From 40 on a house is angered only half as easily by what you do on its fields, below 0 more easily. A gift also takes away 19 % of the wrath that brings a raid, and a filled contract angers the rival of that house by 8 %. *Contracts* shows the wrath of each. What angers them and whom they send: [Houses and raids](houses-and-raids.md).
 

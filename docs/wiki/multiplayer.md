@@ -17,18 +17,20 @@ Choose *Join a crew*, enter the address and, if there is one, the password. An a
 
 Everybody needs the same version and build of the game. If they differ, the message says who has the older one. The game [updates itself](settings.md#updates) at the next start.
 
-## Crew size
+## A world grows with its crew
+
+Every world begins with the numbers for one person. When a second person has played in it for an hour, it grows for good:
 
 <!-- data:crews -->
 
-| Size | Players | Manna in the garden | Talents for research, charters | Raids | Harvesters |
+|  | Raids reckon with | Manna in the garden | Talents for research, charters | Raids | Harvesters |
 |---|--:|--:|--:|--:|--:|
-| **Solo** | 1 | 9,000,000 | ×1 | ×1 | 10 |
-| **Group** | 4 | 18,000,000 | ×2 | ×1.9 | 26 |
+| **Alone** | 1 | 9,000,000 | ×1 | ×1 | 10 |
+| **Together** | 4 | 18,000,000 | ×2 | ×1.9 | 26 |
 
 <!-- /data -->
 
-You choose the size when you start a world, and it cannot be changed later. Any world still takes up to 8 players. Raids also grow a little with the number of players who are there, and the houses bear more before they raid.
+What is taken doubles with what lies in the ground, so your rank and the way to the next stay as they are. A friend who only looks in for less than an hour changes nothing. Up to 8 players can be in any world. Raids also grow a little with the number of players who are there, and the houses bear more before they raid.
 
 ## If a friend cannot get in
 
@@ -110,6 +112,6 @@ A server keeps a world open without a host. It rests while nobody is on it.
 ./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Garden"
 ```
 
-`--crew 0` is Solo, `--crew 1` is Group. The same name goes on with the same world. Everything else is in [the server guide](../SERVER.md).
+`--crew 1` begins as a world that has grown, `--crew 0` as one for one person. The same name goes on with the same world. Everything else is in [the server guide](../SERVER.md).
 
 [All pages](README.md) · [Pranks and rescue](pranks-and-rescue.md) · [Scapegoat and chronicle](scapegoat-and-chronicle.md) · [Settings](settings.md) · [Controls](controls.md)

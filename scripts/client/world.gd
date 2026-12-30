@@ -36,6 +36,10 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	fertile = "res://scripts/client/features/fertile.gd",
 	wings = "res://scripts/client/features/wings.gd",
 	raids = "res://scripts/client/features/raids.gd",
+	undo = "res://scripts/client/features/undo.gd",
+	copy = "res://scripts/client/features/copy.gd",
+	beckon = "res://scripts/client/features/beckon.gd",
+	ledger = "res://scripts/client/features/ledger.gd",
 }
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing

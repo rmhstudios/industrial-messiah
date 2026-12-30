@@ -79,6 +79,9 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
+	undo = "res://scripts/sim/parts/undo.gd",
+	beckon = "res://scripts/sim/parts/beckon.gd",
+	ledger = "res://scripts/sim/parts/ledger.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came

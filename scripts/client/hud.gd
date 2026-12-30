@@ -410,7 +410,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F1: command("bare")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
 		KEY_F12: command("picture")
-		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
+		_: var a := Pad.extra(e, true); if a != "": command(a)
 func command(a: String) -> bool:
 	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
 	match a:

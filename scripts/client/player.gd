@@ -76,6 +76,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			else: _release()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
+		elif e.button_index == MOUSE_BUTTON_MIDDLE:
+			if e.pressed: command("copy")
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -96,10 +98,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_TAB: command("overview")
 			KEY_SPACE: command("jump")
 			KEY_ALT: command("roll")
-			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
+			_: var a := Pad.extra(e, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
-const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]
 func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return

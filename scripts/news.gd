@@ -16,6 +16,7 @@ const ALL := [
 		["The autopilot unloads at the cottage", "When there is no harvester pad, or every pad is full. A marker over the harvester says why it stands still."],
 		["Softer footsteps, and a quieter game", "Music and effects are half as loud at the same setting. Voices stay as they were."],
 		["Mute in background", "Settings, Sound."],
+		["The game keeps itself up to date", "It loads the next version while you play. Can be turned off in Settings, Game."],
 		["Discord shows your friends what you are doing", "Can be turned off in Settings, Game."],
 		["A developer console", "The key left of 1. find and cvarlist show what there is. Cheats need sv_cheats 1 from the host, and a world in which one was used gives no more deeds."],
 		["The Windows game has its own icon", ""],

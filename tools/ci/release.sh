@@ -2,6 +2,7 @@
 # Packs the three exported builds in dist/, the one for Windows as a zip and as one single file, and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
 # main publishes v<Data.VERSION> if it does not exist yet, and always replaces the pre-release "latest". A pushed tag v1.2.3
 # works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title.
+# Games out there update themselves: scripts/update.gd looks for exactly these four file names, and for what is inside them now. Another name, and nobody gets the next version.
 set -euo pipefail
 cd "$(dirname "$0")/../.."; mkdir -p out; O=$PWD/out
 (cd dist/IndustrialMessiah-windows && zip -qr "$O/IndustrialMessiah-windows.zip" .)

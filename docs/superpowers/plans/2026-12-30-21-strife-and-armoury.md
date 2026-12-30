@@ -11,7 +11,10 @@ Designs: `specs/2026-12-30-21-strife-design.md` and `specs/2026-12-30-22-armoury
 | 3 | What is seen of 1 and 2: toasts, Standing, map, chains, banner, ghost, spoils on the ground, guide | `scripts/client/**` but `player.gd`, `figures.gd` | 1, B |
 | 4 | Weapons: rules, tiers, imbuements as things that are made, the byte in the message | `scripts/sim/**`, `scripts/data.gd`, `scripts/wire.gd`, `scripts/net.gd` | 2 |
 | 5 | Weapons in the hand: strokes, beats, specials, particles, the shop's window | `native/src/strokes.rs`, `tempo.rs`, `figures.rs`, `scripts/client/**`, `shaders/` | 3, 4, A |
-| 6 | Captains of the high places and what they leave | to be laid out when 5 is played | 5 |
+| C | The keeps: pieces, and the first whole one, the king's bedchamber | `tools/blender/keeps.py`, `assets/models/keeps/`, `scripts/sim/keeps.gd` (the maps alone) | B |
+| 6 | Keeps: walls that hold people, blows and sight, the way through them, chambers that wake, gates, keepers, caskets | `scripts/sim/**`, `native/src/`, then `scripts/client/**` | 2, 3, C |
+| 7 | The other three keeps | as C | the first has been seen and liked |
+| 8 | The four captains and what they leave | to be laid out when 5 and 6 are played | 5, 6 |
 
 Tasks A and B work in a worktree of their own. No two tasks that run at once share a file.
 
@@ -30,3 +33,5 @@ Tasks A and B work in a worktree of their own. No two tasks that run at once sha
 **Items (task 2).** Appended to `Data.ITEMS` in this order, never before the old ones: `blade_shard` Broken blade, `shroud` Shroud, `quill` Black quill, `ember` Live ember, `seal` Seal of wrath. Not in `Data.BUYABLE`, and no machine takes them.
 
 **Weapons (tasks A, 4, 5).** Ids `sword`, `gideon`, `abishai`, `breaker`. A model lies in the frame of the blades in `people.py`: the hand's grip is the origin, x across the blade, y along it to the tip, z through it, metres. Files `arms/ID.glb`, at most 9000 corners, and `arms/ID_far.glb`, at most 1200. One model holds all five tiers: UV2 of a corner is (first tier, last tier) that shows it, 1 to 5. Vertex colour alpha is 1 at the edge that cuts and 0 at the grip, for heat and imbuements. `arms.py` prints for each: grip of the second hand, where the edge begins and ends. What somebody holds goes with their pose: one byte, weapon in bits 0 to 4 and tier in 5 to 7. Imbuements go with `gear`.
+
+**Keeps (tasks C, 6).** `Keeps.MAPS: {og = [...]}`, rows of letters, one letter for a tile of 2 m, 36 x 36 at most, first row in the north (-z), middle of the map on `Terrain.outposts[i]` snapped to 2 m, the gate towards the field. `#` wall, `.` floor under the sky, `,` floor under a roof, `D` a door, `G` the gate, `I` the inner gate, `P` a pillar, `~` slime, `f` a fire, `c` a casket, `1` to `9` where the enemies of that chamber stand, `K` a keeper, `B` the captain, `A` the altar. What is not on the map is outside.

@@ -78,21 +78,28 @@ Announced and led as now, 45 s after the horn, 60 s more for whoever has the har
 - It is yours as long as anything of yours stands there. Left empty for 20 minutes of play, the house comes back.
 - Worlds from before: ground with a building on it, or beside a field with a charter, counts as broken.
 
-## 3. High places: a stronghold with a captain
+## 3. High places: a walled keep, full of enemies, with a captain in the middle
 
-The four farthest rocks, beside the fields 4 to 7, are one for each house, and there its captain waits. They are found, not announced: a gate and two great braziers can be seen from the field.
+The four farthest rocks, beside the fields 4 to 7, are one for each house. On each stands a whole keep that is walked through and fought through, chamber by chamber. It stands in the world itself: no loading, friends come in through the gate whenever they like, and its fires are seen from the field. Each rock is flat over a disc of 80 m, so a keep is some 70 m across.
 
-| Where, house | Captain | How they fight | What they leave, once and finished |
-|---|---|---|---|
-| Vale of Siddim, Hiddekel | **Og of Bashan** (Deuteronomy 3:11), a giant with an iron bedpost | Slow, wide, the ground shakes. The post sticks in the earth after the great blow, and then he is open | **The iron bed**: a heavy blow sends a wave through the ground |
-| Valley of Dry Bones, Gihon | **Agag** (1 Samuel 15:32), who came delicately | A duelist with two shrouded ones. Turns every quick blow, answers it, and is only open after his own third | **The delicate step**: the first blow after a roll strikes twice and no guard holds it |
-| Field of Blood, Pison | **Nimrod**, a mighty hunter (Genesis 10:9) | Keeps his distance, marks one of you and shoots three times. Breaking his line of sight costs him the mark | **The hunter's eye**: whoever you struck last is seen through walls, and each blow on them counts a little more |
-| Land of Nod, Euphrates | **Tubal-cain** (Genesis 4:22), who taught every artificer | A smith among fires. He heats his hammer at an anvil, and the anvil can be cooled with a water skin or broken | **The first furnace**: whoever you fell bursts into fire that catches the next |
+**The way through.** Gate, a ring of six to eight chambers and passages round the outside, an inner gate, and in the middle the court of the captain, 26 m wide. Passages and most chambers have a roof and are lit by fires alone, courts are open. The inner gate has two bars. Each is held by a keeper, a champion, in a chamber of his own on either side. Friends may part and take one each, someone alone takes them one after the other. 10 to 15 minutes for whoever has the weapons for it.
 
-- A captain has the garrison of the rock before him, and calls what is left of it at half his health. His health counts the people within 60 m, 1 + 0.55 for each further one.
-- Whoever leaves the rock gives him his health back in 20 s. Whoever falls wakes at home as always.
-- What he leaves is **finished and cannot be made**. One for everybody who stood on the rock. He can be called back by laying five seals of wrath on his altar, for spoils and for whoever was not there.
-- Building there is free once he has fallen, as on any rock.
+| Where, house | The keep | What is only there | Captain, and how he fights | What he leaves, once and finished |
+|---|---|---|---|---|
+| Vale of Siddim, Hiddekel | **The king's bedchamber**: huge halls, doors for a giant, everything too large | Slime pits (Genesis 14:10) that hold whoever steps into them, friend and foe | **Og of Bashan** (Deuteronomy 3:11). Slow, wide, the ground shakes. The iron bedpost sticks in the earth after the great blow, and then he is open | **The iron bed**: a heavy blow sends a wave through the ground |
+| Valley of Dry Bones, Gihon | **The house of veils**: narrow, hung with cloth, heaps of bones | Veils that hide who stands behind them. A blade cuts them down, a fire burns them away | **Agag** (1 Samuel 15:32), who came delicately, with two shrouded ones. He turns every quick blow, answers it, and is open after his own third | **The delicate step**: the first blow after a roll strikes twice and no guard holds it |
+| Field of Blood, Pison | **The hunter's lodge**: long galleries with ledges above them | Shooters on ledges, and shields of hide on wheels to push before you | **Nimrod**, a mighty hunter (Genesis 10:9). He keeps his distance, marks one of you and shoots three times. Out of his sight the mark is gone | **The hunter's eye**: whoever you struck last is seen through walls, and each blow on them counts a little more |
+| Land of Nod, Euphrates | **The first forge**: channels of fire, hammers, bellows as large as a house | Fire that breathes over the way in a beat one can learn, and hammers that fall | **Tubal-cain** (Genesis 4:22), who taught every artificer. He heats his hammer at an anvil, and the anvil can be cooled with a water skin or broken | **The first furnace**: whoever you fell bursts into fire that catches the next |
+
+- **Who is in it.** 16 enemies in the first, 26 in the last, in groups of 2 to 5 to a chamber, times 1 + 0.35 for each person beyond the first inside. A chamber wakes when somebody comes in or is heard, not all at once. At most 40 are awake anywhere. Whoever flees through a door is followed one chamber far.
+- **They know the way.** Inside, raiders walk round walls and through doors: Rust keeps the way to each person on a grid of 1 m.
+- **Whoever falls** wakes at home as always. What has been cleared stays cleared as long as somebody of the crew has been inside within the last 10 minutes, so there is a way back. After that the keep fills again, and the keepers with it.
+- **The captain** has the health for one, times 1 + 0.55 for each further person in the court. The inner gate falls shut behind the last who is in, opens again if all are dead or gone, and he is whole again then. At half his health he does something new.
+- **Caskets** stand in side chambers, three to a keep: spoils, parts, and in one of them the pattern of a weapon.
+- What he leaves is finished and cannot be made. One for everybody who was in the court. An altar with five hollows stands there: five seals of wrath call him back, alone.
+- **When he has fallen the wall falls down flat** (Joshua 6:20), and the ground with its ore is free to build on. The court and the altar stay. Nothing built there after 20 minutes of play: the keep rises again, whole.
+- Nobody builds, lands or digs within the walls while it stands. They are 6 m high, too high to climb.
+- One plan for host and client: a map in letters, one for each tile of 2 m, in `scripts/sim/keeps.gd`. Walls, doors, posts, fires, caskets and what is drawn all come from it, so a new keep is a new map and a captain.
 
 ## 4. Spoils
 

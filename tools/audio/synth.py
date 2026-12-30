@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|steps]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -74,15 +74,30 @@ def splash():
         for n in range(11 + i*2): l = R.uniform(.03, .08); f = R.uniform(380, 1500); t = T(l); x.append((R.uniform(.02, .55), np.sin(TAU*(f*t + f*5*t*t))*np.exp(-t/l*4)*np.clip(t/.003, 0, 1)*R.uniform(.05, .22)))
         save(f'splash{i+1}', mix(d, *x), .5)
     R = keep
+def steps():
+    """Bare soles, as a microphone near the ground would hear them. Each step is a crowd of tiny grains, every one its own scrap of noise with its own colour,
+    length and soft edges, strewn as a foot sets them off: the heel comes down, the weight rolls over, the toes push off. Nothing with a pitch, no boom, no beat."""
+    global R; keep, R = R, np.random.default_rng(61)
+    def strewn(d, short, long, dark, swells):   # each swell: when, how long, how many grains, how loud, and from which to which pitch
+        x = np.zeros(int(d*SR))
+        for at, wide, n, a, lo, hi in swells:
+            for _ in range(n):
+                f = lo*(hi/lo)**R.random(); l = max(R.uniform(short, long), 2/f); w = 2**R.uniform(.8, 1.4); g = filt(noise(l + .01), f/w, f*w, 1)[int(.01*SR):]; k = np.arange(len(g))/len(g); up = R.uniform(.3, .55)
+                i = int(np.clip(R.normal(at, wide), .002, d - l - .012)*SR); x[i:i + len(g)] += g/g.std()*np.sin(np.pi*.5*np.minimum(k/up, (1 - k)/(1 - up)))**2*a*(f/600)**-dark*np.exp(R.normal(0, .25))
+        return filt(filt(x, 190, None, 3), None, 3600, 1)   # no boom below, and softer the higher
+    def even(n, x, to):   # no grain sticks out, and each is as loud to the ear as the others: what counts is the strength of the middle pitches while it is loudest
+        loud = lambda y: np.sqrt(np.convolve(filt(y, 500, 6000, 1)**2, np.ones(2205)/2205).max()); x = sat(x, .3/loud(x)); save(n, x, np.abs(x).max()*to/loud(x))
+    for i, (d, at, heel, roll, toe, c) in enumerate(((.27, .17, 1., .75, .6, 1.), (.24, .24, .7, 1., .4, 1.2), (.31, .14, .9, .5, .95, .9), (.25, .20, 1., .4, .35, .8), (.29, .16, .5, .7, 1.1, 1.1), (.26, .28, .8, 1., .7, 1.35))):   # blades that bend and brush past
+        even(f'step_sand{i+1}', strewn(d, .005, .015, .35, ((d*at, d*.06, 36, heel, 290*c, 1500*c), (d*(at + .24), d*.10, 44, roll*.8, 340*c, 2500*c), (d*(.64 + .02*i), d*.07, 30, toe*.7, 360*c, 2900*c))), .06)
+    for i, (d, at, heel, grit, toe, c) in enumerate(((.16, .15, 1., .5, .6, 1.), (.14, .22, 1., .8, .3, 1.2), (.19, .13, .7, .5, 1., .9), (.15, .18, .9, .3, .8, .85), (.17, .20, .6, 1., .7, 1.1), (.13, .26, 1., .6, .45, 1.3))):   # a dry sole on stone or planks, and the dust under it
+        even(f'step_rock{i+1}', strewn(d, .003, .009, .15, ((d*at, d*.055, 40, heel, 270*c, 1600*c), (d*(at + .24), d*.11, 44, grit*.4, 600*c, 3200*c), (d*(.60 + .025*i), d*.06, 28, toe*.6, 300*c, 1900*c))), .042)
+    R = keep
 def dye():
     """A robe goes into the vat: a small splash, three drops that rise D, A, D, and the linen is wrung once."""
     global R; keep, R = R, np.random.default_rng(81); d = .7; t = T(.36); wring = filt(noise(.36), 420, 1900)*np.sin(np.pi*t/.36)**2*(.45 + .55*np.sin(TAU*np.cumsum(23 + 26*t/.36)/SR)**2)
     save('dye', mix(d, (0, filt(noise(.20), 380, 2600)*env(.20, .005, None, 2.8)*.55), (.02, filt(noise(.3), 1600, 6500)*env(.3, .05, None, 3)*.12), *[(.10 + i*.09, drop(f, .13)*.5) for i, f in enumerate((587.3, 880, 1174.7))], (.32, wring*.6)), .45); R = keep
 def sfx():
-    drum(); fight(); splash(); tablets(); dye(); bone(); snap()
-    for i in range(4):
-        d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
-        d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
+    drum(); fight(); splash(); tablets(); dye(); bone(); snap(); steps()
     d = 1.1; save('shield', verb(mix(.9, (0, brass(.9, 440, 4)*.5), (.006, brass(.9, 660, 5)*.35), (0, thump(.3, 130, 70)*.5), (0, filt(noise(.12), 2200, 7000)*env(.12, .001, .08)*.25)), 1.2, .3, 6000)[:int(d*SR)], .5)   # a halo is struck like a small bowl
     d = .34; save('dart', mix(d, (0, wood(.16, 520, 40, 3)*.55), (.004, breathe(.24, 1300, 6200, .18)*1.1), (.01, sweep(.16, 760, 300, 5)*env(.16, .002, .12)*.25)), .5)   # a reed pipe spits a thorn
     d = 1.4; t = T(.9); save('harpoon', mix(d, (0, thump(.6, 140, 40)*1.1), (0, wood(.4, 150, 16, 5)*.8), (.005, np.minimum(t/.004, 1)*sum(np.sin(TAU*73.4*k*t*(1 + .010*np.exp(-t*9)) + k)/k for k in range(1, 9))*np.exp(-t*5)*.35), (.02, breathe(.9, 500, 3400, .12)*.8)), .8)   # the string of a great bow
@@ -392,4 +407,4 @@ def flood():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, steps=steps)[a]()

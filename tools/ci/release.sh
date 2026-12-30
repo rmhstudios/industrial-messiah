@@ -4,6 +4,7 @@
 # works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title.
 # Every file is called after its release: IndustrialMessiah-v1.2.3-windows.exe, and IndustrialMessiah-latest-windows.exe in the pre-release.
 # mac_shaders.sh asks for the Mac build by that name.
+# Games out there update themselves: scripts/update.gd looks for exactly these four names, and for what is inside them now. Another name, and nobody gets the next version.
 set -euo pipefail
 cd "$(dirname "$0")/../.."; rm -rf out pack; mkdir pack; O=$PWD/pack
 (cd dist/IndustrialMessiah-windows && zip -qr "$O/windows.zip" .)

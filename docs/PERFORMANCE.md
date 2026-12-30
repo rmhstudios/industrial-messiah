@@ -30,8 +30,8 @@
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |
 | Collision | Height map and tile grid. The physics server is switched off |
-| Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows |
-| Textures | 77 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
+| Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows. With strokes on the world one more for each side that faces you, two where one size of dab gives way to the next, about a third of the picture |
+| Textures | 77 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. `strokes` adds 5.6 MB. *Texture detail: Half* leaves out the biggest level, 18 MB |
 | Interface | Readouts update at 2 Hz. Windows are filled 2 ms per frame, the big ones are kept and shown again |
 | Saving | Only a copy is made between two ticks, 1.8 ms for 2300 buildings, was 6. Rust hands over all belts and machines in one call, the rest of a building's row is kept and replaced only after a change (`Factory.capture`). Unpacking, packing and writing happen on another thread |
 

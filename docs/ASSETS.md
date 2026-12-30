@@ -8,7 +8,7 @@
 | `tools/audio/clocks.flac` | ticks from freesound.org, not altered: [212181](https://freesound.org/people/OwlStorm/sounds/212181/) by OwlStorm and [339069](https://freesound.org/people/cabled_mess/sounds/339069/) by cabled_mess | CC0 |
 | Piano in the music | recordings of the Salamander Grand Piano V3 by Alexander Holm ([github](https://github.com/sfzinstruments/SalamanderGrandPiano)), pitched and softened; the samples are not in the repository | CC BY 3.0: name the author in the game's credits |
 | `tools/art/scans/` | Packed by `tools/art/pack_textures.py` from [Poly Haven](https://polyhaven.com): concrete_wall_003, blue_metal_plate, rusty_metal_02, rock_face_03, cliff_side, brown_leather, sandstone_cracks, sand_01 | CC0 |
-| `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise`, `cloth`, `ripple` and `pan` are generated from nothing | CC0 |
+| `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise`, `cloth`, `ripple`, `pan` and `strokes` are generated from nothing | CC0 |
 | `assets/fonts/Nunito.ttf` | [Google Fonts](https://fonts.google.com/specimen/Nunito) | SIL OFL 1.1, text beside the file. Everything to read |
 | `assets/fonts/Forum.ttf` | [Google Fonts](https://fonts.google.com/specimen/Forum) | SIL OFL 1.1, text beside the file. The name of the game, titles and the words of the menu |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file. The film |

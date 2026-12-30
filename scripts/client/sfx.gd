@@ -23,7 +23,10 @@ func _process(dt: float) -> void:
 	_quiet += dt; if muted or _quiet < _again: return
 	if AudioServer.get_time_since_last_mix() < 1.0: _again = 1.5; return
 	_quiet = 0.0; _again = minf(_again * 2.0, 60.0); var d := AudioServer.output_device; AudioServer.output_device = "Default"; if d != "Default": AudioServer.output_device = d
-func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
+const LOUD := 0.32   ## what 100 % is: half as loud to the ear as the files are
+## How loud the music or the effects are now. Voices have their own bus, so the crew is heard in the background too.
+func loud(b: String) -> float: return 0.0 if Settings.v.hush and Settings.away else LOUD * (Settings.v.music if b == "Music" else Settings.v.sfx)
+func _vol() -> void: _bus("Master", Settings.v.master); for b in ["Music", "Effects"]: _bus(b, loud(b))
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 
 func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:

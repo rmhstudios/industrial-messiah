@@ -9,7 +9,7 @@ uniform sampler2D room_t : filter_nearest, repeat_disable, hint_default_black;  
 uniform sampler2D life_t : filter_linear, repeat_disable, hint_default_white; uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform float level = -999.0;   // of the water
 uniform float thin = 1.0;       // share of the tufts that are there
-global uniform float storm;
+global uniform float storm; global uniform vec3 middle;   // of the thick grass: your eyes, or you when you are seen from behind
 instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two
 instance uniform vec2 cell = vec2(1.0, 0.62);                  // side of a cell, size of a tuft
 uniform vec4 push[12]; uniform int push_n = 0;   // who wades through: x, y, z, reach
@@ -21,7 +21,7 @@ float tall(vec2 p) {
 }
 void vertex() {
 	vec3 mid = MODEL_MATRIX[3].xyz, v = VERTEX - mid; uvec3 key = uvec3(ivec3(ivec2(round(mid.xz * 16.0)) + 65536, int(cell.x * 100.0))); vec3 a = vec3(dice(key) >> 8u) / 16777215.0, b = vec3(dice(key + 7919u) >> 8u) / 16777215.0;
-	vec2 at = mid.xz + (a.xy - 0.5) * cell.x; float far = distance(vec3(at.x, CAMERA_POSITION_WORLD.y, at.y), CAMERA_POSITION_WORLD), size = (span.y > 0.0 ? smoothstep(span.x, span.y, far) : 1.0) * (1.0 - smoothstep(span.z, span.w, far));
+	vec2 at = mid.xz + (a.xy - 0.5) * cell.x; float far = distance(at, middle.xz), size = (span.y > 0.0 ? smoothstep(span.x, span.y, far) : 1.0) * (1.0 - smoothstep(span.z, span.w, far));
 	float room = a.z < thin && max(abs(at.x), abs(at.y)) < 960.0 ? textureLod(room_t, at / 2048.0 + 0.5, 0.0).r : 0.0, grown = room * smoothstep(0.0, 0.22, textureLod(life_t, at / 2048.0 + 0.5, 0.0).r - 0.30 - 0.45 * b.x);
 	high = v.y; pale = 0.0; vec3 root = vec3(at.x, mid.y, at.y);
 	if (grown * step(0.001, size) < 0.12) { VERTEX = root; } else {

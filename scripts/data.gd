@@ -538,9 +538,12 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## Seconds from raid to raid when no house is a friend, see Sim.hostility.
-const RAID_EVERY := Vector2(2000, 2900)
-## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
-static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
+const RAID_EVERY := Vector2(1200, 1800)
+const RAID_FIRST := 1800.0   ## and to the very first, whatever your rank is: nobody plays for hours and meets nobody
+## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
+static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
+## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.
+const ROGUE := {rank = 4, every = Vector2(1500, 2400)}
 const LIGHT_DMG := 18.0
 const HEAVY_DMG := 42.0
 const WORM_HP := 900.0

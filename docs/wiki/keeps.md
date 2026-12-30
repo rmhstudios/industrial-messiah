@@ -21,7 +21,7 @@ Every keep shows you who lives there: a scene when you first come to its gate, a
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
 - The second time in the same garden you see only the last 3 seconds.
-- It does not begin while an enemy is near you or a raid is on. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
+- It does not begin while an enemy is near you, a raid is on or a window is open. The one at the gate waits and begins when you next stand before the gate with nothing in the way. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
 
 ## Inside
 

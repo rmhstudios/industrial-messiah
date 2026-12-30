@@ -23,16 +23,16 @@ const GATE := {keep = "og", len = 15.0, enter = 1.6, out = 2.4,
 		[11.6, "sound", "ark_door", Vector3(0.0, 2.0, -16.0), 0.9, 0.7]],
 	title = [8.8, 14.2, "Behold, his bedstead was a bedstead of iron."]}
 
-## He sits on the bed with his back to you, sets one foot down, and takes the bedpost out of its socket. As long as `Data.KEEPS.waking`.
+## He sits in the middle of his court, where the host seats him (26 m in), sets one foot down, and takes up the bedpost. As long as `Data.KEEPS.waking`.
 const WAKE := {keep = "og", len = 8.0, enter = 1.2, out = 1.6,
 	cam = [
-		[0.0, Vector3(3.0, 2.4, -27.0), Vector3(0.0, 2.6, -40.7), 58.0],
-		[2.6, Vector3(4.6, 0.8, -35.0), Vector3(0.6, 1.0, -39.5), 55.0],
-		[5.4, Vector3(-4.0, 1.6, -33.0), Vector3(0.0, 3.4, -39.0), 62.0],
-		[8.0, Vector3(-1.5, 2.2, -27.0), Vector3(0.0, 3.0, -37.0), 66.0]],
+		[0.0, Vector3(3.5, 2.6, -17.8), Vector3(-1.0, 2.4, -26.0), 58.0],
+		[2.6, Vector3(5.0, 0.9, -21.0), Vector3(-1.0, 1.6, -26.0), 60.0],
+		[5.4, Vector3(-5.5, 1.6, -19.5), Vector3(-1.0, 3.2, -26.0), 62.0],
+		[8.0, Vector3(-2.0, 2.4, -17.8), Vector3(-1.0, 2.8, -26.0), 66.0]],
 	cues = [
 		[0.0, "pose", "sit"],
-		[2.2, "pose", "rise"], [2.7, "sound", "bump", Vector3(0.0, 0.0, -38.0), 1.0, 0.40], [2.75, "dust", Vector3(1.0, 0.3, -38.0)],
+		[2.2, "pose", "rise"], [2.7, "sound", "bump", Vector3(-1.0, 0.0, -24.0), 1.0, 0.40], [2.75, "dust", Vector3(0.0, 0.3, -24.0)],
 		[3.0, "sound", "clang", Vector3(3.0, 3.0, -30.0), 0.8, 0.6], [3.25, "sound", "clang", Vector3(-3.0, 3.0, -34.0), 0.8, 0.5], [3.1, "dust", Vector3(10.0, 2.0, -32.0)], [3.3, "dust", Vector3(-10.0, 2.0, -36.0)],
-		[4.6, "pose", "free"], [5.3, "sound", "sword_draw", Vector3(0.0, 2.5, -39.0), 1.0, 0.5]],
+		[4.6, "pose", "free"], [5.3, "sound", "sword_draw", Vector3(-1.0, 2.5, -26.0), 1.0, 0.5]],
 	title = []}

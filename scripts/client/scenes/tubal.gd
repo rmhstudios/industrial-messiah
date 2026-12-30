@@ -24,13 +24,13 @@ const GATE := {keep = "tubal", len = 14.0, enter = 1.6, out = 2.4,
 ## He does not look up. He finishes the blade he is at, holds it to the light, breaks it over his knee, and takes the hammer. As long as `Data.KEEPS.waking`.
 const WAKE := {keep = "tubal", len = 8.0, enter = 1.2, out = 1.6,
 	cam = [
-		[0.0, Vector3(3.0, 2.6, -26.0), Vector3(-1.0, 1.6, -31.0), 56.0],
-		[2.6, Vector3(3.6, 1.4, -34.0), Vector3(-1.0, 1.7, -31.0), 56.0],
-		[5.4, Vector3(-5.0, 1.8, -27.0), Vector3(-1.0, 2.2, -31.0), 60.0],
-		[8.0, Vector3(-1.5, 2.4, -23.0), Vector3(-1.0, 2.0, -31.0), 64.0]],
+		[0.0, Vector3(3.0, 2.6, -29.0), Vector3(-1.0, 1.6, -34.0), 56.0],
+		[2.6, Vector3(3.6, 1.4, -37.0), Vector3(-1.0, 1.7, -34.0), 56.0],
+		[5.4, Vector3(-5.0, 1.8, -30.0), Vector3(-1.0, 2.2, -34.0), 60.0],
+		[8.0, Vector3(-1.5, 2.4, -26.0), Vector3(-1.0, 2.0, -34.0), 64.0]],
 	cues = [
 		[0.0, "pose", "sit"],
-		[0.7, "sound", "clang", Vector3(-1.0, 1.0, -31.0), 0.5, 1.1], [1.6, "sound", "clang", Vector3(-1.0, 1.0, -31.0), 0.5, 1.1],
-		[2.2, "pose", "rise"], [4.0, "sound", "clang", Vector3(-1.0, 1.0, -31.0), 1.0, 1.6], [4.05, "dust", Vector3(-1.0, 1.0, -31.0)],
-		[5.2, "pose", "walk"], [5.4, "sound", "bump", Vector3(-1.0, 0.0, -31.0), 0.8, 0.5]],
+		[0.7, "sound", "clang", Vector3(-1.0, 1.0, -34.0), 0.5, 1.1], [1.6, "sound", "clang", Vector3(-1.0, 1.0, -34.0), 0.5, 1.1],
+		[2.2, "pose", "rise"], [4.0, "sound", "clang", Vector3(-1.0, 1.0, -34.0), 1.0, 1.6], [4.05, "dust", Vector3(-1.0, 1.0, -34.0)],
+		[5.2, "pose", "walk"], [5.4, "sound", "bump", Vector3(-1.0, 0.0, -34.0), 0.8, 0.5]],
 	title = []}

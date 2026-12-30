@@ -1765,7 +1765,7 @@ func _ringside() -> void:
 	var c := Vector2(30, 60); var q: Sim.P = s.join(2, "Boaz"); q.guise = Look.any(5); w.looks[2] = q.guise; var me: Sim.P = s.players[w.my_id]
 	var stand := func(at: Vector2, to: Vector2) -> void: p.pos = w.terrain.at(at); p.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); p.body_yaw = p.yaw; p.weapon = 1; me.pos = p.pos; me.yaw = p.yaw; me.arm = Arms.byte("sword", 1)
 	var friend := func(at: Vector2, to: Vector2, anim: int) -> void: q.pos = w.terrain.at(at); q.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); q.look = q.yaw; q.anim = anim; q.arm = Arms.byte("sword", 1); q.block = anim == Figures.BLOCK; q.stamp = s.time
-	var only := String(a.get("only", "")).split(",", false); while w.get_children().any(func(n): return n is Warm): await get_tree().process_frame   # `--only offer` alone would be taken through the loading cover
+	var only := String(a.get("only", "")).split(",", false); for i in 60: await get_tree().process_frame   # or `--only offer` alone is taken while the windows are still rehearsing
 	var shoot := func(n: String, eye: Vector3, to: Vector3, frames: int) -> void:
 		if only and not n in only: return
 		while not w.figs.dressed(): await get_tree().process_frame   # what they wear is still being read: limbs without bodies

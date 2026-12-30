@@ -89,7 +89,8 @@ static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 		if a == b: return
 		a += d
 static func put(s: Sim, type: String, p: Vector2i, rot := 0, recipe := "") -> Factory.B:
-	if s.fac.can_place(type, p) != "": return null
+	var kept := s.fac.keep_out; s.fac.keep_out = []; var no := s.fac.can_place(type, p); s.fac.keep_out = kept   # a picture has its machines on held ground as well
+	if no != "": return null
 	var b := s.fac.add(type, p, rot); if recipe != "": s.fac.set_recipe(b, recipe)
 	return b
 ## A full production district on the plateau.
@@ -241,7 +242,7 @@ static func plague(s: Sim, kind: String) -> void:
 		"frogs":
 			p.frogs = []; var o := Vector2(5, 37); var l: Array = s.fac.all.values().filter(func(b): return Factory.beltlike(b)); l.sort_custom(func(a, b): return a.center().distance_squared_to(o) < b.center().distance_squared_to(o))
 			for b: Factory.B in l: if p.frogs.size() < 26 and p.frogs.all(func(f): return Vector2(f.x, f.z).distance_to(b.center()) > 3.0 + 2.6 * fposmod(b.id * 0.618, 1.0)): p._frog(b.id, b.center())
-		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0}
+		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0, back = false}
 		"darkness": p.now.out.clear()
 		"blood": p.now.springs[0][2] = true
 	p._apply()

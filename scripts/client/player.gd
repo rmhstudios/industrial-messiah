@@ -242,10 +242,12 @@ func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
-			if decked(): w.feature("village").lay()
+			var no := _blocked(false) if path.size() > 1 and build.begins_with("belt") else ""   # the host would turn and replace the streams it meets
+			if no: w.hud.toast(no, "bad")
+			elif decked(): w.feature("village").lay()
 			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("copy").more(build))
 			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("copy").more(build))
-			gesture(Figures.PLACE)
+			if no == "": gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
 	lmb = false
@@ -981,7 +983,7 @@ func _aim() -> void:
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
-	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
+	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
 	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
@@ -998,12 +1000,13 @@ func _ends() -> void:
 	var e: Array = path[-1]; if w.fac.at(e[0] + Factory.DIRS[e[1]]): return
 	for i in 4:
 		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
-func _blocked() -> String:
+## start: also whether the tile it begins on leads somewhere else. That is a warning: whoever draws from there wants it to turn.
+func _blocked(start := true) -> String:
 	if Data.BUILDINGS[build].kind in Factory.RAILS and path.size() > 1:   # tracks go on over tracks
 		for t in path: var o: Factory.B = w.fac.at(t[0]); var no: String = "" if build == "track" and o and o.kind in Factory.RAILS else w.fac.can_place(build, t[0]); if no != "": return no
 		return ""
 	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
-	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a splitter"
+	if start and again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a parting of waters"
 	for i in range(1, path.size()):
 		var b: Factory.B = w.fac.at(path[i][0])
 		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no

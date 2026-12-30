@@ -961,12 +961,12 @@ func _order(k: String, at: String) -> void:
 	if at != "" and off(at) != 0.0: go_to(at); return
 	Net.send(k); _rebuild.call_deferred()
 func _garage(c: Control) -> void:
-	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
+	_head(c, Data.BUILDINGS.garage.name, _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
 	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
 func _airfield(c: Control) -> void:
-	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
+	_head(c, Data.BUILDINGS.airfield.name, _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
 func _nest(c: Control) -> void:
-	_head(c, "Nest", _place("nest")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, Data.BIRDS.keys()); _mine(v, func(e): return Data.BIRDS.has(e.kind))
+	_head(c, Data.BUILDINGS.nest.name, _place("nest")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, Data.BIRDS.keys()); _mine(v, func(e): return Data.BIRDS.has(e.kind))
 ## What the crew already has of these, how full it is and where it stands.
 func _mine(v: Control, which: Callable) -> void:
 	_rows(w.ents.view.values().filter(which), func(e):
@@ -976,7 +976,7 @@ func _mine(v: Control, which: Callable) -> void:
 		live.append(func():
 			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto and not w.feature("wrath").chained.has(e.id) else "In chains" if w.feature("wrath").chained.has(e.id) else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
-	var x := UI.h(10); var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i); tabs.set_meta("main", true); x.add_child(tabs); x.add_child(_place("workshop")); _head(c, "Workshop", x)
+	var x := UI.h(10); var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i); tabs.set_meta("main", true); x.add_child(tabs); x.add_child(_place("workshop")); _head(c, Data.BUILDINGS.workshop.name, x)
 	var pages := UI.v(0); _scroll(c, pages, Vector2(860, 480)); var arms := UI.v(8); pages.add_child(arms); var v := UI.v(8); pages.add_child(v); v.set_meta("arms", arms)   # what features lay out here goes with the gear, the armoury on the first page
 	live.append(func():
 		arms.visible = Armoury.page == 0; v.visible = not arms.visible

@@ -80,8 +80,8 @@ func test_works_struck() -> void:
 
 ## A house whose works are broken takes no share of its field, though its stronghold stands.
 func test_works_share() -> void:
-	var q := dug_(); var s: Sim = q[0]; var w: Diggings.Works = q[3]; var f: Part = s.parts.fertile; run(s, 1.1); ok(f.held == [1, 2, 3], "%s" % [f.held]); smash_(s, w); run(s, 1.1); ok(f.held == [2, 3] and s.parts.strongholds.holds(1), "not of the first: %s" % [f.held])
-	near_(s, w, 150.0); w.mends = 1.0; run(s, 2.2); ok(f.held == [1, 2, 3], "mended: %s" % [f.held])
+	var q := dug_(); var s: Sim = q[0]; var w: Diggings.Works = q[3]; var f: Part = s.parts.fertile; run(s, 1.1); ok(f.held == range(1, 8), "%s" % [f.held]); smash_(s, w); run(s, 1.1); ok(f.held == range(2, 8) and s.parts.strongholds.holds(1), "not of the first: %s" % [f.held])
+	near_(s, w, 150.0); w.mends = 1.0; run(s, 2.2); ok(f.held == range(1, 8), "mended: %s" % [f.held])
 
 ## With the stronghold the works go, unpaid, and come back whole with it. A keep holds the far fields.
 func test_works_fall() -> void:

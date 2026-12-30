@@ -117,6 +117,9 @@ func _choose() -> void:
 	if q == null: _do("circle", middle()); return
 	if share < D.under and _dive >= D.dive: _dive = 0.0; _legs = D.acts.swim.legs; _leg(base(middle(), gone), q); return
 	var l := ["circle", "strike", "sweep"]; if share < D.burns: l += ["breathe", "coil"]
+	var far := base(middle(), gone).distance_to(q.p2())   # its sweep and its breath do not reach right across
+	if far > D.acts.sweep.shape[1]: l.erase("sweep")
+	if far > D.acts.breathe.shape[1]: l.erase("breathe")
 	if _acts.size() == 2 and _acts[0] == _acts[1]: l.erase(_acts[0])
 	var what: String = l[s.rng.randi() % l.size()]; _acts = (_acts + [what]).slice(-2)
 	if what == "coil": _do(what, _within(q.p2(), D.ring - D.acts.coil.ring), q.peer, D.acts.coil.ring)

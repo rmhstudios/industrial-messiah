@@ -8,16 +8,10 @@ const LASTS := ["sit", "stuck", "fall"]   ## poses that stay until the next act;
 const SHOWN := 60.0   ## metres within which the bar is up
 const LIES := 90.0    ## seconds a fallen one is left lying once the host has taken him away
 
-var rows: Dictionary   ## Data.CAPTAINS, rows by captain
-var judge: Callable    ## Captains.meets, see `_judge`
+var rows: Dictionary = Data.CAPTAINS
 var list := {}         ## id of his Ent -> what is known of him, see `_new`
 var _bar: Control; var _name: Label; var _life: Control; var _shows := false; var _stand: Node3D
 var _ring: MeshInstance3D; var _mark: StandardMaterial3D
-
-func _init() -> void:
-	rows = (load("res://scripts/data.gd") as Script).get_script_constant_map().get("CAPTAINS", {})
-	const RULES := "res://scripts/sim/parts/captains.gd"
-	if ResourceLoader.exists(RULES): var s: Script = load(RULES); if s.get_script_method_list().any(func(m): return m.name == "meets"): judge = Callable(s, "meets")
 
 func _ready() -> void:
 	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.70, 0.80, 0.93, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
@@ -26,9 +20,9 @@ func _ready() -> void:
 	var p := PlaneMesh.new(); p.size = Vector2(2, 2); p.material = _mark; _ring = MeshInstance3D.new(); _ring.mesh = p; _ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ring.visible = false; add_child(_ring)
 
 func hello(d: Dictionary) -> void: state(d)
-## Who joins gets the running act: rows as in the message, under `run`.
+## Who joins gets what each of them is doing, see `Captains.state`.
 func state(d: Dictionary) -> void:
-	for q: Array in d.get("run", []): if not list.has(q[0]): _begin(q)
+	for q: Array in d.get("c", []): if not list.has(q[1]): _new(q[1], q[0], Vector3(q[3], _floor(q[3], q[4]), q[4]), q[5]); _begin(q.slice(1))
 func on(m: String, d: Variant) -> bool:
 	if m != "captain": return false
 	_begin(d); return true
@@ -127,22 +121,16 @@ func _ground(c: Dictionary) -> void:
 	_mark.albedo_color = Color(0.93, 0.66, 0.24, 0.15 + 0.3 * clampf(c.t / c.hits[0], 0.0, 1.0)) if since < 0.0 else Color(1.0, 0.82, 0.45, 0.95)
 
 # ---------------------------------------------------------------- whether it meets you
-## Asked from just before each blow until it is over, the ring for as long as it runs. Once it has met you it is not asked again.
+## Each moment of a blow is asked about once, when it comes: a ring takes its time to where you stand. A wall or a post between stops it, and nobody is hurt in a scene.
 func _judge(c: Dictionary) -> void:
-	var a: Dictionary = rows.get(c.who, {}).get("acts", {}).get(c.act, {})
-	if not judge.is_valid() or a.get("dmg", 0.0) <= 0.0 or w.player.dead: return
-	var s: Array = a.get("shape", []); var runs: float = float(s[1]) / maxf(float(s[2]), 0.1) if s.size() > 2 and s[0] == "ring" else 0.0
-	for i in c.hits.size():
-		if c.met.has(i) or c.t < c.hits[i] - 0.1 or c.t > c.hits[i] + runs + 0.2: continue
-		var p: Vector3 = w.player.pos
-		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), guard = (w.player.anim & 31) == Figures.BLOCK, dash = w.player.dodge_t > 0.0}
-		if judge.call(c.who, c.act, c.t, c.at, c.yaw, p, how): c.met[i] = true; _land(c, a)
-## What follows goes the way of a raider's blow. What no guard holds comes as if from behind, what no parry turns finds the guard already old.
-func _land(c: Dictionary, a: Dictionary) -> void:
-	var me: Vector2 = w.player.p2(); var from := Vector2(c.at.x, c.at.z)
-	if not a.get("guard", true): from = me + Vector2(sin(w.player.yaw), cos(w.player.yaw)) * maxf(from.distance_to(me), 1.0)
-	elif not a.get("parry", true): w.player.block_t = maxf(w.player.block_t, 1.0)
-	w._struck([float(a.dmg), from, true, c.id, 0.0])
+	if w.player.dead or not rows.get(c.who, {}).get("acts", {}).get(c.act, {}).has("shape"): return
+	var p: Vector3 = w.player.pos; var times: Array = Captains.when(c.who, c.act, Vector2(p.x - c.at.x, p.z - c.at.z).length())
+	for i in times.size():
+		if c.met.has(i) or c.t < times[i]: continue
+		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
+		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
+		if not Captains.meets(c.who, c.act, times[i], c.at, c.yaw, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
+		w._struck([float(rows[c.who].acts[c.act].dmg), Vector2(c.at.x, c.at.z), true, c.id, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:

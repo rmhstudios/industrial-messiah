@@ -1751,7 +1751,7 @@ func _keep_shots(k: String) -> void:
 	for n: String in ["gate", "hall", "court", "field", "night"]:
 		if not n in only: continue
 		var q: Array = KEEP_VIEWS[k]["gate" if n == "night" else n]; Net.sim.clock = float(a.get("clock", "0.9" if n == "night" else "0.4")); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
-		var eye: Vector3 = x * q[0]; var to: Vector3 = x * q[1]; cam.fov = q[2]; cam.look_at_from_position(eye, to)
+		var eye: Vector3 = x * q[0]; var to: Vector3 = x * q[1]; cam.fov = q[2]; eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 2.5); cam.look_at_from_position(eye, to)
 		var way := (to - eye); way.y = 0.0; way = way.normalized(); var side := way.cross(Vector3.UP)
 		for i in 45:
 			RenderingServer.render_loop_enabled = i >= 37

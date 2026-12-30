@@ -326,7 +326,7 @@ func _raise(k: Held) -> void:
 func _court(k: Held) -> Array: return _folk(k).filter(func(p: Sim.P): var at := Keeps.tile(Keeps.to_map(s.terrain, k.id, p.p2())); return plan(k.id).of.get(at, OUT) == COURT and Keeps.at(k.id, at.x, at.y) != "I")
 ## The inner gate falls shut behind the last of those in the inner half, and opens again when all of them are dead or gone.
 func _captain(k: Held, dt: float) -> void:
-	if not s.parts.has("captains"): return
+	if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return   # nobody would come
 	var court := _court(k)
 	if k.shut or k.called and k.cap != SLEEPS:
 		if court.is_empty(): _still(k); return
@@ -413,7 +413,7 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 	if not k.fallen or k.cap != DOWN: return
 	match what:
 		"call":
-			if not s.parts.has("captains"): return
+			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
 			var cost := {seal = K.seals}; if not s.can_afford(cost): s.toast("Five seals of wrath call him back", "bad", p.peer); return
 			s.pay(cost); k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)

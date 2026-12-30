@@ -358,7 +358,7 @@ func gone(id: int, violent: bool, quiet := false) -> void:
 func _struck(d: Array) -> void:
 	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
-	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
+	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat(); if d.size() > 6: how = Captains.answer(d[5], d[6], how)   # not every blow of a captain can be held
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)

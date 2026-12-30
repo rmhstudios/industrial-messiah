@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/strongholds.gd scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
+<!-- from: scripts/sim/parts/strongholds.gd scripts/sim/forts.gd native/src/fort.rs scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
 # Held ground
 
 Some veins and rocks have owners already. Drive them out and the ground is yours to build on.
@@ -8,33 +8,44 @@ Some veins and rocks have owners already. Drive them out and the ground is yours
 | Where | Who | How many, for one person |
 |---|---|---|
 | Four outer veins of the rock you land on | Squatters | 1, 2, 2 and 3 raiders |
-| The rock before the Valley of Achor | House of Gihon | 2 or 3 |
-| The rock before the Singing Hills | House of Pison | 3 or 4 |
-| The rock before the Sea of Glass | House of Euphrates | 4 to 8 |
+| The fortress before the Valley of Achor | House of Gihon | 10 |
+| The fortress before the Singing Hills | House of Pison | 10 |
+| The fortress before the Sea of Glass | House of Euphrates | 10 |
 
 The two nearest iron veins and the nearest copper vein are free. So are the rocks before the four farthest fields.
 
-- Nothing can be built within 45 m of a banner that stands: no machine, track, floor or [tablet](tablets.md), and nothing on a [Behemoth](behemoth-village.md) that is parked there. Rubble there cannot be raised until the ground is free.
-- For each further person near the camp about half as many more come out of the tents.
+- Nothing can be built within 45 m of a squatters' banner that stands, or within 40 m of the banner of a fortress: no machine, track, floor or [tablet](tablets.md), and nothing on a [Behemoth](behemoth-village.md) that is parked there. Rubble there cannot be raised until the ground is free.
+- For each further person near a camp of squatters about half as many more come out of the tents. A fortress has 14 guards for two or more, and those who join appear at posts that nobody is looking at. Your watchmen [who come along](defence.md) count as they do elsewhere.
+- The higher the field and your rank, the fewer of a fortress's guards are plain raiders and the more are of the house's own kinds.
 - What kinds of raiders a house sends is on [Houses and raids](houses-and-raids.md#the-four-houses). Before your first raid is won none of them has a halo.
 
 - A banner in the colour of the house stands at every held place. When you try to build too near, the ghost turns red and says who holds the ground.
 - The map and radar show a flag for each place in that colour, a green one once it is yours. The large map says how many are left in a camp you have been near.
 
+## The fortresses
+
+Walls stop raiders as they stop you. They walk round them and through the gates to reach you, see nobody behind a wall, and no blow or dart of theirs goes through one.
+
+| Fortress | What it is like | Ways in |
+|---|---|---|
+| Gihon | Two round walls, one within the other, with hangings and short walls between them that hide what is behind | The gate towards the field, and a hidden way folded into the outer wall further round. The inner gate is on the far side |
+| Pison | A square with four towers and a market. Its archers keep to their posts and shoot whoever they see | The two passages of the toll house at the front, and a small door at the back |
+| Euphrates | A ruin with leaning walls, halls of reeds and water through the yard | The gate, and two gaps broken into the wall |
+
 ## Taking it
 
-1. **Come near.** They keep to their camp until one of them sees you, at 26 m. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too.
-2. **Fell them all.** They follow no further than 45 m from the banner. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
-3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters comes down with it.
+1. **Come near.** They keep to their posts until one of them sees you, at 26 m with no wall between. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too.
+2. **Fell them all.** They follow no further than 45 m from the banner. As in a raid, no more than two strike at one person at a time, and two shoot. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
+3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters or a fortress comes down with it.
 
 Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
 | The first time you find | |
 |---|---|
 | With squatters | 30 iron plate, 10 gearset |
-| At the Valley of Achor | 60 fireforged steel, 30 circuit |
-| At the Singing Hills | 150 fireforged steel, 80 circuit, 20 motor |
-| At the Sea of Glass | 200 fireforged steel, 120 circuit, 50 motor |
+| At the Valley of Achor | 90 fireforged steel, 45 circuit |
+| At the Singing Hills | 220 fireforged steel, 120 circuit, 30 motor |
+| At the Sea of Glass | 300 fireforged steel, 180 circuit, 75 motor |
 
 A Group finds twice as much.
 

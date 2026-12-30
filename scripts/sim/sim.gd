@@ -445,9 +445,10 @@ func request(peer: int, act: String, a: Array) -> void:
 					else: h.auto = false; h.state = "idle"; e.hopper = float(h.id); fx("hook", terrain.at(e.pos), e.id)
 		"auto":
 			var e: Ent = ents.get(a[0])
-			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out" and techs.has("autopilot"):
+			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out":
+				if not techs.has("autopilot"): toast("Research the %s first" % Data.TECHS.autopilot.name.to_lower(), "bad", peer); return
 				if e.driver == peer: _exit(p)
-				e.auto = not e.auto; e.state = "seek"; e.dig = false
+				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
 				if e.auto: ach("autopilot"); stats.autos = 1
 		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [])
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
@@ -878,13 +879,19 @@ func _suits() -> void:
 		if foul: p.well = false
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
-func _nearest_pad(e: Ent) -> Factory.B:
-	var best: Factory.B = null; var bd := 1e18; var busy := {}
-	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload"]: busy[o.pad] = busy.get(o.pad, 0) + 1
+## Room there for the whole load, or for half of what it can hold at all.
+func _takes(b: Factory.B, load: float) -> bool:
+	var most: float = _cap if b.kind == "hub" else float(b.def.cap); return most - (storage.get("raw_spice", 0) if b.kind == "hub" else fac.nat.out_of(b.id, 1)) >= minf(load, most * 0.5)
+## Where it unloads: a pad, or the cottage while no pad has room or none stands. sure: only what takes the load. Null if there is nothing.
+func _haven(e: Ent, sure: bool) -> Factory.B:
+	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
+	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
+		if sure and not _takes(b, e.hopper): continue
+		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
-	return best
+	return h if h and not room and (_takes(h, e.hopper) or best == null and not sure) else best
 
 func _drive(e: Ent, to: Vector2, speed: float, dt: float) -> bool:
 	var d := to - e.pos; if d.length() < 2.5: return true
@@ -915,16 +922,20 @@ func _harvester(e: Ent, dt: float) -> void:
 				elif e.cd <= 0.0:
 					var avoid := []
 					for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.auto: avoid.append(o.target)
-					var k := spice.seek(e.pos, avoid)
-					if k < 0: e.state = "home" if e.hopper > 0.0 else "idle"; e.cd = 5.0
+					var k := spice.seek(e.pos, avoid); if k < 0: k = spice.seek(e.pos, [])
+					if k < 0: e.state = "home" if e.hopper > 1.0 else "idle"; e.cd = 5.0   # the hud says why it is idle or waits
 					else: e.target = SpiceField.center(k); e.state = "go"
 			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, 7.0, dt): e.state = "dig"
 			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.nat.rich_at(e.target) < 0.03: e.state = "seek"; e.dig = false
 			"home":
 				e.dig = false
-				if e.cd <= 0.0: var b := _nearest_pad(e); e.pad = b.id if b else 0; pad = b; e.cd = 4.0
-				if pad and _drive(e, pad.center(), 8.0, dt): e.state = "unload"
-			"unload": if e.hopper <= 0.5: e.state = "seek"
+				if e.cd <= 0.0 and not (pad and _takes(pad, e.hopper)):   # what has room stays the goal, so that it never turns back and forth
+					pad = _haven(e, false); e.pad = pad.id if pad else 0; e.cd = 4.0; if pad == null: e.state = "wait"
+				if pad and (pad.kind == "hub" and pad.center().distance_to(e.pos) < 14.0 or _drive(e, pad.center(), 8.0, dt)): e.state = "unload"; e.cd = 8.0
+			"unload", "wait":
+				if e.hopper <= 1.0: e.state = "seek"; e.pad = 0; e.cd = 0.0
+				elif e.cd <= 0.0:   # nothing was taken for 8 s
+					var b := _haven(e, pad != null); e.cd = 5.0; e.state = "wait" if b == null else ("unload" if b == pad else "home"); if b: e.pad = b.id
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
 		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt, h.cap - e.hopper), 9.0); e.hopper += n; e.t = 0.6 if n > 0.0 else e.t
@@ -933,10 +944,11 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
 			if b.center().distance_to(e.pos) < 7.0:
-				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n
+				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if fac.home() and e.pos.distance_to(home()) < 16.0:
-			var n := minf(e.hopper, dt * 60.0); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
+			var n := clampf(minf(e.hopper, dt * 60.0), 0.0, maxf(0.0, floorf(_cap) - storage.get("raw_spice", 0) - e.dist)); e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
+			e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01: e.hopper = 0.0
 
 # ---------------------------------------------------------------- the giants

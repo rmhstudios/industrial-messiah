@@ -226,7 +226,7 @@ func _hint() -> void:
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
-	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
@@ -329,12 +329,16 @@ func _draw_stuck() -> void:
 		elif why == -1:
 			for i in 3: overlay.draw_rect(Rect2(q + Vector2(-6, -6 + i * 5), Vector2(12, 3)), Color(UI.BONE, a))   # stacked up to the brim
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
+## Why one on autopilot stands still, "" while it works.
+func _halt(e: Dictionary) -> String:
+	if e.state == "wait": return "No room to unload" if w.fac.home() or w.fac.of("pad") else "Needs a harvester pad"
+	return "No manna left on your fields" if e.state == "idle" and e.x <= 0.0 else ""
 ## What stands on the world with its name. In a belly nothing does but those who sit there with you.
 func _marks() -> Array:
 	var r := []; if w.playing(): _people(r); return r   # only what counts in the game
 	if w.player.within: _people(r); return r.filter(func(m): return m[3] == w.player.on)
 	var p := w.player.pos; var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
-	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv(e).cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
+	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver: var why := _halt(e) if e.auto else ("Hopper full" if e.hopper >= _harv(e).cap * 0.98 else ""); if why: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), why, UI.SPICE])
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
 	for f: Feature in w.features.values(): r.append_array(f.marks())
@@ -529,7 +533,7 @@ func _rebuild(anim := false) -> void:
 		"airfield": sz = Vector2(940, 630); _airfield(c)
 		"workshop": sz = Vector2(940, 610); _workshop(c)
 		"machine": sz = Vector2(652, 504); _machine(c)
-		"pause": sz = Vector2(432, _pause(c))
+		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
 		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
 		"invite": sz = Vector2(632, 344 if Net.online else 420); _invite(c)
@@ -698,8 +702,12 @@ func _pause(c: Control) -> float:
 	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
 	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
 	if Net.sim: l.append(["Save now", Net.save.bind(true)])
-	for q in l + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(350, 44); c.add_child(b)
-	return 132.0 + 56.0 * (l.size() + 2)
+	var rows := [[l[0]]]; for i in range(1, l.size(), 2): rows.append(l.slice(i, i + 2))
+	rows.append([["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]])
+	for row in rows:
+		var r := UI.h(12); c.add_child(r)
+		for q in row: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(0, 44); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
+	return 100.0 + 56.0 * rows.size()
 func _rules(c: Control) -> void:
 	_head(c, "World rules")
 	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
@@ -841,7 +849,7 @@ func _mine(v: Control, which: Callable) -> void:
 		if full: var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); live.append(func(): var cap: float = Data.GIANTS[e.sub].cap if big else _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap))
 		var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 14, UI.DIM); r.add_child(m); v.add_child(p); var name_: String = Data.GIANTS[e.sub].name + ". " if big else ("Wheel of eyes. " if e.kind == "thopter" else ("Cherub. " if e.kind == "airlifter" else ""))
 		live.append(func():
-			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else "On autopilot" if e.auto else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
+			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
 	_head(c, "Workshop", _place("workshop")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460))
 	var ids := Data.GEAR.keys(); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))

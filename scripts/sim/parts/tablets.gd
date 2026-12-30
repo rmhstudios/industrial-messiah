@@ -124,6 +124,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id); j.paid[b.id] = k
 		if r[5] > 1: s.fac.refit(b, r[5]); higher.append([b.id, r[5]])
 		if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
+		elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
 		if r[4] != "": s.fac.set_filter(b, r[4])
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b

@@ -129,6 +129,20 @@ static func works(s: Sim) -> void:
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
 	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
 	s._count_buildings(); s.ruins.append(["smelter", Vector2i(-4, 48), 0, "", "", Vector2(-9, 100)])
+## Every building that has tiers, in groups: a column for each type, a row for each tier with the first in front. For `--shot tiers`.
+const TIERED := {veins = ["miner", "sandpump", "windtrap", "wall", "tunnel"], works = ["smelter", "assembler", "refinery"], pens = ["worm_pen"], stores = ["crate", "rack", "silo", "pad", "stop"], power = ["turbine", "solar", "generator", "reactor"], guard = ["turret", "harpoon", "repair", "barracks", "dock"]}
+static func tiers(s: Sim) -> Dictionary:
+	var out := {}; var z := 30
+	for g: String in TIERED:
+		var wide := 0; var deep := 0; var rows := 0
+		for k: String in TIERED[g]: var n: int = Data.BUILDINGS[k].size; wide += n + 1; deep = maxi(deep, n); rows = maxi(rows, Tiers.count(k))
+		var x := -wide / 2; var mid := z + (deep + 1) * rows / 2
+		for k: String in TIERED[g]:
+			var n: int = Data.BUILDINGS[k].size
+			for t in range(1, Tiers.count(k) + 1): var b := s.fac.add(k, Vector2i(x + (n - 1) / 2 * 0, z + (deep + 1) * (rows - t)), 1); if t > 1: s.fac.refit(b, t)
+			x += n + 1
+		out[g] = [Vector2(0.0, mid * 2.0), wide * 2.0, (deep + 1) * rows * 2.0]; z += (deep + 1) * rows + 8
+	s._count_buildings(); return out
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3

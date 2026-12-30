@@ -48,6 +48,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return true
 func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s._count_buildings(); s.parts.land.forget_balms()
+## Whether one may be built at this tier at once: the build menu asks for it with what it sends.
+func may(type: String, tier: Variant) -> bool:
+	return tier is int and (tier == 1 or Tiers.OF.has(type) and tier > 1 and tier <= Tiers.count(type) and not s.gifts.has(type) and Tiers.known(type, tier, s.techs))
 ## For whoever builds one of a higher tier at once and has been paid: mending, tablets, the build menu.
 func set_tier(b: Factory.B, to: int) -> void:
 	if to < 2 or not Tiers.has(b.type) or to > Tiers.count(b.type): return

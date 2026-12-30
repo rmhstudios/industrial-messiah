@@ -67,6 +67,20 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 - Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does. On a giant itself use `bough` or `boughrose`: every other tree folds up before one, also those on its own back.
 - Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
 
+### Tiers
+
+A building of a higher tier keeps its body, its room and its shape to walk against. What it gains is a model of its own drawn over it, `trim_<key>_<tier>.glb`, and it has to tell the tier from 30 m.
+
+| Tier | What it wears |
+|---|---|
+| II | bands of polished bronze (`bronze`) and a small white lamp |
+| III | gold at the edges (`gilt`) and blossoms (`rose`, `bloom2`, `bloom3`) |
+| IV | gold, blossoms, four lamps and a ring of light over it that slowly swells and fades |
+| Watching eye and great bow that see far | a long white sighting tube, plumes, lamps of white-blue (`glowblue`) |
+| Watching eye and great bow that are fierce | thorns (`thorn`), spikes of gold, lamps of ember (`ember`) |
+
+`tools/blender/trims.py [key ...]` builds them from the building's own model, so that bands lie on its body. A part named `lamp` shines and a part named `light` breathes, a part named like a moving part of the building moves with it. These materials are painted without edge wear, which washes thin bands out. `tools/shot.sh OUT 1600x900 tiers` lines all of them up.
+
 ### The beasts of the field
 
 `beast_lamb` and seven more in `eden.py`: toys somebody carved with care. Big soft shapes, thin legs, eyes like buttons, no mouths, nothing black. Each has one thing by which it is known 20 m away: curls, boughs, a tail as long as the rest, ears, a fan, a beak, a long face with long ears, a sunflower. Put that into the outline before anything else.

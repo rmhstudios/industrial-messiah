@@ -124,6 +124,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 |---|---|---|
 | `joined` | | Somebody came |
 | `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
+| `raised` | how many | Somebody raised or lowered buildings with the trowel |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
 | `research` | technology | |
@@ -170,6 +171,18 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
+
+## Tiers
+
+`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires, `Tiers.WORN` for water skins. Tier I is the row of `Data.BUILDINGS`, number for number.
+
+A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
+
+The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `_said` for many.
+
+A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
+
+**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
 
 ## Who sends raiders
 

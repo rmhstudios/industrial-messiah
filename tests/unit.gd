@@ -6240,3 +6240,108 @@ func test_tier_speed() -> void:
 		made.append(s.fac.made.get("plate", 0) - n); s.fac.remove(b)
 	ok(made[0] > 5 and absf(float(made[1]) / made[0] - 1.5) < 0.12 and absf(float(made[2]) / made[0] - 2.0) < 0.12 and absf(float(made[3]) / made[0] - 3.0) < 0.15, "plates in half a minute: %s" % [made])
 	var w := s.fac.add("wall", Vector2i(20, 20), 0); p.pos = s.terrain.at(w.center()); s.request(1, "raise", [[w.id], 3]); ok(w.maxhp == 3500.0 and w.hp == 3500.0, "a wall of heavy frames"); s.hurt_building(w, 9999.0); ok(s.ruins.size() == 1 and s.ruins[0][6] == 3, "a ruin knows its tier"); s._mend(p); var v := s.fac.at(Vector2i(20, 20)); ok(v != null and v.tier == 3 and v.maxhp == 3500.0, "rebuilt as it was")
+
+# ---------------------------------------------------------------- tiers in tablets, and every tier through all that happens to a building
+## Where so many of this can stand, clear of each other, the nearest to the landing first.
+func spots_(s: Sim, type: String, n: int) -> Array:
+	var r := []; var side: int = Data.BUILDINGS[type].size + 2
+	for ring in range(4, 420):
+		for i in range(-ring, ring):
+			for t: Vector2i in [Vector2i(i, -ring), Vector2i(ring, i), Vector2i(-i, ring), Vector2i(-ring, -i)]:
+				if r.all(func(q): return absi(q.x - t.x) >= side or absi(q.y - t.y) >= side) and s.fac.can_place(type, t, 0) == "": r.append(t); if r.size() == n: return r
+	return r
+## A tier is carved with the rest, comes through every turn and the text, and a tablet without one is byte for byte what it ever was.
+func test_tablet_tiers() -> void:
+	var all := []
+	for type: String in Tiers.OF:
+		if type in Data.TABLET_NOT: continue
+		var rows := []; var n: int = Data.BUILDINGS[type].size
+		for k in Tiers.count(type): rows.append([type, k * n, 0, 0, "", ""] + ([k + 1] if k else []))
+		var made := Pattern.sound({name = "All", size = Vector2i(Tiers.count(type) * n, n), rows = rows}); ok(made[1] == 0 and made[0].rows == rows, "%s: all sound, %d left out" % [type, made[1]]); all.append(made[0])
+	for t: Dictionary in all:
+		var text := Pattern.to_text(t); ok(Pattern.from_text(text) == [t, 0], "there and back: %s" % t.rows[0][0])
+		var u := t; for i in 4: u = Pattern.turn(u); ok(Pattern.sound(u) == [u, 0] and u.rows.map(Pattern.tier) == t.rows.map(Pattern.tier), "turned, the tiers stay")
+		var m := Pattern.mirror(t); ok(Pattern.mirror(m) == t and m.rows.map(Pattern.tier) == t.rows.map(Pattern.tier), "and mirrored")
+	var old := "EDEN1.eJwlicENgDAMA500hn1YhBkK5JeiqlRifSJh3eN0LntcSyHPUaevT_OYPuytETzSN_Z6ewh75E_8E4UI1FCQqALGDPgA8i8OMOLGi28"
+	var was := {name = "Old", size = Vector2i(6, 3), rows = [["crate", 0, 0, 0, "", ""], ["smelter", 2, 0, 1, "plate", ""], ["wall", 4, 0, 3, "", ""], ["belt2", 0, 2, 2, "", ""], ["panel", 5, 1, 1, "", ""]]}
+	ok(Pattern.from_text(old) == [was, 0] and Pattern.to_text(was) == old, "a text from before there were tiers")
+	for bad: Variant in [0, 1, 9, -2, 2.0, "2", null]:
+		var z := Pattern.sound({name = "x", size = Vector2i(8, 8), rows = [["smelter", 0, 0, 0, "", "", bad]]}); ok(z == [{name = "x", size = Vector2i(8, 8), rows = [["smelter", 0, 0, 0, "", ""]]}, 0], "no such tier: %s, %s" % [bad, z])
+	ok(Pattern.sound({name = "x", size = Vector2i(8, 8), rows = [["panel", 0, 0, 0, "", "", 2]]})[0].rows[0].size() == 6, "a thing without tiers gets none")
+	ok(Pattern.sound({name = "x", size = Vector2i(8, 8), rows = [["smelter", 0, 0, 0, "", "", 2, 3]]}) == [{}, 0], "nor anything behind the tier")
+	# bytes from a stranger: bits that are no tier leave the piece out, as a turn that is none does
+	var raw := Pattern.unpack(Pattern.pack({name = "x", size = Vector2i(8, 8), rows = [["smelter", 0, 0, 33, "", ""], ["crate", 4, 0, 61, "", ""], ["crate", 6, 0, 9, "", ""]]})); ok(raw[1] == 2 and raw[0].rows == [["crate", 6, 0, 1, "", "", 3]], "%s" % [raw])
+## A fire and a chest of these tiers.
+func two_(st: int, ct: int) -> Dictionary:
+	var r := Pattern.price("smelter", st).duplicate(); var o := Pattern.price("crate", ct); for k in o: r[k] = r.get(k, 0) + o[k]
+	return r
+## Laid at its tier where that is learned and can be paid, else lower, and taking it back gives all of it back.
+func test_tablet_lay_tiers() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = s.players[1]; var t = s.parts.tablets
+	var a := s.fac.add("smelter", Vector2i(14, 14), 0); s.fac.refit(a, 4); var c := s.fac.add("crate", Vector2i(17, 14), 0); s.fac.refit(c, 3); p.pos = s.terrain.at(Vector2(34, 30))
+	s.request(1, "carve", ["Two", Rect2i(14, 14, 5, 2)]); var rows: Array = Pattern.unpack(t._raw(t.list[0]), true)[0].rows; ok(rows.map(Pattern.tier) == [4, 3], "carved with their tiers: %s" % [rows])
+	var lay := func(at: Vector2i) -> Array: said.clear(); s.request(1, "tablet_lay", [1, at, 0]); run(s, 0.5); return [s.fac.at(at), s.fac.at(at + Vector2i(3, 0))]
+	var had := s.storage.duplicate(); var got: Array = lay.call(Vector2i(24, 14)); ok(got[0].tier == 4 and got[1].tier == 3 and got[0].maxhp == got[0].hp, "laid as carved: %d %d" % [got[0].tier, got[1].tier]); ok(spent_(had, s) == two_(4, 3), "and paid so: %s" % [spent_(had, s)])
+	ok(told_(said, "raised").size() == 1 and told_(said, "raised")[0][1][0] == [[got[0].id, 4], [got[1].id, 3]] and said.map(func(m): return m[0]).find("blay") < said.map(func(m): return m[0]).find("raised"), "told after they stand: %s" % [told_(said, "raised")])
+	s.request(1, "tablet_back", []); run(s, 0.5); ok(s.storage == had and s.fac.at(Vector2i(24, 14)) == null, "taken back, all is there again: %s" % [spent_(had, s)])
+	got = lay.call(Vector2i(24, 14)); s.request(1, "raise", [[got[1].id], 1]); s.request(1, "raise", [[got[0].id], 1]); s.request(1, "raise", [[got[0].id], 2]); s.request(1, "tablet_back", []); run(s, 0.5); ok(s.storage == had, "also after the trowel was at them: %s" % [spent_(had, s)])
+	s.techs.erase("works4"); s.techs.erase("frames"); had = s.storage.duplicate(); got = lay.call(Vector2i(24, 20)); ok(got[0].tier == 3 and got[1].tier == 2, "what is not learned is laid lower: %d %d" % [got[0].tier, got[1].tier]); ok(spent_(had, s) == two_(3, 2), "and costs that"); s.techs.works4 = true; s.techs.frames = true
+	for k in s.storage: s.storage[k] = 0
+	var cheap: Dictionary = two_(1, 1); for k in cheap: s.storage[k] = cheap[k]
+	got = lay.call(Vector2i(24, 26)); ok(got[0] != null and got[0].tier == 1 and got[1].tier == 1 and s.storage.values().all(func(n): return n == 0), "with goods for the first tier only, that is what is laid: %s" % [s.storage])
+	var mid: Dictionary = two_(1, 3); for k in mid: s.storage[k] = mid[k]
+	got = lay.call(Vector2i(24, 32)); ok(got[0].tier == 1 and got[1].tier == 3, "what can be paid is raised: %d %d" % [got[0].tier, got[1].tier])
+	var fit := Pattern.pick(rows, PackedByteArray([Pattern.FREE, Pattern.FREE]), s.techs, mid); ok(fit[0] == mid and Array(fit[1]) == [1, 3], "the preview reckons the same: %s" % [fit])
+	for k in s.storage: s.storage[k] = 0
+	got = lay.call(Vector2i(24, 38)); ok(got[0] == null and told_(said, "tablet_short")[0][1][1] == cheap, "and short of even that, what is short of it: %s" % [told_(said, "tablet_short")])
+## Every tier of everything through all that happens to a building, and nothing complains.
+func test_every_tier() -> void: quiet_("all tiers", _every_tier)
+func _every_tier() -> void:
+	for type: String in Tiers.OF:
+		var q := crew_(["A"]); var s: Sim = q[0]; var p: Sim.P = s.players[1]; var at := _places(s, type); ok(at.size() == 2, "%s has room" % type); if at.size() < 2: continue
+		for t: int in range(2, Tiers.count(type) + 1): _one_tier(s, p, type, t, at)
+## Two places for one: what needs a room gets one first.
+func _places(s: Sim, type: String) -> Array:
+	if not Data.BUILDINGS[type].get("indoor", false): return spots_(s, type, 2)
+	var r := []
+	for at: Vector2i in [Vector2i(20, 20), Vector2i(34, 20)]:
+		for q in Factory.kit(at, 0): s.fac.add(q[0], q[1], q[2])
+		for y in 6: for x in 6: if s.fac.can_place(type, at + Vector2i(x, y), 0) == "" and r.size() == [Vector2i(20, 20), Vector2i(34, 20)].find(at): r.append(at + Vector2i(x, y))
+	return r
+func _one_tier(s: Sim, p: Sim.P, type: String, t: int, at: Array) -> void:
+	var n := "%s %d" % [type, t]; for k in Data.ITEMS: s.storage[k] = 5000
+	var b := s.fac.add(type, at[0], 0); p.pos = s.terrain.at(b.center()); var had := s.storage.duplicate(); s.request(1, "raise", [[b.id], t]); ok(b.tier == t and b.def == Tiers.row(type, t), n + " is raised")
+	var loose := Factory.beltlike(b)   # what lies on a stream is not in it
+	if not loose: b.inv = {plate = 3}
+	run(s, 0.5)
+	var w := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var v: Factory.B = w.fac.all.get(b.id); ok(v != null and v.tier == t and v.def == b.def and v.maxhp == b.maxhp, n + " is saved"); run(w, 0.3)
+	if type not in Data.TABLET_NOT:
+		s.request(1, "carve", ["x", Rect2i(at[0], Vector2i.ONE * b.size)]); var tab: Dictionary = s.parts.tablets.list[-1]; var rows: Array = Pattern.unpack(s.parts.tablets._raw(tab), true)[0].rows.filter(func(r): return r[0] == type); ok(rows.size() == 1 and Pattern.tier(rows[0]) == t, n + " is carved: %s" % [rows])
+		p.pos = s.terrain.at(Vector2(at[1]) * Data.TILE); var before := s.storage.duplicate(); s.request(1, "tablet_lay", [tab.id, at[1], 0]); run(s, 0.3); var c: Factory.B = s.fac.at(at[1]); ok(c != null and c.tier == t, n + " is laid")
+		s.request(1, "tablet_back", []); run(s, 0.3); ok(s.fac.at(at[1]) == null and s.storage == before, n + " is taken back: %s" % [spent_(before, s)])
+		s.request(1, "tablet_erase", [tab.id]); p.pos = s.terrain.at(b.center())
+	# the raise was paid, the first tier was not: taking it down gives back the price of both
+	for k in Data.ITEMS: s.storage[k] = had[k]
+	for k in Tiers.step(type, 1, t, s.covenant): s.storage[k] -= Tiers.step(type, 1, t, s.covenant)[k]
+	b.inv = {} if loose else {plate = 3}; b.out = {}; b.hp = b.maxhp; var want := had.duplicate(); var first := Tiers.price(type, 1, s.covenant); for k in first: want[k] += first[k]
+	if not loose: want.plate += 3
+	s.take_down(b); ok(s.fac.at(at[0]) == null and spent_(want, s).is_empty(), n + " is taken down, all goods back: %s" % [spent_(want, s)])
+	for k in Data.ITEMS: s.storage[k] = 5000
+	b = s.fac.add(type, at[0], 0); s.fac.refit(b, t); if b.def.get("safe", false): s.fac.remove(b); return
+	s.hurt_building(b, 1e9); ok(s.fac.at(at[0]) == null, n + " is wrecked")
+	if type not in ["worm_pen", "thumper"]:
+		p.pos = s.terrain.at(Vector2(at[0]) * Data.TILE); s._mend(p); var m: Factory.B = s.fac.at(at[0]); ok(m != null and m.tier == t and m.hp == m.maxhp, n + " is mended as it was")
+		if m: m.inv = {}; s.fac.remove(m)
+	run(s, 0.2)
+
+## `build_raise` changes the tier of what one looks at, for nothing, and says why not.
+func test_dev_tiers() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var at := Vector2i(30, 30); while s.fac.can_place("smelter", at) != "": at.x += 1
+	var b := s.fac.add("smelter", at, 0); var had := s.storage.duplicate(); dev_(q, 1, "build_raise 3", {building = b.id}); ok(b.tier == 3 and s.storage == had and s.fac.raised == {b.id: 3}, "raised for nothing: %d" % b.tier)
+	dev_(q, 1, "build_raise 1 %d" % b.id); ok(b.tier == 1 and s.fac.raised.is_empty(), "and lowered, by its number")
+	for l in ["build_raise", "build_raise x", "build_raise 1", "build_raise 2 99999"]: dev_(q, 1, l, {building = b.id}); ok(bad_(q) and b.tier == 1, l)
+	dev_(q, 1, "build_raise 2", {building = s.fac.home().id}); ok(bad_(q), "a temple has no tiers")
+## A gift that was raised goes back as a gift where the ark is laid, and the raise is paid back.
+func test_flood_raised_gift() -> void:
+	var s := sim(); s.raid_t = 1e9; var b := s.fac.add("smelter", Vector2i(40, 40), 0); s.fac.present(b); s.fac.refit(b, 2); var had := s.storage.duplicate(); s.parts.flood._give_back(b)
+	var back := Tiers.step("smelter", 1, 2); ok(s.gifts.get("smelter", 0) == 1 and back.keys().all(func(k): return s.storage[k] - had[k] == back[k]), "%s" % [spent_(had, s)])

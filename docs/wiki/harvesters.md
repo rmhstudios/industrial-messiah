@@ -47,12 +47,12 @@ The two [giants](giants-and-flight.md) dig as well.
 
 ## Unloading
 
-- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000 and passes it on by [stream](factory.md). When it is full, unloading stops.
+- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000, more in a higher [tier](tiers.md), and passes it on by [stream](factory.md). When it is full, unloading stops.
 - **At the cottage:** within 16 m the hold empties straight into your stores, 60 manna a second. What finds no room stays in the hold.
 
 ## Stronger harvesters
 
-Stronger harvesters (rank 6) and mighty harvesters (rank 10) improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
+Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tiers](tiers.md#the-whole-fleet). They improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
 
 ## Autopilot
 
@@ -85,7 +85,7 @@ Every load you dig at the wheel angers the house whose field it is, and it may s
 
 From rank 8 you can build a perch for seraphs. When a serpent is within 130 m of the harvester it hunts, a seraph lifts the harvester into the air for 22 seconds and sets it down where it was. Each perch can hold up three at a time.
 
-It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
+Its second [tier](tiers.md) holds up five and draws more. It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
 
 ## Lost harvesters
 

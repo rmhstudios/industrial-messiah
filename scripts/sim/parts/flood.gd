@@ -180,7 +180,7 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
 	else: s.refund(Factory.price(b, s.covenant))
 	var on := b.item if Factory.beltlike(b) else ""; if on != "": s.refund({on: 1})
 	if not Factory.beltlike(b) and b.kind != "shell" and not b.kind in Factory.RAILS: s.refund(b.inv); s.refund(b.out)

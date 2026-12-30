@@ -1,7 +1,7 @@
 class_name Pattern extends RefCounted
 ## What is carved into a tablet: a piece of a factory without its goods, to be laid again elsewhere. Only pure functions, for both sides.
-## A tablet is {name: String, size: Vector2i, rows: Array}, a row [type, x, y, rot, recipe, filter]. A wall stands on the west (rot 0) or north
-## (rot 1) edge of its tile, so one on the far border has x == size.x or y == size.y.
+## A tablet is {name: String, size: Vector2i, rows: Array}, a row [type, x, y, rot, recipe, filter], and a seventh only where it is above the first: the
+## tier, see Tiers. A wall stands on the west (rot 0) or north (rot 1) edge of its tile, so one on the far border has x == size.x or y == size.y.
 
 enum {FREE, SAME, TAKEN, UNKNOWN}
 const HEAD := "EDEN1."
@@ -11,8 +11,14 @@ static var _crcs := _crc_table()
 static var _keeps: Array = Data.PORT_KEEP.map(func(n): return str(n))   ## as words: the engine complains in the log of every word it cannot make a number of
 
 static func layer(type: String) -> int: return Data.BUILDINGS[type].get("layer", -1)
-## What laying one piece costs. The only place that looks it up.
-static func price(type: String) -> Dictionary: return Data.BUILDINGS[type].cost
+## The tier a piece was carved with.
+static func tier(r: Array) -> int: return r[6] if r.size() > 6 else 1
+## The highest on the way to this one that these know.
+static func learnt(type: String, t: int, techs: Variant) -> int:
+	while t > 1 and not Tiers.known(type, t, techs): t = Tiers.from(type, t)
+	return t
+## What laying one piece costs. The only place that looks it up. dearer: Sim.mod("build_cost").
+static func price(type: String, t := 1, covenant := "", dearer := 1.0) -> Dictionary: return Data.scaled(Tiers.price(type, t, covenant) if t > 1 else Data.cost_in(type, covenant), dearer)
 
 ## Everything wholly inside the rectangle, walls on its border too.
 static func take(fac: Factory, rect: Rect2i) -> Dictionary:
@@ -22,24 +28,27 @@ static func take(fac: Factory, rect: Rect2i) -> Dictionary:
 		if on: var b := fac.at(t); here = [b if b and b.pos == t and x + b.size <= rect.size.x and y + b.size <= rect.size.y else null, fac.piece(t, 0), fac.piece(t, 1)]
 		if y < rect.size.y: here.append(fac.piece(t, 2))
 		if x < rect.size.x: here.append(fac.piece(t, 3))
-		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append([b.type, x, y, b.rot, b.recipe.trim_prefix(Factory.GIFT), "" if b.filter == Factory.GIFT else b.filter])
+		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append(_row([b.type, x, y, b.rot, b.recipe.trim_prefix(Factory.GIFT), "" if b.filter == Factory.GIFT else b.filter], b.tier))
 	return {name = "", size = rect.size, rows = rows}
+static func _row(r: Array, t: int) -> Array:
+	if t > 1: r.append(t)
+	return r
 
 ## A quarter round, the way R turns a building.
 static func turn(t: Dictionary) -> Dictionary:
 	var h: int = t.size.y; var rows := []
 	for r in t.rows:
 		var x: int = r[1]; var y: int = r[2]; var rot: int = r[3]; var d: Dictionary = Data.BUILDINGS[r[0]]
-		if layer(r[0]) == 2: rows.append([r[0], h - y - (1 if rot == 0 else 0), x, 1 - rot, r[4], r[5]])
-		else: rows.append([r[0], h - y - int(d.size), x, (rot + 1) % 4, r[4], r[5]])
+		if layer(r[0]) == 2: rows.append(_row([r[0], h - y - (1 if rot == 0 else 0), x, 1 - rot, r[4], r[5]], tier(r)))
+		else: rows.append(_row([r[0], h - y - int(d.size), x, (rot + 1) % 4, r[4], r[5]], tier(r)))
 	return {name = t.name, size = Vector2i(h, t.size.x), rows = rows}
 ## Left for right. The rows keep their order.
 static func mirror(t: Dictionary) -> Dictionary:
 	var w: int = t.size.x; var rows := []
 	for r in t.rows:
 		var x: int = r[1]; var rot: int = r[3]
-		if layer(r[0]) == 2: rows.append([r[0], w - x - rot, r[2], rot, r[4], r[5]])
-		else: rows.append([r[0], w - x - int(Data.BUILDINGS[r[0]].size), r[2], posmod(2 - rot, 4), r[4], r[5]])
+		if layer(r[0]) == 2: rows.append(_row([r[0], w - x - rot, r[2], rot, r[4], r[5]], tier(r)))
+		else: rows.append(_row([r[0], w - x - int(Data.BUILDINGS[r[0]].size), r[2], posmod(2 - rot, 4), r[4], r[5]], tier(r)))
 	return {name = t.name, size = t.size, rows = rows}
 ## The ways to lay one, 0 to 7: quarters it is turned by, and 4 more when it was mirrored before that.
 const WAYS := 8
@@ -87,11 +96,32 @@ static func _state(fac: Factory, techs: Variant, type: String, pos: Vector2i, ro
 	return FREE if fits(fac, type, pos, rot) else TAKEN
 ## A tablet never replaces a stream that lies there, as building by hand does: taking it back could not bring that one back.
 static func fits(fac: Factory, type: String, pos: Vector2i, rot: int) -> bool: return fac.can_place(type, pos, rot) == "" and (layer(type) >= 0 or fac.at(pos) == null)
-## Each type is asked for its price once.
-static func cost(rows: Array, states: PackedByteArray, prices: Callable = price) -> Dictionary:
-	var many := {}; var sum := {}; for i in rows.size(): if states[i] == FREE: many[rows[i][0]] = many.get(rows[i][0], 0) + 1
-	for type in many: var c: Dictionary = prices.call(type); for k in c: sum[k] = sum.get(k, 0) + c[k] * many[type]
+## Each type and tier is asked for its price once. tiers: what each row is laid at, else what was carved.
+static func cost(rows: Array, states: PackedByteArray, prices: Callable = price, tiers := PackedByteArray()) -> Dictionary:
+	var many := {}; var sum := {}
+	for i in rows.size(): if states[i] == FREE: var k := [rows[i][0], tiers[i] if tiers else tier(rows[i])]; many[k] = many.get(k, 0) + 1
+	for k in many: var c: Dictionary = prices.call(k[0], k[1]); for item in c: sum[item] = sum.get(item, 0) + c[item] * many[k]
 	return sum
+## What would be laid with these stores: [what it costs, the tier of every row]. Each at its own, or the highest learned on the way there. Where the
+## stores do not reach for all of that, every piece is first counted at the first tier and then raised again, in the order of laying, as high as they reach.
+static func pick(rows: Array, states: PackedByteArray, techs: Variant, stores: Dictionary, prices: Callable = price) -> Array:
+	var tiers := PackedByteArray(); tiers.resize(rows.size()); tiers.fill(1); var high := []
+	for i in rows.size(): if states[i] == FREE and tier(rows[i]) > 1: var t := learnt(rows[i][0], tier(rows[i]), techs); if t > 1: tiers[i] = t; high.append(i)
+	var sum := cost(rows, states, prices, tiers)
+	if high.is_empty() or sum.keys().all(func(k): return stores.get(k, 0) >= sum[k]): return [sum, tiers]
+	var want := tiers.duplicate(); tiers.fill(1); sum = cost(rows, states, prices, tiers); var memo := {}
+	if not sum.keys().all(func(k): return stores.get(k, 0) >= sum[k]): return [sum, tiers]   # not even so
+	for i: int in high:
+		var type: String = rows[i][0]; var t: int = want[i]
+		while t > 1:
+			var k := [type, t]; if not memo.has(k): memo[k] = _more(prices.call(type, t), prices.call(type, 1))
+			var more: Dictionary = memo[k]; var enough := true; for item in more: if stores.get(item, 0) < sum.get(item, 0) + more[item]: enough = false
+			if enough: tiers[i] = t; for item in more: sum[item] = sum.get(item, 0) + more[item]
+			t = 1 if enough else Tiers.from(type, t)
+	return [sum, tiers]
+static func _more(a: Dictionary, b: Dictionary) -> Dictionary:
+	var r := {}; for k in a: var n: int = a[k] - b.get(k, 0); if n > 0: r[k] = n
+	return r
 
 # ---------------------------------------------------------------- shared with strangers: nothing below may trust what it is given
 ## [a tablet in which everything is as it must be, how many rows were left out], or [{}, 0].
@@ -100,7 +130,7 @@ static func sound(t: Dictionary) -> Array:
 	if not size is Vector2i or size.x < 1 or size.y < 1 or size.x > most or size.y > most or not all is Array or all.size() < 1 or all.size() > Data.TABLET.pieces: return none
 	var rows := []; var used := {}
 	for r in all:
-		if not r is Array or r.size() != _ROW or not (r[0] is String and r[1] is int and r[2] is int and r[3] is int and r[4] is String and r[5] is String): continue
+		if not r is Array or r.size() < 6 or r.size() > 7 or not (r[0] is String and r[1] is int and r[2] is int and r[3] is int and r[4] is String and r[5] is String): continue
 		var type: String = r[0]; if not Data.BUILDINGS.has(type) or type in Data.TABLET_NOT: continue
 		var d: Dictionary = Data.BUILDINGS[type]; var l := layer(type); var x: int = r[1]; var y: int = r[2]; var rot: int = r[3]; var n: int = d.size
 		if rot < 0 or rot > (1 if l == 2 else 3) or x < 0 or y < 0 or x > most or y > most or x + n > size.x + int(l == 2 and rot == 0) or y + n > size.y + int(l == 2 and rot == 1): continue
@@ -111,8 +141,10 @@ static func sound(t: Dictionary) -> Array:
 		var recipe: String = r[4]; var filter: String = r[5]
 		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and recipe in _keeps): recipe = ""
 		if d.kind not in ["sorter", "port"] or not Data.ITEMS.has(filter): filter = ""
-		rows.append([type, x, y, rot, recipe, filter])
+		var up: Variant = r[6] if r.size() > 6 else 1   # a tier that is none is taken off, the piece stays
+		rows.append(_row([type, x, y, rot, recipe, filter], up if up is int and _tiered(type, up) else 1))
 	return [{name = clean(t.get("name")), size = size, rows = rows}, all.size() - rows.size()] if rows else none
+static func _tiered(type: String, t: int) -> bool: return Tiers.OF.has(type) and t > 1 and t <= Tiers.count(type)
 ## Without line breaks, marks that turn the writing round or hide in it, and the brackets that rich text reads.
 static func clean(name: Variant) -> String:
 	var r := seen((name as String).left(Data.TABLET.letters * 8)).replace("[", "").replace("]", "") if name is String else ""
@@ -124,13 +156,14 @@ static func seen(text: String) -> String:
 		r += c
 	return r
 
-## Little endian: name, size, table of types, table of words (recipes and filters, 0 is none), rows of six bytes.
+## Little endian: name, size, table of types, table of words (recipes and filters, 0 is none), rows of six bytes. The tier sits above the two
+## bits of the turn, so a tablet without tiers packs to the same bytes as before there were any.
 static func pack(t: Dictionary) -> PackedByteArray:
 	var types := {}; var words := {}; var b := PackedByteArray(); var body := PackedByteArray()
 	for r in t.rows:
 		if not types.has(r[0]): types[r[0]] = types.size()
 		for w in [r[4], r[5]]: if w != "" and not words.has(w): words[w] = words.size() + 1
-		body.append_array([types[r[0]], r[1], r[2], r[3], words.get(r[4], 0), words.get(r[5], 0)])
+		body.append_array([types[r[0]], r[1], r[2], r[3] | (tier(r) - 1) << 2, words.get(r[4], 0), words.get(r[5], 0)])
 	_say(b, t.name); b.append_array([t.size.x, t.size.y])
 	for table: Dictionary in [types, words]: b.append(table.size()); for w in table: _say(b, w)
 	b.append_array([t.rows.size() & 255, t.rows.size() >> 8]); b.append_array(body); return b
@@ -168,7 +201,8 @@ static func unpack(b: PackedByteArray, known := false) -> Array:
 	var rows := []
 	for i in n:
 		var r := f.take(_ROW); if r[0] >= types.size() or r[4] >= words.size() or r[5] >= words.size(): return none
-		rows.append([types[r[0]], r[1], r[2], r[3], words[r[4]], words[r[5]]])
+		var type: String = types[r[0]]; var t: int = (r[3] >> 2) + 1; var has := _tiered(type, t)   # bits that are no tier stay in the turn, and `sound` drops the row
+		rows.append(_row([type, r[1], r[2], r[3] & 3 if has else r[3], words[r[4]], words[r[5]]], t if has else 1))
 	return [{name = name, size = size, rows = rows}, 0] if known else sound({name = name, size = size, rows = rows})
 
 static func to_text(t: Dictionary) -> String:

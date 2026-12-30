@@ -35,7 +35,7 @@ Chariots carry goods over golden tracks from stop to stop, by orders you give on
 
 ## Stops
 
-Goods come in by stream on the left and leave by stream on the right, 300 items a minute each way. A stop holds 400 items. Between stop and chariot 20 items a second change place.
+Goods come in by stream on the left and leave by stream on the right, 300 items a minute each way. A stop holds 400 items. Its second [tier](tiers.md) takes and gives 600 a minute and holds 800. Between stop and chariot 20 items a second change place.
 
 Press **E** to give a stop a name and to choose *Load* or *Unload*, and *Anything* or one item. If raiders break a stop, it keeps its name and its place in the orders until you mend it.
 

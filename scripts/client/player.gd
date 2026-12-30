@@ -515,8 +515,9 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), w.fac.water)) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)
 
+const STEP := 0.05   ## seconds, see World.strides
 func tick(dt: float) -> void:
-	_features(); clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	_features(); clock += dt; dt = minf(dt, STEP); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
 		if vehicle: _drive(dt)

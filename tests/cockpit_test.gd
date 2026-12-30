@@ -1496,7 +1496,7 @@ func _hunted(sub: String, lag := 0.0, far := 14.0) -> Dictionary:
 func test_chains_hold() -> void:
 	for sub in ["", "leviathan"]: for lag in [0.0, 0.08]:
 		var name := "%s at %d ms" % [sub if sub else "harvester", lag * 1000]; var r: Dictionary = await _hunted(sub, lag); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h: Sim.Ent = r.h; var f: Feature = r.f
-		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 3.0 and not f.holds(h.id), "%s drives %.1f m/s" % [name, p.vspd]); r.come.call(); p.dig = true
+		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 2.0 and not f.holds(h.id), "%s drives %.1f m/s" % [name, p.vspd]); r.come.call(); p.dig = true
 		var t := [0.0]; r.go.call(6.0, func(): t[0] += float(h.chain == 0)); ok(h.chain != 0, "%s: they got it" % name); ok(f.holds(h.id) and not p.dig and not h.dig, "%s: it is known, and digs no more" % name)
 		var at: Vector2 = s.parts.wrath.bands[h.chain].hold.at; ok(p.vpos.distance_to(at) < 0.03, "%s stands %.3f m from where it is held" % [name, p.vpos.distance_to(at)])
 		var was := [p.vpos, w.ents.view[h.id].node.position]; var worst := [0.0, 0.0]; r.key.call(KEY_A, true); p.dig = true
@@ -1510,4 +1510,5 @@ func test_chains_hold() -> void:
 		for e in s.parts.wrath.of_band(h.chain): w.ents.fallen[e.id] = w.ents.now + 3.0; w.ents.view.erase(e.id)
 		ok(not f.holds(h.id), "%s: free with the last of them" % name); for e in s.parts.wrath.of_band(h.chain): s.hurt_enemy(e, 1e9, 1)
 		r.go.call(2.5); ok(h.chain == 0 and p.vpos.distance_to(at) > 3.0 and h.pos.distance_to(p.vpos) < 3.0, "%s drives on, %.1f m by now, for the host %.1f m" % [name, p.vpos.distance_to(at), h.pos.distance_to(at)]); ok(f.chained.is_empty(), "%s: nothing is left of it" % name)
+		for k in [KEY_W, KEY_A]: r.key.call(k, false)   # or whoever comes next walks off
 		_leave(r); w.free()

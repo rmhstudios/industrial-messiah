@@ -3,7 +3,7 @@
 # the first start has to put the Rust core onto the disk and begin again, the second has to find it there, and a newer build has to replace it. RUN=wine on Linux, with a WINEPREFIX of its own.
 set -uo pipefail; cd "$(dirname "$0")/.."; PY=$(command -v python3 || command -v python); T=$(mktemp -d); R=0; mkdir "$T/data" "$T/game"; X="$T/game/IndustrialMessiah-windows.exe"
 trap 'rm -rf "$T" 2> /dev/null || true' EXIT
-"$PY" -I tools/ci/pck.py one "$1" "$X" || exit 1; chmod +x "$X"
+"$PY" -I tools/ci/pck.py one "$1" "$X" && "$PY" -I tools/ci/pck.py icon "$X" || exit 1; chmod +x "$X"
 # Wine always puts a player's files into its own folder. Windows does as APPDATA says.
 D=$T/data; U=$T/data; if command -v cygpath > /dev/null; then D=$(cygpath -w "$D"); elif [ -n "${RUN:-}" ]; then U=$(echo "$WINEPREFIX"/drive_c/users/*/AppData/Roaming); fi; U="$U/Godot/app_userdata/Industrial Messiah"
 over() { if [ -n "${RUN:-}" ]; then wineserver -k; else taskkill //F //IM "$(basename "$X")" > /dev/null 2>&1; fi; sleep 1; }   # by name: the first start is over at once, and another goes on in its place

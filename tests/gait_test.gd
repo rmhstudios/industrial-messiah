@@ -151,6 +151,32 @@ func test_gait_wall() -> void:
 	put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0), 0.0, Vector3.ZERO, false); keys([]); var off := 0; for i in 5: p.pos = Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0); p.vel = Vector3.DOWN; p.command("jump"); off += int(p.vel.x > 4.0)
 	ok(off == 3, "off a wall within reach three times: %d" % off); close()
 
+## The feet of whoever runs along a wall meet it, the hand brushes along, and for a friend it is as far away as for yourself.
+func test_gait_feet() -> void:
+	open(); p.first_person = false; var me := {fig = w.figs.nat.spawn(0, 1.0), pos = p.pos, yaw = 0.0, look = 0.0, shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0, frame = 0, anim = 0, vehicle = 0, worm = 0, dead = false, sh = false, pitch = 0.0}; w.ents.people[w.my_id] = me
+	var at := dry(); var t := Factory.tile(at); for i in 20: w.fac.add("panel", Vector2i(t.x, t.y - i), 0)
+	for right in [false, true]: for skip in [-1, 0, 1]:
+		var c := cliff(0.14, 0.32, 30.0, right, skip) if skip >= 0 else []; var sg := -1.0 if right else 1.0; var x := {feet = [9.0, 9.0], hand = 9.0, off = 0.0, on = 0}; if skip >= 0 and c.is_empty(): continue
+		if skip < 0: put(Vector3(t.x * 2.0 + 0.8 * sg, at.y + 1.6, at.z), 0.0, Vector3(0, 3, -8.2), false)
+		else: var out := Vector3(-c[1].z, 0, c[1].x) * sg; put(c[0] + out * 0.9, atan2(-c[1].x, -c[1].z), c[1] * 8.0 - out + Vector3.UP * 3.0, false)
+		keys([KEY_W, KEY_SHIFT]); go(1.4, 60.0, func(s):
+			if skip >= 0: p.yaw = along(right)
+			w.ents._up_person(w.my_id, me, 1.0 / 60.0); w.figs.nat.update(1.0 / 60.0, p.pos, 100.0, [], 1); if p.gait.mode() != NativeGait.WALL or s < 0.4: return
+			x.on += 1; x.off = maxf(x.off, absf(p._gap - w.ents._wall_by(p.pos, p.body_yaw, not right))); var l: PackedFloat32Array = w.figs.nat.limbs(p.pos, 3.0)
+			for k in l.size() / 5:   # ankles 0 and 1, the hands 6 and 7
+				var j: int = (int(l[k * 5]) & 4095) - me.fig * 16; var q := Vector3(l[k * 5 + 1], l[k * 5 + 2], l[k * 5 + 3]); var d: float = sg * (q.x - t.x * 2.0) - Player.PANE if skip < 0 else (q.y - w.terrain.height(q.x, q.z)) * (w.terrain.nat.face(q.x, q.z) as Vector4).y
+				if j in [0, 1]: x.feet[j] = minf(x.feet[j], d)
+				elif j == (7 if right else 6): x.hand = minf(x.hand, d))
+		if x.on < 20: continue
+		var tight := 0.04 if skip < 0 else 0.11; ok(x.feet.all(func(d): return absf(d - 0.1) < tight) and absf(x.hand - 0.02) < tight, "an ankle's height and a hand off the wall, no more and no less: %s %.2f, %d" % [x.feet, x.hand, skip]); ok(x.off < 0.06, "a friend's feet, too: %.2f" % x.off)
+	# down into a slide and a dash from any step of a run: no foot through the ground on the way
+	var deep := 9.0; var q := at; for act: int in [Figures.SLIDE, Figures.DODGE]: for phase in 12:
+		for i in 60 + phase * 3 + 24:
+			var on: bool = i >= 60 + phase * 3; q = at + Vector3(0, 0, -i * 8.2 / 60.0); q.y = w.terrain.height(q.x, q.z); w.figs.nat.put(me.fig, q, 0.0, 0.0, act if on else Figures.IDLE, 8.2, 0.0, 0, 0.0, 0.0); w.figs.nat.update(1.0 / 60.0, q, 100.0, [], 1); if not on: continue
+			var l: PackedFloat32Array = w.figs.nat.limbs(q, 3.0); for k in l.size() / 5: if (int(l[k * 5]) & 4095) - me.fig * 16 in [0, 1]: deep = minf(deep, l[k * 5 + 2] - w.terrain.height(l[k * 5 + 1], l[k * 5 + 3]))
+	ok(deep > 0.03, "an ankle never lower than a lying foot is wide: %.3f" % deep)
+	w.ents.people.erase(w.my_id); close()
+
 func test_gait_vault() -> void:
 	open(); var at := dry(); var t := Factory.tile(at) - Vector2i(0, 4); var b := box("crate", t); var top: float = b.data.xf.origin.y + Data.TOP.crate; var mid := Vector3(b.center().x, at.y, b.center().y + b.size)
 	for fps: float in [30.0, 60.0, 240.0]:
@@ -261,6 +287,35 @@ func test_gait_roof() -> void:
 	var t := site + Vector2i(8, 0); var level: float = w.fac.add("roof", t, 0).level; w.fac.add("roof", t + Vector2i(0, 1), 0).level = level; w.solid.shape("step", 1, PackedVector3Array([Vector3(-1, 2.5, -1), Vector3(1, 2.5, -1), Vector3(1, 2.5, 1), Vector3(-1, 2.5, -1), Vector3(1, 2.5, 1), Vector3(-1, 2.5, 1)])); w.solid.shape("low", 1, PackedVector3Array([Vector3(-1, 2.1, -1), Vector3(1, 2.1, -1), Vector3(1, 2.1, 1), Vector3(-1, 2.1, -1), Vector3(1, 2.1, 1), Vector3(-1, 2.1, 1)]))
 	var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; w.solid.put(-1, "step", t, 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y))); w.solid.put(-2, "low", t + Vector2i(0, 1), 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y + 2.0))); put(Vector3(c.x, level + 2.1, c.y + 2.0)); p._built = true; keys([KEY_W]); go(1.0)
 	ok(p.pos.z > c.y + 1.0 and p.pos.y < level + 2.2, "no step into a roof: %s" % (p.pos - Vector3(c.x, level, c.y))); keys([KEY_S]); go(1.0); ok(p.pos.z > c.y + 3.0, "and back"); close()
+
+## Up a stair of slabs in a closed room: whatever the height of the last one is, the head stays under the roof.
+func test_gait_stair() -> void:
+	open(); var r := Factory.tile(dry()) - Vector2i(2, 12); for y in 5: for x in 5: w.fac.add("floor", r + Vector2i(x, y), 0); w.fac.add("roof", r + Vector2i(x, y), 0)
+	for i in 5: w.fac.add("panel", r + Vector2i(0, i), 0); w.fac.add("panel", r + Vector2i(5, i), 0); w.fac.add("panel", r + Vector2i(i, 0), 1); w.fac.add("panel", r + Vector2i(i, 5), 1)
+	var level: float = w.fac.level_at(r); var slab := func(id: int, x: int, up: float) -> void:
+		var k := "slab%d" % id; var a := Vector3(-1, up, -1); var b := Vector3(1, up, -1); var c := Vector3(1, up, 1); var d := Vector3(-1, up, 1); w.solid.shape(k, 1, PackedVector3Array([a, b, c, a, c, d])); w.solid.put(-id, k, r + Vector2i(x, 2), 1, Transform3D(Basis.IDENTITY, Vector3((r.x + x) * 2.0 + 1.0, level, r.y * 2.0 + 5.0)))
+	var id := 1; for edge: float in [2.299, 2.302, 2.304, 2.306, 2.307, 2.309, 2.312]:
+		var steps := [2.0, edge, 2.8, 3.3, 3.5]; for x in 5: slab.call(id + x, x, steps[x])
+		for fps: float in [30.0, 60.0, 240.0]:
+			p.feet.loose = 0; put(Vector3(r.x * 2.0 + 1.0, level + 2.0, r.y * 2.0 + 5.0), -PI * 0.5); p._built = true; keys([KEY_W, KEY_SHIFT]); var high := [0.0]; go(2.5, fps, func(_t): high[0] = maxf(high[0], p.pos.y - level)); ok(high[0] < 2.32, "under the roof on a slab at %.3f, %d pictures: %.3f" % [edge, fps, high[0]])
+		for x in 5: w.solid.drop_it(-(id + x))
+		id += 5
+	close()
+
+## Nobody climbs through something solid: on every building, from all sides. And they still climb.
+func test_gait_through() -> void:
+	open(); var site := Factory.tile(dry()) - Vector2i(0, 8); var dice := RandomNumberGenerator.new(); dice.seed = 11; var all := 0; var bad := []; keys([KEY_W])
+	for k: String in Solid.kinds(): for rot in 4:
+		var b := box(k, site, rot); var mid := w.terrain.at(b.center())
+		for i in 16:
+			var d := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU); var q := mid - d * (b.size + 3.0) + d.cross(Vector3.UP) * dice.randf_range(-0.9, 0.9) * b.size; p.feet.loose = 0; put(w.terrain.at(Vector2(q.x, q.z)) + Vector3.UP * [0.0, 0.5, 1.2, 2.0][i % 4], atan2(-d.x, -d.z), Vector3.ZERO, i % 4 == 0)
+			for s in 80:   # up to it
+				var o := p.pos; p.pos = p._past(p.feet.go(p.pos, d * 0.1, w.terrain.height(p.pos.x, p.pos.z), 0.0))[0]; p.pos.y = o.y; if p.surface(p.pos).size() > 2 or p.pos.distance_to(o) < 0.05: break
+			if p.feet.loose or w.solid.caught(p.pos, Solid.STEP): continue
+			p.vel = d * 4.0; if not p._climbs(d, true): continue
+			all += 1; var sec := [0.0]; go(1.0, 120.0, func(_t): sec[0] += float(w.solid.caught(p.pos, Solid.STEP)) / 120.0; return p._over.is_empty()); if sec[0] > 0.03: bad.append([k, rot, i, snappedf(sec[0], 0.01)])
+		w.solid.drop_it(b.id); w.fac.remove(b)
+	print("  %d climbs onto %d kinds, %d through something" % [all, Solid.kinds().size(), bad.size()]); ok(all > 750, "one climbs as before: %d" % all); ok(bad.is_empty(), "through something solid: %d, %s" % [bad.size(), bad.slice(0, 8)]); close()
 
 ## What the rules do beside the ordinary: blows, belts, stone in the way of a blow, breath in a saddle, and the numbers the tests in Rust go by.
 func test_gait_rest() -> void:

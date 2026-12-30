@@ -640,10 +640,17 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
 	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water() - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
+	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
+	elif me and an == Figures.VAULT and pl._over: w.figs.nat.meet(p.fig, pl._over[1].y - at.y)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
+## Metres from a friend who runs along a wall to that wall, so that the feet are on it. 0: nobody knows.
+func _wall_by(at: Vector3, yaw: float, left: bool) -> float:
+	var far: float = Data.GAIT.reach; var o: Vector4 = w.terrain.nat.wall(at, far, Data.GAIT.ramp); var gap := o.y if o.w > 0.0 else far; var s: Vector3 = w.solid.beside(at, gap); if s: gap = s.y
+	if not w.fac.shell.is_empty(): var r := Vector3(cos(yaw), 0, -sin(yaw)) * (-1.0 if left else 1.0); gap = minf(gap, w.player.panel(at, Vector3(signf(r.x), 0, 0) if absf(r.x) > absf(r.z) else Vector3(0, 0, signf(r.z))))
+	return gap if gap < far else 0.0
 ## The middle of a body and its face. Whoever is carried or floats lies where they are, all others stand on it.
 func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.42 if low(p) else 0.98)
 func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) or low(p) else Vector3.UP * 1.64)

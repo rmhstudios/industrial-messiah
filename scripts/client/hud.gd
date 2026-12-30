@@ -84,8 +84,8 @@ func _breathe(dt: float) -> void:
 	var p := w.player; var b := p.gait.breaths(); var most := p.gait.most(); r_breath.value = b / most; _rested = 0.0 if b < most - 0.001 else _rested + dt; _gasp = move_toward(_gasp, 0.0, dt * 2.5)
 	var on := _rested < 0.4; breath.modulate.a = move_toward(breath.modulate.a, float(on), dt * (8.0 if on else 1.6)) if p.stands() and not (p.dead or p.vehicle or p.worm or p.within) else 0.0; var name_: Control = w.feature("beasts").plate; breath.visible = breath.modulate.a > 0.0 and not (name_.visible and name_.get_global_rect().intersects(breath.get_global_rect())); if not breath.visible: return   # a large interface on a small screen has no room for all
 	var x := sin(_gasp * 26.0) * 5.0 * _gasp; breath.offset_left = x; breath.offset_right = x; breath.offset_bottom = vit.position.y + 2.0 - main.size.y if vit.visible else 8.0; r_breath.color = UI.BONE.lerp(UI.BAD, minf(_gasp * 2.0, 1.0))
-## A dash was asked for, and only breath is missing. Heard by itself: whether the player hears the same key before or after does not matter.
-func _gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
+## A dash was asked for and did not come. Is breath all that is missing?
+func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
 	var s := w.st; rank.text = "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
@@ -412,7 +412,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_I: command("stores")
 		KEY_J: command("deeds")
 		KEY_K: command("tongue")
-		KEY_ALT: _gasps()
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if lift(): return
@@ -443,7 +442,7 @@ func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
 	if a == "tongue" and press and w.feature("votes").command("vote"): return   # the same button, while there is something to answer. It leads to a plate, as the others lead to a window
-	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]; if a == "roll" and press: _gasps()
+	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]
 	if not mine: w.player.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)

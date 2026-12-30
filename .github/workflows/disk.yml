@@ -2,7 +2,7 @@
 name: Disk image
 on:
   pull_request:
-    paths: ['tools/ci/dmg.*', .github/workflows/disk.yml]
+    paths: ['tools/ci/dmg.*', tools/ci/probe.py, .github/workflows/disk.yml]
   workflow_dispatch:
 concurrency:
   group: disk-${{ github.ref }}
@@ -22,6 +22,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
           curl -fsSL --retry 5 -o mac.zip https://github.com/$GITHUB_REPOSITORY/releases/download/latest/IndustrialMessiah-latest-macos.zip
           tools/ci/dmg.sh mac.zip build/game.dmg
+          mkdir -p small/Game.app; echo hello > small/Game.app/a; head -c 3000000 /dev/urandom > small/Game.app/b; head -c 2000000 /dev/zero > small/Game.app/c; ln -s /Applications small/Applications; xorrisofs -quiet -D -l -V Game -no-pad -R -uid 0 -gid 0 -o build/small small
       - uses: actions/upload-artifact@v4
         with: { name: disk, path: build, if-no-files-found: error, compression-level: 0 }
 
@@ -35,4 +36,5 @@ jobs:
         with: { filter: 'blob:none', sparse-checkout: tools/ci }
       - uses: actions/download-artifact@v4
         with: { name: disk, path: build }
+      - run: python3 tools/ci/probe.py build/small
       - run: tools/ci/dmg.sh --try build/game.dmg

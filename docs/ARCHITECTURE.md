@@ -331,7 +331,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-The names of the files in a release are fixed, see `tools/ci/release.sh`: games out there look for exactly these. Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
+The files of a release are called `IndustrialMessiah-TAG-windows.exe`, `windows.zip`, `macos.zip` and `linux.tar.gz`, see `tools/ci/release.sh`: games out there look for exactly these. Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 
 ## Adding things
 

@@ -4,7 +4,8 @@
 set -euo pipefail; cd "$(dirname "$0")/../.."; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 if [ "${CI:-}" ] && [ -n "$(find mac_shaders -name '*.metal.cache' -print -quit 2> /dev/null)" ]; then echo "Shaders of an earlier run"; exit 0; fi
 rm -rf mac_shaders; mkdir mac_shaders; touch mac_shaders/.gdignore; B=https://github.com/${GITHUB_REPOSITORY:-rmhstudios/industrial-messiah}/releases
-for f in download/latest latest/download; do
-	if curl -fsSL --retry 5 -o "$T/mac.zip" "$B/$f/IndustrialMessiah-macos.zip"; then python3 -I tools/ci/pck.py take "$T/mac.zip" mac_shaders; exit; fi
+V=$(curl -fsSLI --retry 5 -o /dev/null -w '%{url_effective}' "$B/latest" || true); V=${V##*/}   # that page leads to the last numbered version
+for f in "latest/IndustrialMessiah-latest" "$V/IndustrialMessiah-$V" "latest/IndustrialMessiah" "$V/IndustrialMessiah"; do   # the last two: names up to 0.5.1
+	if curl -fsSL --retry 5 -o "$T/mac.zip" "$B/download/$f-macos.zip"; then python3 -I tools/ci/pck.py take "$T/mac.zip" mac_shaders; exit; fi
 done
 echo "::warning::No Mac build to take shaders from"

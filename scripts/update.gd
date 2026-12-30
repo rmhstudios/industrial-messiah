@@ -27,13 +27,14 @@ static func make(args: Dictionary) -> Update:
 ## Whether this build can do it at all. Where not, the settings do not speak of it.
 static func able() -> bool: return Core.nat != null and OS.get_environment("SteamAppId") in ["", "0"] and file(OS.get_name(), Engine.get_architecture_name(), _single()) != ""
 static func _single() -> bool: return FileAccess.file_exists("res://native/bin/one")
-## What this build is called on the Releases page, see tools/ci/release.sh.
+## What this build ends in on the Releases page. In front of it stands the tag, see `called` and tools/ci/release.sh.
 static func file(system: String, chip: String, single: bool) -> String:
 	match system:
-		"Windows": return "IndustrialMessiah-windows.exe" if single else "IndustrialMessiah-windows.zip"
-		"Linux": return "IndustrialMessiah-linux.tar.gz" if chip == "x86_64" else ""
-		"macOS": return "IndustrialMessiah-macos.zip"
+		"Windows": return "windows.exe" if single else "windows.zip"
+		"Linux": return "linux.tar.gz" if chip == "x86_64" else ""
+		"macOS": return "macos.zip"
 	return ""
+static func called(tag: String, end: String) -> String: return "IndustrialMessiah-%s-%s" % [tag, end]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; set_process(not staged); if staged: return
@@ -127,11 +128,11 @@ func _newest() -> Dictionary:
 	var b := PackedByteArray(); if _fetch(_feed if _feed else ASK, 0, Callable(), func(x: PackedByteArray) -> bool: b.append_array(x); return b.size() < 1 << 22) != 200: return {}
 	var r := pick(JSON.parse_string(b.get_string_from_utf8()), file(OS.get_name(), Engine.get_architecture_name(), _single()), Data.VERSION, _feed); return r if r else {none = true}
 ## What GitHub says of its newest version, as far as we can use it. Only a file from our own releases with a SHA-256 counts.
-static func pick(d: Variant, name_: String, mine: String, feed := "") -> Dictionary:
+static func pick(d: Variant, end: String, mine: String, feed := "") -> Dictionary:
 	if not d is Dictionary or d.get("draft") or d.get("prerelease") or not d.get("tag_name") is String or not d.get("assets") is Array: return {}
-	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if name_ == "" or not Core.newer(v, mine): return {}
+	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if end == "" or not Core.newer(v, mine): return {}
 	for a in d.assets:
-		if not a is Dictionary or a.get("name") != name_ or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
+		if not a is Dictionary or a.get("name") != called(tag, end) or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
 		var u: String = a.browser_download_url; var sha: String = a.digest.to_lower().trim_prefix("sha256:")
 		if not a.digest.begins_with("sha256:") or sha.length() != 64 or not sha.is_valid_hex_number() or a.size < 1.0 or a.size > 4e9: continue
 		if ours(u, feed): return {tag = tag, version = v, url = u, sha = sha, size = int(a.size)}
@@ -243,7 +244,7 @@ func _wait(c: HTTPClient, while_: Array) -> bool:
 ## The single exe is what was loaded. Everything else is unpacked by what the system has, only Windows gets it from us.
 func _unpack(part: String, to: String) -> String:
 	DirAccess.make_dir_recursive_absolute(to)
-	if _single(): return "" if DirAccess.rename_absolute(part, to + "/" + file("Windows", "", true)) == OK else "it cannot be put in its place"
+	if _single(): return "" if DirAccess.rename_absolute(part, to + "/IndustrialMessiah-windows.exe") == OK else "it cannot be put in its place"
 	match OS.get_name():
 		"Linux": return "" if _run("tar", ["xzf", part, "--no-same-owner", "-C", to]) == 0 else "tar could not unpack it"
 		"macOS": return "" if _run("ditto", ["-x", "-k", part, to]) == 0 else "ditto could not unpack it"

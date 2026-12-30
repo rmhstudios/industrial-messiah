@@ -1,5 +1,6 @@
 extends Node3D
 ## The captains and the angels in bonds, outside any fight: tools/captain.sh OUT_PREFIX [shot ...]
+## `og_acts` is one sheet of the movements a fight gives Og, as the game draws them (scripts/client/captain_view.gd): SIZE=1920x1080 tools/captain.sh OUT/ og_acts
 ## A pose is either what figures.rs makes of an action ("act:heavy:0.3"), carried over to the joints of a giant by `built`, or a row of POSES: where the hips, the
 ## feet and the weapon are, and the limbs are solved to reach them. `built` is the few lines that figures.rs still needs.
 
@@ -46,6 +47,7 @@ var SHOTS := {
 	og_c = {"who": [["og", "og_sit", -0.6, -1.05, -60, 0], ["man", "idle", -1.27, -3.21, 60, 0]], "cam": [60, 5, 12, 2.0, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
 	tubal_c = {"who": [["tubal", "act:walk:0.4", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8.5, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
 	four = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "field"},
+	og_acts = {"who": [], "cam": [0, 0, 80, 1.9, 20], "bg": "paper", "raw": true, "sheet": true},
 	og_turn = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "field"},
 	og_mask = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "mask"},
 	og_face = {"who": [["og", "og_stand", 0, 0, 0]], "cam": [20, 0, 6, 3.75, 26], "bg": "field"},
@@ -72,6 +74,21 @@ var SHOTS := {
 	nimrod_c = {"who": [["nimrod", "nimrod_aim", -0.6, -1.05, 150]], "cam": [60, 6, 6.5, 2.0, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
 	four_mask = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "mask"},
 }
+
+const SEEN := [["sit", 0.0], ["rise", 1.2], ["walk", 0.2], ["walk", 0.7], ["sweep1", 0.7], ["sweep1", 1.1],
+	["sweep2", 0.65], ["sweep2", 0.9], ["great", 0.7], ["great", 1.15], ["great", 1.4], ["stuck", 1.0],
+	["free", 0.9], ["free", 1.45], ["great3", 2.45], ["stamp", 0.85], ["stamp", 1.0], ["hand", 0.9],
+	["hand", 1.2], ["rage", 1.0], ["stagger", 0.8], ["fall", 1.25], ["fall", 3.0], ["sweep1", 1.3]]
+## Every moment of SEEN in a grid, each run from its act's beginning. The times of the blows are those of the test's stand-in while Data has none.
+func sheet(cam: Camera3D) -> void:
+	var view: Script = load("res://scripts/client/captain_view.gd"); var rows: Dictionary = (load("res://scripts/data.gd") as Script).get_script_constant_map().get("CAPTAINS", {})
+	var acts: Dictionary = rows.og.acts if rows.has("og") else load("res://tests/captains_view_test.gd").OG.acts
+	for i in SEEN.size():
+		var q: Array = SEEN[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new("og"); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0)
+		var far: float = q[1] if q[0] == "walk" else 0.0; var t: float = q[1]
+		for k in int(t * 30.0) + 1: v.put(at, deg_to_rad(-55.0), q[0], minf(k / 30.0, t), a.len, PackedFloat32Array(a.get("hit", [])), far * 2.3, 1.0 if q[0] == "walk" else 0.0, 1.0 / 30.0, k == 0)
+		var l := Label3D.new(); l.text = "%s %.2f" % [q[0], t]; l.font_size = 72; l.pixel_size = 0.011; l.modulate = Color("3a2349"); l.outline_size = 0; l.position = at + Vector3(0, -0.75, -2.0); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(l); nodes.append(l)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 29.0; cam.position = Vector3(0, 1.9, -80); cam.look_at(Vector3(0, 1.9, 0))
 
 var tex: ImageTexture; var img: Image; var stuff := {}; var build: Dictionary
 ## Joints of a common body -> those of another build: the same turns, each about where the joint of this one is.
@@ -219,6 +236,8 @@ func _ready() -> void:
 			for b in figs.get_children(): if bg == "mask" and b is GeometryInstance3D: b.visible = true
 		else: cam.environment = null
 		RenderingServer.global_shader_parameter_set("dark", 0.0) if bg in ["mask", "paper"] else null
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		if s.has("sheet"): sheet(cam)
 		var still := absf(sky.clock - last) < 0.01; last = sky.clock
 		for k in s.get("frames", 7 if still else 18):   # the light and the eye need a while after a change of the hour
 			for f in men: figs.nat.put(f[0], f[1], f[2], f[2], f[3], 0.0, 0.0, 1, 0.0, 0.0)

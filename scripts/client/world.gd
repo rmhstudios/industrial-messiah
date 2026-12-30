@@ -5,7 +5,7 @@ extends Node3D
 var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array = []; var st := {}; var obj := [0, 0.0]; var crew := 0; var planet := 1; var my_id := 1
 var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
-var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
+var solid: NativeSolid; var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
@@ -31,6 +31,8 @@ func setup(d: Dictionary) -> void:
 	if soft: await _next
 	fx.w = self; add_child(fx)
 	if soft: await _next
+	while Solid.next(): if soft: await _next
+	solid = Solid.make(); player.solid = solid; builds.changed.connect(_firm)
 	add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
 	player.body_yaw = player.yaw; add_child(player)
 	if soft: await _next
@@ -50,6 +52,11 @@ func setup(d: Dictionary) -> void:
 	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if warms(): var q := Warm.new(); q.w = self; add_child(q)
+## Bodies meet a building where it is drawn. What stands on streams, rails and rooms has no shape.
+func _firm(b: Factory.B, there: bool) -> void:
+	if b.kind in Solid.NONE: return
+	if there and b.data.has("xf"): b.data.firm = solid.put(b.id, b.type, b.pos, b.size, b.data.xf)
+	else: solid.drop_it(b.id)
 ## Does it show everything once before play starts, see Warm?
 static func warms() -> bool: return DisplayServer.get_name() != "headless" or Probe.on
 func add_feature(id: String, f: Feature) -> void:

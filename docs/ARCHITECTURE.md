@@ -43,8 +43,19 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh. Capes are cloth in `native/src/cloth.rs` |
 | `Fx`, `Sfx` | Pooled dust, sparks, beams, sound |
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
-| `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Solid` | What of a building is in the way, see "Buildings are solid where their models are" |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
+
+### Buildings are solid where their models are
+
+`Solid.tris` takes the triangles of a model, `NativeSolid` (`native/src/solid.rs`) turns them into columns of 12.5 cm, once per game and behind the loading cover. Whoever changes a model changes its shape with it, there is nothing to set by hand. What no body can get to is filled, and a shape ends at the tiles of its building.
+
+- **What counts.** The part `body`, and those in `Data.BODY` that move only within their own shape. Leaves, flowers, cloth and flames are listed in `Data.SOFT`, by material, or by model and material where the same material is solid elsewhere. `thin` is for stalk and leaves in one surface: only pieces as thin as a leaf are left out.
+- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (shade, sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
+- **`Player.surface(p)`** gives `[height, building of the tile]`, and a third entry where no body can stand. `Player.slid` moves any body, `Solid.go` your own.
+- **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
+- Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
 
 ## Parts and features
 
@@ -282,7 +293,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 ## Adding things
 
-**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
+**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Data.TOP`. Where a body meets it follows from the model. Leaves or cloth in a material that is solid elsewhere need an entry in `Data.SOFT`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 

@@ -686,7 +686,8 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 		var o: Array = over[id]; if o: at = o[0]; p.yaw = o[1]; p.look = o[2]; an = o[3]; wp = 0; p.spd = 0.0
 		else: hide = true
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
-	w.feature("arms").bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
+	var arms: Feature = w.feature("arms")
+	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water() - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
 	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))

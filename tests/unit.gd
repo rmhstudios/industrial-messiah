@@ -4599,13 +4599,34 @@ func test_deck_strange() -> void:
 	var u := upon(); var s: Sim = u[0]; up_(u[2]); var v: Village = u[3]; house(s); s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var good := v.deck.rows(); var id: int = good[-1][0]; v.deck.piece(id).data.chest.plate = 7; good = v.deck.rows()
 	var bad := [[5, "wall", Vector2i(0, 0), 0, {}], [200, "belt1", Vector2i(0, 0), 0, {}], [201, "wall", Vector2i(9, 0), 0, {}], [202, "wall", Vector2i(5, 5), 0, {}], ["x"], 3, [203, "wall", 4, 0, {}], [id, "wall", Vector2i(0, 0), 0, {}], [204, "smelter", Vector2i(0, 0), 0, {}]]
 	var w := Village.new(); w.s = s; w.take({rows = bad + good, next = "x", more = 1}); ok(w.deck.rows().filter(func(r): return r in good).size() == good.size() - 1 + int(id in w.deck.rows().map(func(r): return r[0]) and w.deck.piece(id).type == "crate"), "all that is sound is there"); ok(w.deck.rows().all(func(r): return r in good or r[1] == "wall"), "and nothing strange: %s" % [w.deck.rows()])
-	w.take({rows = [[90, "crate", Vector2i(0, 0), 0, {plate = 900, nonsense = 4, gear = -3}]]}); ok(w.deck.rows() == [[90, "crate", Vector2i(0, 0), 0, {plate = 400}]], "a chest holds 400: %s" % [w.deck.rows()]); w.take({}); w.take({rows = 3}); var many := []; for i in 70: many.append([100 + i, "wall", Vector2i(i % 7, i / 7), 0, {}])
+	w.take({rows = [[90, "crate", Vector2i(0, 0), 0, {plate = 900, nonsense = 4, gear = -3}]]}); ok(w.deck.rows() == [[90, "crate", Vector2i(0, 0), 0, {plate = 400}, 1]], "a chest holds 400: %s" % [w.deck.rows()]); w.take({}); w.take({rows = 3}); var many := []; for i in 70: many.append([100 + i, "wall", Vector2i(i % 7, i / 7), 0, {}])
 	w.take({rows = many}); ok(w.deck.pieces() == 60, "60 at most"); s.request(1, "deck_build", ["wall", Vector2i(0, 9), 0]); var save := s.to_save(); save.harvesters.clear(); var plate: int = save.storage.plate; var t := Sim.from_save(bytes_to_var(var_to_bytes(save))); t.join(1, "A"); t.raid_t = 1e9; run(t, 1.2)
 	ok(t.parts.village.deck.pieces() == 0 and t.storage.plate == plate + 7 + (7 * 2 + 3 + 4 + 20 + 8) / 2, "a save without the Behemoth: as if it had just been lost, %d" % (t.storage.plate - plate))
 
 	# a bed that is none: only their place to wake is lost
 	u = upon(); s = u[0]; up_(u[2]); v = u[3]; s.request(1, "deck_build", ["wall", Vector2i(2, 2), 0]); save = s.to_save(); save.beds = {A = -v.deck.rows()[0][0], B = -12345, C = -3}; t = Sim.from_save(bytes_to_var(var_to_bytes(save))); t.raid_t = 1e9
 	for i in 3: var p := t.join(i + 1, "ABC"[i]); ok(p.on == 0 and p.p2().distance_to(t.home()) < 30.0, "%s wakes at home" % p.name)
+func test_deck_raise() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; up_(p); for k in Data.ITEMS: s.storage[k] = 1000
+	for t in ["steelwork", "frames", "watch2"]: s.techs[t] = true
+	var told := []; s.emit = func(m, d, to = 0): if m in ["draised", "toast", "dadd"]: told.append([m, d, to])
+	house(s); for q in [["crate", Vector2i(5, 5)], ["rack", Vector2i(2, 2)], ["turret", Vector2i(0, 7)], ["wall", Vector2i(6, 3)]]: s.request(1, "deck_build", [q[0], q[1], 0])
+	var l := []; for k in ["crate", "rack", "turret", "wall"]: l.append_array(v.deck.of(k))
+	ok(l.size() == 4, "built: %d" % l.size()); var ids: Array = l.map(func(b): return b.id); var c: Factory.B = l[0]; var had := s.storage.duplicate(); told.clear()
+	s.request(1, "deck_raise", [ids + ids, 0]); ok(l.all(func(b): return b.tier == 2), "all raised: %s" % [l.map(func(b): return b.tier)]); ok(told.size() == 1 and told[0][0] == "draised" and told[0][1][0].size() == 4 and told[0][1][1] == 1 and told[0][2] == 0, "told once to all: %s" % [told])
+	var paid := {}; for b: Factory.B in l: var d := Tiers.step(b.type, 1, 2, s.covenant); for k in d: paid[k] = paid.get(k, 0) + d[k]
+	for k in paid: ok(had[k] - s.storage[k] == paid[k], "paid %s once" % k)
+	ok(c.def.cap == 800 and v.deck.of("turret")[0].def.dps == 18.0, "shelves and eyes of the second tier"); e.pos = Vector2(60, 60); run(s, 1.1); ok(s.fac.extra.store == Tiers.row("rack", 2).store, "shelves count with their tier: %s" % s.fac.extra.store)
+	e.pos = Vector2(0, 400); p.pack = {plate = 700}; s.request(1, "deck_load", [c.id]); ok(c.data.chest == {plate = 700}, "a raised chest holds more: %s" % [c.data.chest]); told.clear(); s.request(1, "deck_raise", [[c.id], 1]); ok(c.tier == 2 and told.any(func(m): return m[0] == "toast" and m[1][0] == "Empty it first") and told.any(func(m): return m[0] == "draised" and m[1][0] == [] and m[2] == 1), "not lowered while full: %s" % [told])
+	var rows := v.deck.rows(); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.village.deck.rows() == rows and t.parts.village.deck.piece(c.id).data.chest == {plate = 700}, "saved with tiers and goods: %s" % [t.parts.village.deck.rows()])
+	var w := Village.new(); w.s = s; w.take({rows = rows.map(func(r): return r.slice(0, 5))}); ok(w.deck.rows().all(func(r): return r[5] == 1) and w.deck.piece(c.id).data.chest == {plate = 400}, "rows of an older game are first tiers")
+	for bad in [0, -1, 99, "3", 2.0, null]: w.take({rows = [[90, "crate", Vector2i(0, 0), 0, {}, bad], [91, "lampstand", Vector2i(4, 0), 0, {}, 2]]}); ok(w.deck.rows().map(func(r): return r[5]) == [1, 1], "nonsense tier %s: %s" % [bad, w.deck.rows()])
+	had = s.storage.duplicate(); told.clear()
+	for a in [[], [ids], [ids, "2"], ["x", 2], [5, 2], [["x", 3, null, 99999, 0], 2], [ids, 99], [ids, -3], [ids, 2, 1]]: s.request(1, "deck_raise", a)
+	ok(s.storage == had and l.all(func(b): return b.tier == 2) and told.all(func(m): return m[0] != "draised" or m[1][0] == []), "junk does nothing: %s" % [told])
+	p.deck = Vector3(0, Deck.Y, 80); s.request(1, "deck_raise", [ids, 1]); ok(l.all(func(b): return b.tier == 2), "out of reach"); up_(p)
+	var price := Tiers.price("wall", 2, s.covenant); var plate: int = s.storage.get("brass", 0); s.request(1, "deck_remove", [ids[3]]); ok(s.storage.brass - plate == price.brass, "taken down it gives back its tier"); had = s.storage.duplicate(); s.request(1, "deck_build", ["wall", Vector2i(6, 3), 0, 2]); ok(v.deck.of("wall")[0].tier == 2 and had.brass - s.storage.brass == price.brass, "built higher at once")
+	s.request(1, "deck_build", ["wall", Vector2i(6, 4), 0, 3]); ok(v.deck.of("wall").size() == 2, "the third is learned"); s.request(1, "deck_build", ["wall", Vector2i(6, 5), 0, "x"]); s.request(1, "deck_line", ["wall", [[Vector2i(1, 8), 0], [Vector2i(2, 8), 0]], 2]); ok(v.deck.of("wall").size() == 4 and v.deck.of("wall").all(func(b): return b.tier >= 2), "and in a line")
 func test_deck_bed() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var d: Deck = u[3].deck; up_(p); house(s); s.request(1, "deck_build", ["bed", Vector2i(3, 3), 0]); var bed: Factory.B = d.of("bed")[0]; ok(s.beds.A == -bed.id, "whoever lays it wakes in it"); s.beds.clear(); s.request(1, "deck_bed", [bed.id]); ok(s.beds.A == -bed.id, "or asks for it")
 	var said := []; s.emit = func(m, x, peer): said.append([m, x, peer])

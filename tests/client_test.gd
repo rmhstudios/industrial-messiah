@@ -887,6 +887,19 @@ func test_deck_mirror() -> void:
 	b.pack = {plate = 40}; var chest: Factory.B = part.deck.of("crate")[0]; e.pos = Vector2(0, 400); s.request(2, "deck_load", [chest.id]); await frames(2); ok(f.deck.piece(chest.id).data.chest == {plate = 40}, "what lies in a chest is known here"); e.pos = Vector2(60, 60)
 	await get_tree().create_timer(0.8).timeout; ok(w.fac.extra.mast and w.fac.trading(), "its mast calls the traders"); f.deck.clear(); f.hello(part.hello(b)); ok(f.deck.rows() == part.deck.rows(), "whoever comes later knows of it"); s.happen("giant_lost", "", ["behemoth"]); await frames(2); ok(f.deck.pieces() == 0 and part.deck.pieces() == 0, "gone on both sides"); leave(w)
 
+func test_deck_trowel() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var v = h[5]; var f := w.feature("trowel"); for k in Data.ITEMS: s.storage[k] = 500
+	s.techs.steelwork = true; s.techs.frames = true; me.pos = s.parts.village.hull(e) * Vector3(0, Deck.Y, 5); s.request(1, "deck_on", [e.id, Vector3(0, Deck.Y, 5)]); v.put(e.id, Vector3(0, Deck.Y, 5)); s.request(1, "deck_build", ["crate", Vector2i(3, 6), 0]); await frames(3)
+	var b: Factory.B = v.deck.of("crate")[0]; var look := func() -> void:
+		v.q = Vector3(0, Deck.Y, 5.0); p.vel = Vector3.ZERO; var d: Vector3 = Deck.place(b) + Vector3.UP * 0.6 - v.q - Vector3.UP * 1.58; p.yaw = (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y + atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	p.first_person = true; for i in 30: look.call(); await frames(1)
+	p.command("trowel"); ok(f.out, "the trowel on the deck"); for i in 5: look.call(); await frames(1)
+	ok(f.here == b, "what you look at: %s" % [f.here]); var c: Dictionary = f.card(); ok(c.get("tier", 0) == 2 and c.get("pay") == Tiers.step("crate", 1, 2), "the card: %s" % [c])
+	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release()
+	var step := Tiers.step("crate", 1, 2); var k: String = step.keys()[0]; ok(b.tier == 2 and w.st.storage[k] == had[k] - step[k], "raised and paid at once: %d" % b.tier); w._on("draised", [[], w.my_id, Net.sent]); ok(b.tier == 1 and w.st.storage == had and w.guess._spent.is_empty(), "refused: taken back, %d" % b.tier)
+	p._press(); p._release(); w.guess.caught_up(Net.sent); ok(b.tier == 1 and f._asked.is_empty() and f._above.is_empty(), "never answered: taken back as well"); Net.sim = sim
+	look.call(); await frames(1); p._press(); p._release(); await frames(3); ok(s.parts.village.deck.piece(b.id).tier == 2 and b.tier == 2 and v.view.sets.trim_crate_2.ids == [b.id], "with the host here: %d, with its trim" % b.tier); leave(w)
+
 # ---------------------------------------------------------------- walking on the Behemoth
 func key_(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
 ## [world, its rules, the hull, you, what the host knows of you, the feature, until: waits for something while your friends' machines go on]. The hull stands on the plateau and has a driver.

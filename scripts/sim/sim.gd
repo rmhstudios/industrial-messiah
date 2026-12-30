@@ -766,7 +766,7 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0 or _safe(p) or parts.dev.god.has(p.peer): return
 	n *= parts.scapegoat.ward(p); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
-	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
+	if trust: emit.call("strike", [n, from, melee, by, reach, time], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
 	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))

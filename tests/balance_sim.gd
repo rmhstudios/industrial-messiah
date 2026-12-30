@@ -215,7 +215,7 @@ func _work(room: float) -> void:
 	for r in order: if mach.get(r, 0) and RC[r].input.has("residue") and st.get(of(r), 0.0) < cap() * 0.95: asks[r] = _does(RC[r].machine, r, mach[r]) * 60.0 / RC[r].time * boost * RC[r].input.residue
 	for r in order:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
-		var rc: Dictionary = RC[r]; var p := of(r); var q: float = _does(rc.machine, r, m) * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
+		var rc: Dictionary = RC[r]; var p := of(r); var q: float = _does(rc.machine, r, m) * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water") or rc.has("of") and _rests_line(rc, p, protect): q = 0.0
 		for k in rc.input:
 			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (p != "gear" or st.get("gear", 0.0) > 600.0) else _hearth() if k == "fuel" else 0.0)) / rc.input[k]   # keep parts back for building
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
@@ -373,7 +373,7 @@ const PROPOSED_WRITS := {
 	motor_mind = {machine = "assembler", time = 14.0, input = {circuit = 3, steel = 2, gear = 1}, output = {motor = 2}, of = "motor", place = "og", cost = 15000},
 	circuit_veil = {machine = "assembler", time = 5.0, input = {glass = 2, plate = 1}, output = {circuit = 1}, of = "circuit", place = "agag", cost = 30000},
 	feed_hunt = {machine = "refinery", time = 6.0, input = {canned = 1}, output = {feed = 6}, of = "feed", place = "nimrod", cost = 50000},
-	frame_forged = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, of = "frame", place = "tubal", cost = 75000},
+	frame_forged = {machine = "smelter", time = 12.0, input = {steel = 5, fuel = 2}, output = {frame = 1}, of = "frame", place = "tubal", cost = 75000},
 	core_fire = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, of = "core", place = "tubal", cost = 75000},
 }
 ## Where they are found. level: the first rank at which the field beside it can be had, and with it the way there. takes: minutes with the way, for everybody. arms: tier of weapon they wait for. parts: goods in its caskets.
@@ -490,6 +490,10 @@ func _spare(it: Dictionary) -> bool:
 	return true
 ## Fuel that stays for the burning bushes, twenty minutes of it, before a writing may have some.
 func _hearth() -> float: return _does("generator", "generator", gen.get("generator", 0)) * 12.0 * 20.0
+## A line made by a writing stands still while there is plenty of its goods, or while it would eat up what the next goal is made of.
+func _rests_line(rc: Dictionary, p: String, protect: Dictionary) -> bool:
+	if protect.has(p): return false
+	return st.get(p, 0.0) > cap() * 0.3 or rc.input.keys().any(func(k): return RC.has(k) and RC[k].input.keys().any(func(j): return protect.has(j) and st.get(j, 0.0) < 200.0))
 ## What one piece costs them made this way: its goods, dearer for whatever the works lack, and the time of the machine with its hands and its power.
 func _dear(w: String) -> float:
 	if not RC.has(w): return 0.0

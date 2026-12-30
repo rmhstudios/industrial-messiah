@@ -23,15 +23,15 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
+Download the game from [Releases](../../releases/latest). Every change to the game comes out there under a number of its own. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
 
-- **Windows**: the file ending in `-windows.exe` is the whole game, just run it. Or take the zip, which is a smaller download: unzip all of it, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
-- **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
-- **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
+- **Windows**: the `.exe` is the whole game, just run it. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
+- **macOS** 13 or newer on Apple silicon: open the `.dmg` and pull the game into *Applications*. The first time macOS refuses, because the build is not signed. Allow it in *System Settings*, *Privacy & Security*, *Open Anyway*.
+- **Linux**: unpack the `.tar.gz`, run `./IndustrialMessiah.x86_64`.
 
 **It keeps itself up to date.** A build from before that has no *Automatic updates* in its settings: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, 300 to 450 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
 
-The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have moved the app out of the folder it was unpacked in, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
+The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have pulled the app out of the disk image, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
 
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
@@ -125,21 +125,9 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 ### With friends
 
-*New expedition* or *Load*, switch on *Let others join*. **A world is closed to others until you do**, also after *Continue*. Then *Invite friends* in the pause menu opens it while you play, and shows the address to send. People on your network see you under *Join a crew*.
+*Worlds* in the title menu, *Sign in with RMH Studios*, *New world*. A world online runs while anybody is in it, on the computer of one of the players, and goes over to another when that one leaves. *Invite friends* in the pause menu shows its code and copies a link. Friends put either into *Code or link*, or find the world in the list if it is open to everybody. The world you are playing goes online from the same page. Nobody has to forward a port, and no address is shown.
 
-Over the internet, your router has to let your friends in:
-
-1. The game asks the router to do that by itself (UPnP). If it will not, *Invite friends* says so.
-2. Then forward the port by hand, in the settings of the router: **UDP** 24545, to the address of your computer that *Invite friends* names. TCP is not used.
-3. Let the game through the firewall. Windows asks the first time you host. If you said no: *Windows Security*, *Firewall*, *Allow an app*.
-4. Send your friends the address with the port, such as `203.0.113.9:24545`. They need the same version of the game.
-
-Another port goes under *Port* before you open the expedition. To find your internet address the game asks a public STUN server, of Cloudflare or Google, when others can join. From inside your own network that address often does not work, so test it with somebody outside. If your provider shares one address between homes, forwarding cannot work: use a VPN such as Tailscale, or [a server](docs/SERVER.md).
-
-If a friend cannot get in, their menu says how far they came:
-
-- *Calling*, then *No answer*: nothing reached your game. The world is not open, or the router or the firewall holds them up.
-- *Connected*, then *sent no world*: the port is open. You do not have the same version of the game.
+Without an account: *Invite friends*, *Only your network*, *Open* lets in whoever is on your network, and [a server](docs/SERVER.md) is joined by its address. All of it: [Multiplayer](docs/wiki/multiplayer.md).
 
 **Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
@@ -169,4 +157,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes. **That now reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` that changes the game is published, see rule 13 in CLAUDE.md: CI raises the last number and puts builds for all three systems under Releases, with the titles of the pull requests as its notes. For a number of your own raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

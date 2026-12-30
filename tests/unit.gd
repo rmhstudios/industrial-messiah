@@ -1821,7 +1821,7 @@ func test_jonah_ends() -> void:
 ## Online their own machine says whether they rolled out of it.
 func test_jonah_trust() -> void:
 	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; var part: Part = s.parts.jonah; s.trust = true
-	s._bite(w); ok(got == [["gulp", [w.id, 12.0], 1]] and a.on == 0 and a.hp == 100.0 and part.bites == 0 and not part.full(w.id), "only asked: %s" % [got]); got.clear()
+	s._bite(w); ok(got == [["gulp", [w.id, 12.0, s.time, w.pos], 1]] and a.on == 0 and a.hp == 100.0 and part.bites == 0 and not part.full(w.id), "only asked: %s" % [got]); got.clear()
 	for junk in [[], ["x"], [w.id + 1], [null]]: s.request(1, "gulped", junk)
 	s.request(2, "gulped", [w.id]); ok(a.on == 0 and b.on == 0, "who was not asked is not believed"); run(s, 2.8); s.request(1, "gulped", [w.id]); ok(a.on == w.id and part.bites == 1, "within three seconds"); got.clear(); s.request(1, "gulped", [w.id]); ok(got.is_empty() and part.bites == 1, "once"); part.out(w.id, "wound"); s.request(1, "gulped", [w.id]); ok(a.on == 0, "and never again")
 	run(s, 13.0); part.bites = 0; a.pos = s.terrain.at(Data.erg_center(0)); w = serpent(s, a.p2()); s._bite(w); run(s, 3.2); s.request(1, "gulped", [w.id]); ok(a.on == 0 and a.hp == 100.0 and part.bites == 0, "too late, or rolled away: nothing happened"); a.pos = s.terrain.at(w.pos); w.t = 0.0; run(s, 2.0); a.pos = s.terrain.at(w.pos); s._bite(w); s.request(1, "gulped", [w.id]); ok(a.on == w.id, "so the next one swallows"); part.out(w.id, "wound"); run(s, 13.0)
@@ -1829,9 +1829,9 @@ func test_jonah_trust() -> void:
 	a.hp = 100.0; a.pos = s.terrain.at(Data.erg_center(0)); w = serpent(s, a.p2()); got.clear(); s._bite(w); ok(said_(got, "strike").size() == 1 and part.bites == 1, "a blow, not counted yet"); s.request(1, "took", [9.0, w.pos + Vector2(5, 5), true, ""]); ok(part.bites == 1, "another blow is not this one"); s.request(1, "took", [85.0, w.pos, true, ""]); ok(part.bites == 2 and a.hp == 6.0, "hurt: counted"); a.hp = 100.0; s.request(1, "took", [15.0, w.pos, true, ""]); ok(part.bites == 2, "once")
 	s.ents.clear(); w = serpent(s, a.p2()); got.clear(); s._bite(w); s.ents.erase(w.id); s.request(1, "gulped", [w.id]); ok(a.on == 0 and part.bites == 2, "a serpent that is slain by then swallows nobody")
 	# out of a harvester there is no way to roll, and they are asked once
-	a.hp = 100.0; w = serpent(s, a.p2()); var h := s.spawn("harvester", w.pos); h.maxhp = 100.0; h.hp = 100.0; a.vehicle = h.id; h.driver = 1; got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 0.0]] and said_(got, "strike").is_empty() and a.vehicle == 0, "swept away: %s" % [said_(got, "gulp")]); s.request(1, "gulped", [w.id]); ok(a.on == w.id and a.hp == 100.0, "swallowed")
+	a.hp = 100.0; w = serpent(s, a.p2()); var h := s.spawn("harvester", w.pos); h.maxhp = 100.0; h.hp = 100.0; a.vehicle = h.id; h.driver = 1; got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 0.0, s.time, w.pos]] and said_(got, "strike").is_empty() and a.vehicle == 0, "swept away: %s" % [said_(got, "gulp")]); s.request(1, "gulped", [w.id]); ok(a.on == w.id and a.hp == 100.0, "swallowed")
 	# an old one reaches further
-	s.leave(1); a = s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); part.bites = 0; w = serpent(s, a.p2() + Vector2(20, 0), "old"); got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 28.0]], "the old serpent: %s" % [said_(got, "gulp")])
+	s.leave(1); a = s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); part.bites = 0; w = serpent(s, a.p2() + Vector2(20, 0), "old"); got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 28.0, s.time, w.pos]], "the old serpent: %s" % [said_(got, "gulp")])
 ## Without water nobody grows weaker in there either.
 func test_jonah_dry() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; a.water = 0.0; s._bite(q[3]); run(s, 45.0); ok(s.in_belly(a) and a.hp == 100.0, "unhurt without water: %.0f" % a.hp)
@@ -6342,3 +6342,70 @@ func test_dev_moved() -> void:
 	var q := dev_world_(); var s: Sim = q[0]; var o := Data.erg_center(0); var h := s.spawn("harvester", s.home() + Vector2(30, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "unload"; h.hopper = 40.0
 	dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o)}); ok(not bad_(q) and h.pos.distance_to(o) < 30.0, "%s" % [q[2]]); run(s, 20); ok(h.state != "unload" and h.auto, "it looks for manna again: %s" % h.state)
 	h.auto = false; h.state = "home"; dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o + Vector2(30, 0))}); run(s, 2); ok(h.state == "idle", "and one that does not stands: %s" % h.state)
+
+# ---------------------------------------------------------------- one kind of world, and from one machine to the next
+const ABEL := "00000000000000aa"; const EVE := "00000000000000ee"
+## Every world begins as one for one person, and becomes one for a group when a second has played in it for an hour. Once, and for good.
+func test_grow() -> void:
+	var s := sim(); var said := []; s.emit = func(m, d, _p = 0): said.append([m, d])
+	var a := s.join(1, "Abel", ABEL); s.extract(Data.erg_center(0), 4000.0, 60.0); s.claims[2] = true; s.level = 3; run(s, 1.2)
+	var was := [s.spice.fraction(), s.spice.reserve, s.spice.extracted, s.level, Array(s.spice.erg_left), s.spice.nat.map_bytes(), s.hub_cap()]; ok(was[2] > 1000.0, "some was taken: %.0f" % was[2]); s.stays[a.id][0] = 3599.5; run(s, 2.2); ok(s.crew == 0, "nobody else has ever been here")
+	var b := s.join(2, "Eve", EVE); s.join(3, "Nobody"); run(s, 60); ok(s.crew == 0, "a visitor changes nothing"); s.stays[b.id][0] = 3598.0; run(s, 0.1); ok(s.crew == 0, "nor is a moment less than the hour enough"); said.clear(); s.raid_t = 1e9; was[2] = s.spice.extracted; was[0] = s.spice.fraction(); was[4] = Array(s.spice.erg_left); run(s, 3.1)
+	ok(s.crew == 1 and s.crew_def().name == Data.CREWS[1].name and s.cost_mul() == Data.CREWS[1].cost, "now it is a world for a group"); ok(absf(s.spice.reserve / was[1] - 2.0) < 1e-5 and absf(s.spice.extracted / was[2] - 2.0) < 1e-3 and absf(s.spice.fraction() - was[0]) < 1e-6 and s.level == was[3], "twice as much of both, the way to the next rank is as long: %s" % [[s.spice.reserve, s.spice.extracted, s.spice.fraction()]])
+	for i in 8: ok(absf(s.spice.erg_left[i] / maxf(1.0, was[4][i]) - 2.0) < 0.01, "field %d has twice as much" % i)
+	var tints := s.spice.nat.map_bytes(); var off := 0; for i in tints.size(): off += int(absi(tints[i] - was[5][i]) > 1)
+	ok(off == 0, "it looks as before"); ok(s.extract(Data.erg_center(2), 10.0, 60.0) > 9.0, "charters hold"); ok(s.hub_cap() == was[6] * 2.0, "stores hold twice as much")
+	ok(said.filter(func(q): return q[0] == "grown").size() == 1 and said.filter(func(q): return q[0] == "toast" and "Eve" in q[1][0]).size() == 1, "said once: %s" % [said.filter(func(q): return q[0] in ["grown", "toast"])]); ok(s.parts.chronicles._log.has(["grown", "Eve"]), "and it waits for the chronicle")
+	var c := s.join(4, "Seth", "00000000000000cc")
+	s.stays[c.id][0] = 3599.0; var had := s.spice.reserve; run(s, 3); ok(s.spice.reserve == had, "never again"); var t := reopened(s); ok(t.crew == 1 and absf(t.spice.fraction() - s.spice.fraction()) < 1e-6 and absf(t.spice.erg_left[0] - s.spice.erg_left[0]) < 1.0, "saved")
+	# who a second person is
+	s = Sim.new(5); a = s.join(1, "Abel", ABEL); s.stays[a.id][0] = 9000.0; b = s.join(2, "Abel", EVE); s.leave(1); s.stays[b.id][0] = 3599.5; run(s, 2.2); ok(s.crew == 0, "the same name on another computer is one person")
+	s = Sim.new(5); a = s.join(1, "Abel", ABEL); s.stays[a.id][0] = 9000.0; b = s.join(2, "Abel", EVE); s.stays[b.id][0] = 3599.5; run(s, 2.2); ok(s.crew == 1, "unless both are here")
+	s = Sim.new(5); a = s.join(1, "Abel", ABEL); b = s.join(2, "Eve", EVE); s.stays[a.id][0] = 9000.0; s.stays[b.id][0] = 9000.0; t = reopened(s); t.join(1, "Abel", ABEL); t.join(2, "Eve", EVE); run(t, 3); ok(t.crew == 0, "a world from before stays what somebody chose")
+	s = Sim.new(5, 1); had = s.spice.reserve; s.grow("Eve"); ok(s.spice.reserve == had, "nor does one for a group grow")
+	var v := Sim.new(5, 0, 2, "ear"); var bare := range(8).filter(func(i): return not v.spice.bears(i)); v.grow("Eve"); ok(bare.size() > 0 and bare == range(8).filter(func(i): return not v.spice.bears(i)), "under a covenant the bare fields stay bare")
+## All there is of everything: in the stores, in packs, in presses, and what is kept for those who are not back yet.
+func all_goods(s: Sim) -> Dictionary:
+	var r := {}; var put := func(g: Dictionary) -> void: for k in g: r[k] = r.get(k, 0) + g[k]
+	put.call(s.storage); for p: Sim.P in s.players.values(): put.call(p.pack); if p.press != "": put.call(Data.PRESS[p.press])
+	for q in s.aboard.values(): put.call(Passing.goods(q))
+	for k in r.keys(): if r[k] == 0: r.erase(k)
+	return r
+func passed(s: Sim, staying: Array) -> Sim: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_pass(staying))); ok(Sim.sound(d), "sound"); return Sim.from_save(d)
+## The host goes, somebody else takes over: everybody is where they were, with what they had, and nothing is lost or there twice.
+func test_pass_on_people() -> void:
+	var s := sim(); var said := []
+	s.join(1, "Abel", ABEL); var e := s.join(2, "Eve", EVE); var c := s.join(3, "Seth", "00000000000000cc"); var no := s.join(4, "Nobody"); run(s, 0.5)
+	s.players[1].pack = {plate = 5}; e.pack = {plate = 7, refined = 11}; e.pos = s.terrain.at(Vector2(40, 12)); e.yaw = 1.25; e.pitch = -0.3; e.hp = 61.0; e.water = 33.0; e.parched = 2; e.press = "plate"; e.press_t = 4.0; e.shield = true; e.shield_hp = 20.0; e.guise = Look.any(3); c.pack = {wire = 9}; no.pack = {gear = 3}; s.parts.bells.have[2] = 2; s.parts.lazarus.linen[2] = 9.0; s.parts.multitude._own[2] = {plate = 4}
+	var had := all_goods(s); var plain: Dictionary = s.to_save(); var t := passed(s, [2, 3]); ok(all_goods(s) == had, "asking changes nothing"); ok(all_goods(t) == had, "all of it is over there: %s" % [all_goods(t)]); ok(t.storage.plate == s.storage.plate + 5 and t.storage.gear == s.storage.gear + 3 and t.storage.wire == s.storage.wire, "what the others carry is not in the stores, but the host's and a stranger's is")
+	ok(plain.storage.plate == s.storage.plate + 12 and plain.storage.wire == s.storage.wire + 9 and plain.storage.ore_fe == s.storage.ore_fe + 15, "an ordinary save has it all in the stores"); ok(t.to_save().storage == plain.storage, "and so has the first save over there")
+	t.emit = func(m, d, p = 0): said.append([m, d, p])
+	var q := t.join(1, "Eve", EVE); ok(q.pack == {plate = 7, refined = 11} and all_goods(t) == had, "hers again: %s" % [q.pack]); ok(q.pos.distance_to(e.pos) < 0.05 and q.yaw == 1.25 and q.pitch == -0.3, "where she stood: %s, %s" % [q.pos, e.pos]); ok(q.hp == 61.0 and q.water == 33.0 and q.press == "plate" and q.press_t == 4.0 and q.shield and q.shield_hp == 20.0 and q.guise == e.guise, "as she was"); ok(t.parts.bells.have.get(1) == 2 and t.parts.lazarus.linen.get(1) == 9.0 and t.parts.multitude._own.get(1) == {plate = 4}, "what the parts kept for her")
+	ok(not said.any(func(m): return m[0] == "toast"), "nobody says that she joined: %s" % [said]); ok(t.welcome(1).view == [1.25, -0.3], "her machine hears where she looked"); ok(not t.welcome(1).has("wheel"), "and that she sat nowhere"); q.pack = {}; t.join(1, "Eve", EVE); ok(t.players[1].pack == {}, "it is given once")
+	q.pack = {}; had = all_goods(t); run(t, 58); ok(t.aboard.size() == 1, "Seth's is kept"); t.fac.all.clear(); var wire: int = t.storage.wire; run(t, 4); ok(t.aboard.is_empty() and t.storage.wire == wire + 9, "for a minute"); q = t.join(5, "Seth", "00000000000000cc"); ok(q.pack.is_empty() and t.storage.wire == wire + 9, "then it is the crew's, and he comes as ever")
+	# twice in a minute, before all are back
+	s = sim(); s.join(1, "Abel", ABEL); e = s.join(2, "Eve", EVE); c = s.join(3, "Seth", "00000000000000cc"); e.pack = {plate = 7}; c.pack = {wire = 9}; had = all_goods(s); t = passed(s, [2, 3]); t.join(1, "Eve", EVE); var u := passed(t, []); ok(all_goods(u) == had and u.aboard.size() == 1, "changed again before Seth was back"); ok(u.join(9, "Seth", "00000000000000cc").pack == {wire = 9} and all_goods(u) == had, "still his")
+## Nothing that a strange machine says of people is believed unread.
+func test_pass_on_strange() -> void:
+	var s := sim(); var e := s.join(2, "Eve", EVE); e.pack = {plate = 7}; var id := e.id; var d: Dictionary = s.to_pass([2]); var home := Sim.from_save(s.to_save()).join(1, "Eve", EVE).pos
+	for x in [null, 7, [], {}, {id: 3}, {id: {pack = 5, pos = "here"}}, {id: {pack = {"plate": -4, "gold": 8, "wire": 1.5, 3: 4}, pos = Vector3(NAN, 0, 0), hp = NAN, water = INF, press = 4, press_t = NAN, parts = 3}}, {id: {pack = {plate = 1 << 60}, pos = Vector3(0, 1e7, 0), hp = -5.0, press = "sword", guise = 9, parts = {bells = {n = -4}, lazarus = {linen = NAN}, multitude = 4, plagues = {here = "x"}}}}, {"no id": {pack = {plate = 3}}}]:
+		var o: Dictionary = d.duplicate(true); o.aboard = x; var t := Sim.from_save(o); var p := t.join(1, "Eve", EVE); run(t, 0.3); ok(p.pack.values().all(func(n): return n is int and n > 0 and n <= Passing.MOST) and p.pack.keys().all(func(k): return Data.ITEMS.has(k)) and p.hp >= 1.0 and p.hp <= 100.0 and p.pos.is_finite() and p.pos.distance_to(home) < 30.0 and p.press == "", "%s: %s" % [x, p.pack])
+	for x in [3, {}, {raid = 4, foes = 5, bands = 6, ids = NAN}, {foes = [3, [1], [99999, "enemy", {}], [99998, "worm", {state = "ride", hp = 5.0, maxhp = 5.0}], [99997, "enemy", {sub = "raider", state = "walk", band = 3, hp = NAN}], [99996, "hub", {}]], bands = {3: {kind = "raid", house = 9}, "x": {}, 4: {kind = "party", state = "dance", house = 1}}, raid = {house = 77, state = "fight"}, ids = 9}]:
+		var o: Dictionary = d.duplicate(true); o.now = x; var t := Sim.from_save(o); run(t, 1.5); ok(t.raid.is_empty() and t.parts.wrath.bands.is_empty() and t.count_ents("enemy") == 0 and t._serpents() == 0, "nothing comes of %s" % [x])
+	for k in {glut = 3, contracts = {}, clock = NAN, raid_t = "x", rep = [1], next_ent = 1.5, gear = []}: var o: Dictionary = d.duplicate(true); o[k] = {glut = 3, contracts = {}, clock = NAN, raid_t = "x", rep = [1], next_ent = 1.5, gear = []}[k]; ok(not Sim.sound(o), "a save with a strange %s" % k)
+## A raid, a party with its chains and a serpent go on where they were. So do those at the wheel.
+func test_pass_on_fight() -> void:
+	var s := sim(); s.level = 6; s.join(1, "Abel", ABEL); var e := s.join(2, "Eve", EVE); s.trust = true; s.start_raid(1); s.raid.t = 1.0; run(s, 3); ok(s.raid.state == "fight" and s.raid.n > 0, "a raid: %s" % s.raid); var w := s.spawn_worm(Data.erg_center(0)); run(s, 1)
+	var h := s.spawn("harvester", Data.erg_center(0) + Vector2(5, 0)); h.maxhp = 600.0; h.hp = 500.0; h.hopper = 77.0; h.yaw = 0.7; e.pos = s.terrain.at(h.pos); s.request(2, "enter", [h.id]); ok(e.vehicle == h.id, "at the wheel")
+	var party: int = s.parts.wrath.muster("party", 2, h.pos + Vector2(20, 0), 3.0); s.parts.wrath.bands[party].merge({state = "go", idle = 0.0, lie = false, after = h.id}); s.parts.wrath._cast(party, s.parts.wrath.bands[party], h); var foes: int = s.count_ents("enemy")
+	var t := passed(s, [2]); ok(t.count_ents("enemy") == foes and t.raid == s.raid, "all of them are there: %d, %s" % [foes, t.raid]); var w2: Sim.Ent = t.ents.get(w.id); ok(w2 != null and w2.state == w.state and w2.pos == w.pos and w2.hp == w.hp and w2.target == w.target, "and the serpent"); ok(t.ents[h.id].chain == party and t.parts.wrath.bands[party].hold.id == h.id, "and the chains")
+	for x: Sim.Ent in s.ents.values(): if x.kind == "enemy": var y: Sim.Ent = t.ents[x.id]; ok(y.pos == x.pos and y.hp == x.hp and y.sub == x.sub and y.band == x.band and y.tid == x.tid, "raider %d" % x.id)
+	var q := t.join(1, "Eve", EVE)
+	ok(q.vehicle == h.id and t.ents[h.id].driver == 1 and t.ents[h.id].hopper == 77.0, "at the wheel again"); var hi := t.welcome(1); ok(hi.wheel[0] == h.id and hi.wheel[1] == t.ents[h.id].pos, "her machine hears of it"); run(t, 5); ok(t.raid.state == "fight", "the raid goes on")
+	for x: Sim.Ent in t.ents.values().duplicate(): if x.kind == "enemy" and x.band == t.raid.band: t.hurt_enemy(x, 1e6)
+	t.raid.more = false; run(t, 2.2); ok(t.raid.is_empty() and t.raids_won == s.raids_won + 1, "and can be won"); ok(Sim.from_save(s.to_save()).raid.is_empty(), "an ordinary save ends it, as ever")
+	# from the air, and from a serpent
+	s = sim(); s.join(1, "Abel", ABEL); e = s.join(2, "Eve", EVE); s.trust = true; var f := s.spawn("thopter", Vector2(60, 60)); f.maxhp = Data.THOPTER.hp; f.hp = f.maxhp; f.state = "idle"; e.pos = s.terrain.at(f.pos); s.request(2, "enter", [f.id]); f.pos = Vector2(200, 90); f.y = s.terrain.height(200, 90) + 50.0; t = passed(s, [2]); q = t.join(7, "Eve", EVE); ok(q.vehicle == f.id and absf(t.ents[f.id].y - f.y) < 0.01 and t.welcome(7).wheel[3] == t.ents[f.id].y, "still in the air")
+	w = s.spawn_worm(Data.erg_center(0)); s._exit(e); w.state = "ride"; w.driver = 2; e.worm = w.id; e.pos = s.terrain.at(w.pos) + Vector3.UP * 5.0; t = passed(s, [2]); q = t.join(7, "Eve", EVE); ok(q.worm == 0 and q.pos.distance_to(s.terrain.at(w.pos)) < 3.0 and t.ents[w.id].state == "leave", "a rider stands beside it, and it goes its way")
+	# who lay fallen rises at home, with their pack
+	s = sim(); s.join(1, "Abel", ABEL); e = s.join(2, "Eve", EVE); e.pos = s.terrain.at(Vector2(200, 60)); e.pack = {plate = 3}; s.kill_player(e); t = passed(s, [2]); q = t.join(7, "Eve", EVE); ok(q.dead == 0.0 and q.hp == 100.0 and q.pack == {plate = 3} and q.p2().distance_to(t.home()) < 20.0, "risen by their bed: %s" % q.pos)

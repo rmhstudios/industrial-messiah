@@ -1463,7 +1463,7 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
 const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
@@ -1477,7 +1477,7 @@ func _ui() -> void:
 	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [12.0, -4.0, 45.0, 0.0]
 	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
-		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7
+		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
 		match q:
 			"spawn", "early": s.techs.clear(); s.storage.clear(); s.credits = 0.0 if q == "spawn" else 412.0; s.level = 0; s.objective = 0 if q == "spawn" else Data.step("miner"); s.spice.nat.extracted = 0.0 if q == "spawn" else 640.0; s.threat = 0.0; s.fac.gen = 0.0; s.fac.draw = 0.0; m[3] = {}; m[6] = 100.0 if q == "spawn" else 62.0; m[5] = 0.0; secs = 1.4   # the finished step says so for 1.1 s, then the next slides in
 			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
@@ -1494,7 +1494,7 @@ func _ui() -> void:
 			"blessed": s.parts.sabbath.till = s.day() + 6
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
-			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
+			"voices", "crew", "crew_online": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"living": s.parts.land.fix(1.0)
 			"withered": s.parts.land.fix(0.0)
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
@@ -1529,7 +1529,7 @@ func _ui() -> void:
 				w._on("vote", ["ui", Data.GOAT.ask, ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
 				if q == "voted": w.feature("votes")._choose(2)
 				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
-			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"crew", "crew_online": for x in h.toasts.get_children(): x.queue_free()
 			"games": for x in h.toasts.get_children(): x.queue_free()
 			"game", "count", "seek", "games_call":
 				var f := w.feature("games"); var id: String = {game = "race", count = "derby", seek = "hide", games_call = "race"}[q]; w._on("game", [{id = id, phase = {game = "run", games_call = "call"}.get(q, "set"), left = {game = 90.0, seek = 17.0, games_call = 14.0}.get(q, 2.8), spot = Vector2.ZERO, seeker = [1], who = [[2, 0, false]] + ([[1, 3, false]] if q != "games_call" else [])}])
@@ -1557,7 +1557,7 @@ func _ui() -> void:
 				if q == "flood_raft": f.have = {}; f.rows = f.rows.slice(0, 3); f.rows[0] = ["beast", "W".repeat(24), "beast_lamb", "W".repeat(24), "beasts", "lamb"]
 				h.open("flood"); for k in 3: await get_tree().process_frame
 			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
-			else: h.open({games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
 			if q == "build" and a.has("tip"):   # the note on one card, as a controller shows it

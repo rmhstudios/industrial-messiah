@@ -126,10 +126,10 @@ func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
 
-## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known
+	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # most versions come by themselves and have no words of their own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

@@ -21,6 +21,7 @@ flood|1|tests/flood.sh|
 balance|2|tests/balance.sh|$RULES
 rust|2|(cd native && cargo test --locked)|native
 net|1|tests/net.sh|
+online|2|tests/online.sh|
 saves|1|tests/saves.sh|
 ui|1|tests/ui.sh|
 pad|1|tests/pad.sh|
@@ -33,7 +34,7 @@ tow|1|tests/tow.sh|
 password|1|tests/password.sh|
 defence|1|tests/defence.sh|
 title|1|tests/title.sh|
-check|1|tools/check.sh && tests/metal.sh|. :!tests
+check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
 dye|1|tests/dye.sh|"
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS

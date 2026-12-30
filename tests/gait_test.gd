@@ -82,6 +82,18 @@ func test_gait_dash() -> void:
 		p.command("roll"); ok(p.dodge_t <= 0.0, "%s: no dash" % how); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); p.vel = Vector3(0, 0, -14); go(0.05); ok(p.gait.mode() == NativeGait.GROUND, "%s: no slide" % how); keys([KEY_W, KEY_SHIFT]); go(0.6); p.vel.z = -20.0; p.command("jump"); ok(not p.grounded, "%s: but a jump" % how); go(0.5); ok(hv() < 6.5, "%s: and what is too fast wears off, %.1f m/s" % [how, hv()]); w.my_stat()[6] = 100.0; go(1.0)
 	close()
 
+## The word of a blow comes late when its packet was lost. It is judged by how you stood when you saw it.
+func test_gait_late() -> void:
+	open(); put(dry()); keys([]); var b: NativeBeat = w.ents.beat; var from := p.p2() + Vector2(0, 1); var hp := func() -> float: return w.my_stat()[2]
+	var run_ := func(sec: float) -> void: for i in roundi(sec * 60.0): b.t += 1.0 / 60.0; w._land(); p.tick(1.0 / 60.0); w._stand()
+	var blow := func(when: float) -> float: var was: float = hp.call(); w.my_stat()[5] = 0.0; w.blows.append([10.0, from, true, 0, 0.0, when]); run_.call(0.02); return was - hp.call()
+	b.t = 100.0; run_.call(0.3); p.command("roll"); run_.call(0.7); ok(p.dodge_t <= 0.0, "the dodge is over")
+	ok(blow.call(100.45) == 0.0, "dodged when it fell, though its word comes 0.55 s later"); ok(blow.call(100.2) == 10.0, "before the dodge it met you"); ok(blow.call(100.9) == 10.0, "and after it")
+	ok(blow.call(98.0) == 0.0 and w.blows.is_empty(), "nobody is hurt by what was seconds ago"); ok(blow.call(b.t + 0.2) == 0.0 and w.blows.size() == 1, "what is not yet to be seen waits")
+	var was: float = hp.call(); run_.call(0.1); ok(hp.call() == was, "still"); run_.call(0.15); ok(hp.call() == was - 10.0 and w.blows.is_empty(), "and lands when its swing does")
+	put(dry()); p.yaw = PI; from = p.p2() + Vector2(0, 1); p.weapon = 1; p.rmb = true; run_.call(0.1); var t := b.t; p.rmb = false; run_.call(0.5); ok(not p.shields(), "the blade is down again"); ok(blow.call(t) == 0.0, "a parry in time is a parry"); ok(blow.call(t + 0.45) == 10.0, "and not for ever")
+	close()
+
 ## A slope of so many degrees at least that goes on for `long` metres: [its upper end, the way down].
 func slope(lo: float, hi: float, long: float) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = 11; var nat := w.terrain.nat

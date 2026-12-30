@@ -78,6 +78,24 @@ func test_held_ride() -> void:
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
 
+## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
+func test_online_words() -> void:
+	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
+	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/im/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
+	ok(Online.link("ABCD-EFGH") == Account.site + "/im/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
+	var word := "0f1e2d"; var sign_ := func(t: String, k: String) -> String: return t + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), t.to_utf8_buffer()))
+	var made := func(d: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(d).to_utf8_buffer()), k)
+	var d := {w = "w1", e = 3, u = "u1", i = "00ff00ff00ff00ff", n = "Zoë of Ur", x = 2000}; var t: String = made.call(d); ok(Online.vouch(t, word, "w1", 3, 1000.0) == {u = "u1", n = "Zoë of Ur", i = "00ff00ff00ff00ff"}, "a good ticket: %s" % Online.vouch(t, word, "w1", 3, 1000.0))
+	for q in [["another world", t, word, "w2", 3, 1000.0], ["another epoch", t, word, "w1", 4, 1000.0], ["too late", t, word, "w1", 3, 2001.0], ["another key", t, "0f1e2e", "w1", 3, 1000.0], ["no key", made.call(d, ""), "", "w1", 3, 1000.0], ["changed", Account.b64(JSON.stringify(d.merged({u = "u2"}, true)).to_utf8_buffer()) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no proof", t.get_slice(".", 0), word, "w1", 3, 1000.0],
+		["a short proof", t.left(-4), word, "w1", 3, 1000.0], ["nothing", "", word, "w1", 3, 1000.0], ["long", "a".repeat(5000) + "." + t.get_slice(".", 1), word, "w1", 3, 1000.0], ["no words in it", sign_.call("!!", word), word, "w1", 3, 1000.0], ["no list", sign_.call(Account.b64("[1]".to_utf8_buffer()), word), word, "w1", 3, 1000.0]]: ok(Online.vouch(q[1], q[2], q[3], q[4], q[5]).is_empty(), "no way in with: %s" % q[0])
+	for k in [["i", "xyz"], ["i", null], ["u", ""], ["u", 5], ["n", null], ["x", "9999"], ["e", "3"]]: var x := d.duplicate(); x[k[0]] = k[1]; ok(Online.vouch(made.call(x), word, "w1", 3, 1000.0).is_empty(), "nor with %s" % [k])
+	ok(CrossingLine.packet("H", "to.ken") == "RMHXHto.ken".to_ascii_buffer() and CrossingLine.packet("L", "", 24601) == "RMHXL".to_ascii_buffer() + PackedByteArray([0x60, 0x19]), "what we say to the crossing")
+	ok(CrossingLine.read(CrossingLine.packet("g", "", 24601)) == {kind = "g", port = 24601} and CrossingLine.read(CrossingLine.packet("l", "", 65535)) == {kind = "l", port = 65535}, "and what it says"); ok(CrossingLine.read("RMHXw".to_ascii_buffer()).kind == "w", "wait")
+	for b: PackedByteArray in [PackedByteArray(), "RMHX".to_ascii_buffer(), "abcdefghij".to_ascii_buffer(), "RMHXg\u0001".to_ascii_buffer(), "RMHXg".to_ascii_buffer()]: ok(CrossingLine.read(b).is_empty(), "nothing in %s" % b)
+	ok(not CrossingLine.sane(null) and not CrossingLine.sane({host = "h", port = 0, token = "t"}) and CrossingLine.sane({host = "h", port = 24600.0, token = "t"}), "a crossing that is none")
+	ok(Account._address("http://rmhstudios.com").is_empty() and Account._address("ftp://x").is_empty() and Account._address("http://127.0.0.1:27000").port == 27000 and Account._address("https://example.org").tls, "without encryption only on this machine")
+	ok(Account.b64(PackedByteArray([251, 255, 254])) == "-__-" and Account.un64("-__-") == PackedByteArray([251, 255, 254]) and Account.un64("a b").is_empty() and Account.un64("abcde").is_empty(), "letters for bytes")
+
 class Bench_ extends Part:   # stands for any feature with seats
 	func request(p: Sim.P, act: String, a: Array) -> bool:
 		if act != "sit": return false

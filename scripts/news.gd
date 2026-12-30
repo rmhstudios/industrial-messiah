@@ -1,12 +1,22 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
+## What is merged goes out by itself under the next number, which nobody knows beforehand. So what players should hear of it goes on top, into a row called "next":
+## each build puts its own number there (tools/ci/stamp.sh). It collects until somebody chooses a number, and then gets that as its name.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["0.5.5", [
+	["next", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
 		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
+	]],
+	["0.5.5", [
+		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],
+		["Join with a code or a link", "Or pick a world from the list. A world can have a password, and nobody sees the internet address of another."],
+		["The host may leave", "Another player's computer takes over, and everybody goes on where they stood."],
+		["Friends can come at any time", "There is no choice of solo or group any more. A new world grows once a second person has played in it for an hour."],
+		["Earlier saves of an online world", "Its owner can go back to one of the last ten, or keep a copy on this computer."],
+		["Everybody needs this version", "Older versions cannot join. Worlds in your own network and dedicated servers work as before."],
 	]],
 	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],

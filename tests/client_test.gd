@@ -83,7 +83,8 @@ func test_update_newer() -> void:
 func test_update_file() -> void:
 	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
 	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
-	ok(ci.contains("out/%s" % Update.called("$1", "${f#pack/}")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
+	var line := RegEx.create_from_string("for f in (.*); do ln").search(ci); ok(line != null and [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]].all(func(q): return Update.file(q[0], "x86_64", q[1]) in line.get_string(1).split(" ")), "under the names games look for as well, not only those for people")
+	ok(ci.contains("UP+=(\"out/%s#" % Update.called("$1", "$f")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
 	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
 func test_update_pick() -> void:
 	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); var bare := PackedStringArray(["--", "--nosave", "--fresh"]); ok(Update.onward(bare.duplicate(), "") == bare, "one that saves nothing has none to load"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
@@ -237,7 +238,7 @@ func test_ahead() -> void:
 # ---------------------------------------------------------------- menu and windows
 func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
-	for p in ["new", "load", "join", "settings", "credits", "news"]:
+	for p in ["new", "load", "worlds", "settings", "credits", "news"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
@@ -275,7 +276,8 @@ func test_way_in() -> void:
 		Net._heard -= 2100; Net._patience(); ok(said.size() == 1 and "127.0.0.1:9" in said[0] and not Net.online and Net.way_in() == "", "gives up and says why: %s" % [said])
 	Net.reached = Net.IN; Net._heard = 0; Net._patience(); ok(said.size() == 1, "whoever is in stays in"); Net.reached = Net.AWAY; Net.failed.disconnect(hear)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); var words := func() -> Array: return m.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
-	for p in ["new", "load"]: m.o.open = false; m.go(p, false); await frames(1); ok(not "Port (UDP)" in words.call(), p + ": no port for who plays alone"); m.o.open = true; m.go(p, false); await frames(1); ok("Port (UDP)" in words.call() and "Password" in words.call(), p + ": can be opened to friends")
+	for p in ["new", "load"]: m.go(p, false); await frames(1); ok(not words.call().any(func(t): return t in ["Port (UDP)", "Crew", "Let others join"]), p + ": one kind of world, and nobody is asked who may come: %s" % [words.call()])
+	for p in m.UP: ok(m.UP[p] in ["load", "worlds", "own"], p + " has a way back")
 	m.free()
 ## Every window at the start of a game and at its end: it opens, has something to choose and closes without a trace.
 func test_windows() -> void: await _windows(false)
@@ -298,6 +300,22 @@ func _windows(late: bool) -> void:
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
+## How friends are let in: with a code where the world lives on the site, else it can be put there. Nobody reads an address, but for whoever typed one.
+func test_invite_page() -> void:
+	var w := world(false); await frames(3); var h = w.hud
+	var says := func() -> Array: return h.win.find_children("*", "", true, false).filter(func(c): return c is Label or c is Button).map(func(c): return c.text)
+	var addresses := func() -> bool: return says.call().any(func(t): return RegEx.create_from_string("\\d+\\.\\d+\\.\\d+\\.\\d+").search(t) != null)
+	var was := [Online.world, Account.state, Net._joined, Net.party, Net.online]; Online.world = {}; Account.state = "out"; h.open("invite"); await frames(2); ok("Sign in with RMH Studios" in says.call() and "Open" in says.call(), "not signed in: %s" % [says.call()])
+	Account.state = "in"; for i in 200: if not "Put this world online" in says.call(): await get_tree().process_frame
+	ok("Put this world online" in says.call(), "the page follows: %s" % [says.call()]); h.close(); await frames(1); Net.party = {id = "x", at = ["203.0.113.9:24545"]}; Net.online = true; h.open("invite"); await frames(2); ok(not addresses.call() and "Open to your network" in says.call(), "open to the network, without an address: %s" % [says.call()]); h.close(); await frames(1); Net.online = was[4]
+	Online.world = {id = "w", code = "KQ7M-2XHD", mine = false, locked = false}; h.open("invite"); await frames(2); ok("KQ7M-2XHD" in says.call() and "Copy link" in says.call() and not addresses.call() and not "Put this world online" in says.call(), "a code: %s" % [says.call()]); h.close(); await frames(1); Online.world = {}
+	var sim = Net.sim; Net.sim = null; Net._joined = "messiah.example"; h.open("invite"); await frames(2); ok("messiah.example" in says.call() and not addresses.call(), "where you went yourself: %s" % [says.call()]); h.close(); Net.sim = sim
+	# only the owner sends people away
+	Net.sim.join(2, "Ilyra"); for i in 60: if w.st.players.size() < 2: await get_tree().process_frame
+	h.open("crew"); await frames(2); ok(not "Never again" in says.call(), "in a world of one's own computer: %s" % [says.call()]); h.close(); await frames(1); Online.world = {id = "w", mine = true}; h.open("crew"); await frames(2); ok(not "Never again" in says.call() and "Send away" in says.call(), "whose account it is, is not known yet"); Online._people = {2: "u2"}; for i in 200: if not "Never again" in says.call(): await get_tree().process_frame
+	ok("Never again" in says.call() and "Send away" in says.call(), "the owner: %s" % [says.call()])
+	var b: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "Never again")[0]; b.pressed.emit(); ok(b.text == "Really?", "asked once more"); h.close(); await frames(1)
+	Online._people = {}; Online.world = was[0]; Account.state = was[1]; Net._joined = was[2]; Net.party = was[3]; Net.online = was[4]; leave(w)
 ## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
 func test_autopilot_told() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w._on("state", s.slow_state())
@@ -705,8 +723,8 @@ func test_belly() -> void:
 	w.my_stat()[2] = 20.0; w._struck([24.0, c, true, 0, 0.0]); ok(not p.dead and p.on == e.id and w.my_stat()[2] == 20.0, "a blow that was on its way reaches nobody in there"); w.my_stat()[2] = 100.0
 	s.parts.jonah.out(e.id, "wound"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "out again"); await frames(2); ok(w.ents.worm_mm.visible and (not w.ents.view.has(e.id) or w.ents.view[e.id].node.visible), "and there it is"); await until.call(func(): return not p.tumbling); p.first_person = true; Settings.v.eyes = true
 	# the host does not see it so
-	var from := p.pos; e = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); f._close(e.id, 20.0); ok(p.bound, "the lid closes"); ok(await until.call(func(): return f._in == e.id), "your own machine says so"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "refused"); ok(not p.within and w.sky.dim == 1.0 and p.pos.distance_to(from) < 1.5, "back where you stood: %s, %s" % [p.pos, from]); await until.call(func(): return f._shut == 0.0); ok(not f._lid.visible, "and the lid is open")
-	p.dodge_t = 0.4; f._close(e.id, 20.0); ok(not f._then.is_valid(), "whoever rolls away is not swallowed"); var beat := AudioStreamPlayer.new(); Sfx.add_child(beat); Sfx.amb.belly = beat; leave(w); ok(not Sfx.amb.has("belly") and beat.is_queued_for_deletion(), "no heart beats in the menu")
+	var from := p.pos; e = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); f._close(e.id, 20.0, e.pos, w.stood(w.ents.beat.t)); ok(p.bound, "the lid closes"); ok(await until.call(func(): return f._in == e.id), "your own machine says so"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "refused"); ok(not p.within and w.sky.dim == 1.0 and p.pos.distance_to(from) < 1.5, "back where you stood: %s, %s" % [p.pos, from]); await until.call(func(): return f._shut == 0.0); ok(not f._lid.visible, "and the lid is open")
+	p.dodge_t = 0.4; w._stand(); f._close(e.id, 20.0, e.pos, w._stood[-1]); ok(not f._then.is_valid(), "whoever rolls away is not swallowed"); var beat := AudioStreamPlayer.new(); Sfx.add_child(beat); Sfx.amb.belly = beat; leave(w); ok(not Sfx.amb.has("belly") and beat.is_queued_for_deletion(), "no heart beats in the menu")
 ## You lie as a body, seen from above, are carried and may wake. A friend who lies is carried home with the real keys and called forth, in linen.
 func test_body() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("lazarus"); s.worm_cd = 1e9; var me: Sim.P = s.players[1]; var b := s.join(2, "Benjamin"); var L := Data.LAZARUS

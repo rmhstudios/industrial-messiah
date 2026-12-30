@@ -80,6 +80,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `unload(row)` | Such a row, in the new world, before anybody is in it |
 | `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
+| `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
@@ -123,6 +124,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | What | `data` | When |
 |---|---|---|
 | `joined` | | Somebody came |
+| `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
 | `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
@@ -320,6 +322,8 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
+**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
+
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
 A new building needs one, also when a part brings it, but only one for each version that is published. Without it the last save that the older game can open is not kept on purpose. And 0.4.19 takes a save of its own format with a building it does not know for damaged, and goes on with an older copy.
@@ -370,14 +374,16 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | Power cut in the middle of a swap | The next start finishes it. The gap: Windows cannot exchange a program that runs in one step. Cut just between its two names, the `.exe` lies in `IndustrialMessiah-update\old` and has to be moved back by hand |
 | Automatic updates are switched off | What was loaded is thrown away |
 | The player has put another version there by hand | What was staged is thrown away |
-| Tagged without raising `Data.VERSION` | Loaded once and not again: what was put in is noted by its tag |
+| A release whose files say another number than its tag | Loaded once and not again: what was put in is noted by its tag |
 
 | Where | What |
 |---|---|
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-The files of a release are called `IndustrialMessiah-TAG-windows.exe`, `windows.zip`, `macos.zip` and `linux.tar.gz`, see `tools/ci/release.sh`: games out there look for exactly these. Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, else the newest published number with its last part raised by one, and `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build made here has the number that stands in `data.gd`, and does not get into a game with a published one. A merge that changes nothing a player gets is not published. `tests/number.sh` tries all of it.
+
+**The files of a release**, see `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`.github/workflows/disk.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 
 ## Adding things
 

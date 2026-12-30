@@ -67,7 +67,7 @@ Your stores are one, wherever you are. The limit counts for each item by itself.
 | Shelves | +300 |
 | Granary | +1,500 |
 
-A Group has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
 
 - **Streams** put goods into your stores only at the cottage. A granary only adds room.
 - **By hand** you unload with E within 13 m of the middle of the cottage or 6 m of shelves. There you also take goods out and use the hand press. A granary does not count.

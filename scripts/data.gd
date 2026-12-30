@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.5.4"
+const VERSION := "0.5.5"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -260,12 +260,12 @@ const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "l
 const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
 	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
-## Expedition size chosen when the world is created. More hands work faster, so the planet is
-## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
+## What a world counts for. Every one begins as the first, and becomes the second for good once somebody else has played in it for `FLOOD.played`, see
+## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
 const MAX_PLAYERS := 8
 const CREWS := [
-	{name = "Solo", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
-	{name = "Group", players = 4, reserve = 2.0, cost = 2.0, raid = 1.9, fleet = 26},
+	{name = "Alone", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
+	{name = "Together", players = 4, reserve = 2.0, cost = 2.0, raid = 1.9, fleet = 26},
 	{name = "Small crew", players = 3, reserve = 1.75, cost = 1.9, raid = 1.5, fleet = 16},   # this and the next: only in saves from 0.1.0
 	{name = "Full crew", players = 8, reserve = 2.6, cost = 3.8, raid = 2.4, fleet = 26},
 ]

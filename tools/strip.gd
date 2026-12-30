@@ -47,6 +47,7 @@ func _play(a: PackedStringArray) -> void:
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	await process_frame
+	if OS.get_cmdline_user_args()[2].begins_with("arm") or OS.get_cmdline_user_args()[2].begins_with("own"): _arms(OS.get_cmdline_user_args()); return
 	if OS.get_cmdline_user_args()[2].begins_with("eyes"): _eyes(); return
 	if OS.get_cmdline_user_args()[2] == "hand": _hand(); return
 	if "+" in OS.get_cmdline_user_args()[1] or OS.get_cmdline_user_args()[1] in ["float", "dive", "down", "deep", "hover", "rise", "glide", "leap", "slide", "wall_l", "wall_r", "vault", "hang", "dash", "fall"]: _play(OS.get_cmdline_user_args()); return
@@ -116,3 +117,53 @@ func _hand() -> void:
 		cam.look_at_from_position(h.origin + d * 0.5, h.origin, b.y if absf(d.dot(b.y)) < 0.5 else b.z); await process_frame; await RenderingServer.frame_post_draw
 		var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
 	out.save_png(a[0]); print("STRIP ok"); quit()
+## The armoury, one strip for one movement of one weapon: tools/strip.sh OUT.png ACT arm:N[:tier] from the side and the front quarter, own:N[:tier] through your own
+## eyes. N as in Data.WEAPONS. ACT: stand run sneak guard wind dash slide swim wall stagger back draw light light2 light3 light4 light5 heavy only. [first moment] [step]
+const MOVES := {stand = 0, run = 0, sneak = 3, guard = 6, wind = 10, dash = 7, slide = 27, swim = 26, wall = 28, stagger = 9, back = 0, draw = 0, light = 4, light2 = 4, light3 = 4, light4 = 4, light5 = 4, heavy = 5, only = 4}
+func _arms(a: PackedStringArray) -> void:
+	var moves := a[1].split(","); var own := a[2].begins_with("own"); var cell := Vector2i(800, 600 if own else 450); var page := Image.create_empty(cell.x * mini(2, moves.size()), cell.y * ((moves.size() + 1) / 2), false, Image.FORMAT_RGB8)
+	for k in moves.size():
+		var im: Image = await _arm(a, moves[k]); if moves.size() == 1: page = im; break
+		im.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS); page.blit_rect(im, Rect2i(Vector2i.ZERO, cell), Vector2i(k % 2 * cell.x, k / 2 * cell.y))
+		for q in root.get_children(): if q is Node3D or q is Label or q is WorldEnvironment: q.free()
+	page.save_png(a[0]); print("STRIP ok"); quit()
+func _arm(a: PackedStringArray, move: String) -> Image:
+	var act: int = MOVES[move]
+	var tag := Label.new(); tag.text = "%s  %s" % [Data.WEAPONS.keys()[int(a[2].get_slice(":", 1)) - 1], move]; tag.add_theme_font_size_override("font_size", 40); tag.add_theme_color_override("font_color", Color("4a2b55")); tag.position = Vector2(20, 8); root.add_child(tag); var num := int(a[2].get_slice(":", 1)); var tier := int(a[2].get_slice(":", 2)) if a[2].get_slice_count(":") > 2 else 3; var own := a[2].begins_with("own")
+	var stage := maxi(0, int(move.substr(5)) - 1) if move.begins_with("light") else 0; var beats := NativeTempo.beats(num, 3 if act == 5 else 4 if move == "only" else stage if stage < 3 else stage + 2, tier)
+	var long: float = beats[2] if act in [4, 5] else 0.4 if move == "draw" else 0.7; var n := 12 if own else 6
+	var t0 := float(a[3]) if a.size() > 3 else (0.02 if act in [4, 5] or move == "draw" else 0.6); var step := float(a[4]) if a.size() > 4 else long / float(n - 1) * 0.96
+	root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; var figs = load("res://scripts/client/figures.gd").new(); root.add_child(figs)
+	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("9fc4dd" if own else "c4b7a8"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("cfd4ff"); env.environment.ambient_light_energy = 0.7; root.add_child(env)
+	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.9, 0.7, 0); sun.light_energy = 1.4; root.add_child(sun); var cam := Camera3D.new(); root.add_child(cam); cam.make_current()
+	var gap := 3.0 if num == 3 else 2.5; var count := 1 if own else n * 2; var ids := []
+	for i in count: var f: int = figs.nat.spawn(0, 1.0); ids.append(f); figs.nat.bear(f, num, tier)
+	var dt := 1.0 / 120.0; var lead := 1.2
+	var put := func(f: int, t: float, base: Vector3, yaw: float, look: float, tcap: float) -> void:   # t: seconds since the movement began
+		var on := t >= 0.0; var sp := 7.5 if move == "run" else 9.0 if move in ["slide", "wall"] else 13.0 if move == "dash" and on else 3.6 if move == "swim" else 0.0
+		var at := base + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * (t - tcap) * float(sp > 0.0)
+		var tool := 1
+		if move == "back" or move == "draw" and not on: tool = 2
+		if on and act == 4 and move != "only": figs.nat.lead(f, stage)
+		figs.nat.only(f, 1 if move == "only" and on else 0); figs.nat.put(f, at, yaw, yaw, act if on or move in ["run", "sneak", "swim"] else 0, sp, look, tool, 0.0, 0.0)
+	if own:
+		var out := Image.create_empty(1600, 1200, false, Image.FORMAT_RGB8); var fl := MeshInstance3D.new(); fl.mesh = PlaneMesh.new(); fl.mesh.size = Vector2(60, 60); root.add_child(fl); cam.fov = 70; cam.near = 0.035
+		var foe: int = figs.nat.spawn(1, 1.0); var me: int = ids[0]; var t := -lead; var i := 0
+		while i < 12:
+			RenderingServer.render_loop_enabled = false; figs.nat.eyes(me, true, 0.0, -0.06); put.call(me, t, Vector3.ZERO, 0.0, -0.06, t0 + step * i); var go := -7.5 * (t - t0 - step * i) if move == "run" else 0.0; figs.nat.put(foe, Vector3(0.1, 0, -2.4 - go), PI, PI, 0, 0.0, 0.0, 1, 1.0, 0.0); figs.update(dt, Vector3(0, 1.6, 0)); t += dt
+			if t >= t0 + step * i:
+				var me_at := Vector3(0, 0, -go); cam.position = me_at + figs.nat.neck(me) + Vector3(0, 0.125, -0.13); cam.rotation = Vector3(-0.06, 0, 0); RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw
+				var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
+		return out
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = gap * n * 9.0 / 16.0; var mid := Vector3(gap * (n - 1) * 0.5, cam.size * 0.5 - 0.5, 0); cam.look_at_from_position(mid + Vector3.BACK * 30, mid)
+	for i in count:
+		var fl := MeshInstance3D.new(); fl.mesh = BoxMesh.new(); fl.mesh.size = Vector3(gap * 0.8, 0.02, 0.9); var mt := StandardMaterial3D.new(); mt.albedo_color = Color("d9b98c"); fl.material_override = mt; root.add_child(fl); fl.position = Vector3((i % n) * gap, cam.size * 0.5 * (1 - i / n) - 0.01, 0)
+	var last := lead + t0 + step * n; RenderingServer.render_loop_enabled = false
+	for k in int(last / dt):
+		for i in count:
+			var row := i / n; var c := i % n; var t := (k + 1) * dt - last + t0 + step * c; var yaw := -PI * 0.5 if row == 0 else PI - 0.6
+			put.call(ids[i], t, Vector3(c * gap, cam.size * 0.5 * (1 - row), 0), yaw, 0.0, t0 + step * c)
+		figs.update(dt, Vector3(gap * 4, 3, 5))
+	RenderingServer.render_loop_enabled = true
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw; var shot := root.get_texture().get_image(); shot.convert(Image.FORMAT_RGB8); return shot

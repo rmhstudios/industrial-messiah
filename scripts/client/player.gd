@@ -107,14 +107,27 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
-func _take(q: int) -> void: if not idle(): weapon = q
+func _take(q: int) -> void:
+	if idle(): return
+	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place; Sfx.play("draw", pos)
+	weapon = q
+# ---- the weapon in hand, see features/arms.gd. The key of the blade takes it up, and again changes between the two that are carried
+var place := 0; var stage := 0; var only := 0; var parried_at := -1e9
+var _blow := 0.0; var _struck := -1e9; var _beat := NativeTempo.beats(1, 0, 1); var _chain := 0.0; var _pushed := true; var _clock := 0.0
+const LANDS := 0; const NEXT := 1; const DONE := 2; const PUSH := 5; const SPEED := 6; const RAISE := 7   ## places in NativeTempo.beats
+func _other() -> bool: return w.feature("arms").held(w.my_id, 1) != ""
+func wielded() -> String:
+	var a: Feature = w.feature("arms"); var n: String = a.held(w.my_id, place); return n if n else a.held(w.my_id, 0)
+## The byte that goes with the pose.
+func arm() -> int: return w.feature("arms").byte(w.my_id, place) if tool() == 1 else 0
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"trowel": w.command(a)
 		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
-		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play("draw", pos)
+		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
 		"use": _use()
 		"auto":
@@ -221,20 +234,37 @@ func _release() -> void:
 			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("trowel").more(build))
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
-	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
+	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
 	lmb = false
-var MEETS := NativeFigures.meets(); var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
+var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
+## Nothing in hand is at work, or the quick blow is far enough along for the next.
+func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
 func attack(heavy: bool) -> void:
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = MEETS.y if heavy else MEETS.x; body_yaw = yaw; Sfx.play("swing_heavy" if heavy else "swing", pos)
-	if not heavy: _lunge(3.4)
-
+	var n := wielded(); var d: Dictionary = Data.WEAPONS[n]; var quick := 5 if n == "fang" else 3
+	stage = (stage + 1) % quick if not heavy and _clock - _struck < _blow else 0
+	_beat = NativeTempo.beats(d.num, 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n)); _struck = _clock; _blow = _beat[NEXT] + 0.5
+	# The one before is still being drawn: the others are told of a breath between the two, or they would see one blow that never ends.
+	if act == Figures.LIGHT: _chain = 0.07
+	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)
+	if me and anim & 31 == Figures.LIGHT and not heavy: w.figs.nat.restart(me.fig)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play("swing_heavy" if heavy or d.gap > 0.6 else "swing", pos)
+	if _pushed and not heavy: _lunge(_beat[SPEED])
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits, w.ents.turned]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+	var n := wielded(); var blow := 3 if heavy else mini(stage, 2); var hits: Array = w.ents.cut(heavy, yaw, n, blow); Net.send("attack", [heavy, yaw, hits, w.ents.turned, n, blow]); w.blow(pos, fwd())
+	if n == "breaker": _ground(heavy)
+	trauma = maxf(trauma, (0.05 if hits else 0.0) + (0.05 if heavy else 0.0) + (0.07 if n == "breaker" else 0.0))
+	_lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+## The head of the rock breaker comes down: the ground cracks and dust stands.
+func _ground(heavy: bool) -> void:
+	for i in 3 if heavy else 1:
+		var at: Vector3 = w.terrain.at(p2() + Vector2(-sin(yaw), -cos(yaw)) * (1.9 + i * 1.9)); if absf(at.y - pos.y) > 1.5: return
+		w.fx.burst("land", at); w.tv.stamp(at, yaw + i * 1.3, 0.9, 0.7, 0.09, 0.04)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
 	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
-	return "parry" if block_t < 0.28 else "block"
+	if block_t < 0.28: parried_at = w.ents.now; return "parry"
+	return "block"
 func fall() -> void:
 	dead = true; unbind(); set_build(""); if worm: ride(0)
 	if vehicle: enter(0, vpos, vyaw)
@@ -599,10 +629,12 @@ var _slip := Vector3.ZERO
 ## What the body does with it. drop: how far the feet are above the floor.
 func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> void:
 	var before := act_t; act_t += dt * w.slow
-	if act == Figures.HEAVY and before < 0.27 and act_t >= 0.27: w.tempo.strike(5); _lunge(6.0)   # the breath before it falls
+	_clock += dt * w.slow; _chain = maxf(0.0, _chain - dt)
+	if act == Figures.HEAVY and before < _beat[RAISE] and act_t >= _beat[RAISE]: w.tempo.strike(5)   # the breath before it falls
+	if act in [Figures.LIGHT, Figures.HEAVY] and not _pushed and act_t >= _beat[PUSH]: _pushed = true; _lunge(_beat[SPEED])
 	if _due >= 0.0 and act and act_t >= _due: _due = -1.0; _cut(act == Figures.HEAVY)
 	do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
-	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62 or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
+	if act in [Figures.LIGHT, Figures.HEAVY] and act_t > _beat[DONE] or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
@@ -768,7 +800,8 @@ func tick(dt: float) -> void:
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(_loud()) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
-		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, anim, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2]])
+		var seen := anim & ~31 if _chain > 0.0 else anim
+		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, seen, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2], arm(), only])
 
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.

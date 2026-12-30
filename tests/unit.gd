@@ -2773,6 +2773,58 @@ func test_poses() -> void:
 	for i in 60:
 		f.put(ids[TUMBLE], at[TUMBLE], yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(0.016, Vector3.ZERO, 200.0, [], 8); for j in [14, 15]: low = minf(low, f.joint(ids[TUMBLE], j).origin.y) if i > 20 else low
 	ok(low > 0.02 and f.joint(ids[TUMBLE], 2).origin.y > 1.3, "on their feet again: %.2f" % low)
+## What one does fast: slide, along a wall, over an edge, on a cord, a dash, and in the water. acts: [action, metres a second along, sideways to the right, up, seconds]. -> what the joints did, from the feet.
+const SWIFT := {slide = 27, wall_l = 28, wall_r = 29, vault = 30, hang = 31, dash = 7, fall = 13, swim = 26, run = 0, cut = 4}
+func _swift(acts: Array, high := 0.0, tool := 0, fps := 120.0, eyes := false) -> Dictionary:
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var p := Vector3(0, high, 0); var dt := 1.0 / fps; var held := []; var r := {sane = true, turn = 0.0, leap = 0.0, eye = 0.0, calm = 0.0, low = 9.0, tip = "", look = "", f = f, id = id, neck = [], at = "", steps = 0, on = ""}
+	for a: Array in acts:
+		for i in roundi(a[4] * fps):
+			p += Vector3(a[2], a[3], -a[1]) * dt; f.eyes(id, eyes, 0.0, 0.0); f.put(id, p, 0.0, 0.0, SWIFT[a[0]], Vector2(a[1], a[2]).length(), 0.0, tool, 0.0, 0.0); f.update(dt, p, 100.0, [], 2); r.steps += f.landed().size() / 7
+			var now := []; for j in 16: now.append(f.joint(id, j))
+			var n := f.neck(id); if r.neck and n.distance_to(r.neck[-1]) * fps > r.eye: r.eye = n.distance_to(r.neck[-1]) * fps; r.look = "%s %.2f s" % [a[0], i * dt]
+			if r.neck and i * dt > 0.35: r.calm = maxf(r.calm, n.distance_to(r.neck[-1]) * fps)
+			r.neck.append(n); held.append(now + [p]); var long := roundi(fps / 12.0); if held.size() > long:   # bodies are drawn on twos
+				var last: Array = held[-1 - long]; for j in 16:
+					r.sane = r.sane and now[j].is_finite(); if j in [11, 3]: continue
+					var by: float = (now[j].basis.orthonormalized() * last[j].basis.orthonormalized().transposed()).get_rotation_quaternion().get_angle(); if by > r.turn: r.turn = by; r.at = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+					var on: float = (now[j].origin - p).distance_to(last[j].origin - last[16]); if on > r.leap: r.leap = on; r.on = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+			for s: Array in [[14, Vector3(0, -0.1, -0.13)], [15, Vector3(0, -0.1, -0.13)], [14, Vector3(0, -0.1, 0.09)], [15, Vector3(0, -0.1, 0.09)], [7, Vector3.ZERO], [10, Vector3.ZERO], [0, Vector3.ZERO]]: var y: float = (now[s[0]] * s[1]).y - p.y; if y < r.low: r.low = y; r.tip = "%s %.2f s, joint %d" % [a[0], i * dt, s[0]]
+	r.pos = p; r.joint = func(j: int) -> Vector3: return f.joint(id, j).origin - p
+	r.head = func() -> Vector3: return (f.joint(id, 1).basis * Vector3.UP).normalized()
+	return r
+func test_swift_poses() -> void:
+	# Low on the ground, never in it, and the eye sinks to a crouch.
+	for tool in [0, 1, 3]:
+		var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.8]], 0.0, tool); var eye: float = r.neck[-1].y
+		ok(r.sane and eye > 0.6 and eye < 1.0, "a slide with tool %d: eye at %.2f m" % [tool, eye]); ok(r.low > -0.09, "nobody slides through the ground: %.3f m at %s" % [r.low, r.tip]); ok(r.joint.call(15).z < -0.45 and r.joint.call(14).z > r.joint.call(15).z + 0.3, "one leg ahead, one folded: %s %s" % [r.joint.call(15), r.joint.call(14)])
+	var cut := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.6], ["cut", 9.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y < 1.05, "whoever strikes in a slide stays down: %.2f m" % cut.neck[-1].y); cut = _swift([["run", 8.0, 0.0, 0.0, 0.6], ["cut", 8.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y > 1.25, "who runs does not: %.2f m" % cut.neck[-1].y)
+	# Along a wall: leaning away from it, feet on it by turns.
+	for sd: float in [-1.0, 1.0]:
+		var name: String = "wall_l" if sd < 0.0 else "wall_r"; var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], [name, 8.0, 0.0, 0.3, 0.7]], 3.0); var lean := rad_to_deg(asin(-r.head.call().x * sd)); ok(r.sane and lean > 14.0 and lean < 32.0, "%s: %.0f degrees away from the wall" % [name, lean])
+		var near := 9.0; var far := -9.0; var f: NativeFigures = r.f; var p: Vector3 = r.pos; var first := 9.0; var other := -9.0
+		for i in 90: p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2); for j in [14, 15]: var x: float = (f.joint(r.id, j).origin - p).x * sd; near = minf(near, x); far = maxf(far, x)
+		for i in 60: var d: float = f.joint(r.id, 14).origin.z - f.joint(r.id, 15).origin.z; first = minf(first, d); other = maxf(other, d); p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2)
+		ok(far > 0.25 and far < 0.50 and near > -0.1, "%s: the feet are at the wall, not in it: %.2f to %.2f m" % [name, near, far]); ok(first < -0.3 and other > 0.3, "and run: %.2f %.2f" % [first, other])
+	# On a cord both hands are where it is, however fast it goes.
+	for v: float in [0.0, 8.0, 20.0, 40.0]:
+		var r := _swift([["fall", v, 0.0, -1.0, 0.4], ["hang", v, 0.0, -0.05 * v, 0.9]], 90.0); var f: NativeFigures = r.f; var hands := [f.shown(r.id, 12).origin - r.pos, f.shown(r.id, 5) * Vector3(-0.002, -0.345, -0.045) - r.pos]; ok(r.sane and hands.all(func(h): return absf(h.y - 2.25) < 0.12), "on a cord at %.0f m/s: hands at %s" % [v, hands])
+	# A dash goes where they go, stays low, and turns nobody over.
+	for d: Vector2 in [Vector2(0, 13), Vector2(0, -13), Vector2(13, 0), Vector2(-13, 0)]:
+		var r := _swift([["run", 0.0, 0.0, 0.0, 0.5], ["dash", d.y, d.x, 0.0, 0.16]]); var up: Vector3 = r.head.call(); ok(r.sane and up.y > 0.45 and r.neck[-1].y < 1.40, "a dash to %s: head up %s, eye at %.2f m" % [d, up, r.neck[-1].y]); ok(r.low > -0.09, "not in the ground: %.2f" % r.low)
+	# In the water: head first where they go, down, level and up. On top the face stays over it.
+	var swim := {top = [[["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.6, 0.0, 0.0, 1.5]], 0.45, 0.95], down = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 0.0, 0.0, -3.4, 1.6]], -1.1, -0.85], dive = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 2.5, 0.0, -2.5, 1.4]], -0.95, -0.45], level = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.0], ["swim", 3.4, 0.0, 0.0, 1.0]], -0.35, 0.35], up = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.2], ["swim", 1.5, 0.0, 2.5, 1.0]], 0.60, 1.1]}
+	for k: String in swim:
+		for eyes in [false, true]:
+			var r := _swift(swim[k][0], 0.0, 0, 120.0, eyes); var up: Vector3 = r.head.call(); ok(r.sane and up.y > swim[k][1] and up.y < swim[k][2], "swimming %s: head towards %s" % [k, up]); ok(r.eye < 9.0 and r.calm < 1.0 and r.neck.all(func(n): return n.y > 0.85 and n.y < 1.65 and Vector2(n.x, n.z).length() < 0.6), "%s: the eye stays with it: %.1f m/s (%s), then %.1f, %.2f m" % [k, r.eye, r.look, r.calm, r.neck.map(func(n): return n.y).min()]); ok(r.steps <= 2, "%s: no steps in the water: %d" % [k, r.steps])
+	var glide := _swift([["swim", 1.0, 0.0, -3.0, 0.8], ["swim", 9.0, 0.0, 0.0, 0.9]]); var g: NativeFigures = glide.f; var chest: Transform3D = g.joint(glide.id, 1); for j in [6, 9]: ok((chest.basis.orthonormalized().inverse() * g.joint(glide.id, j).basis * Vector3.DOWN).y < -0.5, "in a fast glide the arms lie along the body")
+	var hint := NativeFigures.new(); hint.setup(1); var h := hint.spawn(0, 1.0); var q := Vector3.ZERO
+	for i in 180: q.z -= 3.4 / 120.0; hint.put(h, q, 0.0, 0.0, 26, 3.4, 0.0, 0, 0.0, 0.0); hint.meet(h, 4.0); hint.update(1.0 / 120.0, q, 100.0, [], 1)
+	ok((hint.joint(h, 1).basis * Vector3.UP).normalized().y < 0.35, "whoever is told of four metres of water lies level at once")
+	# From one into the next nothing jumps, at any frame rate.
+	var chains := {wade = [["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.0, 0.0, 0.0, 0.8], ["run", 3.0, 0.0, 0.0, 0.5]], slide_run = [["run", 8.0, 0.0, 0.0, 0.5], ["slide", 9.0, 0.0, 0.0, 0.6], ["run", 8.0, 0.0, 0.0, 0.5]], slide_jump = [["slide", 9.0, 0.0, 0.0, 0.6], ["fall", 9.0, 0.0, 5.0, 0.1], ["fall", 9.0, 0.0, 3.0, 0.1], ["fall", 9.0, 0.0, 1.0, 0.1], ["fall", 9.0, 0.0, -1.0, 0.1], ["fall", 9.0, 0.0, -3.0, 0.1], ["slide", 9.0, 0.0, 0.0, 0.4]], wall_fall = [["wall_l", 8.0, 0.0, 0.5, 0.6], ["fall", 7.0, 3.0, 4.0, 0.4], ["wall_r", 8.0, 0.0, 0.5, 0.5]], vault_run = [["run", 6.0, 0.0, 0.0, 0.5], ["vault", 4.0, 0.0, 3.0, 0.35], ["run", 6.0, 0.0, 0.0, 0.5]], dash_run = [["run", 8.0, 0.0, 0.0, 0.5], ["dash", 13.0, 0.0, 0.0, 0.22], ["run", 8.0, 0.0, 0.0, 0.4]], dash_air = [["fall", 8.0, 0.0, 2.0, 0.3], ["dash", 0.0, 13.0, 0.0, 0.22], ["fall", 0.0, 9.0, -2.0, 0.4]], cord = [["fall", 9.0, 0.0, 2.0, 0.3], ["hang", 14.0, 0.0, -1.0, 0.7], ["fall", 14.0, 0.0, -3.0, 0.5]], fast = [["run", 8.0, 0.0, 0.0, 0.3], ["fall", 40.0, 0.0, 5.0, 0.1], ["fall", 40.0, 0.0, 3.0, 0.1], ["fall", 40.0, 0.0, 1.0, 0.1], ["fall", 40.0, 0.0, -1.0, 0.1], ["fall", 40.0, 0.0, -3.0, 0.1], ["fall", 40.0, 0.0, -5.0, 0.1], ["fall", 40.0, 0.0, -7.0, 0.1], ["fall", 40.0, 0.0, -9.0, 0.1], ["slide", 38.0, 0.0, 0.0, 0.5]], fish = [["run", 1.0, 0.0, 0.0, 0.3], ["swim", 2.0, 0.0, -3.0, 0.8], ["swim", 4.0, 0.0, 5.0, 0.5], ["fall", 4.0, 0.0, 5.0, 0.1], ["fall", 4.0, 0.0, 3.0, 0.1], ["fall", 4.0, 0.0, 1.0, 0.1], ["fall", 4.0, 0.0, -1.0, 0.1], ["fall", 4.0, 0.0, -3.0, 0.1], ["fall", 4.0, 0.0, -5.0, 0.1], ["swim", 3.0, 0.0, -1.0, 0.6]]}
+	for k: String in chains:
+		for fps: float in [40.0, 120.0]:
+			var r := _swift(chains[k], 50.0 if k in ["wall_fall", "dash_air", "cord", "fish"] else 0.0, 0, fps); ok(r.sane and r.turn < 2.7 and r.leap < 1.15, "%s at %.0f frames: within a twelfth a joint turns %.2f rad (%s), goes %.2f m (%s)" % [k, fps, r.turn, r.at, r.leap, r.on]); ok(r.eye < 9.0, "%s: the eye %.1f m/s (%s)" % [k, r.eye, r.look])
 ## On a ladder hands and feet take turns as far as they rise, rest when they rest, and nobody takes steps.
 func test_climb_pose() -> void:
 	const CLIMB := 25; var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var y := 0.0; var gap := [9.0, -9.0]; var rest := 0.0; var sane := true; var landed := 0

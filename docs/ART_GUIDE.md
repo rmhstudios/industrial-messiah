@@ -98,7 +98,17 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 - **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
-Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+- **Swift feet have their own.** All of them go by the way the body really moves, so give them the true position every frame.
+  - `DODGE` (7) is a low lunge to whichever side they go, on the ground and in the air.
+  - `SLIDE` (27) lies on one hip, on the side of the hill, and tilts with the ground. It serves for steep slopes too.
+  - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
+  - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.
+  - `HANG` (31) holds a cord 2.25 m above the feet with both hands. The tool is put away.
+  - `SWIM` (26) lies along its way, head first up, down and level, and hangs from the neck, so that the eye stays steady. Beyond 6 m/s it glides with the arms at the sides.
+- **A blow does not end a slide.** Whoever strikes, blocks or aims while sliding or on a wall sends that action, and `goes_on` keeps hips and legs where they were for as long as the body moves like it.
+- **`meet` is a hint.** After `put` it says how far the wall is, how high the edge or how deep the water over the feet. Without it a cliff is found, any other wall is 0.42 m away, the edge is guessed from how fast they rise, and the surface is where the swimmer was highest.
+
+All numbers from 0 to 31 are given away, and `anim & 31` has no more. What is new has to share one, as swimming and diving do: it tells the difference by how the body moves. An action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures test_swift_poses` checks sliding, jumps and sinking. `tools/strip.sh` draws one movement as a strip, or several in a row: `run+slide:0.8+run`.
 
 ### The multitude
 

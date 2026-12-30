@@ -631,7 +631,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 		an = Figures.DEAD; if w.fac.water > -INF and Flood.swims(w.fac.water - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = w.fac.water - 0.06   # where friends can see them
 	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
-	elif an == Figures.CLIMB: wp = 0   # both hands are needed
+	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):
@@ -639,14 +639,16 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 		else: hide = true
 	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
+	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(w.pool.deep(at), w.fac.water - at.y))   # on top or below: a body in a river goes downhill without diving
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
 ## The middle of a body and its face. Whoever is carried or floats lies where they are, all others stand on it.
-func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.98)
-func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) else Vector3.UP * 1.64)
+func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.42 if low(p) else 0.98)
+func face(p: Dictionary) -> Vector3: return p.at + (w.figs.nat.neck(p.fig) if lies(p) or low(p) else Vector3.UP * 1.64)
 static func lies(p: Dictionary) -> bool: return p.get("act", 0) in [Figures.CARRIED, Figures.FLOAT]
+static func low(p: Dictionary) -> bool: return p.get("act", 0) == Figures.SLIDE
 func seat(e: Dictionary) -> Vector3: return e.hand if e.has("hand") else _hold(e)
 func _hold(e: Dictionary) -> Vector3:
 	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at

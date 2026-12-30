@@ -97,6 +97,13 @@ func test_fight_ways() -> void:
 	s.fac.remove(mill)
 	# a post counts for all of them
 	for w: String in Raids.WAYS: s.ents.clear(); p.pos = s.terrain.at(o + Vector2(0, 30)); e = way.call(foe_(s, "raider", o + Vector2(0, -8)), w); e.post = o; e.leash = 12.0; on_(s, 4.0); ok(e.pos.distance_to(o) < 2.0, "%s: back at the post: %.1f" % [w, e.pos.distance_to(o)])
+## A watchman goes no further than his ground. An archer does not stand out there shooting at him, but goes on to what they all came for.
+func test_fight_archer_and_watchman() -> void:
+	for way: float in [0.0, float(Raids.WAYS.find("shoot"))]:
+		var q := ring_(); var s: Sim = q[0]; var o: Vector2 = q[2]; s.players[1].pos = s.terrain.at(o + Vector2(0, 300)); var b := s.fac.add("smelter", Factory.tile(Vector3(o.x, 0, o.y)), 0); var c := b.center(); var from := c + Vector2(0, -44)
+		var e := foe_(s, "gunner", from); e.way = way; var g := s.spawn("guard", from); g.home = b.id; g.hp = 1e6; b.maxhp = 1e6; b.hp = 1e6
+		on_(s, 12.0, func(): g.hp = 1e6; g.pos = from + Vector2(0, 14))
+		ok(e.pos.distance_to(c) < 26.0, "way %d: %.0f m from the building, not %.0f" % [way, e.pos.distance_to(c), from.distance_to(c)])
 ## The new words fit through the line, and who crouches or has lost heart is told.
 func test_fight_wire() -> void:
 	var s: Sim = ring_()[0]; for st in ["guard", "open", "aside"]: var e := foe_(s, "raider", Vector2(100, 5)); e.state = st; e.auto = st == "guard"; e.heart = float(st != "open")

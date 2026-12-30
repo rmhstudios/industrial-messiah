@@ -20,13 +20,13 @@ func test_imbuements_seen() -> void:
 		for id: int in foes: fx.lit[id] = Arms.BURNS | Arms.SLOWED | Arms.VENOM | Arms.GALLED | Arms.OUT
 		fx.eyes = foes.slice(0, 8)
 	for i in 10: bear.call(); await frames(1)
-	var all := 0; var worst := 0; fx.told = {}
+	var all := 0; var worst := 0; fx.nat.forget()
 	for i in 60:
 		bear.call(); var t0 := Time.get_ticks_usec(); fx.step(1.0 / 60.0); var t := Time.get_ticks_usec() - t0; all += t; worst = maxi(worst, t)
-	var seen: Dictionary = fx.told; ok(seen.get(15, 0) == 8 * 60, "light along eight blades: %s" % [seen]); ok(seen.has(1) and seen.has(12) and seen.has(11) and seen.has(13) and seen.has(14), "on whom it meets: %s" % [seen])
-	ok(fx._used <= ImbueFx.HELD, "room for all")
-	print("  imbue_fx: 8 armed, 40 ill enemies, %d us a frame on average, %d at worst" % [all / 60, worst]); ok(all / 60 < 1500, "costs little: %d us" % [all / 60])
+	var seen: Dictionary = fx.nat.told(); ok(seen.get(15, 0) == 8 * 60, "light along eight blades: %s" % [seen]); ok(seen.has(1) and seen.has(12) and seen.has(11) and seen.has(13) and seen.has(14), "on whom it meets: %s" % [seen])
+	ok(fx.nat.riding() > 100 and fx.nat.riding() <= ImbueFx.HELD, "room for all: %d" % fx.nat.riding())
+	print("  imbue_fx: 8 armed, 40 ill enemies, %d us a frame on average, %d at worst" % [all / 60, worst]); ok(all / 60 < 500, "costs little: %d us" % [all / 60])   # about 55 on an idle machine; wide, for a busy one
 	fx.lit = {}; fx.eyes = []; fx.held = {}; for i in 90: fx.step(1.0 / 30.0)
-	fx.told = {}; fx.step(1.0 / 30.0); ok(fx.told.is_empty() and fx._used == 0, "and all of it ends: %s" % [fx.told])
-	fx.leap(here, here + Vector3(3, 1, 0)); ok(fx.told.get(3, 0) >= 2, "the leap is seen")
+	fx.nat.forget(); fx.step(1.0 / 30.0); ok(fx.nat.told().is_empty() and fx.nat.riding() == 0, "and all of it ends: %s" % [fx.nat.told()])
+	fx.leap(here, here + Vector3(3, 1, 0)); ok(fx.nat.told().get(3, 0) >= 2, "the leap is seen")
 	Net.stop(false); w.free()

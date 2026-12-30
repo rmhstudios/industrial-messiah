@@ -136,3 +136,17 @@ All orders of balance, frames over a huge base in a keep with 8 people, a bad li
 | Keeps cost too many frames | Measured in 4.1 with nobody in it, before anything else is built on it |
 | Tiers make machines so good that nobody places a second one | More of the lower one is always cheaper in goods and power, tested for every row |
 | It grows | New wishes go into "After it", unless something else goes out |
+
+## 7. Ideas that wait for a yes
+
+The owner asked for them on 30 December. None is built before it is said. Size: one piece is what one builder does at one go.
+
+| | Idea | Why | Size | |
+|---|---|---|---|---|
+| a | **The ledger**: made and used a minute for each good, and what holds the line up | One sees a single machine's trouble today, never the whole. Tiers need it: where is raising worth it? | 1 | open |
+| b | **Keys that can be changed** | They cannot today, all 26 letters are taken, and movement, weapons and trowel bring more | 1 to 2 | open |
+| c | **Take one like it**: point at a machine, have the same in hand, with tier and recipe | Saves the menu a hundred times an hour | under 1 | open |
+| d | **Take it back**: undo the last thing built or dismantled | | 1 | open |
+| e | **Look here**: a friend's mark in the world, seen for some seconds | Keeps and captains with friends who do not talk | under 1 | open |
+| f | **Keep the keep**: whose captain has fallen can fall flat, or stand and be yours, to build in | The best places in the garden vanish today when they are won | 1 to 2 | open |
+| g | **Spoils of kings**: from each captain a thing for home, Og's bed to wake in, the veils, the antlers, the anvil | Shows friends what one has done | 1 | open |

@@ -33,6 +33,23 @@ static func turn(t: Dictionary) -> Dictionary:
 		if layer(r[0]) == 2: rows.append([r[0], h - y - (1 if rot == 0 else 0), x, 1 - rot, r[4], r[5]])
 		else: rows.append([r[0], h - y - int(d.size), x, (rot + 1) % 4, r[4], r[5]])
 	return {name = t.name, size = Vector2i(h, t.size.x), rows = rows}
+## Left for right. The rows keep their order.
+static func mirror(t: Dictionary) -> Dictionary:
+	var w: int = t.size.x; var rows := []
+	for r in t.rows:
+		var x: int = r[1]; var rot: int = r[3]
+		if layer(r[0]) == 2: rows.append([r[0], w - x - rot, r[2], rot, r[4], r[5]])
+		else: rows.append([r[0], w - x - int(Data.BUILDINGS[r[0]].size), r[2], posmod(2 - rot, 4), r[4], r[5]])
+	return {name = t.name, size = t.size, rows = rows}
+## The ways to lay one, 0 to 7: quarters it is turned by, and 4 more when it was mirrored before that.
+const WAYS := 8
+static func way(t: Dictionary, k: int) -> Dictionary:
+	if k & 4: t = mirror(t)
+	for i in k & 3: t = turn(t)
+	return t
+static func turned(k: int, by: int) -> int: return k & 4 | posmod(k + by, 4)
+## The way that lays the mirror image of what this one lays. wide: x is what changes sides, else y.
+static func flipped(k: int, wide: bool) -> int: return (k ^ 4) & 4 | posmod((0 if wide else 2) - k, 4)
 
 ## So that each piece has what it stands on when its turn comes: floors, walls, roofs from the walls inwards, everything else.
 static func order(rows: Array) -> Array:

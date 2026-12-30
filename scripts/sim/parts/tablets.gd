@@ -30,7 +30,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			if _holder(t.id): _hand(_holder(t.id), 0)
 			list.erase(t); s.toast("%s erased the tablet %s" % [p.name, t.name.replace("{", "(").replace("}", ")")]); _tell()
 		"tablet_lay":
-			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < 4: _order(p, _find(a), a[1], a[2])
+			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < Pattern.WAYS: _order(p, _find(a), a[1], a[2])
 			else: _refuse(p, a)
 		"tablet_back": _back(p)
 		"tablet_kneel": var t := _find(a); if t and not t.whole and _afoot(p): _knelt[p.peer] = [t.id, s.time]
@@ -88,10 +88,10 @@ func _add(t: Dictionary, by: String, own := "") -> void:
 ## Who asked shows it already as laid, so they are always told when it will not be. short: what the stores lack for it.
 func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
-func _order(p: Sim.P, head: Dictionary, corner: Vector2i, turns: int) -> void:
-	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, turns]); return
-	var t: Dictionary = Pattern.unpack(_raw(head), true)[0]; for i in turns: t = Pattern.turn(t)
-	var j := {peer = p.peer, name = p.name, what = [head.id, corner, turns], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
+func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int) -> void:
+	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
+	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
 func _ask(j: Dictionary, us: int) -> void:

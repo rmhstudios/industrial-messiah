@@ -138,7 +138,7 @@ func start() -> void:
 		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
-		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1)
+		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1); if a.has("mirror"): w.feature("tablets").command("mirror")
 		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
@@ -1187,6 +1187,7 @@ func _hanging() -> void:
 	if _full == 1 and a.has("hole"): var h := Net.sim.fac.add("belt1", Vector2i(_room / 2.0) - Vector2i(8, 8), 0); w.placed([h.id, h.type, h.pos, h.rot, h.hp, "", ""], false)
 	if _full == 1: _full = 2; Probe.go(); f.hang(part.list[-1].id); Probe.lap("hang")
 	var e := w.terrain.at(_room + Vector2(int(minf(since, 5.0) * 12.0) * 2 - 120, 20)); p.pos = e; p.vel = Vector3.ZERO; p.cam.look_at_from_position(e + Vector3(0, 20, 0), w.terrain.at(_room + Vector2(e.x - _room.x, 0)))
+	if a.has("mirror") and _full == 2 and f.turns & 4 != (4 if since > 2.0 and since < 4.0 else 0): Probe.go(); f.command("mirror"); Probe.lap("mirror")   # there and back
 	if since > 5.5 and _full == 2: _full = 3; Probe.go(); f.press(); Probe.lap("lay")
 	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
 	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)

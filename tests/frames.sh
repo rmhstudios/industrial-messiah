@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Finds hitches on the processor side: flies over a planet-sized factory and prints the slowest frames and what they did.
-# --lay: a tablet of 1024 pieces hangs, moves, is laid and taken back on the way. It fails when not all of it was. --hole: a stream in its hall, so that much of it cannot stand.
+# --lay: a tablet of 1024 pieces hangs, moves, is laid and taken back on the way. It fails when not all of it was. --hole: a stream in its hall, so that much of it cannot stand. --mirror x: it is mirrored on the way, and back.
 # --land: groves on every free place near home, and as many thorns as can be shown.
 # --deck: a Behemoth on its way with as much on its deck as it bears and seven people walking about there.
 # --plague KIND: frogs, locusts, darkness or blood come after four seconds.

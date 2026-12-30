@@ -106,7 +106,7 @@ func cut(heavy: bool, yaw: float) -> Array:
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or (far > 1.0 and f.dot(d / far) < 0.35): continue
+		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or not KeepWalls.clear(w.terrain, w.player.pos, e.pos) or (far > 1.0 and f.dot(d / far) < 0.35): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		if k.shield and not heavy: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id); if heavy: _stagger(e)

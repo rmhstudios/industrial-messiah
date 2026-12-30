@@ -647,7 +647,7 @@ func _buy_thopter(p: P) -> void:
 	var way := (c2 - home()).normalized() if c2.distance_to(home()) > 1.0 else Vector2.RIGHT; e.pos = e.to + way * 260.0; e.y = terrain.height(e.pos.x, e.pos.y) + 60.0; e.yaw = atan2(way.x, way.y); e.state = "land"; b.timer = 16.0; toast("Your wheel of eyes is coming in", "good")
 ## Comes in by itself: fast and high from far away, slow over the spot, then straight down.
 func _land(e: Ent, dt: float) -> void:
-	var d := e.pos.distance_to(e.to); e.pos = e.pos.move_toward(e.to, dt * clampf(d * 0.45, 1.5, 34.0)); var low := fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y))
+	e.to = KeepWalls.landing(terrain, e.to); var d := e.pos.distance_to(e.to); e.pos = e.pos.move_toward(e.to, dt * clampf(d * 0.45, 1.5, 34.0)); var low := fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y))
 	e.y = maxf(low, move_toward(e.y, low + (0.0 if d < 0.6 else clampf(2.5 + d * 0.4, 0.0, 60.0)), dt * (16.0 if d > 8.0 else 3.0))); if d < 0.1 and e.y <= low + 0.02: e.state = "idle"
 func _buy_giant(p: P, sub: String) -> void:
 	var d: Dictionary = Data.GIANTS[sub]; var c: float = d.price * cost_mul(); if not techs.has(sub) or giant(sub): return
@@ -795,6 +795,7 @@ func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
 	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)) * float(parts.scapegoat.might(p)); var any := false
 	for e: Ent in ents.values():
 		if e.kind == "enemy":
+			if not KeepWalls.clear(terrain, p.pos, e.pos): continue
 			var d := e.pos - o
 			if (d.length() < 14.0 and hits.has(e.id)) if trust else (d.length() < (3.6 if heavy else 3.2) and (d.length() < 1.0 or f.dot(d.normalized()) > 0.35)):
 				any = true

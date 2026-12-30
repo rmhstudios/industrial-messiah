@@ -84,3 +84,41 @@ func gone(from: Vector2, to: Vector2) -> float: return nat.gone(_from * from, _f
 func block(i: int, on: bool) -> void: nat.set_block(i, on)
 ## A shield on wheels is pushed: its middle in map metres.
 func move(i: int, at_: Vector2, turns: int) -> void: nat.move_block(i, at_.x, at_.y, turns)
+
+# ---------------------------------------------------------------- the hooks: each is one line where it is called, and does nothing far from a keep
+## A step of a body from `from`, after buildings have had their say: [where it comes to, which ways were free, as 1 or 0], as `Solid.go` gives it.
+static func body(ter: Terrain, from: Vector3, r: Array) -> Array:
+	var to: Vector3 = r[0]; var k := at(ter, from); if k == null: k = at(ter, to)
+	if k == null: return r
+	var mv := to - from; var q := k.slide(from, mv); var free: Vector3 = r[1]; var way_ := q - from
+	to.y = maxf(to.y, q.y); to.x = q.x; to.z = q.z   # up a stair even at a run
+	return [to, free * Vector3(Solid._made(way_.x, mv.x), 1.0, Solid._made(way_.z, mv.z))]
+## The floor, ledge, stair, roof or wall top under feet at p, or `g` where that is higher.
+static func floor_at(ter: Terrain, p: Vector3, step: float, g: float) -> float: var k := at(ter, p); return g if k == null else maxf(g, k.floor_y(p, step))
+static func head_at(ter: Terrain, p: Vector3, h: float) -> float: var k := at(ter, p); return h if k == null else minf(h, k.head(p))
+static func reach_at(ter: Terrain, from: Vector3, way_: Vector3, far: float) -> float: var k := at(ter, from, 40.0); return far if k == null else k.reach(from, way_, far)
+## The camera that wants to be at `eye` and looks from the head at `head_`: no further than the walls let it.
+static func eye(ter: Terrain, head_: Vector3, eye_: Vector3) -> Vector3:
+	var k := at(ter, head_, 40.0); if k == null: return eye_
+	var d := eye_ - head_; var l := d.length(); if l < 0.01: return eye_
+	var r := k.reach(head_, d / l, l); return eye_ if r >= l else head_ + d / l * maxf(r - 0.25, 0.0)
+## Is there no wall between somebody whose feet are at `from` and whoever stands at `to`? For blows.
+static func clear(ter: Terrain, from: Vector3, to: Vector2) -> bool:
+	var k := at(ter, from); if k == null: k = at(ter, to)
+	if k == null: return true
+	var m := k._from * to; return k.sees(from + Vector3.UP * 1.2, Vector3(to.x, k.y + k.nat.height(m) + 1.2, to.y))
+## Whoever flies comes to p with the velocity v: where they are let be. Lower than `CEILING` over a standing keep nobody flies: at its edge one is
+## turned aside, and whoever comes down on it from above is held at that height. For the wheel of eyes, the cherub and birds.
+static func flier(ter: Terrain, p: Vector3, v: Vector3, dt: float) -> Vector3:
+	var half := Keeps.N * Keeps.TILE * 0.5 + 1.0; var k := at(ter, p, 1.0); if k == null or p.y - k.y >= CEILING: return p
+	var q := k._from * Vector2(p.x, p.z); if maxf(absf(q.x), absf(q.y)) >= half: return p
+	var was := p - v * dt; var o := k._from * Vector2(was.x, was.z)
+	if was.y - k.y >= CEILING - 0.01 and maxf(absf(o.x), absf(o.y)) < half: p.y = k.y + CEILING; return p
+	if absf(o.x) >= half - 0.01: q.x = half if o.x > 0.0 else -half
+	elif absf(o.y) >= half - 0.01: q.y = half if o.y > 0.0 else -half
+	elif absf(q.x) > absf(q.y): q.x = half if q.x > 0.0 else -half
+	else: q.y = half if q.y > 0.0 else -half
+	var out := k._to * q; return Vector3(out.x, p.y, out.y)
+## Where somebody comes down who would within the walls of a standing keep: before its gate. Anywhere else, there.
+static func landing(ter: Terrain, p: Vector2) -> Vector2:
+	var k := at(ter, p, 1.0); return p if k == null else k._to * (Keeps.pairs(k.id, "G")[0][0] + Vector2(-5.0, 0.0))

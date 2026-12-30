@@ -33,8 +33,9 @@ void vertex() {
 		else if (k == 12) { f = fract(t * 1.6 + ph); s = 0.1 + 0.9 * ph; off = vec3(0.0, 0.03 + f * 0.13, 0.0); size *= 1.2 - 0.7 * f; }
 		p += v * s + off;
 	}
-	float d = length(p - CAMERA_POSITION_WORLD); size *= clamp(d / 3.5, 0.3, 1.0) * (way < 1.5 ? max(1.0, min(d / 8.0, 1.5)) : 1.0);   // small before your own eyes, never lost at ten paces
+	float d = length(p - CAMERA_POSITION_WORLD); size *= clamp(d / 2.4, 0.35, 1.0) * (way < 1.5 ? clamp(d / 6.0, 1.0, 1.7) : 1.0);   // small before your own eyes, never lost at ten paces
 	vec4 c = VIEW_MATRIX * vec4(p, 1.0);
+	c.z += way < 2.5 && way > 1.5 ? 0.04 : 0.08;   // a little towards the eye, or the steel they sit on hides half
 	if (way < 1.5) {
 		c.xy += VERTEX.xy * size; half_ = vec2(size);
 		if (size <= 0.0) { c.xyz = vec3(0.0); }
@@ -91,7 +92,7 @@ void fragment() {
 		float g = max(0.0, 1.0 - y * y) * smoothstep(1.0, 0.7, abs(x)); g *= g;
 		int k2 = int(seed + 0.5); vec3 c = TINT[k2];
 		float wave = k2 == 1 || k2 == 12 ? 0.75 + 0.25 * sin(x * 14.0 - now * 9.0) : k2 == 4 ? 0.7 + 0.3 * sin(x * 9.0 + now * 5.0) : k2 == 8 ? 0.7 + 0.3 * step(0.8, fract(sin(floor(x * 12.0)) * 43.7)) : 1.0;
-		a = g * wave * fade * 0.8; col = c * 1.4; add = 0.35;
+		a = g * wave * fade * 0.85; col = c * 1.3; add = 0.15;
 	} else {   // lightning, in jags that jump
 		float tick = floor(now * 18.0 + seed * 31.0); float n = max(3.0, half_.x * 7.0); float u = UV.x * n; float i = floor(u);
 		float a0 = fract(sin((i + tick * 13.0) * 12.9898) * 43758.5) - 0.5, a1 = fract(sin((i + 1.0 + tick * 13.0) * 12.9898) * 43758.5) - 0.5;

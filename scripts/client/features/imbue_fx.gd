@@ -6,7 +6,7 @@ class_name ImbueFx extends MultiMeshInstance3D
 const HELD := 320; const LOOSE := 1024      ## places for what rides on blades and marks, and for what has left them
 const FULL := 15.0                          ## metres up to which motes are shown, beyond it only the light along the blade
 const ON := {coal = 5, frost = 5, lightning = 3, water = 4, bees = 3, blossom = 4, gall = 4, stars = 6, bed = 3, step = 3, eye = 1, furnace = 6}   ## how many ride on a blade
-const BIG := {1: 0.040, 2: 0.055, 3: 0.055, 4: 0.040, 5: 0.050, 6: 0.048, 7: 0.042, 8: 0.050, 9: 0.048, 10: 0.052, 11: 0.075, 12: 0.050, 13: 0.050, 14: 0.11}
+const BIG := {1: 0.095, 2: 0.13, 3: 0.12, 4: 0.095, 5: 0.12, 6: 0.115, 7: 0.10, 8: 0.13, 9: 0.11, 10: 0.12, 11: 0.17, 12: 0.12, 13: 0.10, 14: 0.19}
 const RATE := {1: 9.0, 2: 7.0, 3: 5.0, 4: 6.0, 5: 3.0, 6: 6.0, 7: 6.0, 8: 7.0, 9: 4.0, 10: 5.0, 11: 2.0, 12: 9.0}   ## motes a second that leave a blade
 ## What a raider shows: bit of Arms.LIT, kind, motes a second, how high they begin.
 const ILLS := [[Arms.BURNS, 12, 9.0, 0.9], [Arms.SLOWED, 2, 5.0, 0.5], [Arms.VENOM, 13, 4.0, 1.3], [Arms.GALLED, 7, 4.0, 1.9], [Arms.OUT, 14, 2.0, 1.2]]
@@ -64,13 +64,13 @@ func step(dt: float) -> void:
 		var e: PackedVector3Array = w.figs.nat.edge(h[0]); if e.size() < 2: continue
 		var a := e[0]; var v := e[1] - a; var l: Array = h[1]; var first: int = l[0]; var far := cam.distance_to(a)
 		var swung: float = minf((e[1] - _tip.get(id, e[1])).length() / maxf(dt, 0.001), 30.0); var from: Vector3 = _tip.get(id, e[1]); _tip[id] = e[1]
-		_ride(15, a, v, 0.17, first, 2, 1.0 if far < FULL else 1.4)
+		_ride(15, a, v, 0.30, first, 2, 1.0 if far < FULL else 1.4)
 		if far > FULL or share < 0.05: continue
 		var key: String = Data.IMBUE.keys()[first - 1]
 		if first == 3:
 			for i in 2:
 				var at := fposmod(now * 2.6 + i * 0.5 + id * 0.37, 1.0)
-				if at < 0.45: _ride(3, a, v, 0.20 if i == 0 else 0.13, i * 0.41 + floorf(now * 2.6 + i * 0.5) * 0.13, 3)
+				if at < 0.45: _ride(3, a, v, 0.27 if i == 0 else 0.17, i * 0.41 + floorf(now * 2.6 + i * 0.5) * 0.13, 3)
 		for i in ceili(int(ON[key]) * minf(share, 1.0)): _ride(first, a, v, BIG[first], fposmod(i * 0.6180339 + id * 0.137 + 0.05, 1.0))
 		var falls: int = l[1] if l.size() > 1 else first
 		var rate: float = RATE[falls] * share * (1.0 if l.size() > 1 else 0.6) * (1.0 + minf(swung * 0.45, 5.0))
@@ -95,11 +95,11 @@ func _ills(dt: float, cam: Vector3, share: float) -> void:
 			for i in _spray(q[2] * maxf(share, 0.35) * dt):
 				var an := _rng.randf() * TAU; var out := Vector3(cos(an), 0, sin(an))
 				var vel := Vector3(0, 0.5, 0) if kind == 12 else Vector3(0, -0.15, 0) if kind == 7 else out * 0.2 + Vector3(0, 0.3, 0)
-				mote(kind, at + out * _rng.randf_range(0.2, 0.45) + Vector3(0, q[3] + _rng.randf_range(-0.35, 0.25), 0), vel, _rng.randf_range(0.6, 1.0), float(BIG[kind]) * (2.0 if kind == 12 else 1.7))
+				mote(kind, at + out * _rng.randf_range(0.2, 0.45) + Vector3(0, q[3] + _rng.randf_range(-0.35, 0.25), 0), vel, _rng.randf_range(0.6, 1.0), float(BIG[kind]) * (1.5 if kind == 12 else 1.2))
 		if bits & Arms.SLOWED:   # rime underfoot, keeping its places
-			for i in 5: var an := i * TAU / 5.0 + id; _ride(2, at + Vector3(cos(an) * 0.5, 0.1, sin(an) * 0.5), Vector3.ZERO, 0.11, i * 0.2 + 0.01, 0)
+			for i in 5: var an := i * TAU / 5.0 + id; _ride(2, at + Vector3(cos(an) * 0.5, 0.1, sin(an) * 0.5), Vector3.ZERO, 0.17, i * 0.2 + 0.01, 0)
 	for id: int in eyes:
-		var at := _feet(id); if at != Vector3.INF: _ride(11, at + Vector3(0, 2.25, 0), Vector3.ZERO, 0.2, 0.3, 0)
+		var at := _feet(id); if at != Vector3.INF: _ride(11, at + Vector3(0, 2.25, 0), Vector3.ZERO, 0.34, 0.3, 0)
 # ---------------------------------------------------------------- what happens once
 ## Their blade has met somebody: a burst of what is in it, at the tip.
 func struck(id: int) -> void:
@@ -107,11 +107,11 @@ func struck(id: int) -> void:
 	for kind: int in held[id][1]:
 		for i in ceili(9 * minf(Settings.v.particles, 1.0)):
 			var d := _scatter(1.0).normalized()
-			mote(kind, e[0].lerp(e[1], 0.85), d * _rng.randf_range(0.8, 2.2) + Vector3(0, 0.6, 0), _rng.randf_range(0.35, 0.6), float(BIG[kind]) * 1.4)
-		if kind == 3: for i in 3: bolt(e[1], e[1] + _scatter(0.8), 0.18, 0.12)
+			mote(kind, e[0].lerp(e[1], 0.85), d * _rng.randf_range(0.8, 2.2) + Vector3(0, 0.6, 0), _rng.randf_range(0.5, 0.8), float(BIG[kind]) * 1.2)
+		if kind == 3: for i in 3: bolt(e[1], e[1] + _scatter(0.8), 0.18, 0.22)
 ## The fourth blow leaps from one to another.
 func leap(a: Vector3, b: Vector3) -> void:
-	bolt(a, b, 0.4, 0.34); bolt(a, b, 0.3, 0.16)
+	bolt(a, b, 0.4, 0.55); bolt(a, b, 0.3, 0.3)
 	for i in 8: mote(3, b, _scatter(2.0), 0.4, 0.09)
 ## Almond blossom goes out from whoever turned a blow aside, as far as it heals.
 func blossom(at: Vector3) -> void:

@@ -282,6 +282,47 @@ func test_market_covenant() -> void:
 			var k: Variant = Data.ITEMS.find_key(Data.ITEMS.values().filter(func(d): return d.name == l.text).pop_back()); if k == null: continue
 			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
+## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
+func test_merchants() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); if not part.at.is_finite(): part._look()
+	var p := w.player; p.control = true; p.dead = false; ok(part.at.is_finite(), "there is a camp"); var at: Vector2 = part.at; part.last = ""; f.state(part.state()); ok(f.stands == at and f._camp.visible, "and it stands there"); ok(f._camp.position.distance_to(w.terrain.at(at)) < 1.2, "on the ground")
+	ok(w.statics.any(func(q): return q[0] == "merchants") and w.fac.kept(at), "rays see it, and nothing can be built on it")
+	var front := func(q: Vector2, d: float) -> void: var o: Vector3 = f._camp.transform * Vector3(0, 0, -d); p.pos = w.terrain.at(Vector2(o.x, o.z)); ok(absf(p.p2().distance_to(q) - d) < 0.6, "before it")
+	var look := func() -> Dictionary: var o := p.pos + Vector3.UP * 1.65; return f.aim(o, (f._camp.transform * Vector3(0, 1.1, 0) - o).normalized())
+	var pack := func(x: Dictionary) -> void: w.my_stat()[3] = x; s.players[1].pack = x.duplicate()
+	front.call(at, 4.0); s.players[1].pos = p.pos; pack.call({}); w.st.price = {}; ok(look.call() == {use = "", text = "Bring 20 of one thing"}, "nothing in the pack: %s" % look.call())
+	pack.call({refined = 19}); ok(look.call().get("text", "") == "Bring 20 of one thing", "19 are too few")
+	s.glut.refined = s.depth("refined"); w.st = s.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var now := s.price("refined"); var to: float = Caravan.lifted(now, s.value("refined"), s.cost_mul(), 1)
+	ok(t.get("use", "") == "sample" and t.get("item", "") == "refined" and t.text == "Give 20 refined manna  ◎ %.2f → %.2f" % [now, to] and to > now, "the one with the most to gain: %s" % t)
+	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They still have refined manna. Bring something else"}, "the same again: %s" % look.call()); f.last = ""
+	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "What you carry cannot sell for more", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
+	front.call(at, 8.0); ok(look.call().is_empty(), "too far"); front.call(at, 4.0)
+	# as a guest: at once, and only once
+	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
+	f.step(f.WAIT + 0.1); ok(look.call().get("use", "") == "sample", "the host never heard of it: they would take it still"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	# the host has it: they have moved on, what you see stays
+	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
+	ok(f.at == next and f.stands == at and f._camp.visible and look.call().is_empty(), "the old camp is still there and offers nothing"); ok(w.fac.kept(next) and not w.fac.kept(at), "only the new place is kept free"); ok(f.marks().is_empty(), "no mark on the old one")
+	p.pos = w.terrain.at(at + Vector2(80, 0)); f.step(0.1); ok(f.stands == at, "80 m away it still stands"); p.pos = w.terrain.at(at + Vector2(100, 0)); f.step(0.1); ok(f.stands == next and w.statics.filter(func(q): return q[0] == "merchants").size() == 1, "out of sight it is at the new place, once")
+	p.pos = w.terrain.at(next + Vector2(100, 0)); ok(f.marks().size() == 1 and f.marks()[0][1] == "Merchants", "a mark from 100 m"); p.pos = w.terrain.at(next + Vector2(0, 300)); ok(f.marks().is_empty(), "none from 300 m")
+	# you walk around what stands there, and to the table
+	for i in 24: var q: Vector2 = next + Vector2.from_angle(i * TAU / 24.0) * 3.0; var r: Vector2 = f.round(q, 0.3); ok(r.is_finite() and r.distance_to(q) < 1.6, "%d: moved %.2f m" % [i, r.distance_to(q)])
+	var ass: Vector3 = f._camp.transform * Vector3(3.35, 0, 0.35); ok(f.round(Vector2(ass.x, ass.z), 0.3).distance_to(Vector2(ass.x, ass.z)) > 0.4, "not through an ass"); var rug: Vector3 = f._camp.transform * Vector3(0, 0, -1.2); ok(f.round(Vector2(rug.x, rug.z), 0.3).is_equal_approx(Vector2(rug.x, rug.z)), "the rug is free")
+	# on the map
+	w.hud.open("map"); await frames(3); ok(w.hud.win != null, "the map with them on it"); w.hud.close()
+	var dots := [0]; f.map(w.hud.radar, func(_q): dots[0] += 1; return Vector2.INF); ok(dots[0] == 1, "one dot")
+	f.state({}); ok(not f._camp.visible and not f.stands.is_finite() and f.marks().is_empty() and not w.fac.kept(next) and not w.statics.any(func(q): return q[0] == "merchants"), "gone with the garden"); f.on_map(null, Callable(), 1.0); f.map(null, Callable()); ok(f.round(next, 0.3) == next, "nothing in the way")
+	leave(w)
+## Above its value a price has a longer bar, and never one that is drawn beyond its end.
+func test_market_above_full() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.glut.refined = -s.depth("refined") * log(Data.CARAVAN.high); w.st = s.slow_state(); w.hud.open("market"); await frames(40); ok(w.hud.win != null, "the market")
+	var seen := 0; var plain := 0.0; if w.hud.win: for l: Label in w.hud.win.find_children("*", "Label", true, false):
+		if l.text not in [Data.ITEMS.refined.name, Data.ITEMS.plate.name]: continue
+		var row := l.get_parent(); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge):
+			seen += 1; ok(g.value <= 1.0, "%s: %.2f" % [l.text, g.value]); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "%s fits: %.0f of %.0f" % [l.text, row.get_combined_minimum_size().x, row.size.x])
+			if l.text == Data.ITEMS.plate.name: plain = g.size.x
+			else: ok(is_equal_approx(g.size.x, 225.0) and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
+	ok(seen == 2 and is_equal_approx(plain, 180.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
 ## The day is as long in the sky as with the host.
 func test_day_covenant() -> void:
 	for k: float in [1.0, 3.0]:

@@ -510,6 +510,9 @@ const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call =
 	gone = 0.35, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, told = 10.0, wave = 1.5, sing = Vector2(0.74, 0.88),
 	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, plague = 10.0, sold = -20.0, goat = -30.0}}
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
+## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, by the root of the
+## crew less, and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
+const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}
 
 ## Original great houses. comp = raid mix weights.
 const HOUSES := [

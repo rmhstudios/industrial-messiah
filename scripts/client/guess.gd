@@ -37,6 +37,9 @@ func act(a: String, d := []) -> void:
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; for k in p: got[k] = -mini(p[k], int(w.st.cap - w.st.storage.get(k, 0)))
 			_spend(q, got); w.my_stat()[3] = {}; mine = q
+		"sample":
+			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
+			w.my_stat()[3] = p; mine = q
 		"ark_give": _spend(q, {d[0]: d[1]})
 		"feed": if w.st.storage.get("canned", 0) >= Data.MULTITUDE.feed: _spend(q, {canned = Data.MULTITUDE.feed})
 		"withdraw":

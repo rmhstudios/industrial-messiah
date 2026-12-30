@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/arms.gd scripts/sim/sim.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
+<!-- from: scripts/client/bench.gd scripts/sim/parts/arms.gd scripts/sim/sim.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
 # Weapons
 
 Five weapons, five tiers each, and imbuements set into them. You start with the sword. You carry two. A weapon is never lost.
@@ -44,6 +44,16 @@ Champions, leaders and captains stagger from a parry only, venom and set spear i
 ## Getting a weapon
 
 Make it at a carpenter's shop, each player for themselves, out of company stores.
+
+In the shop's window, **Weapons** lists the five; **Gear** has everything else made there. Choose a weapon on the left, then:
+
+| Button | |
+|---|---|
+| **Make**, **Raise** | Makes it, or raises it one tier |
+| **First**, **Second** | Carries it in that place. **Second** again puts it down |
+| An imbuement below | Shows what it does. **Make** it, **Set** it into the weapon shown, or **Take out** |
+
+With a controller the shoulder buttons turn between **Weapons** and **Gear**.
 
 | Weapon | First you need |
 |---|---|

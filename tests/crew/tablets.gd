@@ -25,7 +25,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	var f = b.w.feature("tablets"); var p: Player = b.w.player; await b.wait_mark("carved"); await b.until(func(): return f.heads.size() == 1, 3, "one tablet"); b.ok(f.heads[0][1] == "Line" and f.heads[0][2] == "Host", "the host's: %s" % [f.heads[0]])
-	await _page(b); await b.click_on("Lay"); await b.until(func(): return f.mode == f.HANG, 3, "the pattern to hang"); await b.press(KEY_R); b.ok(f.turns == 1, "turned once")
+	await _page(b); await b.click_on("Lay"); await b.until(func(): return f.mode == f.HANG, 3, "the pattern to hang"); await b.press(KEY_R); b.ok(f.turns == 1, "turned once"); await b.press(KEY_Z); b.ok(f.turns & 4 != 0, "mirrored: %d" % f.turns); await b.press(KEY_Z); b.ok(f.turns == 1, "and back")
 	var free := func() -> bool: return f._g != null and f._i == MANY and f._states.count(Pattern.FREE) == MANY
 	for at in [Vector2(16, 24), Vector2(20, 18), Vector2(-20, 24), Vector2(24, 32), Vector2(-26, 14)]: await b.look_at(b.w.terrain.at(at)); await b.wait(0.2); if free.call(): break
 	b.ok(free.call(), "room for all of it"); var plate: int = b.w.st.storage.plate; var n: int = b.w.fac.all.size(); b.mouse(true); b.mouse(false); var first: Vector2i = f.at + Vector2i(0, 1);   # the host's frame was a tile wider at either end

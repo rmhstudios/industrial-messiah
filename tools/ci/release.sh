@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the three exported builds in dist/ and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
+# Packs the three exported builds in dist/, the one for Windows as a zip and as one single file, and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
 # main publishes v<Data.VERSION> if it does not exist yet, and always replaces the pre-release "latest". A pushed tag v1.2.3
 # works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title.
 set -euo pipefail
@@ -7,10 +7,12 @@ cd "$(dirname "$0")/../.."; mkdir -p out; O=$PWD/out
 (cd dist/IndustrialMessiah-windows && zip -qr "$O/IndustrialMessiah-windows.zip" .)
 (cd dist/IndustrialMessiah-linux && chmod +x IndustrialMessiah.x86_64 && tar czf "$O/IndustrialMessiah-linux.tar.gz" .)
 cp dist/IndustrialMessiah-macos/IndustrialMessiah.zip "$O/IndustrialMessiah-macos.zip"
+python3 -I tools/ci/pck.py one dist/IndustrialMessiah-windows/IndustrialMessiah.exe "$O/IndustrialMessiah-windows.exe"
 cat > notes.md <<'N'
 | System | File | First start |
 |---|---|---|
-| Windows | `IndustrialMessiah-windows.zip` | Unzip, run `IndustrialMessiah.exe`. SmartScreen warns because the build is not signed: *More info*, *Run anyway* |
+| Windows | `IndustrialMessiah-windows.exe` | The whole game in one file: run it. SmartScreen warns because the build is not signed: *More info*, *Run anyway* |
+| Windows, a smaller download | `IndustrialMessiah-windows.zip` | Unzip all of it, run `IndustrialMessiah.exe`. SmartScreen warns here too |
 | macOS 13 or newer, Apple silicon | `IndustrialMessiah-macos.zip` | Unzip, right click the app, *Open*. If it is still refused, allow it under *Privacy & Security* |
 | Linux | `IndustrialMessiah-linux.tar.gz` | Unpack, run `./IndustrialMessiah.x86_64` |
 

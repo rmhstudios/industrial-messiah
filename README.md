@@ -23,7 +23,7 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
 
-- **Windows**: unzip, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
+- **Windows**: `IndustrialMessiah-windows.exe` is the whole game in one file, just run it. Or take the zip, which is a smaller download: unzip all of it, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
 
@@ -113,13 +113,25 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 ### With friends
 
-*New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
+*New expedition* or *Load*, switch on *Let others join*. **A world is closed to others until you do**, also after *Continue*. Then *Invite friends* in the pause menu opens it while you play, and shows the address to send. People on your network see you under *Join a crew*.
+
+Over the internet, your router has to let your friends in:
+
+1. The game asks the router to do that by itself (UPnP). If it will not, *Invite friends* says so.
+2. Then forward the port by hand, in the settings of the router: **UDP** 24545, to the address of your computer that *Invite friends* names. TCP is not used.
+3. Let the game through the firewall. Windows asks the first time you host. If you said no: *Windows Security*, *Firewall*, *Allow an app*.
+4. Send your friends the address with the port, such as `203.0.113.9:24545`. They need the same version of the game.
+
+Another port goes under *Port* before you open the expedition. To find your internet address the game asks a public STUN server, of Cloudflare or Google, when others can join. From inside your own network that address often does not work, so test it with somebody outside. If your provider shares one address between homes, forwarding cannot work: use a VPN such as Tailscale, or [a server](docs/SERVER.md).
+
+If a friend cannot get in, their menu says how far they came:
+
+- *Calling*, then *No answer*: nothing reached your game. The world is not open, or the router or the firewall holds them up.
+- *Connected*, then *sent no world*: the port is open. You do not have the same version of the game.
 
 **Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
 **Share what you built**: *Copy text* on a tablet, send it to anyone, and *Paste* carves it in their garden.
-
-In a running expedition, *Invite friends* in the pause menu shows the address.
 
 For an always-on world:
 

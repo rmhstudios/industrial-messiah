@@ -17,7 +17,7 @@ func _ready() -> void:
 	await until(func(): return m.menu.booth.figs.dressed()); m.menu.glass._choose(Look.ROBE, 4); await seconds(0.5); check("what you choose is on", m.menu.booth.figs._on[m.menu.booth._fig].look[Look.ROBE] == 4 and World.mine()[Look.ROBE] == 4)
 	m.menu.go("home"); await seconds(1.0); check("the stage is gone again", m.menu.booth == null and m.menu.glass == null and vp.disable_3d and m.menu.bg.modulate.a == 1.0); Settings.profile.look = ""
 	check("all files are read while you wait", await until(m.ahead.done)); check("the first page needs no list", Saves.list().size() == before)
-	Net.stop(); m._failed("Could not reach that server"); await seconds(0.5); check("it says why a crew could not be joined", m.menu.note.text != "" and m.world == null)
+	Net.stop(); m._failed("No answer from 1.2.3.4:24545"); await seconds(0.5); check("it says why a crew could not be joined", m.menu.note.text != "" and m.world == null)
 	# a game that is given up while its world comes up
 	Net.host({seed = 3, crew = 0, name = "bot"}, false); check("nothing goes on until the world is up", Net.hold and m.world == null); await until(func(): return m.next != null); await seconds(0.1); check("the menu is gone by then", m.menu == null and Loading.now != null); var t0: float = Net.sim.time; await seconds(0.1); check("the simulation waits", Net.sim == null or not Net.hold or Net.sim.time == t0)
 	Net.stop(); m._failed("The host closed the session"); await seconds(0.5); check("back in the menu, with a word why", m.menu != null and m.menu.note.text != "" and m.world == null and m.next == null and not Net.hold and m.get_children().filter(func(c): return c is World).is_empty())

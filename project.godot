@@ -14,6 +14,7 @@ run/max_fps=0
 
 [autoload]
 
+Core="*res://scripts/core.gd"
 Settings="*res://scripts/client/settings.gd"
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"

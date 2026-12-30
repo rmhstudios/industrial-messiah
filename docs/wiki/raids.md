@@ -28,8 +28,8 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 | **Dart gunner** | 45 | 8 | 22 | 4 |  | 1.6 |
 | **Saboteur** | 50 | 20 | 2.6 | 6 |  | 1.8 |
 | **Champion of wrath** | 420 | 30 | 3.2 | 3.6 | yes | 6 |
-| **Breaker of gates** | 540 | 32 | 3.2 | 3.6 | yes | 8 |
-| **Thief in the night** | 440 | 26 | 2.8 | 4.6 | yes | 8 |
+| **Breaker of gates** | 540 | 24 | 3.2 | 3.6 | yes | 8 |
+| **Thief in the night** | 440 | 22 | 2.8 | 4.6 | yes | 8 |
 | **Master of the bow** | 480 | 12 | 22 | 4 |  | 6 |
 | **Layer of snares** | 480 | 24 | 2.8 | 5.4 |  | 6 |
 | **Shield on wheels** | 140 | 0 | 0 | 4 |  | 1 |

@@ -381,6 +381,13 @@ const ERGS := [
 	{name = "Land of Nod", ang = 100, dist = 790, r = 180, share = 0.22, level = 13, charter = 1400000},
 ]
 
+## How fertile the ground is: how many times as fast manna is dug in a place. It changes neither how much lies there nor how fast it
+## grows back. base and noise: the land at large. meadow: the First Meadow all over. rich: by the stronghold rock beside every other
+## field, in full up to full * the field's radius into the field, gone at none * the radius. held: the most a field yields while a
+## house holds the stronghold beside it. ear: how much more serpents hear where the ground gives more. grades: name and lower bound.
+const FERTILE := {base = 0.8, noise = 0.15, meadow = 1.07, meadow_noise = 0.07, rich = 1.47, rich_noise = 0.05, full = 0.22, none = 0.85,
+	held = 0.85, ear = 1.2, grades = [{name = "Stony", from = 0.0}, {name = "Lean", from = 0.75}, {name = "Good", from = 1.0}, {name = "Rich", from = 1.35}]}
+
 ## Research. level = prophecy rank needed, cost in Solars, items from company storage.
 const TECHS := {
 	harvester = {name = "Manna harvester", level = 1, cost = 150, items = {plate = 20, gear = 5}, desc = "Build an ark to buy one, then a pad to unload it."},

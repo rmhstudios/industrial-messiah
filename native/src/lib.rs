@@ -7,6 +7,7 @@ mod cloth;
 mod crowd;
 mod discord;
 mod factory;
+mod fertile;
 mod figures;
 mod foes;
 mod garden;

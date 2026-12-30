@@ -66,6 +66,7 @@ const DEFS := {
 	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
+	console = ["Developer console", "Game", "bool", true, [], [], "The key left of 1 opens it."],
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
 	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],

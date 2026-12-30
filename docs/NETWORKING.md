@@ -108,6 +108,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
 | client to host | `here [seed, clock]`: which world this player is in now, as the first word after every `welcome`. `clock` is that of their movement. See "Passing over into another world" | after `welcome` | 0, reliable |
 | client to host | the flood: `rain []` at the table, `ark_give [item, how many]`, `ark_load [part, id]`, `ark_unload [part, id]`, `ark_list []`: what could go aboard, `ark_in []`, `ark_out []`, `ark_ready [on]`: shut the door, once everybody aboard says so. See `scripts/sim/parts/flood.gd` | on use | 0, reliable |
+| client to host | the console: `dev [name, words, {at, ent, building, yaw}]`, a command or a variable of the host and where you look. `dev_did [name]`: a cheat of your own machine had an effect, so this world gives no more deeds. `rcon_ask []` asks for a salt, `rcon [mac, line]` answers it: HMAC-SHA256 of the 16 bytes and the line, with the word as key, so the word never crosses the line and no answer counts twice. See `scripts/sim/parts/dev.gd` | on use | 0, reliable |
+| host to client | the console: `dev [kind, text]`, a row of its log. `dev_do ["salt", bytes]` to whoever asked, `dev_do ["cheats", false]` to all. The variables are in the state, `parts.dev`: `vars` with what differs from the default, `god`, `buddha`, `notarget`, `free`, `cheated`. A guest believes only names that have the flag `SERVER`, and no more than 200 rows a second | on use | 0, reliable |
 | host to client | `ark_list [rows]`: the answer, only to whoever asked. A row is `[part, kind, id, name, icon]`, the goods themselves stay with the host | when its window opens or somebody loads | 0, reliable |
 | host to client | `ark_shut [seed]`: the door of the ark is shut, and this is the garden after the next light. Everybody begins to make its land (`Terrain.ahead`). Whoever joins later finds it as `next` in what the part `flood` greets them with | when the dark begins | 0, reliable |
 
@@ -193,6 +195,10 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **Saves** belong to the host. See `docs/ARCHITECTURE.md`, "Saves".
 
+## host_timescale
+
+The host runs more or fewer ticks a second, and everybody's `Engine.time_scale` follows the variable. The line, saving, the beacon and the waits at the door go by the clock on the wall: a password must not be guessed ten times quicker. A host that cannot keep up falls behind, so guests take the pace from the stamps that arrive (`World._keep_pace`). At 10 a guest gets up to 60 snapshots a second, more than a narrow line carries.
+
 ## Voices
 
 | Where | What |
@@ -276,4 +282,4 @@ Whoever joins during the hush gets the old world and seconds later the new one. 
 
 `doing()` goes from the most to the least urgent, first match wins. A new vehicle, window or activity needs a line there and one in `status()` of `tests/client_bot.gd`. Work counts for 12 s after the last move and windows after 2.5 s, so the text stays calm. `tests/discord.sh` takes a real game through every situation, beside a stand-in for the app.
 
-**Setting it up.** Create an application at <https://discord.com/developers/applications>. Its name is what Discord shows after "Playing". Put its *Application ID* in `project.godot` under `discord/application_id`. The ID is public, it is not a key. While it is empty the feature and its setting are hidden. `MESSIAH_DISCORD_ID` overrides it for tests. The pictures come from `docs/discord/` and `assets/icons/` on `main`, so a renamed file there breaks the status of released builds.
+**Setting it up.** The game's application lives at <https://discord.com/developers/applications>. Its name is what Discord shows after "Playing". Its *Application ID* is in `project.godot` under `discord/application_id`. The ID is public, it is not a key. Without one the feature and its setting are hidden. `MESSIAH_DISCORD_ID` overrides it for tests. The pictures come from `docs/discord/` and `assets/icons/` on `main`, so a renamed file there breaks the status of released builds.

@@ -20,6 +20,7 @@ Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
 Pad="*res://scripts/client/pad.gd"
 Voice="*res://scripts/client/voice.gd"
+Con="*res://scripts/console.gd"
 
 [audio]
 
@@ -29,7 +30,7 @@ driver/enable_input.macos=false
 
 [discord]
 
-application_id=""
+application_id="1587700607014146062"
 
 [display]
 

@@ -4,6 +4,12 @@ extends Feature
 var with := {}   ## what the part tells: name -> tower id
 
 func state(d: Dictionary) -> void: with = d.get("with", {})
+## Who goes with a tower wears one of twelve raiments, see `EntView._brother`, and they are read behind the loading cover: whoever is read only
+## when they come into view stands there as loose limbs.
+func warm(_stand: Node3D) -> void:
+	var figs: Figures = w.figs
+	for i in 12: figs._parts(Look.any(100 + i), PackedInt32Array(), true)
+	for k: String in figs._coming.keys(): if figs._made.has(k): figs._coming.erase(k); for f: int in figs._on: figs._again(f)
 func _name() -> String: var p: Array = w.stat(w.my_id); return p[1] if p.size() > 1 else ""
 ## The tower one looks at from close by.
 func _tower(dir: Vector3) -> Factory.B:

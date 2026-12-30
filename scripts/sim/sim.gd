@@ -1482,7 +1482,7 @@ func _foes(dt: float) -> void:
 	_aims(L); _wits.walls(terrain.standing, ups); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
-		var n := int(a[i + 5]); e.pos = e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e)); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
+		var n := int(a[i + 5]); e.pos = parts.strongholds.past(e, e.pos, e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e))); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
 		if n == 3: n = 6 if e.owes else 0; e.owes = false; blows.append(e)
 		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]

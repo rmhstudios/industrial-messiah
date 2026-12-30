@@ -2309,9 +2309,13 @@ func test_strongholds() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("strongholds"); var part = s.parts.strongholds; var p: Player = w.player; s.raid_t = 0.0   # over `never`, nobody would hold anything
 	var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 4 == 0: await get_tree().process_frame
 	await pump.call(30); ok(f.camps.size() == part.list.size() and f.camps.size() >= 7, "every held place stands: %d" % f.camps.size()); if f.camps.is_empty(): leave(w); return
+	var stand := Node3D.new(); w.feature("watchmen").warm(stand); stand.free(); for i in 12: w.figs._parts(Look.any(100 + i), PackedInt32Array())
+	ok(w.figs.dressed(), "no watchman has anything still to be read")
 	var c: Dictionary = f.camps[0]; var at := Vector2(c.at.x, c.at.z); var tile := Vector2i(((at + Vector2(14, 0)) / Data.TILE).floor()); ok(w.fac.can_place("miner", tile) == "Squatters hold this ground", "the ghost says why: '%s'" % w.fac.can_place("miner", tile))
 	var hold: Dictionary = f.camps[4]; ok(w.fac.holder(Vector2(hold.at.x - 20.0, hold.at.z)).ends_with("holds this ground"), "a house too"); ok(hold.things.size() == 2 and c.things.size() > 3, "of a house only the banner, of squatters the camp")
 	ok(f.round(at, 0.4).distance_to(at) > 0.6, "the banner is walked around")
+	await pump.call(8); var tent: Array = c.things.filter(func(m): return m[0].begins_with("tent"))[0]; var mid: Vector3 = (tent[1] as Transform3D).origin + Vector3.UP * 0.8; var side: Vector3 = (tent[1] as Transform3D).basis.x
+	ok(p.solid.reach(mid + side * 6.0, -side, 12.0) < 6.0, "the camera stops before a tent: %.1f" % p.solid.reach(mid + side * 6.0, -side, 12.0))
 	p.pos = w.terrain.at(at + Vector2(2.0, 0)); s.players[1].pos = p.pos; var o: Vector3 = p.pos + Vector3.UP * 1.6; var dir: Vector3 = (c.at + Vector3.UP * 1.6 - o).normalized()
 	f._seen.clear(); var t: Dictionary = f.aim(o, dir); ok(t.get("use", "x") == "" and t.text.contains("still hold"), "while some live: %s" % t)
 	await pump.call(20); var foes: Array = s.ents.values().filter(func(e): return e.kind == "enemy"); ok(foes.size() > 0, "the garrison is up")
@@ -2321,7 +2325,7 @@ func test_strongholds() -> void:
 	await pump.call(70); t = f.aim(o, dir); ok(t.get("use", "") == "banner", "nobody left: %s" % t)
 	ok(f.use(t), "held"); f.step(1.0); ok(f._ring.visible and f._ring.value > 0.2, "the ring fills"); f.released("use"); ok(not f._ring.visible, "let go")
 	f.use(t); for i in 7: f.step(0.5)
-	await pump.call(30); ok(c.broken and part.list[0].broken, "the banner is cut"); ok(w.fac.can_place("miner", tile) != "Squatters hold this ground", "the ground is free"); ok(f.round(at, 0.4) == at, "nothing in the way of who walks there")
+	await pump.call(30); ok(c.broken and part.list[0].broken, "the banner is cut"); ok(w.fac.can_place("miner", tile) != "Squatters hold this ground", "the ground is free"); ok(f.round(at, 0.4) == at, "nothing in the way of who walks there"); var down: Array = c.things.filter(func(m): return m[0].begins_with("tent"))[0]; var was: Vector3 = (down[1] as Transform3D).origin + Vector3.UP * 0.8; ok(p.solid.reach(was + (down[1] as Transform3D).basis.x * 6.0, -(down[1] as Transform3D).basis.x, 12.0) > 6.0, "nor of the camera")
 	var q := at + Vector2(0, 12); part.spoils[77] = [0, q, 100.0]; await pump.call(20); ok(f.left.has(77), "lies there"); var had: int = s.storage.get("blade_shard", 0); p.pos = w.terrain.at(q); s.players[1].pos = p.pos; await pump.call(40)
 	ok(not f.left.has(77) and s.storage.get("blade_shard", 0) == had + 1, "walked up: %s %d" % [f.left, s.storage.get("blade_shard", 0)]); leave(w)
 

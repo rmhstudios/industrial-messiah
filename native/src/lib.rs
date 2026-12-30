@@ -17,6 +17,7 @@ mod fort;
 mod gait;
 mod garden;
 mod herd;
+mod imbue;
 mod install;
 mod keep;
 mod land;

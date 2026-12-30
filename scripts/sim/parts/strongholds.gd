@@ -17,8 +17,14 @@ const ROOM := {banner = 1.0, campfire = 1.4, tent_big = 4.2, tent_small = 3.0, s
 class Camp:
 	var q: Dictionary; var broken := false; var free := 0; var ever := false; var left: Variant = null; var met := 0
 	var band := 0; var inside := []; var alert := false; var calm := 0.0; var gone := 0.0; var empty := 0.0; var by := 0; var row := []; var hp := 0.0
+## What you walk around: x and z in the model, and metres around that. Tents and stakes are cloth and wood in a row, so a few circles each. Players go by
+## the circles (the feature), raiders by one capsule from the first circle to the last (`past`): convex, so that whoever follows its side comes round.
+const ROUND := {banner = [Vector3(0, 0, 0.35)], campfire = [Vector3(0, 0, 0.75)], tent_big = [Vector3(-1.9, 0.1, 1.35), Vector3(0, 0.2, 1.6), Vector3(1.9, 0.1, 1.35)], tent_small = [Vector3(0, -0.6, 1.1), Vector3(0, 0.6, 1.1)],
+	stakes = [Vector3(-1.6, -0.3, 0.45), Vector3(-0.8, -0.3, 0.45), Vector3(0, -0.3, 0.45), Vector3(0.8, -0.3, 0.45), Vector3(1.6, -0.3, 0.45)], rack = [Vector3(-0.7, 0, 0.5), Vector3(0.7, 0, 0.5)], bales = [Vector3(0, 0, 1.2)]}
+const BODY := 0.35                 ## metres: half a raider
 var list: Array[Camp] = []
 var fort := NativeFort.new()       ## the walls of the fortresses that stand, asked by the raiders
+var _way := {}                     ## id of a raider -> [side he goes round by: -1 or 1, where he last headed, when]
 var spoils := {}                   ## id -> [number in LEFT, place, seconds until it is gone]
 var _next := 1; var _turn := 0; var _on := false; var _near := {}; var _rng := RandomNumberGenerator.new()   ## _near: peer -> [id, seconds beside its banner while nobody defends it]
 static var LEFT: Array = H.leaves.values()   ## the five things, by the number that is sent
@@ -78,6 +84,52 @@ static func posts(ter: Terrain, id: int) -> Array:
 	return r
 ## A row for `Factory.keep_out`, on both sides. Round, unlike the others.
 static func bar(kind: int, house: int, at: Vector2) -> Array: return [at, F.build if kind == HOLD else H.build, "Squatters hold this ground" if kind == SQUATTERS else "The %s holds this ground" % Data.HOUSES[house].name, true]
+
+# ---------------------------------------------------------------- walked around by raiders
+static var _caps := {}
+## [[from, to, radius], ...] of what is seen standing in a camp. Of a house's stronghold that is the banner only, the rest is another feature's.
+static func caps(ter: Terrain, id: int) -> Array:
+	var key := Vector2i(ter.seed, id); if _caps.has(key): return _caps[key]
+	var l := []; var kind: int = place(ter, id).get("kind", SQUATTERS)
+	for m: Array in camp(ter, id):
+		if kind != SQUATTERS and m[0] != "banner": continue
+		var c: Array = ROUND.get(m[0], []); if c.is_empty(): continue
+		var x := Transform3D(Basis(Vector3.UP, m[2]), Vector3(m[1].x, 0, m[1].y)); var a := x * Vector3(c[0].x, 0, c[0].y); var b := x * Vector3(c[-1].x, 0, c[-1].y); var r := 0.0
+		for q: Vector3 in c: r = maxf(r, q.z)
+		l.append([Vector2(a.x, a.z), Vector2(b.x, b.z), r])
+	if _caps.size() > 40: _caps.clear()
+	_caps[key] = l; return l
+## [metres a body at p is inside the deepest of them, the way out of that one]
+static func deep(l: Array, p: Vector2) -> Array:
+	var most := -INF; var out := Vector2.RIGHT
+	for q: Array in l:
+		var d := p - Geometry2D.get_closest_point_to_segment(p, q[0], q[1]); var n := d.length(); if q[2] + BODY - n > most: most = q[2] + BODY - n; out = d / n if n > 0.01 else Vector2.RIGHT
+	return [most, out]
+## Where a raider comes to who wants to go from there to there. Whoever walks into something feels along it with one hand, always the same one, until the
+## way he wants is open: so he comes round a tent and out of the corner between two stakes, and never steps to and fro.
+func past(e: Sim.Ent, from: Vector2, to: Vector2) -> Vector2:
+	if not _on or from == to: return to
+	for h in list:
+		if h.broken or h.q.at.distance_squared_to(from) > 330.0: continue
+		var l := caps(s.terrain, h.q.id); var step := from.distance_to(to); var here := deep(l, from)
+		if here[0] > 0.02: return from + here[1] * minf(step, here[0])   # set down inside: out first
+		var want := (to - from) / step; var had: Array = _way.get(e.id, []); if had and s.time - had[2] > 1.5: had = []
+		if deep(l, to)[0] <= 0.0:
+			if had: had[1] = want
+			return to
+		var side: float; var head: Vector2
+		if had: side = had[0]; head = had[1]
+		else:   # the smaller turn, and head on by who he is
+			head = want; var first := 1.0 if e.id % 2 else -1.0; side = first
+			for i in 18:   # +, -, a little more +, ...
+				var k := (i / 2 + 1) * 0.35 * (-first if i % 2 else first); if deep(l, from + want.rotated(k) * step)[0] <= 0.0: side = signf(k); break
+		var turn := head.rotated(-side * 1.75)
+		for i in 18:
+			var d := turn.rotated(side * i * TAU / 18.0); if deep(l, from + d * step)[0] > 0.0: continue
+			if _way.size() > 200: _way.clear()
+			_way[e.id] = [side, d, s.time]; return from + d * step
+		return from
+	return to
 
 # ---------------------------------------------------------------- asked by others
 ## How many strongholds of that house are broken now, and still held by the crew. Squatters are nobody's.
@@ -151,7 +203,7 @@ func _rise(h: Camp, late: bool) -> void:
 	var w: Wrath = s.parts.wrath; var at := posts(s.terrain, h.q.id); var tents := camp(s.terrain, h.q.id).filter(func(m): return m[0].begins_with("tent")); var n: int = w.of_band(h.band).size() if h.band else 0
 	while h.inside:
 		var k: String = h.inside[0]; var id := w.muster("hold", h.q.house, h.q.at, Data.ENEMIES[k].cost, {only = k, band = h.band, spread = 0.0, pay = H.pay, leash = STILL}); if id == 0: return
-		h.inside.pop_front(); h.band = id; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = _post(h, e, at, late) if h.q.kind == HOLD else at[n % at.size()] if at else h.q.at; e.pos = tents[n % tents.size()][1] if late and tents else e.post; e.yaw = _facing(e.post - h.q.at); n += 1
+		h.inside.pop_front(); h.band = id; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = _post(h, e, at, late) if h.q.kind == HOLD else at[n % at.size()] if at else h.q.at; e.pos = _mouth(tents[n % tents.size()]) if late and tents else e.post; e.yaw = _facing(e.post - h.q.at); n += 1
 ## A free post of a fortress for one of its guards. In the House of Pison archers have the posts at the feet of the towers, the last four, and the others leave them
 ## free. late: rather one that nobody is looking at, else the farthest from everybody.
 func _post(h: Camp, who: Sim.Ent, at: Array, late: bool) -> Vector2:
@@ -163,6 +215,8 @@ func _post(h: Camp, who: Sim.Ent, at: Array, late: bool) -> Vector2:
 	for q: Vector2 in free: if folk.all(func(p: Sim.P): var d: Vector2 = q - p.p2(); return d.length() > 4.0 and (not sees(p.p2(), q) or d.normalized().dot(Vector2(-sin(p.look), -cos(p.look))) < 0.3)): return q
 	var far := func(q: Vector2) -> float: return folk.reduce(func(m, p): return minf(m, q.distance_to(p.p2())), INF)
 	free.sort_custom(func(a, b): return far.call(a) > far.call(b)); return free[0]
+## Before the way in of a tent, which looks to -z of its model.
+static func _mouth(m: Array) -> Vector2: return m[1] + Vector2(-sin(m[2]), -cos(m[2])) * 2.3
 ## From here on they are numbers again. Those who fell stay away, wounds do not.
 func _sleep(h: Camp) -> void:
 	if h.band and s.parts.wrath.bands.has(h.band): _count(h, s.parts.wrath.of_band(h.band)); s.parts.wrath.drop(h.band)

@@ -60,7 +60,14 @@ func look() -> void:
 	goods.fang = w.st.storage.get("fang", 0)
 	var sig := str([pick, mark, row(), goods, w.st.level, w.st.techs.size(), w.hud.off("workshop"), Data.WEAPONS.keys().filter(known), w.gratis])
 	if sig == _sig: return
-	_sig = sig; _draw_list(); _draw_weapon(); _draw_imbues()
+	_sig = sig; _draw_list(); _draw_weapon(); _draw_imbues(); _offer_first()
+## Where the highlight of a controller begins: on what can be done with the weapon shown, else on its row.
+func _offer_first() -> void:
+	var win: Node = self
+	while win and not win.has_meta("slot"): win = win.get_parent()
+	if win == null: return
+	var first: Array = _act.get_children().filter(func(c): return c is Button and not c.disabled)
+	win.set_meta("first", first[0] if first else _list.get_child(Data.WEAPONS.keys().find(pick)))
 static func _clear(c: Control) -> void: for q in c.get_children(): c.remove_child(q); q.queue_free()
 ## A button that the highlight of a controller finds again after the window was drawn anew.
 func _button(t: String, what: String, f: Callable, primary := false) -> Button: var b := UI.button(t, f, primary); b.set_meta("what", what); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return b

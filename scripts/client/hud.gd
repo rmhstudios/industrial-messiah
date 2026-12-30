@@ -908,6 +908,7 @@ func _workshop(c: Control) -> void:
 	live.append(func():
 		arms.visible = Armoury.page == 0; v.visible = not arms.visible
 		for i in 2: var b: Button = tabs.get_child(0).get_child(i); b.add_theme_stylebox_override("normal", UI.box(UI.SPICE, 6) if i == Armoury.page else UI.clear_box())); live.back().call()
+	var arming: Feature = w.feature("arms"); arming.bench("workshop", v)   # at once: it is what you see first, and the highlight of a controller looks for it
 	var ids := Data.GEAR.keys(); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))
 	_rows(ids, func(k):
 		var d: Dictionary = Data.GEAR[k]; var known_: bool = w.st.techs.has(d.tech); var have: bool = w.has_gear(k)
@@ -917,7 +918,7 @@ func _workshop(c: Control) -> void:
 		if known_ and not first: t.add_child(UI.cost(d.cost, w.st.storage, 0.0, w.st.credits))
 		var b := UI.button("", _make.bind(k), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 		live.append(func(): var here := off("workshop") == 0.0; b.text = "Rank %d: %s" % [Data.TECHS[d.tech].level, Data.TECHS[d.tech].name] if not known_ else "Make the %s first" % String(Data.GEAR[first].name).to_lower() if first else ("Make" if here else _off_text("workshop")); b.disabled = not known_ or first != "" or here and w.cant_afford(d.cost) != ""); live.back().call())
-	_rows(w.features.values(), func(f: Feature): f.bench("workshop", v))
+	_rows(w.features.values().filter(func(f): return f != arming), func(f: Feature): f.bench("workshop", v))
 ## First what can be made now, then what is done, then what nobody knows yet.
 func _gear_order(k: String) -> int: return Data.GEAR.keys().find(k) + (20 if not w.st.techs.has(Data.GEAR[k].tech) or Data.GEAR[k].has("after") and not w.has_gear(Data.GEAR[k].after) else 10 if w.has_gear(k) else 0)
 func _make(k: String) -> void:

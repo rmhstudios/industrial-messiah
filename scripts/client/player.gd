@@ -58,7 +58,7 @@ var shut := false            ## the door of the ark has fallen to: until the new
 ## Fallen, in a belly or behind that door: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
-func drop_deeds() -> void: act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
+func drop_deeds() -> void: only = 0; act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims
 ## In water one may go under in, with free hands and light feet. In the flood everybody stays on top.
@@ -109,13 +109,28 @@ func _unhandled_input(e: InputEvent) -> void:
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
 func _take(q: int) -> void:
 	if idle(): return
-	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place; Sfx.play("draw", pos)
+	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place
+	if q == 1 and (weapon != 1 or _other()): Sfx.play(wielded() + "_draw", pos)
 	weapon = q
 # ---- the weapon in hand, see features/arms.gd. The key of the blade takes it up, and again changes between the two that are carried
 var place := 0; var stage := 0; var only := 0; var parried_at := -1e9
 var _blow := 0.0; var _struck := -1e9; var _beat := NativeTempo.beats(1, 0, 1); var _chain := 0.0; var _pushed := true; var _clock := 0.0
-const LANDS := 0; const NEXT := 1; const DONE := 2; const PUSH := 5; const SPEED := 6; const RAISE := 7   ## places in NativeTempo.beats
+const LANDS := 0; const NEXT := 1; const DONE := 2; const PUSH := 5; const SPEED := 6; const RAISE := 7; const BOUND := 3; const FREE := 4   ## places in NativeTempo.beats
 func _other() -> bool: return w.feature("arms").held(w.my_id, 1) != ""
+## -- what only the weapon in hand can, see Data.WEAPONS. `only` goes with the pose while it is going on: the spear set against the ground, or the stroke of its own
+const STRIKE := 2   ## a stroke of its own, `Arms.SPEAR_SET` is the other kind
+var _special := false; var _dash_wanted := false
+func only_press() -> void:
+	if not control or idle() or shut or dead or weapon != 1 or build != "" or not hands(): return
+	if only == Arms.SPEAR_SET: only = 0; return
+	if not _may_strike(): return
+	var n := wielded()
+	if n == "abishai" and grounded and act == 0: only = Arms.SPEAR_SET; Sfx.play("abishai_draw", pos)
+	elif n != "abishai" and (n != "sword" or w.ents.now - parried_at <= Data.ARMS.after): attack(true, true)   # the thrust only answers a parry
+## The weapon has you: neither the dash nor anything else cuts this part of a blow short, see NativeTempo.beats.
+func _bound() -> bool: return act in [Figures.LIGHT, Figures.HEAVY] and act_t >= _beat[BOUND] and act_t < _beat[FREE]
+## The spear stays set only while you stand behind it.
+func _still_set() -> bool: return act == 0 and dodge_t <= 0.0 and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
 func wielded() -> String:
 	var a: Feature = w.feature("arms"); var n: String = a.held(w.my_id, place); return n if n else a.held(w.my_id, 0)
 ## The byte that goes with the pose.
@@ -123,11 +138,12 @@ func arm() -> int: return w.feature("arms").byte(w.my_id, place) if tool() == 1 
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
 	match a:
+		"overview" when Pad.on and rmb and weapon == 1: only_press()   # on a controller the key of the weapon is the same stick, while the guard is up
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"trowel": w.command(a)
 		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
-		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play("draw", pos)
-		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play(wielded() + "_draw", pos)
+		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play(wielded() + "_draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
 		"use": _use()
 		"auto":
@@ -142,7 +158,9 @@ func command(a: String) -> void:
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and stands() and not tumbling and not guide.is_valid(): _jump()
 		"roll":
-			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims): _dash()
+			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims):
+				if _bound(): _dash_wanted = true
+				else: _dash()
 			else: w.hud.gasps()
 		_: var f: Feature = w.command(a); if f: _kept[a] = f
 
@@ -239,20 +257,23 @@ func _release() -> void:
 var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
 ## Nothing in hand is at work, or the quick blow is far enough along for the next.
 func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
-func attack(heavy: bool) -> void:
+func attack(heavy: bool, special := false) -> void:
+	_special = special; only = STRIKE if special else 0
 	var n := wielded(); var d: Dictionary = Data.WEAPONS[n]; var quick := 5 if n == "fang" else 3
 	stage = (stage + 1) % quick if not heavy and _clock - _struck < _blow else 0
-	_beat = NativeTempo.beats(d.num, 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n)); _struck = _clock; _blow = _beat[NEXT] + 0.5
+	_beat = NativeTempo.beats(d.num, 4 if special else 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n));
+	if special: _beat[NEXT] = maxf(_beat[NEXT], float(d.slow) + 0.24)   # it spares the wind-up, so it comes no more often than a held blow _struck = _clock; _blow = _beat[NEXT] + 0.5
 	# The one before is still being drawn: the others are told of a breath between the two, or they would see one blow that never ends.
 	if act == Figures.LIGHT: _chain = 0.07
 	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)
 	if me and anim & 31 == Figures.LIGHT and not heavy: w.figs.nat.restart(me.fig)
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play("swing_heavy" if heavy or d.gap > 0.6 else "swing", pos)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
 	if _pushed and not heavy: _lunge(_beat[SPEED])
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var n := wielded(); var blow := 3 if heavy else mini(stage, 2); var hits: Array = w.ents.cut(heavy, yaw, n, blow); Net.send("attack", [heavy, yaw, hits, w.ents.turned, n, blow]); w.blow(pos, fwd())
+	var n := wielded(); var blow := 4 if _special else 3 if heavy else mini(stage, 2); var hits: Array = w.ents.cut(heavy, yaw, n, blow); Net.send("attack", [heavy, yaw, hits, w.ents.turned, n, blow]); w.blow(pos, fwd())
 	if n == "breaker": _ground(heavy)
+	if hits: Sfx.play(n + "_hit", w.terrain.at(p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.5) + Vector3.UP)
 	trauma = maxf(trauma, (0.05 if hits else 0.0) + (0.05 if heavy else 0.0) + (0.07 if n == "breaker" else 0.0))
 	_lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## The head of the rock breaker comes down: the ground cracks and dust stands.
@@ -548,7 +569,8 @@ func _bed(was: Vector3, to: Vector3, f: float, free: bool, h: float) -> void:
 	pos = to; _low_ = f
 ## What the legs make of a wish, the same on the ground and on the deck. up: metres it rises within the next one. floor, wall: the way out of what is touched.
 func _stride(dt: float, wd: Vector3, sp: float, up: float, floor_ := Vector3.UP, wall := Vector3.ZERO, turn := 0.0) -> void:
-	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
+	if only == Arms.SPEAR_SET: sp *= 0.1
+	elif act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	_best_ = sp; if grounded: sp /= 1.0 + maxf(0.0, up) * 1.1
 	dodge_t = maxf(0.0, dodge_t - dt); if not grounded and floor_ == Vector3.UP: floor_ = Vector3.ZERO
@@ -635,6 +657,8 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	if _due >= 0.0 and act and act_t >= _due: _due = -1.0; _cut(act == Figures.HEAVY)
 	do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
 	if act in [Figures.LIGHT, Figures.HEAVY] and act_t > _beat[DONE] or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
+	if only == STRIKE and act != Figures.HEAVY or only == Arms.SPEAR_SET and not _still_set(): only = 0
+	if _dash_wanted and not _bound(): _dash_wanted = false; command("roll")
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE

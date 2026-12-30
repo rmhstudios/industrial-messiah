@@ -20,6 +20,7 @@ const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "AL
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
 ## one, so it also counts while another is open. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
 static var EXTRA := {
+	only = [KEY_6, "overview", false],   # what only the weapon in hand can, see features/arms.gd
 	tablets = [KEY_O, "l3", true],
 	dye = [KEY_U, "x", false],
 	jawbone = [KEY_4, "swap", false],

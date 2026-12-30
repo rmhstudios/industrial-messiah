@@ -45,7 +45,7 @@ impl NativeTempo {
         if (KINDS[k].stop + KINDS[k].keep) * long < left { return; } self.now = k; self.t = 0.0; self.long = long; self.on = true; if k != 5 { self.tired += if matches!(k, 0 | 6 | 8 | 14) { 0.45 } else { 0.30 }; }
     }
     /// A blow of this weapon (0 the old blade, then as in Figures.ARMS) meets somebody. blow: 0 to 2 quick, 3 heavy, 4 what only this weapon can.
-    #[func] fn land(&mut self, weapon: i64, blow: i64) { let heavy = (blow == 3) as i64; self.strike(match (weapon, blow) { (1, 4) => 12, (3, 4) => 13, (5, _) => 14 + heavy, (2..=4, _) => 4 + (weapon - 1) * 2 + heavy, _ => heavy }); }
+    #[func] fn land(&mut self, weapon: i64, blow: i64) { let heavy = (blow >= 3) as i64; self.strike(match (weapon, blow) { (1, 4) => 12, (3, 4) => 13, (5, _) => 14 + heavy, (2..=4, _) => 4 + (weapon - 1) * 2 + heavy, _ => heavy }); }
     /// -> [lands, next, done, bound, free, push, speed, raise] of a blow, see `Blow`. For whoever strikes, and for the rules.
     #[func] fn beats(weapon: i64, blow: i64, tier: i64) -> PackedFloat32Array { PackedFloat32Array::from(beat(weapon.clamp(1, 5) as usize, blow.clamp(0, 6) as usize, tier as i32)) }
     /// -> how fast the world runs now, 1 is as always.

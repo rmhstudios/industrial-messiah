@@ -172,6 +172,6 @@ func _screen() -> void:
 	_title = null; if data.title.is_empty(): return
 	var v := UI.v(2); _title = v; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(v); v.modulate.a = 0.0
 	var names: Array = Data.KEEPS.names
-	for l: Label in [UI.glow(UI.title(names[Keeps.IDS.find(data.keep)], 34)), UI.glow(UI.label(data.title[2], 18, UI.BONE, "body", 600))]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 6); l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.85)); v.add_child(l)
+	for l: Label in [UI.title(names[Keeps.IDS.find(data.keep)], 40), UI.label(data.title[2], 22, UI.BONE, "body", 700)]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 10); l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.92)); v.add_child(l)
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN

@@ -2140,4 +2140,6 @@ func test_keys_page() -> void:
 	ok(Binds.to("foot", "a") == "b" and h.win != null and page.rows["foot/a"].glyph.text == "{b}" and page.rows["foot/b"].glyph.text == "{a}", "swapped, and B closed nothing"); ok(Pad.at == key.call("foot/a"), "the highlight stays")
 	await push.call(JOY_BUTTON_B); ok(h.tab == "pause", "B is the way back as ever in a window")
 	h.open("settings"); await frames(3); page = h.win.find_children("*", "KeysPage", true, false)[0]; page.rows["foot/x"].key.pressed.emit(); await push.call(JOY_BUTTON_START); ok(page.waiting == "" and h.tab == "settings" and not Binds.pads.foot.has("x"), "Menu gives up")
-	Binds.pad_as_it_was(); h.close(); h.set_tab = 0; Pad.on = was; leave(w)
+	Binds.pad_as_it_was(); h.close(); h.set_tab = 0; Pad.on = false; leave(w)
+	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); m.go("settings", false); m.hud_tools.set_tab = 6; m.redo_settings(); await frames(3)
+	page = m.panel.find_children("*", "KeysPage", true, false)[0]; page.rows.use.key.pressed.emit(); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6 and page.rows.use.key.text == "F6", "and in the title menu"); Binds.as_it_was(); m.hud_tools.set_tab = 0; m.free(); Pad.on = was

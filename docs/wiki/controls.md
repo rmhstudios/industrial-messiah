@@ -1,9 +1,21 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd Data.HOP -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd Data.HOP -->
 # Controls
 
-Every key and every controller button, by situation. Hints on screen follow the device you used last.
+Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
 
-Keys go by their place on an English keyboard. They cannot be changed.
+Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
+
+## Changing keys and buttons
+
+*Settings*, *Keys*, in the title menu or the pause menu. It lists every action with its key.
+
+- Click a key, then press the new one. Escape or a mouse click gives up.
+- Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, using or talking, takes one key only.
+- Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
+- *As it was* brings one key back, *All as they were* all of them.
+- The mouse buttons, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
+
+With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
 
 ## Keyboard and mouse
 

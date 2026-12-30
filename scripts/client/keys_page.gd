@@ -5,7 +5,7 @@ extends VBoxContainer
 
 const PAD_GROUPS := {foot = ["foot", "place", "plan", "trowel", "hang", "remove"], seat = Binds.SEATS}
 ## What buttons do that is no action of `Binds`.
-const DEEDS := {hit = "Strike, place", guard = "Guard", done = "Done building", closer = "Camera closer", farther = "Camera farther", copy = "Copy", dig = "Dig", beat = "Beat the wings", stoop = "Stoop", pause = "Menu", mirror = "Mirror a tablet"}
+const DEEDS := {hit = "Strike or place", guard = "Guard", done = "Done building", closer = "Camera closer", farther = "Camera farther", copy = "Copy", dig = "Dig", beat = "Beat the wings", stoop = "Stoop", pause = "Menu", mirror = "Mirror a tablet"}
 var pad := false      ## built for the controller
 var waiting := ""     ## who waits for a key: an action, or "group/button"
 var ask: Array = []   ## [action, code] that is another one's already
@@ -40,7 +40,7 @@ static func deeds(g: String, b: String) -> String:
 		if a == "": continue
 		var t: String = DEEDS[a] if DEEDS.has(a) else Binds.label(Binds.ALIAS.get(a, a)) if Binds.known(Binds.ALIAS.get(a, a)) else a.capitalize()
 		if not t in said: said.append(t)
-	return ", ".join(said)
+	return " · ".join(said)
 
 func _row(id: String, words: String) -> void:
 	var box := UI.v(2); var r := UI.h(10); r.custom_minimum_size.y = 40; box.add_child(r); var l := UI.wrap(UI.label(words, 15), 520); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); r.add_child(UI.gap())
@@ -59,7 +59,7 @@ func refresh() -> void:
 		q.key.text = "Press a key" if wait else Binds.name_of(id); q.back.visible = Binds.own.has(id)
 		var asked: bool = not ask.is_empty() and ask[0] == id; var c: int = ask[1] if asked else Binds.code(id); var others := Binds.clashes(id, c)
 		q.note.visible = not others.is_empty(); q.swap.visible = asked and Binds.can_swap(id, c); q.no.visible = asked
-		if others: q.says.text = "%s is %s already" % [Binds.text(c), ", ".join(others.map(Binds.label))]
+		if others: q.says.text = "%s is %s already" % [Binds.text(c), " and ".join(others.map(Binds.label))]
 	all_back.disabled = not (Binds.pad_changed() if pad else not Binds.own.is_empty())
 func _changed() -> void:
 	if Pad.on != pad: _stop(); ask = []; _build()

@@ -406,16 +406,18 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
-**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
+**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller, hints with `{dye}` and the page *Keys* of the settings read the row, and the player can move it.
 
 ```gdscript
 static var EXTRA := {
-	dye = [KEY_U, "x", false],      # U, or View + X
-	tablets = [KEY_O, "l3", true],  # opens a window, so it also counts while another is open
+	dye = [KEY_U, "x", false, "Dye your robe"],  # U, or View + X. The fourth entry names it on the page, where the name itself reads badly
+	tablets = [KEY_O, "l3", true],     # opens a window, so it also counts while another is open
 	jawbone = [KEY_4, "swap", false],  # no button of its own: Y does it too, hints say Y
 }
 ```
 
-`Player.held("dye")` is true while it is held, and `released` says when that ends. `test_features` fails for a key or button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
+`Player.held("dye")` is true while it is held, and `released` says when that ends. A key that is only ever held goes into `Binds.HELD` too, so that nobody puts two keys on it. `test_features` fails for a key that another action has where both count, for a button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
+
+**Keys that can be changed** (`scripts/client/keys.gd`, `Binds`): the one table of what a key does, with where it counts (on foot, at a wheel or mount, both). Ask `Binds.down("jump")` or `Player.key("jump")` for what is held and `Binds.action(event)` for a press, never `KEY_` itself: the player may have moved it. Two keys together go before one alone. A new action of the game's own is one row in `Binds.ACTIONS` and a branch in `Player._unhandled_input` or `HUD._unhandled_input`. The controller keeps `Pad.MAP` as it is and exchanges buttons in front of it, one exchange table each for on foot, vehicles and View held. `settings.cfg` holds only what differs, in the sections `keys` and `pad`, and leaves out what it does not know.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

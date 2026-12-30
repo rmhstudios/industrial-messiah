@@ -107,11 +107,6 @@ static func _pison() -> Array:
 	for i in 3: lay.call("flags", -7.2 + i * 0.4, 25.2 - i * 2.5, 0.0)
 	return l
 
-## The fortress of whoever holds that field (number in Data.ERGS), in the world: [[model, place, heading], ...]. A heading as in `Strongholds.camp`.
-static func stands(ter: Terrain, field: int) -> Array:
-	var c: Vector2 = ter.outposts[field]; var way := Data.erg_center(field) - c; var h := atan2(-way.x, -way.y)
-	return rows(field % Data.HOUSES.size()).map(func(q: Array) -> Array: return [q[0], c + Vector2(q[1], q[2]).rotated(-h), wrapf(h + deg_to_rad(q[3]), -PI, PI)])
-
 ## A ruin that a garden has broken and a house has made its own. Leaning, cracked walls held by roots, a great tree grown up through the back of it, halls of
 ## reeds, water through the yard. The way in: the gate between two broken towers, or one of two gaps broken into the wall, to the right at the back and
 ## to the left.

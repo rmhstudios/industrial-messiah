@@ -18,14 +18,12 @@ func _ready() -> void:
 		if m: var box := m.mesh.get_aabb(); var thin := box.size.min_axis_index(); e.wheel = [m, m.transform, box.get_center(), Vector3(float(thin == 0), float(thin == 1), float(thin == 2))]
 		e.smoke = w.fx.emitter("smoke", 24, w.fx.proc(3.6, 0.9, Vector2(0.8, 2.2), Vector3.UP, 20.0, Vector3(3.5, 0.2, 2.5), Vector3(0.5, 0.6, 0.2), 2.8, 0.7), 3.6); e.smoke.position = root.position + Vector3.UP; e.smoke.emitting = false; add_child(e.smoke)
 		works[q.field] = e
-static func _path(n: String) -> String:
-	var p := "diggings/" + n
-	return p
 ## A model and its plain shape for the distance, the cloth of both in the colour of the house.
 func _both(n: String, house: int) -> Node3D:
 	var r := Node3D.new(); r.name = n
-	for far in [false, true]:
-		var node := Mats.node(_path(n + ("_far" if far else ""))); r.add_child(node)
+	var both := ResourceLoader.exists("res://assets/models/diggings/%s_far.glb" % n)   # what lies broken is low: it needs none
+	for far: bool in [false, true] if both else [false]:
+		var node := Mats.node("diggings/" + n + ("_far" if far else "")); r.add_child(node)
 		for m: MeshInstance3D in node.get_children():
 			if far: m.visibility_range_begin = FAR
 			else: m.visibility_range_end = FAR

@@ -7,7 +7,7 @@ Serpents swim under the grass and hunt by noise. One can kill you, wreck a harve
 
 ## What calls them
 
-Everything loud on open ground fills the serpent gauge. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
+Everything loud on open ground fills the serpent gauge, the arc round the compass. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
 
 | Noise on open ground | Gauge full after |
 |---|---|

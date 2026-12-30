@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -39,7 +39,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 
 - A machine takes goods from any stream that leads into it, on any side.
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
-- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned. The goods it had taken in go back to your stores.
+- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. The goods it had taken in go back to your stores.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
 - **Ore miners** stand on a vein, 60 ore a minute. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
 
@@ -85,6 +85,26 @@ A Group has twice that room. The gift of Increase adds to it, see [Forbidden fru
 All these numbers are for the first tier. **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
 **Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
+
+## The ledger
+
+The second page of your stores window: press I, then **Ledger**. It counts for the whole crew, for every good you have ever made, used or stored, and for talents and power.
+
+![The ledger: iron ore is used and not made, and the row of iron plates is open with the fires that make them](img/ledger.jpg)
+
+| Column | |
+|---|---|
+| **Made** | Crafted, dug, pumped, and what harvesters and giants bring in from the fields. What you carry in by hand does not count |
+| **Used** | Taken by machines that craft, burnt as fuel, sold by sellers. Building, research and selling by hand do not count |
+| **Last minute**, **Last ten minutes** | A minute of each. Power shows the kW made and asked for right now |
+| **Stored** | What your stores hold |
+| The line | The last ten minutes, the newest at the right. Made is a whole line, used a broken one |
+
+For talents, **Made** is what you earn and **Used** what you spend.
+
+- **A red point** marks a row that uses more than it makes. Those rows stand first.
+- **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
+- The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
 
 ## Power
 

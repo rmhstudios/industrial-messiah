@@ -24,7 +24,7 @@ const CMDS := {
 const VARS := {
 	sv_cheats = ["0", "Allow cheats on server.", A | N, 0.0, 1.0], host_timescale = ["1", "How fast time goes by.", C | N, D.slow, D.quick], sv_freebuild = ["0", "Building, making and research cost nothing.", C | N, 0.0, 1.0],
 	ai_disabled = ["0", "Raiders, serpents and giants stand still.", C | N, 0.0, 1.0], sv_password = ["", "Password for friends who join.", A | N | Cvars.PROTECTED, NAN, NAN], hostname = ["", "Name of this world for others.", A, NAN, NAN]}
-const RULE := {pranks = "Players may carry, throw and sell each other.", plagues = "Plagues may come.", fruit_free = "Anyone may eat of the forbidden fruit, not only the host."}
+const RULE := {blades = "Friends may duel.", pranks = "Players may carry, throw and sell each other.", plagues = "Plagues may come.", fruit_free = "Anyone may eat of the forbidden fruit, not only the host."}
 const MOD := {machines = "Speed of machines.", streams = "0: streams, machines and power stand still.", digging = "Speed of harvesters, giants and spires.", harvesters = "Speed of harvesters and giants. 0: they fill no more.", strike = "Strength of eyes, bows and watchmen.",
 	sight = "How far watching eyes see.", market = "Goods the market takes before prices fall.", pace = "Speed of walking and running.", run = "0: nobody runs.", stores = "Room in the stores.", regrow = "Speed at which manna returns.", research = "Talents a technology costs.",
 	serpent_ears = "How soon noise calls serpents.", serpents = "0: noise calls no serpents.", raids = "How fast the houses grow angry, and how soon they come again. 0: no raid and no party comes.", contracts = "Speed of the clocks of contracts.", thirst = "Water you lose.", wane = "Speed at which curses pass. 0: they rest.",
@@ -189,7 +189,7 @@ func _apply(name: String) -> void:
 	s.mods_changed()
 func _cheats(on: bool) -> void:
 	if on:
-		if not cheated and not _said: _said = true; s.toast("Cheats are allowed. Once somebody uses one, this world gives no more deeds", "bad")
+		if not cheated and not _said: _said = true; s.toast("Cheats on. Using one ends this world's deeds", "bad")
 		return
 	for k: String in c.vars: var v: Cvars.Var = c.vars[k]; if v.flags & Cvars.CHEAT and v.value != v.def: v.value = v.def; _apply(k)
 	god.clear(); buddha.clear(); unseen.clear(); s.emit.call("dev_do", ["cheats", false], 0)

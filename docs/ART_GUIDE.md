@@ -141,7 +141,7 @@ All numbers from 0 to 31 are given away, and `anim & 31` has no more. What is ne
 
 ### In your own view
 
-Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. A weapon of the armoury is the exception: its forearms and hands are drawn, the sleeve ending at the elbow. At rest it stands in the lower right with its end just below and right of the crosshair (`tests/arms_test.gd`), and the view keys in `arms.rs` are drawn for that. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
 
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
@@ -228,7 +228,8 @@ Pages of an illuminated book, not a computer.
 
 - **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
 - **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
-- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is a line on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
+- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
+- **A thing is on screen only while it matters.** Water under half, health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
 - **Letters.** Forum for titles and the words of the menu, the letters of the name of the game. Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
 - **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.

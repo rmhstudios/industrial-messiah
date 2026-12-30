@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -11,10 +11,12 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 |---|---|
 | Place | Left mouse, up to 60 m away |
 | Rotate before placing | R, Shift+R for the other way |
+| Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
+| [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
@@ -22,6 +24,36 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 **Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Take one like it
+
+Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A storage port also keeps its number. Beside the name in your hand you read what comes along.
+
+- On empty ground you get the last thing you had in hand, with its settings.
+- It costs nothing until you place it.
+- It works while you build, take down or hold the trowel.
+- What you have not learned, and what nobody builds, cannot be taken.
+- What comes along stays until you hold something else. Chosen in the build menu, a building is a fresh one.
+- On the [deck of the Behemoth](behemoth-village.md) it takes the pieces that stand up there.
+
+On a controller press X while taking down or with the trowel.
+
+## Taking back
+
+Ctrl + Z, on a controller RB while building, taking down or holding the trowel, takes back the last thing **you** did. Press again for the one before, ten in all.
+
+| What you did | Taking it back |
+|---|---|
+| Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
+| Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
+| Took something down | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
+
+- You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.
+- What cannot come back is said: the ground is taken, something stands on it, or the stores do not hold the price. Press once more to give it up and go on to the deed before.
+- What is already gone is passed over. What raiders break is not your deed.
+- You must be within 60 m, 170 m for a line. It does not work while you are fallen or in a game, nor for what is built on the Behemoth.
+- The host remembers your deeds only until you leave.
 
 ## Tiers
 
@@ -209,10 +241,10 @@ See [Serpents](serpents.md).
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/wall.png" width="48" alt=""> | **Bulwark** | 1×1 | 8 iron plate |  | 500 |  |  |
-| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. |
-| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. |
+| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. Fed glass, it sees further. |
+| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too. |
 | <img src="../../assets/icons/repair.png" width="48" alt=""> | **Balm of Gilead** | 1×1 | 10 fireforged steel, 6 circuit, 2 motor | -8 | 200 | [Balm of Gilead](research.md), 7 | Reaches 24 m. Mends harvesters too. |
-| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. |
+| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. Fed pots of manna, they strike harder. |
 | <img src="../../assets/icons/lampstand.png" width="48" alt=""> | **Lampstand** | 1×1 | 12 iron plate, 6 copper wire | -6 | 120 |  |  |
 
 <!-- /data -->

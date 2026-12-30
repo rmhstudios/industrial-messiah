@@ -98,7 +98,7 @@ func test_raid_ambush() -> void:
 	# rest and the flood
 	s = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; run(s, 65.0); r = s.parts.raids; ok(r._wait.has("t"), "they wait"); var t: float = r._wait.t; s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0; run(s, 5.0); ok(r._wait.t == t, "nobody waits on the day of rest"); s.parts.sabbath.phase = ""; s.start_raid(0); ok(r._wait.is_empty() and s.raid.house == 0, "whoever is sent now comes instead")
 func test_raid_hare() -> void:
-	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", "Hop"); s.level = 6; s.raids_won = 3; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 60.0; said.clear(); run(s, 70.0); var heard := func() -> Array: return told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return x[1][0].get_slice("raid in ", 1))
+	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", "Hop"); s.level = 6; s.raids_won = 3; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 60.0; said.clear(); run(s, 70.0); var heard := func() -> Array: return told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return x[1][0].get_slice("Raid in ", 1))
 	ok(heard.call().is_empty() and s.parts.raids._wait.has("t"), "not while they wait: %s" % [heard.call()]); s.clock = 0.85; run(s, 3.0); ok(heard.call().size() == 1 and int(heard.call()[0]) in [59, 60], "a minute before: %s" % [heard.call()])
 ## Three who stand apart are hunted apart, and nobody rises out of a wall.
 func test_raid_hunted() -> void:

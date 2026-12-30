@@ -66,11 +66,11 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
-static var RULES := {pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
+static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
-const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
+const RULE_HELP := {blades = "Friends may duel. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
-const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
@@ -160,10 +160,10 @@ const HERD := {most = 28, near = 220.0, alive = 0.6, shy = 12.0, first = Vector2
 	quiet = 2.0, flight = 5.0, stroll = 1.2, haste = 12.5, foot = 0.45, bare = 0.5, bare_time = 60.0, lost = 60.0, stuck = 3.0, first_comes = 60.0, again = 90.0, meets = 4.0, lets = 14.0, sits = Vector2(3.0, 3.8), night = Vector2(0.80, 0.24), steep = 1.0}
 ## The order is the number on the wire. group: how many. run: m/s. say: told once when it is tamed, with the given name put in.
 const BEASTS := {
-	lamb = {group = [3, 5], run = 7.0, say = "%s follows you. Rest beside it and it mends you"},
+	lamb = {group = [3, 5], run = 7.0, say = "%s follows you. Rest beside it to mend"},
 	hart = {group = [2, 4], run = 11.0, say = "%s follows you. You run faster beside it"},
 	fox = {group = [1, 2], run = 9.0, say = "%s follows you. On open land it finds things"},
-	hare = {group = [2, 4], run = 10.0, say = "%%s follows you. It hears raids %d seconds early" % HELPS.hare},
+	hare = {group = [2, 4], run = 10.0, say = "%%s follows you. It hears raids %d s early" % HELPS.hare},
 	dove = {group = [3, 5], run = 11.0, say = "%s follows you. Kneel, and it shows you manna"},
 	raven = {group = [1, 3], run = 11.0, say = "%s follows you. It cries before a serpent rises"},
 	ass = {group = [1, 3], run = 7.0, say = "%%s follows you. It carries %d for you" % HELPS.ass},
@@ -229,6 +229,8 @@ const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a g
 ## blame: seconds a throw is remembered for the sale. spit: m/s up at a
 ## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
 const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, longest = 96.0, forgive = 60.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
+## A light where somebody points. life: seconds it stands, most: that many in `per` seconds, reach: metres, never more than one sees.
+const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
@@ -329,7 +331,24 @@ const RECIPES := {
 	cunning = {machine = "assembler", time = 180, input = {goldwork = 2, core = 1, essence = 1}, output = {cunning = 1}, tech = "logic"},
 	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
 	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
+	# Writings: another way to what is made already, never a better one. `of`: the usual recipe. `writ`: its own name, under which it is kept in `techs`
+	# once it is found. `field`: whose stronghold holds it, or whose rank asks for it at the scriptorium. keep: a captain's keep holds it. See the part `writings`.
+	cast_gear = {machine = "smelter", time = 5.0, input = {steel = 1}, output = {gear = 2}, writ = "cast_gear", of = "gear", field = 1, name = "Cast gearsets"},
+	iron_wire = {machine = "smelter", time = 3.0, input = {ore_fe = 2}, output = {wire = 1}, writ = "iron_wire", of = "wire", field = 2, name = "Iron wire"},
+	ore_steel = {machine = "smelter", time = 6.0, input = {ore_fe = 5, fuel = 1}, output = {steel = 2}, writ = "ore_steel", of = "steel", field = 3, name = "Steel from the ore"},
+	mind_motor = {machine = "assembler", time = 5.0, input = {circuit = 1, steel = 1, gear = 1}, output = {motor = 1}, writ = "mind_motor", of = "motor", field = 4, keep = true, name = "Motors with a mind"},
+	veiled_circuit = {machine = "assembler", time = 5.0, input = {glass = 2, plate = 1}, output = {circuit = 1}, writ = "veiled_circuit", of = "circuit", field = 5, keep = true, name = "Veiled circuits"},
+	hunt_feed = {machine = "refinery", time = 3.0, input = {canned = 1}, output = {feed = 12}, writ = "hunt_feed", of = "feed", field = 6, keep = true, name = "Feed of the hunt"},
+	forged_frame = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, writ = "forged_frame", of = "frame", field = 7, keep = true, name = "Forged frames"},
+	fire_core = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, writ = "fire_core", of = "core", field = 7, keep = true, name = "Cores of fire"},
 }
+## What a writing costs where it is learned at the scriptorium, by its field: talents and goods, scaled to the crew as research is.
+const WRITING_PRICES := [{}, {cost = 9000, items = {plate = 200}}, {cost = 20000, items = {gear = 100}}, {cost = 42000, items = {steel = 150}}, {cost = 64000, items = {circuit = 150}},
+	{cost = 90000, items = {circuit = 300}}, {cost = 130000, items = {motor = 150}}, {cost = 180000, items = {motor = 250, circuit = 300}}]
+## Defence that is led a stream does more while it has some and an enemy is within reach. The item and what it burns a minute stand with the building.
+## more: metres a watching eye sees further. harm: how much harder a great bow and a tower's watchmen strike. again: seconds until one of them stands again.
+## full: from so many it is shown as full.
+const SUPPLY := {more = 6.0, harm = 1.5, again = 5, full = 10, high = {turret = 3.3, harpoon = 4.6, barracks = 7.4}}   ## high: metres above its foot at which the mark stands
 
 ## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
 const BUILDINGS := {
@@ -381,10 +400,10 @@ const BUILDINGS := {
 	worm_pen = {name = "Serpent basket", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
-	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
-	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
+	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, burn = "glass", burn_rate = 6.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage. Fed glass, it sees further."},
+	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, burn = "steel", burn_rate = 6.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too."},
 	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
-	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
+	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, burn = "canned", burn_rate = 6.0, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards. Fed pots of manna, they strike harder."},
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
@@ -790,41 +809,41 @@ const ACHIEVEMENTS := {
 ## rank: needed first (steps about research take it from there), until then the card counts the spice that is missing. to: draws a dotted way from the mark to there. pick: the building, item or tech to
 ## light up in the window the step opens. Finished steps are recognised in `Sim._done`, so order of play is free.
 const OBJECTIVES := [
-	{id = "shack", text = "Pitch your cottage with {build}, on the rock here", why = "Stores, a bed and water. The rest of the base you build yourself.", goal = 1, mark = "", pick = "shack"},
+	{id = "shack", text = "Pitch your cottage on rock with {build}", why = "Stores, bed and water. Build the rest yourself.", goal = 1, mark = "", pick = "shack"},
 	{id = "reach", text = "Walk to the golden field", why = "", goal = 1, mark = "spice"},
 	{id = "sift", text = "Hold {hit} to sift manna", why = "", goal = 40, mark = ""},
 	{id = "deposit", text = "Unload at your cottage with {use}", why = "", goal = 1, mark = "hub"},
 	{id = "mast", text = "Raise a trade mast with {build}", why = "Without one nobody buys from you.", goal = 1, mark = "hub", pick = "mast"},
 	{id = "sell", text = "Sell the manna with {market}", why = "", goal = 1, mark = "", pick = "raw_spice"},
 	{id = "ore", text = "Hold {hit} on the iron vein", why = "", goal = 20, mark = "ore_fe"},
-	{id = "miner", text = "Place an ore miner on the vein with {build}", why = "It keeps digging while you do something else.", goal = 1, mark = "ore_fe", pick = "miner"},
-	{id = "smelter", text = "Place a refiner's fire a few steps from the miner, towards your cottage", why = "", goal = 1, mark = "miner", pick = "smelter"},
-	{id = "belt", text = "Draw a stream from the miner to the refiner's fire", why = "Items run the way the arrows point.", goal = 1, mark = "miner", to = "smelter", pick = "belt1"},
-	{id = "feed_hub", text = "Draw a stream from the refiner's fire to your cottage", why = "Buildings are paid with what lies in your stores, wherever you are.", goal = 10, mark = "smelter", to = "hub", pick = "belt1"},
-	{id = "wire", text = "Build the same line on copper. Press {use} on the refiner's fire to choose wire", why = "", goal = 16, mark = "ore_cu", pick = "miner"},
-	{id = "more", text = "Build a second iron line, so you have three fires", why = "A miner digs only so fast. When you wait for something, build its line twice.", goal = 3, mark = "ore_fe", pick = "miner"},
-	{id = "port", text = "Place a wellhouse by your cottage and set it to plates with {use}", why = "It sends goods from your stores back out onto streams.", goal = 1, mark = "hub", pick = "port"},
-	{id = "gear", text = "Lead the wellhouse into a craftsmen's hall, and from there back to your cottage", why = "One machine's product is the next one's material. That is a factory.", goal = 10, mark = "port", pick = "assembler"},
+	{id = "miner", text = "Place an ore miner on the vein with {build}", why = "", goal = 1, mark = "ore_fe", pick = "miner"},
+	{id = "smelter", text = "Place a refiner's fire near the miner", why = "A few steps towards your cottage.", goal = 1, mark = "miner", pick = "smelter"},
+	{id = "belt", text = "Draw a stream from the miner to the fire", why = "Items run the way the arrows point.", goal = 1, mark = "miner", to = "smelter", pick = "belt1"},
+	{id = "feed_hub", text = "Draw a stream from the fire to your cottage", why = "Buildings are paid from your stores.", goal = 10, mark = "smelter", to = "hub", pick = "belt1"},
+	{id = "wire", text = "Build the same line on copper, set to wire with {use}", why = "", goal = 16, mark = "ore_cu", pick = "miner"},
+	{id = "more", text = "Build a second iron line, for three fires in all", why = "Waiting for something? Build its line twice.", goal = 3, mark = "ore_fe", pick = "miner"},
+	{id = "port", text = "Place a wellhouse and set it to plates with {use}", why = "It sends goods from your stores onto streams.", goal = 1, mark = "hub", pick = "port"},
+	{id = "gear", text = "Lead the wellhouse into a craftsmen's hall and back home", why = "One machine's product feeds the next.", goal = 10, mark = "port", pick = "assembler"},
 	{id = "squat", text = "Drive the squatters from the vein", why = "Fell them all, then hold {use} at their banner.", goal = 1, mark = "squat"},
-	{id = "room", text = "Build a whole room against your cottage", why = "Indoors is shade and shelter. A bed and shelves go in there.", goal = 1, mark = "hub", pick = "room"},
-	{id = "study", text = "Build a scriptorium with {build}", why = "You can read about research anywhere, but you learn it here.", goal = 1, mark = "hub", pick = "study"},
-	{id = "power", text = "Build a wind flower", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
-	{id = "tech_harvester", text = "Research the manna harvester at the scriptorium with {use}", why = "", goal = 1, mark = "study", pick = "harvester"},
-	{id = "garage", text = "Build an ark near your cottage", why = "Harvesters roll out at its gate. Leave open ground in front of it.", goal = 1, mark = "hub", pick = "garage"},
-	{id = "harvester", text = "Buy a harvester at the ark, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
-	{id = "pad", text = "Dig 300 manna with it, and unload on a harvester pad", why = "Machines in the open call serpents. When one comes, drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
-	{id = "wreck", text = "Smoke beyond the hills. Hook the lost harvester to yours with {use}, and tow it to your cottage", why = "Its old load counts as yours. The drag is loud: serpents come sooner.", goal = 1, mark = "wreck"},
-	{id = "refine", text = "Research refining. Lead manna from the pad through a refinery to your cottage", why = "3 raw manna sell for 6. The refined manna they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
-	{id = "lift", text = "Research the Tower of Babel and lead refined manna into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
-	{id = "stake", text = "Research ram's horns and plant one with {plant} in deep grass", why = "The serpent goes for the horn. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
-	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
-	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
-	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
-	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
-	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds on ground while a banner stands there.", goal = 1, mark = "hold"},
-	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the craftsmen's hall.", goal = 40, mark = "", pick = "electronics"},
-	{id = "ride", text = "Make a shepherd's crook at a carpenter's shop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
-	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
+	{id = "room", text = "Build a whole room against your cottage", why = "Shade and shelter, for a bed and shelves.", goal = 1, mark = "hub", pick = "room"},
+	{id = "study", text = "Build a scriptorium with {build}", why = "Research is learned only there.", goal = 1, mark = "hub", pick = "study"},
+	{id = "power", text = "Build a wind flower", why = "Short of power, machines run slower.", goal = 1, mark = "", pick = "turbine"},
+	{id = "tech_harvester", text = "Research the harvester at the scriptorium with {use}", why = "", goal = 1, mark = "study", pick = "harvester"},
+	{id = "garage", text = "Build an ark near your cottage", why = "Leave open ground in front of its gate.", goal = 1, mark = "hub", pick = "garage"},
+	{id = "harvester", text = "Buy a harvester at the ark and drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
+	{id = "pad", text = "Dig 300 manna and unload on a harvester pad", why = "Serpent coming? Drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
+	{id = "wreck", text = "Hook the lost harvester with {use} and tow it home", why = "Follow the smoke. Its load is yours, but towing is loud.", goal = 1, mark = "wreck"},
+	{id = "refine", text = "Lead manna through a refinery to your cottage", why = "Research it first. 3 raw sell for 6, refined for 11.", goal = 50, mark = "pad", pick = "refinery"},
+	{id = "lift", text = "Lead refined manna into a Tower of Babel", why = "Research it first. Selling a lot lowers the price.", goal = 1, mark = "", pick = "seller"},
+	{id = "stake", text = "Plant a ram's horn in deep grass with {plant}", why = "Research it first. Stand clear of it.", goal = 1, mark = "deep", pick = "thumpers"},
+	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Hold {hit}: a slow blade passes halos.", goal = 1, mark = ""},
+	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "Fields give less as they run dry.", goal = 1, mark = "hub"},
+	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Rogue serpents still catch its harvesters.", goal = 1, mark = "harvester", pick = "autopilot"},
+	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks refineries.", goal = 50, mark = "", pick = "steelwork"},
+	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds while a banner stands there.", goal = 1, mark = "hold"},
+	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand.", goal = 40, mark = "", pick = "electronics"},
+	{id = "ride", text = "Make a shepherd's crook, call a serpent and ride it", why = "At a carpenter's shop. Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
+	{id = "messiah", text = "Take all the manna this garden first held", why = "", goal = 1, mark = ""},
 ]
 ## The first rank at which one of these fields can be had by charter.
 static func charter_rank(fields: Array) -> int: return fields.filter(func(i): return ERGS[i].charter > 0).reduce(func(n, i): return mini(n, ERGS[i].level), PROPHECIES.size())
@@ -863,7 +882,7 @@ static func harvester_price(owned: int, crew: int) -> float:
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
 ## Whether the crew may build or make this. "also" names other research that will do.
-static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
+static func knows(d: Dictionary, techs: Variant) -> bool: return techs.has(d.writ) if d.has("writ") else not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 ## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
 static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
 ## What one costs under this covenant, before anything that passes makes it dearer.
@@ -929,6 +948,13 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
 	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+## Watchmen who come along, see the part `watchmen`. reach: from the tower one takes them, slack: what the line adds. fight: how far from their friend they go for somebody, close: for one who sits and has seen nobody.
+## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.
+## answer: seconds between the blows of an enemy who has nobody else within `answer_far` metres.
+const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
+## A duel between friends, see the part `duel`. ask: metres at which one challenges, hold: seconds of {use} for it, answer: to raise the blade. ring: metres across. hp: of each, and `harm` times the plain number of the weapon, so ten quick or four heavy blows of the sword.
+## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
+const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
 ## at least `turn` radians to one side of the line to the field, on ground as flat as can be had within `level` metres. room: nobody builds within that of it.

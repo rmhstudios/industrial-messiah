@@ -320,13 +320,16 @@ impl Fig {
     fn held_so(&self, r: &[[f32; 3]; J], off: Vector3) -> Option<Hold> {
         let a = self.armed()?; let (t, view, u) = (self.t, self.eyes.is_some(), self.run.x.clamp(0.0, 1.0));
         if let Some(st) = self.stroke() {
-            let mut h = st.hold(t, view); if view || st.chest { return Some(h); }
+            let mut h = st.hold(t, view);
+            // Through one's own eyes a blow is lifted into the picture, but not at its two ends, where it has to meet the weapon at rest.
+            if view { let end = st.view[st.view.len() - 1][0]; h.at += Vector3::new(0.0, 0.05, -0.04) * (s(0.0, 0.06, t) * (1.0 - s(end - 0.14, end, t))); }
+            if view || st.chest { return Some(h); }
             // Drawn from the ground between the feet: into the chest, wherever this blow has turned and bent it.
             let (qb, qt) = (turn(r[BODY]), turn(r[TORSO])); let (pb, pt) = (v3(PIVOT[BODY]), v3(PIVOT[TORSO])); let hips = pb + off - Vector3::UP * self.stance()[0]; let q = (qb * qt).transposed();
             h.at = pt + qt.transposed() * (qb.transposed() * (h.at - hips) + pb - pt); h.tip = q * h.tip; h.edge = q * h.edge; return Some(h);
         }
         match self.anim { BLOCK => return Some(if view { Hold::of(&a.guard_view) } else { Hold::of(&arms::curve(&a.guard, t)) }), WIND if !view => return Some(Hold::of(&arms::curve(&a.wind, t))), _ => {} }
-        if !(a.two || a.carried) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB) { return None; }
+        if !(a.two || a.carried || view) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB | VAULT | HANG) { return None; }
         let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
         if !matches!(self.anim, DODGE | STAGGER) { let go = s(0.2, 2.0, flat(self.vel).length()); h.at += Vector3::new(0.0, br * 0.007 * (1.0 - go), 0.0) + if view { Vector3::ZERO } else { Vector3::new(0.0, 0.0, (self.arm[0].x - self.arm[1].x) * 0.045 * go) }; h.tip = (h.tip + Vector3::new(0.0, br * 0.012, 0.0)).normalized(); }
         Some(h)
@@ -430,7 +433,7 @@ impl Fig {
         let hold = self.held_so(&r, off);
         let both = free(self.anim) && matches!(self.tool, LAMP | STAKE | TABLETS | ARMFUL); if both && self.eyes.is_none() { let mut a = [[0f32; 3]; J]; calm(self, &mut a); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } }
         if self.eyes.is_some() && (matches!(self.anim, SNEAK | FALL | DODGE | VAULT) || free(self.anim)) && self.tool != 0 { let mut a = [[0f32; 3]; J]; calm(self, &mut a); self.ready(&mut a); let k = match self.anim { FALL => 0.22, DODGE => -0.12, VAULT => -0.45, _ => -0.05 }; for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } r[ARMR][0] += k; r[ARML][0] += k; }
-        if self.eyes.is_some() && matches!(self.anim, HEAVY | ONLY) { r[ARML] = [0.55, -0.35, -0.12]; r[FOREL][0] = 1.25; }   // the other arm stays out of the picture
+        if self.eyes.is_some() && (matches!(self.anim, HEAVY | ONLY) || self.anim == BLOCK && armed.is_some_and(|a| !a.two)) { r[ARML] = [0.55, -0.35, -0.12]; r[FOREL][0] = 1.25; }   // the other arm stays out of the picture
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
             let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = self.stance()[0] + 0.035 * u * own; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x * own, 0.028, dt);
@@ -514,8 +517,10 @@ impl Fig {
         // The model lies flat along the haft, a hand holds an edge down. What is not in the hand hangs on the back.
         if armed.is_some() { if !two { let b = m[W1].basis.orthonormalized(); self.blade = Transform3D::new(b * edge_down(), m[W1] * v3(PIVOT[W1]) + b * PALM); } }
         else if self.now[0] > 0 { let [at, tip, side] = ARMS[self.now[0] as usize - 1].back.map(v3); let z = -tip.normalized(); let x = side.cross(z).normalized(); self.blade = m[TORSO] * Transform3D::new(Basis::from_cols(x, z.cross(x), z), at); }
+        // A blade in one hand does not go through the ground either: it is turned up about the grip until its end is clear of it.
+        if self.eyes.is_none() && !two && self.anim != DEAD { if let Some(a) = armed { for _ in 0..2 { let w = self.drawn(1.0); let (grip, end) = (w.origin, w * Vector3::new(0.0, 0.0, -a.edge[1])); let under = ground(end.x, end.z) + 0.14 - end.y; if under <= 0.0 { break; } let v = self.blade.basis * Vector3::FORWARD; let ax = v.cross(Vector3::UP); if ax.length() < 1e-3 { break; } self.blade.basis = Basis::from_axis_angle(ax.normalized(), (under / (end - grip).length().max(0.1)).min(1.2)) * self.blade.basis; } } }
         let full_world = Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root);
-        for e in &mut self.arc { e.age += dt; } self.arc.retain(|e| e.age < ARC); if let (Some(a), Some(st)) = (armed, stroke) { if self.t > st.cut[0] && self.t < st.cut[1] { let w = self.drawn(1.0); let [n, f] = a.edge; let (p, q) = match st.trail { Trail::Edge => (Vector3::new(0.0, 0.0, -n), Vector3::new(0.0, 0.0, -f)), Trail::Face => (Vector3::new(a.wide, 0.0, -n + 0.16), Vector3::new(a.wide, 0.0, -f)), Trail::Point => (Vector3::new(-a.wide, 0.0, 0.10 - f), Vector3::new(a.wide, 0.0, 0.10 - f)), Trail::Shaft => (Vector3::new(0.0, 0.0, -0.5 * n), Vector3::new(0.0, 0.0, -f)) }; self.arc.push(Edge { a: w * p, b: w * q, age: 0.0 }); } }
+        for e in &mut self.arc { e.age += dt; } self.arc.retain(|e| e.age < ARC); if let (Some(a), Some(st)) = (armed, stroke) { let small = a.carried && !a.two && self.eyes.is_none(); if self.t > st.cut[0] - if small { 0.02 } else { 0.0 } && self.t < st.cut[1] + if small { 0.04 } else { 0.0 } { let w = self.drawn(1.0); let [n, f] = a.edge; let f = if small { f + 0.22 } else { f }; let (p, q) = match st.trail { Trail::Edge => (Vector3::new(0.0, 0.0, -n), Vector3::new(0.0, 0.0, -f)), Trail::Face => (Vector3::new(a.wide, 0.0, -n + 0.16), Vector3::new(a.wide, 0.0, -f)), Trail::Point => (Vector3::new(-a.wide, 0.0, 0.10 - f), Vector3::new(a.wide, 0.0, 0.10 - f)), Trail::Shaft => (Vector3::new(0.0, 0.0, -0.5 * n), Vector3::new(0.0, 0.0, -f)) }; self.arc.push(Edge { a: w * p, b: w * q, age: 0.0 }); } }
         let cutting = self.tool == 1 && armed.is_none() && match self.anim { LIGHT => self.t > 0.045 && self.t < 0.21, HEAVY => self.t > 0.295 && self.t < 0.43, _ => false };
         if cutting { let w = full_world * m[W1]; let p = v3(PIVOT[W1]); self.arc.push(Edge { a: w * (p + Vector3::new(0.0, 0.0, -0.22)), b: w * (p + Vector3::new(0.0, 0.0, if self.model == 0 { -0.66 } else { -0.92 })), age: 0.0 }); }
         self.hand = if armed.is_some() { self.drawn(1.0) } else { Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root) * m[W1] * Transform3D::new(Basis::IDENTITY, v3(PIVOT[W1])) };
@@ -531,7 +536,7 @@ impl Fig {
     fn size(&self) -> (f32, f32) { if self.model != 0 { return (self.scale, self.scale); } let (tall, broad) = if self.eyes.is_some() { (1.0, 1.0) } else { (self.tall, self.broad) }; (self.scale * 0.86 * broad, self.scale * 1.05 * tall) }
     /// The weapon in the world, `k` times its size. A pilgrim is drawn slimmer and taller than modelled, and a haft that lies in both hands leans with them. It keeps its length.
     fn drawn(&self, k: f32) -> Transform3D {
-        let (w, up) = self.size(); let sz = Vector3::new(w, up, w); let b = self.blade.basis; let z = (b * Vector3::BACK * sz).normalized(); let y = b * Vector3::UP * sz; let x = y.cross(z).normalized(); let rot = Basis::from_axis_angle(Vector3::UP, self.face.x); let k = self.scale * k;
+        let (w, up) = self.size(); let sz = Vector3::new(w, up, w); let b = self.blade.basis; let z = (b * Vector3::BACK * sz).normalized(); let y = b * Vector3::UP * sz; let x = y.cross(z).normalized(); let rot = Basis::from_axis_angle(Vector3::UP, self.face.x); let k = self.scale * k * if self.now[0] == 5 && self.eyes.is_none() { 1.55 } else { 1.0 };
         Transform3D::new(rot * Basis::from_cols(x * k, z.cross(x) * k, z * k), self.pos + Vector3::UP * self.step_y.x + rot * (self.blade.origin * sz))
     }
     /// A weapon for two hands. The right arm has brought it here. Now each hand is laid round the haft as its own forearm comes, the left arm is solved to its place on it, and
@@ -541,7 +546,7 @@ impl Fig {
         if let Some(above) = above {
             // It does not go through the ground, and what is brought down on it stays there.
             let tip = b * Vector3::FORWARD; let palm = wrist + strokes::grasp(tip, elbow - wrist) * PALM; let far = a.edge[1] + slip; let back = a.butt - slip; let face = if st.is_some_and(|s| s.trail == Trail::Face) { a.wide } else { 0.0 }; let flat_ = Vector3::new(tip.x, 0.0, tip.z).length().max(0.2);
-            let (reach, low) = if face > 0.0 { (0.77 + slip, above(palm + tip * (0.77 + slip) + b * Vector3::DOWN * face)) } else { (far, above(palm + tip * far)) }; let butt = above(palm - tip * back);
+            let (reach, low) = if face > 0.0 { (far, above(palm + tip * far + b * Vector3::DOWN * face) - 0.04) } else { (far, above(palm + tip * far)) }; let butt = above(palm - tip * back);
             let hold = st.map_or(0.0, |s| crate::noise::smooth(s.down[0] - 0.03, s.down[0], self.t) * (1.0 - crate::noise::smooth(s.down[1] - 0.05, s.down[1], self.t))); let brace = hold > 0.0 && a.edge[1] > 1.5;
             let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-0.45, 0.45) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
             if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
@@ -851,7 +856,7 @@ impl NativeFigures {
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), drawn, &ground, &mut made);
             if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, true, &ground, &mut made); } // must not happen, but nobody disappears for good
             for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
-            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = if f.armed().is_some() { 0.0 } else { f.tool as f32 };
+            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = if f.armed().is_some() { 0.0 } else { f.tool as f32 }; base[J * 12 + 1] = (f.eyes.is_some() && f.armed().is_some()) as i32 as f32;
             for j in 0..J {
                 let mut o = f.out[j]; if (j == W1 || j == W2) && f.eyes.is_none() { let k = 1.0 - f.stow.powi(3); o = o * Transform3D::new(Basis::from_scale(Vector3::new(k, k, k)), v3(PIVOT[j]) * (1.0 - k)); }
                 if j == W1 || j == W2 { o = o * Transform3D::new(Basis::IDENTITY, PALM); }

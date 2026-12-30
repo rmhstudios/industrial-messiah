@@ -78,7 +78,7 @@ func _linger() -> void:
 func end(won: bool) -> void:
 	var r := s.raid; if r.is_empty(): return
 	if won:
-		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Watching eyes hold the base while you are away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s._obj("raid", 1)
+		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage: %s talents%s" % [Data.fmt(g), ". Watching eyes guard while you're away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s._obj("raid", 1)
 		if r.lost == 0: s.ach("raid_clean")
 		if s.raids_won >= 25: s.ach("raids_25")
 	s.parts.votes.drop(KEY); s.parts.wrath.drop(r.get("band", 0)); s.raid = {}; _at.clear(); s.happen("raid_won" if won or r.state == "leave" else "raid_lost")   # whoever fled at dawn has lost, though there is nothing to be had of them

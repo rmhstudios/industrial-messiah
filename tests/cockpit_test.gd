@@ -5,7 +5,7 @@ func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 
 ## The seat of every machine: view inside and outside remembered apart, the eye goes with the hull, smoothly and alike at any frame rate, and the hull gets its missing piece back.
-class Rig:   # as much of the world and the player as a cockpit asks for
+class Stand:   # as much of the world and the player as a cockpit asks for
 	var ents = self; var st := {techs = {}}; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
 	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
@@ -15,7 +15,7 @@ class Rig:   # as much of the world and the player as a cockpit asks for
 func test_cockpit() -> void:
 	var conf = Settings; conf.temp = true; var kept := [conf.v.cab, conf.v.eyes, conf.v.shake]; var pl := Player.new(); conf.v.cab = true; conf.v.eyes = true; pl.first_person = true
 	pl.vehicle = 7; pl.see(false); ok(not conf.v.cab and conf.v.eyes and pl.first_person and not pl.seeing(), "outside in a vehicle, still own eyes on foot"); pl.vehicle = 0; ok(pl.seeing(), "on foot it is as it was"); pl.see(false); pl.vehicle = 7; pl.see(true); ok(conf.v.cab and not conf.v.eyes and not pl.first_person, "and the other way round"); pl.free()
-	var b := Rig.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
+	var b := Stand.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
 	var c := Cockpit.new(); c.w = b; c.p = b; add_child(c); conf.v.shake = 1.0; var id := 0
 	for k: String in Cockpit.CABS:
 		var ends := []; id += 1
@@ -592,7 +592,7 @@ func test_carry_tablets() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.pitch = -0.1
 	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(1.0); ok(p.target.get("use", "") == "lift", "with empty hands: %s" % p.target)
 	t._take_up(1); r.go.call(0.5); ok(t.up == 1 and p.target.get("use", "") == "give", "with the stone: %s" % p.target); s.request(2, "lift", [1]); r.go.call(0.6); ok(p.on == -2 and t.up == 1 and p.tool() == Figures.TABLETS and s.parts.tablets.up == {1: 1}, "on a shoulder it stays in hand: %d, %d, %d" % [p.on, t.up, p.tool()]); ok(s.players[1].anim == Figures.CARRIED | Figures.TABLETS << 5, "and everybody sees it there: %d" % s.players[1].anim)
-	ok(w.hud.hint.text.contains("lay it") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
+	ok(w.hud.hint.text.contains("{hit} lay") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
 	s.request(2, "lift", [1]); r.go.call(0.4); s.request(2, "throw", [s.players[1].pos, Vector3(0, 6, -11), 1]); r.go.call(0.2); ok(p.tumbling and t.up == 0 and p.tool() == 0 and not s.parts.tablets.list[0].whole, "thrown it is gone at once: %d, %d" % [t.up, p.tool()]); r.go.call(2.0)
 	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Who may not erase a tablet has a button that does nothing, and learns of it while the page is open.
@@ -1026,7 +1026,7 @@ func test_plague_hands() -> void:
 	says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   6:20"); f.on("frogs", range(9).map(func(i): return [i + 1, 0, 0, false, 0.0, 0.0]) + [[10, 0, 2, true, 0.0, 0.0]]); says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   9 left   ·   6:20"); f.on("frogs", []); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
 	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var was: int = w.fac.count.get("lampstand", 0); w.fac.count.lampstand = 4
 	says.call({kind = "darkness", on = true, left = 210.0, n = 4}, "Darkness   ·   4 of 7 lampstands burn   ·   3:30"); ok(not w.fac.horn_anywhere, "but not after them")
-	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
+	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   lampstands lack power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
 	var springs := [[0.0, 0.0, true], [30.0, 0.0, false], [60.0, 0.0, false]]
 	says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {1: 10}}, "Blood   ·   1 of 3 springs healed   ·   10 wood   ·   8:00"); says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {}}, "Blood   ·   1 of 3 springs healed   ·   8:00")
 	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})

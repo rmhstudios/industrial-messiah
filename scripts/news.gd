@@ -18,6 +18,12 @@ const ALL := [
 		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],
 		["Some ground is held", "Camps stand on four veins and on rocks beside the outer fields. Fell them, cut the banner, and the ground is yours to build on."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
+		["Your own keys", "Settings, Keys. Every hint on screen follows. Buttons of a controller can be moved there too."],
+		["Take it back", "Ctrl+Z undoes what you built, raised or took down, up to ten times. What you paid comes back."],
+		["Take one like it", "The middle mouse button takes the building you point at into your hand, with its tier and what is set in it."],
+		["Look here", "Hold 5, or View and RB, point and let go. Your crew sees a light there."],
+		["The ledger", "In the stores: what is made and used a minute, which machines make it and why some stand still."],
+		["The screen shows only what matters", "Gauges come when you need them, and keys fade once you know them. F1 shows everything, once more nothing."],
 	]],
 	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],

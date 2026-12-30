@@ -44,6 +44,8 @@ Build something within 45 m of where the banner stood. Ground with nothing of yo
 
 In a world from before version 0.6 you keep every place where something of yours stands. Rocks beside a field you hold a charter for are yours for good.
 
+The strongholds also hold [writings](writings.md), second recipes: the one beside each field gives up its own when it first falls.
+
 Nobody holds anything under the covenant Swords into plowshares or during the [flood](flood.md).
 
 ## Manna works

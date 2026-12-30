@@ -5,7 +5,7 @@
 # What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
 go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
-unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd"; client="tests/cockpit_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/diggings_client.gd"   # diggings.gd extends raids.gd, that fights.gd, that unit.gd: it runs all four
+unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/duel_test.gd"; client="tests/cockpit_test.gd tests/armoury_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/diggings_client.gd"   # duel_test.gd extends works_test.gd, that diggings.gd, that raids.gd, that fights.gd, that unit.gd: it runs them all
 PART=${PART:-unit client}; HALF=${HALF:-}
 [[ $HALF == "" || $HALF == [12] ]] || { echo "HALF is 1 or 2"; echo "TESTS FAILED"; exit 1; }
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
@@ -13,12 +13,12 @@ half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
 if [ $# -gt 0 ]; then
 	U=(); C=(); for t in "$@"; do if grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
-	[ ${#U[@]} = 0 ] || go unit -s tests/diggings.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
+	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
 else
 	[ -z "$HALF" ] || for t in $(half $((3 - HALF))); do mkdir "$D/taken/$t"; done   # the other machine has those
-	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye; do go $i -s tests/$i.gd & done; fi   # these mostly wait
+	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye arms_test; do go $i -s tests/$i.gd & done; fi   # these mostly wait
 	P=($PART); for i in $(seq "$N"); do
-		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$([ $p = unit ] && echo diggings || echo $p).gd -- pool "$D/taken"; done; } &
+		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$([ $p = unit ] && echo duel_test || echo $p).gd -- pool "$D/taken"; done; } &
 	done; wait; W=$(want)
 fi
 for t in $(every | uniq -d); do echo "NONZERO two tests are called $t" >> "$D/log/names"; done

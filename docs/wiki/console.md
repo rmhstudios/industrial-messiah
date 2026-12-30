@@ -40,7 +40,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## The host
 
-`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
+`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_blades`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
 
 ## Sessions
 

@@ -9,12 +9,15 @@ var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.n
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
+	duel = "res://scripts/client/features/duel.gd",
+	watchmen = "res://scripts/client/features/watchmen.gd",
 	votes = "res://scripts/client/features/votes.gd",
 	scapegoat = "res://scripts/client/features/scapegoat.gd",
 	chronicles = "res://scripts/client/features/chronicles.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
+	writings = "res://scripts/client/features/writings.gd",
 	plagues = "res://scripts/client/features/plagues.gd",
 	bells = "res://scripts/client/features/bells.gd",
 	chariots = "res://scripts/client/features/chariots.gd",
@@ -41,6 +44,10 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	wings = "res://scripts/client/features/wings.gd",
 	raids = "res://scripts/client/features/raids.gd",
 	diggings = "res://scripts/client/features/diggings.gd",
+	undo = "res://scripts/client/features/undo.gd",
+	copy = "res://scripts/client/features/copy.gd",
+	beckon = "res://scripts/client/features/beckon.gd",
+	ledger = "res://scripts/client/features/ledger.gd",
 }
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
@@ -187,7 +194,7 @@ func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scale
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
-func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", [])
+func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
 ## What a whole line costs. The first of them are gifts, as long as there are any.
 func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
@@ -347,14 +354,14 @@ func _struck(d: Array) -> void:
 func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
-		"swing_hit": pass
+		"swing_hit": if x != my_id: ents.ring("hit", p, x)
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
 		"works_broken": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
-		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
+		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p); ents.ring("block", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
 		"raven": Sfx.play("raven", p + Vector3.UP, 1.3)

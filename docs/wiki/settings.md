@@ -1,7 +1,11 @@
-<!-- from: scripts/client/settings.gd scripts/saves.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/keys_page.gd scripts/saves.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
+
+## Keys and buttons
+
+*Settings*, *Keys* changes which key or controller button does what. See [Controls](controls.md#changing-keys-and-buttons).
 
 ## Picture quality
 
@@ -58,6 +62,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
+| Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
 | Controls | **Mouse sensitivity** |  |
@@ -68,6 +73,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | Controls | **Vibration** |  |
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
+| Game | **Blades** | Friends may challenge you, and you them. |
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |

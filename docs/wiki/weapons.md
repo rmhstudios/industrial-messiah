@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/arms.gd scripts/sim/sim.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
+<!-- from: scripts/client/bench.gd scripts/sim/parts/arms.gd scripts/sim/sim.gd Data.WEAPONS Data.ARM_TIERS Data.IMBUE Data.ARMS -->
 # Weapons
 
 Five weapons, five tiers each, and imbuements set into them. You start with the sword. You carry two. A weapon is never lost.
@@ -18,6 +18,8 @@ Five weapons, five tiers each, and imbuements set into them. You start with the 
 The numbers are those of tier 1. All do about the same damage a second with quick blows. What differs is reach, risk and how many you hit.
 
 ## What only each one does
+
+**6** does it (controller: guard and press the right stick). The sword thrusts, only just after a parry. The spear is set against the ground until you press again, move off or strike. The others strike a blow of their own, no oftener than a heavy one.
 
 | Weapon | |
 |---|---|
@@ -44,6 +46,17 @@ Champions, leaders and captains stagger from a parry only, venom and set spear i
 ## Getting a weapon
 
 Make it at a carpenter's shop, each player for themselves, out of company stores.
+
+In the shop's window, **Weapons** lists the five; **Gear** has everything else made there. Choose a weapon on the left, then:
+
+| Button | |
+|---|---|
+| **Make**, **Raise** | Makes it, or raises it one tier |
+| **First**, **Second** | Carries it in that place. **Second** again puts it down |
+| An imbuement below | Shows what it does. **Make** it, or **Set** it into the weapon shown |
+| A filled place under the weapon | Takes the imbuement out |
+
+With a controller the shoulder buttons turn between **Weapons** and **Gear**.
 
 | Weapon | First you need |
 |---|---|

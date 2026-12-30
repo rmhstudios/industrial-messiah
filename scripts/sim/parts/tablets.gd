@@ -73,11 +73,11 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
 	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
+	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks left out: not carvable", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
-	_add(q[0], p.name, p.id); if q[1]: s.toast("1 piece was unknown and left out" if q[1] == 1 else "%d pieces were unknown and left out" % q[1], "info", p.peer)
+	_add(q[0], p.name, p.id); if q[1]: s.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1], "info", p.peer)
 func _full(p: Sim.P) -> bool:
 	if list.size() < Data.TABLET.list: return false
 	s.toast("%d tablets are carved. Erase one first" % Data.TABLET.list, "bad", p.peer); return true
@@ -91,7 +91,7 @@ func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int) -> void:
 	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
-	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j); s.parts.undo.laying(p, j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
 func _ask(j: Dictionary, us: int) -> void:
@@ -124,6 +124,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id); j.paid[b.id] = k
 		if r[5] > 1: s.fac.refit(b, r[5]); higher.append([b.id, r[5]])
 		if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
+		elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
 		if r[4] != "": s.fac.set_filter(b, r[4])
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b

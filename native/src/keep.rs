@@ -64,6 +64,7 @@ pub struct Keep {
     cells: Vec<Option<f32>>, // the grid: height of the floor, or nothing where nobody walks. Empty until it is asked for
     steps: Vec<u8>,          // which of its 8 neighbours one gets to from each cell
     fields: Vec<Rc<Field>>,  // the last used last
+    dirty: Vec<[P2; 2]>,     // where blocks have changed since the grid was made: from and to along x and z
 }
 
 fn tile(v: f32) -> i32 { (v / 2.0 + N as f32 * 0.5).floor() as i32 }
@@ -78,13 +79,14 @@ impl Keep {
         self.high = high; self.tiles = vec![b' '; (N * N) as usize]; for (r, row) in rows.iter().take(N as usize).enumerate() { for (c, k) in row.iter().take(N as usize).enumerate() { self.tiles[r * N as usize + c] = *k; } }
         self.roof = (0..N * N).map(|i| self.roofed(i % N, i / N)).collect();
         self.blocks = blocks.chunks_exact(8).filter(|b| b.iter().all(|v| v.is_finite())).map(|b| Block { id: b[0] as i32, mid: [b[1], b[2]], half: [b[3], b[4]], turn: b[5] as i32, y: [b[6], b[7]], on: true }).collect();
-        self.changed();
+        self.cells.clear(); self.steps.clear(); self.fields.clear(); self.dirty.clear();
     }
-    fn changed(&mut self) { self.cells.clear(); self.steps.clear(); self.fields.clear(); }
-    pub fn set_block(&mut self, id: i32, on: bool) { let mut new = false; for b in &mut self.blocks { if b.id == id && b.on != on { b.on = on; new = true; } } if new { self.changed(); } }
+    /// A block is another than before there: the grid is made again round it alone.
+    fn changed(&mut self, c: Cube) { if !self.cells.is_empty() { self.dirty.push([c.x, c.z]); } self.fields.clear(); }
+    pub fn set_block(&mut self, id: i32, on: bool) { for i in 0..self.blocks.len() { let b = &mut self.blocks[i]; if b.id == id && b.on != on { b.on = on; let c = b.cube(); self.changed(c); } } }
     pub fn move_block(&mut self, id: i32, x: f32, z: f32, turn: i32) {
-        if !x.is_finite() || !z.is_finite() { return; } let mut new = false;
-        for b in &mut self.blocks { if b.id == id && (b.mid != [x, z] || b.turn != turn) { b.mid = [x, z]; b.turn = turn; new = true; } } if new { self.changed(); }
+        if !x.is_finite() || !z.is_finite() { return; }
+        for i in 0..self.blocks.len() { let b = &mut self.blocks[i]; if b.id == id && (b.mid != [x, z] || b.turn != turn) { let was = b.cube(); b.mid = [x, z]; b.turn = turn; let now = b.cube(); self.changed(was); self.changed(now); } }
     }
     fn at(&self, c: i32, r: i32) -> u8 { if c >= 0 && r >= 0 && c < N && r < N && !self.tiles.is_empty() { self.tiles[(r * N + c) as usize] } else { b' ' } }
     /// Is there a roof? As `Keeps.roofed` has it: of a letter that does not say so itself the nearest floor does.
@@ -167,21 +169,27 @@ impl Keep {
 
     // ---------------------------------------------------------------- the ways
     fn clear(&self, p: P2, y: f32) -> f32 { let k = self.at(tile(p[0]), tile(p[1])); if matches!(k, b'^' | b'~' | b'A') { 0.0 } else { self.near(p, y, STEP, 0.5).0 } }
+    fn cell(&self, i: usize) -> Option<f32> { let p = cell_mid(i); let y = self.height(p); (self.clear(p, y) >= CLEAR - E).then_some(y) }
+    fn step_of(&self, i: usize) -> u8 {
+        let Some(a) = self.cells[i] else { return 0 }; let (x, z) = (i as i32 % W, i as i32 / W); let p = cell_mid(i);
+        let at = |x: i32, z: i32| if x >= 0 && z >= 0 && x < W && z < W { self.cells[(z * W + x) as usize] } else { None };
+        // down from anywhere, up only a stair; and nothing thin in between
+        let goes = |d: (i32, i32)| at(x + d.0, z + d.1).is_some_and(|b| b - a < 0.8 && self.clear([p[0] + d.0 as f32 * 0.5, p[1] + d.1 as f32 * 0.5], a.max(b)) >= CLEAR - E);
+        let mut m = 0u8; for (k, d) in AROUND.iter().enumerate().take(4) { if goes(*d) { m |= 1 << k; } }
+        // a corner is never cut: both ways round it must be open
+        for (k, d) in AROUND.iter().enumerate().skip(4) { if goes(*d) && goes((d.0, 0)) && goes((0, d.1)) { m |= 1 << k; } }
+        m
+    }
     fn grid(&mut self) {
-        if !self.cells.is_empty() { return; }
-        let cells: Vec<Option<f32>> = (0..(W * W) as usize).map(|i| { let p = cell_mid(i); let y = self.height(p); (self.clear(p, y) >= CLEAR - E).then_some(y) }).collect();
-        let mut steps = vec![0u8; cells.len()];
-        for i in 0..cells.len() {
-            let Some(a) = cells[i] else { continue }; let (x, z) = (i as i32 % W, i as i32 / W); let p = cell_mid(i);
-            let at = |x: i32, z: i32| if x >= 0 && z >= 0 && x < W && z < W { cells[(z * W + x) as usize] } else { None };
-            // down from anywhere, up only a stair; and nothing thin in between
-            let goes = |d: (i32, i32)| at(x + d.0, z + d.1).is_some_and(|b| b - a < 0.8 && self.clear([p[0] + d.0 as f32 * 0.5, p[1] + d.1 as f32 * 0.5], a.max(b)) >= CLEAR - E);
-            let mut m = 0u8; for (k, d) in AROUND.iter().enumerate().take(4) { if goes(*d) { m |= 1 << k; } }
-            // a corner is never cut: both ways round it must be open
-            for (k, d) in AROUND.iter().enumerate().skip(4) { if goes(*d) && goes((d.0, 0)) && goes((0, d.1)) { m |= 1 << k; } }
-            steps[i] = m;
+        let all = (W * W) as usize;
+        if self.cells.is_empty() { self.cells = (0..all).map(|i| self.cell(i)).collect(); self.steps = (0..all).map(|i| self.step_of(i)).collect(); self.dirty.clear(); return; }
+        for r in std::mem::take(&mut self.dirty) {
+            let span = |v: P2, more: f32| (((v[0] - more + EDGE).floor() as i32).max(0), ((v[1] + more + EDGE).floor() as i32).min(W - 1));
+            for (more, steps) in [(1.0, false), (2.0, true)] {
+                let (x, z) = (span(r[0], more), span(r[1], more));
+                for j in z.0..=z.1 { for i in x.0..=x.1 { let k = (j * W + i) as usize; if steps { self.steps[k] = self.step_of(k); } else { self.cells[k] = self.cell(k); } } }
+            }
         }
-        self.cells = cells; self.steps = steps;
     }
     fn field(&mut self, to: usize) -> Rc<Field> {
         if let Some(i) = self.fields.iter().position(|f| f.to == to) { let f = self.fields.remove(i); self.fields.push(f.clone()); return f; }
@@ -322,6 +330,12 @@ mod tests {
         k.set_block(5, false); let p = walk(&k, mid(2, 4), [1.0, 0.0], 10.0, 60.0, 1.0); assert!(p[0] > mid(5, 4)[0] + 1.0);
         assert!(k.sees([mid(2, 4)[0], 1.6, mid(2, 4)[1]], [mid(7, 4)[0], 1.6, mid(7, 4)[1]])); assert_eq!(k.way(mid(2, 4), mid(7, 4)), mid(7, 4));
         k.set_block(5, true); k.move_block(5, mid(8, 4)[0], mid(8, 4)[1], 0); assert_eq!(k.way(mid(2, 4), mid(7, 4)), mid(7, 4));
+    }
+    #[test]
+    fn a_grid_made_again_round_a_block_is_the_grid() {
+        let mut k = keep(&ROOM, &[5.0, mid(5, 4)[0], mid(5, 4)[1], 0.12, 7.0, 0.0, 0.0, 5.0, 6.0, mid(3, 3)[0], mid(3, 3)[1], 1.15, 0.55, 0.0, 0.0, 2.0]); k.grid();
+        for (id, on) in [(5, false), (6, false), (5, true), (6, true)] { k.set_block(id, on); k.grid(); let (c, s) = (k.cells.clone(), k.steps.clone()); k.cells.clear(); k.grid(); assert!(c == k.cells && s == k.steps, "block {id} {on}"); }
+        k.move_block(6, mid(7, 6)[0] + 0.3, mid(7, 6)[1], 1); k.grid(); let (c, s) = (k.cells.clone(), k.steps.clone()); k.cells.clear(); k.grid(); assert!(c == k.cells && s == k.steps, "moved");
     }
     #[test]
     fn whoever_is_inside_is_let_out() {

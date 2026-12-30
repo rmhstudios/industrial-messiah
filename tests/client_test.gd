@@ -337,6 +337,22 @@ func test_buildings_seen() -> void:
 func test_land_on_map() -> void:
 	var w := world(); await frames(2); var h = w.hud; h.open("map"); await frames(2); var said: Array = h.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Alive" in said and "Withered" in said, "the map says which is which")
 	var a := UI.GROWN.get_luminance(); var b := UI.STRAW.get_luminance(); ok(absf(a - b) > 0.25, "light and dark, too: %.2f, %.2f" % [a, b]); ok(absf(UI.STRAW.h - UI.BAD.h) > 0.08, "and nobody takes it for a raider"); h.close(); leave(w)
+## The map grades the fields by name and by light and dark, one layer at a time, and follows who holds them. A spire says its grade.
+func test_fertile_on_map() -> void:
+	var w := world(); await frames(2); var h = w.hud; var f = w.feature("fertile"); h.open("map"); await frames(2)
+	var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+	ok("Fertility" in shown.call() and not "Rich" in shown.call(), "off at first, names and all"); f.light(true); await frames(2)
+	for g in Data.FERTILE.grades: ok(g.name in shown.call(), "named: %s" % g.name)
+	for i in UI.SOILS.size() - 1: var d: float = UI.SOILS[i + 1].get_luminance() - UI.SOILS[i].get_luminance(); ok(d > 0.15, "each step lighter than the one before: %.2f" % d)
+	w.feature("land").light(true); ok(not f._lit and not "Rich" in shown.call(), "the land's layer puts it out"); f.light(true); ok(not w.feature("land")._lit, "and this one the land's")
+	var rich := Vector2.INF
+	for k in 65536: var c := SpiceField.center(k); if w.spice.erg_at(c) == 1 and w.spice.rich_soil(c) > 1.4: rich = c; break
+	var px := func() -> Color: f._map = null; f._picture(); return f._map.get_image().get_pixelv(Vector2i((rich + Vector2(1024, 1024)) / 8.0))
+	ok(px.call().is_equal_approx(UI.SOILS[3]), "rich ground is drawn so"); ok(f._map.get_image().get_pixel(0, 0).a == 0.0, "nothing where no field is")
+	var at := Vector2i((rich / Data.TILE).floor()) - Vector2i.ONE; var b: Factory.B = Factory.B.new(); b.pos = at; b.type = "derrick"; b.size = 2; b.def = Data.BUILDINGS.derrick
+	ok(f.word(b) == "Rich ground", "a spire says it: %s" % f.word(b)); ok(f.ghost_word("derrick", rich) == "Rich ground" and f.ghost_word("derrick", Vector2.ZERO) == "" and f.ghost_word("smelter", rich) == "", "and so does its ghost, on a field")
+	f.state({held = [1]}); ok(w.spice.fat_at(rich) <= float(Data.FERTILE.held) + 0.0001 and f.word(b) == "Lean ground", "held: %s" % f.word(b)); ok(px.call().is_equal_approx(UI.SOILS[1]), "and drawn so")
+	f.state({}); ok(w.spice.fat_at(rich) > 1.4 and px.call().is_equal_approx(UI.SOILS[3]), "freed"); f.light(false); h.close(); leave(w)
 ## Land in a staged picture is as it would be after a long time with all that stands there.
 func test_staged_land() -> void:
 	var w := world(); var s: Sim = Net.sim; var film = load("res://tools/trailer/shots.gd").new()

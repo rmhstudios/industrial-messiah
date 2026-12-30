@@ -181,7 +181,7 @@ func test_autopilot_stops() -> void:
 	# not researched: only who pressed is told
 	var w: Array = new.call([], true); var s: Sim = w[0]; var h: Sim.Ent = w[1]; s.techs.erase("autopilot"); s.join(2, "B"); said.clear(); s.request(1, "auto", [h.id]); ok(not h.auto and said.size() == 1 and said[0][1] == 1 and said[0][0].contains("esearch"), "it says what to research: %s" % [said])
 	# only a cottage: a load comes home, and with full stores it waits and loses nothing
-	s.techs.autopilot = true; s.request(1, "auto", [h.id]); run(s, 200); ok(s.storage.get("raw_spice", 0) >= 299 and h.hopper < 200.0 and h.state != "wait", "the load is in the stores: %d, %s" % [s.storage.get("raw_spice", 0), h.state])
+	s.techs.autopilot = true; s.request(1, "auto", [h.id]); run(s, 200); ok(s.storage.get("raw_spice", 0) >= 299 and h.hopper < 200.0 * s.spice.fat_at(h.pos) and h.state != "wait", "the load is in the stores: %d, %s" % [s.storage.get("raw_spice", 0), h.state])
 	run(s, 240); var all: float = s.storage.raw_spice + h.hopper + h.dist; ok(h.state == "wait" and s.storage.raw_spice == 400 and absf(all - s.spice.extracted) < 1.0, "full stores: %s, %d and %.1f of %.1f dug" % [h.state, s.storage.raw_spice, h.hopper, s.spice.extracted])
 	s.storage.raw_spice = 0; run(s, 20); ok(h.hopper < 200.0 and h.state in ["seek", "go", "dig"], "goes on once there is room: %s" % h.state)
 	# neither: it waits in the field until somebody builds one
@@ -1695,7 +1695,7 @@ func test_bells_works() -> void:
 	# threat grows by the works alone, and a called one takes no place among those the works call
 	for bells in [false, true]:
 		s = ringers([]); s.players[1].pos = s.terrain.at(Vector2(60, 60)); b = s.players[2]; b.pos = far; b.sneak = true; b.moving = true; part = s.parts.bells; if bells: part.worn[2] = {by = "", t = 0.0, knelt = 0.0, stood = true}; s.spawn_worm(b.p2(), false, false, "", "", 2)
-		var h := s.spawn("harvester", c); h.maxhp = 600.0; h.hp = 600.0; h.state = "stage"; h.dig = true; s.worm_cd = 1e9; s.level = 1; run(s, 30.05); ok(absf(s.threat - 30 * 5.0 * 0.083) < 0.5, "bells %s: %.1f after half a minute of digging" % [bells, s.threat])
+		var h := s.spawn("harvester", c); h.maxhp = 600.0; h.hp = 600.0; h.state = "stage"; h.dig = true; s.worm_cd = 1e9; s.level = 1; run(s, 30.05); ok(absf(s.threat - 30 * 5.0 * 0.083 * s.parts.fertile.stir([[c, 1.0, 0]])) < 0.5, "bells %s: %.1f after half a minute of digging" % [bells, s.threat])
 	# the one the bells called goes by whatever stands on its way, and leaves it as it was
 	s = ringers([]); s.gear = {}; b = s.players[2]; b.pos = s.terrain.at(c); part = s.parts.bells; part.worn[2] = {by = "", t = 0.0, knelt = 0.0, stood = true}; b.moving = true; s.players[1].pos = s.terrain.at(Vector2(60, 60)); var w := s.spawn_worm(b.p2(), false, false, "", "", 2); var h := s.spawn("harvester", c + (w.pos - c).normalized() * 12.0); h.maxhp = 100.0; h.hp = 100.0; h.state = "stage"; h.dig = true; var horn := s.fac.add("thumper", Vector2i((c + (w.pos - c).normalized() * 30.0) * 0.5), 0); horn.timer = 60.0; var hp := horn.hp
 	while s.ents.has(w.id): s.tick(); ok(w.state != "emerge", "never comes up") if w.state == "emerge" else null; if w.state == "emerge": break
@@ -2715,7 +2715,7 @@ func test_leviathan() -> void:
 	run(s, 20); ok(e.lift == 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y) and e.pos.distance_to(e.to) < 0.1, "lands on rock at %s" % e.pos); ok(s._tile(e.pos) == null, "beside the buildings")
 	s.players[1].pos = s.terrain.at(e.pos + Vector2(60, 0)); s.request(1, "enter", [e.id]); ok(e.driver == 0, "nobody jumps in from far away"); s.players[1].pos = s.terrain.at(e.pos + Vector2(14, 0)); s.request(1, "enter", [e.id]); ok(e.driver == 1, "enters beside the hull")
 	s.request(1, "lifter", [e.id]); ok(e.call > 0.0 and e.lift == 0.0, "the cherub needs time"); run(s, 60); ok(e.lift == 0.0 and s.spice.amount_at(e.pos) > 0.0, "flown to a field, manna %.0f" % s.spice.amount_at(e.pos))
-	var x := s.spice.extracted; e.dig = true; e.quiet = 1e9; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - Data.GIANTS.leviathan.rate * 10.0) < 20.0 and absf(e.hopper * 3.0 - raw) < 20.0, "digs %.0f, refined %.0f" % [raw, e.hopper]); ok(raw > 5.0 * 10.0 * s.harv().rate, "several times a harvester")
+	var x := s.spice.extracted; e.dig = true; e.quiet = 1e9; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - Data.GIANTS.leviathan.rate * 10.0 * s.spice.fat_at(e.pos)) < 20.0 and absf(e.hopper * 3.0 - raw) < 20.0, "digs %.0f, refined %.0f" % [raw, e.hopper]); ok(raw > 5.0 * 10.0 * s.harv().rate, "several times a harvester")
 	s.request(1, "lifter", [e.id]); var had: int = s.storage.refined; s._cap = 5000; run(s, 70); ok(e.lift == 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y) and e.hopper == 0.0 and s.storage.refined > had + 190, "brings it to the stores: %d" % (s.storage.refined - had))
 	# left digging: the old serpent takes it, and nothing else is lost
 	var l := sim(); l.raid_t = 1e9; l.storm_t = 1e9; var g := l.spawn("harvester", Data.erg_center(0), "leviathan"); g.maxhp = Data.GIANTS.leviathan.hp; g.hp = g.maxhp; g.dig = true; g.quiet = 5.0; run(l, 7); var worm: Sim.Ent = null
@@ -2735,7 +2735,7 @@ func test_leviathan() -> void:
 ## The behemoth brings raw spice, lives through an old worm's bite, limps, mends at home and drives there by itself.
 func test_behemoth() -> void:
 	var d: Dictionary = Data.GIANTS.behemoth; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 3000; var e := s.spawn("harvester", Data.erg_center(0), "behemoth"); e.maxhp = d.hp; e.hp = d.hp; e.quiet = 1e9; e.dig = true
-	var x := s.spice.extracted; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - d.rate * 10.0) < 30.0 and absf(e.hopper - raw) < 1.0, "digs %.0f and keeps it raw: %.0f" % [raw, e.hopper]); e.dig = false
+	var x := s.spice.extracted; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - d.rate * 10.0 * s.spice.fat_at(e.pos)) < 30.0 and absf(e.hopper - raw) < 1.0, "digs %.0f and keeps it raw: %.0f" % [raw, e.hopper]); e.dig = false
 	var o := s.spawn("worm", e.pos, "old"); s._bite(o); s.ents.erase(o.id); ok(s.giant("behemoth") == e and absf(e.hp / e.maxhp - (1.0 - d.bite)) < 0.01, "one bite leaves %.0f %%" % (100.0 * e.hp / e.maxhp)); ok(Sim.pace("behemoth", e.hp / e.maxhp) < d.speed * 0.95, "and it limps")
 	e.pos = s._yard(d); e.hopper = 9000.0; var had: int = s.storage.get("raw_spice", 0); run(s, 60); var got: float = s.storage.raw_spice - had; ok(s.storage.raw_spice == 3000 and absf(got + e.hopper + e.dist - 9000.0) < 1.0, "stores full and no mast, nothing lost: %.0f and %.0f" % [got, e.hopper]); var c := s.credits; var left := e.hopper; s.fac.add("mast", Vector2i(60, 60), 0); run(s, 20); ok(e.hopper < 0.5 and absf(s.credits - c - left * d.bulk) < 5.0 and s.storage.raw_spice == 3000 and s.glut.get("raw_spice", 0.0) == 0.0, "with one the rest is sold abroad: %.0f for %.0f" % [left, s.credits - c]); ok(e.hp > d.hp * 0.8, "mends")
 	var q := s.spawn("worm", e.pos, "old"); s._bite(q); s._bite(q); s._bite(q); ok(s.giant("behemoth") == null, "three bites are the end")
@@ -3132,6 +3132,10 @@ func test_wrath_idle() -> void:
 ## Whoever digs without a rest, by hand and with a full wrath, still has their breaks.
 func test_wrath_pace() -> void:
 	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s, 1); var came := []; var raids := []; var most := 0; var names := {}
+	# on the cell it dug when all ground was alike, with as much more in it as that is now dug faster: the spot lasts as long as it did
+	h.pos = Vector2(-12, 196); for p: Sim.P in s.players.values(): if p.vehicle == h.id: p.pos = s.terrain.at(h.pos)
+	var more := s.spice.nat.amounts(); for k in more.size(): more[k] *= s.spice.fat_at(h.pos)
+	s.spice.nat.load_amounts(more)
 	for i in 5400:
 		h.hopper = 0.0; h.wroth = false; h.dig = true; h.hp = 600.0; for p: Sim.P in s.players.values(): p.hp = 100.0; p.water = 100.0
 		if i % 3 == 0: w.anger(1, 3.0)
@@ -6199,6 +6203,85 @@ func test_dev_moved() -> void:
 	var q := dev_world_(); var s: Sim = q[0]; var o := Data.erg_center(0); var h := s.spawn("harvester", s.home() + Vector2(30, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "unload"; h.hopper = 40.0
 	dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o)}); ok(not bad_(q) and h.pos.distance_to(o) < 30.0, "%s" % [q[2]]); run(s, 20); ok(h.state != "unload" and h.auto, "it looks for manna again: %s" % h.state)
 	h.auto = false; h.state = "home"; dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o + Vector2(30, 0))}); run(s, 2); ok(h.state == "idle", "and one that does not stands: %s" % h.state)
+
+## Fertile land, see `Data.FERTILE` and the part `fertile`.
+class Holds extends Part:
+	var on := {}
+	func holds(field: int) -> bool: return on.has(field)
+## Cells of a field with manna in them.
+func soil_(sp: SpiceField, e: int) -> Array:
+	var am := sp.nat.amounts()
+	return range(am.size()).filter(func(k): return am[k] > 0.0 and sp.erg_at(SpiceField.center(k)) == e).map(func(k): return SpiceField.center(k))
+func test_fertile() -> void:
+	var F: Dictionary = Data.FERTILE; var rich_at := float(F.grades[3].from)
+	ok(Fertile.grade(0.5) == 0 and Fertile.grade(0.75) == 1 and Fertile.grade(1.0) == 2 and Fertile.grade(1.35) == 3 and Fertile.grade(2.0) == 3, "four grades")
+	for sd in [1, 5, 42]:
+		var t := Terrain.of(sd); var sp := SpiceField.new(t, Data.RESERVE); var again := SpiceField.new(t, Data.RESERVE)
+		ok(sp.nat.fat_bytes() == again.nat.fat_bytes() and sp.nat.fat_bytes().size() == 65536, "world %d: the same map every time" % sd)
+		var bytes := sp.nat.fat_bytes(); var am := sp.nat.amounts(); ok(range(65536).all(func(k): return (bytes[k] > 0) == (am[k] > 0.0)), "world %d: a picture of the fields alone" % sd)
+		for e in Data.ERGS.size():
+			var cells := soil_(sp, e); var sum := 0.0; var best := Vector2.ZERO; var top := 0.0; var far := 0.0; var fars := 0; var r := float(Data.ERGS[e].r); var rock := t.outposts[e]
+			for c: Vector2 in cells:
+				var y := sp.rich_soil(c); sum += y
+				if y > top: top = y; best = c
+				if e == 0: ok(Fertile.grade(y) == 2, "world %d: all of the first meadow is good, %.2f at %s" % [sd, y, c]); continue
+				if Fertile.grade(y) == 3: ok(range(1, Data.ERGS.size()).any(func(i): return c.distance_to(t.outposts[i]) < 52.0 + float(F.none) * Data.ERGS[i].r), "world %d, field %d: rich only near a stronghold rock, %.0f m from its own" % [sd, e, c.distance_to(rock)])   # that of a neighbour may reach over
+				if c.distance_to(rock) > 52.0 + float(F.none) * r: far += y; fars += 1
+			if e == 0: ok(Fertile.grade(sum / cells.size()) == 2, "world %d: the first meadow is good, %.2f" % [sd, sum / cells.size()]); continue
+			ok(top >= 1.4 and Fertile.grade(top) == 3 and best.distance_to(rock) <= 52.0 + (float(F.full) + float(F.none)) * 0.5 * r, "world %d, field %d: the best ground, %.2f, is rich and by the rock, %.0f m" % [sd, e, top, best.distance_to(rock)])
+			ok(fars > 0 and far / fars < float(F.grades[2].from) and far / fars < top - 0.4, "world %d, field %d: the far side is poorer, %.2f" % [sd, e, far / maxi(fars, 1)])
+	ok(SpiceField.new(Terrain.of(1), Data.RESERVE).nat.fat_bytes() != SpiceField.new(Terrain.of(5), Data.RESERVE).nat.fat_bytes(), "another world, another map")
+	var bare := NativeSpice.new(); var erg := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); erg.append_array([c.x, c.y, float(Data.ERGS[i].r), float(Data.ERGS[i].share)])
+	bare.setup(Terrain.of(5).nat, 5, Data.RESERVE, erg); ok(bare.fat_at(Data.erg_center(0)) == 1.0 and bare.rich_soil(Data.erg_center(3)) == 1.0, "never graded: 1 everywhere")
+
+## Digging goes as fast as the ground there gives, and a house that holds a field takes its share.
+func test_fertile_digging() -> void:
+	var make := func() -> Sim:
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
+		s.spice.set_claims(s.claims); return s
+	var cells := soil_(make.call().spice, 1); var s: Sim = make.call(); cells.sort_custom(func(a, b): return s.spice.rich_soil(a) < s.spice.rich_soil(b))
+	var poor: Vector2 = cells[cells.size() / 4]; var rich: Vector2 = cells.back(); var ratio := s.spice.rich_soil(rich) / s.spice.rich_soil(poor); ok(ratio > 1.6, "%.2f times" % ratio)
+	var hand := func(c: Vector2) -> float:
+		var q: Sim = make.call(); var p: Sim.P = q.players[1]; p.pos = q.terrain.at(c + Vector2(0, 2)); p.yaw = 0.0; p.mine = true; run(q, 5.0); return q.spice.extracted
+	var harvester := func(c: Vector2, sub := "") -> float:
+		var q: Sim = make.call(); var h := q.spawn("harvester", c, sub); h.maxhp = 1e4; h.hp = 1e4; h.quiet = 1e9; h.dig = true; h.driver = 1; q.threat = -1e6; run(q, 5.0); return h.hopper
+	var spire := func(c: Vector2) -> float:
+		var q: Sim = make.call(); q.techs.erase("deep_drill"); var at := Vector2i(floori(c.x * 0.5), floori(c.y * 0.5)); q.fac.add("derrick", at, 0); q.fac.add("belt3", at + Vector2i(2, 0), 0); q.fac.add("crate", at + Vector2i(3, 0), 0); q.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(q, 60.0); return q.spice.extracted
+	for q in [["by hand", hand], ["harvester", harvester], ["behemoth", harvester.bind("behemoth")], ["spire", spire]]:
+		var a: float = q[1].call(poor); var b: float = q[1].call(rich); ok(a > 0.0 and absf(b / a - ratio) < ratio * 0.03, "%s: %.1f and %.1f, %.2f for %.2f" % [q[0], a, b, b / a, ratio])
+	s = make.call(); var h := s.spawn("harvester", rich); h.maxhp = 1e4; h.hp = 1e4; h.dig = true; h.driver = 1; var cap: float = Data.HARVESTER[2].cap; h.hopper = cap - 1.0; var most := 0.0
+	for i in 40: s.tick(); most = maxf(most, h.hopper)
+	ok(most <= cap + 0.001 and most > cap - 0.01, "the hopper fills and no more: %.2f of %.0f" % [most, cap])
+	# held ground
+	s = make.call(); var F: Fertile = s.parts.fertile; var natural := s.spice.rich_soil(rich); var other: Vector2 = soil_(s.spice, 2).filter(func(c): return s.spice.rich_soil(c) > 1.4)[0]
+	run(s, 1.5); ok(s.spice.fat_at(rich) == natural and F.state().is_empty(), "without strongholds nothing is held")
+	var who := Holds.new(); who.on[1] = true; s.add_part("strongholds", who); run(s, 1.5)
+	ok(is_equal_approx(s.spice.fat_at(rich), float(Data.FERTILE.held)) and s.spice.rich_soil(rich) == natural and F.state() == {held = [1]}, "held: %.2f of %.2f" % [s.spice.fat_at(rich), natural])
+	ok(s.spice.fat_at(poor) <= float(Data.FERTILE.held) + 0.0001 and s.spice.fat_at(other) == s.spice.rich_soil(other), "no cell gives more, and other fields are free"); ok(s.spice.nat.fat_bytes()[s.spice.nat.index_of(rich)] == roundi(float(Data.FERTILE.held) * 100.0), "so says the picture")
+	who.on.clear(); run(s, 1.5); ok(s.spice.fat_at(rich) == natural and F.state().is_empty(), "freed")
+	# autopilot: a rich cell further off before a poor one close by, unless the rich one is held
+	var am := s.spice.nat.amounts(); var only := PackedFloat32Array(); only.resize(am.size()); var a: int = s.spice.nat.index_of(rich); var b: int = s.spice.nat.index_of(poor); only[a] = am[a]; only[b] = am[b]; s.spice.nat.load_amounts(only)
+	var from := rich.lerp(poor, 0.55); ok(s.spice.seek(from, []) == a, "the autopilot goes for the rich cell"); s.spice.set_held(1, true); ok(s.spice.seek(from, []) == b, "and for the near one when it is held")
+
+## Serpents hear more where the ground gives more, and never less than before. A save from before it keeps its manna.
+func test_fertile_serpents() -> void:
+	var s := sim(); s.raid_t = 1e9; var F: Fertile = s.parts.fertile
+	var cells: Array = []; for e in Data.ERGS.size(): cells.append_array(soil_(s.spice, e))
+	var of := func(g: int) -> Vector2: return cells.filter(func(c): return Fertile.grade(s.spice.rich_soil(c)) == g and not s.terrain.is_rock(c.x, c.y))[0]
+	var rich: Vector2 = cells.filter(func(c): return s.spice.rich_soil(c) >= 1.45)[0]; var good: Vector2 = of.call(2); var lean: Vector2 = of.call(1)
+	var gauge := func(c: Vector2) -> float:
+		var q := sim(); q.raid_t = 1e9; q.storm_t = 1e9; q.fac.add("thumper", Vector2i(floori(c.x * 0.5), floori(c.y * 0.5)), 0).timer = 30.0; q._second(); return q.threat
+	var base := minf(28.0, 14.0) * 0.083 * s.mod("serpent_ears") * s.mod("serpents")
+	ok(gauge.call(rich) > gauge.call(good) and gauge.call(good) > base, "rich %.2f, good %.2f, plain %.2f" % [gauge.call(rich), gauge.call(good), base]); ok(is_equal_approx(gauge.call(lean), base), "no slower on poor ground")
+	ok(is_equal_approx(F.stir([[rich, 1.0, 0]]), 1.0 + float(Data.FERTILE.ear) * (s.spice.rich_soil(rich) - 1.0)) and F.stir([]) == 1.0, "by the ear")
+	ok(is_equal_approx(F.stir([[rich, 3.0, 0], [lean, 1.0, 0]]), (3.0 * F.stir([[rich, 1.0, 0]]) + 1.0) / 4.0), "weighed by how loud")
+	s.spice.set_held(1, true); var held: Vector2 = soil_(s.spice, 1).filter(func(c): return s.spice.rich_soil(c) > 1.4)[0]; ok(F.stir([[held, 1.0, 0]]) > 1.4, "held ground is as fertile to a serpent")
+	var bare := NativeSpice.new(); var erg := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); erg.append_array([c.x, c.y, float(Data.ERGS[i].r), float(Data.ERGS[i].share)])
+	bare.setup(s.terrain.nat, s.seed, s.spice.reserve, erg); ok(bare.amounts() == s.spice.nat.amounts(), "grading moves no manna")
+	for f in ["world_0.3.6", "world_0.4.19", "world_0.4.19_latest"]:   # they were written without amounts, so some are put in
+		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = SpiceField.new(Terrain.of(d.seed), Data.RESERVE).nat.amounts()
+		for k in d.amt.size(): d.amt[k] *= 0.5
+		var old := Sim.from_save(d); ok(old != null and old.spice.nat.amounts() == d.amt, "%s: as much manna as it had" % f); if old: old.forget()
 
 # ---------------------------------------------------------------- tiers
 ## Every tier of everything: its price grows, more of the lower one is the cheaper way in goods and power, and the crew has to learn it first.

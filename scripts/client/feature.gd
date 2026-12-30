@@ -52,6 +52,8 @@ func blow(_at: Vector3, _way: Vector3, _most: int) -> void: pass
 ## Something for the head of the window of this machine, or null. `word`: the same for one without a window, in words behind its name where you look at it.
 func of_machine(_b: Factory.B) -> Control: return null
 func word(_b: Factory.B) -> String: return ""
+## A word behind the name in the line at the bottom while you place a building of that type, its middle at `at`. "": none.
+func ghost_word(_type: String, _at: Vector2) -> String: return ""
 ## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
 func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
 func map_side(_v: VBoxContainer) -> void: pass

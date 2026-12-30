@@ -76,6 +76,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	caravan = "res://scripts/sim/parts/caravan.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	trowel = "res://scripts/sim/parts/trowel.gd",
+	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
 }
 var parts := {}                    ## name -> Part
@@ -888,7 +889,7 @@ func _players(dt: float) -> void:
 				p.macc += Data.HAND_ORE * dt
 				if p.macc >= 1.0: p.macc -= 1.0; p.pack[ore] = p.pack.get(ore, 0) + 1; _obj("ore", 1); fx("chip", terrain.at(f))
 			elif sand:
-				var n := extract(f, Data.HAND_RATE * dt, 5.0); p.macc += n
+				var n := extract(f, Data.HAND_RATE * dt * spice.fat_at(f), 5.0); p.macc += n
 				if p.macc >= 1.0: p.macc -= 1.0; p.pack["raw_spice"] = p.pack.get("raw_spice", 0) + 1; _obj("sift", 1); ach("first_grain", p.peer)
 		if p.worm:
 			var w: Ent = ents.get(p.worm)
@@ -982,7 +983,7 @@ func _harvester(e: Ent, dt: float) -> void:
 					var b := _haven(e, pad != null); e.cd = 5.0; e.state = "wait" if b == null else ("unload" if b == pad else "home"); if b: e.pad = b.id
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
-		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt, h.cap - e.hopper), 9.0); e.hopper += n
+		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt * spice.fat_at(e.pos), h.cap - e.hopper), 9.0); e.hopper += n
 		if n > 0.0: e.t = 0.6; e.dug = e.pos; if e.driver and not e.auto and not e.wroth: parts.wrath.dug(e)
 		if e.hopper >= h.cap - 0.01 and e.driver: ach("full_hopper", e.driver)
 	e.t = maxf(0.0, e.t - dt)
@@ -1174,7 +1175,7 @@ func _giant(e: Ent, dt: float) -> void:
 		if full and e.state in ["go", "dig"]: e.state = "home"
 		if e.state == "home" and not rock and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
 	if e.dig and e.hopper < d.cap:
-		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt, (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
+		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt * spice.fat_at(e.pos), (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
 		if n > 0.0: e.t = 0.6; e.quiet -= dt * mod("serpent_ears"); if not e.wroth: parts.wrath.dug(e)
 		if e.quiet <= 0.0: e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
@@ -1472,7 +1473,7 @@ func _second() -> void:
 		else: loud += n[1]
 	loud += minf(wheels, Data.FLEET_NOISE)   # what is louder than a harvester calls something else, see _giant
 	worm_cd -= 1.0
-	if _serpents() < 1 + level / 6: threat += minf(loud, 14.0) * 0.083 * mod("serpent_ears") * mod("serpents")
+	if _serpents() < 1 + level / 6: threat += minf(loud, 14.0) * 0.083 * mod("serpent_ears") * mod("serpents") * parts.fertile.stir(ns)
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 and not resting() else 0.0))
 	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0 and mod("serpents") > 0.0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)

@@ -60,6 +60,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | N or a side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |

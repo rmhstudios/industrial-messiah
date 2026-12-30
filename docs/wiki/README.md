@@ -63,6 +63,7 @@ flowchart LR
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |
+| [Angels](angels.md) | The four angels held in the keeps, and what each does for you |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
 | [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |

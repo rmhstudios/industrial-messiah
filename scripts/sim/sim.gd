@@ -94,6 +94,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	writings = "res://scripts/sim/parts/writings.gd",
 	keep = "res://scripts/sim/parts/keep.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
+	angels = "res://scripts/sim/parts/angels.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -830,6 +831,7 @@ func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach :=
 	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))
 func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	if _safe(p) or parts.dev.god.has(p.peer): return   # their own machine may not know it yet
+	if not trust and n >= p.hp and how != "parry" and parts.angels.ward(p): return   # in a real game their own machine decides that, see World._struck
 	if how != "":
 		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
@@ -905,6 +907,7 @@ static func struck(e: Variant, heavy: bool, up: bool, now: float, past := -1) ->
 func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant = null, with: Variant = 1, blow: Variant = -1) -> void:
 	if p.vehicle or in_belly(p) or (p.cd > 0.0 and not trust): return
 	parts.arms.strike(p, heavy, yaw, hits, turned, with, blow)
+	parts.angels.struck(p, hits)
 ## A raider whom a blow can reach. All of them are aimed by x and z alone, so nobody but the ground touches one whom an eagle has seized.
 static func on_foot(e: Ent) -> bool: return e.kind == "enemy" and e.state != "seized"
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:

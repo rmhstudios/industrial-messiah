@@ -36,7 +36,7 @@ Two keepers, each a champion with more health, stand in halls of their own. Each
 ## Caskets and the angel
 
 - Three caskets stand in side chambers. Each opens once, with E, after its chamber is cleared: spoils or parts go into your stores.
-- An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free.
+- An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free, and it is yours, see [the angels in bonds](angels.md).
 
 ## Og of Bashan
 

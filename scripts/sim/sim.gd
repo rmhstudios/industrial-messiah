@@ -7,6 +7,7 @@ extends RefCounted
 class P:
 	var peer := 1; var name := "Worker"; var pos := Vector3.ZERO; var yaw := 0.0; var pitch := 0.0; var anim := 0
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
+	var arm := 0; var only := 0   ## the weapon in hand and what only it is doing, as their machine says it, see `Arms.byte`
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var heavy := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
@@ -30,7 +31,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
-	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
+	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var shorn := -1e9; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -81,6 +82,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	wings = "res://scripts/sim/parts/wings.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
+	arms = "res://scripts/sim/parts/arms.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -293,6 +295,7 @@ func _done(id: String) -> float:
 		"auto": return float(stats.get("autos", 0))
 		"charter": return float(claims.count(true) > 1)
 		"ride": return float(stats.get("rides", 0) > 0)
+		"squat", "house": return float(parts.strongholds.list.any(func(h): return (h.q.kind == Strongholds.SQUATTERS) == (id == "squat") and h.broken) or promise().get("mods", {}).get("raids", 1.0) <= 0.0)
 	return 0.0
 
 # ---------------------------------------------------------------- players
@@ -484,7 +487,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				if e.driver == peer: _exit(p)
 				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
 				if e.auto: ach("autopilot"); stats.autos = 1
-		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [], a[3] if a.size() > 3 and a[3] is Array else null)
+		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [], a[3] if a.size() > 3 and a[3] is Array else null, a[4] if a.size() > 4 else 1, a[5] if a.size() > 5 else -1)
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
@@ -794,7 +797,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	if how != "":
 		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
-			fx_others("parry", p.pos, 0, p.peer)
+			fx_others("parry", p.pos, 0, p.peer); parts.arms.parried(p)
 			for e: Ent in ents.values(): if on_foot(e) and e.pos.distance_to(from) < 1.0: reel(e, true, time)
 			happen("parry", p.name); return
 		n *= 0.25; fx_others("block", p.pos, 0, p.peer)
@@ -844,37 +847,32 @@ static func reel(e: Variant, parry: bool, now: float) -> bool:
 	e.state = "stagger"; e.t = 0.0; e.cd = maxf(e.cd, 2.5 if parry else 0.9); e.firm = now + Data.FIGHT.firm; e.row = 0; e.owes = false; return true
 const ROW_GAP := 1.5   ## seconds after which the next quick blow begins a new row
 ## What a blow with a blade does to them besides the harm, by the same rule for both. up: was their guard up, as whoever struck saw it.
-## -> what turned it: "halo", "guard", or "" and it went through.
-static func struck(e: Variant, heavy: bool, up: bool, now: float) -> String:
+## past: what the blow gets past, `Arms.HALO` and `Arms.GUARD`, -1: what a sword does. A halo that is out stops nothing. -> what turned it: "halo", "guard", or "" and it went through.
+static func struck(e: Variant, heavy: bool, up: bool, now: float, past := -1) -> String:
+	if past < 0: past = Arms.HALO if heavy else 0
+	var halo: bool = Data.ENEMIES[e.sub].shield and not past & Arms.HALO and not Arms.shorn(e, now)
 	if heavy:
+		if halo: return "halo"
 		if not reel(e, false, now) and e.state == "guard": e.state = "open"; e.t = 0.0; e.owes = false
 		return ""
-	if Data.ENEMIES[e.sub].shield: return "halo"
-	if up:
+	if halo: return "halo"
+	if past & Arms.GUARD:
+		if e.state == "guard": e.state = "open"; e.t = 0.0; e.owes = false
+	elif up:
 		if e.state == "guard": e.owes = true
 		return "guard"
 	if e.heart <= 0.0 or not guards(e.sub) or not e.state in ["walk", "wind", "aside"]: return ""
 	e.row = (e.row if now - e.row_t < ROW_GAP else 0) + 1; e.row_t = now
 	if e.row >= Data.FIGHT.guard and e.state == "walk": e.state = "guard"; e.t = 0.0; e.row = 0; e.owes = false
 	return ""
-## turned: whose guard was up, as they saw it.
-func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant = null) -> void:
+## turned: whose guard was up, as they saw it. with: the number of the weapon. blow: 0 1 2 quick, 3 heavy, 4 what only that weapon can. Without them it is the sword.
+func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant = null, with: Variant = 1, blow: Variant = -1) -> void:
 	if p.vehicle or in_belly(p) or (p.cd > 0.0 and not trust): return
-	p.cd = 0.62 if heavy else 0.26
-	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)) * float(parts.scapegoat.might(p)); var any := false
-	for e: Ent in ents.values():
-		if on_foot(e):
-			var d := e.pos - o
-			if (d.length() < 14.0 and hits.has(e.id)) if trust else (d.length() < (3.6 if heavy else 3.2) and (d.length() < 1.0 or f.dot(d.normalized()) > 0.35)):
-				any = true
-				var by := struck(e, heavy, e.id in turned if trust and turned != null else e.state == "guard", time); if by: fx_others("shield" if by == "halo" else "block", terrain.at(e.pos) + Vector3.UP * (1.2 if by == "halo" else 0.0), 0, p.peer); continue
-				if Data.ENEMIES[e.sub].shield: ach("slow_blade", p.peer)
-				hurt_enemy(e, dmg, p.peer)
-		elif e.kind == "worm" and e.state in ["circle", "emerge"] and (e.pos.distance_to(o) < 30.0 and hits.has(e.id) if trust else e.pos.distance_to(o) < 13.0): any = true; hurt_worm(e, dmg * 0.8, p.name)
-	parts.plagues.blow(p); fx("swing_hit" if any else "swing", p.pos + Vector3.UP * 1.3, p.peer)
+	parts.arms.strike(p, heavy, yaw, hits, turned, with, blow)
 ## A raider whom a blow can reach. All of them are aimed by x and z alone, so nobody but the ground touches one whom an eagle has seized.
 static func on_foot(e: Ent) -> bool: return e.kind == "enemy" and e.state != "seized"
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
+	if time < parts.arms.sick.get(e.id, 0.0): n *= Data.ARMS.sick
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
@@ -885,7 +883,7 @@ func hurt_worm(e: Ent, n: float, by := "") -> void:
 	if e.state == "roam": return
 	parts.jonah.hurt(e, n); e.hp -= n; e.hit = true; if by != "": e.by = by
 	if e.hp <= 0.0:
-		var q := int(6 * maxf(1.0, level / 4.0)); deposit("tooth", q); deposit("bile", q * 6); toast("The serpent is down. %d scales and %d gall recovered" % [q, q * 6], "good"); fx("worm_death", terrain.at(e.pos)); ach("worm_kill")
+		var q := int(6 * maxf(1.0, level / 4.0)); deposit("tooth", q); deposit("bile", q * 6); var fang := int(e.sub != "young"); deposit("fang", fang); toast("The serpent is down. %d scales and %d gall recovered%s" % [q, q * 6, ", and a tooth" if fang else ""], "good"); fx("worm_death", terrain.at(e.pos)); ach("worm_kill")
 		var r: P = players.get(e.driver); if r: _dismount(r)
 		ents.erase(e.id); happen("worm_slain", e.by)
 
@@ -1446,7 +1444,7 @@ func _foes(dt: float) -> void:
 	_aims(L); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
-		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
+		var n := int(a[i + 5]); e.pos = e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e)); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
 		if n == 3: n = 6 if e.owes else 0; e.owes = false; blows.append(e)
 		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]
@@ -1460,7 +1458,7 @@ func _aims(L: Array) -> void:
 		_aim_t[k] = time; var v := PackedVector3Array(); for b: Factory.B in fac.machines: if b.kind in ["wall", "turret", "harpoon"] if k == 0 else b.def.cat in ["Production", "Manna", "Power"]: var c := b.center(); v.append(Vector3(c.x, c.y, b.id))
 		_aim[k] = v
 func _enemy_strike(e: Ent, d: Dictionary) -> void:
-	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty
+	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty * parts.arms.dulled(e)
 	if e.dist > 0.5 and _over_head(e.pos): return
 	if d.range > 6.0: fx("dart", terrain.at(e.pos) + Vector3.UP * 1.4, terrain.at(e.target) + Vector3.UP * 1.1)
 	var done := false
@@ -1484,7 +1482,7 @@ func _guard(e: Ent, dt: float) -> void:
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
-		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.psalm(psalms, "shelter") * mod("strike") * Data.sword(func(k): return techs.has(k)))
+		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.psalm(psalms, "shelter") * mod("strike") * parts.arms.best())
 	elif d.length() > 1.5: e.state = "walk"; e.pos += d.normalized() * 5.2 * dt
 	else: e.state = "idle"
 
@@ -1642,7 +1640,7 @@ func player_snapshot() -> Array:
 	var r := []
 	for p: P in players.values():
 		var e: Ent = ents.get(p.on) if p.on > 0 and p.seat == WALKS else null; var turn := p.turn if e else 0.0   # on the deck all of it counts from the hull, so nobody hears of its turning twice
-		r.append([p.peer, p.deck if e else p.pos, snappedf(p.yaw - turn, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look - turn, p.on, p.seat])
+		r.append([p.peer, p.deck if e else p.pos, snappedf(p.yaw - turn, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look - turn, p.on, p.seat, p.arm, p.only])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
@@ -1693,7 +1691,7 @@ static func from_save(d: Dictionary) -> Sim:
 	if not d.has("days"): s.days = maxi(0, roundi(s.time / 1440.0 + 0.30 - s.clock))
 	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
 	if not d.has("gear"):
-		s.gear = {"*": Data.GEAR.keys().filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
+		s.gear = {"*": (Data.GEAR.keys() + ["blade2", "blade3"]).filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
 	if d.format < 6: s.parts.strongholds.settle()

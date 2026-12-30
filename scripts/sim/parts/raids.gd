@@ -54,7 +54,7 @@ func _day() -> bool: return s.clock >= R.dawn and s.clock < 0.75
 func pace() -> void:
 	var w: Wrath = s.parts.wrath; s.raid_t = maxf(0.0, s.raid_t - s.mod("raids")); var r := s.raid
 	if r.is_empty():
-		if s.great and s.mod("raids") > 0.0: s.great = false; _begin(s.rng.randi_range(0, 3), 2.2, true); return
+		if s.great and s.mod("raids") > 0.0: s.great = false; _begin(-1, 2.2, true); return
 		if _wait: _linger(); return   # nobody else sets out meanwhile
 		var h := w.due(); if h < 0: return
 		if style(h) == "hunt" and not _dark(): _wait = {house = h, scale = 1.0, share = w.sent(h), t = R.wait}
@@ -73,6 +73,7 @@ func pace() -> void:
 func _linger() -> void:
 	if s.ending(): _wait = {}
 	if s.mod("raids") <= 0.0 or _wait.is_empty(): return
+	if not s.parts.wrath.hostile(_wait.house): _wait = {}; return   # they have been won over meanwhile
 	_wait.t -= 1.0; if _dark() or _wait.t <= 0.0: var q := _wait; _begin(q.house, q.scale, false, q.share); s.raid_t = maxf(s.raid_t, Data.WRATH.raid_rest)
 func end(won: bool) -> void:
 	var r := s.raid; if r.is_empty(): return
@@ -80,15 +81,15 @@ func end(won: bool) -> void:
 		s.raids_won += 1; var g: float = r.budget * (27.0 + s.level * s.level * 21.0) * lerpf(1.0, s.cost_mul(), 0.5) * r.get("share", 1.0); s.credits += g; s.toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Watching eyes hold the base while you are away" if s.raids_won == 1 and s.fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); s._obj("raid", 1)
 		if r.lost == 0: s.ach("raid_clean")
 		if s.raids_won >= 25: s.ach("raids_25")
-	s.parts.votes.drop(KEY); s.parts.wrath.drop(r.get("band", 0)); s.raid = {}; _at.clear(); s.happen("raid_won" if won else "raid_lost")
+	s.parts.votes.drop(KEY); s.parts.wrath.drop(r.get("band", 0)); s.raid = {}; _at.clear(); s.happen("raid_won" if won or r.state == "leave" else "raid_lost")   # whoever fled at dawn has lost, though there is nothing to be had of them
 
 # ---------------------------------------------------------------- the toll
 ## What they ask for to go away again. Never less than a gift costs.
-func price() -> float: return snappedf(s.gift_cost() * maxf(1.0, R.price), 10.0)
+func price(house := 2) -> float: return snappedf(s.parts.wrath.price(house) * maxf(1.0, R.price), 10.0)
 ## Is anybody there to be asked? The first who pays settles it.
 func _ask() -> bool:
 	if s.players.is_empty(): return false
-	var r := s.raid; r.price = price(); r.t = R.toll + R.warn; if not s.parts.votes.ask(KEY, "The %s asketh %s talents" % [Data.HOUSES[r.house].name, Data.fmt(r.price)], ["Pay", "Let them come"], s.players.keys(), R.toll, _answered, 1, 0, 0, _pay): r.erase("price"); r.t = R.warn; return false
+	var r := s.raid; r.price = price(r.house); r.t = R.toll + R.warn; if not s.parts.votes.ask(KEY, "The %s asketh %s talents" % [Data.HOUSES[r.house].name, Data.fmt(r.price)], ["Pay", "Let them come"], s.players.keys(), R.toll, _answered, 1, 0, 0, _pay): r.erase("price"); r.t = R.warn; return false
 	_purse(); return true
 func _pay(peer: int) -> bool:
 	var r := s.raid; if not r.has("price") or s.credits < r.price: s.toast("Not enough talents", "bad", peer); return false

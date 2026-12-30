@@ -389,7 +389,7 @@ func slow_state() -> Dictionary:
 	var md := {}
 	for k in Data.MODS: var m := mod(k); if m != 1.0: md[k] = m
 	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
-		threat = threat, raid = raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, brought = brought, gear = gear, pin = pin, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
+		threat = threat, raid = parts.raids.told() if parts.has("raids") else raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, brought = brought, gear = gear, pin = pin, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
 		players = ps, stat = stats, won = raids_won, done = finished, parts = ex, rules = rules, mods = md}
 
 func request(peer: int, act: String, a: Array) -> void:
@@ -855,7 +855,8 @@ func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant 
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
-		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
+		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
+		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
 		happen("felled", players[peer].name if players.has(peer) else "", [e.sub])
 func hurt_worm(e: Ent, n: float, by := "") -> void:
@@ -1410,7 +1411,7 @@ func _foes(dt: float) -> void:
 	if L.is_empty() or parts.dev.still: return
 	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other
 	if _wits == null or alone != _alone:
-		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
+		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 0.0 if d.get("thing", false) else 6.0 if k in ["saboteur", "chief3"] else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
 		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
 	var folk := PackedVector3Array(); var draws := PackedByteArray(); for p: P in players.values():
 		if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
@@ -1444,7 +1445,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
-		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if e.sub != "gunner" else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
+		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if d.range < 6.0 else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
 func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
 	var home: Factory.B = fac.all.get(e.home)

@@ -116,7 +116,7 @@ Two pairs of rivals keep it at two allies: next to a friend its rival is neutral
 - **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how each of them stands with you.
 - **A raid** comes for the base when a hostile house has had enough, from rank 3 on and at most once in half an hour, 20 minutes for a sworn enemy. The first follows four minutes after rank 3, from whoever likes the crew least, though nobody may be hostile: it is the lesson. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
 
-At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
+At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends two fighters who are alone with an up-to-date sword: one only runs up and swings, wins the first raid and loses most from rank 5 on. The other guards and parries, and wins four of five.
 
 ## The chronicle and the goat
 

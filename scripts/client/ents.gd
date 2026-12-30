@@ -112,7 +112,7 @@ func cut(heavy: bool, yaw: float) -> Array:
 		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); w.tempo.strike(0); continue
 		if by: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id)
-		var flesh: bool = e.sub not in ["", "drone"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
+		var flesh: bool = e.sub not in ["", "drone", "cover"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		var down := wound(e, dmg); if flesh: w.tempo.strike(2 if down else int(heavy))
 	return ids
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
@@ -174,10 +174,10 @@ func _make(a: Array) -> Dictionary:
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot", "ark": pass   # their features draw them
-		"enemy", "guard":
-			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
+		"enemy", "guard" when e.sub != "cover":   # the feature `raids` draws that
+			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard": _brother(e.fig, e.id)
-			if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.
 static func girth(sub: String) -> float: return Data.OLD_WORM.size if sub == "old" else (Data.GAMES.race.size if sub == "young" else 1.0)
@@ -264,7 +264,8 @@ func _drop(e: Dictionary) -> void:
 ## The brothers are a dozen different men and women, and each stays who he or she is.
 func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if sub == "cover": return
+	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if Figures.KIND.get(sub, 0) == 2 else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
 	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
 	if corpses.size() > 14: _let(corpses[0][0]); corpses.pop_front()
@@ -559,7 +560,7 @@ func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	if beat.t >= e.get("next", INF): _take_off(e, dt)
 	if e.has("slip"): e.pos += e.slip; e.slip *= exp(-dt * 6.0); if e.slip.length() < 0.02: e.erase("slip")
 	var up := _tossed(e, dt) if e.has("toss") else 0.0
-	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
+	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub in ["gunner", "chief2"]; if e.fig < 0: return
 	match e.state:
 		"stagger", "thrown", "open": an = Figures.STAGGER
 		"guard": an = Figures.BLOCK

@@ -61,9 +61,9 @@ The map (M) rings each field in the colour of its house.
 
 | What you do | Change | With whom |
 |---|--:|---|
-| Send a gift | +15 | the house you send it to, and its rival -5 |
-| Deliver a contract | +10 | the house that made the offer, and its rival -5 |
-| Loads that autopilots bring home, all together | -1, once in 10 minutes at most | the house of the field |
+| Send a gift | +15 | the house you send it to, and its rival -8 |
+| Deliver a contract | +10 | the house that made the offer, and its rival -8 |
+| Loads that autopilots bring home, all together | -1, once in 5 minutes at most | the house of the field |
 | Dig a load with a [harvester](harvesters.md) you drive | -3 | the house of the field |
 | Tie a lost harvester to yours | -4 | the house of the nearest field |
 | Set a [giant](giants-and-flight.md) digging | -5 | the house of the field |

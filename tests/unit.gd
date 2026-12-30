@@ -22,6 +22,7 @@ const LONG := ["test_belt_view", "test_autopilot", "test_wrecks", "test_worm_rid
 ## Nobody dies of one blow: not at the last rank, not by the one who carries a charge for your walls.
 func test_blows() -> void:
 	for k in Data.ENEMIES:
+		if Data.ENEMIES[k].get("thing", false): continue
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
 		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 
@@ -3127,7 +3128,7 @@ func test_wrath_decisions() -> void:
 func test_wrath_levels() -> void:
 	for q in [[-100, "sworn"], [-61, "sworn"], [-60, "hostile"], [-21, "hostile"], [-20, "neutral"], [0, "neutral"], [19, "neutral"], [20, "friend"], [59, "friend"], [60, "ally"], [100, "ally"]]: ok(Wrath.bond(q[0]) == q[1], "%d: %s" % [q[0], Wrath.bond(q[0])])
 	var c := calm_(); var s: Sim = c[0]; var said: Array = c[1]; var w: Wrath = s.parts.wrath; var told := func() -> Array: var l := told_(said, "toast").map(func(x): return [x[1][0], x[1][1]]); said.clear(); return l
-	w.filled(0); ok(told.call().is_empty() and w.last[0] == ["filled", 10] and w.last[2] == ["rival", -5], "no word at every point, but it is known: %s" % [w.last]); w.filled(0); ok(told.call() == [["House of Hiddekel is now a friend: a contract filled", "good"]], "a friend")
+	w.filled(0); ok(told.call().is_empty() and w.last[0] == ["filled", 10] and w.last[2] == ["rival", int(Data.BONDS.rival)], "no word at every point, but it is known: %s" % [w.last]); w.filled(0); ok(told.call() == [["House of Hiddekel is now a friend: a contract filled", "good"]], "a friend")
 	w.failed(0); ok(told.call() == [["House of Hiddekel is now neutral: a contract failed", "bad"]], "no more"); s.rep[2] = -16.0; w.filled(0); ok(["House of Pison is now hostile: a favour to its rival", "bad"] in told.call(), "the rival")
 	s.rep = [20.0, 0.0, 0.0, 0.0]; w.take({bonds = 1}); w.anger(0, 50.0); ok(w.full_of[0] == 0.0, "a friend forgives"); s.rep[0] = 19.0; w.anger(0, 50.0); ok(w.full_of[0] == 50.0, "others do not")
 	s.rep = [20.0, 60.0, 0.0, -30.0]; ok([w.pays(0), w.pays(1), w.pays(2), w.pays(3)] == [Data.BONDS.pays.friend, Data.BONDS.pays.ally, 1.0, 1.0], "what they pay"); ok(w.might(3) == 1.0, "a hostile house"); s.rep[3] = -61.0; ok(w.might(3) == Data.BONDS.large, "a sworn enemy comes with more")
@@ -3153,8 +3154,8 @@ func test_wrath_rivals() -> void:
 		var n := s.rep.filter(func(x): return x >= Data.BONDS.levels.ally).size(); most = maxi(most, n); allies += int(n == 2); if n > 2 or range(2).any(func(k): return minf(s.rep[k], s.rep[k + 2]) >= Data.BONDS.levels.friend) or s.rep.any(func(x): return absf(x) > 100.0): bad += 1
 	ok(bad == 0 and most == 2 and allies > 20, "%d times wrong, two allies %d times" % [bad, allies])
 	s.rep = [30.0, 0.0, 10.0, 0.0]; w.truce.fill(0.0); for i in 3: w.filled(2)
-	ok(s.rep[0] == 15.0 and s.rep[2] >= 20.0, "whoever helps the rival loses the friend: %s" % [s.rep])
-	s.rep = [80.0, 0.0, 15.0, 0.0]; w.filled(2); ok(s.rep == [75.0, 0.0, 19.0, 0.0], "neutral at most: %s" % [s.rep])
+	ok(s.rep[0] == 30.0 + 3.0 * Data.BONDS.rival and s.rep[2] >= 20.0, "whoever helps the rival loses the friend: %s" % [s.rep])
+	s.rep = [80.0, 0.0, 15.0, 0.0]; w.filled(2); ok(s.rep == [80.0 + Data.BONDS.rival, 0.0, 19.0, 0.0], "neutral at most: %s" % [s.rep])
 ## No parties and no raids from friends, parties alone from neutral houses, both from hostile ones.
 func test_wrath_friends() -> void:
 	for q in [[60.0, false, false], [20.0, false, false], [19.0, true, false], [-20.0, true, false], [-21.0, true, true], [-61.0, true, true]]:
@@ -5901,7 +5902,7 @@ func test_covenants() -> void:
 		var part := func(l: int) -> float: return open.reduce(func(n, i): return n + (s.spice.erg_total[i] if Data.ERGS[i].level <= l else 0.0), 0.0) / s.spice.reserve
 		for l in range(1, Data.PROPHECIES.size()): ok(part.call(l - 1) >= float(Data.PROPHECIES[l].pct) - 0.001, "%s: rank %d is within reach: %.3f of %.3f" % [id, l, part.call(l - 1), Data.PROPHECIES[l].pct])
 	for id: String in ["", "swords", "first"]:
-		var s := under(id); s.level = 14; s.raid_t = 100.0; var raids := 0; for i in 20000: s.parts.wrath.anger(i % 4, 1.0); s._raid_second(); raids += int(not s.raid.is_empty())
+		var s := under(id); s.level = 14; s.raid_t = 100.0; s.rep.fill(-50.0); var raids := 0; for i in 20000: s.parts.wrath.anger(i % 4, 1.0); s._raid_second(); raids += int(not s.raid.is_empty())
 		ok((raids == 0) == (id == "swords"), "%s: %d s of raids" % [id, raids]); s = under(id); s.level = 15; s.great = true; s.raid_t = 1e9; for i in 100: s._raid_second()
 		ok(s.raid.is_empty() == (id == "swords"), "%s: the last rank" % id); s.objective = Data.step("raid"); s.raids_won = 0; s._obj_look(); ok((s.objective > Data.step("raid")) == (id == "swords"), "the guide goes on"); ok(is_equal_approx(s.price("plate"), 2.5 * (0.9 if id == "swords" else 1.0)), "%.3f for a plate" % s.price("plate")); s.credits = 0.0; ok(is_equal_approx(s.market_sell("plate", 100), under("").market_sell("plate", 100) * (0.9 if id == "swords" else 1.0)), "and sold")
 		var g := s.spawn("harvester", Vector2.ZERO, "leviathan"); g.hopper = 100.0; s.credits = 0.0; s._bulk(g, 100.0, 6.0); ok(is_equal_approx(s.credits, 600.0 * s.cost_mul() * (0.9 if id == "swords" else 1.0)), "and abroad: %.0f" % s.credits)

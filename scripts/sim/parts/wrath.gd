@@ -172,7 +172,8 @@ func muster(kind: String, house: int, at: Vector2, budget: float, opts := {}) ->
 		var x := s.rng.randi_range(1, maxi(1, sum)); var pick := "raider"
 		for k in comp: x -= 0 if no.call(k) else comp[k]; if x <= 0 and not no.call(k): pick = k; break
 		var e := s.spawn("enemy", at + Vector2(s.rng.randf_range(-far, far), s.rng.randf_range(-far, far)), pick); e.house = house; e.maxhp = Data.ENEMIES[pick].hp * (1.0 + s.level * 0.07) * s.difficulty; e.hp = e.maxhp; e.state = "walk"
-		e.band = id; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); left -= Data.ENEMIES[pick].cost; room -= 1
+		e.band = id; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); if kind == "party" and Data.RAIDS.way[house] == "shoot" and Data.ENEMIES[pick].range > 6.0: e.way = Raids.WAYS.find("shoot")   # her archers keep away here too
+		left -= Data.ENEMIES[pick].cost; room -= 1
 	return id
 ## All of them are gone, and nothing is said about it.
 func drop(id: int) -> void:

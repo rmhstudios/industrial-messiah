@@ -329,7 +329,7 @@ impl Fig {
             h.at = pt + qt.transposed() * (qb.transposed() * (h.at - hips) + pb - pt); h.tip = q * h.tip; h.edge = q * h.edge; return Some(h);
         }
         match self.anim { BLOCK => return Some(if view { Hold::of(&a.guard_view) } else { Hold::of(&arms::curve(&a.guard, t)) }), WIND if !view => return Some(Hold::of(&arms::curve(&a.wind, t))), _ => {} }
-        if !(a.two || a.carried || view) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB | VAULT | HANG) { return None; }
+        if !(a.two || a.carried || view) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | CLIMB | VAULT | HANG) || self.anim == SWIM && !view { return None; }   // through one's own eyes a swimmer keeps the weapon still, or it flails across the picture
         let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
         if !matches!(self.anim, DODGE | STAGGER) { let go = s(0.2, 2.0, flat(self.vel).length()); h.at += Vector3::new(0.0, br * 0.007 * (1.0 - go), 0.0) + if view { Vector3::ZERO } else { Vector3::new(0.0, 0.0, (self.arm[0].x - self.arm[1].x) * 0.045 * go) }; h.tip = (h.tip + Vector3::new(0.0, br * 0.012, 0.0)).normalized(); }
         Some(h)
@@ -548,7 +548,7 @@ impl Fig {
             let tip = b * Vector3::FORWARD; let palm = wrist + strokes::grasp(tip, elbow - wrist) * PALM; let far = a.edge[1] + slip; let back = a.butt - slip; let face = if st.is_some_and(|s| s.trail == Trail::Face) { a.wide } else { 0.0 }; let flat_ = Vector3::new(tip.x, 0.0, tip.z).length().max(0.2);
             let (reach, low) = if face > 0.0 { (far, above(palm + tip * far + b * Vector3::DOWN * face) - 0.04) } else { (far, above(palm + tip * far)) }; let butt = above(palm - tip * back);
             let hold = st.map_or(0.0, |s| crate::noise::smooth(s.down[0] - 0.03, s.down[0], self.t) * (1.0 - crate::noise::smooth(s.down[1] - 0.05, s.down[1], self.t))); let brace = hold > 0.0 && a.edge[1] > 1.5;
-            let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-0.45, 0.45) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
+            let most = if self.low == SLIDE { 1.2 } else { 0.45 }; let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-most, most) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
             if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
         }
         let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip;

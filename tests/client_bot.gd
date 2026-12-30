@@ -343,7 +343,7 @@ func raid() -> bool:
 			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()
 			else:
 				var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
-				if near: key(KEY_W, near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0); duel(near)
+				if near: duel(near); _go(near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0, false)   # round the cottage, not against its wall for as long as they burn it
 			if me.parries > had: _parried += 1
 			had = me.parries; await get_tree().process_frame
 		var left := {}; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": left[e.sub] = left.get(e.sub, 0) + 1

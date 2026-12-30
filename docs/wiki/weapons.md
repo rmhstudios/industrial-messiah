@@ -19,6 +19,8 @@ The numbers are those of tier 1. All do about the same damage a second with quic
 
 ## What only each one does
 
+**6** does it (controller: guard and press the right stick). The sword thrusts, only just after a parry. The spear is set against the ground until you press again, move off or strike. The others strike a blow of their own, no oftener than a heavy one.
+
 | Weapon | |
 |---|---|
 | **Sword** | A blow within half a second of your parry is a thrust that no guard and no halo stops. At tier 5 it is the **Flaming sword**, with the coal from the altar in it |

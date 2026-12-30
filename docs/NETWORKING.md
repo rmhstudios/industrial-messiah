@@ -112,6 +112,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | the console: `dev [kind, text]`, a row of its log. `dev_do ["salt", bytes]` to whoever asked, `dev_do ["cheats", false]` to all. The variables are in the state, `parts.dev`: `vars` with what differs from the default, `god`, `buddha`, `notarget`, `free`, `cheated`. A guest believes only names that have the flag `SERVER`, and no more than 200 rows a second | on use | 0, reliable |
 | host to client | `ark_list [rows]`: the answer, only to whoever asked. A row is `[part, kind, id, name, icon]`, the goods themselves stay with the host | when its window opens or somebody loads | 0, reliable |
 | host to client | `ark_shut [seed]`: the door of the ark is shut, and this is the garden after the next light. Everybody begins to make its land (`Terrain.ahead`). Whoever joins later finds it as `next` in what the part `flood` greets them with | when the dark begins | 0, reliable |
+| host to guest | an online world: `passing [peer, name]`, who takes over, 0 when nobody does, and `passing []` once a second as a sign of life while time stands still. `yours bytes`: the whole save, in pieces like a `welcome`, only to who takes over. `go [epoch]`: take it now. `moved []`: ask the site where the world is. `folk {peer: account}`: only to the owner, when somebody comes or goes | when hosts change | 0, reliable |
+| guest to host | `_yours(took)`: they run the world now, or cannot | once | 0, reliable |
 
 `state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom. `state.parts.lazarus` is there while it is needed: `bodies`, who lies and waits, and `linen`, who wears it for how many seconds. Who is in a belly is no state of its own: they sit on the serpent, on a seat from 100 on.
 
@@ -257,6 +259,42 @@ What `Net` keeps about a line goes into `Net._lose`, `Net.stop` and `pass_on`, a
 
 Whoever joins during the hush gets the old world and seconds later the new one. Whoever drops out comes back into whichever there is, under their own name: `Flood.heir` copies `salt` and `folk`, but not `stays`: in the new garden nobody has built anything yet. On a dedicated server with nobody on it the flood stands still like everything else.
 
+## Online worlds
+
+A world can live on RMH Studios instead of on somebody's computer. It runs only while somebody is in it, on the machine of whoever came first, and goes from one to the next as they leave. The site keeps the save, the list, the codes and passwords, and says who hosts. Its half of the contract is `docs/hosted-worlds.md` in the repository of the site. Change both together.
+
+| File | What |
+|---|---|
+| `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`) |
+| `scripts/online.gd` | The autoload `Online`: the worlds, the way in, hosting, changing hosts |
+| `scripts/crossing_line.gd` | The way through home routers: `Host` for the one, `Way` for the others |
+| `scripts/errand.gd` | One HTTPS request on a thread of its own |
+| `scripts/net.gd` | Everything else, as in any other game. `Net.keeper` is set in an online world, and then `Online` decides who comes in, what becomes of a dead line and what happens before we leave |
+
+**The key.** OAuth with PKCE, no secret in the game. The browser comes back to a port on 127.0.0.1 that only answers to the word that went out with the question. The key is in `user://account.json`, readable for the player alone, never in a log and never sent anywhere but to the site it came from. Each renews itself with a word that is good for one use, so all who need a key wait for the same renewal. `Account.step` drives everything that waits here, not `process_frame`: when the game ends it goes on while the window stands still.
+
+**Who comes in.** The site checks code and password and gives a guest a ticket. It goes behind the build in `_hello`, and `Online.vouch` checks it without asking anybody: the proof, the world, the epoch, the time. The name and the id in it count, not those the guest says. So `Net.lock` is empty here. **Nobody ever reads an address**: `party.at` is empty, there is no beacon on the network at home, and the console of the host shows none either.
+
+**The way in.** `CrossingLine.Way` calls all addresses of the host's own network at once, and beside that asks the crossing on one more port. That one first tries straight through both routers for 1.6 s, then through the crossing. Whatever answers first is the line, and `Net.take` goes on with it. The crossing passes on packets it cannot read, every guest under a port of its own, so ENet sees nothing unusual.
+
+**Hosting.** A `beat` every 10 s keeps the world ours for 30 s. The save goes to `user://online/ID.sav` every minute like any other and from there to the site. Everything carries the epoch, and the site takes nothing from an old one. The answer `not_host` ends it at once (`_dethroned`): we slept too long, somebody else has the world, and we go in again as their guest.
+
+**No save is lost.** Until the site has a save, `user://online/owed.json` says so. It is offered again with the next `beat`, at the next start and before the next way in, for as long as nobody else has gone on with the world. A save that cannot be read is never replaced by an empty garden: then nobody gets in, and the owner can go back to an older one.
+
+**Changing hosts, as planned.** Whoever hosts leaves, quits or closes the window:
+
+1. Time stands still, everybody keeps the last picture with a line of words (`Crossing.say`), and `passing` tells them why.
+2. One save is written, with what those who stay carry and where they are (`Sim.to_pass`). It goes to the site and, as `yours`, to the one with the shortest line whose world stands.
+3. `pass` at the site, then `go`. That one joins, gets the next epoch, opens a port and says `_yours(true)`. If nothing comes for 12 s the next one is asked. If nobody can, the world rests.
+4. `moved` to all. They ask the site, get a new ticket and connect. The old host goes once they have.
+5. `_cross` in `main.gd` builds the world again behind the picture, as after a flood. The land is the same, so it is kept (`TerrainView.kept`), which is most of the work. Then everybody stands where they stood and looks where they looked (`Online.back`).
+
+**After a crash** the guests hear nothing for 8 s. They ask the site with `lost`, and keep listening: if the host is heard again before there is an answer, nothing has happened. The site waits until it has not heard the host for 13 s, then the first who asks opens the last save. Up to a minute of work is gone, never more.
+
+Nothing here may wait for the disk, the site or a peer without an end. The longest a closed window can take is 45 s, with a site that does not answer and guests who do not go. It is usually under one.
+
+**On your own machine**: `--site http://127.0.0.1:PORT` or `MESSIAH_SITE`. Without encryption only there. `MESSIAH_BROWSER` is a program that gets the page in place of the browser.
+
 ## Testing
 
 `tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`. `KBIT=256` makes the line of every client that narrow, each way, with a queue of `QUEUE` (300) ms.
@@ -265,6 +303,7 @@ Whoever joins during the hush gets the old world and seconds later the new one. 
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
 - `tests/flood.sh`: four crews go over into the next garden with real games. A host with two guests on a bad line, the same with one who is killed, one who comes late and one who stands still, a dedicated server that is empty for a moment and started again afterwards, and a host alone. And a host that is killed between the landing and its own new world: what was done until the door shut is kept. All others must stand in the same new world without a menu, and the old one must still open.
+- `tests/online.sh [scene ...]`: real games against a stand-in for the site and its crossing (`tests/online.py`), which keeps to the same rules about hosts and epochs. Three leave one after the other, a host is killed, one sleeps too long, the site is away, and two find each other only through the crossing. It measures how long nobody could play.
 - `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. In simulated time: every picture is 1/60 s however long it takes, the two real games take turns, one picture each, and the word that passes the turn carries the clock (`Net.clock`). What one sends is at the other in the same picture every time, and an answer takes three of them, 50 ms, so what has to be there at once cannot have waited for the host. So a scene hardly depends on how quick the machine is or which scene came before it, and a pair of games plays many. See `tests/crew_pair.gd`. ENet has the engine's clock and cannot be simulated: with `LAG` the two run side by side on the clock of the wall, and `still`, which is about ENet's patience, always does. Anything that two people do to each other or play together gets a scene. `naming`: both ask for the name of the same beast in the same moment. `helper`: a tame one while its person rides, is carried and falls. `flood`: the whole end of a garden by keys and mouse, from the table to what stands in the next one. What a scene can do: `tests/crew_bot.gd`. The scene `deck` compares where somebody walks on the Behemoth with where the host shows them at the same moment of their clock: at most 0.3 m apart, and whoever stands does not move at all. Two things it counts by themselves. In the 0.2 s after somebody got on they can be up to 1 m apart, because each machine has the hull at another moment of its way. And where one of the two machines falls silent for a third of a second, the other lets the person go on for up to 0.25 s and slides them back: about a metre after 0.35 s, 5 m at the 40 m/s of a wheel of eyes. Such pictures have limits of their own, and there may only be few of them (`CrewScene.silences`).
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.

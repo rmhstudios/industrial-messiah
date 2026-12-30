@@ -331,7 +331,7 @@ func _captain(k: Held, dt: float) -> void:
 	if k.shut or k.called and k.cap != SLEEPS:
 		if court.is_empty(): _still(k); return
 	elif k.stands and not k.fallen and not k.own and k.bars == 3:
-		if court.is_empty(): return
+		if court.is_empty() or not s.aboard.is_empty(): return   # a world has just passed to another machine: nobody is shut out who is still on the way
 		var half: float = Keeps.N * Keeps.TILE * 0.25; var m := Keeps.middle(s.terrain, k.id)
 		if s.players.values().any(func(p: Sim.P): var q := (p.p2() - m).abs(); return _alive(p) and maxf(q.x, q.y) < half and not p in court): return
 		k.shut = true; _show(k); _call(k); s.toast("The inner gate falleth shut", "bad")

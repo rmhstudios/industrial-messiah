@@ -331,6 +331,23 @@ func test_keep_strange_save() -> void:
 		s.parts.keep.take(bad); run(s, 0.3); ok(s.parts.keep.state().k.size() == 4 and s.parts.keep.state().k[0][1] & KeepRules.STANDS, "%s" % [bad])
 		if bad.get("og") is Dictionary and bad.og.get("living") is Dictionary: ok(k_(s).living == {2: ["raider"]} and k_(s).bars == 3, "%s %d" % [k_(s).living, k_(s).bars])
 
+## The world passes to another machine while a crew is behind the shut inner gate: nobody is stuck, what was done stays done, and it falls shut anew when all are back.
+func test_keep_pass() -> void:
+	var ids := ["00000000000000a1", "00000000000000a2", "00000000000000a3"]
+	var s := under(""); s.leave(1); s.raid_t = 0.0; s.level = 8; s.raids_won = 1; s.parts.wrath.parties = 1
+	for i in 3: s.join(i + 1, char(65 + i), ids[i])
+	s.add_part("captains", Captains_.new()); run(s, 0.1); for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true
+	court_(s); var k := k_(s); ok(k.shut and k.cap != KeepRules.SLEEPS, "shut behind the crew")
+	var at: Vector3 = s.players[2].pos; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_pass([2, 3]))); ok(Sim.sound(d), "sound")
+	var t := Sim.from_save(d); t.add_part("captains", Captains_.new()); var u := k_(t); t.raid_t = 0.0
+	t.join(1, "B", ids[1]); t.parts.dev.god[1] = true; run(t, 0.3)
+	ok(t.players[1].pos.distance_to(at) < 0.1, "back where they stood, on the same ground: %s %s" % [t.players[1].pos, at])
+	ok(not u.shut and u.bars == 3 and u.cap == KeepRules.SLEEPS and not KeepWalls.of(t.terrain, M).nat.gone(Keeps.to_map(t.terrain, M, t.players[1].p2()), Keeps.pairs(M, "G")[0][0] + Vector2(-5, 0)) == INF, "one is back, the gate stands open, the way out is free")
+	t.join(2, "C", ids[2]); t.parts.dev.god[2] = true; run(t, 0.3); ok(u.shut and t.parts.captains.woken == [M], "all who were expected are there: it falls shut and he wakes anew")
+	for p: Sim.P in t.players.values(): p.dead = 5.0
+	run(t, 0.3); ok(not u.shut, "and opens when they fall")
+	s.forget(); t.forget()
+
 # ---------------------------------------------------------------- with the walls
 ## No enemy is ever in a wall, and they come to whoever stands a chamber off, round the corners and through the door.
 func test_keep_ways() -> void:

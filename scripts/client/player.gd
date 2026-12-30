@@ -20,6 +20,7 @@ var bound := false          ## no running, fighting, building, dodging
 var manner := 0             ## this action instead of the chosen one, with empty hands
 var guide := Callable()     ## func(dt: float) -> void: moves `pos` and `body_yaw` instead of `_physics`
 var focus := Vector3.INF    ## what the camera follows instead of `pos`, from outside
+var film: Object; var filmed := false   ## a scene is over your view, see Scene. filmed: you are seen from outside, whole
 var tumbling := false       ## through the air without a say in it, see `fling`
 var swims := false          ## no ground under the feet, see `_swim`
 var _low := 0.0            ## 1: you lie there as a body, seen from above, below the words in the middle
@@ -817,9 +818,11 @@ func tick(dt: float) -> void:
 	elif not (dead or vehicle or worm or guide.is_valid()): w.feature("village").reach(dt)
 	if pose >= 0: anim = pose
 	if vehicle or worm or on and not decked() or guide.is_valid() or tumbling or dead: gait.rest(dt)
-	if camera_owned: _camera(dt)
+	if camera_owned:
+		if film: film.before()
+		_camera(dt); if film: film.shoot(dt)
 	w.ents.own(dt)
-	_aim(); if target.get("use", "") in WORK and w.full(): target = {}
+	_aim(); if film or target.get("use", "") in WORK and w.full(): target = {}
 	_send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(_loud()) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
@@ -840,7 +843,7 @@ func see(own: bool) -> void:
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
 var rest := 0.0   ## degrees the camera sees while nothing widens its view: no speed, no blow. 0: as many as it has. Dabs of paint keep to this, see World._lens
-func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite())
+func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite()) and not filmed
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): rest = _fov; return
 	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var only := want and only_eyes(); if only: _in = 1.0; _sit = 0.0; _glass = 0.0   # at once

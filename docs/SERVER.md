@@ -30,7 +30,7 @@ rcon save
 
 The word never crosses the line. After five wrong ones that player and their address wait a minute.
 
-What the server runs by itself for every world stands in `cfg/server.cfg`, beside the folder `saves`: one command a line, for example `sv_plagues 0`. All of them: [CONSOLE.md](CONSOLE.md).
+What the server runs by itself for every world stands in `cfg/server.cfg`, beside the folder `saves`: one command a line, for example `sv_plagues 0`. All of them: [the console](wiki/console.md).
 
 ## Keep it running (Linux with systemd)
 

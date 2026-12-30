@@ -1,0 +1,162 @@
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND -->
+# Factory
+
+Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
+
+![The buildings side by side, with streams in front](img/works.jpg)
+
+## Streams
+
+| | A minute | Tiles a second |
+|---|--:|--:|
+| Stream | 120 | 2 |
+| Burrow | 300 | |
+| Fast stream | 300 | 5 |
+| Parting of waters, discerning eye | 600 | |
+| Rushing stream | 600 | 10 |
+
+- A tile holds one item. There are no lanes: whatever joins a stream shares the same 120, 300 or 600.
+- A burrow passes 300 a minute, also on a rushing stream.
+- Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
+- Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side.
+- Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
+- Two streams cannot cross. A line drawn across another takes over the tile where they meet. Go under it with a burrow.
+
+**Merging.** A stream takes goods from behind and from both sides, never from the front. When both lines are full, one goes first and the other waits. They do not take turns.
+
+**Splitting.** A stream has one way out. To branch off, set a parting of waters into it.
+
+![Goods float down a stream between the workshops](../../media/streams.jpg)
+
+## Parting of waters, discerning eye, burrow
+
+- **Parting of waters**: gives to up to three sides in turn. A side that is full or blocked is skipped. It never gives back to where the item came from. A machine that touches it is a way out, too.
+- **Discerning eye**: press E and choose an item. That item goes straight on, everything else leaves by the two sides in turn. If the way of the item in front is blocked, all wait. With nothing chosen, everything leaves by the sides.
+- **Burrow**: place two that face the same way, the second at most six tiles further on. The first is the way in, the second the way out.
+
+## Machines
+
+- A machine takes goods from any stream that leads into it, on any side.
+- It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
+- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned. The goods it had taken in go back to your stores.
+- It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
+- **Ore miners** stand on a vein, 60 ore a minute. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+
+A sign floats over a machine that has stood still for a few seconds, and looking at it says why:
+
+| Sign | Meaning |
+|---|---|
+| A dot in the colour of a good | It waits for that good |
+| Three bars | No room for what it makes |
+| → | No stream leads away |
+| ? | Nothing chosen yet |
+| … | A wellhouse that has come down to what it leaves in your stores |
+
+### Residue
+
+Refining makes one residue with every refined manna, and both leave on the same streams. When the residue has nowhere to go, the refinery stops at four pieces of it. Lead both into your cottage at first. Once the stores are full of residue the line stops, so use it up in fireforged steel, manna fuel or serpent feed, or lead it into a [Tower of Babel](trade.md#tower-of-babel).
+
+## Stores
+
+Your stores are one, wherever you are. The limit counts for each item by itself.
+
+| | Room for each item |
+|---|--:|
+| Nothing built yet | 60 |
+| Cottage | 400 |
+| Shelves | +300 |
+| Granary | +1,500 |
+
+A Group has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
+
+- **Streams** put goods into your stores only at the cottage. A granary only adds room.
+- **By hand** you unload with E within 13 m of the middle of the cottage or 6 m of shelves. There you also take goods out and use the hand press. A granary does not count.
+- **Building, research and trade** take from the stores at any distance.
+- **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit is lost. A harvester keeps it in its hold.
+- What you take down comes back in full, also above the limit.
+
+**Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
+
+**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
+
+## Power
+
+There are no cables. All sources feed all machines.
+
+- **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on.
+- A machine that waits draws a fifth of its power. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
+- Nothing stores power. Plan for the night.
+
+| Source | kW | |
+|---|--:|---|
+| Cottage | 40 | Always |
+| Wind flower | 24 | Up to 43 in a storm. 20 % more on living land, 20 % less on withered |
+| Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day |
+| Burning bush | 160 | 12 manna fuel a minute |
+| Pillar of fire | 900 | 6 pots of manna a minute |
+
+The last two burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
+
+## What makes machines faster
+
+| | |
+|---|---|
+| [Pilgrims](pilgrims.md) | 0.5 % each, up to 50 %. Miners and spires as well |
+| [Psalm of Labour](research.md#psalms) | 4 % a verse |
+| [Fruitfulness](forbidden-fruit.md) | 3 % |
+| A kept [seventh day](seventh-day.md) | 8 % until the next one |
+| [Withered land](land.md) | Up to 12 % for fires, halls, refineries and baskets |
+
+Living land gives no speed. There, up to 6 % of all pieces come out double. Faster machines eat more, so check that the streams keep up. The Tower of Babel sells at the same speed whatever you have learned, it only needs its power.
+
+## Ratios
+
+At normal speed and with enough power:
+
+| To make, a minute | Machines | Fed by |
+|---|---|---|
+| 60 iron plates | 2 refiner's fires | 2 miners on iron, one full stream |
+| 120 copper wire | 4 fires | 2 miners on copper, one full stream |
+| 60 glass | 3 fires | 2 whelk pumps |
+| 60 gearsets | 3 craftsmen's halls | 120 plates: 4 fires, 4 miners |
+| 60 circuits | 4 halls | 180 wire: 6 fires, 3 miners. 60 glass: 3 fires, 2 pumps |
+| 120 refined manna, 120 residue | 4 refineries | 360 raw manna |
+| 60 pots of manna | 3 halls | 120 refined manna, 60 plates |
+| 60 manna fuel | 3 refineries | 120 residue, 60 water: 2 dew lilies |
+
+So the residue of four refineries lights five burning bushes, 800 kW. For any other line, divide what you need by the "A minute" column under [recipes](items-and-recipes.md#recipes).
+
+## From ore to living water
+
+```mermaid
+flowchart LR
+  FE[Iron ore] --> PL[Iron plate]
+  CU[Copper ore] --> WI[Copper wire]
+  SA[White sand] --> GL[Glass]
+  RM[Raw manna] --> RF[Refined manna]
+  RM --> RE[Manna residue]
+  PL --> GE[Gearset]
+  PL --> ST[Fireforged steel]
+  RE --> ST
+  WI --> CI[Circuit]
+  GL --> CI
+  GE --> MO[Motor]
+  WI --> MO
+  ST --> MO
+  CI --> CO[Logic core]
+  RF --> CO
+  MO --> CO
+  RE --> FD[Serpent feed]
+  WA[Water] --> FD
+  FD --> BI[Serpent gall]
+  FD --> TO[Serpent scale]
+  WA --> TO
+  RF --> ES[Manna essence]
+  BI --> ES
+  GL --> ES
+  ES --> LW[Living water]
+  TO --> LW
+  CO --> LW
+```
+
+[All pages](README.md) · [Items and recipes](items-and-recipes.md) · [Buildings](buildings.md) · [Trade](trade.md) · [Chariots](chariots.md)

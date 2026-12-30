@@ -1,4 +1,5 @@
-# The developer console
+<!-- from: scripts/console.gd scripts/cvars.gd scripts/con_commands.gd scripts/sim/parts/dev.gd scripts/client/features/dev.gd Data.DEV -->
+# Developer console
 
 The key left of 1 opens and closes it, in the menu and while you play. *Settings, Game, Developer console* turns it off. It works as in games with the Source engine, down to the names of commands wherever this game has the same thing.
 
@@ -10,7 +11,7 @@ A name alone shows a variable, a name and a value set it. `;` separates commands
 
 They need `sv_cheats 1`, which only the host can set. It is 0 again in every world that is opened. While it is on, everybody in the crew may cheat, but only the host may do it to others.
 
-**A world in which a cheat has had an effect gives no more deeds, for good**, as what was won is saved too. `sv_cheats 0` puts all cheat variables back and ends god and noclip.
+**A world in which a cheat has had an effect gives no more [deeds](deeds.md), for good**, as what was won is saved too. `sv_cheats 0` puts all cheat variables back and ends god and noclip.
 
 | For yourself | |
 |---|---|
@@ -38,7 +39,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## The host
 
-`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [SERVER.md](SERVER.md).
+`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
 
 ## Sessions
 
@@ -71,3 +72,5 @@ They are in the folder `cfg` of the game's user folder:
 `config.cfg` is written by the game: binds, aliases and variables that are kept. `autoexec.cfg` is yours and runs at every start, `server.cfg` in every world that you host. `exec NAME` runs any other. `--exec "line; line"` behind `--` on the command line does the same once.
 
 Passwords are never written there, nor into the log.
+
+[All pages](README.md) · [Controls](controls.md) · [Settings](settings.md) · [Multiplayer](multiplayer.md)

@@ -19,6 +19,8 @@ The industrialization of paradise, for 1 to 8 players. Gather manna by hand, the
 
 Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
+**[Read the wiki](docs/wiki/README.md)**: every mechanic, item, building and key.
+
 ## Play
 
 Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
@@ -42,11 +44,12 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
-| H | plant a ram's horn | L | call the seraph for a giant harvester |
+| H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
 | O | tablets: carve what you built, lay it again | S, on a serpent | hold it back, so that others can climb on |
-| Z | mirror a tablet before you lay it | the key left of 1 | developer console: [docs/CONSOLE.md](docs/CONSOLE.md) |
+| G | halo, on and off | | [all keys and buttons](docs/wiki/controls.md) |
+| Z | mirror a tablet before you lay it | the key left of 1 | developer console: [docs/wiki/console.md](docs/wiki/console.md) |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
@@ -58,7 +61,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Friends ride along** on whatever one of you drives: press E beside it. Up to four hold on behind whoever rides a serpent, once it is held back. Your hands stay free, and you may leap off at any time. A long hard turn shakes the last one off.
 
-**The Behemoth carries a village.** Walk up the stair at its tail, or climb the ladder that hangs from it where the ground falls away. Build on its back as at home, up to 60 pieces: a room, a bed to wake in, shelves, chests, watching eyes. All of it goes wherever the tortoise goes, by land or under the seraph.
+**The Behemoth carries a village.** Walk up the stair at its tail, or climb the ladder that hangs from it where the ground falls away. Build on its back as at home, up to 60 pieces: a room, a bed to wake in, shelves, chests, watching eyes. All of it goes wherever the tortoise goes, by land or under the cherub.
 
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
 
@@ -99,11 +102,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | LB (L1) | build menu | build menu | build menu | build menu |
 | RB (R1) | broken steps. With the left stick pressed: kneel | broken steps | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
-| D-pad left, right | dismantle, halo | dismantle, halo | seraph (giants), halo | halo |
+| D-pad left, right | dismantle, halo | dismantle, halo | cherub (giants), halo | halo |
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
+While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|

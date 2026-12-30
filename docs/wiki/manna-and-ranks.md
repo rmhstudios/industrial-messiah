@@ -84,9 +84,8 @@ With rank come other things:
 |---|---|
 | 1 and each one after | A fruit ripens on the [forbidden tree](forbidden-fruit.md) |
 | 2 | Houses send [contracts](trade.md#contracts) |
-| 3 | [Raids](houses-and-raids.md) begin, and grow with every rank from 4 on |
-| 4 | [Plagues](plagues.md) may come |
-| 6 | Rogue [serpents](serpents.md) come for your base now and then |
+| 3 | If you have not beaten a [raid](houses-and-raids.md) yet, one comes within 4 minutes. Raids grow with every rank, faster from here on |
+| 4 | [Plagues](plagues.md) may come, and rogue [serpents](serpents.md) come for your base now and then |
 | 15 | A rogue serpent rises at once, and a raid more than twice as large sets out |
 | 16 | The [stone table](flood.md) appears. The garden goes on for as long as you like |
 

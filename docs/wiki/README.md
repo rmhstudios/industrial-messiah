@@ -25,7 +25,8 @@ flowchart LR
 | [Controls](controls.md) | Every key and controller button |
 | [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
-| [Settings](settings.md) | Options, saves, what your machine needs |
+| [Settings](settings.md) | Options, saves, updates, what your machine needs |
+| [Console](console.md) | Commands, cheats, keys of your own |
 
 ## The factory
 

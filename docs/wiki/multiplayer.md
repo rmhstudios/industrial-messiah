@@ -15,7 +15,7 @@ Up to 8 players share one garden, one store and one purse. One of you hosts, and
 
 Choose *Join a crew*, enter the address and, if there is one, the password. An address looks like `203.0.113.9:24545`. Games in your own network are listed and need no address.
 
-Everybody needs the same version and build of the game. If they differ, the message says who has the older one.
+Everybody needs the same version and build of the game. If they differ, the message says who has the older one. The game [updates itself](settings.md#updates) at the next start.
 
 ## Crew size
 

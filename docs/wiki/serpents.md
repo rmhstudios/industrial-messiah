@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
 # Serpents
 
 Serpents swim under the grass and hunt by noise. One can kill you, wreck a harvester or carry you across the garden, depending on how you treat it.
@@ -42,7 +42,7 @@ A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 
 
 ## Rogue serpents
 
-From rank 6 a rogue serpent comes every 40 to 60 minutes. Noise does not matter to it. It goes for buildings, first for harvester pads, manna spires and serpent baskets, and it crosses rock up to 70 m from the middle of the garden. It strikes until it has hit five times, then it circles. [Great bows](defence.md) are made for it.
+From rank 4 a rogue serpent comes every 25 to 40 minutes. Noise does not matter to it. It goes for buildings, first for harvester pads, manna spires and serpent baskets, and it crosses rock up to 70 m from the middle of the garden. It strikes until it has hit five times, then it circles. [Great bows](defence.md) are made for it.
 
 ## Deep grass and the ram's horn
 

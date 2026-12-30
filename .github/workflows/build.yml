@@ -15,36 +15,38 @@ env:
 
 jobs:
   # A merge into main usually has exactly the files its pull request was built and tested with. Then `run` is the id of that run: nothing below is
-  # built or tested again, the release takes the builds from there. Empty: everything is built here.
+  # built or tested again, the release takes the builds from there. Merged before that run was through: it is waited for. Empty: everything is built here.
   built:
     name: Already built
+    if: github.ref == 'refs/heads/main'   # everywhere else it is skipped, and nobody waits for it
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 50   # tools/ci/built.sh waits up to 45
     permissions: { contents: read, actions: read }
     outputs: { run: '${{ steps.find.outputs.run }}' }
     steps:
       - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: tools/ci }   # only the names of the files are needed
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
-          [ "$GITHUB_EVENT_NAME/$GITHUB_REF" = push/refs/heads/main ] || exit 0
-          RUN=$(tools/ci/built.sh "$T" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
-        with: { name: 'tree-${{ steps.find.outputs.tree }}', path: tree.txt, overwrite: true }
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # One job per system, so nothing waits for a machine it does not need.
+  # One job per system, so nothing waits for a machine it does not need. Most changes leave the Rust core alone: then the finished library comes from
+  # an earlier run, of this pull request or of main, see `keep`.
   native-linux:
     name: Rust core (${{ matrix.name }})
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps: &build
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - id: core
+        uses: actions/cache@v4
+        with: { path: native/bin, key: "core-${{ matrix.name }}-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}", enableCrossOsArchive: true }
+      - if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
@@ -52,26 +54,45 @@ jobs:
           key: cargo-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
           restore-keys: cargo-${{ matrix.name }}-
       - name: Build
+        if: steps.core.outputs.cache-hit != 'true'
         shell: bash
         env: { MACOSX_DEPLOYMENT_TARGET: '13.0' }
         run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
+      - id: tree   # tells main later which files this run was about, see tools/ci/built.sh
+        if: matrix.name == 'linux' && github.event_name == 'pull_request'
+        run: T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+      - if: steps.tree.outputs.tree
+        uses: actions/upload-artifact@v4
+        with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true }
 
   native-test:
     name: Test (rust)
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: cd native && cargo test --locked
+      - id: core
+        uses: actions/cache@v4
+        with: { path: native/tested, key: "core-tested-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}" }   # saved only if this job passes
+      - if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-test-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-test-
+      - if: steps.core.outputs.cache-hit != 'true'
+        run: cd native && cargo test --locked && touch tested
 
   native-windows:
     name: Rust core (${{ matrix.name }})
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -81,56 +102,69 @@ jobs:
   native-mac:
     name: Rust core (mac)
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - id: core
+        uses: actions/cache@v4
+        with: { path: native/bin, key: "core-mac-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}", enableCrossOsArchive: true }
+      - if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             native/target
           key: cargo-mac-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*') }}
           restore-keys: cargo-mac-
-      - run: tools/ci/mac_core.sh
+      - if: steps.core.outputs.cache-hit != 'true'
+        run: tools/ci/mac_core.sh
       - uses: actions/upload-artifact@v4
         with: { name: native-mac, path: native/bin/libmessiah_native.dylib, if-no-files-found: error }
 
+  # Tests wait for no other job: each machine takes the Rust core that is kept, or builds it itself after a change to it.
+  # Each row is one machine and takes about as long as the others. What measures time stands beside others here but never runs beside them.
   test:
-    name: Test (${{ matrix.suite }})
-    needs: native-linux
+    name: Test (${{ matrix.suites }})
+    needs: built
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, client half 1, client half 2, balance, covenants, defence, opening, tow, pad, play, net, crew half 1, crew half 2, flood, voice, feel, frames, discord, saves, dye] }
+      matrix: { suites: [unit, covenants, client frames opening, check balance saves, net feel, flood discord, play voice tow, dye pad defence, crew1/4, crew2/4, crew3/4, crew4/4] }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: native-linux, path: native/bin }
+      - id: core
+        uses: actions/cache/restore@v4
+        with: { path: native/bin, key: "core-linux-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}", enableCrossOsArchive: true }
+      - if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-linux-
+      - if: steps.core.outputs.cache-hit != 'true'
+        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.so bin/
       - uses: actions/cache@v4
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - id: import
+        uses: actions/cache/restore@v4   # what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
+        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
       - run: tools/ci/import.sh
-      - run: |
-          case "${{ matrix.suite }}" in
-            check) tools/check.sh; tests/metal.sh ;;
-            unit) PART=unit tests/run.sh ;;
-            "client half 1") PART=client HALF=1 tests/run.sh ;;   # both, or some tests run nowhere
-            "client half 2") PART=client HALF=2 tests/run.sh ;;
-            covenants) tests/balance.sh covenants ;;
-            "crew half 1") HALF=1 tests/crew.sh ;;   # both, or some scenes run nowhere
-            "crew half 2") HALF=2 tests/crew.sh ;;
-            play) LIMIT=900 tests/play.sh ;;
-            dye) sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null; tests/dye.sh ;;   # looks at a real window
-            frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches
-            *) tests/${{ matrix.suite }}.sh ;;
-          esac
+      - if: startsWith(matrix.suites, 'check') && steps.import.outputs.cache-hit != 'true'   # one machine keeps it for all
+        uses: actions/cache/save@v4
+        with: { path: .godot, key: '${{ steps.import.outputs.cache-primary-key }}' }
+      - run: tools/ci/suites.sh ${{ matrix.suites }}
 
   export:
     name: Export (${{ matrix.preset }})
     needs: [native-linux, native-windows, native-mac]
+    if: ${{ !cancelled() && needs.native-linux.result == 'success' && needs.native-windows.result == 'success' && needs.native-mac.result == 'success' }}   # said here, because `built` is skipped mostly, and that would skip all below it
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     strategy:
@@ -150,6 +184,8 @@ jobs:
             ~/godot
             ~/.local/share/godot/export_templates
           key: godot-templates-${{ env.GODOT_VERSION }}
+      - uses: actions/cache/restore@v4   # what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
+        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
@@ -168,6 +204,7 @@ jobs:
   whole:
     name: Builds complete
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs: { missing: '${{ steps.look.outputs.missing }}' }
@@ -182,25 +219,35 @@ jobs:
           python3 -I tools/ci/pck.py same dist/IndustrialMessiah-macos/IndustrialMessiah.zip dist/IndustrialMessiah-linux/IndustrialMessiah.pck | tee same.txt
           echo "missing=$(grep -oE '[0-9]+ missing' same.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-  # The release has the Windows build as one single file too. It has to start on a real Windows, with nothing beside it.
+  # The release has the Windows build as one single file too. It has to start on a real Windows, with nothing beside it. And every build has to put a
+  # newer one in its own place: every player gets the next version by that.
   one-file:
-    name: Single exe (windows)
-    needs: whole
-    runs-on: windows-latest
-    timeout-minutes: 15
+    name: ${{ matrix.name }}
+    needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Single exe (windows), os: windows-latest, dir: windows, run: KINDS=one tests/one.sh build/IndustrialMessiah.exe }
+          - { name: Update (windows), os: windows-latest, dir: windows, run: KINDS=zip tests/update.sh build/IndustrialMessiah.exe }
+          - { name: Update (linux), os: ubuntu-22.04, dir: linux, run: tests/update.sh build/IndustrialMessiah.x86_64 }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: "tests\ntools\nmedia/steam/icons" }
       - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-windows, path: windows }
-      - run: tests/one.sh windows/IndustrialMessiah.exe
+        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: build }
+      - run: ${{ matrix.run }}
 
   # Only after a change to a shader or a new Godot version. This build takes the place of the one from Linux, and what was compiled is kept
   # for the next push to the same pull request.
   mac:
     name: Shaders (mac)
     needs: whole
-    if: needs.whole.outputs.missing != '0'
+    if: ${{ !cancelled() && needs.whole.result == 'success' && needs.whole.outputs.missing != '0' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -237,3 +284,39 @@ jobs:
         with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/release.sh
+
+  # Pull requests only see what they kept themselves and what main has kept. Main builds nothing if a pull request already did, so it takes this from there.
+  keep:
+    name: Keep for later runs
+    needs: built
+    if: needs.built.outputs.run && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "core=${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}" >> "$GITHUB_OUTPUT"; touch native/tested
+      - uses: actions/cache/save@v4
+        with: { path: native/tested, key: 'core-tested-${{ steps.key.outputs.core }}' }
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-windows, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-windows-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-mac, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-mac-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-linux, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - uses: actions/cache@v4
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - uses: actions/cache@v4
+        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
+      - run: tools/ci/godot.sh $GODOT_VERSION
+      - run: tools/ci/import.sh

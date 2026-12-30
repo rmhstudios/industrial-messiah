@@ -20,7 +20,7 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 ## Laying
 
 1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
-2. Its shape appears where you look. **R** turns it.
+2. Its shape appears where you look. **R** turns it, **Z** mirrors it.
 3. The left mouse button lays it. The right mouse button ends it.
 
 - It costs what its pieces cost one by one. The card shows the sum. If the stores lack anything, nothing is laid.

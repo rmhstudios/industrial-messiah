@@ -38,11 +38,13 @@ func act(a: String, d := []) -> void:
 			var p: Dictionary = w.my_stat()[3]; var got := {}; for k in p: got[k] = -mini(p[k], int(w.st.cap - w.st.storage.get(k, 0)))
 			_spend(q, got); w.my_stat()[3] = {}; mine = q
 		"ark_give": _spend(q, {d[0]: d[1]})
-		"feed": if w.st.storage.get("canned", 0) >= Data.MULTITUDE.feed: _spend(q, {canned = Data.MULTITUDE.feed})
+		"feed": if w.st.storage.get("canned", 0) >= Data.MULTITUDE.feed: _pay(q, {canned = Data.MULTITUDE.feed})
 		"withdraw":
 			var n := mini(d[1], mini(w.st.storage.get(d[0], 0), w.pack_max() - w.pack_load())); var p: Dictionary = w.my_stat()[3].duplicate(); if n > 0: _spend(q, {d[0]: n}); p[d[0]] = p.get(d[0], 0) + n; w.my_stat()[3] = p; mine = q
 	w.hud.refresh()
 
+## The mirror of Sim.pay: with `sv_freebuild` the host takes nothing, so nothing is taken here for the meantime.
+func _pay(q: int, items: Dictionary) -> void: _spend(q, {} if w.gratis else items)
 func _spend(q: int, items: Dictionary, solars := 0.0, sign := 1) -> void:
 	var d := {}; for k in items: d[k] = items[k] * sign
 	_spent.append([q, d, solars]); _take(d, solars)
@@ -50,7 +52,7 @@ func _spend(q: int, items: Dictionary, solars := 0.0, sign := 1) -> void:
 ## or that it never will be, `spare`. Both take what this gives back, null for whoever hosts.
 func owe(items: Dictionary) -> Variant:
 	if Net.sim: return null
-	_spend(NEVER, items); return _spent[-1]
+	_pay(NEVER, items); return _spent[-1]
 func paid(o: Variant) -> void: if o != null: _drop(o)   # the next word on the stores has it taken off
 func spare(o: Variant) -> void: if o != null and _drop(o): for k in o[1]: w.st.storage[k] = w.st.storage.get(k, 0) + o[1][k]
 func _drop(o: Array) -> bool:
@@ -62,13 +64,13 @@ func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b)
 func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false) -> void:
 	if type == "room":
 		var all := Data.scaled(w.fac.kit_cost(pos, rot), w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
-		_spend(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
+		_pay(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
 	var free := _free(type); var cost: Dictionary = Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
-	if cost: _spend(q, cost)
+	if cost: _pay(q, cost)
 	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else null)
 ## Whether there is a gift of it left, after those that you put up and the host has not counted yet.
 func _free(type: String) -> bool:
@@ -86,7 +88,7 @@ func _back(id: int) -> void: _temps.erase(id); w.gone(id, false); if _under.has(
 func lost(id: int) -> void: for k in _under.keys(): if _under[k][0] == id: _under.erase(k)
 ## The same on the back of the Behemoth. The feature `village` keeps what stands there.
 func _raise(q: int, type: String, at: Vector2i, rot: int) -> void:
-	var cost: Dictionary = w.build_cost(type); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next): _next += 1; _spend(q, cost)
+	var cost: Dictionary = w.build_cost(type); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next): _next += 1; _pay(q, cost)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _back(b.id)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:

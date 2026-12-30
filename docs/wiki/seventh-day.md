@@ -42,7 +42,7 @@ Press **Y** during the rest to open the Games window, and call one. The others h
 
 ### Serpent race
 
-![Riders on serpents racing round the plateau](img/race.jpg)
+![In the race on a serpent's back: gates passed and time at the top, the next gate marked](img/race.jpg)
 
 - Eight gates round the plateau, starting and ending in the First Meadow.
 - Pass within 14 m of the middle of each gate, in order.
@@ -51,7 +51,7 @@ Press **Y** during the rest to open the Games window, and call one. The others h
 
 ### Harvester derby
 
-![Harvesters pushing each other out of a ring](img/derby.jpg)
+![The start of the derby: the ring's size and who is left at the top, the others across the meadow](img/derby.jpg)
 
 - Push the others out of a ring that shrinks from 45 m to 15 m in 90 seconds.
 - More than 1 m outside for half a second and you are out.

@@ -1,7 +1,7 @@
-<!-- from: scripts/client/settings.gd scripts/saves.gd -->
+<!-- from: scripts/client/settings.gd scripts/saves.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
-Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved and how you get an earlier one back.
+Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
 
 ## Picture quality
 
@@ -54,8 +54,8 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | World | **Small building distance** | Belts, splitters and walls. |
 | World | **People distance** |  |
 | World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
-| World | **Paint texture** |  |
-| World | **Fine brush strokes** | Only for paint texture. |
+| World | **Paint texture** | Screen paints over the whole picture, World the things themselves. |
+| World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
 | Game | **First person on foot** |  |
@@ -69,14 +69,18 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
 | Game | **Discord status** |  |
+| Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
 | Game | **Slow blows** | Time catches its breath when a sword lands. |
+| Game | **Hold jump to keep hopping** |  |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
 | Game | **Interface size** |  |
 | Game | **Show performance** |  |
+| Game | **Developer console** | The key left of 1 opens it. |
 | Sound | **Master volume** |  |
 | Sound | **Music** |  |
 | Sound | **Effects** |  |
+| Sound | **Mute in background** | You still hear the voices of your crew. |
 | Sound | **Voice chat** | Hold N to talk. An open microphone needs headphones, or the others hear themselves. |
 | Sound | **Voices** |  |
 | Sound | **Microphone** |  |
@@ -104,6 +108,15 @@ The game keeps the last 4 copies, the last one of each of the 6 latest hours and
 - If a save is damaged or missing, the newest good copy opens and the game says so.
 - After an update the world as it was before is kept as a copy.
 - A world saved by a newer version does not open in an older one.
+
+## Updates
+
+The game asks GitHub for the newest numbered version and loads it while you play. It takes over at the next start. *Update to* in the title menu does it at once. With friends in your game it loads slowly, so that the line stays free.
+
+- *Settings*, *Game*, *Automatic updates* turns this off. Then nothing is asked.
+- *Get* in the title menu instead of *Update to* means that the game cannot replace itself, and opens the page to download from. Put the game into a folder that you may write to. On a Mac, move the app out of the folder it was unpacked in.
+- *What's new* in the title menu tells what the last versions changed.
+- On Steam, Steam does the updating.
 
 ## What you need
 

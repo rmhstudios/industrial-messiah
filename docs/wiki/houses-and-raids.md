@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs Data.HOUSES Data.ENEMIES Data.RAID_EVERY -->
+<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs Data.HOUSES Data.ENEMIES Data.RAID_EVERY Data.RAID_FIRST -->
 # Houses and raids
 
-Four houses buy your goods and watch what you build. Keep them content and they stay away. Neglect them and from rank 3 they come with swords.
+Four houses buy your goods and watch what you build. Keep them content and they stay away. Neglect them and they come with swords, the first time after half an hour.
 
 ![Raiders of a house attacking the settlement](../../media/raid.jpg)
 
@@ -37,8 +37,8 @@ A contract pays 1.6 times the base price, whatever the [market](trade.md) does a
 
 ## When raids come
 
-- The first raid comes about 4 minutes after you reach rank 3.
-- After that there are 33 to 48 minutes between raids if no house is your friend.
+- The first raid comes after 30 minutes, whatever your rank. If you reach rank 3 without having beaten a raid, the next one is no more than 4 minutes away.
+- After that there are 20 to 30 minutes between raids if no house is your friend.
 - Good standing slows that clock. It runs on the average of all four houses, and never slower than a quarter of its speed.
 - The house that comes is drawn by its grudge. A house at 40 is half as likely as one at 0. A house near 80 hardly ever comes. A house at -40 is half as likely again.
 - A stronger raid comes at once when you reach rank 15.
@@ -51,6 +51,7 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 | Rank | Solo | Group of four |
 |---|---|---|
+| 1 | 2 | 4 |
 | 3 | 3 | 6 |
 | 5 | 6 | 12 |
 | 8 | 11 | 21 |

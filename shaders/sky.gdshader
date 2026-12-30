@@ -10,9 +10,11 @@ uniform float wrath = 0.0;    // the sky bleeds while a raid is on
 uniform vec4 omen : source_color = vec4(0.0);   // a plague announces itself and stays in the sky: its colour, and how much of it
 uniform float glare = 0.0;    // how white hot the sky looks. Only to the eye: the light it gives stays the same
 uniform float rain = 0.0;     // heavy cloud from side to side, no sun and no stars
+uniform float lens = 0.70;    // tangent of half the angle the eye sees at rest, for the size of the dabs
 uniform float flash = 0.0;    // far lightning behind it
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float storm;
+#include "res://shaders/strokes.gdshaderinc"
 float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 moon(vec3 d, vec3 c, float r, vec3 col, float s) {
 	float a = dot(d, c); if (a < cos(r * 1.4)) { return vec3(0.0); } vec3 x = normalize(cross(c, vec3(0.0, 1.0, 0.0))), y = cross(x, c); vec2 q = vec2(dot(d, x), dot(d, y)) / sin(r); float l = dot(q, q); if (l > 1.0) { return vec3(0.0); }
@@ -43,5 +45,6 @@ void sky() {
 	}
 	if (wrath > 0.0) { vec2 a = vec2(atan(d.z, d.x) * 0.95493, d.y); float br = texture(noise_t, a * vec2(1.4, 3.2)).r * 0.6 + texture(noise_t, a * vec2(6.0, 14.0)).g * 0.4; c = mix(c, vec3(0.50, 0.004, 0.012) * (0.55 + 0.75 * smoothstep(0.36, 0.62, br)), wrath * (AT_CUBEMAP_PASS ? 0.5 : 0.97)); }
 	if (flash > 0.0) { c += vec3(0.86, 0.84, 1.0) * flash * (0.25 + 0.55 * texture(noise_t, vec2(atan(d.z, d.x) * 0.95493, d.y * 1.6)).r) * (AT_CUBEMAP_PASS ? 0.0 : 1.0); }
+	if (strokes > 0.0 && !AT_CUBEMAP_PASS && !AT_QUARTER_RES_PASS) { vec3 rise; c = painted(c, d, dFdx(d), dFdy(d), d, 0.97 * lens / strokes_lens, 0.6, rise); c *= 1.0 + dot(rise, vec3(-0.45, 0.80, 0.25)) * 0.7; }   // on a ball round the viewer, seen from three sides. So it has no seam and no pole
 	COLOR = c;
 }

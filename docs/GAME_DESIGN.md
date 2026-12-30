@@ -46,7 +46,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the cherub, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
-| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere in four turns, for the price of its pieces. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
+| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere, turned or mirrored, for the price of its pieces. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
 | A stone can break, a pattern cannot | The list belongs to the crew, and anyone can lay from it without the stone. Whoever carries the stone holds the pattern in their hands and can give it to a friend |
 | Clumsy is funny, not costly | A blow or a hard landing breaks the stone in your hands, and all read by whom. Five seconds on your knees carve it again |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
@@ -108,9 +108,9 @@ None of them is needed, and none makes a crew much faster: with an ass for every
 
 ## Raids
 
-One every 33 to 48 minutes while no house is a friend. A house at a standing of 40 counts half, one at 80 hardly at all, down to a fourth of the raids (`Sim.hostility`). They do not get bigger for being rarer.
+The first comes after half an hour (`Data.RAID_FIRST`), whatever your rank is, and then one every 20 to 30 minutes while no house is a friend. A house at a standing of 40 counts half, one at 80 hardly at all, down to a fourth of the raids (`Sim.hostility`). They do not get bigger for being rarer.
 
-The first raid is about four people and none has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
+Before rank 3 it is two or three people, at rank 3 three or four. In your first raid nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
 
 ## The chronicle and the goat
 

@@ -5,6 +5,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 
 - J opens the list. Secret ones read *Hidden deed* until you earn them.
 - They are kept on your computer and count across all worlds.
+- A world in which somebody used a cheat of the [console](console.md) gives no more deeds.
 - What the crew achieves, such as a survived raid, counts for everyone who is there. What you do yourself, such as a parry or a ride, counts for you alone.
 - The notice may come late: it waits for a fight to end and for the first ten minutes to pass.
 

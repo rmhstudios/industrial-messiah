@@ -25,15 +25,19 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
 
-- **Windows**: `IndustrialMessiah-windows.exe` is the whole game in one file, just run it. Or take the zip, which is a smaller download: unzip all of it, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
+- **Windows**: the file ending in `-windows.exe` is the whole game, just run it. Or take the zip, which is a smaller download: unzip all of it, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
+
+**It keeps itself up to date.** A build from before that has no *Automatic updates* in its settings: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, 300 to 450 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
+
+The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have moved the app out of the folder it was unpacked in, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
 
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump | B | build |
+| WASD, Shift, Space | walk, run, jump. Keep Space held to hop on without losing speed, and win more by turning the view while you hold A or D to that side | B | build |
 | Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
@@ -45,6 +49,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
 | O | tablets: carve what you built, lay it again | S, on a serpent | hold it back, so that others can climb on |
 | G | halo, on and off | | [all keys and buttons](docs/wiki/controls.md) |
+| Z | mirror a tablet before you lay it | the key left of 1 | developer console: [docs/wiki/console.md](docs/wiki/console.md) |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
@@ -101,7 +106,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
+While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|
@@ -144,6 +149,8 @@ For an always-on world:
 
 Started again with the same name, it goes on with the same world. `--fresh` starts a new one. While nobody is on it, the world waits. Setting one up: [docs/SERVER.md](docs/SERVER.md).
 
+`--exec "map 1; sv_cheats 1; noclip"` runs lines of the console as soon as the game is up.
+
 Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 
 ## Develop
@@ -158,4 +165,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes. **That now reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -48,7 +48,7 @@ The two [giants](giants-and-flight.md) dig as well.
 ## Unloading
 
 - **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000 and passes it on by [stream](factory.md). When it is full, unloading stops.
-- **At the cottage:** within 16 m the hold empties straight into your stores.
+- **At the cottage:** within 16 m the hold empties straight into your stores, 60 manna a second. What finds no room stays in the hold.
 
 ## Stronger harvesters
 
@@ -58,7 +58,8 @@ Stronger harvesters (rank 6) and mighty harvesters (rank 10) improve every one y
 
 Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for rich ground away from the others, digs until it is full, unloads and starts again.
 
-- It unloads only at pads, never at the cottage. It picks one that is near, not busy and not full.
+- It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
+- If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad* or *No manna left on your fields*. It goes on by itself once there is room.
 - When a serpent is after it, it runs for the nearest rock and waits there.
 - If you drive, you have to watch for serpents yourself.
 

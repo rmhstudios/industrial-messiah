@@ -5,7 +5,7 @@ After a disaster the crew can vote on who is to blame. At dusk the chronicle rea
 
 ## The scapegoat
 
-![Three friends, one of them with horns](img/horns.jpg)
+![Three friends from behind, the middle one with horns, and the question who shall bear the blame](img/horns.jpg)
 
 ### When the question comes
 

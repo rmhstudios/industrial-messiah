@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd Data.HOP -->
 # Controls
 
 Every key and every controller button, by situation. Hints on screen follow the device you used last.
@@ -13,7 +13,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|
 | W A S D | walk |
 | Shift | run |
-| Space | jump |
+| Space | jump. Hold it to [keep hopping](#hopping) |
 | Ctrl | broken steps: slow, and silent for serpents |
 | Alt | roll |
 | C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
@@ -28,6 +28,13 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
 | Tab | look from above |
+
+### Hopping
+
+Jump again the moment you land and you lose no speed. Holding Space does that for you: *Settings*, *Game*, *Hold jump to keep hopping*.
+
+- To gain speed in the air, hold A or D and turn the view to the same side. You can reach 22 m/s, where a run is 8.2 m/s. Out of deep water it is 5 m/s.
+- Walking on without a hop wears the extra speed off. Hitting a wall ends it at once.
 
 ### Windows
 
@@ -50,6 +57,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | F1 | hide everything on screen |
 | F11 | window or full screen |
 | F12 | save a picture |
+| the key left of 1 | [developer console](console.md) |
 
 ### Building
 
@@ -80,7 +88,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, O takes it back, right mouse ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, right mouse ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -127,6 +135,8 @@ Tapped alone, View opens the map.
 | X, Y | turn, turn back |
 | B or LT | done |
 
+With a tablet in hand, LT mirrors it and only B ends it.
+
 When taking down, A or RT removes and B or LT ends.
 
 ### Vehicles and mounts
@@ -150,4 +160,4 @@ When taking down, A or RT removes and B or LT ends.
 
 A on a text field opens letters to choose from. If the controller drops out while you play alone, the world waits.
 
-[All pages](README.md) · [Getting started](getting-started.md) · [Combat](combat.md) · [Settings](settings.md)
+[All pages](README.md) · [Getting started](getting-started.md) · [Combat](combat.md) · [Settings](settings.md) · [Console](console.md)

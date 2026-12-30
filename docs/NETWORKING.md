@@ -108,6 +108,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
 | client to host | `here [seed, clock]`: which world this player is in now, as the first word after every `welcome`. `clock` is that of their movement. See "Passing over into another world" | after `welcome` | 0, reliable |
 | client to host | the flood: `rain []` at the table, `ark_give [item, how many]`, `ark_load [part, id]`, `ark_unload [part, id]`, `ark_list []`: what could go aboard, `ark_in []`, `ark_out []`, `ark_ready [on]`: shut the door, once everybody aboard says so. See `scripts/sim/parts/flood.gd` | on use | 0, reliable |
+| client to host | the console: `dev [name, words, {at, ent, building, yaw}]`, a command or a variable of the host and where you look. `dev_did [name]`: a cheat of your own machine had an effect, so this world gives no more deeds. `rcon_ask []` asks for a salt, `rcon [mac, line]` answers it: HMAC-SHA256 of the 16 bytes and the line, with the word as key, so the word never crosses the line and no answer counts twice. See `scripts/sim/parts/dev.gd` | on use | 0, reliable |
+| host to client | the console: `dev [kind, text]`, a row of its log. `dev_do ["salt", bytes]` to whoever asked, `dev_do ["cheats", false]` to all. The variables are in the state, `parts.dev`: `vars` with what differs from the default, `god`, `buddha`, `notarget`, `free`, `cheated`. A guest believes only names that have the flag `SERVER`, and no more than 200 rows a second | on use | 0, reliable |
 | host to client | `ark_list [rows]`: the answer, only to whoever asked. A row is `[part, kind, id, name, icon]`, the goods themselves stay with the host | when its window opens or somebody loads | 0, reliable |
 | host to client | `ark_shut [seed]`: the door of the ark is shut, and this is the garden after the next light. Everybody begins to make its land (`Terrain.ahead`). Whoever joins later finds it as `next` in what the part `flood` greets them with | when the dark begins | 0, reliable |
 
@@ -130,13 +132,13 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 |---|---|
 | client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]`: whoever may not gets the list again |
 | client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
-| client to host | `tablet_lay [id, corner, turns]`: paid as one before the first piece is built. `tablet_back []`: takes back what they laid last |
+| client to host | `tablet_lay [id, corner, way]`: paid as one before the first piece is built. `way`, 0 to 7: quarter turns, and 4 more when it is mirrored before them (`Pattern.way`). `tablet_back []`: takes back what they laid last |
 | client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that). Who is lifted holds on to it, and it breaks when they are thrown |
 | host to each | `tablets [[id, name, by, width, depth, pieces, whole, holder, may], ...]`: the list, without the pieces. Also in the welcome. `may`: this player may erase it. That is its carver, known by `Sim.folk_key` as in "Coming back", and the host. On a dedicated server, while the carver is away, it is whoever has played there for an hour (`Sim.settled`) |
 | host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
-| host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |
-| host to one | `tablet_paid [id, [corner, turns]]`: this one was paid just now. Between the request and that lie the ticks in which its pieces are asked and those before it are laid, so its price is not tied to the number of the request like any other (`Guess.owe`) |
-| host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, turns]]`. The last two say which one: several can wait, and they need not end in order |
+| host to one | `tablet_short [id, missing, [corner, way]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |
+| host to one | `tablet_paid [id, [corner, way]]`: this one was paid just now. Between the request and that lie the ticks in which its pieces are asked and those before it are laid, so its price is not tied to the number of the request like any other (`Guess.owe`) |
+| host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, way]]`. The last two say which one: several can wait, and they need not end in order |
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
 | host to all | `blay [rows, size]`: up to 64 buildings that came in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
@@ -192,6 +194,10 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 **Getting in from outside.** `Net.look_out` runs on a thread when a player opens their world. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so *Invite friends* only says what has to be forwarded and where to. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
 
 **Saves** belong to the host. See `docs/ARCHITECTURE.md`, "Saves".
+
+## host_timescale
+
+The host runs more or fewer ticks a second, and everybody's `Engine.time_scale` follows the variable. The line, saving, the beacon and the waits at the door go by the clock on the wall: a password must not be guessed ten times quicker. A host that cannot keep up falls behind, so guests take the pace from the stamps that arrive (`World._keep_pace`). At 10 a guest gets up to 60 snapshots a second, more than a narrow line carries.
 
 ## Voices
 

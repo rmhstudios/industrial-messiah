@@ -109,6 +109,12 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. Bump `Data.VERSION` when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases.
 
+## Who does the work
+
+- **Opus plans and orchestrates.** It reads the code, writes the plan, splits the work, checks what comes back and commits.
+- **Subagents implement.** Those that work at the same time never share a file.
+- **Fable 5.2 helps with hard edge cases** and with problems that the others struggle to solve.
+
 ## Traps that have bitten us
 
 - `if a: x; if b: y` followed by `else:` on the next line: the `else` belongs to the *inner* `if`. It fails silently. `tools/lint_else.py` catches it.

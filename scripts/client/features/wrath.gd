@@ -1,12 +1,12 @@
 extends Feature
-## Houses that are angry, and what comes of it: whose field is whose, their parties on the maps, and the chains that hold a harvester until its load is
+## How it stands with the houses, and what comes of it: whose field is whose, their parties on the maps, and the chains that hold a harvester until its load is
 ## gone. Who drives a harvester does so on their own machine, so that machine has to know of the chains as well: see `holds`. The rules are in
 ## scripts/sim/parts/wrath.gd.
 
 const NEAR := 60.0        ## metres from a harvester, or from the middle of their band, to a raider who may have their hands on it
 const FAITH := 1.2        ## seconds in which the host has to say that what looked like chains are chains
 const LINKS := 24; const RUNS := 6; const LINK := 0.42; const FAR := 160.0   ## links of one chain at most, chains of a giant, metres from one link to the next, and from the camera to the last that is drawn
-var wroth := [0, 0, 0, 0]; var full := 1.0   ## how angry each house is, and what makes it raid
+var why := []; var gifts := []; var truce := []   ## for each house, as the host says it: what moved it last, how many gifts it remembers, seconds of peace after its captain fell. []: nothing of the kind
 var bands := []           ## as the host lists them: [id, kind, house, x, z, living, what they are after]
 var chained := {}         ## harvester -> {at, left: seconds until its load is gone or INF, sure: seconds it still counts without the host's word}
 var tug := 0.0            ## how hard the driver pulls at them
@@ -19,10 +19,12 @@ static func _link() -> TorusMesh: var m := TorusMesh.new(); m.inner_radius = 0.1
 
 # ---------------------------------------------------------------- what the host says
 func state(d: Dictionary) -> void:
-	wroth = d.get("w", [0, 0, 0, 0]); full = maxf(1.0, d.get("full", 1.0)); bands = d.get("bands", []); var told := {}
+	why = d.get("why", []); gifts = d.get("gift", []); truce = d.get("truce", []); bands = d.get("bands", []); var told := {}
 	for q: Array in d.get("chains", []): told[q[0]] = true; _told(q[0], float(q[1]))
 	for id: int in chained.keys(): if not told.has(id) and chained[id].sure <= 0.0: _off(id)
 	_watch()
+## What the next gift to that house costs, by the same sum as the host's.
+func gift_price(house: int) -> float: return Wrath.price_at(w.st.level, Data.CREWS[w.crew].cost, gifts[house] if gifts else 0)
 func _told(id: int, left_: float) -> void:
 	var c: Dictionary = chained.get_or_add(id, {at = Vector2.INF, left = left_, sure = 0.0}); c.sure = 0.0
 	if absf(c.left - left_) > 1.2: c.left = left_   # else it goes on evenly

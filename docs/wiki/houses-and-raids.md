@@ -1,7 +1,7 @@
 <!-- from: Data.HOUSES Data.WRATH Data.BONDS scripts/sim/parts/wrath.gd scripts/client/features/wrath.gd -->
 # Houses and raids
 
-Four houses buy your goods, and the fields are theirs. What you do there angers them. They send a party after your harvester, and when one of them has had enough, a raid on your base.
+Four houses buy your goods, and the fields are theirs. What you do there changes how they think of you. They send a party after your harvester, and when one of them has had enough, a raid on your base.
 
 ![Raiders of a house attacking the settlement](../../media/raid.jpg)
 
@@ -18,26 +18,35 @@ Four houses buy your goods, and the fields are theirs. What you do there angers 
 
 <!-- /data -->
 
-Your standing with each house starts at 0 and runs from -40 to 100. You see it in the market (P) under Contracts.
+## How they think of you
 
-| What you do | Standing |
-|---|---|
-| Deliver a contract | +10 |
-| Send a gift | +15 |
-| Accept a contract and miss its time | -8 |
-| Ignore an offer | no change |
+Each house has one opinion of your crew, from -100 to 100. It begins at 0. The market (P) shows it under *Contracts*, with the last thing that changed it.
 
-A gift costs 200 talents at rank 0 and about twice as much with every rank. In a world for a [Group](multiplayer.md#crew-size) it costs double.
+<!-- data:bonds -->
+
+| Level | From | What the house does | Its contracts pay |
+|---|--:|---|--:|
+| **Ally** | 60 | Sends fighters when another house raids you. No parties, no raids | ×1.3 |
+| **Friend** | 20 | No parties, no raids | ×1.15 |
+| **Neutral** | -20 | Parties, but no raids | ×1 |
+| **Hostile** | -60 | Parties and raids | ×1 |
+| **Sworn enemy** | -100 | Parties and raids, sooner and 25 % larger | ×1 |
+
+<!-- /data -->
+
+The rivals are Hiddekel and Pison, Gihon and Euphrates. While one of the two is a friend or an ally, the other rises no higher than neutral. So you can have two allies at most.
+
+A gift costs 200 talents at rank 0 and about twice as much with every rank, see [Trade](trade.md#gifts). Each further gift to the same house costs twice the last. For every hour of play the price falls back by one step.
 
 ## Contracts
 
 From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores.
 
-A contract pays 1.6 times the base price, whatever the [market](trade.md) does at the time. Houses ask for goods from their own list that you have already made more than 30 of. If you make none of them, they ask for plates or gearsets.
+A contract pays 1.6 times the base price, more from a friend or an ally, whatever the [market](trade.md) does at the time. Houses ask for goods from their own list that you have already made more than 30 of. If you make none of them, they ask for plates or gearsets.
 
 ## What angers them
 
-Every field belongs to a house, and what you do there angers it. Nobody comes without a reason, except for the raids at ranks 3 and 15.
+Every field belongs to a house, and what you do there costs you its favour. Nobody comes without a reason, except for the raids at ranks 3 and 15.
 
 | House | Its fields |
 |---|---|
@@ -46,27 +55,30 @@ Every field belongs to a house, and what you do there angers it. Nobody comes wi
 | Pison | Singing Hills, Field of Blood |
 | Euphrates | Sea of Glass, Land of Nod |
 
-The map (M) rings each field in the colour of its house. The market (P) shows under *Contracts* how angry each house is. At *Wrath 100 %* it raids.
+The map (M) rings each field in the colour of its house.
 
-| What you do | Wrath, with one of you there | Whom it angers |
+<!-- data:favour -->
+
+| What you do | Change | With whom |
 |---|--:|---|
-| Buy a [charter](manna-and-ranks.md#fields) | 23 % | the house of that field |
-| Set a [giant](giants-and-flight.md) digging | 19 % | the house of the field |
-| Dig a load with a [harvester](harvesters.md) you drive | 12 % | the house of the field |
-| Miss the time of a contract you accepted | 12 % | the house that made the offer |
-| Tie a lost harvester to yours | 12 % | the house of the nearest field |
-| Deliver a contract | 8 % | the rival: Hiddekel and Pison, Gihon and Euphrates |
-| Loads that the autopilot brings home | under 0.5 % a minute, all together | the house of the field |
-| Send a gift | 19 % less | |
+| Send a gift | +15 | the house you send it to, and its rival -5 |
+| Deliver a contract | +10 | the house that made the offer, and its rival -5 |
+| Loads that autopilots bring home, all together | -1, once in 10 minutes at most | the house of the field |
+| Dig a load with a [harvester](harvesters.md) you drive | -3 | the house of the field |
+| Tie a lost harvester to yours | -4 | the house of the nearest field |
+| Set a [giant](giants-and-flight.md) digging | -5 | the house of the field |
+| Buy a [charter](manna-and-ranks.md#fields) | -8 | the house of the field |
+| Miss the time of a contract you accepted | -8 | the house that made the offer |
 
-- A house at a standing of 40 or more is angered only half as easily. One you have offended is angered more easily, at -40 by half.
-- For every further player who is there, a house bears 35 % more before it raids.
-- Sifting by hand, building and trading anger nobody.
-- Wrath does not fade by itself. A raid takes that of the house that comes back to nothing.
+<!-- /data -->
+
+- Leave a house alone for 20 minutes and it thinks 2 better of you, until it is back at 0. The autopilots on its fields must rest as well.
+- Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up.
+- Sifting by hand, building, buying and selling anger nobody.
 
 ## Parties
 
-A party comes out to where you angered a house, at any rank. It wants your harvester and its load, not your base.
+A party comes out to where you angered a house, at any rank, unless that house is a friend or an ally. It wants your harvester and its load, not your base.
 
 1. A line tells you which house, and what it saw. The party appears 20 to 40 seconds later, 120 m away, and marches on you. The map and the radar show a banner in its colour. Those who come for a lost harvester lie in wait beside your way home, and nothing shows them.
 2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it.
@@ -76,12 +88,14 @@ A party comes out to where you angered a house, at any rank. It wants your harve
 - For a new charter they come once one of you is out in that field.
 - No party follows you onto the rock at home.
 - A party is about a third as strong as a raid for one person, never less than two raiders, and half as strong again for each further person near. The very first one is two common raiders.
-- At least 5 minutes lie between two parties. One in every 16 points of wrath, about one hand-driven load, is enough for the next.
+- At least 5 minutes lie between two parties. One load you dig at the wheel is enough for the next.
 
 ## When raids come
 
-- The first horn sounds 4 minutes after you reach rank 3, whatever you have done. Below rank 3 there is no raid.
-- After that a house raids when its wrath is full. At least 30 minutes lie between two raids.
+- The first horn sounds 4 minutes after you reach rank 3, whatever you have done. It is the house that likes you least. Below rank 3 there is no raid.
+- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35 % more. A raid begins the count anew.
+- At least 30 minutes lie between two raids, 20 before one of a sworn enemy.
+- Raise a house to neutral before the horn sounds, and its raid stays away.
 - A raid more than twice as large comes when you reach rank 15.
 
 Neither raids nor parties come on the [seventh day](seventh-day.md), in thick darkness ([plagues](plagues.md)), during the [flood](flood.md) or under the covenant Swords into plowshares.

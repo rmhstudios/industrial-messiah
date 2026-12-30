@@ -188,6 +188,12 @@ A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only ab
 
 **A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
 
+The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
+
+## The offering
+
+From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim._progress` raises the rank when the manna is there and `lacks()` is empty. `Sim.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
+
 ## Who sends raiders
 
 No clock does. What the crew decides angers the house whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. `Data.WRATH` holds every number. A new decision is one call: `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.

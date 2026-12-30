@@ -380,7 +380,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 ## What the native core is told of a machine: see `add` in native/src/factory.rs.
 func _nums(b: B, product: int) -> PackedFloat32Array:
 	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b)])
+		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b), float(b.tier > 1)])
 var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
 ## opened, where the health of it is already known.
@@ -459,9 +459,11 @@ func set_recipe(b: B, r: String) -> void:
 func set_filter(b: B, item: String) -> void: b.filter = item
 
 var _asks := 1.0   ## how much more power everything asks for
+var _skill := 1.0  ## how much faster what is raised works, see the Psalm of Skill
 func tick(dt: float) -> void:
 	if sim.mod("streams") <= 0.0: return
 	var due: float = sim.mod("draw"); if due != _asks: _asks = due; nat.draw_by(due)
+	var skill := Data.psalm(sim.psalms, "skill"); if skill != _skill: _skill = skill; nat.skill_by(skill)
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
 	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:

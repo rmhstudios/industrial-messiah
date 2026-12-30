@@ -266,6 +266,9 @@ const ITEMS := {
 	core = {name = "Logic core", value = 190.0, depth = 90.0, color = Color("b07ae6"), stack = 50},
 	essence = {name = "Manna essence", value = 135.0, depth = 700.0, color = Color("ff7f6e"), stack = 50},
 	elixir = {name = "Living water", value = 950.0, depth = 260.0, color = Color("5ad6ff"), stack = 20},
+	brass = {name = "Brass fittings", value = 19.0, depth = 100.0, color = Color("d9a441"), stack = 100},       ## what a tier II is made with, and of these the next, see Tiers
+	goldwork = {name = "Gold fittings", value = 110.0, depth = 60.0, color = Color("ffcf3f"), stack = 50},
+	cunning = {name = "Cunning work", value = 570.0, depth = 50.0, color = Color("fff0b8"), stack = 20},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -285,6 +288,9 @@ const RECIPES := {
 	motor = {machine = "assembler", time = 6.0, input = {gear = 2, wire = 4, steel = 1}, output = {motor = 1}, tech = "motors"},
 	frame = {machine = "assembler", time = 10.0, input = {steel = 4, gear = 3}, output = {frame = 1}, tech = "frames"},
 	core = {machine = "assembler", time = 12.0, input = {circuit = 5, refined = 3, motor = 1}, output = {core = 1}, tech = "logic"},
+	brass = {machine = "assembler", time = 12, input = {steel = 1, wire = 3}, output = {brass = 1}, tech = "steelwork"},
+	goldwork = {machine = "assembler", time = 60, input = {brass = 3, motor = 1}, output = {goldwork = 1}, tech = "frames"},
+	cunning = {machine = "assembler", time = 180, input = {goldwork = 2, core = 1, essence = 1}, output = {cunning = 1}, tech = "logic"},
 	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
 	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
 }
@@ -356,18 +362,18 @@ const PROPHECIES := [
 	{pct = 0.00014, title = "Husbandman", text = "The temple has opened an account for you. With interest."},
 	{pct = 0.000545, title = "Tiller", text = "Four rivers have tasted the smoke you raise."},
 	{pct = 0.00117, title = "Manna Merchant", text = "Your prices are quoted in four accents."},
-	{pct = 0.00257, title = "Foreman of the Field", text = "They sing about your streams. Badly."},
-	{pct = 0.0064, title = "Serpent Keeper", text = "You feed what others flee."},
-	{pct = 0.0148, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
-	{pct = 0.0278, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
-	{pct = 0.0475, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
-	{pct = 0.0752, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
-	{pct = 0.121, title = "Divider of Waters", text = "They send champions now."},
-	{pct = 0.19, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
-	{pct = 0.29, title = "The Awaited", text = "The old serpent stirs in the Land of Nod."},
-	{pct = 0.44, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
-	{pct = 0.68, title = "The Last Harvest", text = "All houses. All serpents. One final field."},
-	{pct = 1.0, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
+	{pct = 0.00257, offer = {gear = 150}, title = "Foreman of the Field", text = "They sing about your streams. Badly."},
+	{pct = 0.0064, offer = {steel = 200, circuit = 60}, title = "Serpent Keeper", text = "You feed what others flee."},
+	{pct = 0.0148, offer = {brass = 500, motor = 60}, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.0278, offer = {brass = 2000, canned = 400}, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
+	{pct = 0.0475, offer = {brass = 6000, frame = 100}, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
+	{pct = 0.0752, offer = {goldwork = 2500}, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.121, offer = {goldwork = 8000}, title = "Divider of Waters", text = "They send champions now."},
+	{pct = 0.19, offer = {goldwork = 13000, core = 150}, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
+	{pct = 0.29, offer = {cunning = 2000, brass = 12000}, title = "The Awaited", text = "The old serpent stirs in the Land of Nod."},
+	{pct = 0.44, offer = {cunning = 6000}, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
+	{pct = 0.68, offer = {cunning = 14000}, title = "The Last Harvest", text = "All houses. All serpents. One final field."},
+	{pct = 1.0, offer = {cunning = 20000}, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
 ]
 
 ## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.
@@ -437,17 +443,17 @@ const TECHS := {
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
-	veins2 = {name = "Deeper veins", level = 5, cost = 18000, items = {steel = 120, gear = 150}, desc = "Miners, whelk pumps and dew lilies can be raised to II."},
-	works2 = {name = "Wrought works", level = 6, cost = 26000, items = {steel = 250, circuit = 60}, desc = "Fires, halls and refineries can be raised to II."},
-	grow2 = {name = "Grafted boughs", level = 7, cost = 34000, items = {glass = 400, gear = 200}, desc = "Wind flowers and sunflowers can be raised to II."},
-	watch2 = {name = "Set a watch", level = 8, cost = 50000, items = {frame = 30, circuit = 200}, desc = "Eyes, bows, balms and watchmen can be raised to II."},
-	veins3 = {name = "Deepest veins", level = 9, cost = 90000, items = {motor = 200, frame = 120}, desc = "Miners, whelk pumps and dew lilies can be raised to III."},
-	fire2 = {name = "Not consumed", level = 9, cost = 95000, items = {frame = 100, circuit = 500}, desc = "Bushes and pillars of fire can be raised to II."},
-	works3 = {name = "Skilful works", level = 10, cost = 140000, items = {motor = 300, frame = 200}, desc = "Fires, halls and refineries can be raised to III, serpent baskets to II."},
-	grow3 = {name = "Boughs over the wall", level = 11, cost = 230000, items = {core = 40, motor = 400}, desc = "Wind flowers and sunflowers can be raised to III."},
-	watch3 = {name = "Watch in the night", level = 11, cost = 250000, items = {core = 60, frame = 250}, desc = "The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce."},
-	fire3 = {name = "Light of the camp", level = 13, cost = 440000, items = {core = 200, essence = 300}, desc = "Bushes and pillars of fire can be raised to III."},
-	works4 = {name = "Perfect works", level = 13, cost = 500000, items = {core = 250, essence = 400}, desc = "Fires, halls and refineries can be raised to IV, serpent baskets to III."},
+	veins2 = {name = "Deeper veins", level = 5, cost = 20000, items = {steel = 120, gear = 150}, desc = "Miners, whelk pumps and dew lilies can be raised to II."},
+	works2 = {name = "Wrought works", level = 6, cost = 30000, items = {steel = 250, circuit = 60}, desc = "Fires, halls and refineries can be raised to II."},
+	grow2 = {name = "Grafted boughs", level = 7, cost = 36000, items = {glass = 400, gear = 200}, desc = "Wind flowers and sunflowers can be raised to II."},
+	watch2 = {name = "Set a watch", level = 8, cost = 55000, items = {frame = 30, circuit = 200}, desc = "Eyes, bows, balms and watchmen can be raised to II."},
+	veins3 = {name = "Deepest veins", level = 9, cost = 90000, items = {motor = 100, frame = 60}, desc = "Miners, whelk pumps and dew lilies can be raised to III."},
+	fire2 = {name = "Not consumed", level = 9, cost = 90000, items = {frame = 60, circuit = 300}, desc = "Bushes and pillars of fire can be raised to II."},
+	works3 = {name = "Skilful works", level = 10, cost = 140000, items = {motor = 150, frame = 80}, desc = "Fires, halls and refineries can be raised to III, serpent baskets to II."},
+	grow3 = {name = "Boughs over the wall", level = 11, cost = 180000, items = {core = 20, motor = 200}, desc = "Wind flowers and sunflowers can be raised to III."},
+	watch3 = {name = "Watch in the night", level = 11, cost = 200000, items = {core = 30, frame = 100}, desc = "The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce."},
+	fire3 = {name = "Light of the camp", level = 13, cost = 180000, items = {core = 60, essence = 100}, desc = "Bushes and pillars of fire can be raised to III."},
+	works4 = {name = "Perfect works", level = 13, cost = 200000, items = {core = 80, essence = 120}, desc = "Fires, halls and refineries can be raised to IV, serpent baskets to III."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -458,6 +464,7 @@ const PSALMS := {
 	harvest = {name = "Psalm of Harvest", level = 7, cost = 34000, items = {refined = 400, steel = 120}, gain = 0.05, desc = "Harvesters and spires dig %d %% faster."},
 	shelter = {name = "Psalm of Shelter", level = 7, cost = 30000, items = {steel = 200, circuit = 60}, gain = 0.10, desc = "Eyes, great bows and watchmen strike %d %% harder."},
 	plenty = {name = "Psalm of Plenty", level = 8, cost = 48000, items = {canned = 500, glass = 200}, gain = 0.05, desc = "The market takes %d %% more before prices fall."},
+	skill = {name = "Psalm of Skill", level = 11, cost = 60000, items = {cunning = 40}, gain = 0.05, desc = "Whatever is raised to II or higher works %d %% faster."},
 }
 const PSALM_GROWTH := 1.38
 static func psalm_cost(id: String, had: int, crew: int) -> float: return snappedf(float(PSALMS[id].cost) * float(CREWS[crew].cost) * pow(PSALM_GROWTH, had), 1000.0)
@@ -595,6 +602,11 @@ static func legend(taken: float, reserve: float) -> int: return maxi(0, floori((
 static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
+## What a crew has to give, besides digging, for this rank: see the part `offering`.
+static func offer(rank: int, crew: int) -> Dictionary:
+	var r := {}; if rank < 1 or rank >= PROPHECIES.size(): return r
+	for k in PROPHECIES[rank].get("offer", {}): r[k] = int(snappedf(PROPHECIES[rank].offer[k] * float(CREWS[crew].cost), 5.0))
+	return r
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
 ## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot

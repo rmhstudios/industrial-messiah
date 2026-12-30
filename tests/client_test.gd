@@ -2003,17 +2003,17 @@ func test_trowel_raise() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
 	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); ok(smelter != null, "a fire stands")
 	p.command("trowel"); ok(f.out and f.busy() and p.extra == Figures.LAMP and p.pad_mode() == "trowel", "in hand"); ok(Pad.MAP.more.start == "trowel", "View and Menu"); p.pad_do("trowel", true); ok(not f.out, "the same button puts it away"); p.pad_do("trowel", true); await look.call(smelter); ok(f.here == smelter and p.target.is_empty(), "what you look at: %s" % [f.here])
-	var c: Dictionary = f.card(); ok(c.name == Data.BUILDINGS.smelter.name and c.tier == 2 and c.says == Tiers.says("smelter", 2) and c.pay == {steel = 4, gear = 4}, "the card: %s" % [c]); ok(f.hint().contains("{swap}"), "and the line below")
+	var c: Dictionary = f.card(); ok(c.name == Data.BUILDINGS.smelter.name and c.tier == 2 and c.says == Tiers.says("smelter", 2) and c.pay == Tiers.step("smelter", 1, 2), "the card: %s" % [c]); ok(f.hint().contains("{swap}"), "and the line below")
 	# nothing waits for the line
 	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release()
-	ok(smelter.tier == 2 and w.st.storage.steel == had.steel - 4 and w.st.storage.gear == had.gear - 4, "raised and paid at once: %d, %d of %d" % [smelter.tier, w.st.storage.steel, had.steel])
-	w._on("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage.steel == had.steel - 4, "the host says the same")
+	var step := Tiers.step("smelter", 1, 2); var k: String = step.keys()[0]; ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "raised and paid at once: %d, %d of %d" % [smelter.tier, w.st.storage[k], had[k]])
+	w._on("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage[k] == had[k] - step[k], "the host says the same")
 	s.fac.refit(s.fac.all[smelter.id], 2); w.guess.caught_up(Net.sent)
 	# refused: all of it is back
 	await look.call(smelter); had = w.st.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w._on("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess._spent.is_empty(), "taken back: %d" % smelter.tier)
 	p._press(); p._release(); w.guess.caught_up(Net.sent); ok(smelter.tier == 2 and f._asked.is_empty(), "never answered: taken back as well"); Net.sim = sim
 	# with the host here it is paid once
-	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.motor - s.storage.motor == 2, "once: %d" % (had.motor - s.storage.motor))
+	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.goldwork - s.storage.goldwork == Tiers.step("smelter", 2, 3).goldwork, "once: %d" % (had.goldwork - s.storage.goldwork))
 	p.command("remove"); ok(not f.out and p.removing and p.extra == 0, "taking down puts it away"); p.command("trowel"); ok(f.out and not p.removing, "and back"); p._guard(true); ok(not f.out and not p.rmb, "the other button too"); leave(w)
 func test_trowel_draw() -> void:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
@@ -2045,7 +2045,7 @@ func test_trowel_build() -> void:
 	had = s.storage.duplicate(); p._press(); p._release(); b = s.fac.at(at); ok(b != null and b.tier == 2 and w.fac.at(at).tier == 2, "the host builds it"); for k in Tiers.price("smelter", 2): ok(had[k] - s.storage[k] == Tiers.price("smelter", 2)[k], "for the same: %d of %s" % [had[k] - s.storage[k], k])
 	had = s.storage.duplicate(); for bad in [99, "2", 0, -1, 2.0]: s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, bad])
 	s.request(1, "build", ["belt1", at + Vector2i(0, 4), 0, 2]); s.gifts.smelter = 1; s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.gifts.erase("smelter"); s.techs.erase("works2"); s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.techs.works2 = true; ok(s.fac.at(at + Vector2i(0, 4)) == null and s.storage == had, "nothing that may not be")
-	s.request(1, "line", ["wall", [[at + Vector2i(0, 6), 0], [at + Vector2i(1, 6), 0]], 3]); ok(s.fac.at(at + Vector2i(1, 6)).tier == 3 and had.frame - s.storage.frame == 2 * Tiers.price("wall", 3).frame, "a line of them")
+	s.request(1, "line", ["wall", [[at + Vector2i(0, 6), 0], [at + Vector2i(1, 6), 0]], 3]); ok(s.fac.at(at + Vector2i(1, 6)).tier == 3 and had.goldwork - s.storage.goldwork == 2 * Tiers.price("wall", 3).goldwork, "a line of them")
 	# the window of a machine
 	p.set_build(""); await frames(2); b = w.fac.at(at); w.hud.open_machine(b); await frames(3); var press := func(t: String) -> bool:
 		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and not q.disabled: q.pressed.emit(); return true
@@ -2053,3 +2053,51 @@ func test_trowel_build() -> void:
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
 	# one water skin after the other
 	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)
+
+# ---------------------------------------------------------------- the offering
+## A guest's or a host's world at the rank before one that asks for two goods, a scriptorium beside you.
+func giver_() -> Array:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var put: Callable = h[5]
+	var desk: Factory.B = await put.call("study", Vector2i(43, 39)); p.pos = w.terrain.at(desk.center() + Vector2(-desk.size - 1.0, 0)); s.players[1].pos = p.pos
+	s.level = 6; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[6].pct; await seconds(0.7)
+	return [w, s, p, w.feature("offering")]
+func test_offering_card() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]
+	var a: Dictionary = f.asks(); ok(a == Data.offer(7, 0) and a.size() == 2, "two goods: %s" % [a]); s.storage.brass = a.brass - 10; s.storage.motor = 500; await seconds(0.7)
+	var all := func(c: String) -> Array: return w.hud.win.find_children("*", c, true, false).filter(func(q): return q.is_visible_in_tree())
+	var btn := func(t: String) -> Array: return all.call("Button").filter(func(q): return q.text == t)
+	w.hud.open("research"); await frames(30)
+	ok(all.call("Label").any(func(l): return l.text == "Offering for " + Data.PROPHECIES[7].title), "the card"); ok(btn.call("Give").size() == 2 and btn.call("Give all").size() == 1, "a button for each and one for all")
+	ok(not btn.call("Give")[0].disabled, "at the scriptorium")
+	var near := p.pos; p.pos = w.terrain.at(p.p2() + Vector2(-60, 0)); w.hud.refresh(); ok(btn.call("Give").all(func(b): return b.disabled) and btn.call("Give all")[0].disabled, "not from afar"); p.pos = near; s.players[1].pos = near; w.hud.refresh()
+	btn.call("Give")[0].pressed.emit(); await seconds(0.7); ok(s.parts.offering.given().get("brass", 0) == a.brass - 10 and s.storage.get("brass", 0) == 0 and f.got("brass") == a.brass - 10, "all the stores had: %s" % [f.given])
+	ok(all.call("Label").any(func(l): return l.text == "%s / %s" % [Data.fmt(a.brass - 10), Data.fmt(a.brass)]), "it is counted on the card"); ok(btn.call("Give")[0].disabled, "nothing left of it")
+	s.storage.brass = 500; w.hud.refresh(); await seconds(0.7); btn.call("Give all")[0].pressed.emit(); await seconds(0.7); ok(s.level == 6 and s.parts.offering.lacks().is_empty() and s.storage.motor == 500 - a.motor, "complete: %s" % [s.parts.offering.lacks()]); ok(btn.call("Give").is_empty() and btn.call("Give all").is_empty(), "no button is left")
+	w.hud.close(); s.spice.nat.extracted = 0.0; s.level = 2; await seconds(0.7); w.hud.open("research"); await frames(30); ok(f.asks().is_empty() and not all.call("Label").any(func(l): return l.text.begins_with("Offering for")), "no card where none is asked"); w.hud.close(); s.level = Data.PSALMS.skill.level; await seconds(0.7); w.hud.open("research"); await frames(30); ok(all.call("Label").any(func(l): return l.text == Data.PSALMS.skill.name), "the Psalm of Skill stands among the psalms"); w.hud.close(); leave(w)
+func test_offering_hud() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var s: Sim = h[1]; var f = h[3]; s.level = 5; s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[5].pct; await seconds(0.7)
+	var says := func() -> Array: return w.hud.owed.find_children("*", "Label", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return l.text)
+	var a: Dictionary = f.asks(); for k in a: s.storage[k] = 0
+	w.hud.refresh(); ok(w.hud.owed.visible and says.call() == a.values().map(func(n): return "0 / %s" % UI.short(n)), "under the rank: %s" % [says.call()]); ok(w.hud.rank.text.contains("next in") and w.hud.bar.color == UI.SPICE, "manna first: %s" % w.hud.rank.text)
+	s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[6].pct * 1.01; await seconds(1.2); ok(s.level == 5 and w.st.ext >= Data.PROPHECIES[6].pct * w.st.reserve, "the manna is there, the rank is not: %d" % s.level)
+	ok(w.hud.rank.text.contains("offering") and w.hud.bar.color == UI.COPPER and w.hud.bar.value == 0.0, "the bar says what is wanting: %s" % w.hud.rank.text)
+	ok(Discord.rank(w.st, f.waits()).contains("offering") and not Discord.rank(w.st).contains("offering"), Discord.rank(w.st, f.waits()))
+	var o := range(Data.OBJECTIVES.size()).filter(func(i): return Data.step_rank(i) == 6); ok(not o.is_empty(), "a step of that rank"); w.obj = [o[0], 0]; Settings.v.guide = true; w.hud._step = -1; w.hud.refresh()
+	ok(w.hud._lack(o[0]) == 0.0 and w.hud._owes(o[0]) and w.hud.obj_text.text == "Make what the offering asks for", "the guide: %s" % w.hud.obj_text.text)
+	s.storage[a.keys()[0]] = 500; w.hud.refresh(); await seconds(0.7); ok(w.hud.obj_text.text == "Give the offering at the scriptorium" and w.hud.goal()[1] == Data.BUILDINGS.study.name, "and shows the way: %s %s" % [w.hud.obj_text.text, w.hud.goal()])
+	f.give(a.keys()[0]); await seconds(0.7); ok(w.hud.bar.value > 0.0 and says.call()[0] == "%s / %s" % [UI.short(a.values()[0]), UI.short(a.values()[0])], "given: %s" % [says.call()]); leave(w)
+func test_offering_guess() -> void:
+	var h: Array = await giver_(); var w: World = h[0]; var f = h[3]
+	var a: Dictionary = f.asks(); var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null   # as a guest
+	f.give(); ok(f.got("brass") == a.brass and f.got("motor") == a.motor and w.st.storage.brass == had.brass - a.brass and not f.waits(), "given at once: %s" % [w.st.storage.brass])
+	f.give(); ok(w.st.storage.brass == had.brass - a.brass, "and only once")
+	w.st.storage = had.duplicate(); w.guess.caught_up(Net.sent); ok(f.got("brass") == 0 and w.st.storage == had and w.guess._spent.is_empty(), "refused: all of it is back")
+	f.give("brass"); w._on("offered", [{brass = 20}, 7]); ok(f.got("brass") == a.brass, "the host's word on others does not undo yours"); w.guess.caught_up(Net.sent); ok(f.got("brass") == 20, "then its word counts: %d" % f.got("brass"))
+	w._on("offered", [{}, 8]); ok(f.got("brass") == 0, "what is for another rank counts for nothing"); Net.sim = sim; leave(w)
+## Who has a keyboard or a controller hears of the trowel.
+func test_trowel_told() -> void:
+	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var put: Callable = h[5]
+	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); p.set_build("belt1"); w.hud._hint(); ok(w.hud.hint.text.contains("{trowel}"), "while you place: %s" % w.hud.hint.text)
+	p.set_build(""); w.hud.open_machine(smelter); await frames(3); var keys := func() -> bool: return w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Keys and q.text.contains("{trowel}"))
+	ok(keys.call(), "and in the window of what can be raised"); w.hud.close()
+	w.st.techs = {}; ok(w.feature("trowel").hand_hint() == "", "not before anything can be"); leave(w)

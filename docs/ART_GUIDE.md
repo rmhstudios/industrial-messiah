@@ -84,7 +84,7 @@ A building of a higher tier keeps its body, its room and its shape to walk again
 | Watching eye and great bow that see far | a long white sighting tube, plumes, lamps of white-blue (`glowblue`) |
 | Watching eye and great bow that are fierce | thorns (`thorn`), spikes of gold, lamps of ember (`ember`) |
 
-`tools/blender/trims.py [key ...]` builds them from the building's own model, so that bands lie on its body. A part named `lamp` shines and a part named `light` breathes, a part named like a moving part of the building moves with it. These materials are painted without edge wear, which washes thin bands out. `tools/shot.sh OUT 1600x900 tiers` lines all of them up.
+`tools/blender/trims.py [key ...]` builds them from the building's own model, so that bands lie on its body. A part named `lamp` shines and a part named `light` breathes, a part named like a moving part of the building moves with it. These materials are painted without edge wear, which washes thin bands out. A trim is about 600 triangles and never over 900: blossoms few and large, rings of few corners. A ghost of a higher tier wears it too (`_dress` in `features/trowel.gd`). `tools/shot.sh OUT 1600x900 tiers` lines all of them up.
 
 ### The beasts of the field
 

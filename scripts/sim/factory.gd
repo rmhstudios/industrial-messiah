@@ -127,11 +127,13 @@ func wall(a: Vector3, b: Vector3, doors := true) -> B:
 		if w.type != "door" or not doors: return w
 		var c := w.center(); if absf(b.z - c.y if w.rot == 0 else b.x - c.x) > 0.72: return w
 	return null
+## What something that flies may come down on.
+const DECKS := ["airfield", "nest"]
 ## Height of what you stand on there, if it is part of a room, else NAN. Under a roof it is the foundation.
-## Where wheels and feet of something that lands stand: on an airfield, or on the ground.
+## Where wheels and feet of something that lands stand: on an airfield, in the bowl of a nest, or on the ground.
 func floor_at(p: Vector2, ground: float) -> float:
-	var b := at(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))); if b == null or b.type != "airfield": return ground
-	if not b.data.has("floor"): b.data.floor = base_y(b.type, b.pos) + Data.TOP.airfield
+	var b := at(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))); if b == null or b.type not in DECKS: return ground
+	if not b.data.has("floor"): b.data.floor = base_y(b.type, b.pos) + Data.TOP[b.type]
 	return b.data.floor
 ## The height at which a building stands on uneven rock.
 func base_y(type: String, pos: Vector2i) -> float:

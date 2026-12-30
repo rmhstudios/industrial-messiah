@@ -162,7 +162,7 @@ func tick(dt: float) -> void:
 	if r.get("chief", 0) and not s.ents.has(r.chief):
 		r.chief = 0; r.fallen = true; var l := men(); for e: Sim.Ent in l: e.heart = 0.0
 		if l: s.toast("%s is fallen, and their hearts melt" % Data.ENEMIES["chief%d" % r.house].name, "good")   # Josh 2:11
-	if r.state == "leave": for e: Sim.Ent in men(): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
+	if r.state == "leave": for e: Sim.Ent in men().filter(Sim.on_foot): _lead(e, e.pos + (e.pos - s.home()).normalized() * 9.0, 6.0, dt)
 	if r.get("style", "") == "shoot": _roll(dt)
 ## Goes there, whatever native/src/foes.rs has made of it.
 func _lead(e: Sim.Ent, to: Vector2, speed: float, dt: float) -> void:
@@ -172,7 +172,7 @@ func _lead(e: Sim.Ent, to: Vector2, speed: float, dt: float) -> void:
 ## Shields on wheels stand in a row between the archers and what they shoot at. Without archers nobody pushes them.
 func _roll(dt: float) -> void:
 	var l: Array = s.parts.wrath.of_band(s.raid.band).filter(thing); if l.is_empty(): return
-	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > 6.0); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
+	var by := men().filter(func(e): return Data.ENEMIES[e.sub].range > 6.0 and Sim.on_foot(e)); if by.is_empty(): for e in l: _lead(e, _at.get(e.id, e.pos), 0.0, dt); return
 	var c: Vector2 = by.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / by.size(); var to := _mark(c); var on := c.direction_to(to); if on == Vector2.ZERO: on = Vector2.DOWN
 	var side := Vector2(on.y, -on.x); var wide := 0.0; var front := 0.0; for e in by: var d: Vector2 = e.pos - c; wide = maxf(wide, absf(d.dot(side))); front = maxf(front, d.dot(on))
 	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, 1.0, 6.0) + 2.5, c.distance_to(to) * 0.6) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), 2.8, 5.0), 5.0, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * 2.0)
@@ -197,7 +197,7 @@ func ally(e: Sim.Ent, dt: float) -> void:
 		if t <= 0.0 and (t < -40.0 or s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > 40.0)): _off.erase(e.id); s.ents.erase(e.id)
 		return
 	var foe: Sim.Ent = null; var bd := INF
-	for o: Sim.Ent in s.parts.wrath.of_band(e.band): var q := o.pos.distance_to(e.pos) + (1000.0 if thing(o) else 0.0); if q < bd: bd = q; foe = o
+	for o: Sim.Ent in s.parts.wrath.of_band(e.band): if Sim.on_foot(o): var q := o.pos.distance_to(e.pos) + (1000.0 if thing(o) else 0.0); if q < bd: bd = q; foe = o
 	if foe == null: e.state = "idle"
 	elif foe.pos.distance_to(e.pos) >= 2.6: _step(e, foe.pos, dt); e.state = "walk"
 	else:

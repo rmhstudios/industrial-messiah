@@ -243,7 +243,7 @@ func _goals() -> void:
 		var c: float = Data.TECHS[id].cost * cm * f_("research"); if afford(it, c): pay(it, c); techs[id] = true; unlock("tech " + id); return
 		if keep.is_empty(): keep = it; keep_money = c
 		else: for k in it: if not keep.has(k): keep[k] = it[k]
-func _weight(id: String) -> float: return Data.TECHS[id].cost * (1.6 if id in ["blade2", "blade3", "catapult", "hooks", "thopter", "shield", "barracks", "repair", "harpoons"] else 1.0)
+func _weight(id: String) -> float: return Data.TECHS[id].cost * (1.6 if id in ["blade2", "blade3", "catapult", "hooks", "thopter", "dove", "eagle", "shield", "barracks", "repair", "harpoons"] else 1.0)
 
 func ok_tech(id: String) -> bool: return id == "" or techs.has(id)
 func build(type: String, key: String, into: Dictionary) -> bool:

@@ -85,6 +85,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
 | `thopter` | wheel of eyes |
+| `dove`, `eagle`, `nest` (part `wings`) | silver dove, great eagle, nest. Never "ornithopter", and never only "dove": that is a beast players name |
 | `carryall`, `dock` | seraph, seraph perch |
 | `airlifter`, `lifter` | cherub, which carries the giants |
 | `orbital`, `seller` | Tower of Babel |

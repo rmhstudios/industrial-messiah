@@ -44,8 +44,8 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Tempered blade, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
-| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
 | 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
+| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
@@ -54,6 +54,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
+| 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
@@ -78,6 +79,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 9 | **Deepest veins** | 160,000 | 200 motor, 120 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Not consumed** | 170,000 | 100 heavy frame, 500 circuit | Bushes and pillars of fire can be raised to II. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
+| 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
 | 9 | **Shed scales** | 270,000 | 600 serpent gall, 100 heavy frame | Serpent scale. Gather scales from serpents in the basket. Gently. |
 | 10 | **Skilful works** | 260,000 | 300 motor, 200 heavy frame | Fires, halls and refineries can be raised to III, serpent baskets to II. |

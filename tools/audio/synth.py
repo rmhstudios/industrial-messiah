@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|steps]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|steps]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -159,6 +159,21 @@ def wings():
     hum = sum(np.sin(TAU*f(q)*t + p)*a*(.75 + .25*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, 1., 0, 1), (110., .7, 1.1, 2), (146.8, .5, 2.3, 1), (220., .22, .4, 3), (293.7, .10, 1.9, 2)))
     save('thopter', x + hum*.085, .7, 3, None); R = keep
 
+def feathers():
+    """The made birds. A stroke of a great wing: linen fills, pushes a soft bank of air down, and the feathers close with a whisper. The eagle far off: three falling calls between A and D, from the
+    other side of a valley. And the air over the feathers of one that glides, which has a faint D and A in it as a reed has."""
+    global R; keep, R = R, np.random.default_rng(126); d = .46; t = T(d); push = np.clip(t/.13, 0, 1)**2*np.exp(-np.clip(t - .13, 0, None)*13); fill = np.exp(-((t - .07)/.035)**2)
+    x = filt(noise(d), 60, 330)*push*1.9 + filt(noise(d), 250, 950)*push**1.5*.62 + sweep(d, 104, 52, 4)*push*.42 + filt(noise(d), 900, 2600)*fill*.16 + filt(noise(d), 1700, 5600)*np.exp(-((t - .27)/.07)**2)*wobble(d, 60, .7)*.13
+    save('wing', x*np.clip((d - t)/.10, 0, 1), .6)
+    def call(l, f0, f1, a):   # up in a moment, held, and down: a voice with a little breath in it
+        t = T(l); u = t/l; f = (f0*(1 - .16*np.exp(-t*42)) + (f1 - f0)*np.clip((u - .22)/.78, 0, 1)**1.25)*(1 + .010*np.sin(TAU*23*t)*np.clip(u*3, 0, 1)); p = np.cumsum(f)/SR; g = np.clip(t/.022, 0, 1)*np.clip(1 - u, 0, 1)**.9
+        return (np.sin(TAU*p) + .34*np.sin(TAU*2*p + .5) + .15*np.sin(TAU*3*p + 1.1) + .05*np.sin(TAU*4*p))*g*a*(1 - .16*wobble(l, 60)) + filt(noise(l), 1600, 4200)*g*a*.10
+    d = 1.3; x = mix(1.05, (0, call(.52, 1760, 1174.7, 1.)), (.46, call(.24, 1568, 1174.7, .50)), (.68, call(.34, 1480, 880, .62))); save('cry', verb(filt(x, 400, 5200), 2.4, .52, 3000)[:int(d*SR)]*np.clip((d - T(d))/.40, 0, 1)[:, None], .5)
+    d = 6.
+    def air(l):
+        t = T(l); w = lambda k, p, a: 1 - a + a*(.5 + .5*np.sin(TAU*k/d*t + p)); reed = sum(np.sin(TAU*round(f*d)/d*t + p + .5*np.sin(TAU*k/d*t))*a*w(k, p, .7) for f, a, p, k in ((293.7, .030, 0, 2), (440., .026, 1.3, 3), (587.3, .012, 2.1, 5)))
+        return np.stack([filt(noise(l), 140, 620)*.85*w(2, q, .30) + filt(noise(l), 600, 2100)*.50*w(3, q + 1, .45) + filt(noise(l), 2400, 5800)*.15*w(5, q + 2, .7)*(.7 + .3*np.sin(TAU*14*t + q)) + reed for q in (0., 1.1)], 1)
+    save('glide', ring(d, 1., air), .5, 3, None); R = keep
 def crawler():
     """A harvester is a creature the size of a house: it purrs in D and A, breathes in and out twice, and its petals brush through the grass with a soft wooden patter."""
     global R; keep, R = R, np.random.default_rng(61); d = 8.
@@ -407,4 +422,4 @@ def flood():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, steps=steps)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, steps=steps)[a]()

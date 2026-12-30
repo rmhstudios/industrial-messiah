@@ -81,7 +81,7 @@ The numbers of each enemy are in [Raids](raids.md#how-big-a-raid-is).
 You can make it at a carpenter's shop for 20 gearsets and 10 steel once the tempered blade is researched. Press 4 to take it in hand. It does little damage but throws people far.
 
 - Click or hold to swing twice a second. It reaches 3 m, up to about 78° to each side.
-- Raiders take 6 damage and fly 9 m, halo or not. Champions fly 2 m.
+- Raiders take 6 damage and fly 9 m, halo or not. Champions, leaders and shields on wheels fly 2 m.
 - A raider who flies into a wall or machine takes 45 more damage and staggers, unless he stands firm. The building takes none.
 - A friend it hits flies too, unhurt, if they take part in pranks. After that no jawbone can hit them for 5 seconds. If they raise their sword guard just in time, it is you who flies. See [Pranks and rescue](pranks-and-rescue.md).
 - From the seat of a vehicle it only hits raiders.

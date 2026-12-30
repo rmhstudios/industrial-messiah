@@ -77,6 +77,33 @@ func at_altar_(s: Sim, peer := 1, id := M) -> void: to_(s, KeepRules.altar_at(s.
 func built_(s: Sim, type: String, at: Vector2) -> Factory.B: return s.fac.add(type, Vector2i((at / Data.TILE).floor()), 0)
 func row_(s: Sim, i := 0) -> Array: return s.parts.keep.state().k[i]
 
+# ---------------------------------------------------------------- the ground and what grows on it
+## What was made from the rough heights is made from the flat ones, and within the walls nothing grows.
+func test_keep_garden() -> void:
+	var t := Terrain.clean(5); var g := NativeGarden.new(); g.setup(t.nat, 5, PackedFloat32Array(), PackedFloat32Array(), Data.WATER_SHARE); g.room(null, 0, 1)
+	var half := Keeps.N * Keeps.TILE * 0.5
+	for id: String in Keeps.IDS:
+		var m := Keeps.middle(t, id); t.level_keep(id); g.relaid(PackedFloat32Array([m.x, m.y, half])); g.room(null, 0, 1)
+		var room := g.room_bytes(); var tall := t.nat.heights_bytes().to_float32_array(); var inside := 0; var grown := 0; var off := 0.0
+		for j in range(-60, 61): for i in range(-60, 61):
+			var q := m + Vector2(i, j) * 2.0 + Vector2.ONE; var d := (q - m).abs(); var c := Vector2i(((q + Vector2.ONE * 1024.0) * 0.5).floor())
+			if maxf(d.x, d.y) < half: inside += int(room[c.y * 1024 + c.x] > 0)
+			elif maxf(d.x, d.y) > half + 2.0: grown += int(room[c.y * 1024 + c.x] > 0)
+			var v := Vector2(c) * 2.0 - Vector2.ONE * 1024.0; off = maxf(off, absf(tall[c.y * 1025 + c.x] - t.height(v.x, v.y)))
+		ok(inside == 0 and grown > 0, "%s: no grass within, %d tiles of it; %d beyond" % [id, inside, grown]); ok(off < 0.001, "%s: the grass goes by the flat ground, off by %.4f" % [id, off])
+		var stood := 0; var floating := 0.0; var beyond := 0
+		for layer in [3, 4]:
+			var s := 8.0 if layer == 3 else 64.0
+			for j in range(floori((m.y - half - 20.0) / s), floori((m.y + half + 20.0) / s) + 1): for i in range(floori((m.x - half - 20.0) / s), floori((m.x + half + 20.0) / s) + 1):
+				var list := g.field(layer, i, j, s, 1.0, null); var mid := Vector2(i + 0.5, j + 0.5) * s
+				for n in range(0, list.size(), 2):
+					var v: PackedFloat32Array = list[n + 1]
+					for a in range(0, v.size(), 12):
+						var q := mid + Vector2(v[a + 3], v[a + 11]); var d := (q - m).abs(); if maxf(d.x, d.y) < half: stood += 1
+						else: beyond += 1; floating = maxf(floating, absf(v[a + 7] - t.height(q.x, q.y)))
+		ok(stood == 0 and floating < 0.06, "%s: %d plants within the walls, %d outside them stand %.3f m off the ground at most" % [id, stood, beyond, floating])
+	Terrain.drop_levelled()
+
 # ---------------------------------------------------------------- which keeps stand
 func test_keep_stands() -> void:
 	var q := kept_(); var s: Sim = q[0]; var st: Array = s.parts.keep.state().k

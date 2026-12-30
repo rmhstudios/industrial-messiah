@@ -15,7 +15,7 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var made := _made(); mat.set_shader_parameter("ground_t", made.ground); mat.set_shader_parameter("sunlit_t", made.sunlit)
 	for j in SIDE: for i in SIDE: var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; add_child(m); chunks.append([m, made.meshes[j * SIDE + i]])
-	near.setup(made.tall, SIDE); t.relevelled.connect(_relevel)
+	near.setup(made.tall, SIDE); t.levelling.connect(_measure); t.relevelled.connect(_relevel)
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
@@ -42,6 +42,21 @@ func _relevel(where: Rect2) -> void:
 		if was >= 0: c[0].mesh = c[1][was]
 	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi))
 	mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
+	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
+	near.setup(t.nat.relief(at, CHUNK), SIDE)   # how far off a chunk may be plain goes by how rough it is
+	for l in _lifted:   # stones and bones lie on the new ground as they did on the old
+		var mm: MultiMesh = l[0]; var b := mm.buffer; for q: Array in l[1]: b[q[0] * 16 + 7] = t.height(q[1], q[2]) + q[3]
+		mm.buffer = b
+	_lifted.clear()
+var _lifted: Array = []   ## [MultiMesh, [[instance, x, z, above the ground], ...]] of what lies where the ground is about to change
+func _measure(where: Rect2) -> void:
+	_lifted.clear()
+	for l in lying:
+		if l[3] == 3: continue   # what blows off the crests stays
+		var mm: MultiMesh = l[0]; var b := mm.buffer; var found := []; if b.size() < l[1] * 16: continue   # no screen, no buffer
+		for i in l[1]:
+			var x: float = b[i * 16 + 3] + l[4].x; var z: float = b[i * 16 + 11] + l[4].z; if where.has_point(Vector2(x, z)): found.append([i, x, z, b[i * 16 + 7] - t.height(x, z)])
+		if found: _lifted.append([mm, found])
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
 const LYING := [["stones", 150.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]

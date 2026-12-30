@@ -121,7 +121,7 @@ func _vehicles() -> Array:
 	r.append([_pic("thopter"), "**%s**" % Data.TECHS.thopter.name, _tech({tech = "thopter"}), "", "", _goods(Data.THOPTER.cost), _num(Data.THOPTER.price)])
 	return _table(["", "Vehicle", "Research, rank", ">Manna a minute", ">Hold", "Parts", ">Talents"], r)
 func _enemies() -> Array:
-	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
+	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().filter(func(e): return not e.has("captain")).map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
 func _houses() -> Array:
 	return _table(["House", "Wants", "Sends most"], Data.HOUSES.map(func(h):
 		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d %%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))

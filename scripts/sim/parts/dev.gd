@@ -47,7 +47,7 @@ static func _kinds(npc := false) -> Dictionary:
 		for k: String in Data.BIRDS: r[_bird(k)] = {name = Data.BIRDS[k].name, kind = k, sub = ""}
 		for k: String in Data.GIANTS: r[k] = {name = Data.GIANTS[k].name, kind = "harvester", sub = k}
 	r.worm = {name = "Serpent", kind = "worm", sub = ""}; r.old = {name = "Old serpent", kind = "worm", sub = "old"}
-	for k: String in Data.ENEMIES: r[k] = {name = Data.ENEMIES[k].name, kind = "enemy", sub = k}
+	for k: String in Data.ENEMIES: if not Data.CAPTAINS.has(k): r[k] = {name = Data.ENEMIES[k].name, kind = "enemy", sub = k}
 	for k: String in Data.BEASTS: r[k] = {name = k.capitalize(), kind = "beast", sub = k}
 	return r
 static func _bird(kind: String) -> String: return Cvars.slug(Data.BIRDS[kind].name)   # there is a dove among the beasts as well

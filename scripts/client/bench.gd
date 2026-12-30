@@ -23,7 +23,7 @@ func _init() -> void:
 	_list = UI.v(4); _list.custom_minimum_size.x = 250; top.add_child(_list)
 	var card := UI.card(10); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(card); var v := UI.v(6); card.add_child(v)
 	var h := UI.h(12); v.add_child(h); _name = UI.label("", 22, UI.BONE, "body", 600); h.add_child(_name); _kind = UI.label("", 14, UI.DIM); h.add_child(_kind); h.add_child(UI.gap()); _pips = UI.h(0); h.add_child(_pips)
-	_view = View.new(); _view.custom_minimum_size = Vector2(0, 162); v.add_child(_view)
+	_view = View.new(); _view.custom_minimum_size = Vector2(0, 136); v.add_child(_view)
 	_line = UI.label("", 14); v.add_child(_line)
 	_act = UI.h(10); _act.custom_minimum_size.y = 36; v.add_child(_act)
 	_places = UI.h(8); v.add_child(_places)

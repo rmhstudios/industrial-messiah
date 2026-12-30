@@ -1,0 +1,273 @@
+"""What tests/online.sh runs: a stand-in for RMH Studios (sign in, the worlds, who hosts) and for its crossing, by the contract in docs/NETWORKING.md, and real
+games that play against them. Each scene has its own of all of it, so they run side by side. `online.py PORT [scene ...]`, `online.py browse URL` is the browser."""
+import base64, hashlib, hmac, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('=')
+def token(d, key): p = b64(json.dumps(d).encode()); return p + '.' + b64(hmac.new(key.encode(), p.encode(), 'sha256').digest())
+def opened(t, key):
+    p, _, m = t.partition('.'); assert hmac.compare_digest(m, b64(hmac.new(key.encode(), p.encode(), 'sha256').digest())); return json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4)))
+
+if sys.argv[1] == 'browse':   # as somebody who is signed in on the site and says yes. Another page knocks first, with a word of its own
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(s, *a): return None
+    try: urllib.request.build_opener(Stay).open(urllib.request.Request(sys.argv[2], headers={'X-User': os.environ['PLAYER']}), timeout=10); to = ''
+    except urllib.error.HTTPError as e: to = e.headers['Location']
+    try: urllib.request.urlopen(to.split('?')[0] + '?code=evil&state=guessed', timeout=5)
+    except urllib.error.HTTPError as e: assert e.code == 400
+    urllib.request.urlopen(to, timeout=10).read(); sys.exit()
+
+class No(Exception): pass
+WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_needed='That garden has a password', wrong_password='Wrong password', full='Full', banned='You are shut out', not_host='Somebody else hosts now', bad_input='No')
+class Site:
+    LEASE = 30; HEARD = 13
+    def __init__(s, port, ttl=3600, blocked=False):
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.ttl = ttl; s.blocked = blocked; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
+        s.crossing = Crossing(port + 1, s.secret, blocked); site = s
+        class H(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+            def log_message(s, *a): pass
+            def do(s):
+                raw = s.rfile.read(int(s.headers.get('Content-Length') or 0))
+                if site.down: s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return
+                u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); code, body, more = 200, b'', {}
+                try:
+                    r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.ask(s, s.command, u.path, q, raw)
+                    if isinstance(r, str): code, more = 302, {'Location': r}
+                    elif isinstance(r, bytes): body, more, code = r, {'Content-Type': 'application/octet-stream'}, 200 if r else 204
+                    else: body, more = json.dumps(r).encode(), {'Content-Type': 'application/json'}
+                except No as e:
+                    c = str(e); code = {'sign_in': 401, 'not_found': 404, 'not_host': 409, 'invalid_grant': 400}.get(c, 403); body = json.dumps({'error': WORDS.get(c, c), 'code': c}).encode(); more = {'Content-Type': 'application/json'}
+                site.answers.append((s.headers.get('Authorization', '')[7:], u.path, code, body if len(body) < 5000 else b''))
+                s.send_response(code); [s.send_header(k, v) for k, v in more.items()]; s.send_header('Content-Length', str(len(body))); s.end_headers(); s.wfile.write(body)
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do
+        ThreadingHTTPServer.daemon_threads = True; s.http = ThreadingHTTPServer(('127.0.0.1', port), H); threading.Thread(target=s.http.serve_forever, daemon=True).start()
+    def oauth(s, h, path, q, raw):
+        if path.endswith('/authorize'):
+            assert q['client_id'] == 'industrial-messiah' and q['code_challenge_method'] == 'S256' and set(q['scope'].split()) >= {'openid', 'offline_access', 'worlds'} and re.match(r'http://127\.0\.0\.1:\d+/callback$', q['redirect_uri']) and len(q['state']) > 20
+            c = secrets.token_urlsafe(16); s.codes[c] = (h.headers['X-User'], q['redirect_uri'], q['code_challenge']); return q['redirect_uri'] + '?' + urllib.parse.urlencode({'code': c, 'state': q['state']})
+        d = dict(urllib.parse.parse_qsl(raw.decode()))
+        with s.lock:
+            if path.endswith('/revoke'): s.refresh.pop(d['token'], None); return {}
+            if d['grant_type'] == 'authorization_code':
+                who, uri, ch = s.codes.pop(d['code'], (None, None, None))
+                if who is None or uri != d['redirect_uri'] or b64(hashlib.sha256(d['code_verifier'].encode()).digest()) != ch: raise No('invalid_grant')
+            else:
+                who = s.refresh.pop(d['refresh_token'], None); s.renewed += 1   # good for one time only
+                if who is None: s.log.append('a refresh token was used twice'); raise No('invalid_grant')
+            a, r = secrets.token_urlsafe(24), secrets.token_urlsafe(24); s.access[a] = (who, time.time() + s.ttl); s.refresh[r] = who; return dict(access_token=a, refresh_token=r, token_type='Bearer', expires_in=s.ttl + 15)   # says it holds longer than it does: 401 comes as well
+    def show(s, w, u):
+        mine, member = w['owner'] == u['id'], u['id'] in w['members']; o = next(x for x in s.users.values() if x['id'] == w['owner']); on = time.time() < w['until']
+        r = dict(id=w['id'], name=w['name'], owner={k: o[k] for k in ['id', 'name', 'handle']}, visibility=w['visibility'], locked=bool(w['password']), running=on, players=len(w['players']) if on else 0, maxPlayers=8, version=w['version'], playedSeconds=w['seconds'], lastPlayedAt=None, createdAt='2026-12-29T00:00:00Z', mine=mine, member=member)
+        if mine or member: r['code'] = w['code']
+        return r
+    def ask(s, h, how, path, q, raw):
+        who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
+        if who is None or time.time() > until: raise No('sign_in')
+        u = s.users[who]; p = path.split('/')[3:]; d = json.loads(raw) if raw and how != 'PUT' else {}
+        with s.lock:
+            if p == ['me']: return {'user': u}
+            if p == [] and how == 'GET': return {'worlds': [s.show(w, u) for w in s.worlds.values() if w['visibility'] == 'public' and q.get('q', '').lower() in w['name'].lower()], 'nextCursor': None}
+            if p == ['mine']: return {'worlds': [s.show(w, u) for w in s.worlds.values() if u['id'] == w['owner'] or u['id'] in w['members']]}
+            if p == []:
+                c = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); w = dict(id='w_' + secrets.token_hex(6), name=d['name'], owner=u['id'], visibility=d['visibility'], password=d.get('password'), code=c[:4] + '-' + c[4:], members=set(), banned=set(), epoch=0, host=None, until=0, heard=0, key='', players=[], heir=None, direct=[], saves=[], seconds=0, version=None)
+                assert d['game'] == 'industrial-messiah' and d['maxPlayers'] == 8; s.worlds[w['id']] = w; return {'world': s.show(w, u)}
+            if p[0] == 'code': return {'world': s.show(s.find(lambda w: w['code'] == p[1]), u)}
+            if p == ['join']: return s.join(u, d)
+            w = s.find(lambda w: w['id'] == urllib.parse.unquote(p[0])); what = p[1] if len(p) > 1 else ''; ep = int(q.get('epoch', d.get('epoch', -1))); now = time.time(); own = w['owner'] == u['id']
+            if what in ('beat', 'pass', 'rest') or what == 'save' and 'epoch' in q:
+                if ep != w['epoch'] or u['id'] != w['host']: s.log.append((round(now, 1), who, what, ep, 'refused')); raise No('not_host')
+            elif not own and what != 'leave': raise No('not_found')
+            if what == 'beat':
+                w['until'], w['heard'] = now + s.LEASE, now; w['players'] = d['players']; w['seconds'] = d['seconds']; w['direct'] = d.get('direct', w['direct']); return {'ok': True, 'banned': sorted(w['banned'])}
+            if what == 'pass': w['heir'] = (d['to'], now + 30); w['until'] = max(w['until'], now + 30); s.log.append((round(now, 1), who, 'pass', d['to'])); return {'ok': True}
+            if what == 'rest': w['until'] = 0; w['heir'] = None; w['players'] = []; s.log.append((round(now, 1), who, 'rest', ep)); return {'ok': True}
+            if what == 'save' and how == 'PUT': assert 0 < len(raw) <= 16 << 20; w['saves'].insert(0, (secrets.token_hex(4), raw)); s.puts.append((now, w['id'], ep, who, len(raw))); w['resting'] = False; return {'ok': True, 'saveId': w['saves'][0][0]}
+            if what == 'save': return w['saves'][0][1] if w['saves'] else b''
+            if what == 'saves': return {'saves': [dict(id=i, createdAt='', playedSeconds=0, size=len(b), version=None, by=None) for i, b in w['saves'][:10]]}
+            if what == 'restore': w['saves'].insert(0, next(x for x in w['saves'] if x[0] == d['saveId'])); return {'ok': True}
+            if what == 'leave': w['members'].discard(u['id']); return {'ok': True}
+            if what == 'ban': (w['banned'].add if d['banned'] else w['banned'].discard)(d['userId']); w['members'].discard(d['userId']); return {'ok': True}
+            if how == 'DELETE': del s.worlds[w['id']]; return {'ok': True}
+            for k in ['name', 'visibility', 'password']:
+                if k in d: w[k] = d[k]
+            return {'world': s.show(w, u)}
+    def find(s, f):
+        for w in s.worlds.values():
+            if f(w): return w
+        raise No('not_found')
+    def join(s, u, d):
+        w = s.find(lambda w: w['id'] == d.get('id') if 'id' in d else w['code'] == d.get('code')); in_ = u['id'] == w['owner'] or u['id'] in w['members']; now = time.time(); assert d['version'] and d['build'] and d['format']
+        if 'id' in d and w['visibility'] != 'public' and not in_: raise No('not_found')
+        if u['id'] in w['banned']: raise No('banned')
+        if w['password'] and not in_:
+            if 'password' not in d: raise No('password_needed')
+            if d['password'] != w['password']: raise No('wrong_password')
+        w['members'].add(u['id']); lost = d.get('lost'); dead = lost == w['epoch'] and lost and now - w['heard'] > s.HEARD
+        if w['heir'] and now > w['heir'][1]: w['heir'] = None
+        if w['heir'] and w['heir'][0] != u['id']: return dict(role='wait', world=s.show(w, u), retryMs=250)
+        if w['heir'] or now > w['until'] or dead or w['host'] == u['id']:
+            w['epoch'] += 1; w.update(host=u['id'], until=now + s.LEASE, heard=now, key=secrets.token_hex(16), players=[u['id']], heir=None, direct=[], version=d['version']); s.log.append((round(now, 1), u['name'], 'hosts', w['epoch']))
+            return dict(role='host', world=s.show(w, u), epoch=w['epoch'], hostKey=w['key'], hasSave=bool(w['saves']), crossing=s.cross(w, u, 'host'))
+        if lost == w['epoch']: return dict(role='wait', world=s.show(w, u), retryMs=1000)
+        t = token(dict(w=w['id'], e=w['epoch'], u=u['id'], i=u['who'], n=u['name'], x=int(now + 120)), w['key'])
+        return dict(role='guest', world=s.show(w, u), epoch=w['epoch'], ticket=t, crossing=s.cross(w, u, 'guest'), direct=['127.0.0.1:%d' % s.crossing.hole] if s.blocked else w['direct'])
+    def cross(s, w, u, r): return dict(host='127.0.0.1', port=s.crossing.port, token=token(dict(w=w['id'], e=w['epoch'], u=u['id'], r=r, x=int(time.time() + 3600)), s.secret))
+
+class Crossing:
+    """blocked: nobody gets to anybody straight, as behind two strict routers. The addresses that are handed out lead into a hole."""
+    def __init__(s, port, secret, blocked):
+        s.port, s.secret, s.blocked = port, secret, blocked; s.main = s.bind(port); h = s.bind(0); s.hole, s._h = h.getsockname()[1], h; s.hosts, s.lines, s.passed, s.wrong = {}, {}, 0, 0; threading.Thread(target=s.run, daemon=True).start()
+    def bind(s, p): u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p)); return u
+    def run(s):
+        while True:
+            for u in select.select([s.main, s._h] + [l['u'] for l in s.lines.values()], [], [], 0.1)[0]:
+                b, a = u.recvfrom(65535)
+                try: s.heard(u, b, a) if u is not s._h else None
+                except Exception as e: s.wrong += 1; print('crossing', type(e), e, b[:20])
+            for l in s.lines.values():
+                if l['told'] < 10 and not l['ok'] and time.time() - l['last'] > 0.5: s.tell(l)
+    def tell(s, l):
+        h = s.hosts[(l['w'], l['e'])]; l['told'] += 1; l['last'] = time.time(); t = ('127.0.0.1:%d' % s.hole if s.blocked else '%s:%d' % l['guest']).encode(); s.main.sendto(b'RMHXl' + l['port'].to_bytes(2, 'big') + bytes([len(t)]) + t, h['ctl'])
+    def heard(s, u, b, a):
+        rm = b[:4] == b'RMHX'
+        if u is s.main:
+            assert rm; k, t = chr(b[4]), b[5:]
+            if k == 'L': [l.update(ok=True) for l in s.lines.values() if l['port'] == int.from_bytes(t[:2], 'big') and len(t) == 2]; return
+            d = opened(t.decode(), s.secret); at = (d['w'], d['e'])
+            if k == 'H': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['ctl'] = a; u.sendto(b'RMHXh', a)
+            elif k == 'S': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['game'] = a
+            elif k == 'G':
+                assert d['r'] == 'guest'; h = s.hosts.get(at)
+                if not h or 'ctl' not in h: u.sendto(b'RMHXw', a); return
+                l = s.lines.get(at + (d['u'],))
+                if l is None: n = s.bind(0); l = s.lines[at + (d['u'],)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0)
+                if l.get('guest') != a: l.update(guest=a, told=0, ok=False, last=0); s.tell(l)
+                t = b'' if 'game' not in h else ('127.0.0.1:%d' % s.hole if s.blocked else '%s:%d' % h['game']).encode(); u.sendto(b'RMHXg' + l['port'].to_bytes(2, 'big') + bytes([len(t)]) + t, a)
+            return
+        l = next(x for x in s.lines.values() if x['u'] is u)
+        if rm:
+            if b[4:5] == b'B': d = opened(b[5:].decode(), s.secret); l['h' if d['r'] == 'host' else 'g'] = a
+            return
+        to = l['h'] if a == l['g'] else l['g'] if a == l['h'] else None
+        if to: u.sendto(b, to); s.passed += len(b)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GODOT = os.environ.get('GODOT', 'godot')
+class Game:
+    def __init__(s, scene, name, tag=None, **env):
+        s.name, s.scene = name, scene; s.home = f'{scene.dir}/{name}'; os.makedirs(s.home, exist_ok=True); s.logf = f'{scene.dir}/{tag or name}.log'; l = socket.socket(); l.bind(('127.0.0.1', 0)); l.listen(1); scene.ports += 1
+        s.p = subprocess.Popen([GODOT, '--headless', '--path', ROOT, '--max-fps', '30', '--', '--bot', 'online', '--drive', str(l.getsockname()[1]), '--port', str(scene.port + 10 + scene.ports), '--site', f'http://127.0.0.1:{scene.port}'], stdout=open(s.logf, 'w'), stderr=subprocess.STDOUT,
+            env={**os.environ, 'XDG_DATA_HOME': s.home, 'MESSIAH_BROWSER': scene.browser, 'PLAYER': name.lower(), 'MESSIAH_DISCORD_ID': '', **env}); scene.games.append(s)
+        l.settimeout(60); s.c, _ = l.accept(); s.f = s.c.makefile('r'); s.n = 0; s.got = {}
+    def start(s, what, *a): s.n += 1; s.c.sendall((json.dumps(dict(id=s.n, do=what, a=a)) + '\n').encode()); return s.n
+    def end(s, i, t=90):
+        s.c.settimeout(t)
+        while i not in s.got: l = s.f.readline(); assert l, f'{s.name} is gone'; d = json.loads(l); s.got[int(d['id'])] = d['r']
+        return s.got.pop(i)
+    def __call__(s, what, *a, t=90): return s.end(s.start(what, *a), t)
+    def on(s, *a): return s('online', *a)
+    def kill(s, sig=signal.SIGKILL): s.p.send_signal(sig)
+    def log(s): return open(s.logf, errors='replace').read()
+class Scene:
+    def __init__(s, name, port, top, **o): s.name, s.port, s.dir = name, port, f'{top}/{name}'; os.makedirs(s.dir); s.games, s.bad, s.ports, s.said = [], [], 0, []; s.browser = f'{s.dir}/browser'; open(s.browser, 'w').write(f'#!/bin/sh\nexec python3 "{ROOT}/tests/online.py" browse "$1" >> "{s.dir}/browser.txt" 2>&1\n'); os.chmod(s.browser, 0o755); s.site = Site(port, **o); s.crossing = s.site.crossing; s.t0 = time.time()
+    def ok(s, c, what): s.said.append(f"{'ok  ' if c else 'FAIL'} {time.time() - s.t0:5.1f} s  {what}"); s.bad += [] if c else [what]; return c
+    def till(s, f, t, what):
+        e = time.time() + t; r = None
+        while time.time() < e:
+            r = f()
+            if r: break
+            time.sleep(0.1)
+        s.ok(r, what); return r
+    def crew(s, *names): g = [Game(s, n) for n in names]; i = [x.start('sign_in') for x in g]; r = [x.end(k) for x, k in zip(g, i)]; s.ok(all(q['state'] == 'in' and q['user']['name'] == n for q, n in zip(r, names)), f'signed in: {", ".join(names)}'); return g
+    def play(s, host, *guests, password=''):
+        w = host.on('create', f'Garden of {host.name}', 'unlisted', password)['world']; r = host('enter', dict(id=w['id'])); s.ok(r.get('role') == 'host', f'{host.name} hosts: {r.get("error", "")}'); host('stands', 60000)
+        i = [g.start('enter', dict(code=w['code'].replace('-', ' ').lower(), password=password)) for g in guests]
+        for g, k in zip(guests, i): r = g.end(k); s.ok(r.get('role') == 'guest', f'{g.name} is in by code: {r.get("error", "")}, read {r.get("said")}'); s.ok(not any(re.search(r'\d+\.\d+\.\d+\.\d+', t) for t in r['said']), 'no address on the way')
+        for g in guests: g('stands', 60000)
+        return w
+    def together(s, games, t, what):   # all of them in one world, one of them hosts it
+        def f():
+            q = [g('state') for g in games]; n = sorted(g.name for g in games); return q if all(x['plays'] and sorted(x.get('names', [])) == n for x in q) and sum(x['part'] == 'host' for x in q) == 1 and len({(x['epoch'], x['hash']) for x in q}) == 1 else None
+        r = s.till(f, t, what)
+        if not r: s.said.append('     ' + str([{k: g('state').get(k) for k in ['part', 'epoch', 'names', 'plays', 'menu', 'note', 'busy', 'buildings', 'hash']} for g in games]))
+        return r or [g('state') for g in games]
+    def places(s, games):   # each somewhere else, with something in the pack
+        for i, g in enumerate(games): games[0]('give', g.name, 'plate', 5 + i); g('go', 20 + 6 * i, -18 - 4 * i, 0.7 + i, -0.2 - 0.05 * i)
+        g = games[0]; g('build', 'belt1', 12, 12); g('build', 'belt1', 13, 12); time.sleep(1.2)
+    def same(s, before, after, what, near=1.5, pack=True):
+        far = {a['me'][1]: round(sum((x - y) ** 2 for x, y in zip(a['pos'], b['pos'])) ** 0.5, 2) for a, b in zip(after, before)}; s.ok(all(v < near for v in far.values()), f'{what}: where they were, off by {far} m')
+        s.ok(all(abs(a['yaw'] - b['yaw']) < 0.02 and abs(a['pitch'] - b['pitch']) < 0.02 for a, b in zip(after, before)), f'{what}: looking the same way'); h = next(x for x in after if 'there' in x)['there']
+        s.ok(all(sum((x - y) ** 2 for x, y in zip(h[b['me'][1]][:3], b['pos'])) ** 0.5 < near + 1 for b in before), f'{what}: and the new host knows'); s.ok(after[0]['buildings'] == before[0]['buildings'] and after[0]['hash'] == before[0]['hash'] and after[0]['buildings'] > 0, f"{what}: the same {after[0]['buildings']} buildings")
+        if pack: s.ok(all(a['me'][3] == b['me'][3] and b['me'][3] for a, b in zip(after, before)), f"{what}: with their packs {[a['me'][3] for a in after]}, before {[b['me'][3] for b in before]}")
+        s.ok(all(a['menus'] == b['menus'] for a, b in zip(after, before)) and all(a['party']['id'] == before[0]['party']['id'] != '' and a['party']['at'] == [] for a in after), f'{what}: nobody saw a menu, one party, no address')
+    def end(s):
+        for g in s.games:
+            if g.p.poll() is None: g.p.kill()
+            g.p.wait()
+        for g in s.games:
+            e = sorted({l.strip()[:200] for l in g.log().splitlines() if re.search('SCRIPT ERROR|handle_crash|panic|^ERROR', l) and not re.search('leaked|still in use', l)}); s.ok(not e, f'no errors in {g.name} {e[:3]}')
+            for t in list(s.site.access) + list(s.site.refresh): 
+                if t in g.log(): s.ok(False, 'a token is in the log')
+        n = {}; two = [p for p in s.site.puts if n.setdefault(p[1], p[2]) > p[2] or n.update({p[1]: p[2]})]; one = {}; [one.setdefault((p[1], p[2]), set()).add(p[3]) for p in s.site.puts]
+        s.ok(not two and all(len(v) == 1 for v in one.values()), f'{len(s.site.puts)} saves, one host at a time: {sorted((e, *w) for (_, e), w in one.items())}'); s.ok(not s.crossing.wrong and not [l for l in s.site.log if isinstance(l, str)], 'nothing strange was said to the site or the crossing')
+
+def crew(s):
+    s.site.ttl = 12; adam, eve, seth = s.crew('Adam', 'Eve', 'Seth')
+    r = eve.on('look_up', 'ABCD-EFGH'); s.ok(r == dict(error=WORDS['not_found'], code='not_found'), f'an unknown code: {r}')
+    w = s.play(adam, password='olive'); n = len(s.site.answers)
+    for q, code in [(dict(code=w['code']), 'password_needed'), (dict(code=w['code'], password='fig'), 'wrong_password'), (dict(code='ZZZZ-ZZZZ', password='olive'), 'not_found'), (dict(id=w['id'], password='olive'), 'not_found'), (dict(code='no code'), 'bad_input')]:
+        r = eve('enter', q); s.ok(r.get('code') == code and not eve('state')['part'], f"{list(q)}: {r.get('error')}")
+    s.ok(not any(re.search(rb'ticket|direct|hostKey|crossing|127\.0|:\d{5}', a[3]) for a in s.site.answers[n:] if a[1].endswith('/join') and a[2] != 200) and not any(b'ticket' in a[3] for a in s.site.answers[n:]), 'and nothing leaked')
+    i = [g.start('enter', dict(code='http://x/join/' + w['code'], password='olive')) for g in (eve, seth)]; s.ok(all(g.end(k).get('role') == 'guest' for g, k in zip((eve, seth), i)), 'both in with the password'); s.together([adam, eve, seth], 30, 'three in one garden'); all_ = [adam, eve, seth]
+    s.places(all_); before = s.together(all_, 10, 'what is built is there for all'); i = adam.start('leave'); t = time.time(); after = s.together([eve, seth], 40, 'Adam leaves, one of the others goes on'); s.said.append(f'     all together again after {time.time() - t:.1f} s, nobody could play for {after[0]["gaps"][-1]} and {after[1]["gaps"][-1]} ms, epoch {after[0]["epoch"]}')
+    adam.end(i); s.same(before[1:], after, 'handed over'); a = adam('state'); s.ok(a['menu'] and not a['part'] and not a['debts'], 'Adam is at the title'); s.ok(any(l[2] == 'pass' for l in s.site.log), 'it was passed on')
+    host = eve if after[0]['part'] == 'host' else seth; other = seth if host is eve else eve; before = [other('state')]; 
+    host.kill(signal.SIGTERM); after = s.together([other], 40, f'{host.name} is told to end, {other.name} goes on alone'); s.same(before, after, 'handed over again'); s.said.append(f'     nobody could play for {after[0]["gaps"][-1]} ms'); s.ok(host.p.wait(15) == 0, f'{host.name} ended by itself')
+    r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'Adam comes back without the password'); adam('stands', 60000); s.together([adam, other], 20, 'two again'); n = len(s.site.puts); adam('leave'); s.together([other], 10, 'a guest leaves, and nothing happens'); before = other('state')
+    other('quit'); s.ok(other.p.wait(30) == 0, f'the last one, {other.name}, closes the window'); s.ok(len(s.site.puts) > n and s.site.log[-1][2] == 'rest', 'the save is on the site, and the garden rests')
+    r = adam('enter', dict(id=w['id'])); adam('stands', 60000); q = adam('state'); s.ok(r.get('role') == 'host' and q['hash'] == before['hash'] and q['storage'].get('plate', 0) + q['me'][3].get('plate', 0) == before['storage'].get('plate', 0) + before['me'][3].get('plate', 0), f"Adam opens it as it was left: {q['buildings']} buildings, {q['storage'].get('plate')} plates"); s.ok(q['time'] >= before['time'] - 0.5, 'at the hour it was left')
+    adam('stop'); s.till(lambda: s.site.log[-1][2:] == ('rest', q['epoch']), 10, 'left by a window that knows nothing of it: put away all the same'); s.ok(s.site.renewed > 2, f'keys renewed {s.site.renewed} times, each once'); adam('sign_out'); s.ok(adam('state')['account'] == 'out' and not os.path.exists(glob1(adam.home, 'account.json')), 'signed out, and no key is left')
+def glob1(d, n): return next((os.path.join(r, n) for r, _, f in os.walk(d) if n in f), '/nowhere')
+
+def crash(s):
+    adam, eve, seth = s.crew('Adam', 'Eve', 'Seth'); w = s.play(adam, eve, seth); all_ = [adam, eve, seth]; s.places(all_); s.together(all_, 10, 'built'); n = len(s.site.puts); adam('save'); s.till(lambda: len(s.site.puts) > n, 15, 'saved on the site')
+    f = glob1(adam.home, 'account.json'); s.ok(os.stat(f).st_mode & 0o77 == 0, 'only the player can read the key'); before = [eve('state'), seth('state')]; t = time.time(); adam.kill(); after = s.together([eve, seth], 60, 'the host is killed, the crew goes on')
+    s.said.append(f'     {time.time() - t:.1f} s after the kill. Behind the cover for {after[0]["gaps"][-1]} and {after[1]["gaps"][-1]} ms'); s.same(before, after, 'after the crash', pack=False); s.said.append(f"     packs {[a['me'][3] for a in after]}")
+    eve('go', 30, 30, 1.0, 0.0); s.ok(any(g('state').get('there', {}).get('Eve', [0])[0] == 30 for g in (eve, seth)), 'and they can walk')
+    back = Game(s, 'Adam', 'Adam2'); s.ok(back('state')['account'] == 'in', 'Adam starts again and is still signed in'); r = back('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', f'and joins the others: {r.get("error", "")}'); back('stands', 60000); s.together([back, eve, seth], 20, 'all three'); s.till(lambda: not back('state')['debts'], 10, 'what he had left over is settled')
+
+def line(s):
+    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 20, 'through two closed routers'); s.ok('by line' in eve.log() and s.crossing.passed > 20000, f'by the crossing, {s.crossing.passed} bytes'); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built')
+    s.ok(all(l['h'] and l['g'] for l in s.crossing.lines.values()), 'both ends have said who they are'); n = s.crossing.passed; adam('leave'); after = s.together([eve], 40, 'handed over through the crossing'); s.same(before[1:], after, 'by the line'); r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'and back in on another line'); adam('stands', 60000); s.together([adam, eve], 20, 'two again')
+    s.till(lambda: sorted(adam('state')['folk']) == ['u_adam', 'u_eve'], 5, 'the owner knows who is who'); s.ok(eve('state')['part'] == 'host', 'though she hosts'); adam.on('ban', w['id'], 'u_eve', True); s.together([adam], 40, 'he shuts her out, and holds it himself'); s.till(lambda: 'shut you out' in eve('state')['note'], 10, 'she reads why')
+
+def two(s):
+    adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.places([adam, eve]); s.together([adam, eve], 10, 'built'); n = len(s.site.puts); adam('save'); s.till(lambda: len(s.site.puts) > n, 15, 'saved'); adam.kill(signal.SIGSTOP); s.till(lambda: eve('state')['part'] == 'host', 60, 'the host stands still for long, Eve takes over'); s.together([eve], 20, 'she plays on')
+    adam.kill(signal.SIGCONT); adam('save'); s.together([adam, eve], 40, 'he wakes up, is not the host any more and joins her'); s.ok(any(l[1] == 'adam' and l[-1] == 'refused' for l in s.site.log), 'the site took nothing from him'); s.ok(eve('state')['part'] == 'host', 'she still is')
+
+def heir(s):
+    adam, eve, seth = s.crew('Adam', 'Eve', 'Seth'); s.play(adam, eve, seth); all_ = [adam, eve, seth]; s.places(all_); before = s.together(all_, 10, 'built'); eve.kill(signal.SIGSTOP); seth.kill(signal.SIGSTOP); i = adam.start('leave'); time.sleep(3); seth.kill(signal.SIGCONT)
+    after = s.together([seth], 60, 'Adam leaves while nobody can take it. Seth wakes and does'); s.same(before[2:], after, 'handed to the second'); s.ok(adam.end(i), 'Adam is out'); s.said.append('     ' + str([l for l in adam.log().splitlines() if 'left after' in l])); eve.kill(signal.SIGCONT); after = s.together([eve, seth], 60, 'Eve wakes later and finds them'); s.same(before[1:], after, 'both')
+
+def away(s):
+    adam, eve = s.crew('Adam', 'Eve'); s.ok(adam('local', 'Old garden') == '', 'a garden of his own'); adam('build', 'belt1', 12, 12); time.sleep(0.5); old = adam('state'); adam('stop')
+    w = adam.on('create', 'Shared', 'public', '', 'Old garden'); s.ok('world' in w, f'put online: {w.get("error", "")}'); w = w['world']; s.ok(any(x['id'] == w['id'] and 'code' not in x for x in eve.on('list')['worlds']), 'on the list, without its code'); r = adam('enter', dict(id=w['id'])); adam('stands', 60000); q = adam('state'); s.ok(q['hash'] == old['hash'] and q['seed'] == old['seed'], 'it is the same garden')
+    s.ok(adam('saves') == ['Old garden'], 'and not a second time among his own'); r = eve('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'Eve comes in from the list'); eve('stands', 60000); adam.on('ban', w['id'], 'u_eve', True); s.till(lambda: eve('state')['menu'], 10, 'shut out'); s.ok('shut you out' in eve('state')['note'], eve('state')['note']); s.ok(eve('enter', dict(code=w['code'])).get('code') == 'banned', 'and stays out')
+    adam('build', 'belt1', 13, 12); time.sleep(0.6); q = adam('state'); s.site.down = True; n = len(s.site.puts); adam('leave', t=60); s.ok(adam('state')['debts'], 'the site is away as he leaves: the garden is kept here'); s.ok(len(s.site.puts) == n, 'nothing came through'); adam.kill(); s.site.down = False
+    back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 1, 'with what was built last')
+
+if __name__ == '__main__':
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'line', 'two', 'away']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    def work():
+        global bad
+        while True:
+            with lock:
+                if not todo: return
+                i, n = todo.pop(0)
+            s = Scene(n, port + 30 * i, top, blocked=n == 'line')
+            try: globals()[n](s)
+            except Exception as e: import traceback; s.ok(False, f'broke off: {e!r}'); traceback.print_exc()
+            s.end(); l = [x for x in s.said if not x.startswith('ok') or os.environ.get('LOUD')] 
+            with lock: bad += len(s.bad); print(f"{n}: {'OK' if not s.bad else 'FAILED'}, {sum(x.startswith('ok') for x in s.said)} checks in {time.time() - s.t0:.0f} s", *l, sep='\n  ', flush=True)
+    t = [threading.Thread(target=work) for _ in range(int(os.environ.get('JOBS', 2)))]; [x.start() for x in t]; [x.join() for x in t]
+    print('ONLINE OK' if not bad else f'ONLINE FAILED, logs: {top}', f'in {time.time() - t0:.0f} s'); shutil.rmtree(top) if not bad else None; sys.exit(bool(bad))

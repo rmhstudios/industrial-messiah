@@ -120,7 +120,7 @@ func test_gait_surf() -> void:
 	print("  let down a ramp from 12 m/s: %s" % [sheet]); close()
 
 func test_gait_wall() -> void:
-	open(); for right in [false, true]: for skip in [0, 1, 2]:
+	open(); var ran := 0; for right in [false, true]: for skip in [0, 1, 2]:
 		var c := cliff(0.14, 0.32, 30.0, right, skip); ok(c.size() == 2, "a wall of the land"); if c.is_empty(): continue
 		var out := Vector3(-c[1].z, 0, c[1].x) * (-1.0 if right else 1.0)
 		for fps: float in [30.0, 60.0, 240.0]:
@@ -130,7 +130,9 @@ func test_gait_wall() -> void:
 					x.on += 1; x.pose[p.anim & 31] = 1; x.deep = minf(x.deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)); p.yaw = along(right); if x.on > 0.35 * fps: x.gap = maxf(x.gap, absf(p._gap - 0.45)); x.jolt = maxf(x.jolt, ((p.pos - x.last[0]) - (x.last[0] - x.last[1])).length() * fps)
 				x.last[1] = x.last[0]; x.last[0] = p.pos)
 			if x.on == 0: continue   # it was lower there than one jumps
+			ran += 1
 			ok(x.on > 0.5 * fps, "a run along the cliff at %d: %d pictures" % [fps, x.on]); ok(x.deep > -0.05, "not in it: %.2f" % x.deep); ok(x.gap < 0.2, "close to it: %.2f" % x.gap); ok(x.jolt < 1.5, "smoothly: %.2f m/s in one picture" % x.jolt); ok(x.pose.keys() == [Figures.WALL_R if right else Figures.WALL_L], "the hand on the right side: %s" % [x.pose]); ok(not p._loud(), "no serpent hears it")
+	ok(ran >= 12, "on most of them: %d of 18" % ran)
 	# the wall of a hall, 40 m long: the edge between two rows of tiles
 	var at := dry(); var t := Factory.tile(at); for i in 20: w.fac.add("panel", Vector2i(t.x, t.y - i), 0)
 	for fps: float in [30.0, 60.0, 144.0, 240.0]:
@@ -214,6 +216,26 @@ func test_gait_deck() -> void:
 	from = f.q; p.command("jump"); play.call(0.2); ok(not p.grounded, "a jump"); play.call(0.8); ok(p.grounded and f.q.distance_to(from) < 0.05, "straight down again: %s" % (f.q - from))
 	p.yaw = hull.call() + PI; keys([KEY_W, KEY_SHIFT]); play.call(0.4); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); play.call(0.2, func(): modes[p.gait.mode()] = 1); ok(p.gait.mode() == NativeGait.SLIDE and hv() > 8.0, "a slide: %.1f" % hv()); p.command("jump"); play.call(0.1); ok(not p.grounded and hv() > 8.0, "a jump out of it: %.1f" % hv()); keys([]); play.call(2.0)
 	ok(not modes.has(NativeGait.WALL) and not modes.has(NativeGait.SURF), "no walls up there: %s" % [modes]); keys([]); Net.set_process(true); c.leave(w); c.queue_free()
+
+## The picture leans, sinks and widens without a jolt, and upright it stays for whoever wants no shaking.
+func test_gait_eyes() -> void:
+	open(); var at := dry(); var t := Factory.tile(at); for i in 20: w.fac.add("panel", Vector2i(t.x, t.y - i), 0)
+	var shook: float = Settings.v.shake; for shake: float in [1.0, 0.0]: for fps: float in [30.0, 60.0, 144.0]:
+		Settings.v.shake = shake; put(Vector3(t.x * 2.0 + 0.8, at.y, at.z)); keys([KEY_W, KEY_SHIFT]); go(1.5, fps); p.pos.z = at.z; var x := {roll = 0.0, most = 0.0, fov = 0.0, wide = 0.0, y = 0.0, last = [p._bank.x, p.cam.fov, p.cam.global_position.y - p.pos.y]}
+		var look := func(_t) -> void:
+			var l := [p._bank.x, p.cam.fov, p.cam.global_position.y - p.pos.y]; x.roll = maxf(x.roll, absf(l[0] - x.last[0]) * fps); x.fov = maxf(x.fov, absf(l[1] - x.last[1]) * fps); x.y = maxf(x.y, absf(l[2] - x.last[2]) * fps); x.most = maxf(x.most, absf(l[0])); x.wide = maxf(x.wide, l[1]); x.last = l
+		p.command("jump"); go(0.6, fps, look); p.command("jump"); go(1.2, fps, look); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); go(1.0, fps, look); p.command("roll"); go(0.6, fps, look); p.vel = Vector3(0, 0, 50); go(0.6, fps, look)
+		print("  shake %d at %d: leans %.2f, %.2f a second at most, fov %.1f, %.0f a second, eye %.1f m/s" % [shake, fps, x.most, x.roll, x.wide, x.fov, x.y])
+		ok(x.most > 0.08 and x.most < 0.35 if shake else x.most < 0.001, "leans %.2f" % x.most); ok(x.roll < 2.0, "gently: %.1f" % x.roll); ok(x.fov < 90.0 and x.wide < float(Settings.v.fov) + 25.0, "wider, but not at once: %.0f a second, %.0f" % [x.fov, x.wide]); ok(x.y < 9.0, "the eye goes with the feet: %.1f m/s" % x.y)
+	Settings.v.shake = shook
+	# from behind the eye stays out of the rock, on whichever side it is
+	p.first_person = false; for lo: Array in [[0.14, 0.32, 0.6, 8.0], [0.40, 0.68, 0.1, 12.0]]: for right in [false, true]:
+		var c := cliff(lo[0], lo[1], 24.0, right); var out := Vector3(-c[1].z, 0, c[1].x) * (-1.0 if right else 1.0); var yaw := atan2(-c[1].x, -c[1].z); put(c[0] + out * 4.0 + Vector3.UP * 3.0, yaw, Vector3.ZERO, false); go(0.6); put(c[0] + out * lo[2] + Vector3.UP * 0.2, yaw, c[1] * lo[3] - out + Vector3.UP * (3.0 if lo[1] < 0.38 else 0.0), false); p.pitch = -0.1; keys([KEY_W, KEY_SHIFT, KEY_D if right else KEY_A]); var x := {deep = 9.0, near = 9.0, on = 0}
+		go(1.2, 60.0, func(t):
+			if p.gait.mode() < NativeGait.SURF: return
+			x.on += 1; p.yaw = along(right); var e := p.cam.global_position; if x.on > 18: var f: Vector4 = w.terrain.nat.face(e.x, e.z); x.deep = minf(x.deep, (e.y - w.terrain.height(e.x, e.z)) * f.y); x.near = minf(x.near, e.distance_to(p.pos + Vector3.UP * 1.3)))
+		print("  from behind, %s: eye %.2f m from the rock, %.1f m from the body at least, %d pictures" % [["left", "right"][int(right)], x.deep, x.near, x.on]); ok(x.on > 30 and x.deep > 0.2 and x.near > 1.5, "the eye is free: %s" % [x])
+	p.first_person = true; close()
 
 func test_gait_cost() -> void:
 	open(); put(dry()); keys([KEY_W, KEY_SHIFT]); var l := []; for i in 200: var t := Time.get_ticks_usec(); p._physics(1.0 / 60.0); l.append((Time.get_ticks_usec() - t) / 1000.0); if i % 60 == 59: p.pos = dry()

@@ -46,7 +46,7 @@ func guest(b) -> void:
 	await b.until(func(): return p.tumbling, 40, "the chariot"); await b.wait(0.1); said[0] = p.target.get("text", ""); b.mark("thrown"); b.ok(said[0] == "Host's chariot took you", "told at once, on the way through the air: %s" % said[0])
 	await b.until(func(): return p.grounded and not p.tumbling, 6, "ground"); b.ok(absf(p.pos.z - from.y) > 5.0, "%.1f m aside" % absf(p.pos.z - from.y)); await b.until(func(): return _said("was taken by Host's chariot") == 1, 3, "the word to everybody")
 	await b.wait_mark("stands", 20); Settings.v.pranked = false; Settings.fair.emit(); await b.wait(0.5); await _stand(b, e, "shy"); var up := [false, p.pos.y, 0.0]
-	await b.until(func(): up[0] = up[0] or p.tumbling; up[2] = maxf(up[2], p.pos.y - up[1]); return absf(p.pos.z - from.y) > 1.2, 40, "to be pushed aside"); await b.wait(1.0); b.mark("aside"); b.ok(not up[0] and not p.tumbling and up[2] < 0.5, "never thrown: %.2f m up at most" % up[2]); await b.wait_mark("stands", 20); Settings.v.pranked = true; Settings.fair.emit()
+	await b.until(func(): up[0] = up[0] or p.tumbling; up[2] = maxf(up[2], p.pos.y - up[1]); return absf(p.pos.z - e.pos.y) > 1.5, 40, "to be pushed aside"); await b.wait(1.0); b.mark("aside"); b.ok(not up[0] and not p.tumbling and up[2] < 0.5, "never thrown: %.2f m up at most" % up[2]); await b.wait_mark("stands", 20); Settings.v.pranked = true; Settings.fair.emit()
 ## A stop of their own, and "Unload" on its page before the host can know of either.
 func _early(b, f, from: Vector2i, y: int) -> void:
 	var fac: Factory = b.w.fac; for r in range(4, 14): for q: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:

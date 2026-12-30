@@ -698,7 +698,7 @@ func _camera(dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
 	if k < 1.0:
-		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE else 1.58 if on >= 0 else 0.6); var d := dist; var side := 0.55; var py := pitch; var yw := yaw
+		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE else 1.58 if on >= 0 else 0.6); var d := dist; var side := _over_shoulder(dt, b.x); var py := pitch; var yw := yaw
 		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
@@ -716,6 +716,7 @@ func _camera(dt: float) -> void:
 		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, _dry(at) + 0.4)
+		var off := minf(absf(_shoulder - 0.55) * 4.0, 1.0); if off > 0.01 and on == 0: var o: Vector4 = w.terrain.nat.face(at.x, at.z); at += Vector3(o.x, o.y, o.z) * maxf(0.45 - (at.y - o.w) * o.y, 0.0) * off   # where the cliff bends behind you
 	if (glass or _glass > 0.0) and not only:
 		_glass = move_toward(_glass, float(glass != null), dt * 1.8); if glass: var ey: Array = glass.eye(pos, body_yaw + PI + glass.turned(), 1.2 + 0.28 * _room(pos + Vector3.UP * 1.5, Basis(Vector3.UP, body_yaw + PI + glass.turned()).z, 0.28)); _pane = ey
 		var g := smoothstep(0.0, 1.0, _glass); at = at.lerp(_pane[0].origin, g); look = look.slerp(_pane[0].basis, g); at.y = maxf(at.y, _dry(at) + 0.3)
@@ -736,13 +737,21 @@ func _camera(dt: float) -> void:
 	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; return
 	cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + 18.0 * (1.0 - exp(-maxf(ground_speed - 5.0, 0.0) / 15.0)) + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
+## Metres the eye stands to the right behind you: over the shoulder that is not at a wall or a steep ramp.
+func _over_shoulder(dt: float, right: Vector3) -> float:
+	var n := _leans_off() if stands() and not grounded else Vector3.ZERO; var by := n.dot(right); _shoulder = lerpf(_shoulder, 0.8 * signf(by) if absf(by) > 0.3 else 0.55, 1.0 - exp(-dt * 12.0)); return _shoulder
+var _shoulder := 0.55
+## The way out of the wall one runs along or of the ramp one glides along, level, or ZERO.
+func _leans_off() -> Vector3:
+	if gait.mode() == NativeGait.WALL: return _wall
+	if gait.mode() != NativeGait.SURF: return Vector3.ZERO
+	var o: Vector4 = w.terrain.nat.face(pos.x, pos.z); return Vector3(o.x, 0, o.z)
 ## The picture leans away from a wall and a ramp and a little in a slide, and a landing presses it down: springs, so that nothing begins with a jolt.
 ## Turned down with the shaking. -> metres up.
 func _sway(dt: float) -> float:
 	var to := 0.0; var m := gait.mode(); var free: bool = vehicle == 0 and worm == 0 and stands() and not dead and not guide.is_valid()
 	if free and not grounded and m >= NativeGait.SURF:
-		var n := _wall; if m == NativeGait.SURF: var o: Vector4 = w.terrain.nat.face(pos.x, pos.z); n = Vector3(o.x, 0, o.z) * 0.5
-		to = n.dot(Vector3(cos(yaw), 0, -sin(yaw))) * -0.17
+		to = _leans_off().dot(Vector3(cos(yaw), 0, -sin(yaw))) * (-0.17 if m == NativeGait.WALL else -0.085)
 	elif free and m == NativeGait.SLIDE: to = 0.035
 	_bank.y += ((to * Settings.v.shake - _bank.x) * 81.0 - _bank.y * 18.0) * dt; _bank.x += _bank.y * dt; _dip_v += (-_dip * 256.0 - _dip_v * 32.0) * minf(dt, 0.03); _dip += _dip_v * minf(dt, 0.03); return _dip * Settings.v.shake
 

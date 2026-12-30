@@ -29,11 +29,22 @@ func _lie(q: Dictionary) -> Vector2:
 ## Stone under it down to the lowest ground, with a step around where that is deep, so that nothing floats. Bodies meet it.
 func _footing(e: Dictionary) -> void:
 	var deep: float = e.foot + SINK; var steps := [[FOOT, 0.0]]; if deep > 1.4: steps.append([FOOT + Vector2.ONE * 1.6, deep * 0.5])   # [size, how far its top lies under the works]
-	var st := SurfaceTool.new()
+	var plain := PackedVector3Array(); var st := SurfaceTool.new(); var core := SurfaceTool.new(); var block := BoxMesh.new()   # plain boxes to stand on, courses of hewn blocks to see
 	for q: Array in steps:
-		var box := BoxMesh.new(); box.size = Vector3(q[0].x, deep - q[1], q[0].y); st.append_from(box, 0, Transform3D(Basis(), Vector3(0, -(deep + q[1]) * 0.5, 0)))
-	var mesh := st.commit(); mesh.surface_set_material(0, Mats.slot("ash")); var node := MeshInstance3D.new(); node.mesh = mesh; e.root.add_child(node)
-	var tris := Transform3D(Basis(Vector3.UP, e.q.yaw), Vector3.ZERO) * mesh.get_faces(); var at: Vector3 = e.root.position
+		var size := Vector3(q[0].x, deep - q[1], q[0].y); var mid_at := Vector3(0, -(deep + q[1]) * 0.5, 0)
+		block.size = size; plain.append_array(Transform3D(Basis(), mid_at) * block.get_faces())
+		block.size = size - Vector3(0.3, 0.02, 0.3); core.append_from(block, 0, Transform3D(Basis(), mid_at))
+		var courses := maxi(1, roundi(size.y / 0.55)); var high := size.y / courses
+		for c in courses:
+			for side in 4:
+				var turn := Basis(Vector3.UP, side * PI * 0.5); var run: float = q[0].x if side % 2 == 0 else q[0].y; var out: float = (q[0].y if side % 2 == 0 else q[0].x) * 0.5
+				var n := maxi(1, roundi(run / 2.2)); var long := run / n
+				for i in n + (c % 2):   # every other course is set off by half a block
+					var from := maxf(-run * 0.5, -run * 0.5 + (i - 0.5 * (c % 2)) * long); var to := minf(run * 0.5, -run * 0.5 + (i + 1 - 0.5 * (c % 2)) * long)
+					block.size = Vector3(to - from - 0.07, high - 0.07, 0.4 + 0.08 * ((i * 7 + c * 3 + side) % 3))
+					st.append_from(block, 0, Transform3D(turn, Vector3(0, -q[1] - (c + 0.5) * high, 0) + turn * Vector3((from + to) * 0.5, 0, out - 0.2)))
+	var mesh := st.commit(); core.commit(mesh); mesh.surface_set_material(0, Mats.slot("stone")); mesh.surface_set_material(1, Mats.slot("concrete2")); var node := MeshInstance3D.new(); node.mesh = mesh; e.root.add_child(node)
+	var tris := Transform3D(Basis(Vector3.UP, e.q.yaw), Vector3.ZERO) * plain; var at: Vector3 = e.root.position
 	var tile := Vector2i(floori(at.x / Data.TILE), floori(at.z / Data.TILE)) - Vector2i.ONE * 6; var mid := Vector2(tile * 2) + Vector2.ONE * 12.0
 	for i in tris.size(): tris[i] += Vector3(at.x - mid.x, deep, at.z - mid.y)
 	var shape := "footing/%d" % e.q.field; w.solid.shape(shape, 12, tris)

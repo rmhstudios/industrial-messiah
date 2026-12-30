@@ -1757,7 +1757,7 @@ const FORTS := {
 	fort_pison = [2, Vector3(-9, 1.75, -55), Vector3(0.5, 6.6, -30), 62.0, [[Vector2(-3, -33), 0.0], [Vector2(3.2, -32.6), 0.0]]],
 	fort_euphrates = [3, Vector3(-8, 1.75, -54), Vector3(0.5, 7.0, -28), 62.0, [[Vector2(-2.9, -32), 0.0], [Vector2(2.4, -31.5), 0.0]]],
 	fort_yard = [1, Vector3(5.6, 1.75, 8.0), Vector3(-2, 7, -8), 80.0, [[Vector2(-3.6, -3), 160.0], [Vector2(2.5, -6), 190.0]]],
-	fort_fall = [2, Vector3(-36, 19.0, -54), Vector3(0, 2.0, -8), 62.0, []],
+	fort_fall = [2, Vector3(30, 19.0, -56), Vector3(0, 2.0, -8), 62.0, []],
 	manna_works = [1, Vector3(-8, 4.0, -19), Vector3(0, 2.0, 0), 60.0, []]}
 func _forts() -> void:
 	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = false; var q: Array = FORTS[a.shot]; var field := int(a.get("field", str(q[0]))); var out := String(a.out).trim_suffix(".png")
@@ -1779,7 +1779,7 @@ func _forts() -> void:
 	w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); await see.call(24, 6)
 	if a.shot == "fort_fall":
 		for h in part.list: if h.q.kind == Strongholds.HOLD and h.q.field == field: part._sleep(h); h.broken = true; h.ever = true; part._fence(h)
-		w.feature("strongholds").state(part.state()); w.feature("forts").state({}); await see.call(int(a.get("frames", "76")), 20)
+		w.feature("strongholds").state(part.state()); w.feature("forts").state({}); await see.call(int(a.get("frames", "86")), 20)
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + ".png"); print("SHOT %s draws %d, primitives %d" % [a.shot, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	if a.has("cost"): await _cost(see, field)
 	get_tree().quit()

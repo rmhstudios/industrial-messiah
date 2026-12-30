@@ -546,11 +546,11 @@ static func sword(has: Callable) -> float: return 2.0 if has.call("blade3") else
 ## quick blows, slow: after a heavy one. quick, heavy: harm at tier 1. reach: metres. arc: the least cosine to where the striker looks. two: both hands.
 ## pattern: the stronghold whose first fall shows how it is made. teeth: it is cut from a serpent's tooth. Damage a second is within a tenth for all.
 const WEAPONS := {   ## rows in the long form: `class` is a word of the language
-	sword = {"num": 1, "name": "Sword", "top": "Flaming sword", "class": "sword", "gap": 0.42, "slow": 0.8, "quick": 18.0, "heavy": 42.0, "reach": 3.2, "arc": 0.35, "two": false},
-	gideon = {"num": 2, "name": "Sword of Gideon", "class": "sword", "gap": 0.55, "slow": 0.95, "quick": 23.5, "heavy": 55.0, "reach": 3.5, "arc": 0.0, "two": true, "pattern": 6},
-	abishai = {"num": 3, "name": "Spear of Abishai", "class": "spear", "gap": 0.55, "slow": 1.0, "quick": 23.0, "heavy": 46.0, "reach": 4.4, "arc": 0.75, "two": true, "pattern": 4},
-	breaker = {"num": 4, "name": "Rock breaker", "class": "breaker", "gap": 0.95, "slow": 1.5, "quick": 42.0, "heavy": 80.0, "reach": 2.9, "arc": 0.35, "two": true, "pattern": 5},
-	fang = {"num": 5, "name": "Rahab's Fang", "class": "dagger", "gap": 0.26, "slow": 0.6, "quick": 11.0, "heavy": 28.0, "reach": 2.2, "arc": 0.35, "two": false, "teeth": true},
+	sword = {"num": 1, "name": "Sword", "top": "Flaming sword", "class": "sword", "gap": 0.34, "slow": 0.8, "quick": 18.0, "heavy": 42.0, "reach": 3.2, "arc": 0.35, "two": false},
+	gideon = {"num": 2, "name": "Sword of Gideon", "class": "sword", "gap": 0.55, "slow": 0.95, "quick": 27.0, "heavy": 55.0, "reach": 3.5, "arc": 0.0, "two": true, "pattern": 6},
+	abishai = {"num": 3, "name": "Spear of Abishai", "class": "spear", "gap": 0.55, "slow": 1.0, "quick": 26.5, "heavy": 46.0, "reach": 4.4, "arc": 0.75, "two": true, "pattern": 4},
+	breaker = {"num": 4, "name": "Rock breaker", "class": "breaker", "gap": 0.95, "slow": 1.5, "quick": 46.0, "heavy": 80.0, "reach": 2.9, "arc": 0.35, "two": true, "pattern": 5},
+	fang = {"num": 5, "name": "Rahab's Fang", "class": "dagger", "gap": 0.26, "slow": 0.6, "quick": 12.5, "heavy": 28.0, "reach": 2.2, "arc": 0.35, "two": false, "teeth": true},
 }
 ## Tiers 1 to 5. factor: times the harm. goods: what this step costs, the first being what a new weapon costs. rank, tech: from when it can be made.
 const ARM_TIERS := [

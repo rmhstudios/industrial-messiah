@@ -256,7 +256,8 @@ func attack(heavy: bool, special := false) -> void:
 	var n := wielded(); var d: Dictionary = Data.WEAPONS[n]; var quick := 5 if n == "fang" else 3
 	stage = (stage + 1) % quick if not heavy and _clock - _struck < _blow else 0
 	_beat = NativeTempo.beats(d.num, 4 if special else 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n));
-	if special: _beat[NEXT] = maxf(_beat[NEXT], float(d.slow) + 0.24)   # it spares the wind-up, so it comes no more often than a held blow _struck = _clock; _blow = _beat[NEXT] + 0.5
+	if special: _beat[NEXT] = maxf(_beat[NEXT], float(d.slow) + 0.24)   # it spares the wind-up, so it comes no more often than a held blow
+	_struck = _clock; _blow = _beat[NEXT] + 0.5
 	# The one before is still being drawn: the others are told of a breath between the two, or they would see one blow that never ends.
 	if act == Figures.LIGHT: _chain = 0.07
 	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)

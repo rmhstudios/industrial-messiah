@@ -93,7 +93,7 @@ func _draw_weapon() -> void:
 	var n := pick; var d: Dictionary = Data.WEAPONS[n]; var t := tier(n)
 	_name.text = title(n, t); _kind.text = "%s, %s" % [String(d["class"]).capitalize(), "two hands" if d.two else "one hand"]
 	_clear(_pips); if t: _pips.add_child(_quiet(UI.label(Data.ARM_TIERS[t - 1].name, 14, UI.DIM))); var gap := Control.new(); gap.custom_minimum_size.x = 8; _pips.add_child(gap); _pips.add_child(UI.pips(t, 5))
-	_view.put(n, maxi(t, 1)); _view.self_modulate = SHADE if t == 0 and not known(n) else Color.WHITE
+	_view.put(n, maxi(t, 1), ImbueFx.pair(ImbueFx.acting(n, row().own[n])) if t else Vector2i.ZERO); _view.self_modulate = SHADE if t == 0 and not known(n) else Color.WHITE
 	var next := t + 1 if t else Arms.start_tier(_best())
 	_line.text = "Harm %s" % _harm(n, t if t else next) + ("   →   %s %s" % [Data.ARM_TIERS[next - 1].name, _harm(n, next)] if t and t < 5 else "")
 	_clear(_act)
@@ -200,9 +200,9 @@ class View extends TextureRect:
 		expand_mode = TextureRect.EXPAND_IGNORE_SIZE; stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vp.size = Vector2i(1100, 300); add_child(vp); Armoury.room(vp, 0.62); texture = vp.get_texture()
 		for k: String in Data.WEAPONS: all[k] = Armoury.stage(vp, k, 1); all[k].visible = false
-	func put(of: String, t: int) -> void:
+	func put(of: String, t: int, set_: Vector2i) -> void:
 		for k: String in all: all[k].visible = k == of
-		n = of; all[of].multimesh.set_instance_custom_data(0, Color(t, 0, 0, 0)); _turn()
+		n = of; all[of].multimesh.set_instance_custom_data(0, Color(t, set_.x + set_.y * 16, 0, 0)); _turn()
 	## The fang is a knife and stays one: it is not drawn as long as the spear.
 	func _turn() -> void:
 		var m: MultiMesh = all[n].multimesh; m.set_instance_transform(0, Armoury.laid(m.mesh, sin(_t * 0.7) * 0.85, 0.035, 1.7 if n == "fang" else 2.35))

@@ -87,7 +87,7 @@ impl NativeImbue {
                     let an = self.roll() * TAU; let out = Vector3::new(an.cos(), 0.0, an.sin());
                     let vel = if kind == 12 { out * 0.1 + Vector3::new(0.0, 1.1, 0.0) } else if kind == 7 || kind == 13 { out * 0.15 } else { out * 0.35 + Vector3::new(0.0, 0.25, 0.0) };
                     let o = at + out * self.range(0.2, 0.45) + Vector3::new(0.0, q.w + self.range(-0.35, 0.25), 0.0); let life = self.range(0.6, 1.0);
-                    let size = self.big(kind) * self.range(1.1, 1.8); self.leave(kind, o, vel, life, size, WISP);
+                    let size = self.big(kind) * self.range(0.65, 1.15); self.leave(kind, o, vel, life, size, WISP);
                 }
             }
         }

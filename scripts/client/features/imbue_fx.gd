@@ -8,7 +8,7 @@ const FULL := 15.0                          ## metres up to which wisps are show
 const BIG := {1: 0.054, 2: 0.054, 3: 0.046, 4: 0.054, 5: 0.046, 6: 0.057, 7: 0.057, 8: 0.049, 9: 0.049, 10: 0.054, 11: 0.049, 12: 0.061, 13: 0.054, 14: 0.24}   ## half as thick as a wisp is
 const RATE := {1: 5.0, 2: 3.0, 3: 3.0, 4: 3.0, 5: 2.0, 6: 2.5, 7: 3.5, 8: 3.0, 9: 1.5, 10: 2.5, 11: 2.0, 12: 7.0}   ## how many leave a blade at rest each second. A swing sheds many more
 ## What a raider shows: bit of Arms.LIT, kind, wisps a second, how high they begin. The broken halo is one mark that stays over them.
-const ILLS := [[Arms.BURNS, 12, 26.0, 0.9], [Arms.SLOWED, 2, 18.0, 0.45], [Arms.VENOM, 13, 16.0, 1.2], [Arms.GALLED, 7, 16.0, 1.6], [Arms.OUT, 14, 0.0, 2.05]]
+const ILLS := [[Arms.BURNS, 12, 46.0, 0.95], [Arms.SLOWED, 2, 32.0, 0.45], [Arms.VENOM, 13, 28.0, 1.2], [Arms.GALLED, 7, 28.0, 1.6], [Arms.OUT, 14, 0.0, 2.2]]
 
 var w: World
 var lit := {}        ## id of a raider -> bits of Arms.LIT
@@ -29,6 +29,11 @@ func _init() -> void:
 	var ills := PackedVector4Array(); for i: Array in ILLS: ills.append(Vector4(i[0], i[1], i[2], i[3]))
 	nat.setup(mm.get_rid(), HELD, LOOSE, FULL, big, rate, ills)
 static func _num(id: String) -> int: return Data.IMBUE[id].num
+## q: [tier, what is set into it], as a row of the part `arms` has it. -> what acts in this weapon: what sits in the places its tier has, and the coal of the flaming sword.
+static func acting(weapon: String, q: Array) -> Array:
+	var l: Array = q[1].slice(0, Arms.places(q[0])).filter(func(i): return i != "")
+	if weapon == "sword" and q[0] >= 5 and not "coal" in l: l.append("coal")
+	return l
 ## What the surface of the weapon is told: the first is the pattern in it, the second the line along its edge.
 static func pair(acts: Array) -> Vector2i: return Vector2i(_num(acts[0]) if acts else 0, _num(acts[1]) if acts.size() > 1 else 0)
 

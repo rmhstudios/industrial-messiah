@@ -112,24 +112,24 @@ Made once at a carpenter's shop out of what [fallen enemies leave](held-ground.m
 
 <!-- /data -->
 
-What is in a weapon is seen on it in the hand, and its light along the blade from far off. With two, the first is on the blade and the second falls from it.
+What is in a weapon is seen in its blade: a pattern in the steel, a line of colour along the edge and a glow around it. A swing leaves a veil of the same light and small wisps that float off. With two, the first is the pattern, the second colours edge, glow and veil.
 
-| Imbuement | On the blade |
-|---|---|
-| Coal from the altar | Orange lozenges of ember that rise |
-| Hoary frost | Six-armed ice flakes |
-| Lightning | Forks that jump along it |
-| Living water | Drops that run along it and fall |
-| Bees and honey | Striped bees circling |
-| Almond blossom | Pink blossoms at the grip, petals drifting |
-| Serpent gall | Slow violet drops |
-| The stars in their courses | Four-pointed stars that keep their places |
-| The iron bed | Turning squares of iron |
-| The delicate step | Coral arrowheads running to the point |
-| The hunter's eye | An eye above the point, and above whom you have marked |
-| The first furnace | Tongues of flame |
+| Imbuement | Pattern | Light |
+|---|---|---|
+| Coal from the altar | Embers in the cracks of a dark crust | orange |
+| Hoary frost | Feathers of ice | pale blue |
+| Lightning | A white vein that keeps jumping | yellow |
+| Living water | Lines that run to the point | teal |
+| Bees and honey | A comb with honey | amber |
+| Almond blossom | Blossoms on a twig | pink |
+| Serpent gall | Violet bubbles | violet |
+| The stars in their courses | Stars on a night sky | pale gold |
+| The iron bed | A lattice of iron | steel blue |
+| The delicate step | Arrowheads running to the point | red |
+| The hunter's eye | Eyes that look about | gold |
+| The first furnace | Tongues of fire | deep orange |
 
-On an enemy: flames while burning, ice about the feet while slowed, green crosses for the fang's venom, violet drops while the gall weakens them, a broken gold ring while their halo is out.
+On an enemy: orange wisps while burning, pale blue ones about the legs while slowed, green for the fang's venom, violet while the gall weakens them, a broken gold ring overhead while their halo is out, an eye above whom you have marked.
 
 The four that cannot be made come from the captains. A weapon holds one of them at most. Imbuements do nothing to serpents.
 

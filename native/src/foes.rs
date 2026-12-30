@@ -82,14 +82,14 @@ impl NativeFoes {
         let (fac, land) = (fac.bind(), land.bind()); let mut out = rows.as_slice().to_vec(); let n = out.len() / ROW; let guards = guards.as_slice().iter().map(|p| [p.x, p.y, 0.0]).collect::<Vec<_>>();
         let folk = people.as_slice().iter().enumerate().map(|(i, p)| Man { at: [p.x, p.y], look: p.z, draws: draws.as_slice().get(i).is_some_and(|d| *d > 0) }).collect::<Vec<_>>(); let people = folk.iter().map(|m| [m.at[0], m.at[1], 0.0]).collect::<Vec<_>>();
         let c = Scene { folk: &folk, people: &people, guards: &guards, goat: [goat.x, goat.y, goat.z], walls: walls.as_slice(), works: works.as_slice(), fac: &fac, land: &land };
-        let at = self.turns(&mut out, &c); let march = march(&out);
+        let at = self.turns(&mut out, &c); let march = march(&out); let mut many = vec![0; folk.len()]; for m in at.iter().filter_map(|w| w.and_then(|w| w.2)) { many[m] += 1; }
         for i in 0..n {
             let mut e = [0.0f32; ROW]; e.copy_from_slice(&out[i * ROW..(i + 1) * ROW]); let Some(d) = self.sorts.get(e[1] as usize) else { continue }; e[6] += dt; e[7] = (e[7] - dt).max(0.0); e[AGAIN] = (e[AGAIN] - dt).max(0.0); let mut p = [e[2], e[3]];
             // arm's length from each other, also while striking, so a mob surrounds you instead of stacking up
             let mut push = [0.0f32; 2];
             for o in 0..n { if o == i { continue; } let a = [p[0] - out[o * ROW + 2], p[1] - out[o * ROW + 3]]; if a[0].abs() >= 1.9 || a[1].abs() >= 1.9 { continue; } let gap = len(a); if gap < 1.9 { let w = if gap > 0.01 { [a[0] / gap, a[1] / gap] } else { [e[0].cos(), e[0].sin()] }; push[0] += w[0] * (1.9 - gap); push[1] += w[1] * (1.9 - gap); } }
             if push != [0.0; 2] { let k = 4.5 * dt / len(push).max(1.0); let q = [p[0] + push[0] * k, p[1] + push[1] * k]; if !fac.stands(q[0], q[1]) { p = q; } }
-            let ready = e[5] != WIND; self.one(&mut e, &mut p, d, dt, &c, at[i], march[i]);
+            let ready = e[5] != WIND; self.one(&mut e, &mut p, d, dt, &c, at[i], march[i], at[i].and_then(|w| w.2).is_some_and(|m| many[m] > 1));
             // a blow at a person or a building begins here, and nowhere else
             if ready && e[5] == WIND && lions.as_slice().iter().any(|l| len([l.x - p[0], l.y - p[1]]) <= l.z) && !shy.as_slice().contains(&(e[0] as i32)) { e[5] = COWED; e[7] = d.cd; e[OWES] = 0.0; }
             e[READY] = if d.steps && e[HEART] > 0.0 && e[AGAIN] <= 0.0 && e[5] == WALK && nearest(p, &people, SEEN).is_some() { 1.0 } else { 0.0 };
@@ -138,7 +138,7 @@ impl NativeFoes {
         at
     }
     #[allow(clippy::too_many_arguments)]
-    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, c: &Scene, who: Option<(f32, [f32; 2], Option<usize>)>, march: f32) {
+    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, c: &Scene, who: Option<(f32, [f32; 2], Option<usize>)>, march: f32, crowd: bool) {
         let fac = c.fac; let f = &self.f;
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == OPEN { if e[6] >= f.open { e[5] = WALK; } return; }
@@ -168,8 +168,8 @@ impl NativeFoes {
             if who.is_some() && bd < NEARER { let q = [p[0] - way[0] * d.speed * dt, p[1] - way[1] * d.speed * dt]; if self.free(*p, q, c) { *p = q; } return; }
             if bd <= FARTHER { return; } self.walk(e, p, d, dt, way, c, march); return;
         }
-        // not their turn: round to the back, and wait there. Also while they get their breath, if somebody else is at it
-        if let Some(m) = man.filter(|_| d.waits && !d.far()) { let m = &c.folk[m]; if e[TURN] <= 0.0 { if bd < f.round + 0.8 { self.circle(p, d, dt, m, f.round, way, c); return; } } else if bd <= d.range * 0.85 && e[7] > 0.3 { self.circle(p, d, dt, m, d.range * 0.8, way, c); return; } }
+        // not their turn: round to the back, and wait there. Also while they get their breath, if they are not alone
+        if let Some(m) = man.filter(|_| d.waits && !d.far()) { let m = &c.folk[m]; if e[TURN] <= 0.0 { if bd < f.round + 0.8 { self.circle(p, d, dt, m, f.round, way, c); return; } } else if crowd && bd <= d.range * 0.85 && e[7] > 0.3 { self.circle(p, d, dt, m, d.range * 0.8, way, c); return; } }
         if bd <= d.range * 0.85 { if e[7] <= 0.0 && (e[TURN] == 1.0 || man.is_none() || !d.waits) { wind(e); } return; }
         self.walk(e, p, d, dt, way, c, if who.is_some() { 1.0 } else { march });
     }

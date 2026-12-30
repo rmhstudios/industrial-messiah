@@ -9,6 +9,7 @@ var w: World; var root := Control.new(); var main := Control.new(); var live: Ar
 var counter: Label; var rank: Label; var obj_card: UI.Plate; var obj_text: Label; var credits: Label; var clock: Label
 var right: VBoxContainer; const W_ := 272.0   ## width of the plate at the right
 var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(46, 66), UI.WATER); var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 30), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 15), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(84, 62), UI.SPICE, 22)
+var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BONE, {parts = float(Data.GAIT.breaths)}); var breath: UI.Plate; var _rested := 9.0; var _gasp := 0.0   ## the breaths for a dash, seconds since the last one is back, 1..0 after one was asked for in vain. Not made in BONE: a gauge takes that for the colour it has already, and stays white
 var r_threat := UI.Gauge.new(UI.Gauge.PAPER, Vector2(232, 34), UI.BAD, 0, UI.BONE, {from = 0.56}); var r_power := UI.Gauge.new(UI.Gauge.BAR, Vector2(112, 12), UI.GOOD); var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(436, 14), UI.SPICE, 0, UI.BONE, {parts = 20.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(276, 12), UI.SPICE)
 var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var under: Control
 var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
@@ -34,6 +35,8 @@ func _ready() -> void:
 	talk_box = UI.tag(Vector4(14, 7, 16, 8)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(3); talk_box.add_child(tb)
 	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(20, 24), Color("f6b73c")); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
+	# behind the sill, and only up while a breath is missing
+	breath = UI.Plate.new(Vector4(14, 8, 14, 8), {cut = Vector4(12, 12, 0, 0)}); breath.add_child(r_breath); _pin(breath, 0.5, 1, Vector2.ZERO, Vector2.ZERO); breath.grow_horizontal = Control.GROW_DIRECTION_BOTH; breath.grow_vertical = Control.GROW_DIRECTION_BEGIN; breath.visible = false; breath.modulate.a = 0.0
 	# the sill: what your body holds
 	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh); vh.add_child(r_wa)
 	hp_box = UI.h(12); vh.add_child(hp_box); hp_l = UI.label("", 26, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 56; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(5); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
@@ -76,6 +79,13 @@ func _sill(cab: bool) -> void:
 	var ax := 0.0 if cab else 0.5; if vit.anchor_left == ax: return
 	vit.grow_horizontal = Control.GROW_DIRECTION_END if cab else Control.GROW_DIRECTION_BOTH; vit.set_anchor_and_offset(SIDE_LEFT, ax, -8.0 if cab else 0.0); vit.set_anchor_and_offset(SIDE_RIGHT, ax, -8.0 if cab else 0.0)
 	chat.position.x = 24.0 if not cab else vit.size.x + 24.0
+## It stands on the sill and moves nothing there. In a saddle, a cab or a belly nobody dashes.
+func _breathe(dt: float) -> void:
+	var p := w.player; var b := p.gait.breaths(); var most := p.gait.most(); r_breath.value = b / most; _rested = 0.0 if b < most - 0.001 else _rested + dt; _gasp = move_toward(_gasp, 0.0, dt * 2.5)
+	var on := _rested < 0.4; breath.modulate.a = move_toward(breath.modulate.a, float(on), dt * (8.0 if on else 1.6)) if p.stands() and not (p.dead or p.vehicle or p.worm or p.within) else 0.0; var name_: Control = w.feature("beasts").plate; breath.visible = breath.modulate.a > 0.0 and not (name_.visible and name_.get_global_rect().intersects(breath.get_global_rect())); if not breath.visible: return   # a large interface on a small screen has no room for all
+	var x := sin(_gasp * 26.0) * 5.0 * _gasp; breath.offset_left = x; breath.offset_right = x; breath.offset_bottom = vit.position.y + 2.0 - main.size.y if vit.visible else 8.0; r_breath.color = UI.BONE.lerp(UI.BAD, minf(_gasp * 2.0, 1.0))
+## A dash was asked for and did not come. Is breath all that is missing?
+func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
 	var s := w.st; rank.text = "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
@@ -130,7 +140,7 @@ func _say() -> void:
 	var r := c.get_global_rect(); var s := g.get_combined_minimum_size(); var W := root.size; var on: Node = c.get_parent()
 	while on != root and not on is UI.Plate: on = on.get_parent()
 	if on is UI.Plate: var f := (on as Control).get_global_rect(); r = Rect2(Vector2(minf(r.position.x, f.position.x), f.position.y), Vector2(r.size.x + maxf(0.0, r.position.x - f.position.x), f.size.y)) if f.position.x > W.x * 0.6 else Rect2(r.position.x, f.position.y, r.size.x, f.size.y)   # beside the plate, not on it
-	g.position = Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.position.y - s.y - 14.0) if r.position.y > W.y * 0.5 else (Vector2(r.position.x - s.x - 26.0, r.position.y) if r.position.x > W.x * 0.6 else Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.end.y + 12.0))
+	g.position = Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.position.y - s.y - 14.0 - (breath.get_combined_minimum_size().y if on == vit else 0.0)) if r.position.y > W.y * 0.5 else (Vector2(r.position.x - s.x - 26.0, r.position.y) if r.position.x > W.x * 0.6 else Vector2(clampf(r.get_center().x - s.x * 0.5, 16, W.x - s.x - 16), r.end.y + 12.0))
 	UI.appear(g); Sfx.play("note"); var t := g.create_tween(); t.tween_interval(8.0); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _tip = null; _say())
 ## The step you are at. A finished one says so for a moment before the next takes its place.
 func _card_now() -> void:
@@ -231,7 +241,8 @@ func _hint() -> void:
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
-	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
+	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
+	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} dash     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
 		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
@@ -255,7 +266,7 @@ func _frame(dt: float) -> void:
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
 	silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
-	if Engine.get_process_frames() % 10 == 0: _hint()
+	_breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
 ## What it takes, behind the words of a prompt.
@@ -431,7 +442,8 @@ func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
 	if a == "tongue" and press and w.feature("votes").command("vote"): return   # the same button, while there is something to answer. It leads to a plate, as the others lead to a window
-	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]; if not mine: w.player.pad_do(a, press, b); return
+	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]
+	if not mine: w.player.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)
 	elif win: close()

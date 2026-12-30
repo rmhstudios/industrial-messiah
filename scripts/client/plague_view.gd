@@ -228,12 +228,16 @@ func _burning(c: Vector3) -> Dictionary:
 	var up: Dictionary = w.feature("village").lamps(); for i: int in up: if f.burns(i): l.append([up[i].origin.distance_squared_to(c), up[i], i])
 	l.sort_custom(func(x, y): return x[0] < y[0]); var r := {}; for x in l.slice(0, FIRES): r[x[2]] = x[1]
 	return r
-## Drawn outlines go under in it like the things they are drawn round.
+## Drawn outlines go under in it, and in the haze of a lake, like the things they are drawn round.
 func _murk() -> void:
-	var x: float = w.sky.env.fog_density * w.sky.gloom * float(w.sky.env.fog_enabled); if x != _pens: _pens = x; w.ink.set_shader_parameter("murk", x)
+	var x: float = w.sky.env.fog_density * maxf(w.sky.gloom, w.sky.sunk) * float(w.sky.env.fog_enabled); if x != _pens: _pens = x; w.ink.set_shader_parameter("murk", x)
 
 # ---------------------------------------------------------------- blood
 func _wet(x: float) -> void: for m: ShaderMaterial in [w.garden._wet, w.fx._dust.water]: m.set_shader_parameter("blood", x); m.set_shader_parameter("level", w.terrain.level)
+## How red the water is there, 0 to 1: as river.gdshader has it, without the clouds.
+func red_at(p: Vector2) -> float:
+	var r := smoothstep(0.0, 1.0, _red); if r > 0.0: for i in mini(3, _spots.size()): if _heal[i] > 0.0: r *= smoothstep(-1.5, 1.5, p.distance_to(Vector2(_spots[i][0], _spots[i][1])) - CLEAR * (1.0 - (1.0 - _heal[i]) * (1.0 - _heal[i])))
+	return r
 func _blood(dt: float) -> void:
 	var on: bool = f.here("blood"); var was := _red; _red = move_toward(_red, float(on), dt / REDDENS); if was != _red: _wet(_red)
 	if on: _spots = f.seen.springs

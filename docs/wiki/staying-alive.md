@@ -9,7 +9,7 @@ You have 100 health. Six seconds after the last hit it comes back at 6 a second,
 
 Falling never hurts, from any height. A hard landing only breaks a tablet in your hands.
 
-Guard, rolls and the halo are on the [Combat](combat.md) page.
+Guard, dashes and the halo are on the [Combat](combat.md) page.
 
 ## Water
 
@@ -79,7 +79,7 @@ Nobody can be raised while an enemy is within 12 m. Gear, talents, stores and re
 - Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The gauge *Serpent* shows how near one is to coming. Quiet lets it sink.
 - From rank 4 on, rogue serpents come every 25 to 40 minutes and do cross the rock. They go for buildings, but come no closer than 70 m to its middle.
 
-Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along.
+Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along. In deep water you [swim](movement.md#swimming).
 
 ## The world and the map
 

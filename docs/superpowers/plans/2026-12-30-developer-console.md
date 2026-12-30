@@ -23,7 +23,7 @@
 |---|---|---|
 | A, language | `scripts/cvars.gd`, tests under "the console" in `tests/unit.gd` | Variables, commands, parser, aliases, `wait`, completion, `find`, help. No nodes, no `Net`, no `Settings` |
 | B, host | `scripts/sim/parts/dev.gd`, small hooks in `sim.gd`, `net.gd` (`--rcon`, `eject`), a row `DEV` in `data.gd`, tests in `tests/unit.gd` | Everything that changes the shared world, and who may |
-| C, window | `scripts/con.gd` (autoload `Con`), `scripts/client/con_view.gd`, helpers in `ui.gd`, one row in `Settings.DEFS`, gates in `hud.gd`, `player.gd`, `menu.gd`, the stage `console` in `director.gd`, tests in `tests/client_test.gd` | Window, log, keys, engine messages |
+| C, window | `scripts/console.gd` (autoload `Con`), `scripts/client/con_view.gd`, helpers in `ui.gd`, one row in `Settings.DEFS`, gates in `hud.gd`, `player.gd`, `menu.gd`, the stage `console` in `director.gd`, tests in `tests/client_test.gd` | Window, log, keys, engine messages |
 | D, client | `scripts/con_commands.gd`, `scripts/client/features/dev.gd`, `World.FEATURES`, `world.gd` (time scale), `main.gd` (`--exec`), tests in `tests/client_test.gd` | Commands of this machine: session, settings, binds, configs, views, noclip |
 
 Nobody edits a file of another lane. What is missing there is reported, not worked around. `CLAUDE.md`, `README.md`, `docs/`, `Data.VERSION` are done at the end by the orchestrator.

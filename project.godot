@@ -20,7 +20,7 @@ Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
 Pad="*res://scripts/client/pad.gd"
 Voice="*res://scripts/client/voice.gd"
-Con="*res://scripts/con.gd"
+Con="*res://scripts/console.gd"
 
 [audio]
 

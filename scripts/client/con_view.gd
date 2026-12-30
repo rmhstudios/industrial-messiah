@@ -1,5 +1,5 @@
 extends CanvasLayer
-## The window of the console, see scripts/con.gd: moved by its band, pulled larger at its corner, over everything there is. It shows the log
+## The window of the console, see scripts/console.gd: moved by its band, pulled larger at its corner, over everything there is. It shows the log
 ## of `con` a few rows a picture, so that thousands at once make nobody wait.
 
 const LEAST := Vector2(480, 328); const FIRST := Vector2(900, 548); const EDGE := 12.0   ## EDGE: its shadow needs that much

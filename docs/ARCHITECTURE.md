@@ -285,7 +285,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 | File | What |
 |---|---|
 | `scripts/cvars.gd` | The language: variables, commands, aliases, `wait`, completion. Knows nothing of the game |
-| `scripts/con.gd`, `scripts/client/con_view.gd` | The autoload `Con`: log, history, keys, what the engine writes. The window |
+| `scripts/console.gd`, `scripts/client/con_view.gd` | The autoload `Con`: log, history, keys, what the engine writes. The window |
 | `scripts/con_commands.gd`, `scripts/client/features/dev.gd` | What happens on this machine: settings, binds, files, sessions, noclip, readings |
 | `scripts/sim/parts/dev.gd` | What changes the shared world, and who may |
 

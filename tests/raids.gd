@@ -5,7 +5,7 @@ const AWAY := Vector2(700, 700)
 ## A crew at home by night, or one of whom nobody is there, and the raid of that house at the end of its warning. Pison is refused.
 func siege_(house: int, crew := 1, level := 8, home := true) -> Array:
 	var q := calm_(crew, level); var s: Sim = q[0]; s.old_hub(); s.clock = 0.85; s.raid_t = 1e9; s.contract_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.fac.add("smelter", Vector2i(12, 14), 0); s.fac.add("turret", Vector2i(-16, 10), 0)
-	var hub := s.fac.home(); hub.maxhp = 1e9; hub.hp = 1e9   # so that no raid ends by it
+	for b: Factory.B in s.fac.all.values(): if b.kind == "hub": b.maxhp = 1e9; b.hp = 1e9   # so that no raid ends by it
 	if not home: for p: Sim.P in s.players.values(): p.pos = s.terrain.at(AWAY)
 	s.start_raid(house); return q
 func fight_(s: Sim) -> void: s.raid.t = 0.5; run(s, 1.1)

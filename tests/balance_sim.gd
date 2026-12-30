@@ -12,7 +12,7 @@ extends SceneTree
 ## tiers=1: they raise machines where they stand. writs=1: second recipes from strongholds and keeps. gifts=1: what captains leave for the works.
 ## arms=1: everybody's weapons and imbuements are made. strife=1: all four. None of it is in the game yet: the numbers are the constants PROPOSED_ below.
 ## rules=1: no campaign, only the arithmetic: is a higher tier dearer for the same work, and is each writing good for something but not for everything?
-## writ=3: only the third of the writings. raise=0.1: share of placing that raising takes. learn=2: lessons and writings at twice the price. goods=2: tiers for twice the goods. away=0: strongholds and keeps cost no time.
+## writ=3: only the third of the writings. raise=0.1: share of placing that raising takes. learn=2: lessons at twice the price. teach=0: writings cost no talents. goods=2: tiers for twice the goods. away=0: strongholds and keeps cost no time.
 ## pay=1.25 war=0.8 giving=0.05 truce=1: what the houses may become. Contracts by a quarter better, a fifth fewer raids, a twentieth of the income for gifts, three hours of peace with a house whose captain fell.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
@@ -217,7 +217,7 @@ func _work(room: float) -> void:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
 		var rc: Dictionary = RC[r]; var p := of(r); var q: float = _does(rc.machine, r, m) * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
 		for k in rc.input:
-			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (p != "gear" or st.get("gear", 0.0) > 600.0) else 0.0)) / rc.input[k]   # keep parts back for building
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (p != "gear" or st.get("gear", 0.0) > 600.0) else _hearth() if k == "fuel" else 0.0)) / rc.input[k]   # keep parts back for building
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
 			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
 			q = minf(q, a)
@@ -293,7 +293,7 @@ func _expand() -> void:
 			for w in all:   # of all the ways to make it the cheapest that has what it needs and room left
 				var by := machine_of(w); var d: Dictionary = Data.BUILDINGS[by]; if d.has("tech") and not techs.has(d.tech): continue
 				var here: int = mach.get(w, 0); var fed := 1.0; m += _does(by, w, here) if tiers else here
-				if RC.has(w): for k in RC[w].input: if st.get(k, 0.0) < RC[w].input[k] * 6: fed = 0.0; if w == r: starved[k] = maxf(starved.get(k, 0.0), 0.3) if here == 0 else starved.get(k, 0.0)
+				if RC.has(w): for k in RC[w].input: if st.get(k, 0.0) < RC[w].input[k] * 6 + (_hearth() if k == "fuel" else 0.0): fed = 0.0; if w == r: starved[k] = maxf(starved.get(k, 0.0), 0.3) if here == 0 else starved.get(k, 0.0)
 				if (here > 0 and util.get(w, 1.0) < 0.8) or (here == 0 and fed == 0.0) or here >= limit and not _may_raise(by, w, here): continue
 				var dear := _dear(w) if all.size() > 1 else 0.0; if dear < low: low = dear; way = w
 			if way == "": continue
@@ -372,9 +372,9 @@ const PROPOSED_WRITS := {
 	steel_ore = {machine = "smelter", time = 8.0, input = {ore_fe = 10, fuel = 1}, output = {steel = 2}, of = "steel", place = "field3", cost = 10000},
 	motor_mind = {machine = "assembler", time = 14.0, input = {circuit = 3, steel = 2, gear = 1}, output = {motor = 2}, of = "motor", place = "og", cost = 15000},
 	circuit_veil = {machine = "assembler", time = 5.0, input = {glass = 2, plate = 1}, output = {circuit = 1}, of = "circuit", place = "agag", cost = 30000},
-	feed_hunt = {machine = "refinery", time = 6.0, input = {canned = 1}, output = {feed = 6}, of = "feed", place = "nimrod", cost = 60000},
-	frame_forged = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, of = "frame", place = "tubal", cost = 100000},
-	core_fire = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, of = "core", place = "tubal", cost = 100000},
+	feed_hunt = {machine = "refinery", time = 6.0, input = {canned = 1}, output = {feed = 6}, of = "feed", place = "nimrod", cost = 50000},
+	frame_forged = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, of = "frame", place = "tubal", cost = 75000},
+	core_fire = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, of = "core", place = "tubal", cost = 75000},
 }
 ## Where they are found. level: the first rank at which the field beside it can be had, and with it the way there. takes: minutes with the way, for everybody. arms: tier of weapon they wait for. parts: goods in its caskets.
 const PROPOSED_PLACES := {
@@ -396,7 +396,7 @@ const PROPOSED_GIFTS := {
 ## Goods for the weapon somebody fights with, by tier, for each person. first: a second weapon, and it begins one tier below. gear: what is made beside it.
 const PROPOSED_ARMS := [{level = 1, goods = {}}, {level = 2, goods = {plate = 40, gear = 10}}, {level = 4, goods = {steel = 30, gear = 15}}, {level = 7, goods = {circuit = 40, steel = 30, bile = 20}}, {level = 10, goods = {motor = 30, frame = 5, tooth = 6}}]
 const PROPOSED_WEAPON := {steel = 20, gear = 20}   ## another weapon, at the tier below the best and never above the fourth, where the sword is there from the start
-const PEACE := 2.0        ## under *Swords into plowshares* writings cost this much more talents, and nobody fetches them
+const PEACE := 4.0        ## under *Swords into plowshares* a writing costs this many times the talents, and nobody fetches it
 const PROPOSED_CROOK := {level = 11, cost = 300000, place = "nimrod"}   ## the shepherd's crook is found with the third captain, and then learned like a writing. Else what is studied at rank 6 today would cost nothing, and that alone is 1 %
 const RAISE_MIN := PLACE_MIN / 3.0   ## a guess. Drawn over a hundred at once it is less
 const STREAMED := 0.05    ## a guess: how much of the works waits for a stream and not for anything else
@@ -415,7 +415,7 @@ func _strife(c: Dictionary) -> void:
 	var k: float = c.get("learn", 1.0); var learn := func(id: String, row: Dictionary) -> void: T[id] = row.merged({cost = row.cost * k}, true)
 	if tiers: for id in PROPOSED_LESSONS: learn.call(id, PROPOSED_LESSONS[id])
 	if writs:
-		RC = RC.duplicate(); for id in PROPOSED_WRITS.keys() if not c.has("writ") else [PROPOSED_WRITS.keys()[int(c.writ) - 1]]: var w: Dictionary = PROPOSED_WRITS[id]; ways[w.of] = ways.get(w.of, [w.of]); learn.call(id, {level = PROPOSED_PLACES[w.place].level, cost = w.cost * (PEACE if _peace() else 1.0), items = {}, place = w.place})
+		RC = RC.duplicate(); for id in PROPOSED_WRITS.keys() if not c.has("writ") else [PROPOSED_WRITS.keys()[int(c.writ) - 1]]: var w: Dictionary = PROPOSED_WRITS[id]; ways[w.of] = ways.get(w.of, [w.of]); learn.call(id, {level = PROPOSED_PLACES[w.place].level, cost = w.cost * (PEACE if _peace() else c.get("teach", 1.0)), items = {}, place = w.place})
 	if gifts and not c.has("hooks"): T.hooks = T.hooks.merged(PROPOSED_CROOK, true); T.hooks.cost = c.get("crook", T.hooks.cost)
 	if gifts and _peace(): for id in PROPOSED_GIFTS: learn.call("gift_" + id, {level = PROPOSED_PLACES[id].level, cost = PROPOSED_GIFTS[id].cost, items = {}})
 ## Everybody goes. It takes from their building what `FOCUS` leaves of those minutes.
@@ -488,6 +488,8 @@ func _raise(type: String, key: String, count: int) -> bool:
 func _spare(it: Dictionary) -> bool:
 	for k in it: if st.get(k, 0.0) < it[k] + maxf(keep.get(k, 0), Data.BUILDINGS.derrick.cost.get(k, 0) * 2.0 if techs.has("derricks") else 0.0): return false
 	return true
+## Fuel that stays for the burning bushes, twenty minutes of it, before a writing may have some.
+func _hearth() -> float: return _does("generator", "generator", gen.get("generator", 0)) * 12.0 * 20.0
 ## What one piece costs them made this way: its goods, dearer for whatever the works lack, and the time of the machine with its hands and its power.
 func _dear(w: String) -> float:
 	if not RC.has(w): return 0.0

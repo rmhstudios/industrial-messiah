@@ -127,11 +127,13 @@ func _look() -> void:
 	if _may() == _on: return
 	_on = not _on; _fill()
 	for k in list:
+		var rose := false
 		if _on and not k.stood and not k.never:
 			if _built(k, false): k.never = true
-			else: k.stood = true; k.stands = true
+			else: k.stood = true; k.stands = true; rose = true
 		if not _on: _sleep(k); k.shut = false; k.cap = DOWN if k.fallen else SLEEPS; k.called = false; s.parts.votes.drop(_key(k))
 		_show(k)
+		if rose: _turn_out(k)
 func joined(_p: Sim.P) -> void: _look()
 func left(p: Sim.P) -> void: _near.erase(p.peer)
 ## Is anything built within the walls, and a little beyond? home: only what makes a place lived in, a bed or a machine. What was found last is asked first, for
@@ -155,6 +157,18 @@ func _show(k: Held) -> void:
 	if _on and not k.never and k.stood: _shut(k)
 	else: KeepWalls.fall(s.terrain, k.id)
 func _flags(k: Held) -> int: return (STANDS if k.stands else 0) | (k.bars * BAR1) | (SHUT if k.shut else 0) | (ANGEL if k.angel else 0) | (FALLEN if k.fallen else 0) | (OWN if k.own else 0)
+
+## A keep rises round what was left standing there: whatever has a driver's seat and nobody in it is put before the gate, side by side. Else its own walls would hold it.
+func _turn_out(k: Held) -> void:
+	var f := Keeps.frame(s.terrain, k.id); var gate: Vector2 = Keeps.pairs(k.id, "G")[0][0]; var n := 0
+	for e: Sim.Ent in s.ents.values():
+		if not e.kind in Data.DRIVEN or e.driver != 0 or e.state not in ["idle", "wait"] or Keeps.here(s.terrain, e.pos, 1.0) != k.id: continue
+		n += 1; e.pos = f * (gate + Vector2(-8.0 - 6.0 * ((n - 1) / 5), ((n - 1) % 5 - 2) * 7.0)); e.to = e.pos
+		if e.kind in Data.FLIES: e.y = s.terrain.height(e.pos.x, e.pos.y)
+## Merchants do not camp within walls that stand: they move on.
+func _move_on(k: Held) -> void:
+	if not s.parts.has("caravan"): return
+	var c: Caravan = s.parts.caravan; if c.at.is_finite() and Keeps.here(s.terrain, c.at, Data.CARAVAN.room) == k.id: c._go()
 
 # ---------------------------------------------------------------- walls
 ## What NativeKeep is told, see KeepWalls: it stands or has fallen, and which of its gates are shut. A terrain is shared by all who look at it, so whoever
@@ -284,7 +298,7 @@ func second() -> void:
 		if k.never: continue
 		var folk := _folk(k)
 		if k.stands and not k.own:
-			_heard(k)
+			_move_on(k); _heard(k)
 			if folk.is_empty() and s.players.values().all(func(q: Sim.P): return not _alive(q) or q.p2().distance_to(Keeps.middle(s.terrain, k.id)) > Keeps.N * Keeps.TILE * 0.5 + K.sleep): _sleep(k)
 		if k.asking: _ask(k)
 		if k.stands and not k.fallen:   # what was cleared stays cleared as long as somebody has been inside lately
@@ -304,7 +318,7 @@ func _heard(k: Held) -> void:
 			for c: int in [d[1], d[2]]:
 				if c in p.chambers and not k.band.has(c) and not cleared(k, c): _wake(k, c); return
 func _raise(k: Held) -> void:
-	_sleep(k); k.stands = true; k.own = false; k.fallen = false; k.living.clear(); k.bars = 0; k.shut = false; k.called = false; k.cap = SLEEPS; k.empty = 0.0; k.away = 0.0; k.met = 1; _show(k)
+	_sleep(k); k.stands = true; k.own = false; k.fallen = false; k.living.clear(); k.bars = 0; k.shut = false; k.called = false; k.cap = SLEEPS; k.empty = 0.0; k.away = 0.0; k.met = 1; _show(k); _turn_out(k)
 	s.toast("%s is raised again" % K.names[k.h], "bad")
 
 # ---------------------------------------------------------------- the captain

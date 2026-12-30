@@ -104,6 +104,21 @@ func test_keep_garden() -> void:
 		ok(stood == 0 and floating < 0.06, "%s: %d plants within the walls, %d outside them stand %.3f m off the ground at most" % [id, stood, beyond, floating])
 	Terrain.drop_levelled()
 
+# ---------------------------------------------------------------- others round a keep
+func test_keep_moves_others_on() -> void:
+	var q := kept_(); var s: Sim = q[0]; var c: Caravan = s.parts.caravan; var m := Keeps.middle(s.terrain, M)
+	c._lift(); c._pitch(m + Vector2(5, 3)); s.parts.keep.second()
+	ok(c.at.is_finite() == false or Keeps.here(s.terrain, c.at, Data.CARAVAN.room) == "", "merchants camped within move on: %s" % c.at); ok(s.fac.keep_out.filter(func(r): return r.size() > 2 and r[2] == "The merchants are camped here").size() <= 1, "with one camp")
+	var k := k_(s); var h := s.spawn("harvester", m + Vector2(4, 4)); h.state = "idle"; var t := s.spawn("thopter", m + Vector2(-6, 2)); t.state = "idle"; var far := s.spawn("harvester", m + Vector2(90, 0)); far.state = "idle"
+	s.parts.keep._raise(k)
+	ok(Keeps.here(s.terrain, h.pos) == "" and Keeps.here(s.terrain, t.pos) == "" and h.pos.distance_to(t.pos) > 5.0 and h.pos.distance_to(m) < 70.0, "what was parked stands before the gate: %s %s" % [h.pos - m, t.pos - m]); ok(far.pos == m + Vector2(90, 0), "and what was further off stays")
+	s.forget()
+func test_keep_fertile() -> void:
+	var q := kept_(); var s: Sim = q[0]; var f := Keeps.field(M); s.parts.fertile.second()
+	ok(f >= 4 and s.parts.keep.holds(f) and f in s.parts.fertile.held, "the keep takes its share of field %d: %s" % [f, s.parts.fertile.held])
+	k_(s).own = true; s.parts.fertile.second(); ok(not f in s.parts.fertile.held or s.parts.strongholds.holds(f), "the crew's own takes none")
+	s.forget()
+
 # ---------------------------------------------------------------- which keeps stand
 func test_keep_stands() -> void:
 	var q := kept_(); var s: Sim = q[0]; var st: Array = s.parts.keep.state().k

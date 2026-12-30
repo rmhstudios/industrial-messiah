@@ -2210,6 +2210,13 @@ func test_keep_view() -> void:
 	var a: KeepView = f.props("agag"); f.state({k = [[1, 1, 0, 0, 0, 20, 0]]}); a.veil(0, "cut"); ok(a._veil[0] == 1, "a veil cut"); a.veil(1, "burn"); for i in 20: a.step(0.1, 1.0 + i * 0.1, 10.0)
 	ok(a._burns.is_empty() and a._veil[1] == 2 and not v.visible, "and one burnt, and the keep the host no longer names is gone")
 	f.state({}); ok(not a.visible and veins.call().all(func(n): return n.visible), "none of them, and the ore is there"); Net.set_process(true); leave(w)
+## Pointing sees no further than the walls of a keep.
+func test_keep_sight() -> void:
+	var w := world(true); await frames(2); var t: Terrain = w.terrain; var f = w.feature("beckon"); t.level_keep("og"); var k := KeepWalls.of(t, "og")
+	var from := k.world(Vector3(-35.0, 1.6, -7.0)); var to := k.world(Vector3(-27.0, 1.6, -7.0)); ok(not f.sees(from, to), "not through the outer wall")
+	ok(f.sees(from, from + Vector3.UP * 3.0), "beside it one sees")
+	var d := (to - from).normalized(); var s: Array = f._blocked(from, d, 8.0); ok(s[0] < 4.0, "the mark stops at the wall, after %.1f m" % s[0])
+	KeepWalls.fall(t, "og"); ok(f.sees(from, to), "and a fallen one hides nothing"); leave(w)
 # ---------------------------------------------------------------- the trowel
 ## You stand on open ground with full stores, eyes on what you are told to.
 func masons_() -> Array:

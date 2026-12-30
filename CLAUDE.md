@@ -50,6 +50,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
+| `scripts/news.gd` | What each version brought. Shown once after an update, and under *What's new* in the menu |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
@@ -108,7 +109,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. Bump `Data.VERSION` when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases.
+12. Bump `Data.VERSION` when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases. A new version needs a row in `scripts/news.gd`: what changed, in words for players. The menu shows it once after the update.
 
 ## Who does the work
 

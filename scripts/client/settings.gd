@@ -78,8 +78,9 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = "", seen = ""}
 var _t := 0.0; var _avg := 16.0
+var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
 func _staged(x: bool) -> void: temp = x; auto = auto and not x
 
@@ -87,7 +88,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
-	if _good or _read(c, PATH + ".bak"):
+	_known = _good or _read(c, PATH + ".bak"); if _known:
 		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
@@ -117,6 +118,11 @@ func _swift() -> void:
 func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
+
+## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+func updated() -> bool:
+	if temp or profile.seen == Data.VERSION: return false
+	profile.seen = Data.VERSION; save(); return _known
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

@@ -66,11 +66,11 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
-static var RULES := {pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
+static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
-const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
+const RULE_HELP := {blades = "Friends may duel. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
-const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
@@ -945,4 +945,11 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
 	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+## Watchmen who come along, see the part `watchmen`. reach: from the tower one takes them, slack: what the line adds. fight: how far from their friend they go for somebody, close: for one who sits and has seen nobody.
+## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.
+## answer: seconds between the blows of an enemy who has nobody else within `answer_far` metres.
+const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
+## A duel between friends, see the part `duel`. ask: metres at which one challenges, hold: seconds of {use} for it, answer: to raise the blade. ring: metres across. hp: of each, and `harm` times the plain number of the weapon, so ten quick or four heavy blows of the sword.
+## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
+const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine

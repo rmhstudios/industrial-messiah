@@ -37,6 +37,17 @@ Each eye strikes the nearest raider in range once a second. It reaches further t
 
 A tower keeps three watchmen, more in a higher [tier](tiers.md). They go for raiders within 70 m of them, but never further than 60 m from their tower, and leave [camps](held-ground.md) alone. A missing one is replaced after 20 seconds.
 
+### Take them along
+
+Look at your tower from close by and press **E**: its watchmen go with you, also into [camps](held-ground.md), until you do it again. One tower for each person, one person for each tower.
+
+- They go for enemies within 20 m of you. Those who sit in a camp and have seen nobody they leave alone until you walk up to them.
+- They strike as hard as your best sword.
+- A camp counts them as one more person, so more raiders stand there.
+- One who falls stands at the tower again after 2 minutes. None is ever lost.
+- While you drive, ride or have fallen they wait. Left far behind, they are beside you again.
+- Meanwhile your base does without them.
+
 - Each has 120 health and 12 more for every rank.
 - They hit as hard as the best [weapon](weapons.md) of the crew: up to twice as hard.
 - They fight on without power.

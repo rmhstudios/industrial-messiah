@@ -115,7 +115,7 @@ func _crowd(h: Camp, n: int) -> Array:
 	while l.size() < 2: l.append("raider")
 	return l
 func _living(h: Camp) -> int: return 0 if h.broken else h.left.size() if h.left != null else _crowd(h, 1).size()
-func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size()
+func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size() + s.parts.watchmen.counted(at, far)
 func _wake(h: Camp) -> void:
 	if h.left == null: h.met = maxi(1, _people(h.q.at, H.near[h.q.kind])); h.left = _crowd(h, h.met)
 	h.inside = h.left.duplicate(); h.alert = false; h.calm = 0.0; _rise(h, false)

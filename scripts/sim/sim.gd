@@ -60,6 +60,8 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	votes = "res://scripts/sim/parts/votes.gd",
 	chronicles = "res://scripts/sim/parts/chronicles.gd",
 	tablets = "res://scripts/sim/parts/tablets.gd",
+	duel = "res://scripts/sim/parts/duel.gd",
+	watchmen = "res://scripts/sim/parts/watchmen.gd",
 	jawbone = "res://scripts/sim/parts/jawbone.gd",
 	bells = "res://scripts/sim/parts/bells.gd",
 	chariots = "res://scripts/sim/parts/chariots.gd",
@@ -88,7 +90,9 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
-var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
+var rules := {blades = true, pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
+## Duels, next to `may_prank`, see the part `duel`.
+func may_fight(by: P, on: P) -> bool: return parts.duel.may(by, on)
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
 var kept_as := ""                  ## the name `archive` found for it. Not always the one it was asked for
 var desk := Callable()             ## (what, data) -> what only the machine that runs this world can do or know, see Net._desk. Without one, as in tests, nothing happens
@@ -1479,6 +1483,7 @@ func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
 	var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
+	var lead: P = parts.watchmen.leader(e.home); if lead: parts.watchmen.go_with(e, dt, lead); return   # they went along
 	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
 	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
@@ -1518,7 +1523,7 @@ func _second() -> void:
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
-		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
+		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
 	if fac.made.get("plate", 0) > 0: ach("first_plate")
 	_obj_look()
 	if credits >= 1000000.0: ach("million")

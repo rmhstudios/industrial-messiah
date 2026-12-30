@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
+<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd Data.DUEL native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
 # Combat
 
 You fight raiders and serpents with a sword, by timing your blows and your guard. Whoever only swings wins the first raid and loses most later ones. Watch what each enemy does and answer it.
@@ -86,6 +86,23 @@ You can make it at a carpenter's shop for 20 gearsets and 10 steel once [Tempere
 - A friend it hits flies too, unhurt, if they take part in pranks. After that no jawbone can hit them for 5 seconds. If they raise their sword guard just in time, it is you who flies. See [Pranks and rescue](pranks-and-rescue.md).
 - From the seat of a vehicle it only hits raiders.
 - It also helps against frogs, locusts ([plagues](plagues.md)) and thorns ([land](land.md)).
+
+## Duels
+
+Friends may cross blades when both wish it. Each turns on **Blades** in the [settings](settings.md). The host can forbid it for the world.
+
+1. Face a friend from close by with a weapon drawn and hold **E**.
+2. They have 10 seconds to raise their blade towards you (right mouse button).
+3. A ring of 12 m is laid round you both. Two bars at the top show what each has left.
+
+| | |
+|---|---|
+| Numbers | The same for everybody: tier and imbuements do not count. With the sword 10 quick blows or 4 heavy ones end it |
+| Guard | Block, parry and dash work as against raiders |
+| The end | Whoever has nothing left yields, kneels for 4 seconds and stands again. Nothing is lost and no death is counted |
+| The ring | Whoever leaves it has lost |
+| Best of three | When the same two meet again within a minute |
+| Broken off | Without a loser when a raider or a serpent comes within 30 m, or one of you falls, drives off, is carried or leaves |
 
 ## Fighting together
 

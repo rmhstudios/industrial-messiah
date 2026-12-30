@@ -80,6 +80,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
+	offering = "res://scripts/sim/parts/offering.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
 	arms = "res://scripts/sim/parts/arms.gd",
@@ -1607,6 +1608,7 @@ func _deliver(p: P, i: int) -> void:
 ## `loud` off: for all but the last of many at once.
 func rank_up(loud := true) -> void:
 	level += 1; if loud: emit.call("prophecy", level, 0)
+	parts.offering.ranked()
 	happen("rank", "", [level]); if level == 3: parts.wrath.grown_up()
 	if level == 15: great = true; spawn_worm(Data.erg_center(7), true)
 var _grow := 0.0; var _thin := {}; var _legend := -1   ## seconds of wind not yet used, fields already called empty, steps already told
@@ -1623,6 +1625,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. More manna falls with the dew, a storm brings it faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
+		if parts.offering.lacks(): parts.offering.want(); break   # the goods are wanting, see the part `offering`
 		rank_up()
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)
@@ -1694,5 +1697,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.gear = {"*": (Data.GEAR.keys() + ["blade2", "blade3"]).filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
-	if d.format < 6: s.parts.strongholds.settle()
+	if d.format < 6: s.parts.strongholds.settle()   # 0.5.4 wrote 5 and knew no camps
 	return s

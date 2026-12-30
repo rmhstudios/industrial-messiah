@@ -12,6 +12,7 @@ var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(46, 66), UI.WATER); var r_hp := 
 var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BONE, {parts = float(Data.GAIT.breaths)}); var breath: UI.Plate; var _rested := 9.0; var _gasp := 0.0   ## the breaths for a dash, seconds since the last one is back, 1..0 after one was asked for in vain. Not made in BONE: a gauge takes that for the colour it has already, and stays white
 var r_threat := UI.Gauge.new(UI.Gauge.PAPER, Vector2(232, 34), UI.BAD, 0, UI.BONE, {from = 0.56}); var r_power := UI.Gauge.new(UI.Gauge.BAR, Vector2(112, 12), UI.GOOD); var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(436, 14), UI.SPICE, 0, UI.BONE, {parts = 20.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(276, 12), UI.SPICE)
 var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var under: Control
+var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
 var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
 
 func _ready() -> void:
@@ -22,7 +23,7 @@ func _ready() -> void:
 	banner = UI.Plate.new(Vector4(56, 12, 56, 0), {cut = Vector4(0, 0, 18, 18), foot = 36.0}); var bv := UI.v(2); banner.add_child(bv); ban_t = UI.label("", 46, UI.BONE, "title", 300, 14); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 17, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 36; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
 	# the lintel. The big number: one planet, one counter, everybody watches it climb. Below it, cut in stone, what you are
 	top = UI.Plate.new(Vector4(52, 18, 52, 0), {cut = Vector4(0, 0, 20, 20)}); _pin(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(5); top.add_child(tv); var cp := UI.caps("Manna taken", 13, UI.DIM); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tv.add_child(cp); var cw := UI.lit(Vector2(20, 0)); tv.add_child(cw)
-	counter = UI.glow(UI.label("0", 44, UI.AMBER, "num", 300, 5)); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cw.add_child(counter); tv.add_child(bar); rank = UI.label("", 15, UI.STAMP, "body", 700, 1); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; rank.custom_minimum_size.y = 29; tv.add_child(rank); under = Control.new(); under.custom_minimum_size.y = 8; tv.add_child(under)
+	counter = UI.glow(UI.label("0", 44, UI.AMBER, "num", 300, 5)); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cw.add_child(counter); tv.add_child(bar); rank = UI.label("", 15, UI.STAMP, "body", 700, 1); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; rank.custom_minimum_size.y = 29; tv.add_child(rank); owed = UI.h(16); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed); under = Control.new(); under.custom_minimum_size.y = 8; tv.add_child(under)
 	# what to do next, on the left wall
 	obj_card = UI.Plate.new(Vector4(34, 14, 24, 15), {cut = Vector4(0, 16, 16, 0), bar = UI.SPICE, bar_w = 15.0}); _pin(obj_card, 0, 0, Vector2(-8, 22), Vector2(336, 0)); var ov := UI.v(6); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 17, UI.BONE, "body", 500), 276); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 14, UI.DIM), 276); ov.add_child(obj_why); ov.add_child(obj_bar)
 	pin_card = UI.Plate.new(Vector4(34, 12, 24, 13), {cut = Vector4(0, 14, 14, 0), bar = UI.COPPER, bar_w = 15.0}); _pin(pin_card, 0, 0, Vector2(-8, 150), Vector2(336, 0)); pin_card.visible = false; _pin_v = UI.v(6); pin_card.add_child(_pin_v)
@@ -87,12 +88,13 @@ func _breathe(dt: float) -> void:
 ## A dash was asked for and did not come. Is breath all that is missing?
 func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
-	var s := w.st; rank.text = "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
+	var s := w.st; var offering: Feature = w.features.get("offering"); var dug: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1] and offering.waits()   # the manna is there, goods are not
+	rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if dug else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now()
-	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = UI.WATER if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
+	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = UI.WATER if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); r_threat.value = clampf(s.threat / 100.0, 0, 1); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); var ck := int(s.clock * 24.0 * 60.0); clock.text = ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
-	_card_now(); _show_known(first)
+	_card_now(); _show_known(first); _owed_now(offering)
 	if cur:
 		for c in cur.live: c.call()
 		if tab in KEEP and nxt.is_empty() and _key() != cur.key: _rebuild()
@@ -105,6 +107,12 @@ func _state(first := false) -> void:
 	var size_ := 15; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 2.0 * W_ - 92.0: size_ -= 1
 	rank.add_theme_font_size_override("font_size", size_)   # the lintel is as wide as this line, and must not meet the plate at the right
 	_hint()
+
+## The offering in small: of each good its picture and how much of it is given. With the rank, so hidden as long as that is.
+func _owed_now(offering: Feature) -> void:
+	var a: Dictionary = offering.asks() if offering else {}; var l := a.keys().map(func(k): return [k, offering.got(k), a[k]]); owed.visible = not l.is_empty() and rank.visible; var key := hash(l); if key == _owed: return
+	_owed = key; for c in owed.get_children(): owed.remove_child(c); c.queue_free()
+	for q in l: var b := UI.h(5); owed.add_child(b); b.add_child(w.feature("offering").icon(q[0], 26)); var n := UI.label("%s / %s" % [UI.short(q[1]), UI.short(q[2])], 14, UI.GOOD if q[1] >= q[2] else UI.BONE, "num", 600); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.add_child(n)
 
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it. Those who know the game see all at once.
@@ -152,9 +160,11 @@ func _card_now() -> void:
 		_step = o; _done_t = 0.0
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
-	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
+	var lack := _lack(o); var owes := _owes(o); var makes: String = "%%s a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes else ""
+	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % ("With the offering that makes you" if owes else "That makes you")
+	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "That makes you"
 	obj_why.visible = obj_why.text != ""
-	obj_bar.value = clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or d.id == "messiah"; obj_card.reset_size.call_deferred()
+	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or d.id == "messiah"; obj_card.reset_size.call_deferred()
 var _done_t := 0.0
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
@@ -165,9 +175,15 @@ func goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
 	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
 	if way != "": if off(way) > 0.0: return _where(way)
-	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
-## Spice still missing for the rank this step needs.
-func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.level >= r else maxf(1.0, Data.PROPHECIES[r].pct * w.st.reserve - w.st.ext)
+	way = ""; var o: int = w.obj[0]; if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0: return []
+	if _lack(o) > 0.0: return _where("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice")
+	return _where("study" if _owes(o) and not w.feature("offering").can().is_empty() else Data.OBJECTIVES[o].mark)
+## The rank this step needs asks for goods you have not given.
+func _owes(o: int) -> bool:
+	var r := Data.step_rank(o); if w.st.level >= r: return false
+	var f: Feature = w.features.get("offering"); return f != null and f.waits() or range(w.st.level + 2, r + 1).any(func(q): return not Data.offer(q, w.crew).is_empty())
+## Spice still missing for the rank this step needs. 0 as well where only goods are lacking.
+func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.level >= r else maxf(0.0 if _owes(o) else 1.0, Data.PROPHECIES[r].pct * w.st.reserve - w.st.ext)
 func _where(m: String) -> Array:
 	var p := w.player.p2(); var at := Vector2.INF; var n := ""
 	match m:
@@ -234,7 +250,7 @@ func _hint() -> void:
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
-	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     %s{done} done\n%s" % [w.feature("trowel").build_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
+	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     %s{done} done%s\n%s" % [w.feature("trowel").build_hint(), w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
@@ -632,7 +648,7 @@ func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); _psalms(v)
+	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); w.feature("offering").card(v, self); _psalms(v)
 	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
@@ -647,7 +663,9 @@ func _research(c: Control) -> void:
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
-		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s manna" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
+		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM)); if w.st.level < lv:
+			var asks := Data.offer(lv, w.crew); hd.add_child(UI.label(("opens at %s manna" if asks.is_empty() else "opens at %s manna and an offering of") % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
+			if asks: hd.add_child(UI.cost(asks, asks))
 		v.add_child(hd); v.add_child(g))
 
 ## Verses that can be learned for ever. Shown first, for they are what a crew comes back for.
@@ -714,7 +732,7 @@ func _machine(c: Control) -> void:
 			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
 			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
-			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
+			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0) * (Data.psalm(w.st.psalms, "skill") if b.tier > 1 else 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))

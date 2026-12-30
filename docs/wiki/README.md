@@ -1,0 +1,81 @@
+# Industrial Messiah wiki
+
+How everything in the garden works. New here? Read [Getting started](getting-started.md), then keep [Controls](controls.md) at hand.
+
+![Workshops, streams and sunflowers at noon](../../media/refinery.jpg)
+
+You gather manna by hand, sell it, and build machines that do it for you. All manna ever taken raises your rank, and each rank opens fields, research and trouble. There is no end you have to reach.
+
+```mermaid
+flowchart LR
+  A[Gather manna] --> B[Sell]
+  B --> C[Research and build]
+  C --> D[Automate]
+  D --> A
+  A --> E[Rank]
+  E --> F[New fields, machines, dangers]
+  F --> C
+```
+
+## First steps
+
+| Page | What it answers |
+|---|---|
+| [Getting started](getting-started.md) | What to do in the first hour, step by step |
+| [Controls](controls.md) | Every key and controller button |
+| [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
+| [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
+| [Settings](settings.md) | Options, saves, what your machine needs |
+
+## The factory
+
+| Page | What it answers |
+|---|---|
+| [Manna and ranks](manna-and-ranks.md) | Fields, charters, all ranks and what they open |
+| [Factory](factory.md) | Streams, machines, stores, power, ratios |
+| [Items and recipes](items-and-recipes.md) | Every item, its price, what it is made of |
+| [Buildings](buildings.md) | How to build, and every building with its cost |
+| [Research](research.md) | Every technology, psalms, personal gear |
+| [Trade](trade.md) | Prices, contracts, the Tower of Babel |
+| [Tablets](tablets.md) | Copying what you built |
+
+## Machines that move
+
+| Page | What it answers |
+|---|---|
+| [Harvesters](harvesters.md) | Buying, driving, autopilot, towing wrecks |
+| [Giants and flight](giants-and-flight.md) | Behemoth, Leviathan, cherub, wheel of eyes |
+| [Behemoth village](behemoth-village.md) | Living on the back of the Behemoth |
+| [Chariots](chariots.md) | Golden tracks, stops, orders, signal lamps |
+
+## Danger
+
+| Page | What it answers |
+|---|---|
+| [Serpents](serpents.md) | What calls them, escaping, killing, riding, keeping them |
+| [Houses and raids](houses-and-raids.md) | The four houses, standing, when raids come |
+| [Combat](combat.md) | Sword, guard, halo, jawbone |
+| [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
+| [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |
+
+## The living garden
+
+| Page | What it answers |
+|---|---|
+| [Land](land.md) | Living and withered land, groves, thorns, water |
+| [Beasts](beasts.md) | Naming and taming |
+| [Pilgrims](pilgrims.md) | Shrines and what they give |
+| [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
+| [Seventh day](seventh-day.md) | Rest, blessing, three games |
+| [Flood](flood.md) | Ending a garden and beginning the next |
+
+## Together
+
+| Page | What it answers |
+|---|---|
+| [Multiplayer](multiplayer.md) | Hosting, joining, voice, rules of the world, votes |
+| [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
+| [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
+| [Deeds](deeds.md) | All achievements |
+
+Something wrong or missing? The pages lie in `docs/wiki`. How to change them: [CLAUDE.md](../../CLAUDE.md#the-wiki).

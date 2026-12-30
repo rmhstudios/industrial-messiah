@@ -1,0 +1,56 @@
+<!-- from: scripts/sim/parts/tablets.gd scripts/sim/pattern.gd scripts/client/features/tablets.gd Data.TABLET Data.TABLET_NOT -->
+# Tablets
+
+A tablet keeps the pattern of something you built, so that you can lay it again in one go. The whole crew shares one list. Press **O** to open it.
+
+## Carving
+
+1. Press *Carve new*. You look down from above.
+2. Hold the left mouse button and draw a frame over what you want. The right mouse button ends it.
+3. Give it a name.
+
+![A frame drawn over machines from above](img/carve.jpg)
+
+- A frame is at most 32 × 32 tiles and holds 1,024 pieces, no further than 110 m from you.
+- It takes everything that lies wholly inside, with recipes, chosen items and what a wellhouse keeps back. It does not take the goods.
+- Carving costs nothing. The list holds 40 tablets.
+
+These are left out: garden temple, cottage, Colossus, golden tracks, signal lamps, chariot stops and the hatches of the gopher ark.
+
+## Laying
+
+1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
+2. Its shape appears where you look. **R** turns it.
+3. The left mouse button lays it. The right mouse button ends it.
+
+- It costs what its pieces cost one by one. The card shows the sum. If the stores lack anything, nothing is laid.
+- Red pieces cannot stand there, because the place is taken or the [research](research.md) is missing. They are left out and cost nothing.
+- A piece that already stands there in the same way is skipped and costs nothing. So you can lay a tablet over a base that was damaged and get what is missing.
+- A stream that is there already is never replaced.
+- For 20 seconds the page shows a button that takes your last laying back. You get the full price and all goods.
+
+## The stone in your hands
+
+*Take it up* puts the tablet into your hands as a stone. You can carry it to the place and lay it from there.
+
+| Button | What it does |
+|---|---|
+| Left mouse | Lays it |
+| Right mouse | Puts it down |
+| E | Gives it to a friend within 2.6 m |
+
+Drawing another weapon or getting into something puts it down as well.
+
+The stone breaks if you land too hard, fall in a fight, are thrown or are struck with a jawbone. Everybody reads who broke it. The pattern stays in the list and can still be laid. To mend the stone, press *Carve the stone again* and stay on your knees for 5 seconds.
+
+## Sharing
+
+*Copy text* puts a tablet on your clipboard as text that you can send to anybody. *Paste* makes a tablet of such a text, in any garden. Pieces that your version of the game does not know are left out.
+
+A tablet can go into the next garden aboard the [gopher ark](flood.md).
+
+## Erasing
+
+Press *Erase* twice. Only who carved it and the host may do that. On a [server](multiplayer.md) anybody who has played there for an hour may erase it while its carver is away.
+
+[All pages](README.md) · [Factory](factory.md) · [Buildings](buildings.md) · [Flood](flood.md)

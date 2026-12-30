@@ -1,0 +1,94 @@
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/settings.gd scripts/sim/terrain.gd Data.ACHIEVEMENTS -->
+# Deeds
+
+Deeds mark what you have done for the first time. They give no reward and change no rule.
+
+- J opens the list. Secret ones read *Hidden deed* until you earn them.
+- They are kept on your computer and count across all worlds.
+- What the crew achieves, such as a survived raid, counts for everyone who is there. What you do yourself, such as a parry or a ride, counts for you alone.
+- The notice may come late: it waits for a fight to end and for the first ten minutes to pass.
+
+## The list
+
+<!-- data:deeds -->
+
+| Deed | How |
+|---|---|
+| **It Gets Everywhere** | Sift your first manna. |
+| **Man of Steel** | Technically it is iron. |
+| **The Factory Must Grow** | Place a stream. |
+| **Pasta Night** | Have 500 streams running. |
+| **Capitalism Finds a Way** | Sell something. |
+| **Priced to Move** | Sell exactly one unit of raw manna. |
+| **Parable of the Talents** | Hold 1,000,000 talents. |
+| **Heavy Machinery Licence** | Drive a harvester. |
+| **Topped Off** | Fill a hopper to the brim by hand. |
+| **Business Expense** | Lose a harvester to a serpent. |
+| **Material Write-Off** | Lose a leviathan to an old serpent. |
+| **Not Today** | Get a harvester to rock with a serpent right behind. |
+| **Look, No Hands** | Put a harvester on autopilot. |
+| **Convoy** | Run 10 harvesters at once. |
+| **First Blood, Second Shift** | Defeat a raider. |
+| **Slow to Anger** | Break through a shield with a heavy attack. |
+| **En Garde, Supply Chain** | Parry an attack. |
+| **Untouchable** | Parry 10 attacks without being hit. |
+| **Regime Change** | Defeat a house champion. |
+| **Not a Scratch** | Win a raid without losing a building. |
+| **They Never Learn** | Win 25 raids. |
+| **More Subtil** | See a serpent surface. Survive. |
+| **Public Transit** | Ride a serpent. |
+| **Frequent Rider** | Ride a serpent for 2 kilometres. |
+| **Bruise Thy Head** | Bring down a rogue serpent. |
+| **Domesticated, Sort Of** | Raise serpents in a pit. |
+| **Free-Range** | Let a hungry serpent break out. |
+| **Assisted Migration** | Get launched by a catapult. |
+| **Lawn Dart** | Fly more than 150 metres. |
+| **Wheel Within a Wheel** | Fly a wheel of eyes. |
+| **For One Morsel of Meat** | Lie down in a stream and be sold. |
+| **Cult Following** | House 50 pilgrims. |
+| **Glass Half Empty** | Take half of what the garden held when you landed. |
+| **Humble** | Build the Colossus. |
+| **Keeper of Eden** | Take as much as the garden held when you landed. |
+| **Not My First Planet** | Begin a second garden. |
+| **Full Crew** | Play with 8 people at once. |
+| **Shift Lead** | Work the same garden for 30 hours. |
+
+<!-- /data -->
+
+## Secret deeds
+
+<details><summary>Spoiler: the secret deeds and where to find them</summary>
+
+<!-- data:secrets -->
+
+| Deed | How |
+|---|---|
+| **Out of Step** | Sneak across open ground for a full minute. The serpents are confused. |
+| **Fowl of the Air** | Kneel before true nobility. |
+| **So That's How** | Find the tiny pyramid. 23,426 bricks. Somebody counted. |
+| **Touch Not the Ark** | Keep your hand in the ark for 20 seconds. |
+| **Default Deity** | Find the shrine to the first model. |
+| **Lazarus** | Die 10 times. Get back to work. |
+| **Up Up Down Down** | Some rituals are older than the garden. |
+| **In the Book** | Arrive with a name the garden remembers. |
+| **Moonlighting** | Stand on the highest rock at midnight. |
+
+<!-- /data -->
+
+Places are given as on the map, with north at the top.
+
+| Deed | Where and how |
+|---|---|
+| Out of Step | Broken steps on open ground, for a minute altogether. Any other way of moving, or standing, counts back three times as fast |
+| Fowl of the Air | Kneel within 4 m of the duck, by the rock outpost before the Vale of Siddim, on its east side |
+| So That's How | Go within 4 m of the tiny pyramid, about 165 m south and 55 m west of the middle of the Sea of Glass |
+| Touch Not the Ark | Hold E within 3 m of the small box for 20 seconds. It stands on the west side of the rock outpost before the Singing Hills |
+| Default Deity | Go within 5 m of the shrine, about 185 m north and 60 m west of the middle of the Valley of Dry Bones |
+| Lazarus | Fall 10 times without leaving the world in between |
+| Up Up Down Down | Up, up, down, down, left, right, left, right, B, A. Arrow keys, or the D-pad |
+| In the Book | Take the name Adam, Eve, Noah, Moses, Ruth, Esther, Jonah or Solomon |
+| Moonlighting | Stand within 9 m of the highest point of the rock around midnight, 23:30 to 00:30 |
+
+</details>
+
+[All pages](README.md) · [Beasts](beasts.md) · [Scapegoat and chronicle](scapegoat-and-chronicle.md) · [Staying alive](staying-alive.md)

@@ -1,0 +1,101 @@
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM -->
+# Serpents
+
+Serpents swim under the grass and hunt by noise. One can kill you, wreck a harvester or carry you across the garden, depending on how you treat it.
+
+![A serpent rising out of the grass](../../media/worm.jpg)
+
+## What calls them
+
+Everything loud on open ground fills the serpent gauge. At 100 % one comes. When it is quiet, the gauge falls by 0.4 % a second.
+
+| Noise on open ground | Gauge full after |
+|---|---|
+| Standing, kneeling, broken steps | Never |
+| Walking | Never by itself |
+| Running | 18 minutes |
+| Harvester driving | 10 minutes |
+| Harvester digging, or any number of vehicles together | 4 minutes |
+| Wearing a [halo](combat.md#halo), even standing still | 2.5 minutes |
+| Ram's horn | 1.5 minutes |
+
+Noises add up, but the gauge never fills faster than in about 1.5 minutes. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself.
+
+The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12.
+
+## Staying quiet and safe
+
+- **Broken steps:** hold Ctrl. You move at 2.1 m/s and make no noise.
+- **Rock:** serpents cannot cross it. The rock around the landing reaches about 135 m. A serpent that finds only rock in its way gives up after 12 seconds.
+- **Edges:** its bite reaches 10 m, so stand further back than that.
+- No serpent comes on the [seventh day](seventh-day.md), and no new one during the [flood](flood.md).
+
+## When one comes
+
+It appears about 330 m away and needs around 20 seconds to reach you. It heads for the loudest noise, and near ones count more than far ones.
+
+1. Run for rock. If it is too far, stop or use broken steps. If all noise ends, it swims to where it last heard something and only circles.
+2. It rises, and 1.1 seconds later it bites. Roll or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-roll).
+3. It circles for 32 seconds and then dives. Stay more than 5 m from its head, or you lose 15 health every half second.
+
+A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 from buildings within about 7 m. If a friend is alive in the garden, it may swallow you instead. How to get out is in [Pranks and rescue](pranks-and-rescue.md).
+
+## Rogue serpents
+
+From rank 6 a rogue serpent comes every 40 to 60 minutes. Noise does not matter to it. It goes for buildings, first for harvester pads, manna spires and serpent baskets, and it crosses rock up to 70 m from the middle of the garden. It strikes until it has hit five times, then it circles. [Great bows](defence.md) are made for it.
+
+## Deep grass and the ram's horn
+
+To meet a serpent when you want one, plant a ram's horn. Research it at rank 2. It costs 10 plates and 4 gearsets.
+
+- H plants it in front of you on open ground. It sounds for 3 minutes. E at the horn starts it again.
+- In deep grass a serpent answers after 12 seconds, and another about every minute while there are fewer than two about. From rank 6 that is three, from rank 12 four.
+- Elsewhere it only fills the gauge and draws serpents away from your harvesters.
+- The bite destroys the horn. Stand more than 12 m away.
+
+Deep grass is marked on the map with a ring. There are five places, each 60 m to every side: The Hollow, Long Quiet, Swallower, Old Mother's Bed and Mile of Nothing.
+
+## Killing one
+
+A serpent has 900 health and 12 % more for every rank. In a world for a [Group](multiplayer.md#crew-size) it has 1.6 times as much.
+
+- Strike it while it rises or circles, from within 13 m of its head. The sword does 80 % of its damage.
+- Great bows shoot it while it circles.
+- It gives 6 serpent scales, more at higher ranks, and six times as much serpent gall. What does not fit into your stores is lost.
+
+## Riding one
+
+![A pilgrim riding a serpent through the grass](../../media/ride.jpg)
+
+You need a shepherd's crook. Research it at rank 6 and make it at a carpenter's shop for 10 steel and 5 gearsets.
+
+1. Call a serpent and wait until it circles.
+2. Go within 24 m of it and press E for "Climb on". With the crook in your gear its head does not hurt you. You cannot carry anybody.
+3. Look where you want to go. It swims at 21 m/s and finds its own way around rock.
+4. Hold S to hold it back to 9 m/s.
+5. Press E to leap off.
+
+It tires after 150 seconds and dives. You are warned 15 seconds before. Raiders within 9 m of its head are crushed. Riding onto the rock at home ends the ride.
+
+### Friends on its back
+
+Up to four friends can hold on behind you. Hold the serpent back with S so they can climb on, because it has to be slower than 12 m/s. When you get off, they all do.
+
+If you turn hard for 2 seconds you shake off the last of them. That works only on friends who take part in pranks.
+
+## Serpent baskets
+
+A serpent basket gives gall and scales without a hunt. Research it at rank 6. It needs open ground and 20 kW.
+
+| Makes | From | Time |
+|---|---|---|
+| 1 serpent gall | 2 feed | 6 s |
+| 1 serpent scale (Shed scales, rank 9) | 10 feed and 4 water | 24 s |
+
+Feed comes from a refinery, see [Items and recipes](items-and-recipes.md). A basket that goes hungry warns you after 3 minutes. After 7 minutes the serpent breaks out, the basket is gone and a rogue serpent stands in your base. The same happens when raiders destroy it. A new basket is safe until its first feed, and you can take one down at any time.
+
+## The old serpent
+
+It is twice the size and has four times the health. It comes for a [giant](giants-and-flight.md) that digs, and under the covenant Giants in the earth it roams by itself ([Flood](flood.md)). It comes from 480 m away, its bite reaches 28 m and it destroys an ordinary harvester at once. While it circles you can ride it like any other.
+
+[All pages](README.md) · [Combat](combat.md) · [Harvesters](harvesters.md) · [Pranks and rescue](pranks-and-rescue.md)

@@ -1,0 +1,107 @@
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER -->
+# Harvesters
+
+A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
+
+![A harvester digging in a field of manna](../../media/harvester.jpg)
+
+## Buying one
+
+1. Research the manna harvester at rank 1.
+2. Build the Ark on solid rock. Leave at least 16 m free in front of its gate, or the harvester is set down somewhere near.
+3. Buy the harvester at the Ark. It costs 35 plates, 20 gearsets and talents.
+
+| | Solo | [Group](multiplayer.md#crew-size) |
+|---|---|---|
+| Most you can own | 10 | 26 |
+| Talents for the first | 200 | 400 |
+| Talents for each further one | 2.1 times the last | 1.33 times the last |
+
+The parts stay the same for every one. If you lose a harvester, the next one is cheaper again.
+
+## All vehicles
+
+The two [giants](giants-and-flight.md) dig as well.
+
+<!-- data:vehicles -->
+
+|  | Vehicle | Research, rank | Manna a minute | Hold | Parts | Talents |
+|---|---|---|--:|--:|---|--:|
+| <img src="../../assets/icons/harvester.png" width="48" alt=""> | **Harvester** | [Manna harvester](research.md), 1 | 192 | 300 | 35 iron plate, 20 gearset | 200 |
+| <img src="../../assets/icons/harvester.png" width="48" alt=""> | **Stronger** | [Stronger harvesters](research.md), 6 | 306 | 600 | all of them at once |  |
+| <img src="../../assets/icons/harvester.png" width="48" alt=""> | **Mighty** | [Mighty harvesters](research.md), 10 | 612 | 1,400 | all of them at once |  |
+| <img src="../../assets/icons/behemoth.png" width="48" alt=""> | **Behemoth** | [Behemoth](research.md), 11 | 4,800 | 14,000 | 30 heavy frame, 40 motor, 5 logic core | 110,000 |
+| <img src="../../assets/icons/leviathan.png" width="48" alt=""> | **Leviathan** | [Leviathan](research.md), 14 | 3,600 | 3,000 | 60 heavy frame, 60 motor, 20 logic core | 250,000 |
+| <img src="../../assets/icons/thopter.png" width="48" alt=""> | **Wheel of eyes** | [Wheel of eyes](research.md), 7 |  |  | 6 motor, 2 heavy frame | 4,000 |
+
+<!-- /data -->
+
+## Driving and digging
+
+- E gets you in and out, the left mouse button starts and stops digging.
+- It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
+- It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
+- Up to three friends can ride along.
+- It has 600 health and stops in water deeper than 1.5 m.
+- Digging withers the [land](land.md) within 15 m.
+
+## Unloading
+
+- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000 and passes it on by [stream](factory.md). When it is full, unloading stops.
+- **At the cottage:** within 16 m the hold empties straight into your stores.
+
+## Stronger harvesters
+
+Stronger harvesters (rank 6) and mighty harvesters (rank 10) improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
+
+## Autopilot
+
+Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for rich ground away from the others, digs until it is full, unloads and starts again.
+
+- It unloads only at pads, never at the cottage. It picks one that is near, not busy and not full.
+- When a serpent is after it, it runs for the nearest rock and waits there.
+- If you drive, you have to watch for serpents yourself.
+
+## Noise and serpents
+
+A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
+
+- A serpent swims at 15 to 20 m/s, so you cannot outrun it. Leave for the rock as soon as the warning comes.
+- One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it.
+- The driver of a destroyed harvester loses 60 health, or is swallowed if a friend is near enough to help.
+- A [balm of Gilead](defence.md) mends harvesters.
+
+## Seraph perch
+
+From rank 8 you can build a perch for seraphs. When a serpent is within 130 m of the harvester it hunts, a seraph lifts the harvester into the air for 22 seconds and sets it down where it was. Each perch can hold up three at a time.
+
+It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
+
+## Lost harvesters
+
+Five broken harvesters lie out in the grass, marked by smoke. Their manna counts towards your [rank](manna-and-ranks.md), and their parts go into your stores.
+
+<!-- data:wrecks -->
+
+| Metres from home | Manna on board | Parts |
+|--:|--:|---|
+| 300 | 1,200 | 60 iron plate, 30 gearset |
+| 430 | 2,200 | 200 iron plate, 200 copper wire, 100 gearset |
+| 560 | 5,000 | 150 fireforged steel, 60 circuit |
+| 690 | 11,000 | 400 fireforged steel, 150 circuit, 50 motor |
+| 820 | 22,000 | 40 heavy frame, 120 motor, 300 circuit |
+
+<!-- /data -->
+
+The numbers are for Solo. A Group finds twice as much.
+
+![A harvester towing a wreck on its cable](img/tow.jpg)
+
+1. Bring a harvester to within 30 m of the wreck and get out.
+2. Press E at the wreck to tie the cable. One harvester pulls one wreck.
+3. Drive home at 6.5 m/s. Towing is louder than digging, and a serpent goes for your harvester, not for the wreck.
+4. Within 50 m of the cottage the wreck is taken apart by itself, even if your stores are full.
+
+E at the wreck lets it go again. It stays where you leave it. The cable also breaks when a seraph lifts your harvester. Giants cannot tow.
+
+[All pages](README.md) · [Giants and flight](giants-and-flight.md) · [Serpents](serpents.md) · [Manna and ranks](manna-and-ranks.md)

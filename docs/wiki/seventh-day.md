@@ -1,0 +1,76 @@
+<!-- from: scripts/sim/parts/sabbath.gd scripts/sim/parts/games.gd scripts/client/features/games.gd Data.SABBATH Data.GAMES -->
+# The seventh day
+
+Every seventh day the crew is asked whether to rest. Five minutes of rest bring a week of faster machines, and time for three games.
+
+## The question
+
+- It comes just after dawn on day 7, 14, 21 and so on. That is every 2 hours and 48 minutes of play.
+- You have 60 seconds. More yes than no wins. A tie or no answer at all means no. Whoever stays silent does not count.
+- Alone you are asked too.
+- During a raid or a [plague](plagues.md) the question waits until it is over, but not beyond dusk.
+- After a no it is not asked again until the next seventh day.
+
+## What rests
+
+The rest lasts 5 minutes.
+
+| Stands still | Goes on |
+|---|---|
+| Streams, machines, harvesters, digging, chariots | Walking, building, [games](#games) |
+| [Serpents](serpents.md), raids, contracts | Olive groves healing the land |
+| Thirst, curses, the hour of the [scapegoat](scapegoat-and-chronicle.md) | |
+| Withering of the land, thorns, new storms | |
+
+No ram's horn sounds, and nobody can call for the [flood](flood.md).
+
+## The blessing
+
+Rest to the end and all machines run 8 % faster until the next seventh day dawns. A plate shows the days left.
+
+*Work on* in the Games window asks everybody whether to stop early. If more say yes than no within 60 seconds, the rest ends without a blessing. In the last 15 seconds it cannot be asked any more.
+
+## Games
+
+Press **Y** during the rest to open the Games window, and call one. The others have 20 seconds to join. It starts at once when everybody has. In the last 20 seconds of the rest no game can be called.
+
+- Serpents and harvesters are lent to you. Nothing in a game can hurt you.
+- Pranks are allowed between the players of a game, even if they have switched them off for themselves. If the world rule *Pranks* is off, they stay off.
+- Hold **E** for 1 second to leave.
+- When the rest ends, so does the game, and whoever leads wins.
+- Afterwards you stand where you stood before.
+
+### Serpent race
+
+![Riders on serpents racing round the plateau](img/race.jpg)
+
+- Eight gates round the plateau, starting and ending in the First Meadow.
+- Pass within 14 m of the middle of each gate, in order.
+- The first through the last gate wins. After 150 seconds whoever is furthest wins.
+- Best times are kept. Alone you win the wreath only by beating your own best time. The first time you finish counts.
+
+### Harvester derby
+
+![Harvesters pushing each other out of a ring](img/derby.jpg)
+
+- Push the others out of a ring that shrinks from 45 m to 15 m in 90 seconds.
+- More than 1 m outside for half a second and you are out.
+- A lowered drum makes you 1.6 times as heavy, but slower.
+- The last one inside wins. After 150 seconds whoever is nearest to the middle wins.
+- Alone you play against three harvesters without a driver.
+
+### Hide and seek
+
+For two players or more. One seeker is drawn.
+
+- You have 25 seconds to hide, while the seeker sees nothing.
+- Stay within 60 m of the cottage. After 5 seconds outside you count as found.
+- The seeker finds you by looking at you from 5 m or less for 0.7 seconds with nothing in between, or by coming within 1.2 m.
+- Whoever is found seeks too.
+- After 3 minutes all who are still hidden win. If everybody is found, the first seeker wins.
+
+## The wreath
+
+The winner wears a wreath until the next seventh day. It is only for show. Whoever did the most against a plague gets one too.
+
+[All pages](README.md) · [Forbidden fruit](forbidden-fruit.md) · [Plagues](plagues.md) · [Pranks and rescue](pranks-and-rescue.md) · [Multiplayer](multiplayer.md)

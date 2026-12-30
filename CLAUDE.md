@@ -10,6 +10,7 @@ tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
+tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
@@ -63,6 +64,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+| `docs/wiki/` | The wiki for players, one page for each part of the game. Read "The wiki" below |
 
 ## Names in code and names on screen
 
@@ -72,11 +74,12 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 |---|---|
 | `spice`, `raw_spice`, `refined` | manna |
 | `sand` (terrain, views) | the ground, grass. The item is silica sand |
-| `worm`, `worm_pen`, `old` | serpent, serpent pit, the old serpent |
+| `worm`, `worm_pen`, `old` | serpent, serpent basket, the old serpent |
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
 | `thopter` | wheel of eyes |
-| `carryall`, `airlifter`, `lifter` | seraph |
+| `carryall`, `dock` | seraph, seraph perch |
+| `airlifter`, `lifter` | cherub, which carries the giants |
 | `orbital`, `seller` | Tower of Babel |
 | `shield` | halo |
 | `blade3` | flaming sword |
@@ -109,6 +112,20 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
 13. **A release is a decision, not a side effect.** The first merge to `main` with a new `Data.VERSION` publishes it for every player, and everyone in a crew has to update. So leave the version alone in a pull request for a feature or a fix, and raise it only when the maintainer asks for a release. One version collects several finished changes. Only a published version that is broken for players is worth one of its own: suggest it, do not do it. Until then every merge is in the pre-release `latest`. For a release raise `Data.VERSION` and `config/version` in `project.godot` together.
+14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
+
+## The wiki
+
+`docs/wiki/README.md` lists all pages. It must always be **up to date**, **complete** (every mechanic, item, key, window and option) and **concise**. For every change to the game:
+
+1. **Find the pages.** The first line of each names what it was written from: `<!-- from: scripts/sim/parts/fruit.gd Data.FRUIT -->`. Search `docs/wiki` for the file, the constant, the old number and the name on screen. One rule is often told on several pages.
+2. **Correct the text** after the code, not after memory or a design document. Take out what no longer holds. A removed feature leaves no trace.
+3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it.
+4. **Never write down by hand what `data.gd` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
+5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
+6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh` and CI fail on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
+
+How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
 
 ## Who does the work
 

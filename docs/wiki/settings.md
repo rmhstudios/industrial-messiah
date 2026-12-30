@@ -1,0 +1,118 @@
+<!-- from: scripts/client/settings.gd scripts/saves.gd -->
+# Settings and saves
+
+Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved and how you get an earlier one back.
+
+## Picture quality
+
+- **Automatic** is the normal choice. The game guesses from your graphics card, times real pictures while it loads, and picks the best preset that keeps up with your screen, between 30 and 120 pictures a second.
+- If a large base becomes too heavy, Automatic goes one preset down at the next start. Now and then it tries a higher one again.
+- **Potato, Low, Medium, High, Ultra** set many options at once.
+- Changing one of those options by hand makes the preset *Custom* and turns Automatic off.
+
+If the picture stutters, choose a lower preset first. If hardware ray tracing cannot run, its row says why. Texture detail and low latency change at the next start.
+
+## All settings
+
+*Low latency* only shows with a graphics card that has it: NVIDIA on Windows and Linux, AMD on Windows.
+
+<!-- data:settings -->
+
+| Page | Option |  |
+|---|---|---|
+| Display | **Upscaling** | FSR 2.2 looks best. MetalFX needs a Mac. |
+| Display | **Render scale** | Resolution of the 3D world before upscaling. Lower is faster. |
+| Display | **Dynamic resolution** | Lowers render scale to hold the target frame rate. Always on with the automatic preset. |
+| Display | **Target frame rate** | Only for dynamic resolution. |
+| Display | **Frame generation** | Up to four times as many pictures from the same graphics card. Best from 40 fps up without it. |
+| Display | **Low latency** | Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on. |
+| Display | **Frame rate limit** |  |
+| Display | **V-Sync** |  |
+| Display | **Window** |  |
+| Display | **Edge smoothing** | Leave off with FSR 2.2, which already does it. |
+| Display | **Limit to 15 fps in background** |  |
+| Lighting | **Shadow quality** |  |
+| Lighting | **Shadow distance** |  |
+| Lighting | **Bounce light** | SDFGI looks best and costs the most. |
+| Lighting | **Ambient occlusion** | Contact shadows in corners. |
+| Lighting | **Screen reflections** |  |
+| Lighting | **Glow** |  |
+| Lighting | **Volumetric haze** | Light shafts through dust and storms. |
+| Lighting | **Hardware ray tracing** |  |
+| Lighting | **Rays per pixel** | Only for ray tracing. Half looks the same when standing still. |
+| World | **View distance** |  |
+| World | **Terrain detail** |  |
+| World | **Model detail** |  |
+| World | **Texture detail** | Full uses 55 MB more graphics memory. Changes with the next start. |
+| World | **Living ground** | Footprints, tracks and serpent wakes. |
+| World | **Plants and leaves** |  |
+| World | **Grass distance** | The graphics card plants it, so a strong one can show much more. |
+| World | **Dust density** |  |
+| World | **Pilgrims** |  |
+| World | **Soft particles** | Dust fades where it touches the ground. |
+| World | **Goods distance** |  |
+| World | **Small building distance** | Belts, splitters and walls. |
+| World | **People distance** |  |
+| World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
+| World | **Paint texture** |  |
+| World | **Fine brush strokes** | Only for paint texture. |
+| Game | **Field of view** |  |
+| Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
+| Game | **First person on foot** |  |
+| Game | **First person in vehicles** |  |
+| Controls | **Mouse sensitivity** |  |
+| Controls | **Invert look** |  |
+| Controls | **Stick sensitivity** |  |
+| Controls | **Invert stick look** |  |
+| Controls | **Stick dead zone** | Raise it if the view drifts by itself. |
+| Controls | **Vibration** |  |
+| Controls | **Button labels** |  |
+| Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
+| Game | **Discord status** |  |
+| Game | **Camera shake** |  |
+| Game | **Slow blows** | Time catches its breath when a sword lands. |
+| Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
+| Game | **Interface size** |  |
+| Game | **Show performance** |  |
+| Sound | **Master volume** |  |
+| Sound | **Music** |  |
+| Sound | **Effects** |  |
+| Sound | **Voice chat** | Hold N to talk. An open microphone needs headphones, or the others hear themselves. |
+| Sound | **Voices** |  |
+| Sound | **Microphone** |  |
+| Sound | **Tongue of angels** | The crew hears a heavenly tongue in your voice. Your words never leave this machine. |
+
+<!-- /data -->
+
+Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu. See [Multiplayer](multiplayer.md).
+
+## Saves
+
+- The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
+- *Continue* opens the world you played last.
+- A new expedition never replaces an old one, even with the same name.
+- Deeds, looks and settings belong to your computer, not to a world.
+
+### Going back to an earlier copy
+
+1. In the title menu choose *Load*.
+2. Choose *Earlier* beside the world.
+3. Choose *Land* beside the copy.
+
+The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.
+
+- If a save is damaged or missing, the newest good copy opens and the game says so.
+- After an update the world as it was before is kept as a copy.
+- A world saved by a newer version does not open in an older one.
+
+## What you need
+
+| | |
+|---|---|
+| Windows, Linux | a graphics card with Vulkan 1.2 |
+| Mac | Apple silicon and macOS 13 or newer |
+| Hardware ray tracing | RTX 20, RX 6000, Arc or newer, or any Apple chip |
+
+Ray tracing is optional.
+
+[All pages](README.md) · [Controls](controls.md) · [Multiplayer](multiplayer.md) · [Getting started](getting-started.md)

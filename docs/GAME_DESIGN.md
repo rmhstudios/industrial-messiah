@@ -16,7 +16,7 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 
 ## The first half hour
 
-`Data` holds the guide: 27 steps, one new idea each, in the order a player needs them. Hands, selling, first miner, stream, fire, power, then refining, assembling, and at last a serpent.
+`Data` holds the guide: 33 steps, one new idea each, in the order a player needs them. Hands, selling, first miner, stream, fire, power, then refining, assembling, and at last a serpent.
 
 - A step names the goal and marks the place in the world and on the radar. It does not list keys the player has used before.
 - A gauge appears when it first matters.
@@ -39,11 +39,11 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Pillar | Mechanics |
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Streams, refiner's fires, refineries, craftsmen's halls, Tower of Babel |
-| The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one seraph in time. The leviathan dies of one strike, the behemoth limps home |
+| The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one cherub in time. The leviathan dies of one strike, the behemoth limps home |
 | People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
 | Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
 | Nobody has to walk behind | Whatever one of you drives or flies takes friends along, with their hands free: they fight, look and leap off when they like, and keep its speed. On a serpent it is a game: hold it back so that they can climb on, turn hard for long and the last one flies off |
-| Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the seraph, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
+| Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the cherub, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
 | Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere in four turns, for the price of its pieces. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
@@ -164,7 +164,7 @@ Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins
 - **Eight places** for everything a crew owns: a kind of beast that has a name, a building nobody can make yet over there, a psalm, a gift of the tree, a tablet, goods, pilgrims, gear. Six with one storey, seven with two, three on a raft without any. Everybody may take out what another put in. That argument is what the whole thing is for.
 - **Nobody is left behind.** Whoever is still in the water when the door shuts sits aboard a moment later, and everybody reads who it was.
 - **The hold.** Rain on wood, dark, a dove, a leaf, light. Then the crew chooses one of three covenants, which depend on the seed.
-- **The next garden** has 1.7 times the manna, and raids there are a third larger, of raiders who take and deal a third more. The covenant holds there for good, and everybody wears what they wore.
+- **The next garden** has 1.7 times the manna, and raids there are 35 % larger, of raiders who take and deal 35 % more. The covenant holds there for good, and everybody wears what they wore.
 
 | Covenant | What it changes |
 |---|---|

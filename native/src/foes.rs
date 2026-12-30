@@ -119,6 +119,7 @@ impl NativeFoes {
         let see = if e[WAY] == HUNT && leash <= 0.0 && e[18] <= 0.0 { f32::MAX } else if e[WAY] == WALL { d.see.min(6.0) } else { d.see };
         let foe = near(c.people, see).map(|f| (f.0, f.1, Some(f.2))); let g = [c.goat[0], c.goat[1]]; let far = len([g[0] - p[0], g[1] - p[1]]);
         if far <= c.goat[2] && held(g) { return Some((far, g, c.folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
+        if d.far() { return foe; } // a watchman goes only so far from his tower: an archer who stopped to shoot at him would stand out there for good
         near(c.guards, foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
     }
     /// Gives out the turns: at one person no more than `ring` strike hand to hand, and as many shoot. Champions first, then whoever is near and has waited long. Whoever has struck and is ready

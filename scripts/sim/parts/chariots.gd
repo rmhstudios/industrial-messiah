@@ -84,7 +84,7 @@ func _buy(p: Sim.P, b: Factory.B) -> void:
 	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
 	var cost := price(s.mod("build_cost"), s.covenant)
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
-	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken. Part it with a signal lamp" if _long(t) else "The track before it is too short. It takes %d tiles to one side" % d.tiles, "bad", p.peer); return
+	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track is taken. Split it with a signal lamp" if _long(t) else "Track too short: %d tiles to one side" % d.tiles, "bad", p.peer); return
 	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
 ## Whether the track from here on would do for a chariot and a cart if nobody were on it.
 func _long(t: Vector2i) -> bool:
@@ -105,8 +105,8 @@ func _apart(c: Dictionary) -> void:
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
 	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("It has to stand for that", "bad", p.peer); return
-	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
-	if not s.fac.rails.carts(c.id, n): s.toast("The track behind it is too short or taken", "bad", p.peer); return
+	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials", "bad", p.peer); return
+	if not s.fac.rails.carts(c.id, n): s.toast("Track behind too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
 	s.refund(Data.chariot(s.covenant).cart_cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
 	for k in c.load.keys():

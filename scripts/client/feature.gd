@@ -44,6 +44,8 @@ func marks() -> Array: return []
 func goal() -> Array: return []
 ## What everybody has to know while it lasts, in the line where a raid is announced. "": nothing.
 func line() -> String: return ""
+## True: this feature has the top middle now, so the manna strip and its band make way.
+func crowns() -> bool: return false
 
 ## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
 func map(_c: Control, _at: Callable) -> void: pass

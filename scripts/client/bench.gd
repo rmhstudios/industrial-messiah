@@ -41,7 +41,7 @@ func _best() -> int: return row().own.values().reduce(func(m, r): return maxi(m,
 func known(n: String) -> bool:
 	if Net.sim: return Net.sim.parts.arms.known(n)
 	var d: Dictionary = Data.WEAPONS[n]; var rows: Dictionary = w.feature("arms").rows
-	if not d.has("pattern") or n in rows.get("\nknown", []): return true
+	if not d.has("pattern") or n in rows.get(Arms.KNOWN, []): return true
 	if w.mod("raids") <= 0.0: return w.st.level >= Data.ERGS[int(d.pattern) - 3].level
 	var camp: Array = w.feature("strongholds").rows.get(d.pattern, [])
 	return camp.size() > 6 and camp[6] == 1 or rows.values().any(func(r): return r is Dictionary and r.get("own", {}).has(n))

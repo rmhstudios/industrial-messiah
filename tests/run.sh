@@ -16,7 +16,7 @@ if [ $# -gt 0 ]; then
 	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
 else
 	[ -z "$HALF" ] || for t in $(half $((3 - HALF))); do mkdir "$D/taken/$t"; done   # the other machine has those
-	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye; do go $i -s tests/$i.gd & done; fi   # these mostly wait
+	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye arms_test; do go $i -s tests/$i.gd & done; fi   # these mostly wait
 	P=($PART); for i in $(seq "$N"); do
 		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$([ $p = unit ] && echo duel_test || echo $p).gd -- pool "$D/taken"; done; } &
 	done; wait; W=$(want)

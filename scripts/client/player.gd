@@ -31,16 +31,16 @@ func unbind() -> void: _over = []; gait.still(); drop_deeds(); pace = 1.0; bound
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab)   # helm: steering, throttle, lift as they are held now
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
-func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
+func key(a: String) -> bool: return control and Binds.down(a)
 ## The same for either device. A stick pressed in keeps you running until you stop.
 func held(a: String) -> bool:
 	match a:
-		"run": return key(KEY_SHIFT) or control and _run
-		"jump": return key(KEY_SPACE) or control and Pad.held("jump")
-		"sneak": return key(KEY_CTRL) or control and Pad.held("sneak")
-		"kneel": return key(KEY_C) or control and Pad.held("sneak") and Pad.held("run")
-		"use": return key(KEY_E) or control and Pad.held("use")
-	return Pad.EXTRA.has(a) and (key(Pad.EXTRA[a][0]) or control and Pad.held(a))
+		"run": return key("run") or control and _run
+		"jump": return key("jump") or control and Pad.held("jump")
+		"sneak": return key("sneak") or control and Pad.held("sneak")
+		"kneel": return key("kneel") or control and Pad.held("sneak") and Pad.held("run")
+		"use": return key("use") or control and Pad.held("use")
+	return Pad.EXTRA.has(a) and (key(a) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 var extra := 0   ## what a feature puts in the hands
@@ -83,30 +83,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			else: _release()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
+		elif e.button_index == MOUSE_BUTTON_MIDDLE:
+			if e.pressed: command("copy")
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		_secret(e.physical_keycode)
-		match e.physical_keycode:
-			KEY_V: see(not seeing())
-			KEY_R: command("turn_back" if e.shift_pressed else "turn")
-			KEY_Q: command("swap")
-			KEY_1: _take(1)
-			KEY_2: _take(2)
-			KEY_3: _take(0)
-			KEY_X: command("trowel" if e.shift_pressed else "remove")
-			KEY_E: command("use")
-			KEY_F: command("auto")
-			KEY_G: command("shield")
-			KEY_H: command("plant")
-			KEY_L: command("lifter")
-			KEY_TAB: command("overview")
-			KEY_SPACE: command("jump")
-			KEY_ALT: command("roll")
-			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
+		var deed := Binds.action(e)
+		match deed:
+			"view": see(not seeing())
+			"sword": _take(1)
+			"tool": _take(2)
+			"hands": _take(0)
+			"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll": command(deed)
+			_: if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]: command(deed)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
-const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]
 func _take(q: int) -> void:
 	if idle(): return
 	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place
@@ -137,6 +130,7 @@ func wielded() -> String:
 func arm() -> int: return w.feature("arms").byte(w.my_id, place) if tool() == 1 else 0
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
+	Settings.learn(a)
 	match a:
 		"overview" when Pad.on and rmb and weapon == 1: only_press()   # on a controller the key of the weapon is the same stick, while the guard is up
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
@@ -248,8 +242,8 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if decked(): w.feature("village").lay()
-			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("trowel").more(build))
-			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("trowel").more(build))
+			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("copy").more(build))
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("copy").more(build))
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
@@ -333,7 +327,7 @@ func launch(b: Factory.B) -> void:
 	var d := BuildView.dirv(b.rot); w.builds.throw(b.center()); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; gait.still(); _over = []; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
 
 func wish() -> Vector3:
-	var m := Pad.move() if control else Vector2.ZERO; var x := float(key(KEY_D)) - float(key(KEY_A)) + m.x; var z := float(key(KEY_S)) - float(key(KEY_W)) + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
+	var m := Pad.move() if control else Vector2.ZERO; var x := float(key("right")) - float(key("left")) + m.x; var z := float(key("back")) - float(key("forward")) + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
 ## Walls stand on the edge nearest to where you look. While you draw a line they keep to the side it began with.
 func _wall_at(p: Vector3) -> Array:
 	var t := Factory.tile(p); var f := Vector2(p.x * 0.5 - t.x, p.z * 0.5 - t.y); var best := []; var bd := 9.0
@@ -727,7 +721,7 @@ func _off() -> Vector3:
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
-	trot = move_toward(trot, Data.VILLAGE.held_back if key(KEY_S) or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
+	trot = move_toward(trot, Data.VILLAGE.held_back if key("rein") or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
 	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else trot) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
 	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
@@ -757,10 +751,10 @@ func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
-	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
+	var th := float(key("throttle")) - float(key("rein")) - m.y; var st := clampf(float(key("left")) - float(key("right")) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
 	var stuck: bool = e.kind == "harvester" and w.fac.water - w.terrain.height(vpos.x, vpos.y) > Data.FLOOD.stall; if stuck: dig = false   # as Sim.stalled has it
 	var halt: bool = e.kind == "harvester" and (stuck or rests(e) or w.feature("games").still()); if halt: th = 0.0; st = 0.0
-	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0))
+	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key("climb")) - float(key("descend")) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
@@ -772,7 +766,7 @@ func _drive(dt: float) -> void:
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); vy = r[4]
-	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
+	else: r = w.ents.ride.fly(th, -st, clampf(float(key("climb")) - float(key("descend")) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
@@ -952,7 +946,7 @@ func _aim() -> void:
 			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = EntView.offer(e)}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
-			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
+			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
 	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
 	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late

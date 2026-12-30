@@ -39,8 +39,8 @@ func pad_mode() -> String: return ["", "place", "hang"][mode]   # with only the 
 func hint() -> String:
 	match mode:
 		HANG: return "{hit} lay     {turn} turn     {mirror} mirror     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
-		CARVE: return "{hit} drag over what to carve     {done} done"
-	return ("{hit} lay it     " if _aground() else "") + "{guard} put it down" if up else ""
+		CARVE: return "{hit} drag to carve     {done} done"
+	return ("{hit} lay     " if _aground() else "") + "{guard} put down" if up else ""
 func command(a: String) -> bool:
 	match a:
 		"tablets": if mode == CARVE: unhang()

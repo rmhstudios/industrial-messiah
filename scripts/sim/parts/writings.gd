@@ -65,6 +65,7 @@ func _towers() -> void:
 	for k in _fallen.keys(): if not near.any(func(b): return b.id == k): _fallen.erase(k)
 	for b: Factory.B in near:
 		s.fac.nat.burn(b.id, 1.0)
+		if s.parts.watchmen.leader(b.id) or s.parts.watchmen.down(b.id) > 0: _fallen.erase(b.id); continue   # who went along and fell far off is not back in five seconds
 		if s.ents.values().filter(func(e): return e.kind == "guard" and e.band == 0 and e.home == b.id).size() >= b.def.guards: _fallen.erase(b.id); continue
 		_fallen[b.id] = _fallen.get(b.id, 0) + 1
 		if _fallen[b.id] < Data.SUPPLY.again: continue

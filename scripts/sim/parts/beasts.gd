@@ -230,7 +230,7 @@ func _cry(p: Sim.P, id: int) -> void:
 ## While none can come it hears nothing, and tells anew what is left of the time after that.
 func _prick() -> void:
 	var t: float = s.parts.raids.unheard(); if t > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer) and not _below(p): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), ceili(t)], "bad", peer)
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer) and not _below(p): _heard[peer] = true; s.toast("%s pricks up its ears. Raid in %d s" % [_own("hare"), ceili(t)], "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()

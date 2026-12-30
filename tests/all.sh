@@ -6,9 +6,9 @@
 # Merge main into the branch first. The status is about these very files, and any other ones are tested again on main.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
-# name | cores it keeps busy | what is run | which files it looks at besides tests/*.gd, tests/*.py and its own script. Empty: everything but words and pictures for people.
+# name | cores it keeps busy | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
 # Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
-RULES='scripts native project.godot :!scripts/client :!scripts/rt scripts/client/player.gd'
+RULES='scripts native project.godot :!scripts/client :!scripts/rt'
 SUITES="frames|all|LIMIT_MS=40 tests/frames.sh|
 feel|all|tests/feel.sh|
 leviathan|1|tests/leviathan.sh|
@@ -37,8 +37,8 @@ check|1|tools/check.sh && tests/metal.sh|. :!tests
 dye|1|tests/dye.sh|"
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
-	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests tools/lag_proxy.py}"
-	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
+	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
+	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
 	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
 say() { # STATE TEXT: the status of this commit. Without GitHub, or before the commit is pushed, nothing happens
@@ -49,12 +49,12 @@ if [ "$1" = --sign ]; then [ -f "$KEEP/$TREE" ] && say success "$(cat "$KEEP/$TR
 D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say error "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=
 [ $# != 0 ] || ! clean || { WHOLE=1; say pending "running since $(date -u +%H:%M) UTC"; }
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
-{ tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; [ -z "$WHOLE" ] || say failure "does not build"; WHOLE=; exit 1; }
 free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
 while IFS='|' read -r n c x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue; N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
+[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; [ -z "$WHOLE" ] || say failure "does not build"; WHOLE=; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do

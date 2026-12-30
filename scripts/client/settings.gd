@@ -7,6 +7,7 @@ signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
+const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -97,7 +98,7 @@ func _ready() -> void:
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 		for k in card: card[k] = c.get_value("card", k, card[k])
-		Binds.read(c)
+		load(BINDS).read(c)
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
@@ -139,7 +140,7 @@ func _write() -> void:
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
 	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
-	Binds.write(c)
+	load(BINDS).write(c)
 	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
 func _exit_tree() -> void:
 	_heavy(); if auto and not temp: _write()

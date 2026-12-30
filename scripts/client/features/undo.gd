@@ -44,4 +44,4 @@ func _restore(q: int, gone: Array) -> void:
 ## The line at the bottom while you build, dismantle or hold the trowel.
 func hinted(t: String) -> String:
 	if deeds.is_empty() or w.player.decked(): return t
-	var l := t.split("\n"); l[0] += "     {undo} take back"; return "\n".join(l)
+	var l := t.split("\n"); l[0] += "     {undo} undo"; return "\n".join(l)

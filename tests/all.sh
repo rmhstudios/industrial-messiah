@@ -19,7 +19,7 @@ client|2|PART=client LIMIT=600 tests/run.sh|
 unit|2|PART=unit LIMIT=600 tests/run.sh|
 flood|1|tests/flood.sh|
 balance|2|tests/balance.sh|$RULES
-rust|2|(cd native \&\& cargo test --locked)|native
+rust|2|(cd native && cargo test --locked)|native
 net|1|tests/net.sh|
 saves|1|tests/saves.sh|
 ui|1|tests/ui.sh|
@@ -33,13 +33,14 @@ tow|1|tests/tow.sh|
 password|1|tests/password.sh|
 defence|1|tests/defence.sh|
 title|1|tests/title.sh|
-check|1|tools/check.sh \&\& tests/metal.sh|. :!tests
+check|1|tools/check.sh && tests/metal.sh|. :!tests
 dye|1|tests/dye.sh|"
-SUITES=${SUITES//\\&/&}
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
-	local own; own=$(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs); local -a w; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests tools/lag_proxy.py}"
-	for v in "${w[*]}" "tests/*.gd tests/*.py tests/crew tests/data tests/all.sh $own"; do read -ra w <<< "$v"; [ -z "$(git status --porcelain -- "${w[@]}")" ] || return; git ls-files -s -- "${w[@]}"; done | { cat; "$GODOT" --version; } | git hash-object --stdin; }
+	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests tools/lag_proxy.py}"
+	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
+	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
+	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
 say() { # STATE TEXT: the status of this commit. Without GitHub, or before the commit is pushed, nothing happens
 	local r; r=$(git remote get-url origin | sed -E 's#(\.git)?/?$##; s#.*[:/]([^/]+/[^/]+)$#\1#'); gh api -X POST "repos/$r/statuses/$(git rev-parse HEAD)" -f state="$1" -f context=tests -f description="$2" > /dev/null 2>&1; }
 clean() { [ -z "$(git status --porcelain)" ]; }

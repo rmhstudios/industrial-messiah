@@ -3,7 +3,7 @@
 # Usage: tests/crew.sh [scene ...]   Without a name all of them. JOBS scenes at a time, one for every core.
 # The two games take turns, one picture each, and a picture is 1/60 s however long it takes, see tests/crew_pair.gd. So nobody waits for the wall, a slow
 # machine sees what a quick one sees, and a pair of games needs one core. It plays one scene after the other, each in a world of its own: the engine starts once per pair and not per scene.
-# SHARE=1/2 takes every other one of them, 2/2 the rest: for two machines, see tools/ci/suites.sh. Only all shares together are all.
+# SHARE=1/2 takes every other one of them, 2/2 the rest: for two machines. Only all shares together are all.
 # LAG=one way ms puts tools/lag_proxy.py between the two, with JITTER=ms and LOSS=% (30 and 2). A line is late by the wall, so then every scene has two games of its own that
 # run side by side at 60 pictures a second, a pair for every two cores. WALL=1 is the same on a straight line.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; WALL=${WALL:-}; [ "$LAG" = 0 ] || WALL=1; D=$(mktemp -d); export CREW_DIR=$D; R=0

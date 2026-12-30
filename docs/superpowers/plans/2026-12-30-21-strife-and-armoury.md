@@ -14,6 +14,7 @@ Designs: `specs/2026-12-30-21-strife-design.md`, `specs/2026-12-30-22-armoury-de
 | 5 | Weapons in the hand: strokes, beats, specials, particles, the shop's window | `native/src/strokes.rs`, `tempo.rs`, `figures.rs`, `scripts/client/**`, `shaders/` | 3, 4, A |
 | C | The keeps: pieces, and the first whole one, the king's bedchamber | `tools/blender/keeps.py`, `assets/models/keeps/`, `scripts/sim/keeps.gd` (the maps alone) | B |
 | 5b | The garden joins in: watchmen with a leash who go along, the seraph and the hare against parties, plagues, pilgrims, scroll, covenant, deeds, guide, old worlds, `GAME_DESIGN.md` | `scripts/sim/**`, `scripts/data.gd`, `scripts/client/**`, `tests/` | 5 |
+| 5c | The serpent is fought, bows and is tamed, `specs/2026-12-30-25-serpent-design.md` | `scripts/sim/**`, `native/src/` (worms), `scripts/client/**` | 5 |
 | 6 | Keeps: walls that hold people, blows and sight, the way through them, chambers that wake, gates, keepers, caskets | `scripts/sim/**`, `native/src/`, then `scripts/client/**` | 2, 3, C |
 | 7 | The other three keeps | as C | the first has been seen and liked |
 | 8 | The four captains, what they leave for people and for the works, and the four angels in bonds | to be laid out when 5 and 6 are played | 5, 6 |

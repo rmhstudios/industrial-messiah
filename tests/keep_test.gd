@@ -68,6 +68,10 @@ func court_(s: Sim, id := M) -> void:
 	for p: Sim.P in s.players.values(): stand_(s, KeepRules.COURT, p.peer, id)
 	run(s, 0.3)
 func won_(s: Sim, id := M) -> void: court_(s, id); run(s, 9.0); s.parts.keep.fallen(id, [1]); run(s, 0.2)
+## The altar gives a minute: all but the end of it is skipped.
+func time_(s: Sim) -> void:
+	var v: Vote = s.parts.votes.now(); if v: ok(v.left > Data.KEEPS.ask - 5.0, "a minute: %.0f" % v.left); v.left = 0.2
+	run(s, 0.5)
 func vote_(s: Sim, peer: int, what: int) -> void: s.request(peer, "vote", ["keep_" + M, what])
 func at_altar_(s: Sim, peer := 1, id := M) -> void: to_(s, KeepRules.altar_at(s.terrain, id) + Vector2(0, 1.5), peer); s.players[peer].hp = 1e9
 func built_(s: Sim, type: String, at: Vector2) -> Factory.B: return s.fac.add(type, Vector2i((at / Data.TILE).floor()), 0)
@@ -214,12 +218,13 @@ func test_keep_vote() -> void:
 		var q := kept_(); var s: Sim = q[0]; won_(s); var k := k_(s)
 		if way[0] == "vote": vote_(s, 1, way[1])
 		elif way[0] == "altar": s.request(1, "altar", [M, way[1]]); run(s, 0.2); ok(k.asking, "only at the altar"); at_altar_(s); s.request(1, "altar", [M, way[1]])
-		run(s, Data.KEEPS.ask + 1.0 if way[0] == "none" else 0.5); ok(not k.asking and k.own == way[2] and k.stands == way[2], "%s: %s" % [way, row_(s)])
+		if way[0] == "none": time_(s)
+		run(s, 0.5); ok(not k.asking and k.own == way[2] and k.stands == way[2], "%s: %s" % [way, row_(s)])
 	# four: most voices, a tie goes to whoever struck last
 	for c in [[[1, -1, -1, -1], true], [[0, 1, 1, -1], true], [[1, 0, -1, -1], false], [[0, 1, -1, -1], true], [[1, 0, 0, 0], false], [[-1, 1, 0, -1], true]]:
 		var q := kept_(4); var s: Sim = q[0]; court_(s); run(s, 9.0); s.parts.keep.fallen(M, [2]); run(s, 0.2)
 		for i in 4: if c[0][i] >= 0: vote_(s, i + 1, c[0][i])
-		run(s, Data.KEEPS.ask + 1.0); ok(k_(s).own == c[1] and not k_(s).asking, "%s: %s" % [c, k_(s).own])
+		time_(s); ok(k_(s).own == c[1] and not k_(s).asking, "%s: %s" % [c, k_(s).own])
 func test_keep_fall_and_rise() -> void:
 	var q := kept_(); var s: Sim = q[0]; won_(s); vote_(s, 1, 0); run(s, 0.3); var k := k_(s); var m := Keeps.middle(s.terrain, M); var gate := Keeps.frame(s.terrain, M) * Keeps.spot(3, 17)
 	away_(s); ok(not k.stands and row_(s)[1] == KeepRules.FALLEN | KeepRules.BAR1 | KeepRules.BAR2 and not s.parts.keep.holds(4) and not s.fac.kept(gate) and s.fac.kept(KeepRules.altar_at(s.terrain, M)), "walls flat, the court and altar stay: %s" % [row_(s)])

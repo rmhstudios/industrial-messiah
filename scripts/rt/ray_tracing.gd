@@ -23,6 +23,7 @@ func _build() -> void:
 		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion", "pilgrim", "pilgrim_far", "pilgrim_shade"]: continue
 		var parts := Mats.model(n); known[n] = true
 		for p in parts:
+			if p.name == "cloud": continue   # the one over the Tower of Babel throws no shadow, with rays or without
 			var geo := []; var loose := []; var kind: int = Mats.ANIM.get(n + "/" + p.name, 0); var all := false; for i in p.mesh.get_surface_count():
 				var a: Array = p.mesh.surface_get_arrays(i); var m: ShaderMaterial = p.mesh.surface_get_material(i)
 				if Mats.kind(m) == "gleam": continue   # light round an eye, nothing solid

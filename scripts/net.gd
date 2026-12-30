@@ -53,7 +53,7 @@ var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
 	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = Time.get_ticks_msec()   # we have not stood still
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
-	var n := 0
+	var n := 0; if p == null: return   # nobody to answer: the line is gone
 	while busy[0]:
 		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll(); if p.get_available_packet_count() > n: n = p.get_available_packet_count(); _heard = Time.get_ticks_msec()
 		_wire.unlock(); OS.delay_msec(10)

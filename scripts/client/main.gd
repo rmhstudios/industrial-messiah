@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --exec "line; line" (for the console, once there is a menu, a world or a server), --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
@@ -15,6 +15,7 @@ func _ready() -> void:
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
 	if args.has("nosave"): Settings.temp = true
+	ConCommands.first = args.get("exec", "")
 	if args.has("server"):
 		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
@@ -70,7 +71,7 @@ func _title(d: Dictionary) -> void:
 	still.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti = still.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start()
 func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
-	var clock: float = world.player.clock if world else 0.0; Net.send("here", [d.seed, clock]); if d.get("over", false): Settings.profile.planets += 1; Settings.save(); Settings.unlock("ng_plus")
+	var clock: float = world.player.clock if world else 0.0; Net.send("here", [d.seed, clock]); if d.get("over", false): World.onward(d.stats)
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: _begin(d); return

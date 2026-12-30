@@ -42,6 +42,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
 | O | tablets: carve what you built, lay it again | S, on a serpent | hold it back, so that others can climb on |
+| the key left of 1 | developer console: [docs/CONSOLE.md](docs/CONSOLE.md) | | |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
@@ -140,6 +141,8 @@ For an always-on world:
 ```
 
 Started again with the same name, it goes on with the same world. `--fresh` starts a new one. While nobody is on it, the world waits. Setting one up: [docs/SERVER.md](docs/SERVER.md).
+
+`--exec "map 1; sv_cheats 1; noclip"` runs lines of the console as soon as the game is up.
 
 Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 

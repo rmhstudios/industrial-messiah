@@ -6680,3 +6680,16 @@ func test_wings_formats() -> void:
 	var s := sim(); s.fac.add("nest", Vector2i(20, 0), 0); var a := bird(s, "dove", Vector2(30, 60)); var b := bird(s, "eagle", Vector2(60, 60)); a.hp = 50.0; a.yaw = 1.5; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and Sim.sound(d), "ours is sound"); var t := Sim.from_save(d.duplicate(true)); ok(t.count_ents("dove") == 1 and t.count_ents("eagle") == 1 and t.ents[a.id].hp == 50.0 and t.ents[a.id].yaw == 1.5 and t.ents[b.id].maxhp == Data.BIRDS.eagle.hp and t.fac.count.nest == 1, "both are there, and the nest")
 	for f in range(1, Sim.FORMAT + 1): var o := d.duplicate(true); o.format = f; o.crew = 0; ok(Sim.sound(o), "format %d is opened" % f); ok(Sim.from_save(o).to_save().format == Sim.FORMAT, "and saved as ours")
 	var n := d.duplicate(true); n.format = Sim.FORMAT + 1; ok(not Sim.sound(n), "a newer one is not"); n.format = 0; ok(not Sim.sound(n), "nor none")
+
+## Somebody points at something: one light each, three in ten seconds, and nothing but ids and places that make sense.
+func test_beckon() -> void:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.join(1, "Ada"); s.join(2, "Bo"); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); var said := []; s.emit = func(m, d, q = 0): if m == "beckon": said.append([d, q])
+	var part = s.parts.beckon; var B := Data.BECKON; var at := p.pos + Vector3(8, 0, 0); var say := func(a: Array) -> int: var was := said.size(); s.request(1, "beckon", a); return said.size() - was
+	for bad in [[], [0, 0], [9, 0, at], [-1, 0, at], ["0", 0, at], [0, "x", at], [0, 0, "there"], [0, 0, Vector2(1, 2)], [0, 0, at, "text"], [0, 0, Vector3(INF, 0, 0)], [0, 0, at + Vector3(B.reach + 100.0, 0, 0)], [part.BUILDING, 999999, at], [part.THING, 999999, at], [part.FRIEND, 1, at], [part.FRIEND, 77, at], [part.BEAST, 99, at]]:
+		ok(say.call(bad) == 0, "%s is not passed on" % [bad])
+	ok(say.call([part.PLACE, 0, at]) == 1 and said[0] == [[1, part.PLACE, 0, at], -1], "to all but the one who points: %s" % [said])
+	ok(say.call([part.FRIEND, 2, at]) == 1 and part.marks.size() == 1 and part.marks[1].what == part.FRIEND, "a new one takes the place of the old")
+	ok(say.call([part.PLACE, 0, at]) == 1 and say.call([part.PLACE, 0, at]) == 0, "three, and no more"); run(s, B.per + 0.2); ok(part.marks.is_empty() and say.call([part.PLACE, 0, at]) == 1, "gone after %d s, and then again" % B.life); run(s, B.life + 0.2); ok(part.marks.is_empty(), "it goes out")
+	var e := s.spawn("enemy", p.p2() + Vector2(30, 0), "raider"); e.hp = 1e6; e.maxhp = 1e6; run(s, B.per); ok(say.call([part.THING, e.id, at]) == 1 and part.marks.has(1), "a raider"); run(s, 1.0); ok(part.marks.has(1), "kept while it lives"); s.ents.erase(e.id); run(s, 0.2); ok(part.marks.is_empty(), "gone with them")
+	p.dead = 5.0; ok(say.call([part.PLACE, 0, at]) == 0, "nobody who has fallen"); p.dead = 0.0; var w := s.spawn("worm", p.p2()); s.hold(p, w.id, Sim.BELLY); run(s, B.per); ok(s.in_belly(p) and say.call([part.PLACE, 0, at]) == 0, "nor from inside a serpent"); s.let_go(p)
+	s.request(1, "beckon", [part.PLACE, 0, at]); s.leave(1); ok(part.marks.is_empty(), "who goes takes theirs along")

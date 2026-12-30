@@ -52,6 +52,7 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 |---|---|
 | N or a side button of the mouse (hold) | talk |
 | K | tongue of angels |
+| 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | hide everything on screen |
@@ -124,7 +125,7 @@ Tapped alone, View opens the map.
 | Button | | Button | |
 |---|---|---|---|
 | D-pad up | research | LB | ram's horn |
-| D-pad right | market | RB | save a picture |
+| D-pad right | market | RB (hold) | [look here](multiplayer.md#look-here) |
 | D-pad down | stores | LT | cherub |
 | D-pad left | deeds | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |

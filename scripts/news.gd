@@ -1,0 +1,39 @@
+class_name News
+## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
+## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
+const SHOWN := 5   ## the menu has a tab for so many
+## [version, [[name, what a player could not guess from it, or ""], ...]]
+const ALL := [
+	["0.5.2", [
+		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
+		["Hopping", "Hold jump and you land without losing speed. Turn the view to the side you are stepping to and you gain more. Can be turned off in Settings, Game."],
+		["The paint lies on the world", "Strokes stay on the ground, the walls and the machines while you walk past them."],
+		["Paint texture can be switched off", "Settings, World. Colours and outlines stay."],
+		["The sword stays in sight", "In first person it left the picture in the middle of a blow."],
+		["Everybody moves and holds their tools again", "After a look at Your likeness, or in the second game of an evening, people stood still with empty hands."],
+		["The garden grows around you in third person", "Grass, trees and water were thinned out around the camera."],
+		["The autopilot unloads at the cottage", "When there is no harvester pad, or every pad is full. A marker over the harvester says why it stands still."],
+		["Softer footsteps, and a quieter game", "Music and effects are half as loud at the same setting. Voices stay as they were."],
+		["Mute in background", "Settings, Sound."],
+		["The Windows game has its own icon", ""],
+	]],
+	["0.5.1", [
+		["Windows as one single file", ""],
+		["Joining says what is wrong", "It used to say Connecting for ever when a host did not answer."],
+		["Invite friends shows your internet address", "It also names the port to forward, and you can choose another."],
+		["Loaded worlds can be opened to others", "Load, Let others join."],
+	]],
+	["0.5.0", [
+		["The Flood", "After the last rank, build a gopher ark, call the rain and begin again under one of eight covenants."],
+		["The village on the Behemoth", "Friends ride along on vehicles and serpents, and you can build on the Behemoth's back."],
+		["The multitude", "Pilgrims live at your shrines and follow whoever impresses them."],
+		["Four plagues", "From rank 4 on. Each has its own answer."],
+		["Beasts to name and to tame", ""],
+		["The seventh day", "Vote to rest: three games, then faster machines."],
+		["Chariots of fire", "Freight on golden tracks, from rank 6 on."],
+		["Swallowed and fallen", "Friends can cut you out of a serpent and carry you home."],
+		["Living and withered land", "Machines wither the land, olive groves heal it."],
+		["The forbidden fruit, the chronicle and the scapegoat", ""],
+		["The jawbone and the bells", ""],
+	]],
+]

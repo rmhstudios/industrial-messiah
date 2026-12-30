@@ -65,6 +65,23 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
+## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
+func test_hush() -> void:
+	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
+	var master: Array = bus.call("Master"); for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)   # without a screen there are none
+	Settings.sound.connect(Sfx._vol); Settings.v.merge({master = 0.7, music = 1.0, sfx = 1.0, hush = true}, true); var look := func(x: int) -> Dictionary: Settings.notification(x); return {Music = bus.call("Music"), Effects = bus.call("Effects"), Master = bus.call("Master"), Voice = bus.call("Voice")}
+	var here: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN); var gone: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = false; var off: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = true; look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); var back: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN)
+	for b in ["Music", "Effects"]: ok(absf(here[b][0] + 10.0) < 0.5 and not here[b][1], "%s at 100 %%: %s" % [b, here[b]]); ok(gone[b][1], b + " is silent in the background"); ok(off[b] == here[b], b + " goes on without the option"); ok(back[b] == here[b], b + " is back as before")
+	ok(absf(here.Master[0] - linear_to_db(0.7)) < 0.01, "the master volume is what was set: %s" % [here.Master]); for b in ["Master", "Voice"]: ok(gone[b] == here[b] and not gone[b][1], b + " stays as it is")
+	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
+	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
+	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
+## Settings of older versions: the paint used to be one option.
+func test_old_paint() -> void:
+	var S = Settings.get_script()
+	for t in [[{brush = 0}, false, false], [{brush = 1}, true, false], [{brush = 2}, true, true], [{brush = 0, canvas = true, fine = false}, true, false], [{}, "none", "none"]]:
+		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
+		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 func test_climb() -> void:
 	var S = Settings.get_script(); for want in [16.67, 8.33]: for power in [0.3, 1.0, 3.0, 9.0, 30.0]: for start in 5:
@@ -107,9 +124,45 @@ func test_ahead() -> void:
 # ---------------------------------------------------------------- menu and windows
 func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
-	for p in ["new", "load", "join", "settings", "credits"]:
+	for p in ["new", "load", "join", "settings", "credits", "news"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
+## What is new comes up once after an update, and never for somebody who has just begun.
+func test_news() -> void:
+	ok(News.ALL[0][0] == Data.VERSION, "scripts/news.gd says what %s brought" % Data.VERSION); for q in News.ALL: ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
+	for t in [[true, "", "news"], [true, "0.0.1", "news"], [true, Data.VERSION, "home"], [false, "", "home"]]:
+		S._known = t[0]; S.profile.seen = t[1]; var m = Menu_.new(); add_child(m); ok(m.page == t[2], "%s opens %s, not %s" % [t, t[2], m.page]); ok(S.profile.seen == Data.VERSION and not S.updated(), "and only once"); m.free()
+	S._known = known; S._save_in = -1.0; S.temp = true
+## Everybody moves and holds what they hold in the second world of an evening, too, and after a look into the mirror of the menu.
+func test_figures_again() -> void:
+	var a := Figures.new(); add_child(a); a.nat.spawn(0, 1.0); a.update(0.016, Vector3.ZERO); var m := Mats.slot("cloth", 0, true); var d := Mats.dyed("cloth", 6); a.free()
+	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
+	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
+	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
+func test_view_behind() -> void:
+	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)
+	var own := w.middle(); ok(own.distance_to(w.cam_pos()) < 0.01, "through your own eyes: where they are"); p.first_person = false; p._in = 0.0; await frames(90)
+	ok(w.cam_pos().distance_to(p.pos) > 5.0, "from behind the camera stands off: %.1f m" % w.cam_pos().distance_to(p.pos)); ok(w.middle().distance_to(own) < 2.5, "and the middle stays with you: %.1f m" % w.middle().distance_to(own))
+	ok(w.figs.close > w.cam_pos().distance_to(p.pos), "your own body is drawn in full"); p.camera_owned = false; ok(w.middle() == w.cam_pos(), "a film looks for itself"); leave(w)
+## Hopping: straight on you win nothing, with the view turning you do, and as much at 30 pictures a second as at 240.
+func test_hop() -> void:
+	var fly := func(fps: float, sec: float, turn: float) -> float:   # turn: radians a second, with A held
+		var hv := Vector3(0, 0, -Player.RUN); var last := Vector3(-1, 0, 0) if turn else Vector3(0, 0, -1); var n := int(sec * fps)
+		for i in n: var wd := last if turn == 0.0 else Vector3(-1, 0, 0).rotated(Vector3.UP, turn * (i + 1) / fps); hv = Player.glide(hv, last, wd, Player.RUN, 1.0 / fps); last = wd
+		return hv.length()
+	ok(is_equal_approx(fly.call(60.0, 7.0, 0.0), Player.RUN), "straight on: no faster"); var best := []; for fps in [30.0, 60.0, 144.0, 240.0]: best.append(fly.call(fps, 4.0, 2.0))
+	ok(best.min() > Player.RUN * 1.3 and best.max() < best.min() * 1.05, "four seconds of strafing, at 30, 60, 144 and 240 pictures: %s" % [best]); ok(fly.call(60.0, 60.0, 1.5) <= Data.HOP.most + 0.01, "and there is an end to it"); ok(fly.call(60.0, 4.0, 12.0) < best.min(), "whoever whirls about wins less: %.1f" % fly.call(60.0, 4.0, 12.0))
+	var still := Vector3.ZERO; for i in 40: still = Player.glide(still, Vector3(0, 0, -1), Vector3(0, 0, -1), Player.WALK, 1.0 / 60)
+	ok(still.length() > Player.WALK * 0.6 and still.length() <= Player.WALK, "from standing you still get over a wall: %.1f" % still.length()); var back := Vector3(0, 0, -Player.RUN); for i in 20: back = Player.glide(back, Vector3(0, 0, 1), Vector3(0, 0, 1), Player.RUN, 1.0 / 60)
+	ok(back.z > -1.0, "backwards brakes"); var fast := Vector3(0, 0, -16); var a := Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 0.05); ok(a.length() > 14.0 and a.length() < 16.0, "a hop that comes late costs a part: %.1f" % a.length())
+	for i in 90: fast = Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 1.0 / 60)
+	ok(absf(fast.length() - Player.RUN) < 0.1, "who stays down soon runs as ever"); ok(Player.legs(Vector3(0, 0, -16), Vector3.ZERO, 0.0, 0.2).length() < 2.0, "and who lets go stops")
+	var w := world(false); var p: Player = w.player; await frames(3); p.puppet = false; p.control = true; p.pos = w.terrain.at(Vector2(60, 90)); p.vel = Vector3(0, 0, -14); p.grounded = true; Settings.v.hop = true
+	p.command("jump"); ok(not p.grounded and p.vel.y > 6.0 and absf(Vector2(p.vel.x, p.vel.z).length() - 14.0) < 0.01, "off the ground with all of it"); p.command("jump"); ok(p._hop > 0.0 and p.vel.y > 6.0, "asked for in the air: kept, not done")
+	p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.05; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(not p.grounded and p.vel.z < -13.9, "a little early is in time: %s" % p.vel); p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.0; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(p.grounded and p.vel.z > -13.9, "and without a jump the ground holds you")
+	leave(w)
 ## What a host reads about the way in from outside, whatever the router says.
 func test_way_out() -> void:
 	var hand := "Forward it."; ok(Net.told("203.0.113.9", "", "", hand) == {ip = "203.0.113.9", text = hand}, "forwarded by hand: the address from outside, not the one at home")
@@ -139,11 +192,22 @@ func _windows(late: bool) -> void:
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
 		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules" and t != "crew": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
+	var rules := Data.RULES; var ends := []
+	for q in [rules, {}]:   # one button more or less: two in a row, and only the way back and the way out may stand alone
+		Data.RULES = q; h.open("pause"); var rows: Array = h.win.find_children("*", "HBoxContainer", true, false).map(func(r): return r.get_children().filter(func(b): return b is Button and b.text != "✕").map(func(b): return b.text)).filter(func(r): return r); h.close(); await frames(1)
+		ends.append(rows[-1].size()); ok(rows[0] == ["Return"] and rows[-1][-1] == "Quit to desktop" and rows.slice(1, -1).all(func(r): return r.size() == 2), "the menu: %s" % [rows])
+	Data.RULES = rules; ends.sort(); ok(ends == [1, 2], "with an odd number quitting stands alone: %s" % [ends])
 	if late:
 		for i in 4: h.market_tab = i; h.open("market"); h.market_tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
+## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
+func test_autopilot_told() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w._on("state", s.slow_state())
+	var marks := func(state: String) -> Array: h.state = state; w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); return w.hud._marks().map(func(m): return m[1])
+	marks.call("idle"); w.player.vehicle = h.id; w.hud._hint(); ok(not w.hud.hint.text.contains("autopilot"), "not before it is researched"); s.techs.autopilot = true; w._on("state", s.slow_state()); w.hud._hint(); ok(w.hud.hint.text.contains("{auto} autopilot"), "then it is: %s" % w.hud.hint.text); w.player.vehicle = 0
+	h.auto = true; ok("No manna left on your fields" in marks.call("idle"), "nothing to dig"); ok("Needs a harvester pad" in marks.call("wait"), "nowhere to go"); w.fac.add("pad", Vector2i(-6, 34), 0); ok("No room to unload" in marks.call("wait"), "all is full"); ok(marks.call("dig") == marks.call("home"), "and nothing while it works"); leave(w)
 ## Every message a host may send, to the world and what stands on the screen.
 func test_messages() -> void:
 	var w := world(true); await frames(2); var h = w.hud; var p: Vector3 = w.player.pos

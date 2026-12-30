@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.5.1"
+const VERSION := "0.5.2"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -487,6 +487,9 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
+## Hopping, see Player.glide. reach: m/s you can always win in the direction you want, pull: how quickly, m/s2. most: m/s, wet: the same out of water.
+## wear: share of what is above a run that the ground takes, per second. early: seconds that a jump may be asked for before the feet are down. steps: per second.
+const HOP := {reach = 0.6, pull = 40.0, most = 22.0, wet = 5.0, wear = 5.0, early = 0.12, steps = 240.0}
 const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it
@@ -539,9 +542,12 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## Seconds from raid to raid when no house is a friend, see Sim.hostility.
-const RAID_EVERY := Vector2(2000, 2900)
-## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
-static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
+const RAID_EVERY := Vector2(1200, 1800)
+const RAID_FIRST := 1800.0   ## and to the very first, whatever your rank is: nobody plays for hours and meets nobody
+## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
+static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
+## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.
+const ROGUE := {rank = 4, every = Vector2(1500, 2400)}
 const LIGHT_DMG := 18.0
 const HEAVY_DMG := 42.0
 const WORM_HP := 900.0

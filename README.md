@@ -31,7 +31,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump | B | build |
+| WASD, Shift, Space | walk, run, jump. Keep Space held to hop on without losing speed, and win more by turning the view while you hold A or D to that side | B | build |
 | Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
@@ -155,4 +155,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To publish a new version, raise `VERSION` in `scripts/data.gd` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.

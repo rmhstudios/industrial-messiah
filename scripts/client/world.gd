@@ -60,15 +60,27 @@ func _exit_tree() -> void:
 	if Con.w == self: Con.w = null
 	if Con.w == null: Engine.time_scale = 1.0   # else the next garden stands already and has its own
 	Voice.leave(self); Sfx.leave()
+	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
+	for t in daubs.tex: t.texture_rd_rid = RID()
+	RenderingServer.call_on_render_thread(daubs.release)
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot], [Net.swift, _swift]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
-## The brush marks turn with the view, so they lie on the world and not on the glass.
+var daubs := Daubs.new()
+## The brush marks lie on the world and not on the glass: Daubs keeps each on its place. Where it cannot, they at least turn with the view.
 func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
+	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
+	if c.compositor and on != c.compositor.compositor_effects.has(daubs):
+		var l := c.compositor.compositor_effects
+		if on: l.append(daubs)
+		else: l.erase(daubs)
+		c.compositor.compositor_effects = l
+	var laid := on and daubs.ready(); if laid != (_pm.get_shader_parameter("held") == true):   # without a picture behind it a texture must not reach the shader
+		_pm.set_shader_parameter("held", laid); for i in 2: _pm.set_shader_parameter(["seeds_a", "seeds_b"][i], daubs.tex[i] if laid else null)
 func _opts() -> void:
-	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post); _pm.set_shader_parameter("paint", 1.0 if Settings.v.brush > 0 else 0.0); _pm.set_shader_parameter("small", Settings.v.brush > 1)
+	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
 func feature(id: String) -> Feature: return features.get(id)
@@ -109,6 +121,11 @@ func hidden(id: int) -> bool: var f = feature("games"); return f != null and f.h
 ## Do you decide about the rules of this world? See Sim.chief.
 func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
 
+## The middle of all that is drawn finer or thicker close by. From behind that is you and not the camera: else the thick grass would end at your feet,
+## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
+func middle() -> Vector3:
+	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
+	return p.pos + Vector3.UP * 1.6
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
@@ -198,8 +215,9 @@ func _air(c: Vector3) -> void:
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
-	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, 0.25 if soft else 0.5); return
-	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, 0.25 if soft else (0.45 if spd < 3.0 else 0.8))
+	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
+	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, v); return
+	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
 func _on(m: String, d: Variant) -> void:
 	match m:
@@ -351,8 +369,8 @@ func _process(dt: float) -> void:
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
-	Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, c); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
-	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
+	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02 and not player.within; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

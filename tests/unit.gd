@@ -126,6 +126,35 @@ func test_autopilot() -> void:
 	ok(lost == 0, "%d of 6 lost in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "serpents: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
 	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
 
+## An autopilot that cannot go on finds another way or says why: the hud reads it from the states "idle" and "wait".
+func test_autopilot_stops() -> void:
+	var said := []; var told := func(m: String, d: Variant, to := 0) -> void: if m == "toast": said.append([d[0], to])
+	var new := func(pads: Array, cottage: bool) -> Array:
+		var s := Sim.new(7); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.techs.autopilot = true; s.techs.harvester = true; s.emit = told
+		if cottage: s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+		for q in pads: s.fac.add("pad", q, 0)
+		var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 1e6; h.hp = 1e6; return [s, h]
+	var full := func(s: Sim, b: Factory.B) -> void: s.fac.nat.put_out(b.id, 1, b.def.cap - s.fac.nat.out_of(b.id, 1))
+	# not researched: only who pressed is told
+	var w: Array = new.call([], true); var s: Sim = w[0]; var h: Sim.Ent = w[1]; s.techs.erase("autopilot"); s.join(2, "B"); said.clear(); s.request(1, "auto", [h.id]); ok(not h.auto and said.size() == 1 and said[0][1] == 1 and said[0][0].contains("esearch"), "it says what to research: %s" % [said])
+	# only a cottage: a load comes home, and with full stores it waits and loses nothing
+	s.techs.autopilot = true; s.request(1, "auto", [h.id]); run(s, 200); ok(s.storage.get("raw_spice", 0) >= 299 and h.hopper < 200.0 and h.state != "wait", "the load is in the stores: %d, %s" % [s.storage.get("raw_spice", 0), h.state])
+	run(s, 240); var all: float = s.storage.raw_spice + h.hopper + h.dist; ok(h.state == "wait" and s.storage.raw_spice == 400 and absf(all - s.spice.extracted) < 1.0, "full stores: %s, %d and %.1f of %.1f dug" % [h.state, s.storage.raw_spice, h.hopper, s.spice.extracted])
+	s.storage.raw_spice = 0; run(s, 20); ok(h.hopper < 200.0 and h.state in ["seek", "go", "dig"], "goes on once there is room: %s" % h.state)
+	# neither: it waits in the field until somebody builds one
+	w = new.call([], false); s = w[0]; h = w[1]; h.hopper = 300.0; s.request(1, "auto", [h.id]); run(s, 20); ok(h.state == "wait", "nowhere to go: %s" % h.state); s.fac.add("pad", Vector2i(-6, 34), 0); run(s, 60); ok(s.stats.get("unloaded", 0.0) > 299.0, "a new pad is found")
+	# the pad is full: the next one, then the cottage, then it waits, and never goes to and fro
+	w = new.call([Vector2i(-6, 34), Vector2i(-20, 30)], true); s = w[0]; h = w[1]; var a: Factory.B = s.fac.of("pad")[0]; var b: Factory.B = s.fac.of("pad")[1]; full.call(s, a); h.hopper = 300.0; h.pos = a.center(); s.request(1, "auto", [h.id])
+	run(s, 60); ok(s.fac.nat.out_of(b.id, 1) >= 299, "the other pad: %d" % s.fac.nat.out_of(b.id, 1)); full.call(s, b); h.hopper = 300.0; h.state = "seek"; run(s, 60); ok(s.storage.get("raw_spice", 0) >= 299, "the cottage: %d" % s.storage.get("raw_spice", 0))
+	h.hopper = 300.0; h.state = "seek"; h.dig = false; run(s, 90); var at := h.pos; run(s, 60); ok(h.state == "wait" and h.pos == at and h.hopper >= 199.0, "waits where it is: %s, moved %.1f" % [h.state, h.pos.distance_to(at)])
+	s.fac.nat.put_out(a.id, 1, -int(a.def.cap)); run(s, 60); ok(h.state != "wait" and s.fac.nat.out_of(a.id, 1) > 100, "until a pad is free: %s" % h.state)
+	# a pad that empties slowly is left alone
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; a = s.fac.of("pad")[0]; full.call(s, a); h.hopper = 100.0; h.pos = a.center(); h.state = "unload"; h.auto = true; h.pad = a.id; h.cd = 8.0
+	for i in 30: s.fac.nat.put_out(a.id, 1, -1); run(s, 1)
+	ok(h.state == "unload" and h.pos == a.center(), "stays while the pad still takes: %s" % h.state)
+	# nothing left on the fields
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; s.claims[0] = false; s.spice.set_claims(s.claims); h.hopper = 50.0; s.request(1, "auto", [h.id]); run(s, 60); ok(h.state == "idle" and h.hopper == 0.0, "brings the rest home and stands idle: %s, %.1f" % [h.state, h.hopper])
+
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
 	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())
@@ -2249,6 +2278,19 @@ func test_crowns() -> void:
 	ok(near.call(c.basis.x.length(), a.basis.x.length() * 1.1) and near.call(c.origin.y, a.origin.y), "broader, and it is wider: %.3f to %.3f" % [a.basis.x.length(), c.basis.x.length()]); ok(near.call(d.origin.y, a.origin.y), "through their own eyes everybody is the same"); ok(f.shown(99, 2) == Transform3D(), "nobody has no head")
 	var plain := Look.plain(); plain[Look.HAIR] = 10; var full := Look.plain(); full[Look.HAIR] = 8; ok(Look.bulk(full) > Look.bulk(plain) + 0.01, "curls lift a crown: %.3f, %.3f" % [Look.bulk(plain), Look.bulk(full)])
 
+## Through your own eyes the sword stays in the picture from the first moment of a blow until it is held still again.
+func test_blade_in_view() -> void:
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var eye := [Vector3.UP * 1.55]; var dt := 1.0 / 60.0
+	var step := func(act: int, pitch: float) -> int:   # -> how many of ten places on the blade are seen, with the eye where Player puts it and the usual lens
+		f.draw(dt, 12.0); f.eyes(id, true, 0.0, pitch); f.put(id, Vector3.ZERO, 0.0, 0.0, act, 0.0, pitch, 1, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2); eye[0] = eye[0].lerp(f.neck(id), 1.0 - exp(-dt * 11.0))
+		var c := Transform3D(Basis.from_euler(Vector3(pitch, 0, 0)), eye[0] + Vector3(0, 0.125, -0.13 - 0.15 * smoothstep(0.35, 1.2, -pitch))).affine_inverse(); var up := tan(deg_to_rad(35.0)); var n := 0
+		for i in 10: var q: Vector3 = c * (f.hand(id) * Vector3(0, 0, lerpf(-0.12, -0.66, i / 9.0))); n += int(-q.z > 0.035 and absf(q.x) < -q.z * up * 16.0 / 9.0 and absf(q.y) < -q.z * up)
+		return n
+	for pitch: float in [-0.8, -0.05]: for q: Array in [["up", 4, 0.27], ["down", 4, 0.27], ["heavy", 5, 0.62]]:   # as in Figures
+		for i in 60: step.call(0, pitch)
+		var least := 10; for i in int((q[2] + 0.5) * 60.0): least = mini(least, step.call(q[1] if i < q[2] * 60.0 else 0, pitch))
+		ok(least >= 3, "%s, looking %.2f: at least %d of 10 are seen" % [q[0], pitch, least])
+
 func test_wordings() -> void:
 	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]]}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])
@@ -2970,10 +3012,19 @@ func test_raid_pace() -> void:
 			s._raid_second()
 			if s.raid: came += 1; s.raid = {}
 		n.append(came)
-	ok(n[0] >= 50 and n[0] <= 72, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
+	ok(n[0] >= 84 and n[0] <= 110, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
 	var t := sim(); t.level = 6; t.rep = [80.0, 0.0, 0.0, 0.0]
 	for i in 400: t.start_raid(); who[int(t.raid.house == 0)] += 1; t.raid = {}
 	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.hostility() > 1.0, "an offended house comes sooner")
+
+## Nobody plays for hours and meets nobody: two raiders come after half an hour, even to somebody who has no rank yet, and some more after that.
+func test_first_raid() -> void:
+	var s := sim(); s.join(1, "A"); var t := 0; var came := []
+	while t < 7200:
+		s._raid_second(); t += 1
+		if s.raid and s.raid.state == "fight": came.append([t, s.count_ents("enemy")]); s._end_raid(false)
+	ok(s.level == 0 and came.size() >= 3 and came.size() <= 6, "without a rank: %d raids in two hours" % came.size()); ok(came[0][0] > 1500 and came[0][0] < 2100 and came[0][1] == 2, "the first after %d min, %d raiders" % [came[0][0] / 60, came[0][1]])
+	ok(Data.raid_size(0) > 1.0 and Data.raid_size(1) < Data.raid_size(2) and Data.raid_size(3) == 3.0, "they grow with your rank")
 
 ## A pen nobody has fed yet holds no worm. A hungry one warns first, and a save does not forget which it is.
 func test_pen() -> void:

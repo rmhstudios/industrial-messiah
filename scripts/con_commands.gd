@@ -96,7 +96,7 @@ static func salted(salt: Variant) -> void:
 ## What Source calls them. Whoever is not here is called by its group and its id. An id with an old word of the game needs a row.
 const NAMES := {scale = "mat_viewportscale", target = "mat_dynres_target", gen = "mat_framegen", swift = "r_low_latency", fps = "fps_max", vsync = "mat_vsync", aa = "mat_antialias", bg = "engine_no_focus_sleep",
 	shadow = "r_shadows", shadow_dist = "r_shadowdist", glow = "mat_bloom", view = "r_farz", lod = "r_lodscale", sand = "r_ground", meadow = "cl_detaildist", soft = "mat_depthfeather_enable", crowd = "r_people",
-	fov = "fov", eyes = "cl_firstperson", cab = "cl_firstperson_vehicle", ui = "hud_scaling", pranked = "cl_pranks", console = "con_enable",
+	fov = "fov", eyes = "cl_firstperson", cab = "cl_firstperson_vehicle", ui = "hud_scaling", pranked = "cl_pranks", hop = "cl_autohop", hush = "snd_mute_losefocus", console = "con_enable",
 	sens = "sensitivity", invert = "m_invert", pad_sens = "joy_sensitivity", pad_invert = "joy_inverty", pad_zone = "joy_deadzone", pad_buzz = "cl_rumblescale", pad_face = "joy_labels",
 	master = "volume", music = "snd_musicvolume", voice = "voice_enable", voice_vol = "voice_scale", mic = "voice_device", tongue = "voice_tongue"}
 const GROUPS := {Display = "mat_", Lighting = "r_", World = "r_", Game = "cl_", Controls = "joy_", Sound = "snd_"}

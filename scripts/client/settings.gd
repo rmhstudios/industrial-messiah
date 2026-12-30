@@ -3,7 +3,7 @@ extends Node
 ## Views listen to `changed` and read values with Settings.v.<key>.
 
 signal changed
-signal sound   ## only volumes changed
+signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
@@ -44,7 +44,8 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	brush = ["Brush strokes", "World", "opt", 2, ["Off", "Broad", "Full"], [0, 1, 2, 2, 2], ""],
+	canvas = ["Paint texture", "World", "bool", true, [], [false, true, true, true, true], ""],
+	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
@@ -60,6 +61,7 @@ const DEFS := {
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
+	hop = ["Hold jump to keep hopping", "Game", "bool", true, [], [], ""],
 	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
@@ -67,6 +69,7 @@ const DEFS := {
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
 	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],
+	hush = ["Mute in background", "Sound", "bool", false, [], [], "You still hear the voices of your crew."],
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
 	mic = ["Microphone", "Sound", "mic", "Default", [], [], ""],
@@ -77,8 +80,9 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = "", seen = ""}
 var _t := 0.0; var _avg := 16.0
+var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
 func _staged(x: bool) -> void: temp = x; auto = auto and not x
 
@@ -86,7 +90,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
-	if _good or _read(c, PATH + ".bak"):
+	_known = _good or _read(c, PATH + ".bak"); if _known:
+		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
@@ -95,6 +100,13 @@ func _ready() -> void:
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
 	apply()
+
+## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full.
+static func _carry(c: ConfigFile) -> void:
+	var b = c.get_value("options", "brush", -1); if b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", b > 0); c.set_value("options", "fine", b > 1)
+
+## How the finished picture is painted, for every material of post.gdshader.
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas else 0.0); m.set_shader_parameter("small", v.fine)
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false
@@ -108,6 +120,11 @@ func _swift() -> void:
 func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
+
+## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+func updated() -> bool:
+	if temp or profile.seen == Data.VERSION: return false
+	profile.seen = Data.VERSION; save(); return _known
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5
@@ -177,8 +194,8 @@ func spent() -> float:
 	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()); return g if scene == null else g + world_ms / shown
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; cap()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap(); sound.emit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; cap(); sound.emit()
 ## Pictures a second. Nobody needs more than 60 of the title, and few in a window they are not looking at.
 var away := false; var calm := false: set = _calmer
 func _calmer(x: bool) -> void: calm = x; cap()

@@ -22,7 +22,13 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
           curl -fsSL --retry 5 -o mac.zip https://github.com/$GITHUB_REPOSITORY/releases/download/latest/IndustrialMessiah-latest-macos.zip
           tools/ci/dmg.sh mac.zip build/game.dmg
-          mkdir -p small/Game.app; echo hello > small/Game.app/a; head -c 3000000 /dev/urandom > small/Game.app/b; head -c 2000000 /dev/zero > small/Game.app/c; ln -s /Applications small/Applications; xorrisofs -quiet -D -l -V Game -no-pad -R -uid 0 -gid 0 -o build/small small
+          mkdir -p build/small/tree/Game.app/Contents; cd build/small; echo hello > tree/Game.app/Contents/a; head -c 3000000 /dev/urandom > tree/Game.app/Contents/b; ln -s /Applications tree/Applications
+          xorrisofs -quiet -D -l -V Game -no-pad -R -uid 0 -gid 0 -o iso.raw tree
+          xorrisofs -quiet -D -l -V Game -no-pad -r -o isor.raw tree
+          xorrisofs -quiet -D -l -V Game -R -uid 0 -gid 0 -o isopad.raw tree
+          xorrisofs -quiet -D -l -V Game -R -J -uid 0 -gid 0 -o joliet.raw tree
+          xorrisofs -quiet -D -l -V Game -no-pad -R -hfsplus -uid 0 -gid 0 -o hybrid.raw tree
+          sudo apt-get install -y -qq hfsprogs > /dev/null; head -c 8388608 /dev/zero > hfs.raw; /sbin/mkfs.hfsplus -v Game hfs.raw; mkdir m; sudo modprobe hfsplus && sudo mount -o loop,uid=0,gid=0 hfs.raw m && sudo cp -a tree/. m/ && sudo umount m || echo no kernel for it; rmdir m; tar cf tree.tar tree; rm -r tree
       - uses: actions/upload-artifact@v4
         with: { name: disk, path: build, if-no-files-found: error, compression-level: 0 }
 
@@ -36,5 +42,5 @@ jobs:
         with: { filter: 'blob:none', sparse-checkout: tools/ci }
       - uses: actions/download-artifact@v4
         with: { name: disk, path: build }
-      - run: python3 tools/ci/probe.py build/small
+      - run: tar xf build/small/tree.tar -C build/small; python3 tools/ci/probe.py build/small
       - run: tools/ci/dmg.sh --try build/game.dmg

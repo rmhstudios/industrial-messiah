@@ -2,7 +2,7 @@
 
 **Goal.** The fights of `21` and the weapons of `22` become part of the game that is there: its helpers, its other enemies, its guide, its economy and its worlds. "For he shall give his angels charge over thee, to keep thee in all thy ways." (Psalm 91:11)
 
-**Status.** To agree on: the angels (section 1). The rest follows from what the code does today and is built with each task.
+**Status.** Agreed, the four angels in bonds with it. Built with each task.
 
 ## 1. Those who help
 

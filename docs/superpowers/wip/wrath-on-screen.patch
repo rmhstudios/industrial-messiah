@@ -1,0 +1,204 @@
+diff --git a/scripts/client/features/wrath.gd b/scripts/client/features/wrath.gd
+new file mode 100644
+index 0000000..7bcd747
+--- /dev/null
++++ b/scripts/client/features/wrath.gd
+@@ -0,0 +1,89 @@
++extends Feature
++## Houses that are angry, and what comes of it: their parties on the maps, and the chains that hold a harvester until its load is gone.
++## Who drives a harvester does so on their own machine, so that machine has to know of the chains as well: see `holds`. The rules are in
++## scripts/sim/parts/wrath.gd.
++
++const NEAR := 60.0        ## metres from a harvester to a raider who may have their hands on it
++const FAITH := 1.2        ## seconds in which the host has to say that what looked like chains are chains
++var wroth := [0, 0, 0, 0]; var full := 1.0   ## how angry each house is, and what makes it raid
++var bands := []           ## as the host lists them: [id, kind, house, x, z, living, what they are after]
++var chained := {}         ## harvester -> {house, at, left: seconds until its load is gone or INF, sure: seconds it still counts without the host's word}
++var tug := 0.0            ## how hard the driver pulls at them
++var _lay := {}            ## band -> [where they lie in wait, how many]. Nobody has told you, so no map tells it
++
++# ---------------------------------------------------------------- what the host says
++func state(d: Dictionary) -> void:
++	wroth = d.get("w", [0, 0, 0, 0]); full = maxf(1.0, d.get("full", 1.0)); bands = d.get("bands", []); var told := {}
++	for q: Array in d.get("chains", []): told[q[0]] = true; _told(q[0], float(q[1]))
++	for id: int in chained.keys(): if not told.has(id) and chained[id].sure <= 0.0: chained.erase(id)
++	_watch()
++func _told(id: int, left: float) -> void:
++	var c: Dictionary = chained.get_or_add(id, {house = _whose(id), at = Vector2.INF, left = left, sure = 0.0}); c.sure = 0.0
++	if absf(c.left - left) > 1.2: c.left = left   # else it goes on evenly
++## The chain has just gone round it, there. The next `state` may be half a second away, and until then its driver would drive on.
++## A cable that hooks something on sounds the same, but then no party stands beside it.
++func caught(id: int, at: Vector3) -> void:
++	var e: Dictionary = w.ents.view.get(id, {}); var q := Vector2(at.x, at.z); if e.is_empty() or e.kind != "harvester" or _party(q).is_empty(): return
++	chained[id] = {house = _party(q)[2], at = q, left = INF, sure = FAITH}
++func _party(q: Vector2) -> Array:
++	var best := []; var least := NEAR; for b: Array in bands: if b[1] == "party" and b[5] > 0: var d := Vector2(b[3], b[4]).distance_to(q); if d < least: least = d; best = b
++	return best
++func _whose(id: int) -> int:
++	for b: Array in bands: if b[6] == id: return b[2]
++	var e: Dictionary = w.ents.view.get(id, {}); var b := _party(e.pos) if e else []; return b[2] if b else -1
++
++## Does it stand in chains? Not once you have cut down the last who held them, though the host has yet to hear.
++func holds(id: int) -> bool:
++	var c: Dictionary = chained.get(id, {}); if c.is_empty(): return false
++	var e: Dictionary = w.ents.view.get(id, {}); return not e.is_empty() and not w.ents.aloft(e) and _hands(e, c.house)
++func _hands(e: Dictionary, house: int) -> bool:
++	for o: Dictionary in w.ents.view.values(): if o.kind == "enemy" and (o.house == house or house < 0) and o.pos.distance_to(e.pos) < NEAR + _half(e).y: return true
++	return false
++func _half(e: Dictionary) -> Vector2: return Data.GIANTS[e.sub].half if Data.GIANTS.has(e.sub) else Vector2(2.6, 4.6)
++## Where the host holds it: the driver's machine is always a little ahead, so it is drawn back that far.
++func place(e: Dictionary) -> Array: var at: Vector2 = chained[e.id].at; return [at if at.is_finite() else e.srv, e.srv_yaw]
++
++# ---------------------------------------------------------------- who lies in wait
++## A party that comes for a wreck lies beside the way home, and it is for you to see them. They are on the maps once they get up or lose somebody.
++func _watch() -> void:
++	var now := {}
++	for b: Array in bands:
++		if b[1] != "party" or b[5] == 0: continue
++		var o: Dictionary = w.ents.view.get(b[6], {}); if o.get("kind", "") != "wreck": continue
++		var was: Array = _lay.get(b[0], [Vector2(b[3], b[4]), b[5]]); now[b[0]] = was if was and was[0].distance_to(Vector2(b[3], b[4])) < 5.0 and was[1] <= b[5] else []
++	_lay = now
++func lies(b: Array) -> bool: return not _lay.get(b[0], []).is_empty()
++## A raider no map, arrow or music may give away.
++func hides(e: Dictionary) -> bool:
++	if _lay.is_empty() or e.kind != "enemy": return false
++	for b: Array in bands: if b[2] == e.house and lies(b) and Vector2(b[3], b[4]).distance_to(e.pos) < 16.0: return true
++	return false
++## Is this one of a party, not of a raid or a stronghold?
++func of_party(e: Dictionary) -> bool:
++	if e.kind != "enemy": return false
++	var best := ""; var least := NEAR; for b: Array in bands: if b[2] == e.house and b[5] > 0: var d := Vector2(b[3], b[4]).distance_to(e.pos); if d < least: least = d; best = b[1]
++	return best == "party"
++
++# ---------------------------------------------------------------- the maps
++func map(c: Control, at: Callable) -> void:
++	for id: int in chained:
++		var e: Dictionary = w.ents.view.get(id, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
++	for b: Array in bands:
++		if b[1] != "party" or b[5] == 0 or lies(b): continue
++		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): _banner(c, q, Data.HOUSES[b[2]].color)
++## A pennon on its staff in the colour of the house, its foot where they are.
++func _banner(c: Control, q: Vector2, col: Color) -> void:
++	var top := q + Vector2(0, -17); var l := PackedVector2Array([top, top + Vector2(13, 4.5), top + Vector2(0, 9)])
++	c.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); c.draw_polyline(PackedVector2Array([l[0], l[1], l[2], l[0]]), Color(UI.INK, 0.9), 4.0, true); c.draw_line(q, top, UI.BONE, 1.8, true); c.draw_colored_polygon(l, col)
++
++## How long until its load is gone, over every harvester but your own: that one says so at the foot of the picture.
++func marks() -> Array:
++	var r := []
++	for id: int in chained:
++		var e: Dictionary = w.ents.view.get(id, {}); var t := left(id); if e and t < INF and id != w.player.vehicle: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + (28.0 if Data.GIANTS.has(e.sub) else 9.0), e.pos.y), "Chains " + UI.clock(t), UI.BAD])
++	return r
++## INF: nobody has said yet.
++func left(id: int) -> float: return ceilf(chained[id].left) if chained.has(id) else INF
++
++func step(dt: float) -> void:
++	for c: Dictionary in chained.values(): c.left = maxf(0.0, c.left - dt); c.sure = maxf(0.0, c.sure - dt)
+diff --git a/scripts/client/hud.gd b/scripts/client/hud.gd
+index c61218a..ba0175f 100644
+--- a/scripts/client/hud.gd
++++ b/scripts/client/hud.gd
+@@ -226,6 +226,7 @@ func _hint() -> void:
+ 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+ 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
+ 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
++	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
+ 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
+ 	elif p.worm: t = RIDING
+ 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
+diff --git a/scripts/client/player.gd b/scripts/client/player.gd
+index f1d11a7..c0ec1db 100644
+--- a/scripts/client/player.gd
++++ b/scripts/client/player.gd
+@@ -488,6 +488,7 @@ func _drive(dt: float) -> void:
+ 	var r: PackedFloat32Array
+ 	if e.kind == "harvester":
+ 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
++		var ch = w.feature("wrath"); if ch.holds(vehicle): _chained(e, ch.place(e), dt); return
+ 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
+ 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
+ 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big)
+@@ -498,6 +499,12 @@ func _drive(dt: float) -> void:
+ 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
+ 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
+ 
++## In chains: it is drawn the last step back to where the host holds it, and then stands like a rock. Its engine may pull as it likes.
++func _chained(e: Dictionary, to: Array, dt: float) -> void:
++	w.feature("wrath").tug = absf(helm.y); dig = false; vy = 0.0; vspd = 0.0; var k := 1.0 - exp(-dt * 9.0)
++	vpos = vpos.lerp(to[0], k) if vpos.distance_to(to[0]) > 0.02 else to[0]; vyaw = lerp_angle(vyaw, to[1], k) if absf(angle_difference(vyaw, to[1])) > 0.002 else to[1]
++	w.ents.ride.take(vpos, vyaw, 0.0); e.pos = vpos; e.yaw = vyaw; pos = w.terrain.at(vpos)
++
+ ## Where feet are there: on the ground, or in the flood.
+ func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water - Data.FLOOD.eyes)
+ ## Out on the right, or on the next side where nothing is built and no cliff stands.
+diff --git a/scripts/client/world.gd b/scripts/client/world.gd
+index 97704d5..10cfca1 100644
+--- a/scripts/client/world.gd
++++ b/scripts/client/world.gd
+@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
+ var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
+ var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
+ var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
+-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
++const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", wrath = "res://scripts/client/features/wrath.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+ var features := {}     ## id -> Feature
+ var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
+ var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
+@@ -274,7 +274,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
+ 	match n:
+ 		"swing": pass
+ 		"swing_hit": pass
+-		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
++		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
+ 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
+ 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
+ 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
+diff --git a/tests/cockpit_test.gd b/tests/cockpit_test.gd
+index f3ba42e..c88e538 100644
+--- a/tests/cockpit_test.gd
++++ b/tests/cockpit_test.gd
+@@ -1454,3 +1454,45 @@ func test_games_seek() -> void:
+ 	# once more, and touched
+ 	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.1); g.time_left = 0.0; r.go.call(0.1); g.seeker = [1, 2]; g._tell(); p.pos = s.terrain.at(T); cy.pos = s.terrain.at(T + Vector2(20, 0)); r.go.call(0.3); ok(g.phase == "run" and w.hidden(3), "hidden again")
+ 	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths and toasts.size() > 1, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()
++
++## A party of that house comes for a harvester you drive, over a line that takes `lag` seconds each way: what the host says arrives late, and so
++## does where you steer. Gives what `go` and the rest need, with the raiders standing `far` metres beside it.
++func _hunted(sub: String, lag := 0.0, far := 14.0) -> Dictionary:
++	var r: Dictionary = await _rest(["Asher"], 0); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var wr: Wrath = s.parts.wrath; r.f = w.feature("wrath"); s.time = 0.0; s.worm_cd = 1e9; var c := Data.erg_center(1)
++	var h := s.spawn("harvester", c, sub); h.maxhp = 1e9; h.hp = 1e9; h.driver = 1; h.quiet = 1e9; var me: Sim.P = s.players[1]; me.vehicle = h.id; me.pos = s.terrain.at(h.pos); me.steer = Vector3(h.pos.x, 0, h.pos.y); w._on("state", s.slow_state()); w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); p.enter(h.id, h.pos, 0.0)
++	var down := []; var up := []; var T := {t = 0.0, tick = 0.0, slow = 0.0}; s.emit = func(m, d, to = 0): r.said.append([m, d, to]); if to in [0, 1] or to < -1: down.append([T.t + lag, w._on.bind(m, d)])
++	r.go = func(sec: float, each := Callable(), dt := 0.02) -> void:
++		for i in roundi(sec / dt):
++			T.t += dt; T.tick += dt; if p.vehicle: up.append([T.t + lag, p.vehicle, Vector3(p.vpos.x, p.vy, p.vpos.y), p.vyaw, p.dig])
++			while up and up[0][0] <= T.t + 0.001: var q: Array = up.pop_front(); if me.vehicle == q[1]: me.steer = q[2]; me.steer_yaw = q[3]; s.ents[q[1]].dig = q[4] and s.ents[q[1]].chain == 0
++			if me.vehicle == 0: me.pos = p.pos
++			me.stamp = s.time; if T.tick >= 0.0999: T.tick = 0.0; T.slow += 0.1; s.tick(); down.append([T.t + lag, w.ents.snapshot.bind(s.time, s.ent_snapshot(), 1, 1)]); if T.slow >= 0.499: T.slow = 0.0; down.append([T.t + lag, w._on.bind("state", s.slow_state())])
++			while down and down[0][0] <= T.t + 0.001: down.pop_front()[1].call()
++			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt)
++			if each.is_valid(): each.call()
++	r.h = h; r.wr = wr; r.me = me
++	r.come = func() -> int:
++		wr._ask[1] = {what = "dig", id = h.id}; wr.parties = 1; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); var n := 0
++		for e in wr.of_band(id): var wide: float = wr.bands[id].get("wide", far) + (Data.GIANTS[sub].half.x if sub else 0.0); e.pos = h.pos + Vector2(wide * (1 if n % 2 else -1), 3.0 * (n / 2)); e.post = e.pos; n += 1
++		return id
++	r.go.call(0.6); return r
++
++## Chains hold a harvester on the machine of whoever drives it as well: it stops where the host holds it, once, and stands there.
++func test_chains_hold() -> void:
++	for sub in ["", "leviathan"]: for lag in [0.0, 0.08]:
++		var name := "%s at %d ms" % [sub if sub else "harvester", lag * 1000]; var r: Dictionary = await _hunted(sub, lag); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h: Sim.Ent = r.h; var f: Feature = r.f
++		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 3.0 and not f.holds(h.id), "%s drives %.1f m/s" % [name, p.vspd]); r.come.call(); p.dig = true
++		var t := [0.0]; r.go.call(6.0, func(): t[0] += float(h.chain == 0)); ok(h.chain != 0, "%s: they got it" % name); ok(f.holds(h.id) and not p.dig and not h.dig, "%s: it is known, and digs no more" % name)
++		var at: Vector2 = s.parts.wrath.bands[h.chain].hold.at; ok(p.vpos.distance_to(at) < 0.03, "%s stands %.3f m from where it is held" % [name, p.vpos.distance_to(at)])
++		var was := [p.vpos, w.ents.view[h.id].node.position]; var worst := [0.0, 0.0]; r.key.call(KEY_A, true); p.dig = true
++		r.go.call(3.0, func(): worst[0] = maxf(worst[0], p.vpos.distance_to(was[0])); worst[1] = maxf(worst[1], Vector2(w.ents.view[h.id].node.position.x - was[1].x, w.ents.view[h.id].node.position.z - was[1].z).length()))
++		ok(worst[0] < 0.01 and worst[1] < 0.12, "%s: full throttle moves it by %.3f m, drawn %.3f m" % [name, worst[0], worst[1]]); ok(not p.dig and p.helm.y > 0.9 and f.tug > 0.9, "%s: the lever is down all the same" % name)
++		ok(w.hud.hint.text.contains("{use} get out") and w.hud.hint.text.contains(UI.clock(f.left(h.id))) and f.left(h.id) < 180.0, "%s says how long: %s" % [name, w.hud.hint.text])
++		# out at once, whoever holds it, and in again
++		p._use(); ok(p.vehicle == 0, "%s: out at once" % name); r.go.call(0.4); ok(r.me.vehicle == 0 and f.marks().size() == 1 and f.marks()[0][1] == "Chains " + UI.clock(f.left(h.id)), "%s: and it stands over it: %s" % [name, f.marks()])
++		r.me.vehicle = h.id; h.driver = 1; p.enter(h.id, h.pos, h.yaw); r.go.call(0.4); ok(p.vpos.distance_to(at) < 0.03, "%s holds whoever climbs in" % name)
++		# your last blow frees it, before the host has heard of it
++		for e in s.parts.wrath.of_band(h.chain): w.ents.fallen[e.id] = w.ents.now + 3.0; w.ents.view.erase(e.id)
++		ok(not f.holds(h.id), "%s: free with the last of them" % name); for e in s.parts.wrath.of_band(h.chain): s.hurt_enemy(e, 1e9, 1)
++		r.go.call(2.5); ok(h.chain == 0 and p.vpos.distance_to(at) > 3.0 and h.pos.distance_to(p.vpos) < 3.0, "%s drives on, %.1f m by now, for the host %.1f m" % [name, p.vpos.distance_to(at), h.pos.distance_to(at)]); ok(f.chained.is_empty(), "%s: nothing is left of it" % name)
++		_leave(r); w.free()

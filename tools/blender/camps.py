@@ -291,15 +291,13 @@ def shard(M):
     for i, (x, y_, r) in enumerate(((-.030,.050,.044),(.050,-.052,.028),(-.095,-.030,.024))): cobble(M, 'rock', (x,y_,r*.4), r, i, sub=1)
 @model()
 def shroud(M):
-    """A veil, folded twice, its torn end hanging out."""
-    M.fine = 9; M.floor = .6
-    def fold(z, w, d, h, k, m, inner='lilac'):   # one long cloth laid over itself, seen from the side it is a hairpin
-        f = lambda u, v: (lambda t: V((v-.5)*w*(1+.05*sin(t*5+k)), (-d/2+d*min(t*2.2,1)) if t < .4545 else (d/2+h*.5*sin((t-.4545)/.0910*pi)) if t < .5455 else d/2-d*(t-.5455)/.4545, z+(h*ease(.4545,.5455,t))+.006*sin(v*7+t*4+k)))(u); drape(M, f, [0,.22,.4545,.485,.515,.5455,.78,1], [j/4 for j in range(5)], m, inner, (0,1,0), .012)
-    fold(.010,.235,.165,.040,0,'dusk'); fold(.066,.215,.150,.038,2,'dusk')
-    rag = (.80,1.10,.62,.98,.50,1.05,.66,1.12,.78)   # the last of it hangs down in front, torn, with a band of another colour woven in
-    def top(u, v): a = -.088+.31*u*(1 if u < .66 else mix(1, rag[round(v*8)], (u-.66)/.34)); b = max(0, a-.085); return V((v-.5)*(.215+.35*b)+.010*sin(a*30), min(a, .085)+.034*sin(min(b*20, pi/2))+.010*sin(v*15)*min(b*14, 1), max(.120+.024*(1-(2*v-1)**4)*(1-min((a/.10)**4, 1)*.6)+.005*sin(v*9+a*25)-b, .008))
-    drape(M, top, [0,.28,.48,.58,.66,.80,1], [j/8 for j in range(9)], lambda i, j: 'lilac' if i == 4 else 'dusk', 'lilac', (0,0,1), .008)
-    for k, (y, l, w, z) in enumerate(((-.045,.090,.044,.030),(.015,.125,.050,.080))): f = lambda u, v: V(.085+l*(u+.35*u*abs(2*v-1)), y+(v-.5)*w*(1-.55*u)+.016*sin(u*5+k*2), max(.008, z*(1-ease(0,.75,u)))+.007*sin(u*9+k)+.004*(1-abs(2*v-1))); drape(M, f, [0,.3,.6,1], [0,.5,1], 'dusk', 'lilac', (0,0,1), .006)
+    """A veil that still stands as if somebody were under it, open in front, and nobody is. Its hem is torn to strips."""
+    M.fine = 9; M.floor = .6; rag = (.55,1.20,.66,1.02,.48,1.12,.60,1.25,.55,1.08,.62,1.18,.56); L = ((0,.004,.462),(.10,.055,.452),(.22,.086,.412),(.35,.090,.350),(.46,.098,.300),(.60,.150,.245),(.80,.172,.130),(1.,.200,.012))   # how far down, how wide, how high: a head, a neck, shoulders
+    def f(u, v):
+        k = round(u*16); q = .72+(v-.72)*rag[k % 13] if v > .72 else v; n = next((n for n in range(1, 7) if L[n][0] >= q), 7); t = min((q-L[n-1][0])/(L[n][0]-L[n-1][0]), 1); r, z = mix(L[n-1][1],L[n][1],t), mix(L[n-1][2],L[n][2],t)
+        a = -pi/2+(u-.5)*2*(2.72-.45*ease(.4,1,q)); r += (.013 if k % 2 else -.013)*ease(.30,.70,q); return V(cos(a)*r*1.08+.03*max(0,q-.5), sin(a)*r-.022*(1-ease(0,.5,q)), max(z, .008))
+    drape(M, f, [i/16 for i in range(17)], [0,.10,.22,.35,.46,.60,.72,1.], 'dusk', 'lilac', (0,0,1), .008)
+    for k, (a, l, w) in enumerate(((-.5,.20,.06),(1.1,.15,.05),(3.5,.17,.055))): d = V(cos(a),sin(a),0); n = V(-d.y,d.x,0); g = lambda u, v: d*(.17+l*(u-.25*u*abs(2*v-1)))+n*((v-.5)*w*(1-.5*u)+.02*sin(u*5+k*2))+V(0,0,.012+.010*abs(sin(u*7+k))); drape(M, g, [0,.35,.7,1], [0,.5,1], 'dusk', 'lilac', (0,0,1), .006)
 @model()
 def quill(M):
     """A dart that flew: plum where others say black, a pale rib, a head of iron in the ground."""
@@ -333,8 +331,10 @@ def corners(path):
     for m in j['meshes']:
         for p in m['primitives']: v += j['accessors'][p['attributes']['POSITION']]['count']; t += j['accessors'][p['indices']]['count']//3
     return v, t
+def report(M, out):
+    """Writes it, and says what it costs and how much room it takes."""
+    n = M.name; P = [v.co+p['at'] for p in M.parts.values() for v in p['bm'].verts]; lo, hi = ([g(p[i] for p in P) for i in range(3)] for g in (min, max)); foot = max((math.hypot(p.x, p.y) for p in P if p.z < 1.0), default=0); M.export(out); path = os.path.join(out, n+'.glb'); c, t = corners(path); d = open(path, 'rb').read(); d = json.loads(d[20:20+struct.unpack('<I', d[12:16])[0]])
+    print('MODEL %-15s %5d corners %5d tris %2d draws   %.2f wide %.2f deep %.2f high   reaches %.2f from the middle below 1 m   parts %s' % (n, c, t, sum(len(m['primitives']) for m in d['meshes']), hi[0]-lo[0], hi[1]-lo[1], hi[2], foot, ' '.join(M.parts)), flush=True)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for n in (sys.argv[1:] or REG):
-        f, FAR = REG[n]; M = Model(n); f(M); P = [v.co+p['at'] for p in M.parts.values() for v in p['bm'].verts]; lo, hi = ([g(p[i] for p in P) for i in range(3)] for g in (min, max)); foot = max(math.hypot(p.x, p.y) for p in P if p.z < 1.0); M.export(OUT); c, t = corners(os.path.join(OUT, n+'.glb'))
-        print('MODEL %-15s %5d corners %5d tris   %.2f wide %.2f deep %.2f high   reaches %.2f from the middle below 1 m   parts %s' % (n, c, t, hi[0]-lo[0], hi[1]-lo[1], hi[2], foot, ' '.join(M.parts)), flush=True)
+    for n in (sys.argv[1:] or REG): f, FAR = REG[n]; M = Model(n); f(M); report(M, OUT)

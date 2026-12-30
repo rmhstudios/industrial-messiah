@@ -28,7 +28,7 @@ voice|1|tests/voice.sh|
 server|1|tests/server.sh|
 opening|1|tests/opening.sh|
 discord|1|tests/discord.sh|
-raid|1|tests/raid.sh|
+raid|2|tests/raid.sh|
 tow|1|tests/tow.sh|
 password|1|tests/password.sh|
 defence|1|tests/defence.sh|

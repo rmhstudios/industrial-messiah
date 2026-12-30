@@ -38,6 +38,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
 	keep = "res://scripts/client/features/keep.gd",
+	captains = "res://scripts/client/features/captains.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",
@@ -51,6 +52,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	ledger = "res://scripts/client/features/ledger.gd",
 }
 var features := {}     ## id -> Feature
+var cine: Scene        ## plays the entrance scenes
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
@@ -93,6 +95,7 @@ func setup(d: Dictionary) -> void:
 	for k in FEATURES:
 		add_feature(k, load(FEATURES[k]).new()); if soft: await _next
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
+	if not title: cine = Scene.new(); cine.w = self; add_child(cine)
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
@@ -365,14 +368,15 @@ func stood(when: float) -> Variant:
 	var i := _stood.size() - 1; while i > 0 and _stood[i - 1][0] >= when: i -= 1
 	return _stood[i]
 func _land() -> void:
-	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then: _struck(d, then)
+	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then and not Scene.running(): _struck(d, then)   # who watches a scene is not hurt
 
-## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when]. You decide what became of it, then tell the host. then: how you stood, if not as now.
+## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when], and from a captain his name and what he does. You decide what became of it, then tell the host. then: how you stood, if not as now.
 func _struck(d: Array, then := []) -> void:
 	if then.is_empty(): _stand(); then = _stood[-1]
 	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if then[2] or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2 if is_same(then, _stood[-1]) else d[1] as Vector2).distance_to(then[1]) > d[4] + 1.0: return
-	var how := Player.met(d[1], then[1], then[3], then[4]); if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
+	var how := Player.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
+	if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
 	var n: float = d[0]; var me_ := my_stat()
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25

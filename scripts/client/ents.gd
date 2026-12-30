@@ -116,7 +116,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); Sfx.play(weapon + "_block", at); w.tempo.strike(0); continue
 		if by: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id)
-		var flesh: bool = e.sub not in ["", "drone", "cover", "works"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
+		var flesh: bool = e.sub not in ["", "drone", "cover", "works"] and not e.sub in CAPTAINS; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		var down := wound(e, dmg)
 		if not flesh: continue
 		if down: w.tempo.strike(2)
@@ -125,6 +125,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
 func wound(e: Dictionary, dmg: float) -> bool:
 	if e.sub == "works": e.flash = 1.0; return false   # how much it takes goes by its field: the host says when it breaks
+	if e.sub in CAPTAINS: e.flash = 1.0; return false   # only the host says that one has fallen
 	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
 	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
 ## A raider you struck with the jawbone: off to there, before the host has heard of it.
@@ -169,6 +170,7 @@ func _leaps(e: Dictionary, dt: float) -> void:
 	var l: Array = e.leap; l[2] += dt; var there: Vector2 = e.pos; e.pos = l[0].lerp(l[1], minf(l[2] / LEAP, 1.0))
 	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
+const CAPTAINS := ["og", "agag", "nimrod", "tubal"]   ## not figures of the crowd
 func _make(a: Array) -> Dictionary:
 	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
 	match e.kind:
@@ -183,6 +185,7 @@ func _make(a: Array) -> Dictionary:
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot", "ark": pass   # their features draw them
+		"enemy" when e.sub in CAPTAINS: pass   # the feature `captains` draws him
 		"enemy", "guard" when not e.sub in ["cover", "works"]:   # the features `raids` and `diggings` draw those
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard": _brother(e.fig, e.id)
@@ -273,7 +276,7 @@ func _drop(e: Dictionary) -> void:
 ## The brothers are a dozen different men and women, and each stays who he or she is.
 func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	if sub in ["cover", "works"]: return
+	if sub in ["cover", "works"] or sub in CAPTAINS: return   # a captain stays lying where he fell, see the feature
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if Figures.KIND.get(sub, 0) == 2 else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
 	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])

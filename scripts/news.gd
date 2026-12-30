@@ -26,6 +26,7 @@ const ALL := [
 		["Watchmen go with you", "Press use at their tower."],
 		["Duels", "Turn on Blades, face a friend with your weapon drawn and hold use."],
 		["Four walled keeps", "On the four farthest rocks. Fell the two keepers, open the caskets, free the angel, then choose whether the keep falls or becomes yours."],
+		["Og of Bashan", "He waits in the king's bedchamber. Jump his low sweep, guard the high one, step aside from the great blow and strike while his bedpost sticks."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
 		["Your own keys", "Settings, Keys. Every hint on screen follows. Buttons of a controller can be moved there too."],
 		["Take it back", "Ctrl+Z undoes what you built, raised or took down, up to ten times. What you paid comes back."],

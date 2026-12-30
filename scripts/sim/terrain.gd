@@ -14,6 +14,7 @@ var nat := NativeTerrain.new()
 var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
 var standing: Array[NativeKeep] = []
 var levelled := {}                  ## ids of the keeps the ground has been made flat for
+signal levelling(where: Rect2)      ## the ground there is about to be another: whoever stands something on it remembers how high above it that is
 signal relevelled(where: Rect2)     ## the ground there is another than it was
 const BLEND := 14.0                 ## metres beyond the walls of a keep over which the flat ground goes back into the land
 var ores: Array = []               ## {item, pos: Vector2, r}
@@ -40,8 +41,8 @@ static func of(s: int) -> Terrain:
 ## changes nothing, also when the walls have fallen since.
 func level_keep(id: String) -> void:
 	if levelled.has(id): return
-	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; nat.level_square(m, half, BLEND, height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
-	relevelled.emit(Rect2(m, Vector2.ZERO).grow(half + BLEND))
+	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; var where := Rect2(m, Vector2.ZERO).grow(half + BLEND); var _sea_of_the_rough_land := level; levelling.emit(where); nat.level_square(m, half, BLEND, height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
+	relevelled.emit(where)
 ## For a new world: a planet of which nothing has been levelled. Whoever holds the old one keeps it as it is.
 static func clean(s: int) -> Terrain:
 	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
@@ -67,7 +68,7 @@ func _init(s := 1) -> void:
 	nat.generate.callv(_plan(s))
 	_place_ores()
 	landmarks = {
-		peak = nat.peak(), duck = outposts[4] + Vector2(27, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
+		peak = nat.peak(), duck = outposts[4] + Vector2(40, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
 	}
 

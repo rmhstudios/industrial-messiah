@@ -11,6 +11,7 @@ mod discord;
 mod factory;
 mod fertile;
 mod figures;
+mod captain;
 mod foes;
 mod gait;
 mod garden;

@@ -77,6 +77,48 @@ func at_altar_(s: Sim, peer := 1, id := M) -> void: to_(s, KeepRules.altar_at(s.
 func built_(s: Sim, type: String, at: Vector2) -> Factory.B: return s.fac.add(type, Vector2i((at / Data.TILE).floor()), 0)
 func row_(s: Sim, i := 0) -> Array: return s.parts.keep.state().k[i]
 
+# ---------------------------------------------------------------- the ground and what grows on it
+## What was made from the rough heights is made from the flat ones, and within the walls nothing grows.
+func test_keep_garden() -> void:
+	var t := Terrain.clean(5); var g := NativeGarden.new(); g.setup(t.nat, 5, PackedFloat32Array(), PackedFloat32Array(), Data.WATER_SHARE); g.room(null, 0, 1)
+	var half := Keeps.N * Keeps.TILE * 0.5
+	for id: String in Keeps.IDS:
+		var m := Keeps.middle(t, id); t.level_keep(id); g.relaid(PackedFloat32Array([m.x, m.y, half])); g.room(null, 0, 1)
+		var room := g.room_bytes(); var tall := t.nat.heights_bytes().to_float32_array(); var inside := 0; var grown := 0; var off := 0.0
+		for j in range(-60, 61): for i in range(-60, 61):
+			var q := m + Vector2(i, j) * 2.0 + Vector2.ONE; var d := (q - m).abs(); var c := Vector2i(((q + Vector2.ONE * 1024.0) * 0.5).floor())
+			if maxf(d.x, d.y) < half: inside += int(room[c.y * 1024 + c.x] > 0)
+			elif maxf(d.x, d.y) > half + 2.0: grown += int(room[c.y * 1024 + c.x] > 0)
+			var v := Vector2(c) * 2.0 - Vector2.ONE * 1024.0; off = maxf(off, absf(tall[c.y * 1025 + c.x] - t.height(v.x, v.y)))
+		ok(inside == 0 and grown > 0, "%s: no grass within, %d tiles of it; %d beyond" % [id, inside, grown]); ok(off < 0.001, "%s: the grass goes by the flat ground, off by %.4f" % [id, off])
+		var stood := 0; var floating := 0.0; var beyond := 0
+		for layer in [3, 4]:
+			var s := 8.0 if layer == 3 else 64.0
+			for j in range(floori((m.y - half - 20.0) / s), floori((m.y + half + 20.0) / s) + 1): for i in range(floori((m.x - half - 20.0) / s), floori((m.x + half + 20.0) / s) + 1):
+				var list := g.field(layer, i, j, s, 1.0, null); var mid := Vector2(i + 0.5, j + 0.5) * s
+				for n in range(0, list.size(), 2):
+					var v: PackedFloat32Array = list[n + 1]
+					for a in range(0, v.size(), 12):
+						var q := mid + Vector2(v[a + 3], v[a + 11]); var d := (q - m).abs(); if maxf(d.x, d.y) < half: stood += 1
+						else: beyond += 1; floating = maxf(floating, absf(v[a + 7] - t.height(q.x, q.y)))
+		ok(stood == 0 and floating < 0.06, "%s: %d plants within the walls, %d outside them stand %.3f m off the ground at most" % [id, stood, beyond, floating])
+	Terrain.drop_levelled()
+
+# ---------------------------------------------------------------- others round a keep
+func test_keep_moves_others_on() -> void:
+	var q := kept_(); var s: Sim = q[0]; var c: Caravan = s.parts.caravan; var m := Keeps.middle(s.terrain, M)
+	c._lift(); c._pitch(m + Vector2(5, 3)); s.parts.keep.second()
+	ok(c.at.is_finite() == false or Keeps.here(s.terrain, c.at, Data.CARAVAN.room) == "", "merchants camped within move on: %s" % c.at); ok(s.fac.keep_out.filter(func(r): return r.size() > 2 and r[2] == "The merchants are camped here").size() <= 1, "with one camp")
+	var k := k_(s); var h := s.spawn("harvester", m + Vector2(4, 4)); h.state = "idle"; var t := s.spawn("thopter", m + Vector2(-6, 2)); t.state = "idle"; var far := s.spawn("harvester", m + Vector2(90, 0)); far.state = "idle"
+	s.parts.keep._raise(k)
+	ok(Keeps.here(s.terrain, h.pos) == "" and Keeps.here(s.terrain, t.pos) == "" and h.pos.distance_to(t.pos) > 5.0 and h.pos.distance_to(m) < 70.0, "what was parked stands before the gate: %s %s" % [h.pos - m, t.pos - m]); ok(far.pos == m + Vector2(90, 0), "and what was further off stays")
+	s.forget()
+func test_keep_fertile() -> void:
+	var q := kept_(); var s: Sim = q[0]; var f := Keeps.field(M); s.parts.fertile.second()
+	ok(f >= 4 and s.parts.keep.holds(f) and f in s.parts.fertile.held, "the keep takes its share of field %d: %s" % [f, s.parts.fertile.held])
+	k_(s).own = true; s.parts.fertile.second(); ok(not f in s.parts.fertile.held or s.parts.strongholds.holds(f), "the crew's own takes none")
+	s.forget()
+
 # ---------------------------------------------------------------- which keeps stand
 func test_keep_stands() -> void:
 	var q := kept_(); var s: Sim = q[0]; var st: Array = s.parts.keep.state().k
@@ -288,6 +330,23 @@ func test_keep_strange_save() -> void:
 	for bad in [{}, {og = 3}, {og = {}}, {og = {never = "x", stands = 4, bars = "a", living = 5, caskets = NAN, met = -3, away = "no", trophy = 7, striker = null}}, {og = {living = {1: 3, "x": ["raider"], 99: ["raider"], 2: ["raider", "ghost", 4]}, bars = 999.0}}, {nonsense = {fallen = true}}]:
 		s.parts.keep.take(bad); run(s, 0.3); ok(s.parts.keep.state().k.size() == 4 and s.parts.keep.state().k[0][1] & KeepRules.STANDS, "%s" % [bad])
 		if bad.get("og") is Dictionary and bad.og.get("living") is Dictionary: ok(k_(s).living == {2: ["raider"]} and k_(s).bars == 3, "%s %d" % [k_(s).living, k_(s).bars])
+
+## The world passes to another machine while a crew is behind the shut inner gate: nobody is stuck, what was done stays done, and it falls shut anew when all are back.
+func test_keep_pass() -> void:
+	var ids := ["00000000000000a1", "00000000000000a2", "00000000000000a3"]
+	var s := under(""); s.leave(1); s.raid_t = 0.0; s.level = 8; s.raids_won = 1; s.parts.wrath.parties = 1
+	for i in 3: s.join(i + 1, char(65 + i), ids[i])
+	s.add_part("captains", Captains_.new()); run(s, 0.1); for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true
+	court_(s); var k := k_(s); ok(k.shut and k.cap != KeepRules.SLEEPS, "shut behind the crew")
+	var at: Vector3 = s.players[2].pos; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_pass([2, 3]))); ok(Sim.sound(d), "sound")
+	var t := Sim.from_save(d); t.add_part("captains", Captains_.new()); var u := k_(t); t.raid_t = 0.0
+	t.join(1, "B", ids[1]); t.parts.dev.god[1] = true; run(t, 0.3)
+	ok(t.players[1].pos.distance_to(at) < 0.1, "back where they stood, on the same ground: %s %s" % [t.players[1].pos, at])
+	ok(not u.shut and u.bars == 3 and u.cap == KeepRules.SLEEPS and not KeepWalls.of(t.terrain, M).nat.gone(Keeps.to_map(t.terrain, M, t.players[1].p2()), Keeps.pairs(M, "G")[0][0] + Vector2(-5, 0)) == INF, "one is back, the gate stands open, the way out is free")
+	t.join(2, "C", ids[2]); t.parts.dev.god[2] = true; run(t, 0.3); ok(u.shut and t.parts.captains.woken == [M], "all who were expected are there: it falls shut and he wakes anew")
+	for p: Sim.P in t.players.values(): p.dead = 5.0
+	run(t, 0.3); ok(not u.shut, "and opens when they fall")
+	s.forget(); t.forget()
 
 # ---------------------------------------------------------------- with the walls
 ## No enemy is ever in a wall, and they come to whoever stands a chamber off, round the corners and through the door.

@@ -83,7 +83,7 @@ Places are given as on the map, with north at the top.
 | Deed | Where and how |
 |---|---|
 | Out of Step | Broken steps on open ground, for a minute altogether. Any other way of moving, or standing, counts back three times as fast |
-| Fowl of the Air | Kneel within 4 m of the duck, by the rock outpost before the Vale of Siddim, on its east side |
+| Fowl of the Air | Kneel within 4 m of the duck, by the rock outpost before the Vale of Siddim, east of it, behind the keep of Og |
 | So That's How | Go within 4 m of the tiny pyramid, about 165 m south and 55 m west of the middle of the Sea of Glass |
 | Touch Not the Ark | Hold E within 3 m of the small box for 20 seconds. It stands on the west side of the rock outpost before the Singing Hills, beside the [camp](held-ground.md) of the House of Pison |
 | Default Deity | Go within 5 m of the shrine, about 185 m north and 60 m west of the middle of the Valley of Dry Bones |

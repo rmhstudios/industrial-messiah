@@ -18,7 +18,7 @@ func second() -> void:
 	var who: Part = s.parts.get("strongholds")
 	held = []
 	for e in Data.ERGS.size():
-		var works: Part = s.parts.get("diggings"); var on: bool = who != null and who.holds(e) and not (works != null and works.down(e))
+		var works: Part = s.parts.get("diggings"); var on: bool = (who != null and who.holds(e) or s.parts.has("keep") and s.parts.keep.holds(e)) and not (works != null and works.down(e))   # fields 4 to 7 have a keep besides
 		s.spice.set_held(e, on)
 		if on: held.append(e)
 func state() -> Dictionary: return {held = held} if held else {}

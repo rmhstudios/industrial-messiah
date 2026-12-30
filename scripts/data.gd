@@ -22,8 +22,38 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 ## Water in your skin, 0 to 100. Only sunlit ground takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
+## What feet can do, in metres and seconds, read by native/src/gait.rs and `Player`. A speed is never capped, only what each move adds.
+const GAIT := {
+	fall = 19.0,                                       ## the pull of the ground, `Player.G`
+	friction = 6.5, stop = 2.0, accel = 11.0,          ## share of its speed a foot loses in a second; below `stop` it loses as much as there. How many times its top speed it gains in one
+	crest = 1.6, crest_from = 10.0,                    ## faster than this one flies over a hill that falls away quicker than so many times the pull of the ground
+	air = 5.0, sway = 0.7,                             ## in the air: how many times the top speed is gained in a second, but never more than `sway` along the wish. So only turning gains
+	stray = 4.6, stray_push = 14.0, thrown = 6.0,      ## slower than `stray` there is more say in the air. How much of one there is after the palm catapult
+	jump = 6.8, early = 0.10, late = 0.06, edge = 0.10, ## up; how long before and after the feet touch a jump costs no friction; how long past an edge there still is one
+	slide_from = 6.0, slide_to = 4.0, slide_push = 2.0, slide_most = 11.0, slide_rest = 1.5,   ## speeds at which a slide begins and ends, what it gives once in so many seconds and up to where
+	slide_rub = 1.0, slide_drag = 0.25, slide_turn = 0.9,   ## what it loses in a second: metres a second, and that share of its speed. Radians a second it can be steered
+	breaths = 3, breath = 4.5,                         ## dashes one has, seconds until another is back
+	dash = 13.0, dash_time = 0.42, dash_ease = 0.12, dash_least = 8.2, dash_keep = 0.85,   ## how fast, how long one is unhurt, the last part of it in which it wears off, the least speed after it, what a jump out of it keeps
+	floor = 0.70, ramp = 0.38,                         ## what of the way out of the ground points up: from here on one stands, from here on one glides, below it is a wall
+	surf_from = 9.0, surf_least = 3.5, surf_push = 48.0,   ## who runs into a ramp faster than this glides up it, who is slower than that stands. The pull of the keys on it
+	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
+	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
+	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
+	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
+}
+## The same body in deep water, read by the same two.
+const SWIM := {
+	pace = 3.6, run = 5.0,                             ## m/s one swims, and in a hurry. Whoever is heavy or carries somebody has only the first
+	drag = 1.0, stop = 2.5, stroke = 3.0,              ## share of the speed beyond that which the water takes in a second, whatever the keys say, and of the rest without a key. How many times its top speed a body gains in one
+	eyes = 1.15, foot = 0.15,                          ## from the feet to the surface of whoever rests at the top, as in the flood. How much deeper than others somebody wades whose feet have found a bank
+	bob = 0.8, hold = 0.3,                             ## seconds the water takes to stop a fall and turn it, for who may dive and for who is held at the top. As long it takes with whoever is too high
+	float = 4.0, rise = 0.7,                           ## m/s it carries up at most after a fall, and whoever dived and does nothing
+	near = 0.2, stay = 0.25, leap = 7.5, out = 4.2,    ## metres under the top from which one leaps out, seconds one is in the water before that, how fast upwards, and the speed upwards that takes one out by itself
+	head = 1.7,                                        ## water deeper than this closes over a raider, who then strikes nobody
+	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
+}
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -64,10 +94,10 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 const ARK := {size = Vector2i(20, 7), reach = 6.0, ramp = Vector3(12.75, 0.0, 7.0), pairs = Vector2(240.0, 40.0), draft = 1.6, seats = 8, raft = 3, most = 8,
 	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
 ## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
-## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. stroke: m/s of whoever swims, bob: seconds until the water carries them. rise: [seconds, how high the water stands then]. NAN: the river's own height.
+## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. rise: [seconds, how high the water stands then]. NAN: the river's own height.
 ## ask: seconds the table waits for an answer, pause: until it may be asked again after a no. played, away: whoever was here for so many seconds in
 ## all, the last time not so many ago, has to agree on a server, see `Sim.counts`.
-const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stroke = 2.6, bob = 0.3, stall = 1.5, past = 90.0,
+const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stall = 1.5, past = 90.0,
 	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
 ## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.
 static func flood_level(t: float, river: float) -> float:
@@ -321,6 +351,7 @@ const BUILDINGS := {
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
+	cord = {name = "Scarlet cord", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "cord", cost = {plate = 6, wire = 4}, desc = "Ties itself to the nearest one within 80 m."},
 	track = {name = "Golden track", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", per = 2, cost = {steel = 1, plate = 1}, tech = "chariots", place = "rail", desc = "That is for 2 tiles. Tracks that touch join."},
 	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them."},
 	hatch = {name = "Gopher ark", cat = "", size = 2, hp = 9999, power = 0, kind = "crate", cap = 100, safe = true, cost = {}, desc = ""},
@@ -544,9 +575,6 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
-## Hopping, see Player.glide. reach: m/s you can always win in the direction you want, pull: how quickly, m/s2. most: m/s, wet: the same out of water.
-## wear: share of what is above a run that the ground takes, per second. early: seconds that a jump may be asked for before the feet are down. steps: per second.
-const HOP := {reach = 0.6, pull = 40.0, most = 22.0, wet = 5.0, wear = 5.0, early = 0.12, steps = 240.0}
 const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it
@@ -559,6 +587,11 @@ const MEND_REACH := 14.0
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
 const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
+## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
+## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
+## speed, slow: m/s along it and at least uphill, for whoever came slower. pull, wear: how quickly they are that fast, and lose what they have more. turn, brake: degrees to the next cord at a post at most, m/s² of
+## who wants to go back. leap: m/s up when letting go. lift: metres the legs are drawn up over what is in the way. past, wide: metres round a post on which one swings aside, and how far.
+const CORD := {hook = 4.35, reach = 80.0, least = 5.0, most = 4, sag = 0.014, clear = 1.8, near = 3.0, slack = 20.0, hang = 2.25, grab = 3.5, speed = 14.0, slow = 8.0, pull = 2.6, wear = 0.35, turn = 100.0, brake = 34.0, leap = 4.0, lift = 1.3, past = 3.2, wide = 0.5}
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
 ## Where chariots wait for each other in a ring, one goes up after `whirl` seconds and passes over the others. A chariot throws nobody again within `again` seconds. How long all pranks together may go on is in CARRY.

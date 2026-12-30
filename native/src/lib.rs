@@ -10,6 +10,7 @@ mod factory;
 mod fertile;
 mod figures;
 mod foes;
+mod gait;
 mod garden;
 mod herd;
 mod install;

@@ -178,7 +178,7 @@ func _roll(dt: float) -> void:
 	for i in l.size(): var e: Sim.Ent = l[i]; _lead(e, c + on * minf(clampf(front, 1.0, 6.0) + 2.5, c.distance_to(to) * 0.6) + side * (i - (l.size() - 1) * 0.5) * clampf(wide * 2.0 / l.size(), 2.8, 5.0), 5.0, dt); e.yaw = rotate_toward(e.yaw, atan2(-on.x, -on.y), dt * 2.0)
 ## What they shoot at: whoever is in reach, else the building they go for.
 func _mark(c: Vector2) -> Vector2:
-	var best := Vector2.INF; var bd := 26.0; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
+	var best := Vector2.INF; var bd := 26.0; for p: Sim.P in s.players.values(): var d := p.p2().distance_to(c); if d < bd and p.dead <= 0.0 and s.exposed(p) and not s._out_of_reach(p) and not s.parts.dev.unseen.has(p.peer): bd = d; best = p.p2()
 	if best.is_finite(): return best
 	var b: Factory.B = s.fac.all.get(s.fac.nat.prey(c.x, c.y)); return b.center() if b else s.home()
 

@@ -31,6 +31,7 @@ uniform float day = 0.5;          // 0 sunrise, 1 sunset, below 0 night
 global uniform vec4 sand_color;
 global uniform vec4 haze;
 global uniform float storm;
+global uniform vec4 sunk;         // the eye is under water: how far, how high that stands, how much light comes down
 global uniform vec4 rumble;       // world xyz + strength: machinery shaking loose sand near it
 varying vec3 wp; varying float lit; varying vec4 glint;
 
@@ -160,6 +161,11 @@ void meadow(float gd, vec2 p, float dist, float cav, vec4 m1, vec4 m2, vec4 m3, 
 	float edge = smoothstep(0.02, 0.22, gd - (m3.g - 0.3) * 0.5), burnt = smoothstep(0.75, 0.30, gd); k = mix(k, vec3(0.78, 0.66, 0.34), burnt * 0.85); c = mix(c, k, edge); vec2 gn = (texture(grass_n, p / 2.6).rg - 0.5) * 2.0 * smoothstep(60.0, 10.0, dist); g = mix(g, vec3(gn.x, 0.0, gn.y) * 0.22, edge); ro = mix(ro, 0.88, edge);
 	
 }
+// The net of light on the bed of a lake, only for who is down there. The deeper the fainter.
+float net(vec2 p, float dist) {
+	float a = texture(noise_t, p * 0.085 + TIME * vec2(0.013, 0.009)).r - texture(noise_t, p * 0.097 - TIME * vec2(0.010, 0.014) + 0.37).r, b = texture(noise_t, p * 0.21 + TIME * vec2(-0.021, 0.016)).g - texture(noise_t, p * 0.19 + TIME * vec2(0.018, 0.011) + 0.71).g;
+	return (smoothstep(0.055, 0.010, abs(a)) * 0.8 + smoothstep(0.050, 0.008, abs(b)) * 0.45) * exp(-max(sunk.y - wp.y, 0.0) * 0.16) * smoothstep(0.0, 0.5, sunk.y - wp.y) * smoothstep(22.0, 8.0, dist);
+}
 void fragment() {
 	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp), rk = COLOR.r; vec4 gr = texture(ground_t, (p + 1.0) / 2048.0 + 0.5); vec3 n = vec3(gr.x, 0.0, gr.y); float cav = gr.z; crest(n, cav, rk); vec3 side = n;
 	vec4 m1 = texture(noise_t, p * 0.0017), m2 = texture(noise_t, p * 0.013), m3 = texture(noise_t, p * 0.11); float lee = smoothstep(0.26, 0.46, dot(n.xz, WD));   // slip face
@@ -195,6 +201,7 @@ void fragment() {
 	// ---- light and air
 	vec2 su = sun_on(p, dist); lit = su.x; c = mix(c, sand_color.rgb, storm * 0.25); float dust = low_dust(CAMERA_POSITION_WORLD.y, dist); glint.w *= 1.0 - dust;
 	if (strokes > 0.0) { vec3 rise; c = painted(c, wp, dFdx(wp), dFdy(wp), side, dist / abs(PROJECTION_MATRIX[1][1]), 0.7, rise); g += rise * (1.0 - smoothstep(60.0, 260.0, dist)); }
+	if (sunk.x > 0.0) { c *= 1.0 + net(p, dist) * sunk.x * sunk.z; }
 	vec3 wn = normalize(n + g); ALBEDO = c * (1.0 - dust); EMISSION = haze.rgb * vec3(1.0, 0.94, 0.86) * dust; ROUGHNESS = gd > 0.5 && rk < 0.35 ? 1.0 : min(ro, 0.93); SPECULAR = 0.25 * (1.0 - dust); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); AO = (1.0 - smoothstep(-0.2, 1.6, cav) * 0.35) * mix(0.55, 1.0, su.y);
 }
 void light() {

@@ -22,11 +22,11 @@ Press 1 to draw the sword, or Q to go through sword, tool and empty hands.
 
 Every blow hits everybody in front of you, up to about 70° to each side.
 
-## Guard, parry and roll
+## Guard, parry and dash
 
 - **Guard:** hold the right mouse button and face the blow. Only a quarter of the damage gets through. You walk at about half speed.
 - **Parry:** raise the guard no more than 0.28 s before the blow lands. You take nothing, and the attacker staggers and cannot strike for 2.5 s. It works on darts and on the bite of a serpent too.
-- **Roll:** press Alt. You roll about 4 m the way you are walking, or backwards if you stand still. Nothing hits you for those 0.42 s.
+- **Dash:** press Alt. You dash about 5 m the way you are walking, or backwards if you stand still. Nothing hits you for those 0.42 s. You have [three breaths](movement.md#dash) for it.
 - **Step aside:** a raider's aim is fixed once he draws back. Out of his reach, the blow misses. Walls stop darts.
 
 ## How raiders defend themselves
@@ -72,7 +72,7 @@ The numbers of each enemy are in [Raids](raids.md#how-big-a-raid-is).
 | Shrouded duelist | Halo. Draws back for 0.6 s | Slow blows only, once he has jumped. A parry gives you 2.5 s for them |
 | Dart gunner | Aims for 0.8 s from up to 22 m, shoots every 2.2 s | Move sideways or put a wall between you. The halo stops his darts |
 | Saboteur | Runs for buildings, ignores you beyond 6 m. Draws back for 1.6 s | Reach him before he reaches the building |
-| Champion of wrath | Halo. Draws back for 0.9 s and hits hard | Parry or roll, then slow blows. They do not stop his own. Your halo does not help |
+| Champion of wrath | Halo. Draws back for 0.9 s and hits hard | Parry or dash, then slow blows. They do not stop his own. Your halo does not help |
 
 ## The jawbone of an ass
 

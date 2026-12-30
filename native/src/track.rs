@@ -41,11 +41,24 @@ impl NativeBeat {
 #[class(base=RefCounted, init)]
 pub struct NativeTrack {
     #[var] beat: Option<Gd<NativeBeat>>, #[var] pos: Vector3, #[var] yaw: f64,
-    way: VecDeque<(f64, Vector3, f64)>, err: Vector3, guess: bool, fix: bool, vel: Vector3, base: Base<RefCounted>,
+    way: Way, err: Vector3, guess: bool, fix: bool, vel: Vector3, base: Base<RefCounted>,
 }
-impl NativeTrack {
-    fn slope(&self, i: usize) -> Vector3 { let (a, b) = (i.saturating_sub(1), (i + 1).min(self.way.len() - 1)); if a == b { return Vector3::ZERO; } (self.way[b].1 - self.way[a].1) / (self.way[b].0 - self.way[a].0).max(0.001) as f32 }
+type Way = VecDeque<(f64, Vector3, f64)>;
+/// So much more in a second between two messages is a blow or a jump off a wall, no curve.
+const SHARP: f32 = 8.0;
+/// How fast it goes by at the i-th place. Round a sharp corner no faster than on either side of it, or the curve would swing out through the wall.
+fn slope(w: &Way, i: usize) -> Vector3 {
+    let (a, b) = (i.saturating_sub(1), (i + 1).min(w.len() - 1)); if a == b { return Vector3::ZERO; } let pace = |a: usize, b: usize| (w[b].1 - w[a].1) / (w[b].0 - w[a].0).max(0.001) as f32;
+    if a < i && i < b { let (p, q) = (pace(a, i), pace(i, b)); if p.distance_to(q) > SHARP { let less = |p: f32, q: f32| if p * q <= 0.0 { 0.0 } else { 2.0 * p * q / (p + q) }; return Vector3::new(less(p.x, q.x), less(p.y, q.y), less(p.z, q.z)); } }
+    pace(a, b)
 }
+/// Where it was at t, between the places i and i + 1.
+fn between(w: &Way, i: usize, t: f64) -> Vector3 {
+    let h = w[i + 1].0 - w[i].0; let k = (t - w[i].0) / h; let (k2, k3) = (k * k, k * k * k);
+    w[i].1 * (2.0 * k3 - 3.0 * k2 + 1.0) as f32 + slope(w, i) * (h * (k3 - 2.0 * k2 + k)) as f32 + w[i + 1].1 * (3.0 * k2 - 2.0 * k3) as f32 + slope(w, i + 1) * (h * (k3 - k2)) as f32
+}
+/// Has it been put there, by a respawn or a leap to another place? Nobody runs so far in that time, though somebody fast does get far while the line is silent.
+fn put(from: &(f64, Vector3, f64), stamp: f64, at: Vector3) -> bool { at.distance_to(from.1) > 60.0_f32.max(100.0 * (stamp - from.0).min(1.5) as f32) }
 #[godot_api]
 impl NativeTrack {
     /// Start following another clock (someone took the wheel, or let go) from where it is shown right now.
@@ -58,7 +71,7 @@ impl NativeTrack {
     #[func]
     fn push(&mut self, stamp: f64, at: Vector3, yaw: f64) {
         if !stamp.is_finite() || !at.is_finite() || !yaw.is_finite() { return; } if self.way.back().is_some_and(|l| stamp <= l.0) { return; }
-        if self.way.back().is_some_and(|l| at.distance_to(l.1) > 60.0) { self.way.clear(); self.guess = false; } // respawn or teleport: do not slide there
+        if self.way.back().is_some_and(|l| put(l, stamp, at)) { self.way.clear(); self.guess = false; } // do not slide there
         if self.guess { self.fix = true; }
         let yaw = self.way.back().map_or(yaw, |l| l.2 + turn(l.2, yaw)); self.way.push_back((stamp, at, yaw)); if self.way.len() > 15 { self.way.pop_front(); }
     }
@@ -68,13 +81,31 @@ impl NativeTrack {
         let n = self.way.len(); let (Some(b), true) = (&self.beat, n > 0) else { return Vector4::new(self.pos.x, self.pos.y, self.pos.z, self.yaw as f32) };
         let t = b.bind().t; let w = &self.way; let mut i = n - 1; let mut p = w[i].1; self.guess = false; self.yaw = w[i].2;
         if n > 1 && t >= w[i].0 { // nothing newer yet: carry on for a moment
-            let h = (w[i].0 - w[i - 1].0).max(0.001); let over = (t - w[i].0).min(0.25); p += self.slope(i) * over as f32; self.yaw += (w[i].2 - w[i - 1].2) / h * over.min(0.1); self.guess = true;
+            let h = (w[i].0 - w[i - 1].0).max(0.001); let over = (t - w[i].0).min(0.25); p += slope(w, i) * over as f32; self.yaw += (w[i].2 - w[i - 1].2) / h * over.min(0.1); self.guess = true;
         } else if n > 1 && t > w[0].0 {
-            while w[i].0 > t { i -= 1; } let h = w[i + 1].0 - w[i].0; let k = (t - w[i].0) / h; let (k2, k3) = (k * k, k * k * k);
-            p = w[i].1 * (2.0 * k3 - 3.0 * k2 + 1.0) as f32 + self.slope(i) * (h * (k3 - 2.0 * k2 + k)) as f32 + w[i + 1].1 * (3.0 * k2 - 2.0 * k3) as f32 + self.slope(i + 1) * (h * (k3 - k2)) as f32; self.yaw = mix(w[i].2, w[i + 1].2, k);
+            while w[i].0 > t { i -= 1; } p = between(w, i, t); self.yaw = mix(w[i].2, w[i + 1].2, (t - w[i].0) / (w[i + 1].0 - w[i].0));
         } else if n > 1 { p = w[0].1; self.yaw = w[0].2; }
         if self.fix { self.err = self.pos + self.vel * dt as f32 - p; self.fix = false; } // the guess was a little off: slide to the truth, do not jump
-        self.err *= (-dt * 9.0).exp() as f32; if self.err.length_squared() > 100.0 { self.err = Vector3::ZERO; }
+        self.err *= (-dt * 9.0).exp() as f32; if self.err.length() > 10.0 + self.vel.length().min(80.0) * 0.25 { self.err = Vector3::ZERO; }
         let now = p + self.err; self.vel = (now - self.pos) / dt.max(0.001) as f32; self.pos = now; Vector4::new(now.x, now.y, now.z, self.yaw as f32)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn way(gap: f64, f: impl Fn(f64) -> Vector3) -> Way { (0..15).map(|i| { let t = i as f64 * gap; (t, f(t), 0.0) }).collect() }
+    fn most(w: &Way, f: impl Fn(Vector3) -> f32) -> f32 { let mut m = f32::MIN; for i in 0..14 { for k in 0..20 { m = m.max(f(between(w, i, w[i].0 + (w[i + 1].0 - w[i].0) * k as f64 / 20.0))); } } m }
+    #[test] fn nobody_is_drawn_through_a_wall() {
+        for v in [10.0f32, 30.0, 60.0] { for gap in [0.0333, 0.1, 0.2] { // into a wall at x = 0, and off it by a jump
+            let hit = 5.0 * gap; let stop = way(gap, |t| Vector3::new((t - hit).min(0.0) as f32 * v, 0.0, 0.0)); assert!(most(&stop, |p| p.x) < 0.01, "{v} m/s, {gap} s: {}", most(&stop, |p| p.x));
+            let off = way(gap, |t| Vector3::new(-((t - hit).abs() as f32) * v, 0.0, t as f32 * 20.0)); assert!(most(&off, |p| p.x) < 0.01, "off it: {}", most(&off, |p| p.x));
+        } }
+    }
+    #[test] fn curves_stay_round() { // 30 m/s round a bend of 20 m, seen every 33 ms
+        let f = |t: f64| { let a = t * 1.5; Vector3::new(a.cos() as f32, 0.0, a.sin() as f32) * 20.0 }; let w = way(0.0333, f); for i in 1..13 { let t = w[i].0 + 0.0166; assert!(between(&w, i, t).distance_to(f(t)) < 0.01); }
+    }
+    #[test] fn fast_is_not_far_away() {
+        let at = |x: f32| Vector3::new(x, 0.0, 0.0); assert!(!put(&(0.0, at(0.0), 0.0), 1.2, at(72.0)), "60 m/s through a silence of 1.2 s"); assert!(put(&(0.0, at(0.0), 0.0), 0.033, at(61.0)), "a respawn"); assert!(put(&(0.0, at(0.0), 0.0), 5.0, at(400.0)));
     }
 }

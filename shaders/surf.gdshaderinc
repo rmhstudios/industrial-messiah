@@ -252,7 +252,7 @@ void vertex() {
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
 	if (UV.x < 0.999 && UV.y > 1.5) { m = float(o / 3 != int(texelFetch(joints, ivec2(48, row), 0).x + 0.5)) * 9.0; o = j; }   // a part of a tool: which one
-	bool away = m > 1.5; m = away ? 0.0 : m;
+	const vec4 chest = vec4(0.0, 1.28, 0.02, 1.0); bool mine = false; bool away = m > 1.5; m = away ? 0.0 : m;
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
 	if (!cloth && !away && (j == 27 || o == 27 || j == 15 || o == 15)) {   // from the wrist down the hand turns with what it holds
@@ -260,7 +260,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { away = true; } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold. That is 3: before your own eyes
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { away = true; mine = true; } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -274,7 +274,7 @@ void vertex() {
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = unit(mm * bx + 1e-6); by = unit(mm * by + 1e-6); bz = unit(mm * bz + 1e-6);
-	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
+	if (away) VERTEX = mine ? vec3(dot(texelFetch(joints, ivec2(3, row), 0), chest), dot(texelFetch(joints, ivec2(4, row), 0), chest), dot(texelFetch(joints, ivec2(5, row), 0), chest)) : vec3(0.0, -50.0, 0.0);   // down there the seams of the sleeves reach after them, and who dives sees that
 	if (light) {   // a halo has no edge: whoever looks at it sees the whole ring, behind the head
 		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = unit(CAMERA_POSITION_WORLD - hw), sx = unit(cross(INV_VIEW_MATRIX[1].xyz, to));
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(hw - to * 0.15 + sx * op.x + cross(to, sx) * (op.y - 1.710), 1.0)).xyz;

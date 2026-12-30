@@ -17,6 +17,7 @@ uniform sampler2D seeds_a : filter_nearest, repeat_disable; uniform sampler2D se
 uniform bool held = false;     // there are such places, and every dab stays on its thing in the world. Else the dabs lie on a grid that only turns with the view
 uniform float plate = 1.0;     // how far tones settle into steps
 uniform float rush = 0.0;      // a blow has just landed: every stroke flies out from the middle, and the rim goes dark
+uniform float sunk = 0.0; uniform float beams = 0.0; uniform mat3 sight;   // under water: how far, how bright it falls in, and a place on the glass (-1 to 1, up, 1) as a direction seen along that light. See Depths
 uniform float wrath = 0.0;     // 1: only ink, bone and blood are left
 global uniform vec4 sand_color; global uniform float dark;
 const vec3 W = vec3(0.2126, 0.7152, 0.0722), PLUM = vec3(0.165, 0.095, 0.215);
@@ -96,6 +97,10 @@ void fragment() {
 	}
 	col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.22 * (1.0 - wrath)); float grey = dot(col, W); col = mix(vec3(grey), col, 1.0 + 0.22 * smoothstep(0.55, 0.95, grey) * (1.0 - wrath)); col = pow(max(col, vec3(0.0)), vec3(1.0 + 0.60 * smoothstep(0.60, 0.92, grey) * (1.0 - wrath)));   // light paint keeps its colour, and pale things stand apart
 	vec3 c = mix(raw, col, strength);
+	if (sunk > 0.0) {   // light sinks in from above and stands in the water in broad shafts, which are the same whichever way you look. Darker below you than over you
+		vec3 g = normalize(sight * vec3(q.x * 2.0, -q.y * 2.0, 1.0)); float round_ = atan(g.y, g.x) * 0.159155, across = length(g.xy); float f = texture(noise_t, vec2(round_ * 2.0, 0.31 + TIME * 0.006)).r * 0.6 + texture(noise_t, vec2(round_ * 5.0 + 0.2, 0.67 - TIME * 0.009)).g * 0.4;
+		float shaft = smoothstep(0.47, 0.60, f) * smoothstep(0.10, 0.45, across) * smoothstep(-0.55, 0.55, g.z); vec3 k = c * mix(0.70, 1.12, smoothstep(-0.85, 0.75, g.z)); k += (1.0 - k) * shaft * beams * 0.16 * normalize(k + 0.15) ; c = mix(c, k, sunk);
+	}
 	// ---- lens and paper
 	float edge = v + (n1.r - 0.5) * 0.10; c *= mix(vec3(1.0), mix(vec3(0.93, 0.88, 1.0), vec3(0.28), wrath), smoothstep(0.18, 0.62, edge) * strength); c = mix(c, c * vec3(0.62, 0.34, 0.50), rush * 0.45 * smoothstep(0.05, 0.42, edge)); c = mix(c, vec3(0.92, 0.22, 0.34), hurt * smoothstep(0.05, 0.45, edge)); c = mix(c, sand_color.rgb * 0.95, veil * (0.35 + v));
 	float n = fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += (n * grain + (n2.g - 0.5) * 0.030 * smoothstep(0.3, 0.9, l)) * strength; c *= 1.0 - fade; if (abs(q.y) > 0.5 - letterbox) { c = vec3(0.0); }

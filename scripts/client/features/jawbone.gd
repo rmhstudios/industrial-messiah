@@ -10,7 +10,7 @@ var _said := ""           ## who sent you flying, while you fly
 
 func _in_hand() -> bool: var p := w.player; return p.weapon == Figures.JAWBONE and p.hands() and (p.on == 0 or p.aboard()) and p.extra == 0 and p.build == "" and not p.removing
 func busy() -> bool: return _in_hand() or _said != "" and w.player.tumbling
-func hint() -> String: return "{hit} swing     {roll} roll     {swap} put away" if _in_hand() else ""
+func hint() -> String: return "{hit} swing     {roll} dash     {swap} put away" if _in_hand() else ""
 ## On a controller the button that goes through the tools says it, see HUD._hint.
 func tip() -> String: return "{jawbone} jawbone" if not Pad.on and w.has_gear("jawbone") and w.player.weapon != Figures.JAWBONE and (w.player.on == 0 or w.player.aboard()) else ""
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {text = _said} if _said and w.player.tumbling else {}

@@ -6200,6 +6200,51 @@ func test_dev_moved() -> void:
 	dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o)}); ok(not bad_(q) and h.pos.distance_to(o) < 30.0, "%s" % [q[2]]); run(s, 20); ok(h.state != "unload" and h.auto, "it looks for manna again: %s" % h.state)
 	h.auto = false; h.state = "home"; dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o + Vector2(30, 0))}); run(s, 2); ok(h.state == "idle", "and one that does not stands: %s" % h.state)
 
+# ---------------------------------------------------------------- tiers
+## Every tier of everything: its price grows, more of the lower one is the cheaper way in goods and power, and the crew has to learn it first.
+func test_tiers_table() -> void:
+	var worth := func(c: Dictionary) -> float: return c.keys().reduce(func(a, k): return a + c[k] * float(Data.ITEMS[k].value), 0.0)
+	for type: String in Tiers.OF:
+		var way: String = Tiers.OF[type].way; ok(Data.BUILDINGS.has(type) and Tiers.WAYS.has(way), type); ok(Tiers.row(type, 1) == Data.BUILDINGS[type], "the first %s is as ever" % type); var had := 0.0; var asks := 0.0
+		for t in range(2, Tiers.count(type) + 1):
+			var n := "%s %d" % [type, t]; var r := Tiers.row(type, t); var was := Tiers.row(type, Tiers.from(type, t)); ok(Data.TECHS.has(r.tech), n + " can be learned")
+			ok(Tiers.OF[type].up[t - 2].cost.keys().all(func(k): return Data.ITEMS.has(k)) and worth.call(r.cost) > worth.call(was.cost), n + " costs more"); ok(r.kind == was.kind and r.size == was.size, n + " is the same thing"); ok(Tiers.says(type, t) != "" and r.desc == Tiers.says(type, t), n + " says what it does")
+			ok(Tiers.known(type, t, Data.TECHS) and not Tiers.known(type, t, {}), n + " has to be learned")
+			if way in ["vein", "works", "leaf", "fire"]:
+				var k: String = Tiers.WAYS[way].key; var before := float(was.get(k, 1.0)); var gain := float(r[k]) - before; var dear: float = worth.call(Tiers.OF[type].up[t - 2].cost) / gain; var first: float = worth.call(Data.BUILDINGS[type].cost) / float(Data.BUILDINGS[type].get(k, 1.0))
+				ok(gain > 0.0 and dear > maxf(first, had), "%s: a unit more costs %.2f, %.2f before" % [n, dear, maxf(first, had)]); had = maxf(first, dear)
+				if way in ["vein", "works"]: var p := (float(was.power) - float(r.power)) / gain; ok(p > maxf(asks, -float(Data.BUILDINGS[type].power) / float(Data.BUILDINGS[type].get(k, 1.0))), "%s: and more power" % n); asks = p
+	for k in Tiers.FLEET: for t in Tiers.FLEET[k]: ok(Data.TECHS.has(t), t)
+	for k in Tiers.WORN.bag: ok(Data.GEAR.has(k), k)
+	ok(Tiers.next("turret", 2) == [3, 4] and Tiers.next("turret", 3).is_empty() and Tiers.rank("turret", 4) == 3 and Tiers.rank("smelter", 4) == 4, "an eye becomes the one or the other"); ok(Tiers.best("belt1", {fast_belts = true}) == 2 and Tiers.best("smelter", {works3 = true}) == 1, "no tier is left out")
+## A fire half through a plate is raised and goes on. Paid once, nobody gains by going up and down, and it is all there when the world is opened again.
+func test_raise() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(30, 30)); var told := []; s.emit = func(m, d, _to = 0): if m == "raised": told.append(d)
+	var b := s.fac.add("smelter", Vector2i(14, 14), 0); b.inv = {ore_fe = 6}; s.fac.nat.set_mstate(b.id, PackedFloat32Array([1, 0.5, 0, 0, 0])); b.hp = b.maxhp * 0.5; var was := s.storage.duplicate()
+	s.request(1, "raise", [[b.id, b.id], 2]); ok(b.tier == 2 and b.def.rate == 1.5 and b.type == "smelter" and told == [[[[b.id, 2]], 1, p.seq]], "raised once: %s" % [told]); ok(was.steel - s.storage.steel == 4 and was.gear - s.storage.gear == 4, "paid once")
+	ok(b.inv == {ore_fe = 6} and is_equal_approx(b.prog, 0.5) and is_equal_approx(b.hp, b.maxhp * 0.5) and b.recipe == "plate", "it goes on where it was"); s.storage.steel = 4; s.request(1, "raise", [[b.id], 0]); ok(b.tier == 3, "the next one"); b.hp = b.maxhp
+	for k in s.storage: s.storage[k] = 1000
+	for i in 40: s.request(1, "raise", [[b.id], 1 + i % 4])
+	s.request(1, "raise", [[b.id], 1]); ok(b.tier == 1 and s.fac.raised.is_empty() and s.storage.values().all(func(n): return n <= 1000 + 6), "nobody gains: %s" % [s.storage])
+	for a in [[], [b.id, 2], [[b.id], 99], [[b.id], -1], [["x", null, 7.5, -3], 2], [[b.id], "2"]]: s.request(1, "raise", a)
+	ok(b.tier == 1, "nonsense does nothing"); s.techs.erase("works2"); s.request(1, "raise", [[b.id], 3]); ok(b.tier == 1, "nothing that is not learned, not even further up"); s.techs.works2 = true; p.pos = s.terrain.at(Vector2(120, -90)); s.request(1, "raise", [[b.id], 2]); ok(b.tier == 1, "not from afar"); p.pos = s.terrain.at(Vector2(30, 30))
+	var c := s.fac.add("crate", Vector2i(10, 14), 0); s.request(1, "raise", [[c.id], 3]); ok(c.tier == 3 and c.def.cap == 1600, "two at once"); c.inv = {plate = 900}; s.request(1, "raise", [[c.id], 2]); ok(c.tier == 3, "it holds too much for that"); s.request(1, "raise", [[b.id], 4])
+	var l := s.fac.add("belt1", Vector2i(12, 20), 1); s.fac.nat.put_belt(l.id, Data.IDX.plate, 0.3); s.request(1, "raise", [[l.id], 3]); ok(l.type == "belt3" and l.item == "plate" and s.fac.count.belt3 == 1 and s.fac.count.belt1 == 0, "a stream keeps what is on it")
+	var full := s._cap; var g := s.fac.add("silo", Vector2i(20, 14), 0); s._count_buildings(); var mid := s._cap; s.request(1, "raise", [[g.id], 2]); ok(is_equal_approx(s._cap - mid, mid - full) and mid > full, "a granary holds more: %d, %d, %d" % [full, mid, s._cap])
+	b.hp = b.maxhp; c.hp = c.maxhp; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var b2: Factory.B = t.fac.all[b.id]; var c2: Factory.B = t.fac.all[c.id]; ok(b2.tier == 4 and b2.def.rate == 3.0 and b2.hp == b2.maxhp and c2.tier == 3 and c2.inv == {plate = 900} and t.fac.all[l.id].type == "belt3" and t._cap == s._cap, "kept in the save")
+	var had := s.storage.duplicate(); s.take_down(b); ok(s.storage.core - had.core == 2 and s.storage.essence - had.essence == 2 and s.storage.frame - had.frame == 1 and s.storage.plate - had.plate >= 16, "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
+## A tier makes what it says, and what breaks is raised again as it was.
+func test_tier_speed() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var made := []
+	for t in [1, 2, 3, 4]:
+		var x := 10 + int(t) * 6; var b := s.fac.add("smelter", Vector2i(x, 40), 1); s.fac.add("crate", Vector2i(x, 43), 0); s.fac.add("belt3", Vector2i(x, 42), 1); if t > 1: s.fac.refit(b, t)
+		for i in 8: s.fac.add("reactor", Vector2i(-50 + i * 5, 50 + int(t) * 5), 0)
+		for q in s.fac.of("burner"): q.inv = {canned = 20}
+		var n: int = s.fac.made.get("plate", 0); for i in 300: b.inv = {ore_fe = 6}; s.fac.tick(Data.TICK)
+		made.append(s.fac.made.get("plate", 0) - n); s.fac.remove(b)
+	ok(made[0] > 5 and absf(float(made[1]) / made[0] - 1.5) < 0.12 and absf(float(made[2]) / made[0] - 2.0) < 0.12 and absf(float(made[3]) / made[0] - 3.0) < 0.15, "plates in half a minute: %s" % [made])
+	var w := s.fac.add("wall", Vector2i(20, 20), 0); p.pos = s.terrain.at(w.center()); s.request(1, "raise", [[w.id], 3]); ok(w.maxhp == 3500.0 and w.hp == 3500.0, "a wall of heavy frames"); s.hurt_building(w, 9999.0); ok(s.ruins.size() == 1 and s.ruins[0][6] == 3, "a ruin knows its tier"); s._mend(p); var v := s.fac.at(Vector2i(20, 20)); ok(v != null and v.tier == 3 and v.maxhp == 3500.0, "rebuilt as it was")
+
 # ---------------------------------------------------------------- wings
 ## Two people, an eagle up in the air with Ada on it, and what is told: [message, data, to].
 func eagles(got := [], high := 20.0) -> Array:

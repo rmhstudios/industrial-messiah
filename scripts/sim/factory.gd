@@ -24,6 +24,7 @@ class B:
 	var active: bool: get = _ga
 	var idle: float: get = _gd
 	var prog: float: get = _gp
+	var tier := 1                      ## see Tiers. `def` is the row of this very tier
 	var level := 0.0                   ## height of the foundation, for pieces of a room
 	func center() -> Vector2: return Vector2(pos) * Data.TILE + (Vector2(0, 1) if rot == 0 else Vector2(1, 0)) if def.get("layer", 0) == 2 else (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
 	func _touch() -> void: if touched != null: touched[id] = true
@@ -231,12 +232,16 @@ func held(b: B) -> String: return "Take down what stands on it first" if b.kind 
 static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
+## The same, of what is given back: never more than there was.
+static func part_down(cost: Dictionary, f: float) -> Dictionary:
+	var r := {}; for k in cost: var n := floori(cost[k] * f + 0.0001); if n > 0: r[k] = n
+	return r
 ## What it cost where it stands.
-static func price(b: B, covenant := "") -> Dictionary: return Data.tile_cost(b.type, b.pos, Data.cost_in(b.type, covenant), covenant)
+static func price(b: B, covenant := "") -> Dictionary: return Tiers.price(b.type, b.tier, covenant) if b.tier > 1 else Data.tile_cost(b.type, b.pos, Data.cost_in(b.type, covenant), covenant)
 ## What taking it down gives back: its price, less what mending it would cost.
 static func worth(b: B, covenant := "") -> Dictionary:
-	if given(b): return {}   # it goes back to being a gift, see Sim.gifts
-	var r := price(b, covenant).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+	if given(b) and b.tier < 2: return {}   # it goes back to being a gift, see Sim.gifts
+	var r := (Tiers.step(b.type, 1, b.tier, covenant) if given(b) else price(b, covenant)).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
@@ -284,7 +289,7 @@ func home() -> B:
 func trading() -> bool: return extra.mast or count.get("mast", 0) > 0 or count.get("hub", 0) > 0
 var extra := {store = 0.0, mast = false}   ## what the Behemoth carries of both, see the part `village`
 func cap() -> float:
-	var c: float = extra.store; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
+	var c: float = extra.store; for k in ["hub", "rack", "silo"]: for b: B in of(k): c += b.def.store   # the cottage is a hub, too
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"
@@ -372,6 +377,22 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"track": if at(pos) == null: return "Needs a track"
 	return ""
 
+## What the native core is told of a machine: see `add` in native/src/factory.rs.
+func _nums(b: B, product: int) -> PackedFloat32Array:
+	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b)])
+var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
+## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
+## opened, where the health of it is already known.
+func refit(b: B, to: int, hp := true) -> void:
+	var q := Tiers.become(b.type, to); var share := b.hp / b.maxhp
+	if q[0] != b.type:   # a stream
+		count[b.type] -= 1; b.type = q[0]; count[b.type] = count.get(b.type, 0) + 1; _touched[b.id] = true
+	b.tier = q[1]; b.def = Tiers.row(b.type, b.tier); b.maxhp = b.def.hp; b.hp = b.maxhp * share if hp else b.hp
+	if b.tier > 1: raised[b.id] = b.tier
+	else: raised.erase(b.id)
+	if b.kind != "shell": nat.refit(b.id, _nums(b, 0))
+
 func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
 	b.maxhp = b.def.hp; b.hp = b.maxhp
@@ -386,8 +407,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b)]))
+	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
@@ -419,7 +439,7 @@ func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
-	hindered.erase(b.id)
+	hindered.erase(b.id); raised.erase(b.id)
 	_rows.erase(b.id); worn.erase(b.id); b.worn = null
 	if b.kind == "shell": nat.drop_wall(b.id); var k := key(b.type, b.pos, b.rot); nat.piece(k.x, k.y, k.z, false, false); shell.erase(k); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)

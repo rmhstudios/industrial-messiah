@@ -12,6 +12,9 @@ const ALL := [
 		["The sword stays in sight", "In first person it left the picture in the middle of a blow."],
 		["Everybody moves and holds their tools again", "After a look at Your likeness, or in the second game of an evening, people stood still with empty hands."],
 		["The garden grows around you in third person", "Grass, trees and water were thinned out around the camera."],
+		["The autopilot unloads at the cottage", "When there is no harvester pad, or every pad is full. A marker over the harvester says why it stands still."],
+		["Softer footsteps, and a quieter game", "Music and effects are half as loud at the same setting. Voices stay as they were."],
+		["Mute in background", "Settings, Sound."],
 		["The Windows game has its own icon", ""],
 	]],
 	["0.5.1", [

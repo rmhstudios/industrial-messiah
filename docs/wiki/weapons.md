@@ -110,6 +110,25 @@ Made once at a carpenter's shop out of what [fallen enemies leave](held-ground.m
 
 <!-- /data -->
 
+What is in a weapon is seen on it in the hand, and its light along the blade from far off. With two, the first is on the blade and the second falls from it.
+
+| Imbuement | On the blade |
+|---|---|
+| Coal from the altar | Orange lozenges of ember that rise |
+| Hoary frost | Six-armed ice flakes |
+| Lightning | Forks that jump along it |
+| Living water | Drops that run along it and fall |
+| Bees and honey | Striped bees circling |
+| Almond blossom | Pink blossoms at the grip, petals drifting |
+| Serpent gall | Slow violet drops |
+| The stars in their courses | Four-pointed stars that keep their places |
+| The iron bed | Turning squares of iron |
+| The delicate step | Coral arrowheads running to the point |
+| The hunter's eye | An eye above the point, and above whom you have marked |
+| The first furnace | Tongues of flame |
+
+On an enemy: flames while burning, ice about the feet while slowed, green crosses for the fang's venom, violet drops while the gall weakens them, a broken gold ring while their halo is out.
+
 The four that cannot be made come from the captains. A weapon holds one of them at most. Imbuements do nothing to serpents.
 
 [All pages](README.md) · [Combat](combat.md) · [Held ground](held-ground.md) · [Research](research.md) · [Serpents](serpents.md)

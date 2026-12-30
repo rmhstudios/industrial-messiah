@@ -20,10 +20,10 @@ class No(Exception): pass
 WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_needed='That garden has a password', wrong_password='Wrong password', full='Full', banned='You are shut out', not_host='Somebody else hosts now', bad_input='No')
 class Site:
     LEASE = 30; HEARD = 13
-    def __init__(s, port, ttl=3600, blocked=False):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.ttl = ttl; s.blocked = blocked; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
+    def __init__(s, port, ttl=3600):
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
-        s.crossing = Crossing(port + 1, s.secret, blocked); site = s
+        s.crossing = Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
             def log_message(s, *a): pass
@@ -70,7 +70,7 @@ class Site:
             if p == [] and how == 'GET': return {'worlds': [s.show(w, u) for w in s.worlds.values() if w['visibility'] == 'public' and q.get('q', '').lower() in w['name'].lower()], 'nextCursor': None}
             if p == ['mine']: return {'worlds': [s.show(w, u) for w in s.worlds.values() if u['id'] == w['owner'] or u['id'] in w['members']]}
             if p == []:
-                c = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); w = dict(id='w_' + secrets.token_hex(6), name=d['name'], owner=u['id'], visibility=d['visibility'], password=d.get('password'), code=c[:4] + '-' + c[4:], members=set(), banned=set(), epoch=0, host=None, until=0, heard=0, key='', players=[], heir=None, direct=[], saves=[], seconds=0, version=None)
+                c = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); w = dict(id='w_' + secrets.token_hex(6), name=d['name'], owner=u['id'], visibility=d['visibility'], password=d.get('password'), code=c[:4] + '-' + c[4:], members=set(), banned=set(), epoch=0, host=None, until=0, heard=0, key='', players=[], heir=None, saves=[], seconds=0, version=None)
                 assert d['game'] == 'industrial-messiah' and d['maxPlayers'] == 8; s.worlds[w['id']] = w; return {'world': s.show(w, u)}
             if p[0] == 'code': return {'world': s.show(s.find(lambda w: w['code'] == p[1]), u)}
             if p == ['join']: return s.join(u, d)
@@ -79,7 +79,7 @@ class Site:
                 if ep != w['epoch'] or u['id'] != w['host']: s.log.append((round(now, 1), who, what, ep, 'refused')); raise No('not_host')
             elif not own and what != 'leave': raise No('not_found')
             if what == 'beat':
-                w['until'], w['heard'] = now + s.LEASE, now; w['players'] = d['players']; w['seconds'] = d['seconds']; w['direct'] = d.get('direct', w['direct']); return {'ok': True, 'banned': sorted(w['banned'])}
+                w['until'], w['heard'] = now + s.LEASE, now; w['players'] = d['players']; w['seconds'] = d['seconds']; assert set(d) == {'epoch', 'players', 'seconds'}; return {'ok': True, 'banned': sorted(w['banned'])}
             if what == 'pass': w['heir'] = (d['to'], now + 30); w['until'] = max(w['until'], now + 30); s.log.append((round(now, 1), who, 'pass', d['to'])); return {'ok': True}
             if what == 'rest': w['until'] = 0; w['heir'] = None; w['players'] = []; s.log.append((round(now, 1), who, 'rest', ep)); return {'ok': True}
             if what == 'save' and how == 'PUT': assert 0 < len(raw) <= 16 << 20; w['saves'].insert(0, (secrets.token_hex(4), raw)); s.puts.append((now, w['id'], ep, who, len(raw))); w['resting'] = False; return {'ok': True, 'saveId': w['saves'][0][0]}
@@ -107,28 +107,28 @@ class Site:
         if w['heir'] and now > w['heir'][1]: w['heir'] = None
         if w['heir'] and w['heir'][0] != u['id']: return dict(role='wait', world=s.show(w, u), retryMs=250)
         if w['heir'] or now > w['until'] or dead or w['host'] == u['id']:
-            w['epoch'] += 1; w.update(host=u['id'], until=now + s.LEASE, heard=now, key=secrets.token_hex(16), players=[u['id']], heir=None, direct=[], version=d['version']); s.log.append((round(now, 1), u['name'], 'hosts', w['epoch']))
+            w['epoch'] += 1; w.update(host=u['id'], until=now + s.LEASE, heard=now, key=secrets.token_hex(16), players=[u['id']], heir=None, version=d['version']); s.log.append((round(now, 1), u['name'], 'hosts', w['epoch']))
             return dict(role='host', world=s.show(w, u), epoch=w['epoch'], hostKey=w['key'], hasSave=bool(w['saves']), crossing=s.cross(w, u, 'host'))
         if lost == w['epoch']: return dict(role='wait', world=s.show(w, u), retryMs=1000)
         t = token(dict(w=w['id'], e=w['epoch'], u=u['id'], i=u['who'], n=u['name'], x=int(now + 120)), w['key'])
-        return dict(role='guest', world=s.show(w, u), epoch=w['epoch'], ticket=t, crossing=s.cross(w, u, 'guest'), direct=['127.0.0.1:%d' % s.crossing.hole] if s.blocked else w['direct'])
+        return dict(role='guest', world=s.show(w, u), epoch=w['epoch'], ticket=t, crossing=s.cross(w, u, 'guest'))
     def cross(s, w, u, r): return dict(host='127.0.0.1', port=s.crossing.port, token=token(dict(w=w['id'], e=w['epoch'], u=u['id'], r=r, x=int(time.time() + 3600)), s.secret))
 
 class Crossing:
-    """blocked: nobody gets to anybody straight, as behind two strict routers. The addresses that are handed out lead into a hole."""
-    def __init__(s, port, secret, blocked):
-        s.port, s.secret, s.blocked = port, secret, blocked; s.main = s.bind(port); h = s.bind(0); s.hole, s._h = h.getsockname()[1], h; s.hosts, s.lines, s.passed, s.wrong = {}, {}, 0, 0; threading.Thread(target=s.run, daemon=True).start()
+    """All goes through here, and nobody is told where the other is."""
+    def __init__(s, port, secret):
+        s.port, s.secret = port, secret; s.main = s.bind(port); s.hosts, s.lines, s.passed, s.wrong = {}, {}, 0, 0; threading.Thread(target=s.run, daemon=True).start()
     def bind(s, p): u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p)); return u
     def run(s):
         while True:
-            for u in select.select([s.main, s._h] + [l['u'] for l in s.lines.values()], [], [], 0.1)[0]:
+            for u in select.select([s.main] + [l['u'] for l in s.lines.values()], [], [], 0.1)[0]:
                 b, a = u.recvfrom(65535)
-                try: s.heard(u, b, a) if u is not s._h else None
+                try: s.heard(u, b, a)
                 except Exception as e: s.wrong += 1; print('crossing', type(e), e, b[:20])
             for l in s.lines.values():
                 if l['told'] < 10 and not l['ok'] and time.time() - l['last'] > 0.5: s.tell(l)
     def tell(s, l):
-        h = s.hosts[(l['w'], l['e'])]; l['told'] += 1; l['last'] = time.time(); t = ('127.0.0.1:%d' % s.hole if s.blocked else '%s:%d' % l['guest']).encode(); s.main.sendto(b'RMHXl' + l['port'].to_bytes(2, 'big') + bytes([len(t)]) + t, h['ctl'])
+        h = s.hosts[(l['w'], l['e'])]; l['told'] += 1; l['last'] = time.time(); s.main.sendto(b'RMHXl' + l['port'].to_bytes(2, 'big'), h['ctl'])
     def heard(s, u, b, a):
         rm = b[:4] == b'RMHX'
         if u is s.main:
@@ -136,14 +136,13 @@ class Crossing:
             if k == 'L': [l.update(ok=True) for l in s.lines.values() if l['port'] == int.from_bytes(t[:2], 'big') and len(t) == 2]; return
             d = opened(t.decode(), s.secret); at = (d['w'], d['e'])
             if k == 'H': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['ctl'] = a; u.sendto(b'RMHXh', a)
-            elif k == 'S': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['game'] = a
             elif k == 'G':
                 assert d['r'] == 'guest'; h = s.hosts.get(at)
                 if not h or 'ctl' not in h: u.sendto(b'RMHXw', a); return
                 l = s.lines.get(at + (d['u'],))
                 if l is None: n = s.bind(0); l = s.lines[at + (d['u'],)] = dict(u=n, port=n.getsockname()[1], w=d['w'], e=d['e'], h=None, g=None, bytes=0)
                 if l.get('guest') != a: l.update(guest=a, told=0, ok=False, last=0); s.tell(l)
-                t = b'' if 'game' not in h else ('127.0.0.1:%d' % s.hole if s.blocked else '%s:%d' % h['game']).encode(); u.sendto(b'RMHXg' + l['port'].to_bytes(2, 'big') + bytes([len(t)]) + t, a)
+                u.sendto(b'RMHXg' + l['port'].to_bytes(2, 'big'), a)
             return
         l = next(x for x in s.lines.values() if x['u'] is u)
         if rm:
@@ -217,8 +216,8 @@ def crew(s):
     w = s.play(adam, password='olive'); n = len(s.site.answers)
     for q, code in [(dict(code=w['code']), 'password_needed'), (dict(code=w['code'], password='fig'), 'wrong_password'), (dict(code='ZZZZ-ZZZZ', password='olive'), 'not_found'), (dict(id=w['id'], password='olive'), 'not_found'), (dict(code='no code'), 'bad_input')]:
         r = eve('enter', q); s.ok(r.get('code') == code and not eve('state')['part'], f"{list(q)}: {r.get('error')}")
-    s.ok(not any(re.search(rb'ticket|direct|hostKey|crossing|127\.0|:\d{5}', a[3]) for a in s.site.answers[n:] if a[1].endswith('/join') and a[2] != 200) and not any(b'ticket' in a[3] for a in s.site.answers[n:]), 'and nothing leaked')
-    i = [g.start('enter', dict(code='http://x/join/' + w['code'], password='olive')) for g in (eve, seth)]; s.ok(all(g.end(k).get('role') == 'guest' for g, k in zip((eve, seth), i)), 'both in with the password'); s.together([adam, eve, seth], 30, 'three in one garden'); all_ = [adam, eve, seth]
+    s.ok(not any(re.search(rb'ticket|hostKey|crossing|127\.0|:\d{5}', a[3]) for a in s.site.answers[n:] if a[1].endswith('/join') and a[2] != 200) and not any(b'ticket' in a[3] for a in s.site.answers[n:]), 'and nothing leaked')
+    i = [g.start('enter', dict(code='http://x/im/join/' + w['code'], password='olive')) for g in (eve, seth)]; s.ok(all(g.end(k).get('role') == 'guest' for g, k in zip((eve, seth), i)), 'both in with the password'); s.together([adam, eve, seth], 30, 'three in one garden'); all_ = [adam, eve, seth]
     s.places(all_); before = s.together(all_, 10, 'what is built is there for all'); i = adam.start('leave'); t = time.time(); after = s.together([eve, seth], 40, 'Adam leaves, one of the others goes on'); s.said.append(f'     all together again after {time.time() - t:.1f} s, nobody could play for {after[0]["gaps"][-1]} and {after[1]["gaps"][-1]} ms, epoch {after[0]["epoch"]}')
     adam.end(i); s.same(before[1:], after, 'handed over'); a = adam('state'); s.ok(a['menu'] and not a['part'] and not a['debts'], 'Adam is at the title'); s.ok(any(l[2] == 'pass' for l in s.site.log), 'it was passed on')
     host = eve if after[0]['part'] == 'host' else seth; other = seth if host is eve else eve; before = [other('state')]; 
@@ -237,7 +236,7 @@ def crash(s):
     back = Game(s, 'Adam', 'Adam2'); s.ok(back('state')['account'] == 'in', 'Adam starts again and is still signed in'); r = back('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', f'and joins the others: {r.get("error", "")}'); back('stands', 60000); s.together([back, eve, seth], 20, 'all three'); s.till(lambda: not back('state')['debts'], 10, 'what he had left over is settled')
 
 def line(s):
-    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 20, 'through two closed routers'); s.ok('by line' in eve.log() and s.crossing.passed > 20000, f'by the crossing, {s.crossing.passed} bytes'); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built')
+    adam, eve = s.crew('Adam', 'Eve'); w = s.play(adam, eve); s.together([adam, eve], 20, 'by the crossing'); s.ok(s.crossing.passed > 20000, f'by the crossing, {s.crossing.passed} bytes'); s.places([adam, eve]); before = s.together([adam, eve], 10, 'built')
     s.ok(all(l['h'] and l['g'] for l in s.crossing.lines.values()), 'both ends have said who they are'); n = s.crossing.passed; adam('leave'); after = s.together([eve], 40, 'handed over through the crossing'); s.same(before[1:], after, 'by the line'); r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'and back in on another line'); adam('stands', 60000); s.together([adam, eve], 20, 'two again')
     s.till(lambda: sorted(adam('state')['folk']) == ['u_adam', 'u_eve'], 5, 'the owner knows who is who'); s.ok(eve('state')['part'] == 'host', 'though she hosts'); adam.on('ban', w['id'], 'u_eve', True); s.together([adam], 40, 'he shuts her out, and holds it himself'); s.till(lambda: 'shut you out' in eve('state')['note'], 10, 'she reads why')
 
@@ -264,7 +263,7 @@ if __name__ == '__main__':
             with lock:
                 if not todo: return
                 i, n = todo.pop(0)
-            s = Scene(n, port + 30 * i, top, blocked=n == 'line')
+            s = Scene(n, port + 30 * i, top)
             try: globals()[n](s)
             except Exception as e: import traceback; s.ok(False, f'broke off: {e!r}'); traceback.print_exc()
             s.end(); l = [x for x in s.said if not x.startswith('ok') or os.environ.get('LOUD')] 

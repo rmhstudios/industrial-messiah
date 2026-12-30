@@ -195,7 +195,7 @@ At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands
 
 **The way in.** `Net.reached` says how far a guest has come, and the menu shows it (`Net.way_in`): calling, connected, so many percent of the world here. After 15 s without an answer or 20 s without a word from who answered it gives up and says which of the two it was (`Net._patience`). ENet alone would call for 31 s, and wait for a world without end.
 
-**Getting in from outside.** Players come together by worlds online, see below. A world opened in the menu is for the own network only: no UPnP, and nobody is asked for our address. What follows is for `--host` and for the way of an online world into its host. `Net.look_out` runs on a thread. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so nothing is promised. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
+**Getting in from outside.** Players come together by worlds online, see below. A world opened in the menu is for the own network only: no UPnP, and nobody is asked for our address. What follows is for `--host`. `Net.look_out` runs on a thread. It asks two public STUN servers for our address (`Invite.outside`), and with UPnP on, the default, the router to forward the port. The address is shown whether or not the router agreed: it may forward the port by hand, and then says no to us. Nobody can tell from inside whether a port is open, so nothing is promised. The port is `Settings.profile.port`, for servers `--port`. Dedicated servers and tests ask nobody.
 
 **Saves** belong to the host. See `docs/ARCHITECTURE.md`, "Saves".
 
@@ -269,7 +269,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 |---|---|
 | `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`) |
 | `scripts/online.gd` | The autoload `Online`: the worlds, the way in, hosting, changing hosts |
-| `scripts/crossing_line.gd` | The way through home routers: `Host` for the one, `Way` for the others |
+| `scripts/crossing_line.gd` | The way through the crossing: `Host` for the one, `Way` for the others |
 | `scripts/errand.gd` | One HTTPS request on a thread of its own |
 | `scripts/net.gd` | Everything else, as in any other game. `Net.keeper` is set in an online world, and then `Online` decides who comes in, what becomes of a dead line and what happens before we leave |
 
@@ -277,7 +277,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 
 **Who comes in.** The site checks code and password and gives a guest a ticket. It goes behind the build in `_hello`, and `Online.vouch` checks it without asking anybody: the proof, the world, the epoch, the time. The name and the id in it count, not those the guest says. So `Net.lock` is empty here. **Nobody ever reads an address**: `party.at` is empty, there is no beacon on the network at home, and the console of the host shows none either.
 
-**The way in.** `CrossingLine.Way` calls all addresses of the host's own network at once, and beside that asks the crossing on one more port. That one first tries straight through both routers for 1.6 s, then through the crossing. Whatever answers first is the line, and `Net.take` goes on with it. The crossing passes on packets it cannot read, every guest under a port of its own, so ENet sees nothing unusual.
+**The way in.** Every packet between two players goes through the crossing, a small service of the site (`web-rs/crates/crossing` there, UDP 24600 to 25000). It runs no world and reads nothing: whoever hosts decides what happens. `CrossingLine.Host` calls it every 5 s, so our own router stays open for it. `CrossingLine.Way` asks for a line, says there who it is, and `Net.take` goes on from the same port. Every guest has a line with a port of its own, so ENet sees nothing unusual. Neither side is ever told where the other is, nobody opens a port, and UPnP is not asked. It costs the way over the site's server, for two players in one house too. Without a crossing nobody can join, and the game says so (`Online.CLOSED`).
 
 **Hosting.** A `beat` every 10 s keeps the world ours for 30 s. The save goes to `user://online/ID.sav` every minute like any other and from there to the site. Everything carries the epoch, and the site takes nothing from an old one. The answer `not_host` ends it at once (`_dethroned`): we slept too long, somebody else has the world, and we go in again as their guest.
 

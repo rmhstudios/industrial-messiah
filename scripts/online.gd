@@ -42,7 +42,7 @@ static func code_in(text: String) -> String:
 	for q in [["(?i)/join/%s[-\\s]?%s(?![A-Za-z0-9])" % [one, one], t], ["(?i)^%s[-\\s]*%s$" % [one, one], t], ["(?<![A-Za-z0-9-])%s-%s(?![A-Za-z0-9-])" % [one, one], t]]:   # a link, the code alone in any letters, and in a sentence only as we write it
 		var m := RegEx.create_from_string(q[0]).search(q[1]); if m: return (m.get_string(1) + "-" + m.get_string(2)).to_upper()
 	return ""
-static func link(code: String) -> String: return Account.site + "/join/" + code
+static func link(code: String) -> String: return Account.site + "/im/join/" + code
 
 # ---------------------------------------------------------------- asking the site
 const _AT := "/api/worlds"
@@ -175,14 +175,16 @@ func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Di
 func _heard_again() -> bool: return Net.sim == null and Net.quiet >= 0.0 and Net.quiet < 1.5 and Net._linked()
 ## "" when we are in, else why not.
 func _join(j: Dictionary, me: int, dead: bool) -> String:
-	var w := CrossingLine.Way.new(j.direct if j.get("direct") is Array else [], j.get("crossing")); await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again(), 20000)
+	if not CrossingLine.sane(j.get("crossing")): return CLOSED
+	var w := CrossingLine.Way.new(j.crossing); await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again(), 20000)
 	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY
 	if w.peer == null: return NO_WAY
 	_why = ""; _people = {}; _cover(""); _drop(); Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
 	await Account.until(func(): return me != _run or _why != "" or Net.reached == Net.IN, 60000); if me != _run: return ""
 	if Net.reached != Net.IN: return _why if _why != "" else NO_WAY
-	print("ONLINE guest, by ", w.how); _set_part("guest"); return ""
+	print("ONLINE guest"); _set_part("guest"); return ""
 const NO_WAY := "No way was found to the host of that garden"
+const CLOSED := "Gardens of others cannot be joined at the moment. Try again later"
 var _why := ""
 func _is_in(j: Dictionary) -> void: world = j.world; _epoch = int(j.epoch); changed.emit()
 ## The line there was, without a long goodbye: whoever was at its end does not hear us or knows it already.
@@ -203,19 +205,15 @@ func _run_it(j: Dictionary, me: int, sim: Sim = null, ready := Callable()) -> Di
 		o.sim = r.sim
 	lease[0] = false; o.peer = _open_port(); if o.peer == null: await _rest(id, ep); return {error = "No port is free on this computer", code = "no_port"}
 	_people = {}; _line = CrossingLine.Host.new(j.crossing, o.peer.host) if CrossingLine.sane(j.get("crossing")) else null
-	if ready.is_valid(): await ready.call(o.peer.host.get_local_port()); if me != _run: _rest(id, ep); return {}
-	_drop(); Net.my_name = _me.name; Net.who = _me.who; _set_part("host"); _held = false; var e := Net.host(o, true, 0, Settings.profile.upnp and not Account.local())
+	if ready.is_valid(): await ready.call(); if me != _run: _rest(id, ep); return {}
+	_drop(); Net.my_name = _me.name; Net.who = _me.who; _set_part("host"); _held = false; var e := Net.host(o, true, 0)
 	if e != "": _line = null; await _rest(id, ep); return {error = e, code = "no_port"}
 	_until_it_stands(ep); print("ONLINE host, epoch %d, UDP %d" % [ep, Net.my_port]); Net._save_t = 50.0 if not o.has("sim") else 30.0; _keep(ep); return {role = "host", world = world}   # a new garden is on the site after a few seconds
 func _rest(id: String, ep: int) -> void: await _write(_of(id, "/rest"), {epoch = ep}, 5000)
-static func _open_port() -> ENetMultiplayerPeer:
-	for port: int in [int(Settings.profile.port), 0]:
-		var p := ENetMultiplayerPeer.new(); if (port == 0 or Invite.port_ok(port) and port != Net.LAN_PORT) and p.create_server(port, 24) == OK: return p   # more lines than people: on the way in a guest tries several at once
-	return null
-func _direct(port: int) -> Array: return ([] if Net.public_ip == "" else ["%s:%d" % [Net.public_ip, port]]) + Invite.home_addresses().slice(0, 4).map(func(a): return "%s:%d" % [a, port])
-func _beat(id: String, ep: int, port := 0) -> Dictionary:
-	var l := _people.values(); l.append(_me.id); var d := {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}; if port: d.direct = _direct(port)
-	return await _write(_of(id, "/beat"), d, 8000)
+## Any port: everybody comes through the crossing. More lines than people, for one who comes back while his old line is still dying.
+static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, 24) == OK else null
+func _beat(id: String, ep: int) -> Dictionary:
+	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 8000)
 ## Before the world stands: only that the lease stays ours.
 func _beating(id: String, ep: int, on: Array) -> void:
 	await Account.wait(BEAT)
@@ -224,7 +222,7 @@ func _until_it_stands(ep: int) -> void:   # while our own world is built nothing
 	while is_host() and ep == _epoch and Net.hold: _tell_all("passing", []); await Account.wait(1000)
 func _keep(ep: int) -> void:
 	while is_host() and ep == _epoch and _leaving == 0:
-		var r := await _beat(world.id, ep, Net.my_port); if not is_host() or ep != _epoch or _leaving: return
+		var r := await _beat(world.id, ep); if not is_host() or ep != _epoch or _leaving: return
 		if r.get("code") == "not_host": _dethroned(); return
 		var bad: Array = r.banned if r.get("banned") is Array else []; if _me.id in bad or r.get("code") == "banned": await leave(); Net.failed.emit(OUT); return
 		if not r.has("error"): _out(bad); if _debts().has(world.id) and not _sending: _send_up()
@@ -336,8 +334,8 @@ func _take_over() -> void:
 		if j.get("role") == "host" or j.has("error") and j.code != "away": break
 		await Account.wait(200)
 	if j.get("role") != "host": Net._yours.rpc_id(1, false); _asking = false; return
-	var ready := func(port: int) -> void:   # first the site knows the way to us, then everybody hears that there is one
-		await _beat(j.world.id, int(j.epoch), port); if Net._linked(): Net._yours.rpc_id(1, true)
+	var ready := func() -> void:   # we stand and have called the crossing, so everybody may hear that there is a way
+		await _beat(j.world.id, int(j.epoch)); if Net._linked(): Net._yours.rpc_id(1, true)
 		_passed = false; await Account.until(func(): return _passed or not Net._linked(), 700)
 	var r := await _run_it(j, me, s, ready); if me != _run: return
 	if r.has("error"): _again_in(me); return

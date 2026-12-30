@@ -56,7 +56,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
 | `scripts/news.gd` | What each version brought. Shown once after an update, and under *What's new* in the menu |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
-| `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through two routers, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
+| `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
 | `scripts/sim/passing.gd` | What goes along when another machine takes over a world that people are in |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |

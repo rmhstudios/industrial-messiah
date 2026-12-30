@@ -164,8 +164,8 @@ func _open(p: ENetMultiplayerPeer, port: int, upnp: bool) -> void:
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = null if keeper else PacketPeerUDP.new(); if _lan: _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT)
 	host_label = sim.parts.dev.value("hostname") if sim else ""; if host_label == "": host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
-	if keeper and not upnp: return   # nobody asks for the address: the site has seen it, and tells it only to who may come in
-	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _upnp = Thread.new(); _upnp.start(look_out.bind(port, upnp, func() -> String: return "") if keeper else look_out.bind(port, upnp))   # a server knows its own address, and tests have no business out there
+	if keeper: return   # everybody comes through the crossing of the site: nothing to open, and no address to find out
+	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _upnp = Thread.new(); _upnp.start(look_out.bind(port, upnp))   # a server knows its own address, and tests have no business out there
 
 # ---------------------------------------------------------------- being found
 ## at: addresses under which the crew can be reached. Everyone in it knows them, so everyone can pass them on.

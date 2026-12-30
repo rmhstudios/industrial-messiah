@@ -79,9 +79,10 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 |---|---|
 | Wrong password | Ask the owner. Capitals count |
 | This crew is full | 8 players are in |
+| Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
 | No answer, by address | The server is off, or a router or firewall blocks UDP port 24545 |
 
-Online worlds find their way through your routers by themselves. Nobody has to forward a port, and nobody is shown the address of another player. The game does learn the addresses it needs once code and password were right.
+Nobody has to forward a port for an online world, and no player ever learns the address of another. The world runs on the host's computer, and RMH Studios passes on what the games tell each other.
 
 ## Passwords
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 # Worlds that live on the site: real games against a stand-in for RMH Studios and its crossing, see tests/online.py. A minute or two. LOUD=1 says every step, JOBS=n plays n scenes side by side.
-# crew: sign in, a garden with a password, wrong words, and three who leave one after the other while the garden goes on. crash: the host is killed. line: no straight way, so all of it goes
-# over the crossing. heir: who should take over cannot. two: a host who stood still for too long finds another in his place. away: the site does not answer as the last one leaves, a save goes online and comes back, somebody is shut out.
+# crew: sign in, a garden with a password, wrong words, and three who leave one after the other while the garden goes on. crash: the host is killed. line: what goes over the crossing, and somebody
+# who is shut out. heir: who should take over cannot. two: a host who stood still for too long finds another in his place. away: the site does not answer as the last one leaves, a save goes online and comes back, somebody is shut out.
 cd "$(dirname "$0")/.."; exec python3 tests/online.py "${PORT:-27000}" "$@"

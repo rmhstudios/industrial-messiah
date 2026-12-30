@@ -10,7 +10,7 @@ const BEAT := 10000         ## ms between two signs of life for the site. It wai
 const QUIET := 8.0          ## seconds without a word from the host until we ask the site who runs the world now
 const LOST := 20000         ## ms for which we say that we have lost the host. If the site still hears him, it is only our line
 const HEARD := 14000        ## ms after which the site is sure whether it still hears a host
-const TAKE := 12000         ## ms the next host has to take over
+const TAKE := 12000         ## ms the next host has to take over, and one more for every 16 bytes that have to get there first
 const PUT := 1500           ## ms the save on the site may hold up a change of hosts
 const TRY := 90000          ## ms until we stop looking for a way back
 var busy := "": set = _say  ## what is under way, for the player. "" for nothing
@@ -265,19 +265,22 @@ func _hand_over() -> void:
 	var id: String = world.id; var ep := _epoch; var heirs := _heirs(); _leaving = -1; _held = true; _run += 1; var t0 := Time.get_ticks_msec()
 	_cover("The garden passes to %s" % _name(heirs[0]) if heirs else "The garden is put away"); _tell_all("passing", [heirs[0], _name(heirs[0])] if heirs else [0, ""]); var talk := [true]; _go_on_talking(talk)
 	Net.saver.finish(); Net.saver.start(Net.sim, Net.save_name, heirs); var e: String = Net.saver.finish(); if e != "": printerr("SAVE FAILED ", e)
-	_owe(id, ep); var b := FileAccess.get_file_as_bytes(Saves.file(_file(id))) if e == "" else PackedByteArray(); var up := [{}]; var send := func() -> void: up[0] = await _put(id, ep, b, 30000) if b else {error = e, code = "disk"}
+	_owe(id, ep); var b := FileAccess.get_file_as_bytes(Saves.file(_file(id))) if e == "" else Saves.bytes(_file(id)); var up := [{}]; var send := func() -> void: up[0] = await _put(id, ep, b, 30000) if b else {error = e, code = "disk"}
 	send.call(); var given := false
 	for p: int in heirs if b else []:
 		if not Net._alive(p): continue
 		_leaving = p; _took = 0; if p != heirs[0]: _tell_all("passing", [p, _name(p)])
-		Net._emit("yours", b, p); var r := await _write(_of(id, "/pass"), {epoch = ep, to = _people[p]}, 5000)
-		if r.get("code") == "not_host": break   # somebody else has it already
+		Net._emit("yours", b, p); var r := await _write(_of(id, "/pass"), {epoch = ep, to = _people.get(p, "")}, 5000)
+		if r.get("code") == "too_many": await Account.wait(1000); r = await _write(_of(id, "/pass"), {epoch = ep, to = _people.get(p, "")}, 5000)
+		if r.get("code") in ["not_host", "away"]: break   # somebody else has it already, or nobody can get it now
+		if r.has("error"): continue   # the site does not want this one
 		await Account.until(func(): return not up[0].is_empty(), maxi(0, PUT - (Time.get_ticks_msec() - t0)))   # the save first, but nobody waits long for it: the next host brings his own
-		Net._emit("go", [ep], p); given = await Account.until(func(): return _took != 0 or not Net._alive(p), TAKE) and _took == 1; if given: break
+		Net._emit("go", [ep], p); given = await Account.until(func(): return _took != 0 or not Net._alive(p), TAKE + b.size() / 16) and _took == 1; if given: break
 	_leaving = -1
-	if not given: await Account.until(func(): return not up[0].is_empty(), 12000); await _rest(id, ep)
+	if not given: await Account.until(func(): return not up[0].is_empty(), 30000)
+	var there: bool = not up[0].is_empty() and up[0].get("code", "not_host") == "not_host"; if not given and there: await _rest(id, ep)   # else the world stays ours for half a minute, and nobody opens an older one so soon
 	_tell_all("moved", []); await Account.until(func(): return Net.multiplayer.get_peers().is_empty(), 5000)
-	var there: bool = not up[0].is_empty() and up[0].get("code", "not_host") == "not_host"; if given or there: _owe(id, 0)   # it is there, or they have it. Else it is offered again, see `_pay`
+	if given or there: _owe(id, 0)   # it is there, or they have it. Else it is offered again, see `_pay`
 	talk[0] = false; print("ONLINE left after %d ms, %s" % [Time.get_ticks_msec() - t0, "handed over" if given else "put away" if there else "kept here"])
 ## So that nobody takes us for dead.
 func _go_on_talking(on: Array) -> void: await Account.wait(1000); while on[0] and Net.sim: _tell_all("passing", []); await Account.wait(1000)

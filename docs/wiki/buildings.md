@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -42,6 +42,12 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 - An Ark needs open rock in front of its gate, or the harvester is set down elsewhere.
 
 There are four veins of iron and three of copper on the rock where you land. In front of every other field lies a rock with one of each.
+
+## Walking among them
+
+- Buildings are solid where you see them. You can walk under arches and between pillars, step onto low ledges and stand on top.
+- Leaves, flowers, cloth and flames let you through, and so do turning wings and swinging arms.
+- If something is built on top of you, you can walk out through it.
 
 ## Rooms and roofs
 

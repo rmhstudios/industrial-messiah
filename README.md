@@ -34,7 +34,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | WASD, Shift, Space | walk, run, jump | B | build |
 | Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
-| Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
+| Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
 | Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
@@ -74,6 +74,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.
 
 **Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
+
+**Scarlet cords are the quick way over the fields.** Each post ties itself to the nearest one within 80 m that it sees. Jump at a cord or stand under it and press E, and it carries you the way you look. Jump or E lets go, with all your speed. Press E at the foot of a post to tie a cord to another one by hand, or to untie it.
 
 **Halos stop fast blades.** Hold the attack for a slow one.
 

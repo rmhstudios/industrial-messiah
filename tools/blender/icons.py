@@ -110,12 +110,22 @@ def blessing(n):
     for k, (l, w, b) in enumerate(((.50,.115,.05),(.29,.090,-.07),(.41,.105,.06),(.33,.100,-.05),(.47,.110,-.06),(.27,.085,.08),(.44,.105,.04),(.35,.095,-.07))):   # the point leans to one side, as a flame does
         a = k*45+(4,-3,2,-5,3,5,-4,2)[k]; M.poly('gild' if k % 2 == 0 else 'copper', [turn(q, a) for q in ((-w,.43),(-w*.92,.43+l*.35),(b*.5-w*.45,.43+l*.72),(b,.43+l),(b*.6+w*.35,.43+l*.70),(w*.92,.43+l*.32),(w,.43))][::-1], .07, (0,0,0), (90,0,0), .012)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
+def cord():
+    """The head of a post, short and stout, with the cord running through its ring: the whole of it would be a stroke."""
+    import tempfile; from kit import Model; from eden import limb, ring_
+    M = Model('cord'); M.fine = .3; limb(M, 'marble', [Vector((0,0,z)) for z in (-.62,-.40,-.20,0,.12)], .115, .100, 14, .02, 3.)
+    for s in (-1,1): K = [Vector((s*.27*math.sin(t*math.pi)**.8, 0, .08+.74*t)) for t in [k/14 for k in range(15)]]; M.tube('marble', K[:13], .058, 12, .036); M.ball('gild', K[12], .056)
+    M.lathe('gild', (0,0,.03), [(.10,0),(.15,.03),(.16,.08),(.13,.13),(.09,.14)], 18); R = Vector((0,0,.55)); ring_(M, 'gild', R, (.25,1,0), .135, .034, 30, 12)
+    M.tube('scarlet', [Vector((.125+.02,0,0))+Vector((-.145+.145*math.cos(a)*1.0, .145*math.sin(a), -.44+.030*a)) for a in [k*math.tau/16 for k in range(16*2+9)]], .050, 10)
+    for s in (-1,1): M.tube('scarlet', [R+Vector((s*.86*u, -s*.10*u, (.36 if s > 0 else .02)*u-.16*4*u*(1-u)*.5-.02)) for u in [k/12 for k in range(13)]], .056, 12)
+    d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/cord.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
     elif n == 'chariot': chariot()
     elif n == 'lampstand': lampstand()
+    elif n == 'cord': cord(); s = bpy.context.scene
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     elif n == 'blessing': blessing(n); s = bpy.context.scene
@@ -137,7 +147,7 @@ for n in sys.argv[1:]:
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
     P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing')) else -.15); c = (lo + hi)/2
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter', 'lampstand', 'blessing') or n.startswith(('curse_', 'beast_')):   # long and thin: frame what is seen, not the box around it
+    if n in ('old', 'thopter', 'lampstand', 'blessing', 'cord') or n.startswith(('curse_', 'beast_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

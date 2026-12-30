@@ -9,7 +9,7 @@ from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, pl
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
 from numpy import abs as np_abs, sin as np_sin, minimum as np_min
-kit.COL.update(fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -2184,6 +2184,21 @@ def lampstand(M):
         k = 1.12 if x == 0 else 1.; M.lathe('gild', (x,0,z-.05), [(.022,0),(.040*k,.012),(.030,.030),(.052*k,.062),(.070*k,.105),(.064*k,.108),(.040*k,.075),(.01,.070)], 10)
         for j in range(5): a = j*tau/5+n*.7; o = Vector((cos(a),sin(a),0)); petal(M, 'white' if n in (2,3) else 'sail', Vector((x,0,z+.005))+o*.036, o*.85+Vector((0,0,.80)), Vector((0,0,1))-o*.6, .135*k, .108*k, .30, .55, .22, 4, 3, .006)
         M.ball('stem', (x,0,z-.030), .036*k, (1,1,.6), 8)
+@model
+def cord(M):
+    """Joshua 2:18, "this line of scarlet thread": a white bough set in stones, wound about with the cord, and at its head a golden ring in a crook. The cords hang from the ring, so its middle is at Data.CORD.hook."""
+    M.fine = .5; M.floor = .35; Z = 4.35
+    for i in range(7): a = i*tau/7+.2; r = .30+.05*(i % 2); M.ball('concrete2', (cos(a)*r,sin(a)*r,-.02), .16+.03*(i % 3), (1,.86,.72), 12, rot=(0,0,a))
+    M.lathe('marble', (0,0,-.30), [(.24,0),(.24,.42),(.20,.50),(.15,.53),(.02,.53)], 14)
+    P = [Vector((.035*sin(z*1.7),.03*cos(z*2.1)-.03,z)) for z in [k*.25-.10 for k in range(15)]]; P[-1] = Vector((0,0,3.40)); limb(M, 'barkwhite', P, .150, .092, 12, .05, 3.)
+    for s in (-1,1):   # two arms bend out and up and hold the ring between them
+        K = [Vector((s*.30*sin(t*pi)**.8, 0, 3.36+1.34*t)) for t in [k/12 for k in range(13)]]; M.tube('barkwhite', K[:12], .062, 8, .030); M.ball('gild', K[11], .042, (1,1,1), 8)
+    ring_(M, 'gild', (0,0,Z), (0,1,0), .150, .030, 22, 7); M.lathe('gild', (0,0,3.24), [(.10,0),(.135,.03),(.145,.09),(.12,.15),(.09,.17)], 14)
+    ring_(M, 'gild', (0,0,.24), (0,0,1), .165, .026, 16, 6); ring_(M, 'gild', (0,0,1.22), (0,0,1), .135, .018, 16, 6)
+    turns = 15; H = [Vector((cos(a)*(.165-.050*t),sin(a)*(.165-.050*t),1.30+1.86*t))+Vector((.035*sin((1.30+1.86*t)*1.7),.03*cos((1.30+1.86*t)*2.1)-.03,0)) for t, a in [(k/(turns*10), k/10*tau) for k in range(turns*10+1)]]; M.tube('scarlet', H, .040, 7)
+    M.ball('scarlet', H[0]+Vector((.03,.02,0)), .070, (1,1,.8), 8)   # the knot, and its two ends
+    for s, l in ((-1,.62),(1,.46)): Q = [H[0]+Vector((.05+.10*t, s*(.03+.10*t), -l*t-.03*sin(t*9))) for t in [k/8 for k in range(9)]]; M.tube('scarlet', Q, .026, 6, .022); M.lathe('scarlet', Q[-1]-Vector((0,0,.13)), [(.012,0),(.050,.02),(.034,.10),(.018,.14)], 8)
+    [sprig(M, (.42*cos(a),.42*sin(a)), 5, k+4) for k, a in enumerate((.7,2.9,4.9))]
 @model
 def lampfire(M):   # stands where the lampstand stands, while it has power. In `wick`, which no fog hides: the way home in the darkness
     M.fine = 9

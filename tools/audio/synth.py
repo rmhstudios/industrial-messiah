@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -389,7 +389,19 @@ def flood():
     beat = lambda k: filt(noise(.16), 260*k, 1500*k)*env(.16, .035, None, 2.2) + filt(noise(.16), 1800, 6000)*env(.16, .05, None, 2.6)*.30
     def coo(l, f, a): t = T(l); p = np.cumsum(f*(1 + .10*np.sin(np.pi*t/l)**2))/SR; return (np.sin(TAU*p) + .22*np.sin(TAU*p*2 + .6) + .06*np.sin(TAU*p*3))*(1 + .10*np.sin(TAU*21*t))*np.sin(np.pi*t/l)**1.2*a + breathe(l, 400, 1300, .4)*.05*a
     l = 3.2; x = mix(2.7, *[(i*.115 + .006*i*(i - 1), beat(1 + .05*(i % 2))*(.34 + .07*i if i < 6 else .76 - .16*(i - 6))) for i in range(9)], (1.40, breathe(.35, 700, 3600, .25)*.22), (1.70, coo(.26, 440, .55)), (2.0, coo(.62, 587.3, .9))); save('dove_leaf', verb(x, 2.2, .30, 3400)[:int(l*SR)]*np.clip((l - T(l))/.4, 0, 1)[:, None], .42); R = keep
+def cord():
+    """Riding along the scarlet cord, four seconds in a circle: hands and a leather strap run over its strands, thirty a second, the cord sings under it in D and A, and air goes by. The game plays it faster the
+    faster one rides. `take` is the moment one catches hold, or goes over a post: leather claps round it, the cord gives and twangs, and the golden ring answers."""
+    global R; keep, R = R, np.random.default_rng(140); d = 4.
+    def ride(l):
+        t = T(l); f = lambda q: round(q*d)/d; lay = f(30)*t + .25*np.sin(TAU*f(.5)*t) + .12*np.sin(TAU*f(1.25)*t + 1); tick = np.exp(-((lay % 1)/.16)**2) + .6*np.exp(-(((lay + .42) % 1)/.13)**2)
+        rub = filt(noise(l), 900, 3600)*tick*.55 + filt(noise(l), 260, 900)*tick*.75 + filt(noise(l), 2600, 8000)*.10*wobble(l, 5, .6)
+        hum = sum(np.sin(TAU*f(q)*t + p + .35*np.sin(TAU*f(30)*t))*a*(.75 + .25*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((146.8, .7, 0, 1), (220., .55, 1.3, 2), (293.7, .30, 2.1, 3), (440., .12, .6, 2)))
+        return rub + hum*.20 + filt(noise(l), 300, 1500)*.18*wobble(l, 2, .5)
+    save('cord', ring(d, .8, ride), .55, 3, None)
+    t = T(.9); f = 146.8*(1 + .5*np.exp(-t*16)); p = np.cumsum(f)/SR; twang = sum(np.sin(TAU*p*k + k)*np.exp(-t*(5 + 2.6*k))/k**.9 for k in range(1, 9))*np.clip(t/.002, 0, 1)
+    save('cord_take', verb(mix(1.0, (0, filt(noise(.07), 700, 4200)*env(.07, .001, .06, 3)*.55), (0, thump(.16, 190, 80)*.45), (.012, filt(twang, 110)*.42), (.05, brass(.8, 1174.7, 5.5)*.07), (.05, brass(.8, 880., 5.)*.05)), 1.2, .18, 4200)[:int(1.1*SR)], .6); R = keep
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord)[a]()

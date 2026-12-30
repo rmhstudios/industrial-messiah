@@ -2773,6 +2773,58 @@ func test_poses() -> void:
 	for i in 60:
 		f.put(ids[TUMBLE], at[TUMBLE], yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(0.016, Vector3.ZERO, 200.0, [], 8); for j in [14, 15]: low = minf(low, f.joint(ids[TUMBLE], j).origin.y) if i > 20 else low
 	ok(low > 0.02 and f.joint(ids[TUMBLE], 2).origin.y > 1.3, "on their feet again: %.2f" % low)
+## What one does fast: slide, along a wall, over an edge, on a cord, a dash, and in the water. acts: [action, metres a second along, sideways to the right, up, seconds]. -> what the joints did, from the feet.
+const SWIFT := {slide = 27, wall_l = 28, wall_r = 29, vault = 30, hang = 31, dash = 7, fall = 13, swim = 26, run = 0, cut = 4}
+func _swift(acts: Array, high := 0.0, tool := 0, fps := 120.0, eyes := false) -> Dictionary:
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var p := Vector3(0, high, 0); var dt := 1.0 / fps; var held := []; var r := {sane = true, turn = 0.0, leap = 0.0, eye = 0.0, calm = 0.0, low = 9.0, tip = "", look = "", f = f, id = id, neck = [], at = "", steps = 0, on = ""}
+	for a: Array in acts:
+		for i in roundi(a[4] * fps):
+			p += Vector3(a[2], a[3], -a[1]) * dt; f.eyes(id, eyes, 0.0, 0.0); f.put(id, p, 0.0, 0.0, SWIFT[a[0]], Vector2(a[1], a[2]).length(), 0.0, tool, 0.0, 0.0); f.update(dt, p, 100.0, [], 2); r.steps += f.landed().size() / 7
+			var now := []; for j in 16: now.append(f.joint(id, j))
+			var n := f.neck(id); if r.neck and n.distance_to(r.neck[-1]) * fps > r.eye: r.eye = n.distance_to(r.neck[-1]) * fps; r.look = "%s %.2f s" % [a[0], i * dt]
+			if r.neck and i * dt > 0.35: r.calm = maxf(r.calm, n.distance_to(r.neck[-1]) * fps)
+			r.neck.append(n); held.append(now + [p]); var long := roundi(fps / 12.0); if held.size() > long:   # bodies are drawn on twos
+				var last: Array = held[-1 - long]; for j in 16:
+					r.sane = r.sane and now[j].is_finite(); if j in [11, 3]: continue
+					var by: float = (now[j].basis.orthonormalized() * last[j].basis.orthonormalized().transposed()).get_rotation_quaternion().get_angle(); if by > r.turn: r.turn = by; r.at = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+					var on: float = (now[j].origin - p).distance_to(last[j].origin - last[16]); if on > r.leap: r.leap = on; r.on = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+			for s: Array in [[14, Vector3(0, -0.1, -0.13)], [15, Vector3(0, -0.1, -0.13)], [14, Vector3(0, -0.1, 0.09)], [15, Vector3(0, -0.1, 0.09)], [7, Vector3.ZERO], [10, Vector3.ZERO], [0, Vector3.ZERO]]: var y: float = (now[s[0]] * s[1]).y - p.y; if y < r.low: r.low = y; r.tip = "%s %.2f s, joint %d" % [a[0], i * dt, s[0]]
+	r.pos = p; r.joint = func(j: int) -> Vector3: return f.joint(id, j).origin - p
+	r.head = func() -> Vector3: return (f.joint(id, 1).basis * Vector3.UP).normalized()
+	return r
+func test_swift_poses() -> void:
+	# Low on the ground, never in it, and the eye sinks to a crouch.
+	for tool in [0, 1, 3]:
+		var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.8]], 0.0, tool); var eye: float = r.neck[-1].y
+		ok(r.sane and eye > 0.6 and eye < 1.0, "a slide with tool %d: eye at %.2f m" % [tool, eye]); ok(r.low > -0.09, "nobody slides through the ground: %.3f m at %s" % [r.low, r.tip]); ok(r.joint.call(15).z < -0.45 and r.joint.call(14).z > r.joint.call(15).z + 0.3, "one leg ahead, one folded: %s %s" % [r.joint.call(15), r.joint.call(14)])
+	var cut := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.6], ["cut", 9.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y < 1.05, "whoever strikes in a slide stays down: %.2f m" % cut.neck[-1].y); cut = _swift([["run", 8.0, 0.0, 0.0, 0.6], ["cut", 8.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y > 1.25, "who runs does not: %.2f m" % cut.neck[-1].y)
+	# Along a wall: leaning away from it, feet on it by turns.
+	for sd: float in [-1.0, 1.0]:
+		var name: String = "wall_l" if sd < 0.0 else "wall_r"; var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], [name, 8.0, 0.0, 0.3, 0.7]], 3.0); var lean := rad_to_deg(asin(-r.head.call().x * sd)); ok(r.sane and lean > 14.0 and lean < 32.0, "%s: %.0f degrees away from the wall" % [name, lean])
+		var near := 9.0; var far := -9.0; var f: NativeFigures = r.f; var p: Vector3 = r.pos; var first := 9.0; var other := -9.0
+		for i in 90: p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2); for j in [14, 15]: var x: float = (f.joint(r.id, j).origin - p).x * sd; near = minf(near, x); far = maxf(far, x)
+		for i in 60: var d: float = f.joint(r.id, 14).origin.z - f.joint(r.id, 15).origin.z; first = minf(first, d); other = maxf(other, d); p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2)
+		ok(far > 0.25 and far < 0.50 and near > -0.1, "%s: the feet are at the wall, not in it: %.2f to %.2f m" % [name, near, far]); ok(first < -0.3 and other > 0.3, "and run: %.2f %.2f" % [first, other])
+	# On a cord both hands are where it is, however fast it goes.
+	for v: float in [0.0, 8.0, 20.0, 40.0]:
+		var r := _swift([["fall", v, 0.0, -1.0, 0.4], ["hang", v, 0.0, -0.05 * v, 0.9]], 90.0); var f: NativeFigures = r.f; var hands := [f.shown(r.id, 12).origin - r.pos, f.shown(r.id, 5) * Vector3(-0.002, -0.345, -0.045) - r.pos]; ok(r.sane and hands.all(func(h): return absf(h.y - 2.25) < 0.12), "on a cord at %.0f m/s: hands at %s" % [v, hands])
+	# A dash goes where they go, stays low, and turns nobody over.
+	for d: Vector2 in [Vector2(0, 13), Vector2(0, -13), Vector2(13, 0), Vector2(-13, 0)]:
+		var r := _swift([["run", 0.0, 0.0, 0.0, 0.5], ["dash", d.y, d.x, 0.0, 0.16]]); var up: Vector3 = r.head.call(); ok(r.sane and up.y > 0.45 and r.neck[-1].y < 1.40, "a dash to %s: head up %s, eye at %.2f m" % [d, up, r.neck[-1].y]); ok(r.low > -0.09, "not in the ground: %.2f" % r.low)
+	# In the water: head first where they go, down, level and up. On top the face stays over it.
+	var swim := {top = [[["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.6, 0.0, 0.0, 1.5]], 0.45, 0.95], down = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 0.0, 0.0, -3.4, 1.6]], -1.1, -0.85], dive = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 2.5, 0.0, -2.5, 1.4]], -0.95, -0.45], level = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.0], ["swim", 3.4, 0.0, 0.0, 1.0]], -0.35, 0.35], up = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.2], ["swim", 1.5, 0.0, 2.5, 1.0]], 0.60, 1.1]}
+	for k: String in swim:
+		for eyes in [false, true]:
+			var r := _swift(swim[k][0], 0.0, 0, 120.0, eyes); var up: Vector3 = r.head.call(); ok(r.sane and up.y > swim[k][1] and up.y < swim[k][2], "swimming %s: head towards %s" % [k, up]); ok(r.eye < 9.0 and r.calm < 1.0 and r.neck.all(func(n): return n.y > 0.85 and n.y < 1.65 and Vector2(n.x, n.z).length() < 0.6), "%s: the eye stays with it: %.1f m/s (%s), then %.1f, %.2f m" % [k, r.eye, r.look, r.calm, r.neck.map(func(n): return n.y).min()]); ok(r.steps <= 2, "%s: no steps in the water: %d" % [k, r.steps])
+	var glide := _swift([["swim", 1.0, 0.0, -3.0, 0.8], ["swim", 9.0, 0.0, 0.0, 0.9]]); var g: NativeFigures = glide.f; var chest: Transform3D = g.joint(glide.id, 1); for j in [6, 9]: ok((chest.basis.orthonormalized().inverse() * g.joint(glide.id, j).basis * Vector3.DOWN).y < -0.5, "in a fast glide the arms lie along the body")
+	var hint := NativeFigures.new(); hint.setup(1); var h := hint.spawn(0, 1.0); var q := Vector3.ZERO
+	for i in 180: q.z -= 3.4 / 120.0; hint.put(h, q, 0.0, 0.0, 26, 3.4, 0.0, 0, 0.0, 0.0); hint.meet(h, 4.0); hint.update(1.0 / 120.0, q, 100.0, [], 1)
+	ok((hint.joint(h, 1).basis * Vector3.UP).normalized().y < 0.35, "whoever is told of four metres of water lies level at once")
+	# From one into the next nothing jumps, at any frame rate.
+	var chains := {wade = [["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.0, 0.0, 0.0, 0.8], ["run", 3.0, 0.0, 0.0, 0.5]], slide_run = [["run", 8.0, 0.0, 0.0, 0.5], ["slide", 9.0, 0.0, 0.0, 0.6], ["run", 8.0, 0.0, 0.0, 0.5]], slide_jump = [["slide", 9.0, 0.0, 0.0, 0.6], ["fall", 9.0, 0.0, 5.0, 0.1], ["fall", 9.0, 0.0, 3.0, 0.1], ["fall", 9.0, 0.0, 1.0, 0.1], ["fall", 9.0, 0.0, -1.0, 0.1], ["fall", 9.0, 0.0, -3.0, 0.1], ["slide", 9.0, 0.0, 0.0, 0.4]], wall_fall = [["wall_l", 8.0, 0.0, 0.5, 0.6], ["fall", 7.0, 3.0, 4.0, 0.4], ["wall_r", 8.0, 0.0, 0.5, 0.5]], vault_run = [["run", 6.0, 0.0, 0.0, 0.5], ["vault", 4.0, 0.0, 3.0, 0.35], ["run", 6.0, 0.0, 0.0, 0.5]], dash_run = [["run", 8.0, 0.0, 0.0, 0.5], ["dash", 13.0, 0.0, 0.0, 0.22], ["run", 8.0, 0.0, 0.0, 0.4]], dash_air = [["fall", 8.0, 0.0, 2.0, 0.3], ["dash", 0.0, 13.0, 0.0, 0.22], ["fall", 0.0, 9.0, -2.0, 0.4]], cord = [["fall", 9.0, 0.0, 2.0, 0.3], ["hang", 14.0, 0.0, -1.0, 0.7], ["fall", 14.0, 0.0, -3.0, 0.5]], fast = [["run", 8.0, 0.0, 0.0, 0.3], ["fall", 40.0, 0.0, 5.0, 0.1], ["fall", 40.0, 0.0, 3.0, 0.1], ["fall", 40.0, 0.0, 1.0, 0.1], ["fall", 40.0, 0.0, -1.0, 0.1], ["fall", 40.0, 0.0, -3.0, 0.1], ["fall", 40.0, 0.0, -5.0, 0.1], ["fall", 40.0, 0.0, -7.0, 0.1], ["fall", 40.0, 0.0, -9.0, 0.1], ["slide", 38.0, 0.0, 0.0, 0.5]], fish = [["run", 1.0, 0.0, 0.0, 0.3], ["swim", 2.0, 0.0, -3.0, 0.8], ["swim", 4.0, 0.0, 5.0, 0.5], ["fall", 4.0, 0.0, 5.0, 0.1], ["fall", 4.0, 0.0, 3.0, 0.1], ["fall", 4.0, 0.0, 1.0, 0.1], ["fall", 4.0, 0.0, -1.0, 0.1], ["fall", 4.0, 0.0, -3.0, 0.1], ["fall", 4.0, 0.0, -5.0, 0.1], ["swim", 3.0, 0.0, -1.0, 0.6]]}
+	for k: String in chains:
+		for fps: float in [40.0, 120.0]:
+			var r := _swift(chains[k], 50.0 if k in ["wall_fall", "dash_air", "cord", "fish"] else 0.0, 0, fps); ok(r.sane and r.turn < 2.7 and r.leap < 1.15, "%s at %.0f frames: within a twelfth a joint turns %.2f rad (%s), goes %.2f m (%s)" % [k, fps, r.turn, r.at, r.leap, r.on]); ok(r.eye < 9.0, "%s: the eye %.1f m/s (%s)" % [k, r.eye, r.look])
 ## On a ladder hands and feet take turns as far as they rise, rest when they rest, and nobody takes steps.
 func test_climb_pose() -> void:
 	const CLIMB := 25; var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var y := 0.0; var gap := [9.0, -9.0]; var rest := 0.0; var sane := true; var landed := 0
@@ -5637,3 +5689,61 @@ func test_follow() -> void:
 	var s := rains(); ok(Part.new().cargo() == [], "nothing by itself"); Part.new().unload({}); Part.new().follow(null); var a := Mantle.new(); a.worn = {A = [1, 2]}; var b := Mantle.new(); b.follow(a); a.worn.A[0] = 9; ok(b.worn == {A = [1, 2]}, "a copy")
 	s.rules.pranks = false; var seen := []; for k in s.parts: seen.append(k)
 	var n: Sim = s.parts.flood.heir(); ok(n.rules == s.rules and n.parts.keys() == seen and n.players.is_empty() and n.time == 0.0 and not n.finished and n.level == 0, "the same rules in a young world"); n.rules.pranks = true; ok(not s.rules.pranks, "its own"); s.forget(); n.join(1, "A"); run(n, 5); ok(n.parts.flood.phase == 0, "and it lives by itself")
+
+# ---------------------------------------------------------------- the scarlet cord
+func cord_(s: Sim, t: Vector2i, who := 1) -> Factory.B: var p: Sim.P = s.players[who]; p.pos = s.terrain.at(Vector2(t) * 2.0 + Vector2(1, 4)); s.request(who, "build", ["cord", t, 0]); s.tick(); return s.fac.at(t)
+func tied_(s: Sim, a: Vector2i, b: Vector2i) -> bool: return s.parts.cords.ties.has(Cords.key(a, b))
+## Two tiles as far apart as `far` metres, between which land stands or not.
+func sight_(s: Sim, far: float, blocked: bool) -> Array:
+	for i in 4000:
+		var a := Vector2i(Vector2.from_angle(i * 2.4) * (40.0 + i * 0.05)); var b := a + Vector2i(Vector2.from_angle(i * 0.9) * far * 0.5); if s.fac.can_place("cord", a) != "" or s.fac.can_place("cord", b) != "": continue
+		if (Cords.bars(s.terrain, Cords.ring(s.fac, a), Cords.ring(s.fac, b)) != "") == blocked: return [a, b]
+	return []
+func test_cords() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var had: Dictionary = s.storage.duplicate(); s.tick(); ok(told_(said, "cords").is_empty(), "nothing is said of none")
+	var a := Vector2i(20, 24); var b := Vector2i(32, 24); var far := Vector2i(26, 44); ok(cord_(s, a) != null and c.ties.is_empty() and had.plate - s.storage.plate == 6 and had.wire - s.storage.wire == 4, "the first hangs alone, and costs 6 and 4")
+	cord_(s, far); ok(tied_(s, a, far), "the second takes it: %s" % [c.ties]); cord_(s, b); ok(tied_(s, a, b) and not tied_(s, b, far) and c.ties.size() == 2, "the third the nearest"); var m: Array = told_(said, "cords"); ok(m.size() == 2 and m[1][2] == 0 and Cords.read(m[1][1]) == c.ties, "everybody is told, each time")
+	ok(s.welcome(2).parts.cords.ties == Cords.flat(c.ties), "and who joins")
+	# by hand
+	s.request(1, "cord_tie", [b, far]); ok(tied_(s, b, far), "tied by hand"); s.request(1, "cord_tie", [far, b]); ok(c.ties.size() == 3, "once"); s.request(2, "cord_untie", [far, b]); ok(tied_(s, b, far), "not from the other end of the works" if s.players[2].pos.distance_to(s.terrain.at(Vector2(b) * 2.0)) > 60 else "")
+	s.request(1, "cord_untie", [far, b]); ok(not tied_(s, b, far), "untied, whichever comes first"); run(s, 2.5); ok(not tied_(s, b, far) and c.ties.size() == 2, "and nothing ties it again")
+	for bad in [[], [a], [a, a], [a, "b"], [a, Vector2i(500, 500)], [a, b, far], [null, null], [1, 2], [Vector2(a), Vector2(b)]]: s.request(1, "cord_tie", bad); s.request(1, "cord_untie", bad)
+	ok(c.ties.size() == 2, "nonsense does nothing"); s.players[1].dead = 3.0; s.request(1, "cord_untie", [a, b]); ok(c.ties.size() == 2, "nor do the fallen"); s.players[1].dead = 0.0
+	# one that is taken away takes its cords along, one that is broken gets them back
+	s._kill_building(s.fac.at(a), true); s.tick(); ok(c.ties.is_empty() and c.fallen.size() == 2, "broken: %s %s" % [c.ties, c.fallen]); var o := reopened(s); ok(o.parts.cords.fallen == c.fallen, "kept in mind"); s.players[1].pos = s.terrain.at(Vector2(a) * 2.0 + Vector2(1, 4)); s.request(1, "mend", []); s.tick(); ok(s.fac.at(a) != null and c.ties.size() == 2 and c.fallen.is_empty(), "raised again, tied as before")
+	s.request(1, "remove", [s.fac.at(a).id]); s.tick(); ok(c.ties.is_empty() and c.fallen.is_empty(), "taken down: gone"); run(s, 2.5); ok(c.ties.is_empty(), "those that are left do not look for another"); cord_(s, a); ok(c.ties.size() == 1 and tied_(s, a, b), "a new one ties itself like any other")
+func test_cord_limits() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var m := Vector2i(24, 30); cord_(s, m)
+	var round: Array[Vector2i] = []; for i in 6: round.append(m + Vector2i(Vector2.from_angle(i * TAU / 6.0 + 0.2) * 9.0))
+	for i in 6: s.fac.add("cord", round[i], 0); c.sync(); c.ties.clear(); for t in round.slice(0, i + 1): if Cords.count(c.ties, m) < 4: c.ties[Cords.key(m, t)] = true
+	ok(Cords.count(c.ties, m) == 4, "four"); said.clear(); s.request(1, "cord_tie", [m, round[5]]); ok(Cords.count(c.ties, m) == 4 and toasts_(said).size() == 1, "and no fifth: %s" % [toasts_(said)])
+	var near: Vector2i = m + Vector2i(1, 3); s.fac.add("cord", near, 0); c.sync(); ok(not tied_(s, near, m) and Cords.count(c.ties, near) == 1, "a new one takes the nearest that has room"); ok(Cords.pick(s.fac, s.terrain, [m], c.ties, near) == Vector2i.MAX, "or none")
+	# land, and how far
+	for far in [38.0, 70.0]: for no in [true, false]:
+		var t := crew_(["A"])[0] as Sim; var l := sight_(t, far, no); ok(l.size() == 2, "a place with%s sight over %d m" % ["out" if no else "", far]); if l.is_empty(): continue
+		cord_(t, l[0]); cord_(t, l[1]); ok(tied_(t, l[0], l[1]) != no, "%d m, %s" % [far, "land between" if no else "clear"])
+	var t := crew_(["A"])[0] as Sim; var a := Vector2i(-20, 30); cord_(t, a); cord_(t, a + Vector2i(41, 0)); ok(t.parts.cords.ties.is_empty(), "82 m are too far"); cord_(t, a + Vector2i(1, 0)); ok(not tied_(t, a, a + Vector2i(1, 0)), "and 2 m too near")
+	# over a lake it counts from the water, not from the bed
+	var land := t.terrain; var o := Vector2.INF; for i in 40000: var p := Vector2.from_angle(i * 2.4) * (30.0 + i * 0.02); if range(-4, 5).all(func(k): return land.height(p.x + k * 2.0, p.y) < land.level - 1.5): o = p; break
+	var over := func(up: float) -> String: return Cords.bars(land, Vector3(o.x - 8.0, land.level + up, o.y), Vector3(o.x + 8.0, land.level + up, o.y))
+	ok(o.is_finite() and over.call(1.2) != "" and over.call(3.0) == "", "over a lake: %s %s" % [o, over.call(1.2)])
+	# the shape of one
+	var x := Vector3(0, 5, 0); var y := Vector3(60, 9, 20); ok(Cords.along(x, y, 0.0) == x and Cords.along(x, y, 1.0) == y and Cords.along(x, y, 0.5).y < 7.0 and Cords.along(x, y, 0.5).y > 5.8, "it sags a little: %s" % Cords.along(x, y, 0.5))
+	var w := Cords.way(x, y, 0.3); ok(w.dot((Cords.along(x, y, 0.301) - Cords.along(x, y, 0.299)).normalized()) > 0.99999, "and runs where it says")
+## Saves, tablets, houses on it, and strange data.
+func test_cords_kept() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var c: Cords = s.parts.cords; var l: Array[Vector2i] = [Vector2i(20, 24), Vector2i(30, 24), Vector2i(30, 34)]; for t in l: cord_(s, t)
+	s.request(1, "cord_tie", [l[0], l[2]]); ok(c.ties.size() == 3, "a ring of three"); s.request(1, "cord_untie", [l[0], l[1]]); var o := reopened(s); run(o, 2.5); ok(o.parts.cords.ties == c.ties and c.ties.size() == 2, "opened again as it was: %s" % [o.parts.cords.ties])
+	for t in l: s.request(1, "cord_untie", [t, l[2]]); s.request(1, "cord_untie", [t, l[1]])
+	ok(c.ties.is_empty(), "all untied"); o = reopened(s); run(o, 2.5); ok(o.parts.cords.ties.is_empty(), "stay so"); var d := s.to_save(); d.parts.erase("cords"); o = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(o, 1.5); ok(o.parts.cords.ties.size() == 2, "a save that says nothing of them: they tie themselves")
+	ok(Sim.new(3).parts.cords.keep() == {}, "nothing to keep, nothing kept"); c.follow(o.parts.cords); ok(c.ties.is_empty(), "none goes over into the next garden")
+	for bad in [{}, {ties = 3}, {ties = [1, 2, 3, 4]}, {ties = PackedInt32Array([1])}, {ties = PackedInt32Array([1, 2, 3, 4])}, {ties = PackedInt32Array([l[0].x, l[0].y, l[0].x, l[0].y])}, {ties = PackedInt32Array([l[0].x, l[0].y, 900, 900]), fallen = "x"}, {fallen = PackedInt32Array([l[0].x, l[0].y, 5, 5])}, {ties = null, fallen = {}}]:
+		c.take(bad); ok(c.ties.is_empty() and c.fallen.is_empty(), "nonsense: %s" % bad)
+	c.take({ties = PackedInt32Array([l[1].x, l[1].y, l[0].x, l[0].y, l[0].x, l[0].y, l[1].x, l[1].y])}); ok(c.ties.size() == 1, "one of the same twice"); s.tick()
+	# a tablet with two on it
+	s.request(1, "carve", ["Line", Rect2i(20, 24, 11, 1)]); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].n == 2, "two posts carved"); var n := c.ties.size(); s.players[1].pos = s.terrain.at(Vector2(-60, 40)); s.request(1, "tablet_lay", [1, Vector2i(-40, 24), 0]); run(s, 1.0); ok(s.fac.at(Vector2i(-40, 24)) != null and s.fac.at(Vector2i(-30, 24)) != null, "it lies: %s" % [toasts_(q[1])])
+	ok(tied_(s, Vector2i(-40, 24), Vector2i(-30, 24)) and c.ties.size() == n + 1, "laid down they are tied to each other: %s" % [c.ties]); s.request(1, "tablet_back", []); run(s, 1.5); ok(s.fac.at(Vector2i(-40, 24)) == null and c.ties.size() == n, "and taken back")
+	# raiders break one
+	s._kill_building(s.fac.at(l[0]), true); s.ruins.clear(); run(s, 1.5); ok(c.ties.is_empty() and c.fallen.is_empty(), "rubble that is cleared away takes its cords with it")
+	# whoever hangs on one is not heard on the grass
+	var p: Sim.P = s.players[1]; var at := Data.erg_center(0); p.pos = s.terrain.at(at) + Vector3.UP * 2.0; p.moving = true; p.run = true; p.anim = 0; var loud := s.noises().size(); p.anim = Cords.HANG; ok(s.noises().size() == loud - 1, "serpents do not hear whoever hangs")

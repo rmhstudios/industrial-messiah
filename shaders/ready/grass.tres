@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=4]
+
+[ext_resource type="Shader" path="res://shaders/grass.gdshader" id="1_3ctmj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_3ctmj")
+shader_parameter/tint = Color(0.1, 0.2, 0.08, 1)
+shader_parameter/tint2 = Color(0.2, 0.3, 0.1, 1)
+shader_parameter/through = 0.35
+shader_parameter/level = -999.0
+shader_parameter/thin = 1.0
+shader_parameter/push = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/push_n = 0

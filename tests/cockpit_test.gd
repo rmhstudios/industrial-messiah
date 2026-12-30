@@ -993,7 +993,7 @@ func test_smitten() -> void:
 func test_bells_hands() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("bells"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.yaw = 0.0; s.raid_t = 1e9; s.storm_t = 1e9; bo.pos = w.terrain.at(p.p2() + Vector2(0, -8))
 	var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
-	r.put.call("workshop", Factory.tile(p.pos) + Vector2i(1, 0)); r.go.call(0.3); w.hud.open("workshop"); for i in 20: w.hud._frame(0.05)
+	r.put.call("workshop", Factory.tile(p.pos) + Vector2i(1, 0)); r.go.call(0.3); Armoury.page = 1; w.hud.open("workshop"); for i in 20: w.hud._frame(0.05)
 	var press: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Press" and b.is_visible_in_tree()); ok(press.size() == 1, "one card to press them: %d" % press.size()); if press: press[0].pressed.emit()
 	r.go.call(0.3); for i in 3: w.hud._frame(0.05)
 	ok(f.n == 3 and s.parts.bells.have.get(1, 0) == 3, "three of them: %d, %s" % [f.n, s.parts.bells.have]); ok(w.hud.win.find_children("*", "Label", true, false).any(func(q): return q.text == "3 bells" and q.is_visible_in_tree()), "and the card says so"); w.hud.close(); p.control = true

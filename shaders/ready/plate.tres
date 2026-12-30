@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/plate.gdshader" id="1_irvrf"]
+
+[resource]
+shader = ExtResource("1_irvrf")
+shader_parameter/size = Vector2(200, 200)
+shader_parameter/cut = Vector4(14, 14, 14, 14)
+shader_parameter/lip = 0.0
+shader_parameter/foot = 0.0
+shader_parameter/pit = 0.0
+shader_parameter/lamp = 0.0
+shader_parameter/bar = Color(0, 0, 0, 0)
+shader_parameter/bar_w = 0.0

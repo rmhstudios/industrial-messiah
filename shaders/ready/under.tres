@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/under.gdshader" id="1_k1n0o"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_k1n0o")
+shader_parameter/zenith = Vector3(0, 0, 0)
+shader_parameter/horizon = Vector3(0, 0, 0)
+shader_parameter/sun = Vector3(0, 0, 0)
+shader_parameter/sun_dir = Vector3(0, 1, 0)
+shader_parameter/dusk = Vector3(0, 0, 0)
+shader_parameter/rain = 0.0

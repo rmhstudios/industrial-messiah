@@ -7,11 +7,11 @@ Five weapons, five tiers each, and imbuements set into them. You start with the 
 
 | Weapon | Quick | Every, s | Slow | Reach, m | Hands |
 |---|--:|--:|--:|--:|---|
-| **Sword** | 18 | 0.42 | 42 | 3.2 | one |
-| **Sword of Gideon** | 23.5 | 0.55 | 55 | 3.5 | two |
-| **Spear of Abishai** | 23 | 0.55 | 46 | 4.4 | two |
-| **Rock breaker** | 42 | 0.95 | 80 | 2.9 | two |
-| **Rahab's Fang** | 11 | 0.26 | 28 | 2.2 | one |
+| **Sword** | 18 | 0.34 | 42 | 3.2 | one |
+| **Sword of Gideon** | 27 | 0.55 | 55 | 3.5 | two |
+| **Spear of Abishai** | 26.5 | 0.55 | 46 | 4.4 | two |
+| **Rock breaker** | 46 | 0.95 | 80 | 2.9 | two |
+| **Rahab's Fang** | 12.5 | 0.26 | 28 | 2.2 | one |
 
 <!-- /data -->
 

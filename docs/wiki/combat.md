@@ -1,0 +1,79 @@
+<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES -->
+# Combat
+
+You fight raiders and serpents with a sword, by timing your blows and your guard. Each enemy asks for a different answer.
+
+![One pilgrim with a sword before a group of raiders](img/fight.jpg)
+
+## Blows
+
+Press 1 to draw the sword, or Q to go through sword, tool and empty hands.
+
+| | Quick blow | Slow blow |
+|---|---|---|
+| How | Click the left mouse button | Hold it for a quarter of a second, then let go |
+| Damage | 18 | 42 |
+| Reach | 3.2 m | 3.6 m |
+| Lands after | 0.1 s | 0.35 s |
+| Next blow after | 0.27 s | 0.62 s |
+| Against a halo | Bounces off | Goes through |
+| Also | Carries you a small step forward | Staggers the raider for 0.9 s. You hardly move meanwhile |
+
+Every blow hits everybody in front of you, up to about 70° to each side.
+
+## Guard, parry and dash
+
+- **Guard:** hold the right mouse button and face the blow. Only a quarter of the damage gets through. You walk at about half speed.
+- **Parry:** raise the guard no more than 0.28 s before the blow lands. You take nothing, and the attacker staggers and cannot strike for 2.5 s. It works on darts and on the bite of a serpent too.
+- **Dash:** press Alt. You dash about 5 m the way you are walking, or backwards if you stand still. Nothing hits you for those 0.42 s. You have [three breaths](movement.md#dash) for it.
+- **Step aside:** a raider's aim is fixed once he draws back. Out of his reach, the blow misses. Walls stop darts.
+
+## Health
+
+You have 100 health. It comes back by 6 a second once you have not been hurt for 6 seconds, but not while you are out of water. See [Staying alive](staying-alive.md).
+
+## Halo
+
+Research it at rank 5 and make it at a carpenter's shop. G switches it on and off.
+
+- It takes 60 damage before it is spent. It refills by 12 a second once you have not been hurt for 6 seconds.
+- It stops every dart and every blow under 25 damage.
+- Blows from champions always go through. From saboteurs they do from rank 6, and from shrouded duelists from rank 13. In later gardens they do so earlier.
+- On open ground it calls [serpents](serpents.md), even while you stand still. Switch it off away from rock.
+
+## Better blades
+
+The tempered blade (rank 2) multiplies your damage by 1.5, the flaming sword (rank 9) by 2. Only the best one counts. Each player makes their own at a carpenter's shop, once, and keeps it for good. [Watchmen](defence.md) get the same bonus as soon as the research is done.
+
+## What each enemy asks for
+
+The numbers of each enemy are in [Houses and raids](houses-and-raids.md).
+
+| Enemy | How he fights | What works |
+|---|---|---|
+| Raider | Draws back for 0.55 s, strikes every 1.5 s | Quick blows. Guard late to parry |
+| Shrouded duelist | Halo. Draws back for 0.6 s | Slow blows only. A parry gives you 2.5 s for them |
+| Dart gunner | Aims for 0.8 s from up to 22 m, shoots every 2.2 s | Move sideways or put a wall between you. The halo stops his darts |
+| Saboteur | Runs for buildings, ignores you beyond 6 m. Draws back for 1.6 s | Reach him before he reaches the building |
+| Champion of wrath | Halo. Draws back for 0.9 s and hits hard | Slow blows, and a parry or a dash. Your halo does not help |
+
+## The jawbone of an ass
+
+![A raider thrown through the air by the jawbone](img/jawbone.jpg)
+
+You can make it at a carpenter's shop for 20 gearsets and 10 steel once the tempered blade is researched. Press 4 to take it in hand. It does little damage but throws people far.
+
+- Click or hold to swing twice a second. It reaches 3 m, up to about 78° to each side.
+- Raiders take 6 damage and fly 9 m, halo or not. Champions fly 2 m.
+- A raider who flies into a wall or machine takes 45 more damage and staggers. The building takes none.
+- A friend it hits flies too, unhurt, if they take part in pranks. After that no jawbone can hit them for 5 seconds. If they raise their sword guard just in time, it is you who flies. See [Pranks and rescue](pranks-and-rescue.md).
+- From the seat of a vehicle it only hits raiders.
+- It also helps against frogs, locusts ([plagues](plagues.md)) and thorns ([land](land.md)).
+
+## Fighting together
+
+- Friends who [ride along](giants-and-flight.md) have their hands free and can strike raiders below them.
+- If you are struck while you carry somebody on your shoulder, you drop them.
+- The [scapegoat](scapegoat-and-chronicle.md) draws raiders, takes a quarter less damage and hits a quarter harder.
+
+[All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Defence](defence.md) · [Serpents](serpents.md)

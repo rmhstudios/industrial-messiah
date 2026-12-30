@@ -21,8 +21,8 @@ func _dev(b) -> Feature: return b.w.feature("dev")
 func _hp(b) -> float: return b.w.my_stat()[2]
 ## By the clock on the wall: the bot's own goes with the world's.
 func _wall(b, sec: float, each := Callable()) -> void:
-	var end := Time.get_ticks_msec() + sec * 1000.0
-	while Time.get_ticks_msec() < end:
+	var end := Net.ms() + sec * 1000.0
+	while Net.ms() < end:
 		if each.is_valid(): each.call()
 		await b.get_tree().process_frame
 func _steps(b, yaw: float, far: float) -> void:
@@ -102,7 +102,7 @@ func _guest_open(b) -> void:
 # ---------------------------------------------------------------- 5. how time goes by
 ## [clock on the wall, clock of the world], for so long.
 func _clock(b, sec: float) -> Array:
-	var l := []; var look := func() -> void: var t: float = b.sim.time if b.sim else b.w.st.time; if l.is_empty() or l[-1][1] != t: l.append([Time.get_unix_time_from_system(), t])
+	var l := []; var look := func() -> void: var t: float = b.sim.time if b.sim else b.w.st.time; if l.is_empty() or l[-1][1] != t: l.append([b.now(), t])
 	await _wall(b, sec, look)
 	return l
 static func _pace(l: Array) -> float: return (l[-1][1] - l[0][1]) / (l[-1][0] - l[0][0])
@@ -153,7 +153,7 @@ func _guest_end(b) -> void:
 	await _cheats(b, false); await b.until(func(): return b.w.st.parts.get("dev", {}).get("vars", {}).is_empty(), 3, "no variable of the host's"); b.ok(Con.c.vars.values().all(func(v): return not v.flags & Cvars.CHEAT or v.value == v.def) and b.w.ward == 0 and not b.w.gratis and b.w.speed == 1.0, "all are as at first"); b.mark("honest"); await _cmd(b, "kick Host", "Only the host can use kick")
 	# from here on it is right that the other game is gone, so the bot does not look for a while
 	var why := []; var lost := func(t: String) -> void: why.append(t)
-	Net.failed.connect(lost); b.mark("last"); b.over = true; var end := Time.get_ticks_msec() + 8000; while why.is_empty() and Time.get_ticks_msec() < end: await b.get_tree().process_frame
+	Net.failed.connect(lost); b.mark("last"); b.over = true; var end := Net.ms() + 8000; while why.is_empty() and Net.ms() < end: await b.get_tree().process_frame
 	await _wall(b, 0.5); Net.failed.disconnect(lost); b.over = false; b.ok(why == [WHY] and b.w == null and Net.reached == Net.AWAY, "sent away, and told why: %s" % [why]); b.ok(b.get_parent().menu != null and b.get_parent().menu.note.text == WHY, "in the menu it stands")
 
 func host(b) -> void: _listen(b); await _host_may(b); await _host_flight(b); await _host_god(b); await _host_open(b); await _host_time(b); await _host_free(b); await _host_things(b); await _host_end(b)

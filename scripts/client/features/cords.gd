@@ -138,13 +138,12 @@ func near(c: Vector3) -> Array:
 	return best
 ## How far one has to draw up the legs there, INF where no legs would do.
 func _legs_at(at: Vector3) -> float: var y: float = at.y - D.hang; var up := _under(Vector3(at.x, y, at.z)) + 0.1 - y; return maxf(up, 0.0) if up <= D.lift else INF
-## What is under feet at `p`: the land or a lake, a floor or a roof, the top of a machine.
+## What is under feet at `p`: the land or a lake, a floor or a roof, whatever stands there. INF where no body has room.
 func _under(p: Vector3) -> float:
 	var g: float = maxf(w.terrain.height(p.x, p.z), w.terrain.level); var k: float = w.fac.deck(p, D.lift); if not is_nan(k): g = maxf(g, k)
-	var b: Factory.B = w.fac.at(Factory.tile(p)); if b and b.kind != "cord" and not Factory.low(b) and b.data.has("xf"): g = maxf(g, b.data.xf.origin.y + Data.TOP.get(b.type, 2.0))
-	return g
-## A wall or a roof between two places.
-func _shut(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return w.fac.wall(a, b) != null or r != null and minf(a.y, b.y) < r.level + Data.ROOM_H and maxf(a.y, b.y) > r.level + Data.ROOM_H
+	var s: Vector2 = w.solid.ground(p, D.lift); return INF if s.y > 0.0 else maxf(g, s.x)
+## A wall, a roof or a machine between two places.
+func _shut(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); var far := a.distance_to(b); return w.solid.reach(a, b - a, far) < far - 0.05 or w.fac.wall(a, b) != null or r != null and minf(a.y, b.y) < r.level + Data.ROOM_H and maxf(a.y, b.y) > r.level + Data.ROOM_H
 func hold(k: Vector4i, u: float) -> void:
 	var p := _me(); var q := lines.filter(func(l): return l[0] == k); if q.is_empty() or not _may(): return
 	var came := p.vel; var a: Vector3 = q[0][1]; var b: Vector3 = q[0][2]; var l := a.distance_to(b); var d := Cords.way(a, b, u); var flat := Vector3(d.x, 0, d.z).normalized(); var ahead := p.fwd().dot(flat); if absf(ahead) < 0.15 and absf(came.dot(d)) > 1.0: ahead = came.dot(d)

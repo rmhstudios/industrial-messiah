@@ -1,4 +1,5 @@
-# The developer console
+<!-- from: scripts/console.gd scripts/cvars.gd scripts/con_commands.gd scripts/sim/parts/dev.gd scripts/client/features/dev.gd Data.DEV -->
+# Developer console
 
 The key left of 1 opens and closes it, in the menu and while you play. *Settings, Game, Developer console* turns it off. It works as in games with the Source engine, down to the names of commands wherever this game has the same thing.
 
@@ -10,7 +11,7 @@ A name alone shows a variable, a name and a value set it. `;` separates commands
 
 They need `sv_cheats 1`, which only the host can set. It is 0 again in every world that is opened. While it is on, everybody in the crew may cheat, but only the host may do it to others.
 
-**A world in which a cheat has had an effect gives no more deeds, for good**, as what was won is saved too. `sv_cheats 0` puts all cheat variables back and ends god and noclip.
+**A world in which a cheat has had an effect gives no more [deeds](deeds.md), for good**, as what was won is saved too. `sv_cheats 0` puts all cheat variables back and ends god and noclip.
 
 | For yourself | |
 |---|---|
@@ -23,7 +24,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | For the world | |
 |---|---|
 | `talents`, `stock ITEM`, `research`, `rank`, `charter`, `fruit`, `objective` | what a crew earns. `all` where there is a list. A rank only goes up |
-| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `sabbath` | `raid end` and `plague end` stop them |
+| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `sabbath` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too |
 | `land_heal`, `land_wither`, `manna_regrow` | |
 | `ent_create KIND`, `npc_create KIND`, `ent_remove`, `ent_remove_all KIND`, `ent_teleport NUMBER`, `ent_fire WHAT INPUT`, `ent_info`, `ent_list` | where you look, or what you look at. `!picker` is that too |
 | `build NAME`, `build_remove`, `build_repair all` | |
@@ -33,12 +34,12 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | `sv_freebuild` | building, making and research cost nothing. It rests during the flood |
 | `ai_disabled` | raiders, serpents and giants stand still |
 | `host_timescale` | 0.1 to 10 |
-| `sv_mod_...` | one for everything the world can be turned up or down in, 1 is as always. `cvarlist sv_mod` shows them |
+| `sv_mod_...` | one for everything the world can be turned up or down in, 1 is as always. `cvarlist sv_mod` shows them. `sv_mod_raids 0`: no raid and no party |
 | `ent_text`, `mat_debugdraw`, `r_drawviewmodel` | on your machine only |
 
 ## The host
 
-`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [SERVER.md](SERVER.md).
+`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
 
 ## Sessions
 
@@ -71,3 +72,5 @@ They are in the folder `cfg` of the game's user folder:
 `config.cfg` is written by the game: binds, aliases and variables that are kept. `autoexec.cfg` is yours and runs at every start, `server.cfg` in every world that you host. `exec NAME` runs any other. `--exec "line; line"` behind `--` on the command line does the same once.
 
 Passwords are never written there, nor into the log.
+
+[All pages](README.md) · [Controls](controls.md) · [Settings](settings.md) · [Multiplayer](multiplayer.md)

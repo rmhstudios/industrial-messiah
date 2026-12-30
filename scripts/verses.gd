@@ -33,12 +33,16 @@ const ROWS := {
 	horn = [10, ["And {who} blew the horn, that the serpent might know the hour.", "And the horn was sounded of {who}, and it was not music.", "And {who} lifted up the horn {n} times.", "And the horn was heard in all the garden, and under it."]],
 	lost = [9, ["And there was smoke where {what} had been.", "And they counted what was left, and it was soon done.", "And, lo, the smoke of the country went up as the smoke of a furnace."]],   # Gen 19:28
 	raid = [7, ["And {what} stood afar off, and sharpened that which they had.", "And a noise was heard, and {what} were behind it.", "And {what} came uninvited, as is their way."]],
+	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
+	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
+	robbed = [30, ["And {what} filled their sacks from the hopper, and gave no thanks.", "And there was a load of manna, and it went home with {what}.", "The robbers came, and they were not in haste."]],
 	smote = [18, ["And {who} smote {other} with the jawbone of an ass, and {other} flew.", "And {other} had said a thing, and {who} had a jawbone.", "With the jawbone of an ass, heaps upon heaps, and {other} lay at the bottom.", "And a jawbone was lifted up in jest, and came down in earnest."]],   # Judg 15:16
 	thrown = [15, ["And {who} cast {other} forth, as out of the middle of a sling.", "And {other} was lifted up as with the wings of eagles, and came down without them.", "And {who} took up {other}, and let go again.", "And one flew that had no wings; and the ground remembered it."]],   # 1 Sam 25:29
 	belled = [22, ["And {who} had hanged bells upon {other}, and {other} knew it not.", "And {other} went forth with a sound of bells, and marvelled at the silence of men.", "And all heard {other} coming; and {who} said nothing.", "And there was a sound of bells in the garden, and one man only asked whence it came.", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about; and {other} asked who was coming."]],   # Exod 28:34
 	run_over = [18, ["And the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "And {who} drove by, and {other} was moved out of the way, and out of the sandals.", "And {other} stood upon the golden track to see whether the horses would stay. And they stayed not.", "And there was one upon the track, and then there was none."]],   # 2 Kings 9:20
 	chariot_bought = [16, ["And, behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder; and {who} had but asked for a ride home.", "And, behold, the mountain was full of horses and chariots of fire, and no man could find a place to walk.", "And {who} brought forth a chariot, and named it {other}, and was the last to get out.", "And the horses were fed with fire, and left nothing over."]],   # 2 Kings 2:11, 6:17
 	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
+	sample = [12, ["As cold waters to a thirsty soul, so is good news from a far country.", "And, behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh; and {who} gave them {what} besides.", "And {who} stood among the merchants, and praised {what} until the evening.", "And the merchants spake of {what} in every city, and of {who} in none."]],   # Prov 25:25, Gen 37:25
 	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
 	removed = [5, ["Remove not the ancient landmark, which thy fathers have set.", "And {who} took away {what}, and gave no reason.", "And that which was built was unbuilt; ask of {who}."]],   # Prov 22:28
 	sold = [5, ["It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "And {who} came down from the market with {what}, and went softly.", "And {who} sold, and the merchants smiled also."]],   # Prov 20:14
@@ -49,6 +53,7 @@ const ROWS := {
 const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 1:5
 const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
 const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
+const _WARES := {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores"}   ## goods that are counted. The others are called as they are
 const QUIET := ["rose", "ripe", "swung", "felled", "fed"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
@@ -74,7 +79,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key == "robbed" else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -82,12 +87,13 @@ static func what(key: String, data: Array) -> String:
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
-		"raid", "raid_won", "raid_lost": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"sold":
 			if not (x is float or x is int): return str(x)
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
+		"sample": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
 		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:

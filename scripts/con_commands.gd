@@ -67,7 +67,7 @@ static var _room := float(ROWS); static var _room_at := 0; static var _full := f
 ## May a host that is not this machine say so many rows now? It may be anybody.
 static func room(n: int) -> bool:
 	if Net.sim: return true
-	var t := Time.get_ticks_msec(); _room = minf(ROWS, _room + (t - _room_at) * 0.001 * PACE); _room_at = t; if _room >= ROWS: _full = false
+	var t := Net.ms(); _room = minf(ROWS, _room + (t - _room_at) * 0.001 * PACE); _room_at = t; if _room >= ROWS: _full = false
 	if _room >= n: _room -= n; return true
 	if not _full: _full = true; say("The host says more than there is room for", "warn")
 	return false

@@ -44,6 +44,15 @@ const GAIT := {
 ## How tall a building is to someone walking into it.
 const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
 
+## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
+## own shape. Rotors, arms and bows that sweep about are not.
+const BODY := ["derrick/drill", "miner/drill", "thumper/ram", "turret/head", "garage/gate", "seller/shaft"]
+## Materials one walks through. all: in every model. some: model/material, where it is a flower, a feather, a flag or a flame. thin: only those
+## pieces of it that are as thin as a leaf.
+const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "bloom", "petal", "petalwhite", "frond", "bough", "boughrose", "halo", "flame", "water", "spice"],
+	some = ["airfield/glow", "airfield/white", "dock/lilac", "dock/peach", "dock/white", "generator/glow", "mast/cloth2", "mast/hull", "mast/sail", "reactor/glow", "shack/sail", "shack/white", "statue/sail", "statue/sun", "statue/white", "turret/lilac", "turret/peach", "turret/white"],
+	thin = ["stem", "statue/lilac"]}
+
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
 static var RULES := {pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
@@ -539,6 +548,9 @@ const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call =
 	gone = 0.35, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, told = 10.0, wave = 1.5, sing = Vector2(0.74, 0.88),
 	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, plague = 10.0, sold = -20.0, goat = -30.0}}
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
+## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
+## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
+const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, crowd = 0.85, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}
 
 ## Original great houses. comp = raid mix weights.
 const HOUSES := [
@@ -563,9 +575,22 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
-## Seconds from raid to raid when no house is a friend, see Sim.hostility.
-const RAID_EVERY := Vector2(1200, 1800)
-const RAID_FIRST := 1800.0   ## and to the very first, whatever your rank is: nobody plays for hours and meets nobody
+## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
+## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot
+## brings home, for all of them together never more than one point in `loads` seconds. charter. wreck: a lost harvester hooked on. stronghold: one broken.
+## filled: a contract, with the rival of whoever is glad of it. failed: a contract. gift: what one takes away again. friend: what is left of all that for a friend.
+## Parties: step: wrath that sends one. rest: seconds from one to the next. least, size, crew: how strong, in raiders, in shares of `raid_size`, and for each person
+## more within `near` metres. delay: seconds until they are there, off: metres from which they come. lie: metres at which those who lie in wait for a wreck get up.
+## cast: metres from the side of a harvester at which chains reach it, hold: seconds until they take its load. linger: seconds they look about once what they came
+## for is gone, stay: seconds they are after it at the most, away: seconds they walk off. flee: metres at which an autopilot runs. pay: what is left of what one of them is worth.
+## Raids: raid: wrath that sends one, more: for each further person. raid_rest: seconds from one to the next. first: seconds from rank 3 to the first. warn: seconds from full wrath to the
+## horn, never less than a hare needs. wave: seconds into the fight until the second wave, wave_size: its share for each further person within `home` metres.
+## fair: seconds after which one leaves its whole salvage again, less if it comes sooner: then nobody lives off raids better than when a clock sent them.
+## awake: raiders that fit into the messages. never: a `raid_t` above that sends no party either.
+const WRATH := {dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30.0, wreck = 15.0, stronghold = 20.0, filled = 10.0, failed = 15.0, gift = 25.0, friend = 0.5,
+	step = 16.0, rest = 300.0, least = 2.0, size = 0.35, crew = 0.55, near = 150.0, delay = Vector2(20, 40), off = 120.0, lie = 30.0, cast = 3.5, hold = 180.0, linger = 30.0, stay = 240.0, away = 40.0, flee = 40.0, pay = 0.2,
+	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
+	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own"}}
 ## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
 ## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.

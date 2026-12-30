@@ -14,12 +14,25 @@ func redo_settings() -> void: go("settings", false)
 var row: VBoxContainer; var emblem: Control; var star: TextureRect   ## the first page: words below the name, all on one middle line. The star turns
 func _process(_d: float) -> void:
 	var way: String = Net.way_in(); if way != "": note.text = way
+	_newer()
 	while lan.get_available_packet_count() > 0:
 		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and a[3] is int:
 			var k := Invite.written(from, a[3]); if not found.has(k): found[k] = a; _news = true
 	if _news and page == "join" and not Pad.typing(): go("join", false)   # not while someone types an address on the screen
 	if glass and not booth and get_parent().ahead.folk(): booth = Booth.new(); booth.glass = glass; glass.in_ = booth; add_child(booth); get_viewport().disable_3d = false; create_tween().tween_property(bg, "modulate:a", 0.0, 0.5)
 	if page == "home" and is_instance_valid(star): star.rotation = fmod(Time.get_ticks_msec() * 0.00004, TAU)
+## A newer version, see Update: on its way, or there to be taken. The word is made with the page and shown when it is time. To build the page anew
+## would lose a notice, the highlight and a click that is just under way. What the note says of it gives way to everything else.
+var later: Word; var _told := ""
+func _newer() -> void:
+	var u = get_parent().get("update"); var s: String = u.state if u and page == "home" else ""; var t := "%s is on its way, %d %%" % [u.version, int(u.share * 100.0)] if s == "coming" else ""
+	if note.text == "" or note.text == _told: note.text = t; _told = t
+	var y := minf(0.0, Pad.view.bar.position.y - 28.0 - root.size.y * 0.94) if t != "" and note.text == t and Pad.view.bar.visible else 0.0; note.offset_top = y; note.offset_bottom = y   # above the hint of a controller
+	if page != "home": return
+	t = "Update to " + u.version if s == "ready" else "Get " + u.version if s == "byhand" else ""; if later.text != t: later.text = t; later.visible = t != ""
+func _take() -> void:
+	var u = get_parent().update; if u.state == "ready": u.restart()
+	else: u.page()
 var _news := false; var glass: Likeness   ## the page where you choose what you look like. You stand on a stage of your own behind it
 var booth: Booth
 ## Controller, see pad.gd
@@ -54,6 +67,7 @@ func go(p: String, anim := true) -> void:
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"]]: if q[1] != "load" or saves.size() > 0: row.add_child(_word(q[0], go.bind(q[1])))
 		for q in [["What's new", go.bind("news")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
+		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
 		match p:

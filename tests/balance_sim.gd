@@ -6,11 +6,11 @@ extends SceneTree
 ## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
 ## covenant=ear: the second garden of a crew that promised this, see `Data.COVENANTS`. Goes with reserve=1.7 for one person and reserve=3.4 for four.
 ## gold=38000: talents they begin with. storms=1: with whirlwinds, which are left out otherwise.
-## plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
+## caravan=0: nobody goes to the merchants. plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
-const FOCUS := 0.58           ## share of time spent building; the rest is raids, worms, looking at sunsets
+const FOCUS := 0.54           ## share of time spent building; the rest is raids, worms, looking at sunsets
 const EARLY := 8; const EARLY_WAIT := 60
 const MIN_HOURS := 30.0
 const MAX_HOURS := 75.0; const MAX_SECOND := 90.0   ## a second garden is larger
@@ -28,7 +28,7 @@ func f_(key: String) -> float: return Fruit.of(eaten, curses, key) * _v(key)
 var second := false; var vow := {}; var share: Array = Data.ERGS.map(func(e): return float(e.share)); var streams := 1   ## second: a covenant was made, vow: its row, and what is tried in its place. share: of all the manna, by field. streams: what one costs, in those of other gardens
 func _v(key: String) -> float: return float(vow.get("mods", {}).get(key, 1.0))
 const HUNTED := 0.98   ## of their time is left where old serpents roam
-const RAIDS := 0.10; const SALVAGE := 0.5   ## share of their time that raids take from rank 3 on, 2 to 3 minutes of 25 and the way there and back, and what they leave of the income beside the market. The rest are contracts
+const RAIDS := 0.14; const SALVAGE := 0.5   ## share of their time that raids and parties take from rank 3 on: 2 to 3 minutes of 30 at the walls, some four parties an hour out in the fields, and the way there and back. And what they leave of the income beside the market, the rest are contracts
 func _peace() -> bool: return _v("raids") == 0.0
 ## Half of the first day is light. Sunflowers follow it, and the whirlwinds, if they are played: how much they blow, and what they do to fields, wind flowers and sunflowers.
 func _sun() -> float: var k := _v("day"); return 2.0 * k / (1.0 + k) * (1.0 - 0.7 * _storms())
@@ -91,7 +91,7 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	plagues = c.get("plagues", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
@@ -286,7 +286,19 @@ func _expand() -> void:
 		if techs.has("shrines") and shrines < 10 and build("shrine", "x", {}): shrines += 1; continue
 		return
 
+## Every ten minutes from their rank on somebody takes the merchants a sample. caravan=0: nobody ever does.
+const TRIP := 3.0; const TRIPS := 10   ## minutes one takes, there and back, and from one to the next
+var caravan := true; var _due := 0; var _last := ""
+func _worth(k: String) -> float: return Data.ITEMS[k].value * f_("price") * (f_("scales") if k == "tooth" else 1.0)
+func _deep(k: String) -> float: return Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market")
+func _trip() -> void:
+	if not caravan or level < Data.CARAVAN.level or t < _due or labour < TRIP: return
+	var now := func(k): return _worth(k) * exp(-glut.get(k, 0.0) / _deep(k))
+	var k := Caravan.pick(st, _last, _worth, now, cm, int(n)); if k == "": return
+	var p: float = now.call(k); glut[k] = glut.get(k, 0.0) - _deep(k) * log(Caravan.lifted(p, _worth(k), cm, int(n)) / p); st[k] -= Data.CARAVAN.sample; _last = k; _due = t + TRIPS; labour -= TRIP
+
 func _market() -> void:
+	_trip()
 	var budget := {}; var lift: float = (240.0 * (1 + level / 3)) if techs.has("orbital") else 160.0 * minf(n, 3.0)
 	var ks := st.keys(); ks.sort_custom(func(a, b): return Data.ITEMS[a].value > Data.ITEMS[b].value)
 	for k in ks:

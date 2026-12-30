@@ -47,7 +47,7 @@ func state(d: Dictionary) -> void: w.fac.extra.store = float(d.get("store", 0.0)
 var deck: Deck: get = _get_deck
 var _deck: Deck
 func _get_deck() -> Deck:
-	if _deck == null: _deck = Deck.new(w)
+	if _deck == null: _deck = Deck.new(w); _deck.solid = Solid.make(); _legs = Solid.new(_deck.solid, _deck.fac, _stops, Rect2i(Vector2i.ZERO, Deck.TILES))
 	return _deck
 func hello(d: Dictionary) -> void:
 	if d.has("rows"): _load(d.rows)
@@ -129,10 +129,10 @@ func _grasp() -> void:
 func refused() -> void: _up = 0; _down = -1.0; _shy = HALT
 
 ## What is under the feet there, built or grown. -INF: nothing.
-func _under(at: Vector3) -> float: return maxf(Deck.floor_y(at), deck.surface(at)[0] if Deck.on_top(at) else -INF)
+func _under(at: Vector3, step := Deck.STEP) -> float: return maxf(Deck.floor_y(at), deck.surface(at, step)[0] if Deck.on_top(at) else -INF)
 ## Where the tail stands in a slope, the slope is higher than its steps.
-func _floor(at: Vector3) -> float:
-	var f := _under(at); if at.z > RIM and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
+func _floor(at: Vector3, step := Deck.STEP) -> float:
+	var f := _under(at, step); if at.z > RIM and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
 	return f
 ## Height of the deck, the stair or a roof just below a place in the world, or -INF.
 func floor_at(at: Vector3) -> float:
@@ -152,7 +152,7 @@ static func _post(at: Vector3) -> bool: return Deck.POSTS.any(func(c): return Ve
 func shut(from: Vector3, to: Vector3) -> bool:
 	var a := on_deck(from); var b := on_deck(to); var f := Deck.Y if Deck.on_top(b) else maxf(Deck.shell_y(b), Deck.stair_y(b)); if b.y < f + 0.35 or Vector2(b.x - Deck.POSTS[0].x, b.z - Deck.POSTS[0].y).length() < Deck.POSTS[0].z + 0.4 and b.y < Deck.Y + 7.0: return true
 	if deck.pieces() == 0 or not Deck.on_top(b): return false
-	var r: Factory.B = deck.fac.piece(Deck.tile(b), 1); return deck.surface(b, 0.0).size() > 2 or deck.wall(a, b) != null or r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
+	var r: Factory.B = deck.fac.piece(Deck.tile(b), 1); var far := a.distance_to(b); return deck.solid.reach(a - Deck.AT, (b - a) / maxf(far, 0.001), far) < far - 0.01 or deck.wall(a, b) != null or r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 func bed_by(at: Vector3, far: float) -> bool: return _here() and _deck != null and deck.of("bed").any(func(b): return Deck.place(b).distance_to(on_deck(at)) <= far)
 
 ## On the ground, after everything has moved: you walk up the stair, or come down on it or on the garden out of the air.
@@ -189,7 +189,7 @@ func walk(dt: float) -> void:
 	if flown: p.ground_speed = Vector2(v.x, v.z).length()
 	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
 		var left := clampf((q.z - Deck.STAIR[0].x) / maxf(v.z, 0.1), 0.0, dt); q.z = Deck.STAIR[0].x; q.y = Deck.STAIR[0].y; _low = 0.0; _hold_on(0.0); _climb(left); return
-	q.y += p.vel.y * dt; var f := _floor(q); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z)
+	var step := _rise(p.vel.y * dt); var f := _floor(q, step); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z)
 	if flown:
 		p._roll_on(dt); if q.y <= f: q.y = f; p.pos = there; p._alight()
 	else:
@@ -199,21 +199,23 @@ func walk(dt: float) -> void:
 	q.y -= _low; _low = move_toward(_low, 0.0, dt * LIFT); p.pos = _is * q
 	if f == -INF: p.vel += Deck.slides(q).rotated(Vector3.UP, yaw); _leave()
 	elif q.z > RIM and Deck.stair_y(q) > 0.0 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: _leave()
-## Along the deck in short steps, one way at a time as Player.slid does it, so that rail and walls are slid along and no step of the stair
-## is missed. In the frame of the hull. Says which ways were free, as 1 or 0.
+var _legs: Solid   ## your own up there, as Player.feet on the ground
+func _stops(a: Vector3, b: Vector3) -> bool: return deck.wall(a + Deck.AT, b + Deck.AT) != null or Deck.rail(a + Deck.AT, b + Deck.AT)
+## As Player._rise.
+func _rise(by: float) -> float:
+	if by > 0.0 and _deck != null and _legs.loose == 0:
+		var most := maxf(deck.solid.head(q - Deck.AT) - Solid.TALL - q.y, 0.0); if by > most: by = most; w.player.vel.y = 0.0
+	q.y += by; return Deck.STEP + maxf(0.0, -by)
+## Along the deck in short steps, sliding along whatever is in the way as Player._slide does it, so that no step of the stair is missed. In the
+## frame of the hull. Says which ways were free, as 1 or 0.
 func _go(mv: Vector3) -> Vector3:
+	var on := deck   # made by now, and the legs with it
 	var free := Vector3.ONE; var n := ceili(Vector2(mv.x, mv.z).length() / HOP)
 	for i in n:
-		var from := q; var caught := deck.surface(q).size() > 2   # inside something solid: nothing may hold you there
-		for ax: Vector3 in [Vector3(mv.x / n, 0, 0), Vector3(0, 0, mv.z / n)]:
-			if ax == Vector3.ZERO: continue
-			var probe := q + ax + ax.normalized() * 0.32
-			if not Deck.rail(q, probe) and (caught or deck.surface(probe).size() < 3 and deck.wall(q, probe) == null): q += ax
-			elif ax.x: free.x = 0.0
-			else: free.z = 0.0
+		var from := q; var went := _legs.go(q - Deck.AT, mv / n, Deck.Y, w.ents.now); q = went[0] + Deck.AT; free *= went[1]
 		for c in Deck.POSTS:
 			var d := Vector2(q.x - c.x, q.z - c.y); var r := c.z + 0.3; if d.length_squared() >= r * r: continue
-			d = d.normalized() * r if d.length() > 0.01 else Vector2(0, r); var to := Vector3(c.x + d.x, q.y, c.y + d.y); q = from if Deck.rail(from, to) or deck.surface(to).size() > 2 else to
+			d = d.normalized() * r if d.length() > 0.01 else Vector2(0, r); var to := Vector3(c.x + d.x, q.y, c.y + d.y); q = from if Deck.rail(from, to) or on.surface(to).size() > 2 else to
 		if w.player.grounded: var f := _floor(q); if absf(f - q.y) < Deck.STEP: q.y = f
 	return free
 
@@ -269,7 +271,7 @@ var _stale := false   ## something came or went: drawn anew in the next frame, o
 func _show() -> void: w.fac.extra.mast = _deck != null and not deck.of("mast").is_empty(); _stale = true
 ## Somebody else's piece is seen and heard to come, your own you have seen already.
 func _came(b: Factory.B, loud: bool) -> void:
-	_show(); if not loud: return
+	_firm(b); _show(); if not loud: return
 	view.young[b.id] = 0.0; _noise("build", b)
 ## Once for a whole line, and wherever you are yourself.
 var _loud := -1.0
@@ -278,7 +280,7 @@ func _noise(what: String, b: Factory.B) -> void:
 	_loud = w.ents.now; w.fx.burst("land", at); Sfx.play(what, at, 0.6 + b.size * 0.1)
 func _went(l: Array) -> void:
 	if l.is_empty(): return
-	for b: Factory.B in l: view.forget(b.id)
+	for b: Factory.B in l: view.forget(b.id); deck.solid.drop_it(b.id)
 	_show(); _noise("unbuild", l[0])
 ## The host says it stands. Whatever you put there yourself meanwhile gives way to it.
 func _added(d: Array) -> void:
@@ -287,7 +289,7 @@ func _added(d: Array) -> void:
 	for i: int in _mine.keys():
 		var b := deck.piece(i); if b == null: _mine.erase(i); continue
 		var hit := b.kind == "shell" and shell and Factory.key(b.type, b.pos, b.rot) == Factory.key(d[1], d[2], d[3]) or b.kind != "shell" and not shell and Rect2i(b.pos, Vector2i.ONE * b.size).intersects(Rect2i(d[2], Vector2i.ONE * n)); if not hit: continue
-		same = same or b.type == d[1] and b.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(b); view.forget(i); _mine.erase(i)
+		same = same or b.type == d[1] and b.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(b); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
 	var b := deck.put(d[1], d[2], d[3], d[0]); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
 	if _gone_before(d): w.guess.act("deck_remove", [d[0]])
 ## Taken down again before the host had answered: it goes as soon as it has a number.
@@ -310,8 +312,11 @@ func caught_up(ask: int) -> void:
 	for i: int in _mine.keys(): if _mine[i] <= ask: _mine.erase(i); _went(deck.take(i))
 	for k: String in _undo.keys(): if _undo[k] <= ask: _undo.erase(k)
 	var back := []; for i: int in _felled.keys(): if _felled[i][0] <= ask: back.append(_felled[i][1]); _felled.erase(i)
-	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[0]) == null)); _show()
-func _load(a: Array) -> void: deck.load(a); _mine.clear(); _felled.clear(); _undo.clear(); view.reset(); _show()
+	if back: deck.load(deck.rows() + back.filter(func(r): return deck.piece(r[0]) == null)); _firm_all(); _show()
+## Bodies meet a piece where it stands, as `World._firm` has it on the ground.
+func _firm(b: Factory.B) -> void: if not b.kind in Solid.NONE: b.data.firm = deck.solid.put(b.id, b.type, b.pos, b.size, DeckView.place(b.type, b.pos, b.rot).translated(-Deck.AT))
+func _firm_all() -> void: deck.solid.wipe(); for b: Factory.B in deck.fac.all.values(): _firm(b)
+func _load(a: Array) -> void: deck.load(a); _firm_all(); _mine.clear(); _felled.clear(); _undo.clear(); view.reset(); _show()
 
 # ---------------------------------------------------------------- the hand up there: plans, taking down, using
 func _eye() -> Array: return [on_deck(w.player.cam.global_position) - Deck.AT, (_is.basis.orthonormalized().inverse() * -w.player.cam.global_basis.z).normalized()]

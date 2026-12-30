@@ -4,6 +4,14 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.5.5", [
+		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],
+		["Join with a code or a link", "Or pick a world from the list. A world can have a password, and nobody sees the internet address of another."],
+		["The host may leave", "Another player's computer takes over, and everybody goes on where they stood."],
+		["Friends can come at any time", "There is no choice of solo or group any more. A new world grows once a second person has played in it for an hour."],
+		["Earlier saves of an online world", "Its owner can go back to one of the last ten, or keep a copy on this computer."],
+		["Everybody needs this version", "Older versions cannot join. Worlds in your own network and dedicated servers work as before."],
+	]],
 	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],
 		["Dash and slide", "Alt dashes, also in the air, for one of three breaths. Ctrl slides once you are fast, faster downhill."],

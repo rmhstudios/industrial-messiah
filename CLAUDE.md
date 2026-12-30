@@ -107,7 +107,8 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. Bump `Data.VERSION`, and `config/version` in `project.godot` with it, when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases.
+12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
+13. **A release is a decision, not a side effect.** The first merge to `main` with a new `Data.VERSION` publishes it for every player, and everyone in a crew has to update. So leave the version alone in a pull request for a feature or a fix, and raise it only when the maintainer asks for a release. One version collects several finished changes. Only a published version that is broken for players is worth one of its own: suggest it, do not do it. Until then every merge is in the pre-release `latest`. For a release raise `Data.VERSION` and `config/version` in `project.godot` together.
 
 ## Who does the work
 

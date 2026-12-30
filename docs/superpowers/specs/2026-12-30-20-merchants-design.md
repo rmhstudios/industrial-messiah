@@ -20,14 +20,14 @@
 |---|---|---|---|---|
 | Shortest campaign of eight, dressed, with fruit (1816 min without merchants) | 1551 | 1777 | 1791 | 1807 |
 
-With the pace of 0.5.2 the root of the crew was not enough: that campaign took 1795 min, and with a power of 0.75 it takes 1806. One player feels nothing of it.
+With the pace of 0.5.2 the root of the crew was not enough: that campaign took 1795 min, and with a power of 0.75 it takes 1806. Since raids come from wrath eight who rest needed 1791 with that, and it is 0.85. One player feels nothing of it.
 
 **They move on.** At once to another place, well away from the last. Nobody waits for them. What you see of the old camp stays until you are out of sight of it, so nothing vanishes before your eyes.
 
 **What everybody hears.** Who brought what. The first time they come, what they are for. The chronicle has a row for it.
 
 ## Numbers
-In `Data.CARAVAN`: level 2, sample 20, high 1.25, lift 0.9, crowd 0.75, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
+In `Data.CARAVAN`: level 2, sample 20, high 1.25, lift 0.9, crowd 0.85, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
 
 ## Who decides
 The host: where they are, whether the sample counts, the price. The client shows at once that the 20 are out of the pack and the camp has had its sample. Two who give in the same moment: the first counts, and the other keeps theirs, because the host moves the camp before it hears the second.

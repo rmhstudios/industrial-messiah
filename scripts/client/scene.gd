@@ -6,7 +6,6 @@ extends Node
 
 signal ended
 
-const SCENES := {og_gate = "res://scripts/client/scenes/og.gd:GATE", og_wake = "res://scripts/client/scenes/og.gd:WAKE"}
 const HOLD := 0.6        ## seconds of {use} that skip it
 const AGAIN := 3.0       ## the second time in one garden: only its last seconds
 const BACK := 0.4        ## seconds from where the eye is to your own, once skipped
@@ -20,7 +19,7 @@ var data := {}; var at := Transform3D.IDENTITY; var who := 0
 var holds: Callable = func() -> bool: return Binds.down("use") or Pad.held("use")   ## the use key, asked although nothing else of yours is
 var _held := 0.0; var _free := false; var _leave := -1.0; var _from := []   ## _free: the key was up since it began
 var _at_pos := Vector3.ZERO; var _hurt := 0.0; var _down := {}; var _eye := Vector3.INF; var _fov := 70.0
-var _ui: Control; var _title: Control; var _ring: UI.Ring; var _woke := -1; var _dark := false
+var _ui: Control; var _title: Control; var _ring: UI.Ring; var _woke := {}; var _dark := false
 
 static func play(name_: String, at_: Transform3D, folk: Array = []) -> bool: return one != null and one.begin(name_, at_, folk)
 static func running() -> bool: return one != null and one.id != ""
@@ -33,9 +32,10 @@ func _ready() -> void:
 func _gate(keep: String, g: Transform3D) -> void:
 	if (g.affine_inverse() * w.player.pos).z > -0.5: play(keep + "_gate", g)   # only from without
 
+## og_gate is the constant GATE in scenes/og.gd, og_wake WAKE.
 static func read(name_: String) -> Dictionary:
-	var q: String = SCENES.get(name_, ""); if q == "": return {}
-	var i := q.rfind(":"); return load(q.left(i)).get_script_constant_map()[q.substr(i + 1)]
+	var i := name_.rfind("_"); var q := "res://scripts/client/scenes/%s.gd" % name_.left(i); if not ResourceLoader.exists(q): return {}
+	return load(q).get_script_constant_map().get(name_.substr(i + 1).to_upper(), {})
 func _key(name_: String) -> String: return "%d/%d/%s" % [w.terrain.seed, w.planet, name_]
 ## May one begin now, or go on? Not while you do something else, nor while anybody needs you.
 func _quiet(far: float) -> bool:
@@ -104,11 +104,11 @@ func _process(dt: float) -> void:
 	if t >= float(data.len): stop()
 ## A captain wakes: the host says so in the row of his keep, and whoever stands in the court sees it.
 func _watch() -> void:
-	var k: Feature = w.feature("keep"); if not k or not "rows" in k or not k.rows.has("og"): return
-	var now := int(k.rows.og[6]); var was := _woke; _woke = now
-	if now != 1 or was == 1 or was < 0: return
-	var q := Keeps.to_map(w.terrain, "og", w.player.p2())
-	if q.x > -15.0 and q.x < 13.0 and absf(q.y) < 14.0: stop(); begin("og_wake", k.props("og").gate_at())
+	var k: Feature = w.feature("keep"); if not k or not "rows" in k: return
+	for q: String in k.rows:
+		var now := int(k.rows[q][6]); var was: int = _woke.get(q, -1); _woke[q] = now; if now != 1 or was == 1 or was < 0: continue
+		var tile := Keeps.tile(Keeps.to_map(w.terrain, q, w.player.p2()))
+		if KeepRules.plan(q).of.get(tile, KeepRules.OUT) == KeepRules.COURT: stop(); begin(q + "_wake", k.props(q).gate_at())
 
 ## One thing of the row. past: it went by before the scene began, so only what stays is done.
 func _cue(q: Array, past: bool) -> void:

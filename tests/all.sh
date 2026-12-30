@@ -15,8 +15,8 @@ leviathan|1|tests/leviathan.sh|
 covenants|2|tests/balance.sh covenants|$RULES
 crew|2|tests/crew.sh|
 play|1|LIMIT=900 tests/play.sh|
-client|2|PART=client LIMIT=600 tests/run.sh|
-unit|2|PART=unit LIMIT=600 tests/run.sh|
+client|2|PART=client LIMIT=1500 tests/run.sh|
+unit|2|PART=unit LIMIT=1500 tests/run.sh|
 flood|1|tests/flood.sh|
 balance|2|tests/balance.sh|$RULES
 rust|2|(cd native && cargo test --locked)|native

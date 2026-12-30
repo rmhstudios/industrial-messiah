@@ -22,7 +22,7 @@ const LONG := ["test_belt_view", "test_autopilot", "test_wrecks", "test_worm_rid
 ## Nobody dies of one blow: not at the last rank, not by the one who carries a charge for your walls.
 func test_blows() -> void:
 	for k in Data.ENEMIES:
-		if Data.ENEMIES[k].get("thing", false) or Data.CAPTAINS.has(k): continue
+		if Data.ENEMIES[k].get("thing", false) or Data.ENEMIES[k].get("captain", false): continue
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
 		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 

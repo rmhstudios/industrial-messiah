@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd Data.KEEPS Data.CAPTAINS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -16,7 +16,7 @@ For each further person inside, about a third more come.
 
 ## Entrances
 
-The king's bedchamber shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
+Every keep shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
 
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
@@ -53,6 +53,53 @@ The king in his bedchamber fights with the post of his bed. He is slow and does 
 - **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
 - **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
 - If all of you in the court fall or leave, he sits down again, whole.
+
+## Agag
+
+The king in the house of veils is polite and slow, all but his hands. He carries a curved blade in each, and two shrouded ones stand by him.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| One, two and three | He rises on one foot, his bangles ring on each beat. The third comes later than you think | Guard the first two. Parry the third or stand off, a guard does not hold it |
+| The answer to a quick blow | Between his rows the left blade lies along his arm, point down | Strike heavy, or wait until he has answered and lowered it. His blade takes most of a quick blow |
+| The thrust, over 6 m | He bows and the plumes point at you | Step aside late. No guard and no parry holds it |
+| The shrouded ones, after his row | Pale, without gold, without a sound | Guard or dash. One blow and a veil falls. It stands up after 20 seconds |
+
+- **Strike now:** after his third blow he stands on one foot with his back half turned. Blows count half as much again.
+- **At half his health** he bows, the lights of the court sink, and there are three of him. The true one casts a shadow and his bangles ring. Strike a false one and all of them answer.
+
+## Nimrod
+
+The hunter keeps 12 to 18 m from you and leaps back when you come near, at most once in 6 seconds. He rises, waits and falls as [Og](#og-of-bashan) does.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
+| Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
+| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it |
+| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push |
+
+- **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows count half as much again.
+- **At half his health** he cuts the lamps down. He shoots quicker, and with more of you the mark goes from one to another with every arrow.
+
+## Tubal-cain
+
+The smith of the first forge. He takes 8 seconds to rise, and nothing harms him until he stands. With more of you in the court he has more health.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| The beat, four blows in one measure, the last late | The hammer leaves his shoulder before each | Dash the first two, jump the third, parry the fourth. A guard holds only the fourth |
+| The heated hammer: the same beat | The head of the hammer glows | No guard and no parry. Each blow leaves fire on the floor for 4 seconds: stay off it |
+| The wide blow, for who stays behind him | He turns low to one side | Jump |
+| The thrown tongs, at who is far off | He reaches over his shoulder | Step aside, or parry |
+| The charge, 10 m along the ground | The head drags behind him and sparks fly | Step or dash aside |
+
+- **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows count half as much again. It stays hot for 25 seconds.
+- **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows count half as much again.
+- **Water:** hold E (on a controller, the use button) at the anvil to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Stagger:** only a parry staggers him, so only while the hammer is cold.
+- **At half his health** he breaks the floor open and fire burns along both sides of the court. From then on the hammer stays hot until water is poured on the anvil.
+- If all of you in the court fall or leave, he is at his bench again, whole.
 
 ## When the captain has fallen
 

@@ -170,7 +170,7 @@ func _leaps(e: Dictionary, dt: float) -> void:
 	var l: Array = e.leap; l[2] += dt; var there: Vector2 = e.pos; e.pos = l[0].lerp(l[1], minf(l[2] / LEAP, 1.0))
 	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
-const CAPTAINS := ["og", "agag", "nimrod", "tubal"]   ## not figures of the crowd
+const CAPTAINS := ["og", "agag", "agag_shade", "nimrod", "tubal"]   ## not figures of the crowd
 func _make(a: Array) -> Dictionary:
 	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
 	match e.kind:

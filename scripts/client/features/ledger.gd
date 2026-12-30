@@ -1,2 +1,176 @@
 extends Feature
-## What is made and used a minute.
+## The page of the stores window about what is made and used a minute, see the part `ledger`. The host counts and tells it while the page
+## is open. Which machines make something and why they stand still is worked out here.
+
+const Part_ := preload("res://scripts/sim/parts/ledger.gd")
+const ASK := 3.0             ## seconds between the words that keep the page open, see KEEP of the part
+const SHOW := 60.0; const NEAR := 8.0   ## "Show" leads for so long, or until this near to its side
+const WIDE := Vector2(952, 430); const NUM := 88.0; const NAME := 150.0; const STORED := 72.0; const LINE := 200.0
+var told := {}               ## row -> [made and used over a minute, over ten, line of made, line of used], as NativeLedger packs them
+var open_id := -1            ## the row whose machines are shown
+var mark := 0                ## id of the machine that "Show" leads to
+var _mark_left := 0.0; var _on := false; var _ask := 0.0; var _look := 0.0; var _losing := {}
+
+static func talents() -> int: return Data.KEYS.size()
+static func power() -> int: return Data.KEYS.size() + 1
+func shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab == "stores" and w.hud.stores_tab == 1
+
+func on(m: String, d: Variant) -> bool:
+	if m != "ledger": return false
+	told = Part_.decode(d); _look = 0.0; if shown(): w.hud._live()
+	return true
+func _process(dt: float) -> void:
+	if mark:
+		var b: Factory.B = w.fac.all.get(mark); _mark_left -= dt
+		if b == null or _mark_left <= 0.0 or Factory.gap(b, w.player.p2()) < NEAR: mark = 0
+	var now := shown(); _ask -= dt; _look -= dt
+	if now != _on or now and _ask <= 0.0: _on = now; _ask = ASK; Net.send("ledger", [now])
+	# other rows, another order or another word about a machine: the window is made anew, as when anything else in it changes
+	# once a second is enough, and the machines of a large factory are many
+	if now and _look <= 0.0 and w.hud.nxt.is_empty() and w.hud.cur.get("slot") == "stores1": _look = 1.0; if w.hud.cur.key != key(): w.hud.renew()
+
+func goal() -> Array:
+	var b: Factory.B = w.fac.all.get(mark) if mark else null
+	return [b.center(), b.def.name] if b else []
+
+# ---------------------------------------------------------------- what the page says
+## [made a minute, used a minute] now or lately, and over ten minutes. Power: what is made and asked for right now, in kW.
+func values(row: int) -> Array:
+	if row == power(): return [w.st.gen, w.st.draw]
+	var v: Array = told.get(row, []); return v.slice(0, 4) if v else [0.0, 0.0, 0.0, 0.0]
+## More is used than made. It takes a clear gap to begin and has to be nearly gone to end, so that rows do not change places all the time.
+func losing(row: int) -> bool:
+	var v := values(row); var made: float = v[0 if row == power() else 2]; var used: float = v[1 if row == power() else 3]
+	if used > made * 1.03 + 0.2: _losing[row] = true
+	elif used <= made * 1.005 + 0.05: _losing.erase(row)
+	return _losing.has(row)
+## Rows with something to say: what loses first, then power, talents and the goods as they are listed everywhere.
+func order() -> Array:
+	var all := [power(), talents()]
+	for k in Data.ITEMS: var i: int = Data.IDX[k]; if told.has(i) or w.st.made.get(k, 0) > 0 or w.st.storage.get(k, 0) > 0: all.append(i)
+	var first := []; var rest := []
+	for i in all: (first if losing(i) else rest).append(i)
+	return first + rest
+func _makes(b: Factory.B, row: int) -> bool:
+	if row == power(): return b.def.get("power", 0) > 0
+	if row == talents(): return b.kind == "seller"
+	var k: String = Data.KEYS[row]
+	match b.kind:
+		"crafter": return Data.RECIPES.has(b.recipe) and Data.RECIPES[b.recipe].output.has(k)
+		"miner": return b.data.get("item", "") == k
+		"derrick", "pad": return k == "raw_spice"
+	return false
+## What is told of the machines that make a row: [words, ids of those that "Show" goes to].
+func machines(row: int) -> Array:
+	var types := {}
+	for b: Factory.B in w.fac.machines:
+		if not _makes(b, row): continue
+		if not types.has(b.type): types[b.type] = [b.def.name, [], {}]
+		var t: Array = types[b.type]; t[1].append(b.id); var why := w.trouble(b)
+		if why != "":
+			if not t[2].has(why): t[2][why] = []
+			t[2][why].append(b.id)
+	var out := []
+	for t: Array in types.values():
+		out.append(["%d × %s" % [t[1].size(), t[0]], [] if t[2] else t[1]])
+		for why: String in t[2]: var n: int = t[2][why].size(); out.append(["%d %s still: %s" % [n, "stands" if n == 1 else "stand", why], t[2][why]])
+	return out
+## Changes when the window has to be made anew.
+func key() -> String: return "%s%d%s" % [order(), open_id, machines(open_id).map(func(q): return q[0]) if open_id >= 0 else []]
+
+func toggle(row: int) -> void: open_id = -1 if open_id == row else row; w.hud._rebuild()
+func lead(ids: Array) -> void:
+	var p := w.player.p2(); var best: Factory.B = null
+	for id in ids: var b: Factory.B = w.fac.all.get(id); if b and (best == null or Factory.gap(b, p) < Factory.gap(best, p)): best = b
+	if best == null: return
+	mark = best.id; _mark_left = SHOW; w.hud.close()
+
+# ---------------------------------------------------------------- the page
+static func amount(v: float) -> String: return "0" if v < 0.05 else ("%.1f" % v).trim_suffix(".0") if v < 9.95 else UI.short(roundf(v))
+static func _right(l: Label, wide: float) -> Label: l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.clip_text = true; return l
+static func _room(wide: float) -> Control: var c := Control.new(); c.custom_minimum_size.x = wide; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+static func _line_up(r: HBoxContainer) -> MarginContainer: var m := MarginContainer.new(); m.add_theme_constant_override("margin_left", 10); m.add_child(r); return m
+
+## Fills the window under its title, see `HUD._stores`.
+func sheet(c: Control) -> void:
+	var top := UI.h(8); var sub := UI.h(8)
+	for r in [top, sub]: for wide in [14.0, 24.0, NAME]: r.add_child(_room(wide))
+	for t in ["Last minute", "Last ten minutes"]: var l := UI.label(t, 13, UI.DIM, "body", 600); l.custom_minimum_size.x = NUM * 2 + 8; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(l)
+	for t in ["Made", "Used", "Made", "Used"]: sub.add_child(_right(UI.label(t, 13, UI.DIM), NUM))
+	sub.add_child(_right(UI.label("Stored", 13, UI.DIM), STORED))
+	var legend := UI.h(6); legend.custom_minimum_size.x = LINE; for used in [false, true]: var s := Sample.new(); s.used = used; legend.add_child(s); legend.add_child(UI.label("Used" if used else "Made", 13, UI.DIM))
+	sub.add_child(legend); c.add_child(_line_up(top)); c.add_child(_line_up(sub))
+	var list := UI.v(4); w.hud._scroll(c, list, WIDE)
+	w.hud._rows(order(), func(row: int):
+		list.add_child(_row(row))
+		if row == open_id: list.add_child(_detail(row)))
+
+func _row(row: int) -> Button:
+	var good := row < talents(); var k: String = Data.KEYS[row] if good else ""
+	var b := Button.new(); b.custom_minimum_size = Vector2(924, 40); b.focus_mode = Control.FOCUS_NONE; UI.faces(b, row == open_id, 7.0); b.set_meta("what", "ledger%d" % row); b.set_meta("row", row)
+	b.pressed.connect(func(): Sfx.play("click"); toggle(row))
+	var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 10; r.offset_right = -10; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r)
+	var sign := Down.new(); r.add_child(sign)
+	if good: r.add_child(UI.Chip.make(k, 24))
+	elif row == power(): r.add_child(UI.icon("turbine", 24))
+	else: var coin := UI.label("◎", 20); coin.custom_minimum_size.x = 24; coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(coin)
+	var name_ := UI.label(Data.ITEMS[k].name if good else "Power" if row == power() else "Talents", 15); name_.custom_minimum_size.x = NAME; name_.clip_text = true; name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(name_)
+	var nums := []; for i in 4: var l := _right(UI.label("", 14, UI.BONE, "num", 600), NUM); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); nums.append(l)
+	var stored := _right(UI.label("", 14, UI.DIM, "num", 600), STORED); stored.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(stored)
+	var trace := Trace.new(); trace.custom_minimum_size = Vector2(LINE, 30); trace.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(trace)
+	var f := func():
+		var v := values(row); var bad := losing(row); var unit := " kW" if row == power() else " / min"; sign.visible_now(bad)
+		for i in 4:
+			nums[i].text = amount(v[i]) + unit if i < v.size() else ""
+			if i < v.size(): nums[i].add_theme_color_override("font_color", UI.DIM if v[i] < 0.05 else UI.BAD if bad and i % 2 == 1 else UI.BONE)
+		stored.text = UI.short(w.st.storage.get(k, 0)) if good else UI.short(w.st.credits) if row == talents() else ""
+		var t: Array = told.get(row, []); if t: trace.put(t[4], t[5])
+		else: trace.put(PackedByteArray(), PackedByteArray())
+	f.call(); w.hud.live.append(f); return b
+
+func _detail(row: int) -> PanelContainer:
+	var p := UI.card(10); var v := UI.v(4); p.add_child(v); var l := machines(row)
+	if l.is_empty(): v.add_child(UI.label("No machine makes this", 14, UI.DIM))
+	for q: Array in l:
+		var r := UI.h(12); r.custom_minimum_size.y = 30; var t := UI.label(q[0], 14); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(t); r.add_child(UI.gap()); v.add_child(r)
+		if q[1]: var bt := UI.button("Show", lead.bind(q[1]), false, 13); bt.set_meta("what", "show" + q[0].get_slice(" ", 1) + q[0].get_slice(":", 1)); r.add_child(bt)
+	return p
+
+## The mark of a row that loses: a point downwards, so that it is not told by colour alone.
+class Down extends Control:
+	var bad := false
+	func _init() -> void: custom_minimum_size = Vector2(14, 14); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func visible_now(x: bool) -> void: if x != bad: bad = x; queue_redraw()
+	func _draw() -> void: if bad: draw_colored_polygon(PackedVector2Array([Vector2(1, 3), Vector2(13, 3), Vector2(7, 13)]), UI.BAD)
+
+class Sample extends Control:
+	var used := false
+	func _init() -> void: custom_minimum_size = Vector2(22, 14); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		if used: draw_multiline(PackedVector2Array([Vector2(0, 7), Vector2(6, 7), Vector2(9, 7), Vector2(15, 7), Vector2(18, 7), Vector2(22, 7)]), UI.AMBER, 2.0)
+		else: draw_line(Vector2(0, 7), Vector2(22, 7), UI.GOOD, 2.0)
+## The last ten minutes, the newest at the right, a point for every ten seconds, both on the same scale. Made is a whole line, used a broken one.
+class Trace extends Control:
+	const POINTS := 60
+	var made := PackedByteArray(); var used := PackedByteArray()
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func put(m: PackedByteArray, u: PackedByteArray) -> void: if m != made or u != used: made = m; used = u; queue_redraw()
+	func points(v: PackedByteArray) -> PackedVector2Array:
+		var out := PackedVector2Array(); var n := v.size(); var step := size.x / (POINTS - 1)
+		for i in n: out.append(Vector2(size.x - (n - 1 - i) * step, size.y - 2.0 - v[i] / 255.0 * (size.y - 4.0)))
+		if n == 1: out.insert(0, out[0] - Vector2(step, 0))
+		return out
+	func _draw() -> void:
+		draw_line(Vector2(0, size.y - 1.0), Vector2(size.x, size.y - 1.0), UI.FAINT, 1.0)
+		if made.is_empty(): return
+		draw_polyline(points(made), UI.GOOD, 2.0, true); var d := dashes(points(used)); if d: draw_multiline(d, UI.AMBER, 2.0)
+	static func dashes(p: PackedVector2Array) -> PackedVector2Array:
+		var out := PackedVector2Array(); var gone := 0.0
+		for i in p.size() - 1:
+			var a := p[i]; var b := p[i + 1]; var long := a.distance_to(b); var at := 0.0
+			while at < long:
+				var in_ := fmod(gone + at, 8.0); var to := minf(long, at + (5.0 if in_ < 5.0 else 8.0) - in_ + 0.001)
+				if in_ < 5.0: out.append(a.lerp(b, at / long)); out.append(a.lerp(b, to / long))
+				at = to
+			gone += long
+		return out

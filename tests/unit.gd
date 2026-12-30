@@ -6988,3 +6988,56 @@ func test_wings_formats() -> void:
 	var s := sim(); s.fac.add("nest", Vector2i(20, 0), 0); var a := bird(s, "dove", Vector2(30, 60)); var b := bird(s, "eagle", Vector2(60, 60)); a.hp = 50.0; a.yaw = 1.5; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and Sim.sound(d), "ours is sound"); var t := Sim.from_save(d.duplicate(true)); ok(t.count_ents("dove") == 1 and t.count_ents("eagle") == 1 and t.ents[a.id].hp == 50.0 and t.ents[a.id].yaw == 1.5 and t.ents[b.id].maxhp == Data.BIRDS.eagle.hp and t.fac.count.nest == 1, "both are there, and the nest")
 	for f in range(1, Sim.FORMAT + 1): var o := d.duplicate(true); o.format = f; o.crew = 0; ok(Sim.sound(o), "format %d is opened" % f); ok(Sim.from_save(o).to_save().format == Sim.FORMAT, "and saved as ours")
 	var n := d.duplicate(true); n.format = Sim.FORMAT + 1; ok(not Sim.sound(n), "a newer one is not"); n.format = 0; ok(not Sim.sound(n), "nor none")
+
+# ---------------------------------------------------------------- the ledger
+const LedgerPart := preload("res://scripts/sim/parts/ledger.gd")
+## [made a minute, used a minute, the same over ten] of an item, as whoever has the page open is told.
+func booked(s: Sim, item: String) -> Array: return LedgerPart.decode(s.parts.ledger.nat.pack()).get(Data.IDX[item], [0.0, 0.0, 0.0, 0.0]).slice(0, 4)
+## A miner on an iron vein, a stream, a fire and a stream into a temple. Its own power comes from that temple.
+func iron_line() -> Array:
+	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; s.storm_t = 1e9; s.storage.ore_fe = 0; s.storage.plate = 0; var at := Vector2i.ZERO
+	for v in s.terrain.ores: if v.item == "ore_fe": at = Vector2i((v.pos / 2.0).floor()) - Vector2i(1, 1); break
+	var m := s.fac.add("miner", at, 0); s.fac.add("belt1", at + Vector2i(2, 0), 0); s.fac.add("belt1", at + Vector2i(3, 0), 0)
+	var f := s.fac.add("smelter", at + Vector2i(4, 0), 0); s.fac.set_recipe(f, "plate"); s.fac.add("belt1", at + Vector2i(6, 0), 0); s.fac.add("hub", at + Vector2i(7, -2), 0); s._count_buildings()
+	return [s, m, f]
+func reads(s: Sim, ore: float, plate: float, when: String) -> void:
+	var o := booked(s, "ore_fe"); var p := booked(s, "plate"); var got := [o[0], o[1], o[2], o[3], p[0], p[2]]; var due := [ore, ore, ore, ore, plate, plate]
+	for i in 6: ok(absf(got[i] - due[i]) <= due[i] * 0.05, "%s: %.2f, due %.0f (%d)" % [when, got[i], due[i], i])
+func test_ledger_line() -> void:
+	var h := iron_line(); var s: Sim = h[0]; run(s, 30.0)
+	var p := booked(s, "plate"); ok(absf(p[0] - 30.0) <= 4.0 and p[0] == p[2], "half a minute in, it counts by the time there was: %s" % [p])
+	run(s, 630.0); ok(s.fac.sat == 1.0 and s.storage.plate > 300, "the line runs: %d" % s.storage.plate); reads(s, 60.0, 30.0, "tier I")
+func test_ledger_half_power() -> void:
+	var h := iron_line(); var s: Sim = h[0]; s.fac.nat.draw_by(s.fac.home().def.power * 2.0 * s.fac.of("hub").size() / 10.0); run(s, 660.0)
+	ok(absf(s.fac.sat - 0.5) < 0.02, "half power: %.3f" % s.fac.sat); reads(s, 30.0, 15.0, "half power")
+func test_ledger_tier() -> void:
+	var h := iron_line(); var s: Sim = h[0]; s.fac.refit(h[1], 2); s.fac.refit(h[2], 2); run(s, 660.0); reads(s, 90.0, 45.0, "tier II")
+func test_ledger_sources() -> void:
+	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.threat = -1e9; run(s, 2.0); ok(booked(s, "raw_spice")[0] == 0.0, "nothing from nothing")
+	var g := s.fac.add("generator", Vector2i(12, 12), 0); var sell := s.fac.add("seller", Vector2i(18, 12), 0); s._count_buildings(); s.fac.nat.put_inv(g.id, Data.IDX.fuel, 3); s.fac.nat.put_inv(sell.id, Data.IDX.gear, 5)
+	var e := s.spawn("harvester", s.home()); e.hopper = 40.0; var had: int = s.storage.raw_spice; var talents := s.credits; run(s, 20.0); var n := s.time - 0.0
+	var t: Dictionary = LedgerPart.decode(s.parts.ledger.nat.pack()); var minute := func(i: int, k: int) -> float: return t[i][k] * minf(60.0, floorf(n - 0.05)) / 60.0
+	ok(absf(minute.call(Data.IDX.raw_spice, 0) - (s.storage.raw_spice - had)) < 2.5 and s.storage.raw_spice > had, "what a harvester brings is made: %.1f of %d" % [minute.call(Data.IDX.raw_spice, 0), s.storage.raw_spice - had])
+	ok(booked(s, "fuel")[1] > 0.0 and booked(s, "gear")[1] > 0.0, "burnt and sold is used: %s %s" % [booked(s, "fuel"), booked(s, "gear")])
+	var c: Array = t[Data.KEYS.size()]; ok(c[0] > 0.0 and s.credits > talents, "talents earned: %s" % [c]); s.credits -= 500.0; run(s, 2.0); ok(LedgerPart.decode(s.parts.ledger.nat.pack())[Data.KEYS.size()][1] > 0.0, "and spent")
+	ok(t[Data.KEYS.size() + 1][0] >= 160.0, "power, in kW: %s" % [t[Data.KEYS.size() + 1].slice(0, 4)])
+	var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(u, 3.0); ok(booked(u, "plate")[0] == 0.0, "what a save brings along is not made again")
+## Told once a second, to those only who have the page open.
+func test_ledger_told() -> void:
+	var s := sim(); s.raid_t = 1e9; var got := {1: 0, 2: 0}; var other := []
+	s.emit = func(m, _d, to = 0): if m == "ledger": if to in got: got[to] += 1
+	else: other.append(to)
+	s.join(1, "A"); s.join(2, "B"); run(s, 5.0); ok(got == {1: 0, 2: 0} and other.is_empty(), "closed, nothing is sent: %s" % [got])
+	s.request(1, "ledger", [true]); ok(got[1] == 1, "at once when it opens"); s.request(1, "ledger", [true]); s.request(1, "ledger", [false]); s.request(1, "ledger", [true]); ok(got[1] == 1, "and not twice in a second: %d" % got[1])
+	for i in 4: s.request(1, "ledger", [true]); s.request(2, "ledger", [true]); run(s, 2.5)
+	ok(got[1] >= 9 and got[1] <= 11 and got[2] >= 9 and got[2] <= 11, "once a second to each: %s" % [got])
+	s.leave(2); got = {1: 0, 2: 0}; s.emit = func(m, _d, to = 0): if m == "ledger": got[to] = got.get(to, 0) + 1
+	run(s, 3.0); ok(got[1] >= 2 and got[2] == 0, "who leaves is dropped: %s" % [got])
+	run(s, 8.0); got[1] = 0; run(s, 5.0); ok(got[1] == 0 and s.parts.ledger.watching.is_empty(), "one who says nothing any more is dropped: %s" % [got])
+	s.request(1, "ledger", [true]); s.request(1, "ledger", [false]); got[1] = 0; run(s, 5.0); ok(got[1] == 0, "closed again, nothing"); s.request(1, "ledger", ["yes"]); ok(s.parts.ledger.watching.is_empty(), "only true opens")
+func test_ledger_cost() -> void:
+	var s := sim(); s.raid_t = 1e9; Stage.base(s); s._count_buildings(); run(s, 60.0); var L: Part = s.parts.ledger
+	var t := Time.get_ticks_usec(); for i in 1000: L.second()
+	var a := (Time.get_ticks_usec() - t) / 1000.0; t = Time.get_ticks_usec(); for i in 200: L.nat.pack()
+	var b := (Time.get_ticks_usec() - t) / 200.0; var size: int = L.nat.pack().size()
+	print("  tick ledger, %d buildings: %.1f us a second to count, %.0f us to pack %d bytes" % [s.fac.all.size(), a, b, size]); ok(a < 200.0 and b < 3000.0 and size > 100, "next to nothing")

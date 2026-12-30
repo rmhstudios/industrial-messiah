@@ -98,6 +98,9 @@ static func act_of(anim: int, spd: float, high: float) -> int:
 		Figures.FLOAT: return 6
 		Figures.FALL: return 7
 		Figures.SMITE: return 9
+		Figures.HANG: return 9   # hands up, and they come along underneath
+		Figures.VAULT: return 7
+		Figures.SLIDE, Figures.WALL_L, Figures.WALL_R: return 2 if spd > 3.4 else 1 if spd > 0.3 else 0   # they keep to the ground, and to their feet
 		Figures.BLOCK: if tool == Figures.JAWBONE: return 9
 	if pose > Figures.POUND: return 0
 	if high >= 0.25: return 7

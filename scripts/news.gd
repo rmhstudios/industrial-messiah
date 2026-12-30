@@ -5,6 +5,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["0.6.0", [
+		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
+		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
 		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],
 		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen."],
 		["Merchants camp in the garden", "From rank 2 on. Bring them 20 of one thing you make, and its price rises."],

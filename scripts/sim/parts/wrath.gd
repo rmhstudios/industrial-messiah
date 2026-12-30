@@ -128,7 +128,7 @@ func _crew(at: Vector2, far: float = W.near) -> Sim.P:
 func near(e: Sim.Ent) -> bool:
 	if not fighting(): return false
 	var far: float = W.flee + (Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 0.0)
-	for o: Sim.Ent in s.ents.values(): if o.kind == "enemy" and o.pos.distance_to(e.pos) < far and bands.get(o.band, {}).get("kind", "") == "party": return true
+	for o: Sim.Ent in s.ents.values(): if Sim.on_foot(o) and o.pos.distance_to(e.pos) < far and bands.get(o.band, {}).get("kind", "") == "party": return true
 	return false
 ## Open ground so far off, with as little rock between as there is, rather on the side of `a`.
 func _from(at: Vector2, a: float, far: float) -> Vector2:
@@ -163,7 +163,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 		b.t -= dt; if b.t <= 0.0: _come(id, b)
 		return
 	var L := of_band(id); if L.is_empty(): _free(b, true); bands.erase(id); s.happen("party_won", "", [b.house]); return
-	b.at = L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size()
+	var on := L.filter(Sim.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
 	if b.state == "leave":
 		b.t -= dt; for e in L: e.goal = b.from; e.reach = 3.0
 		if b.t <= 0.0 and (_crew(b.at, 40.0) == null or b.t < -60.0): drop(id)   # nobody vanishes before your eyes
@@ -183,7 +183,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 		for e in L:
 			var hull: Vector2 = Data.GIANTS[h.sub].half if Data.GIANTS.has(h.sub) else Vector2.ZERO; var f := Vector2(-sin(h.yaw), -cos(h.yaw))
 			e.goal = h.pos + f * clampf((e.pos - h.pos).dot(f), 8.0 - hull.y, hull.y - 10.0) if hull else h.pos; e.reach = hull.x + 2.0 if hull else 5.0
-			if b.hold.is_empty() and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(id, b, h)
+			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(id, b, h)
 
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.

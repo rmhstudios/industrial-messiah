@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // The instruments. They move by themselves here, so a script only speaks up when a value changes.
-// 0 water in a glass tube, 1 blocks of a tally, 2 manna heaped in a hopper, 3 a paper strip that a needle writes on, 4 a sunk bar, 5 a tongue of flame
+// 0 water in a glass tube, 1 blocks of a tally, 2 manna heaped in a hopper, 3 a paper strip that a needle writes on, 4 a sunk bar, 5 a tongue of flame, 6 a feather that fills from the quill
 uniform int kind = 0; uniform vec2 size = vec2(60.0); uniform float value = 1.0; uniform vec4 color : source_color = vec4(1.0); uniform float parts = 10.0;
 uniform float from = 0.0;   // paper: where the written part begins, 0..1
 uniform sampler2D grain_t : repeat_enable, filter_linear_mipmap;
@@ -37,6 +37,13 @@ void fragment() {
 	} else if (kind == 4) {
 		float d = oct(p, a, b, 3.0); c = sunk(c, d, p, a, b, px, al); float x = mix(a.x, b.x, clamp(value, 0.0, 1.0)); float t = (p.y - a.y) / (b.y - a.y); vec3 s = color.rgb * (0.90 + 0.18 * texture(grain_t, p / 90.0).r) * (1.08 - 0.12 * t) + color.rgb * 0.15 * exp(-max(x - p.x, 0.0) * 0.22); c = mix(c, s, fill(max(d + 1.0, p.x - x), px)); float w = (b.x - a.x) / parts;
 		float m = abs(mod(p.x - a.x + w * 0.5, w) - w * 0.5); c *= 1.0 - 0.35 * fill(max(m - 0.7, a.y + (b.y - a.y) * 0.5 - p.y), px) * step(w * 0.5, p.x - a.x) * step(w * 0.5, b.x - p.x);
+	} else if (kind == 6) {
+		float H = size.y - 5.0, y = clamp((size.y - 2.5 - p.y) / H, 0.0, 1.0); float bow = (y - 0.35) * (y - 0.35) * size.x * 0.34 - size.x * 0.05; float x = p.x - size.x * 0.46 - bow;   // a little bent, as they are
+		float vane = smoothstep(0.13, 0.30, y) * sqrt(max(1.0 - pow(max(y - 0.30, 0.0) / 0.70, 2.6), 0.0)); float side = x < 0.0 ? 0.30 : 0.42; float r = size.x * side * vane; float barb = (p.y + abs(x) * 1.1) / H;
+		float split = smoothstep(0.012, 0.0, abs(barb - 0.52) - 0.008 * step(0.0, x)) * step(0.0, x) + smoothstep(0.012, 0.0, abs(barb - 0.70) - 0.006 * step(x, 0.0)) * step(x, 0.0); r *= 1.0 - 0.45 * split;
+		float d = max(abs(x) - r, max(-(y - 0.13), y - 1.0) * H); float quill = max(abs(x) - mix(1.7, 0.7, y), max(p.y - size.y + 2.5, 4.0 - p.y)); float any = min(d, quill); al = fill(any - 1.4, px); c = vec3(0.228, 0.137, 0.286);
+		float full = smoothstep(-0.012, 0.012, clamp(value, 0.0, 1.0) * 1.02 - (1.0 - barb)); vec3 s = mix(vec3(0.93, 0.89, 0.96), color.rgb * vec3(1.0, 0.92, 0.74), full); s *= 0.93 + 0.10 * sin(barb * H * 1.9) + 0.06 * (g - 0.5); s = mix(s, s * vec3(0.93, 0.82, 0.62), full * 0.55 * smoothstep(0.35, 1.0, abs(x) / max(r, 0.5)));
+		c = mix(c, s, fill(d, px)); c = mix(c, vec3(0.43, 0.30, 0.42), fill(quill, px) * 0.85);
 	} else {   // small at rest, tall and wide with the voice
 		float v = clamp(value, 0.0, 1.0), H = (size.y - 3.0) * mix(0.50, 0.94, v), W = size.x * mix(0.27, 0.42, v), y = (size.y - 1.5 - p.y) / H; float sway = (sin(TIME * 3.1 + y * 2.6) * 0.6 + sin(TIME * 5.3 - y * 4.1) * 0.4) * y * y * size.x * 0.10;
 		float r = W * sqrt(max(y, 0.0)) * 2.3 * pow(max(1.0 - y, 0.0), 0.85), x = abs(p.x - size.x * 0.5 - sway + (g - 0.5) * 1.2), d = max(x - r, max(-y, y - 0.96) * H); float in_ = clamp(1.0 - x / max(r, 0.1), 0.0, 1.0) * smoothstep(1.0, 0.25, y);

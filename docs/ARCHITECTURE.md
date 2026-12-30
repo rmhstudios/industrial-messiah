@@ -150,6 +150,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `ate` | gift, curse | Somebody ate it |
 | `thrown` | name | `who` threw that friend |
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
+| `borne` | name | `who` seized that friend with the great eagle. Once for each pair within `Data.CARRY.rest` |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |

@@ -39,7 +39,7 @@ m = plistlib.loads(f[at:at + size])["resource-fork"]["blkx"][0]["Data"]; n, = st
 for i in range(n):
     kind, _, first, many, where, long = struct.unpack(">IIQQQQ", m[204 + 40 * i:244 + 40 * i]); kinds.add(kind); assert first * 512 == len(out)
     out += {dmg.DEFLATED: lambda: zlib.decompress(f[where:where + long]), dmg.END: lambda: b""}[kind]()
-assert out == raw and len(kinds) == 4 and struct.unpack(">Q", k[492:500])[0] * 512 == len(raw) and struct.unpack(">I", m[72:76])[0] == zlib.crc32(raw)
+assert out == raw and kinds == {dmg.DEFLATED, dmg.END} and struct.unpack(">Q", k[492:500])[0] * 512 == len(raw) and struct.unpack(">I", m[72:76])[0] == zlib.crc32(raw)
 P
 
 # release.sh, with builds of a few bytes

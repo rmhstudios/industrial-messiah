@@ -1,6 +1,6 @@
 # The major update: strife, arms and the crooked serpent
 
-One plan over the seven designs `specs/2026-12-30-21` to `27`. Agreed on 30 December, with tiers and entrances added. It says what is done, what has changed since they were written, what comes in which order, and when a part is finished. Where it differs from a design or from `2026-12-30-21-strife-and-armoury.md`, this one holds. "What the tasks agree on" in that older plan still holds, but for what is named in section 3.
+One plan over the eight designs `specs/2026-12-30-21` to `27` and `29`. Agreed on 30 December, with tiers and entrances added. It says what is done, what has changed since they were written, what comes in which order, and when a part is finished. Where it differs from a design or from `2026-12-30-21-strife-and-armoury.md`, this one holds. "What the tasks agree on" in that older plan still holds, but for what is named in section 3.
 
 **In one sentence:** the garden is full of ground worth having that somebody else holds, and what you take there makes your works better, as your works make you strong enough to take it.
 
@@ -51,6 +51,7 @@ Each ends in something that can be played, and is not begun before the one it ne
 | 0.1 | Swift feet is in `main`, merged here | `tests/all.sh` green |
 | 0.2 | The sums: all writings, gifts, costs of weapons **and tiers of buildings** go into `balance_sim.gd` as numbers, before anything is built | No crew under 30 h or over 75 h, with and without writings less than a tenth apart. Numbers in design 24 changed until it holds |
 | 0.3 | **Look:** Og's keep | Liked, or changed |
+| 0.4 | Keys that can be changed, one table of actions for keyboard and pad (`29`) | No hint names a letter by itself |
 
 ### Part 1. Held ground
 | | Piece | Finished when |
@@ -84,7 +85,8 @@ Each ends in something that can be played, and is not begun before the one it ne
 |---|---|---|
 | 3.4 | Rules: `Data.TIERS`, rows made from the first, `raise`, tablets, saves, covenants, two lessons. After 1.1, before 3.1 | Every building at every tier goes through all that asks for an id. Tier I is 0.5.2 to the number |
 | 3.5 | Looks: bands and lamps for II, gold and blossoms for III, on every building that has them | **Look** |
-| 3.6 | The trowel, the tier in the build menu, pips | Drawn over a hundred machines without a hitch, on the pad as well |
+| 3.6 | The trowel, the tier in the build menu, pips, *take one like it*, *take it back* (`29`) | Drawn over a hundred machines without a hitch, on the pad as well |
+| 3.8 | The ledger (`29`) | A known line reads within 5 %, closed it costs nothing |
 | 3.7 | Sums again with what was really built | `balance.sh all` |
 
 ### Part 4. The first keep
@@ -94,11 +96,12 @@ Each ends in something that can be played, and is not begun before the one it ne
 | 4.2 | Who is in it: the way through doors, chambers that wake, keepers, two bars, caskets, filling again | A bot clears it to the inner gate, alone and with four |
 | 4.3 | **Look:** the four captains and the four angels, as models and in words, before any fight is built | Liked |
 | 4.4 | Og: his fight, the iron bed, the angel with the millstone | One person with the right weapons wins in 10 to 15 minutes in all, one with a rough sword does not |
+| 4.7 | *Look here* (`29`) | Two real clients at 75 ms |
 | 4.6 | The entrance and Og's waking, and the player of scenes that the others use | **Look:** a strip of each. Skipped at any moment nothing is wrong |
 | 4.5 | **Played by the owner** | It is fun. If it is not, it is changed here, before three more are built |
 
 ### Part 5. Three more keeps
-Agag and the house of veils, Nimrod and the hunter's lodge, Tubal-cain and the first forge. For each: the model (**look**), its own danger, captain, gift, angel, and what it leaves for the works. One after the other, two pieces each, and its two scenes.
+Agag and the house of veils, Nimrod and the hunter's lodge, Tubal-cain and the first forge. For each: the model (**look**), its own danger, captain, gift, angel, and what it leaves for the works. One after the other, two pieces each, its two scenes, and what he leaves for the home. After the first of them: *keep the keep* (`29`).
 
 ### Part 6. The garden joins in
 | | Piece | Finished when |
@@ -137,16 +140,15 @@ All orders of balance, frames over a huge base in a keep with 8 people, a bad li
 | Tiers make machines so good that nobody places a second one | More of the lower one is always cheaper in goods and power, tested for every row |
 | It grows | New wishes go into "After it", unless something else goes out |
 
-## 7. Ideas that wait for a yes
+## 7. Ideas
 
-The owner asked for them on 30 December. None is built before it is said. Size: one piece is what one builder does at one go.
+Seven were agreed on 30 December and are in design `29`. What comes to mind from here on is written here and asked for before it is built.
 
-| | Idea | Why | Size | |
-|---|---|---|---|---|
-| a | **The ledger**: made and used a minute for each good, and what holds the line up | One sees a single machine's trouble today, never the whole. Tiers need it: where is raising worth it? | 1 | open |
-| b | **Keys that can be changed** | They cannot today, all 26 letters are taken, and movement, weapons and trowel bring more | 1 to 2 | open |
-| c | **Take one like it**: point at a machine, have the same in hand, with tier and recipe | Saves the menu a hundred times an hour | under 1 | open |
-| d | **Take it back**: undo the last thing built or dismantled | | 1 | open |
-| e | **Look here**: a friend's mark in the world, seen for some seconds | Keeps and captains with friends who do not talk | under 1 | open |
-| f | **Keep the keep**: whose captain has fallen can fall flat, or stand and be yours, to build in | The best places in the garden vanish today when they are won | 1 to 2 | open |
-| g | **Spoils of kings**: from each captain a thing for home, Og's bed to wake in, the veils, the antlers, the anvil | Shows friends what one has done | 1 | open |
+| | Idea | Where in the plan |
+|---|---|---|
+| a | The ledger | 3.8 |
+| b | Keys that can be changed | 0.4, once swift feet is merged and before anything else brings a key |
+| c, d | Take one like it, take it back | 3.6, with the trowel: the same hand, the same requests |
+| e | Look here | 4.7 |
+| f | Keep the keep | 5, after the first captain can fall |
+| g | Spoils of kings | 5, one with each captain |

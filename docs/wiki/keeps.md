@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/keeps.gd Data.KEEPS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd Data.KEEPS Data.CAPTAINS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -28,6 +28,22 @@ Two keepers, each a champion with more health, stand in halls of their own. Each
 
 - Three caskets stand in side chambers. Each opens once, with E, after its chamber is cleared: spoils or parts go into your stores.
 - An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free.
+
+## Og of Bashan
+
+The king in his bedchamber fights with the post of his bed. He is slow and does not leave his court. Every weapon strikes him. He takes 8 seconds to rise, and nothing harms him until he stands. With more of you in the court he has more health. He goes for whoever struck him last or stands nearest, and takes another after each row of blows.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| The sweep, two in a row | He turns his back to one side and the post drags over the floor | Jump the first, it is at the knee. The second is at the breast: dash, crouch under his arm, or guard or parry it |
+| The great blow | Both hands, the post behind his head, one still breath | Step aside. No guard and no parry holds it |
+| The step, for who stays behind him | He lifts a foot and dust falls | Jump when the ring on the ground reaches you. It runs 7 m |
+| The hand, for who guards too long | He takes one hand off the post and opens it | Get away from him, or parry. Guarding does not help |
+
+- **Strike now:** after the great blow the post sticks in the ground for 3 seconds. Blows count half as much again.
+- **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
+- **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
+- If all of you in the court fall or leave, he sits down again, whole.
 
 ## When the captain has fallen
 

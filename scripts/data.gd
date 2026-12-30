@@ -695,6 +695,8 @@ const ENEMIES := {
 	chief2 = {name = "Master of the bow", hp = 480.0, dmg = 12.0, speed = 4.0, range = 22.0, wind = 0.7, cd = 1.8, shield = false, cost = 6.0, lead = true},
 	chief3 = {name = "Layer of snares", hp = 480.0, dmg = 24.0, burn = 80.0, speed = 5.4, range = 2.8, wind = 1.3, cd = 2.6, shield = false, cost = 6.0, lead = true},
 	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
+	## a captain is an enemy to every weapon, the rest of him is in CAPTAINS. His health here is out of reach, so that nobody's own machine decides that he falls
+	og = {name = "Og of Bashan", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
@@ -967,3 +969,23 @@ const KEEPS := {garrison = [16, 20, 23, 26], crew = 0.35, keeper = 1.6, pay = 0.
 	gifts = ["bed", "step", "eye", "furnace"], trophies = ["bed", "veils", "antlers", "anvil"],
 	spoils = {blade_shard = 4, shroud = 4, quill = 4, ember = 4, seal = 2},
 	parts = [{steel = 80, circuit = 40}, {steel = 120, circuit = 60, motor = 10}, {steel = 160, circuit = 100, motor = 25}, {steel = 220, circuit = 140, motor = 40}]}
+## The fights of the captains, see the part `captains`. hp: for one person, crew: share more for each further one. step: m/s, turn: rad/s, size: metres round him that walls
+## and posts keep clear. acts: len: seconds, hit: after its beginning, shape: ["arc", metres, half angle] | ["line", metres, half width] | ["ring", metres, m/s] |
+## ["spot", metres], high: what gets under or over it, guard, parry: whether that holds it, next: seconds to the following one of the row, step: metres he comes nearer
+## first, stuck: the weapon stays in the ground after the last of them. rows: [weight, near, far, acts], raged: what an act becomes at half health (`rage`).
+## behind, grab: what meets whoever stays at his back, or behind a guard, `near` him for so many seconds. weak: harm while stuck. resist: seconds after a stagger
+## in which no parry staggers him. rest: seconds between rows. stop: how near he walks up.
+const CAPTAINS := {
+	og = {hp = 5500.0, crew = 0.75, step = 2.2, turn = 1.6, size = 1.1, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.4, stop = 3.5, near = 6.0,
+		behind = "stamp", behind_after = 2.0, grab = "hand", guard_after = 2.5,
+		acts = {
+			sweep1 = {len = 1.1, hit = [0.9], shape = ["arc", 5.0, 1.75], high = "low", guard = false, parry = false, dmg = 28.0, next = 1.1},
+			sweep2 = {len = 1.8, hit = [0.7], shape = ["arc", 5.0, 1.75], high = "breast", guard = true, parry = true, dmg = 30.0, next = 1.8},
+			great = {len = 1.8, hit = [1.4], shape = ["line", 7.0, 0.9], high = "all", guard = false, parry = false, dmg = 60.0, next = 1.8, stuck = true},
+			great3 = {len = 1.6, hit = [1.1], shape = ["line", 11.0, 0.9], high = "all", guard = false, parry = false, dmg = 45.0, next = 1.6, step = 2.0, stuck = true},
+			stamp = {len = 2.2, hit = [1.1], shape = ["ring", 7.0, 9.0], high = "ground", guard = false, parry = false, dmg = 25.0, next = 2.2},
+			hand = {len = 2.4, hit = [1.5], shape = ["arc", 4.2, 0.5], high = "all", guard = false, parry = true, dmg = 35.0, next = 2.4},
+			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 3.0}, free = {len = 1.0}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 5.0, ["sweep1", "sweep2"]], [1.0, 0.0, 5.0, ["sweep1", "sweep2", "great"]], [2.0, 2.0, 7.0, ["great"]]],
+		raged = {great = ["great3", "great3", "great3"]}},
+}

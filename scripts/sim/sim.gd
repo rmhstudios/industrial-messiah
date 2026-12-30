@@ -92,6 +92,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	arms = "res://scripts/sim/parts/arms.gd",
 	writings = "res://scripts/sim/parts/writings.gd",
 	keep = "res://scripts/sim/parts/keep.gd",
+	captains = "res://scripts/sim/parts/captains.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -906,6 +907,7 @@ func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant 
 static func on_foot(e: Ent) -> bool: return e.kind == "enemy" and e.state != "seized"
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	if time < parts.arms.sick.get(e.id, 0.0): n *= Data.ARMS.sick
+	if Data.CAPTAINS.has(e.sub): n = parts.captains.hurt(e, n, peer)
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
@@ -1462,7 +1464,7 @@ var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
 	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
-		if on_foot(e): L.append(e)
+		if on_foot(e) and not Data.CAPTAINS.has(e.sub): L.append(e)   # a captain thinks in the part `captains`
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
 	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other

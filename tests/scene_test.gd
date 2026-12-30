@@ -51,6 +51,10 @@ func test_scene_plays() -> void:
 	ok(stand.said.map(func(q): return q[1]).slice(0, 3) == ["sit", "rise", "free"], "he is posed: %s" % [stand.said])
 	# walking up to the gate of a keep that stands begins it by itself
 	Settings.profile.scenes = []; var kf: Object = w.feature("keep"); kf.state({k = [[0, 1, 0, 0, 0, 20, 0]]}); kf._at_gate.clear(); await _stand_at(_gate() * Vector3(0, 0, 8.0)); ok(c.id == "og_gate" and c.t < 1.0, "at the gate it begins: '%s' %s %s" % [c.id, kf.rows.get("og"), kf._at_gate]); c.stop()
+	# with a window open as you come it waits, and begins when you stand there with nothing in the way; from the side too
+	Settings.profile.scenes = []; kf._at_gate.clear(); w.hud.open("pause"); await _stand_at(_gate() * Vector3(9.0, 0, 2.0)); ok(not Scene.running(), "a window hinders"); w.hud.close(); await frames(3); ok(c.id == "og_gate", "then it begins: '%s'" % c.id); c.stop()
+	# dark: flames and lamps out, and all of it back afterwards
+	var v: KeepView = kf.props("og"); var lit := v.lamps.map(func(l): return l[3]); ok(_play("og_gate"), "begins"); c.t = 10.0; await frames(30); ok(c._dark and c._shade.color.a > 0.3 and v.lamps.all(func(l): return l[3] == 0.0 or l[4] == "angel"), "it is dark: %s" % c._shade.color.a); c.stop(); ok(v.lamps.map(func(l): return l[3]) == lit, "the lamps are as before")
 	# the second time only the end
 	ok(_play("og_gate"), "begins"); c.stop()
 	ok(Scene.play("og_gate", _gate()) and c.t >= float(c.data.len) - Scene.AGAIN, "seen: only the last of it, from %.1f" % c.t); c.stop()

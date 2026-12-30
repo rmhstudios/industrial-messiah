@@ -2,7 +2,7 @@
 ## z towards the field, so what is inside has z < 0. The inner gate stands at z -16, the middle of the court at -26, his bed at -40.7.
 ## cam: [second, where the eye is, what it looks at, degrees]. enter, out: seconds from your own eyes to the first of them and back.
 ## cues: [second, "sound", name, where or null, how loud, how high] | [second, "dust", where] | [second, "print", where, degrees turned] |
-## [second, "pose", pose of the captain] | [from, "dusk", to, clock] | [from, "dark", to]. title: [from, to, line of scripture], the name is that of the keep.
+## [second, "pose", pose of the captain] | [from, "dusk", to, clock] | [from, "dark", to, how black: 0.62]. title: [from, to, line of scripture], the name is that of the keep.
 
 ## The king's bedchamber: low over the grass along footprints as long as you are, up at the gate while the horns of the crown sound, two steps, and the fires die.
 const GATE := {keep = "og", len = 15.0, enter = 1.6, out = 2.4,

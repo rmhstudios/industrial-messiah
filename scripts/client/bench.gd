@@ -4,6 +4,7 @@ extends VBoxContainer
 ## Opened by the feature `arms`, the rules are in scripts/sim/parts/arms.gd.
 ## The window is kept and made anew by the hud as it sees fit, so what is chosen is remembered here and the rest is drawn from what is known.
 
+const SHADE := Color(0.3, 0.2, 0.42, 0.4)   ## what nobody knows how to make is seen as its shadow
 const HOLDS := ["first", "second", "third"]   ## strongholds by their pattern, 4 5 6: the field they stand at
 
 static var page := 0        ## 0 the weapons, 1 the other things made here, see `Hud._workshop`
@@ -22,7 +23,7 @@ func _init() -> void:
 	_list = UI.v(4); _list.custom_minimum_size.x = 250; top.add_child(_list)
 	var card := UI.card(10); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(card); var v := UI.v(6); card.add_child(v)
 	var h := UI.h(12); v.add_child(h); _name = UI.label("", 22, UI.BONE, "body", 600); h.add_child(_name); _kind = UI.label("", 14, UI.DIM); h.add_child(_kind); h.add_child(UI.gap()); _pips = UI.h(0); h.add_child(_pips)
-	_view = View.new(); _view.custom_minimum_size = Vector2(0, 132); v.add_child(_view)
+	_view = View.new(); _view.custom_minimum_size = Vector2(0, 162); v.add_child(_view)
 	_line = UI.label("", 14); v.add_child(_line)
 	_act = UI.h(10); _act.custom_minimum_size.y = 36; v.add_child(_act)
 	_places = UI.h(8); v.add_child(_places)
@@ -81,20 +82,20 @@ func _draw_list() -> void:
 	_clear(_list); var hold: Array = row().hold
 	for n: String in Data.WEAPONS:
 		var t := tier(n); var q := _plate("arm_" + n, pick == n, Vector2(250, 52), _choose.bind(n)); var h: HBoxContainer = q[1]; _list.add_child(q[0])
-		var pic := UI.icon("arm_" + n, 44); h.add_child(_quiet(pic)); if t == 0 and not known(n): UI.outline(pic)
+		var pic := UI.icon("arm_" + n, 50); h.add_child(_quiet(pic)); if t == 0 and not known(n): pic.modulate = SHADE
 		var v := UI.v(1); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(v)
 		v.add_child(_quiet(UI.label(title(n, t), 15, UI.BONE if t else UI.DIM, "body", 600))); if t: v.add_child(_quiet(UI.pips(t, 5)))
 		h.add_child(UI.gap()); var at := hold.find(n); if at >= 0: h.add_child(_quiet(UI.label("%d" % (at + 1), 17, UI.SPICE, "body", 800)))
 
 ## Harm of a quick and of a slow blow at a tier.
-static func _harm(n: String, t: int) -> String: return "%d / %d" % [roundi(Arms.hit(n, t, 0)), roundi(Arms.hit(n, t, 3))]
+static func _harm(n: String, t: int) -> String: return "%d, slow %d" % [roundi(Arms.hit(n, t, 0)), roundi(Arms.hit(n, t, 3))]
 func _draw_weapon() -> void:
 	var n := pick; var d: Dictionary = Data.WEAPONS[n]; var t := tier(n)
 	_name.text = title(n, t); _kind.text = "%s, %s" % [String(d["class"]).capitalize(), "two hands" if d.two else "one hand"]
 	_clear(_pips); if t: _pips.add_child(_quiet(UI.label(Data.ARM_TIERS[t - 1].name, 14, UI.DIM))); var gap := Control.new(); gap.custom_minimum_size.x = 8; _pips.add_child(gap); _pips.add_child(UI.pips(t, 5))
-	_view.put(n, maxi(t, 1))
+	_view.put(n, maxi(t, 1)); _view.self_modulate = SHADE if t == 0 and not known(n) else Color.WHITE
 	var next := t + 1 if t else Arms.start_tier(_best())
-	_line.text = "Harm %s" % _harm(n, maxi(t, next if not t else 1)) + ("   →   %s %s" % [Data.ARM_TIERS[next - 1].name, _harm(n, next)] if t and t < 5 else "")
+	_line.text = "Harm %s" % _harm(n, t if t else next) + ("   →   %s %s" % [Data.ARM_TIERS[next - 1].name, _harm(n, next)] if t and t < 5 else "")
 	_clear(_act)
 	if t == 0 and not known(n):
 		var where: String = "Rank %d" % Data.ERGS[int(d.pattern) - 3].level if w.mod("raids") <= 0.0 else "Its pattern lies in the stronghold of the %s field" % HOLDS[int(d.pattern) - 4]
@@ -105,7 +106,7 @@ func _draw_weapon() -> void:
 		if t and not w.st.techs.has(rank.get("tech", "")) and rank.has("tech"): why = "Research %s" % Data.TECHS[rank.tech].name
 		elif t and w.st.level < rank.rank: why = "Rank %d" % rank.rank
 		var here: bool = w.hud.off("workshop") == 0.0
-		var b := _button(why if why else ("Make" if t == 0 else "Raise") if here else w.hud._off_text("workshop"), "act", _work.bind("arm_make" if t == 0 else "arm_raise", n, cost), true)
+		var b := _button(why if why else "Make" if t == 0 else "Raise", "act", _work.bind("arm_make" if t == 0 else "arm_raise", n, cost), true)
 		b.disabled = why != "" or here and w.cant_afford(cost) != ""; _act.add_child(b)
 		var c := UI.cost(cost, w.st.storage); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _act.add_child(c)
 	_act.add_child(UI.gap())
@@ -128,7 +129,7 @@ func _draw_imbues() -> void:
 	for id: String in Data.IMBUE:
 		var d: Dictionary = Data.IMBUE[id]; var got: bool = id in r.have; var q := _plate("imbue_" + id, mark == id, Vector2(206, 34), _mark.bind(id)); var h: HBoxContainer = q[1]; _tiles.add_child(q[0])
 		h.add_child(_quiet(UI.label("?" if d.get("won", false) and not got else d.name, 13, UI.BONE if got else UI.DIM, "body", 600)))
-		h.add_child(UI.gap()); var at := _sits(id); if at: h.add_child(_quiet(UI.icon("arm_" + at, 26)))
+		h.add_child(UI.gap()); var at := _sits(id); if at: h.add_child(_quiet(UI.icon("arm_" + at, 32)))
 		elif got: h.add_child(_quiet(UI.label("Yours", 12, UI.GOOD)))
 	_clear(_foot); var d: Dictionary = Data.IMBUE[mark]; var got: bool = mark in r.have; var here: bool = w.hud.off("workshop") == 0.0
 	if d.get("won", false) and not got: _foot.add_child(_quiet(UI.label("A captain has it", 14, UI.DIM))); return
@@ -136,15 +137,15 @@ func _draw_imbues() -> void:
 	_foot.add_child(UI.gap())
 	if not got:
 		var c := UI.cost(d.goods, w.st.storage); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _foot.add_child(c)
-		var b := _button("Make" if here else w.hud._off_text("workshop"), "imbue", _work.bind("imbue_make", mark, d.goods), true); b.disabled = here and w.cant_afford(d.goods) != ""; _foot.add_child(b); return
+		var b := _button("Make", "imbue", _work.bind("imbue_make", mark, d.goods), true); b.disabled = here and w.cant_afford(d.goods) != ""; _foot.add_child(b); return
 	var t := tier(pick); var at := _sits(mark)
-	if at == pick: _foot.add_child(_button("Take out", "imbue", _place.bind(pick, (row().own[pick][1] as Array).find(mark), ""))); return
+	if at == pick: return   # its place above takes it out
 	var free := range(Arms.places(t)).filter(func(i): return row().own[pick][1][i] == "")
 	var why := "Already in the Flaming sword" if mark == "coal" and pick == "sword" and t >= 5 else "Tier 3" if t and t < 3 else "No free place" if t and free.is_empty() else ""
 	if t and free and d.get("won", false): var other: String = row().own[pick][1][1 - free[0]]; if other and Data.IMBUE[other].get("won", false): why = "One of the captains' to a weapon"
 	if t == 0: return
 	if why: _foot.add_child(_quiet(UI.label(why, 14, UI.DIM))); return
-	_foot.add_child(_button("Set" if here else w.hud._off_text("workshop"), "imbue", _place.bind(pick, free[0], mark), true))
+	_foot.add_child(_button("Set", "imbue", _place.bind(pick, free[0], mark), true))
 
 # ---------------------------------------------------------------- doing
 func _choose(n: String) -> void: pick = n; look()
@@ -196,7 +197,7 @@ class View extends TextureRect:
 	var vp := SubViewport.new(); var all := {}; var n := ""; var _t := 0.0
 	func _init() -> void:
 		expand_mode = TextureRect.EXPAND_IGNORE_SIZE; stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vp.size = Vector2i(1100, 264); add_child(vp); Armoury.room(vp, 0.62); texture = vp.get_texture()
+		vp.size = Vector2i(1100, 300); add_child(vp); Armoury.room(vp, 0.62); texture = vp.get_texture()
 		for k: String in Data.WEAPONS: all[k] = Armoury.stage(vp, k, 1); all[k].visible = false
 	func put(of: String, t: int) -> void:
 		for k: String in all: all[k].visible = k == of

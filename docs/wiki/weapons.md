@@ -51,7 +51,8 @@ In the shop's window, **Weapons** lists the five; **Gear** has everything else m
 |---|---|
 | **Make**, **Raise** | Makes it, or raises it one tier |
 | **First**, **Second** | Carries it in that place. **Second** again puts it down |
-| An imbuement below | Shows what it does. **Make** it, **Set** it into the weapon shown, or **Take out** |
+| An imbuement below | Shows what it does. **Make** it, or **Set** it into the weapon shown |
+| A filled place under the weapon | Takes the imbuement out |
 
 With a controller the shoulder buttons turn between **Weapons** and **Gear**.
 

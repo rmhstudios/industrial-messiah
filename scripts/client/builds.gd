@@ -160,7 +160,7 @@ static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.si
 func _guns(dt: float, cam: Vector3) -> void:
 	if guns.is_empty(): return
 	_scan -= dt; if _scan <= 0.0:
-		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
+		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
 		for id: int in guns.keys():
 			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
 			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
@@ -189,7 +189,7 @@ func _doors(dt: float, cam: Vector3) -> void:
 	_knock -= dt; if _knock > 0.0 or doors.is_empty(): return
 	_knock = 0.1; var w := get_parent() as World; if w == null: return
 	var who: Array[Vector3] = [w.player.pos]; for p in w.ents.people.values(): who.append(p.pos)
-	for e in w.ents.view.values(): if e.kind == "enemy": who.append(Vector3(e.pos.x, w.player.pos.y, e.pos.y))
+	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works": who.append(Vector3(e.pos.x, w.player.pos.y, e.pos.y))
 	for id: int in doors:
 		var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("xf"): continue
 		var at: Vector3 = b.data.xf.origin; if at.distance_squared_to(cam) > 10000.0: continue

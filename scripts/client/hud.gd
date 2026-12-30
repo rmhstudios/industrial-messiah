@@ -271,7 +271,7 @@ func _draw_overlay() -> void:
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
-		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0 and not w.feature("wrath").hides(e):
+		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
 			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), 14, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
@@ -381,7 +381,7 @@ func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_a
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
 func quiet() -> bool:
 	if toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
-	for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state != "leave": return false
+	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and e.state != "leave": return false
 	return true
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return

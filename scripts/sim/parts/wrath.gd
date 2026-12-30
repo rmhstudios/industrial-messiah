@@ -7,7 +7,7 @@ class_name Wrath extends Part
 const W := Data.WRATH; const B := Data.BONDS
 const OLD := 0.3                      ## what a point of wrath in a world from before takes from the relationship
 ## What moved a relationship, in words for players.
-const WHY := {dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
+const WHY := {works = "a works broken", dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
 	filled = "a contract filled", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", captain = "its captain fell", told = "somebody said so"}
 var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
 var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
@@ -72,7 +72,7 @@ func ally_for(foe: int) -> int:
 	var best := -1; for h in 4: if h != foe and s.rep[h] >= B.levels.ally and (best < 0 or s.rep[h] > s.rep[best]): best = h
 	return best
 ## How large a raid of that house is, of the usual.
-func might(house: int) -> float: return (B.large if bond(s.rep[house]) == "sworn" else 1.0) * maxf(0.2, 1.0 - B.held * held[house])
+func might(house: int) -> float: var works: Part = s.parts.get("diggings"); return (B.large if bond(s.rep[house]) == "sworn" else 1.0) * maxf(0.2, 1.0 - B.held * held[house] - (Data.DIGGINGS.less * works.broken_of(house) if works else 0.0))
 ## In a world from before two rivals may both be friends.
 func _pairs() -> void: for h in 4: if friendly(h) and s.rep[rival(h)] >= s.rep[h]: s.rep[h] = B.levels.friend - 1.0
 ## Once a second, whatever day it is.

@@ -104,19 +104,20 @@ func cut(heavy: bool, yaw: float) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
 	for e in view.values():
-		var d: Vector2 = e.pos - o; var far := d.length()
+		var d: Vector2 = e.pos - o; var girth: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - girth
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or e.state == "seized" or (far > 1.0 and f.dot(d / far) < 0.35): continue
-		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
+		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or e.state == "seized" or (far > 1.0 and f.dot(d.normalized()) < 0.35): continue
+		ids.append(e.id); var at: Vector3 = w.terrain.at((e.pos as Vector2).move_toward(o, girth)) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Sim.struck(e, heavy, was == "guard", now); if e.state != was: e.sure = now + 0.4
 		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); w.tempo.strike(0); continue
 		if by: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id)
-		var flesh: bool = e.sub not in ["", "drone", "cover"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
+		var flesh: bool = e.sub not in ["", "drone", "cover", "works"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		var down := wound(e, dmg); if flesh: w.tempo.strike(2 if down else int(heavy))
 	return ids
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
 func wound(e: Dictionary, dmg: float) -> bool:
+	if e.sub == "works": e.flash = 1.0; return false   # how much it takes goes by its field: the host says when it breaks
 	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
 	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
 ## A raider you struck with the jawbone: off to there, before the host has heard of it.
@@ -175,7 +176,7 @@ func _make(a: Array) -> Dictionary:
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot", "ark": pass   # their features draw them
-		"enemy", "guard" when e.sub != "cover":   # the feature `raids` draws that
+		"enemy", "guard" when not e.sub in ["cover", "works"]:   # the features `raids` and `diggings` draw those
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard": _brother(e.fig, e.id)
 			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
@@ -265,7 +266,7 @@ func _drop(e: Dictionary) -> void:
 ## The brothers are a dozen different men and women, and each stays who he or she is.
 func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	if sub == "cover": return
+	if sub in ["cover", "works"]: return
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if Figures.KIND.get(sub, 0) == 2 else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
 	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])

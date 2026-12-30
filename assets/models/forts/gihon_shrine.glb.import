@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ddr315u70rvtb"
-path="res://.godot/imported/gihon_pennon_far.glb-391587a1310a442768f4fed43ce92572.scn"
+uid="uid://ddu4toss6ue6"
+path="res://.godot/imported/gihon_shrine.glb-fa237fef4fad666ae70eef30e2df2862.scn"
 
 [deps]
 
-source_file="res://assets/models/forts/gihon_pennon_far.glb"
-dest_files=["res://.godot/imported/gihon_pennon_far.glb-391587a1310a442768f4fed43ce92572.scn"]
+source_file="res://assets/models/forts/gihon_shrine.glb"
+dest_files=["res://.godot/imported/gihon_shrine.glb-fa237fef4fad666ae70eef30e2df2862.scn"]
 
 [params]
 

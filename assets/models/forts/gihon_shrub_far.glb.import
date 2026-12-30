@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bjwupx3jlc328"
-path="res://.godot/imported/gihon_ladder_far.glb-3771e2354308cdf189f362fdb477540b.scn"
+uid="uid://dy1qlubk6ni8v"
+path="res://.godot/imported/gihon_shrub_far.glb-c1010e3eb4880b7586b1d681d6ec3af3.scn"
 
 [deps]
 
-source_file="res://assets/models/forts/gihon_ladder_far.glb"
-dest_files=["res://.godot/imported/gihon_ladder_far.glb-3771e2354308cdf189f362fdb477540b.scn"]
+source_file="res://assets/models/forts/gihon_shrub_far.glb"
+dest_files=["res://.godot/imported/gihon_shrub_far.glb-c1010e3eb4880b7586b1d681d6ec3af3.scn"]
 
 [params]
 

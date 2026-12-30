@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bqlruuxuwnqml"
-path="res://.godot/imported/gihon_ladder.glb-bf30a74ec81bbaaa944c9fdd3c93e6e0.scn"
+uid="uid://cusjyan4jsrho"
+path="res://.godot/imported/gihon_tower_b.glb-94872dab0af57ed929f7f6f4871b16c6.scn"
 
 [deps]
 
-source_file="res://assets/models/forts/gihon_ladder.glb"
-dest_files=["res://.godot/imported/gihon_ladder.glb-bf30a74ec81bbaaa944c9fdd3c93e6e0.scn"]
+source_file="res://assets/models/forts/gihon_tower_b.glb"
+dest_files=["res://.godot/imported/gihon_tower_b.glb-94872dab0af57ed929f7f6f4871b16c6.scn"]
 
 [params]
 

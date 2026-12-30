@@ -3,13 +3,14 @@ extends Feature
 ## and whether you blocked, parried or were gone as well. The rules are in scripts/sim/parts/duel.gd.
 
 const D := Data.DUEL; const STONES := 44
+const STONE := Color(0.70, 0.66, 0.59)   ## pale limestone
 var duels := []; var offers := {}
 var _sent: Variant = null; var _hold := -1; var _t := 0.0; var _ring: UI.Ring; var _took := 0
 var _stones: MultiMeshInstance3D; var _laid := Vector2.INF; var _bars: Control; var _made := []; var _knelt := false
 
 func _ready() -> void:
 	var m := SphereMesh.new(); m.radius = 0.11; m.height = 0.12; m.radial_segments = 8; m.rings = 4
-	var mat := StandardMaterial3D.new(); mat.albedo_color = UI.BONE; mat.emission_enabled = true; mat.emission = UI.SPICE; mat.emission_energy_multiplier = 0.5; m.material = mat
+	var mat := StandardMaterial3D.new(); mat.albedo_color = STONE; mat.roughness = 1.0; mat.emission_enabled = true; mat.emission = STONE; mat.emission_energy_multiplier = 0.1; m.material = mat   # a little of its own light, so that the ring is found by night
 	_stones = Mats.multi(m, STONES, false); _stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _stones.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); _stones.multimesh.visible_instance_count = 0; add_child(_stones)
 
 func state(d: Dictionary) -> void: duels = d.get("d", []); offers = d.get("o", {})

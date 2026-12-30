@@ -288,6 +288,35 @@ func test_gait_roof() -> void:
 	var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; w.solid.put(-1, "step", t, 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y))); w.solid.put(-2, "low", t + Vector2i(0, 1), 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y + 2.0))); put(Vector3(c.x, level + 2.1, c.y + 2.0)); p._built = true; keys([KEY_W]); go(1.0)
 	ok(p.pos.z > c.y + 1.0 and p.pos.y < level + 2.2, "no step into a roof: %s" % (p.pos - Vector3(c.x, level, c.y))); keys([KEY_S]); go(1.0); ok(p.pos.z > c.y + 3.0, "and back"); close()
 
+## Up a stair of slabs in a closed room: whatever the height of the last one is, the head stays under the roof.
+func test_gait_stair() -> void:
+	open(); var r := Factory.tile(dry()) - Vector2i(2, 12); for y in 5: for x in 5: w.fac.add("floor", r + Vector2i(x, y), 0); w.fac.add("roof", r + Vector2i(x, y), 0)
+	for i in 5: w.fac.add("panel", r + Vector2i(0, i), 0); w.fac.add("panel", r + Vector2i(5, i), 0); w.fac.add("panel", r + Vector2i(i, 0), 1); w.fac.add("panel", r + Vector2i(i, 5), 1)
+	var level: float = w.fac.level_at(r); var slab := func(id: int, x: int, up: float) -> void:
+		var k := "slab%d" % id; var a := Vector3(-1, up, -1); var b := Vector3(1, up, -1); var c := Vector3(1, up, 1); var d := Vector3(-1, up, 1); w.solid.shape(k, 1, PackedVector3Array([a, b, c, a, c, d])); w.solid.put(-id, k, r + Vector2i(x, 2), 1, Transform3D(Basis.IDENTITY, Vector3((r.x + x) * 2.0 + 1.0, level, r.y * 2.0 + 5.0)))
+	var id := 1; for edge: float in [2.299, 2.302, 2.304, 2.306, 2.307, 2.309, 2.312]:
+		var steps := [2.0, edge, 2.8, 3.3, 3.5]; for x in 5: slab.call(id + x, x, steps[x])
+		for fps: float in [30.0, 60.0, 240.0]:
+			p.feet.loose = 0; put(Vector3(r.x * 2.0 + 1.0, level + 2.0, r.y * 2.0 + 5.0), -PI * 0.5); p._built = true; keys([KEY_W, KEY_SHIFT]); var high := [0.0]; go(2.5, fps, func(_t): high[0] = maxf(high[0], p.pos.y - level)); ok(high[0] < 2.32, "under the roof on a slab at %.3f, %d pictures: %.3f" % [edge, fps, high[0]])
+		for x in 5: w.solid.drop_it(-(id + x))
+		id += 5
+	close()
+
+## Nobody climbs through something solid: on every building, from all sides. And they still climb.
+func test_gait_through() -> void:
+	open(); var site := Factory.tile(dry()) - Vector2i(0, 8); var dice := RandomNumberGenerator.new(); dice.seed = 11; var all := 0; var bad := []; keys([KEY_W])
+	for k: String in Solid.kinds(): for rot in 4:
+		var b := box(k, site, rot); var mid := w.terrain.at(b.center())
+		for i in 16:
+			var d := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU); var q := mid - d * (b.size + 3.0) + d.cross(Vector3.UP) * dice.randf_range(-0.9, 0.9) * b.size; p.feet.loose = 0; put(w.terrain.at(Vector2(q.x, q.z)) + Vector3.UP * [0.0, 0.5, 1.2, 2.0][i % 4], atan2(-d.x, -d.z), Vector3.ZERO, i % 4 == 0)
+			for s in 80:   # up to it
+				var o := p.pos; p.pos = p._past(p.feet.go(p.pos, d * 0.1, w.terrain.height(p.pos.x, p.pos.z), 0.0))[0]; p.pos.y = o.y; if p.surface(p.pos).size() > 2 or p.pos.distance_to(o) < 0.05: break
+			if p.feet.loose or w.solid.caught(p.pos, Solid.STEP): continue
+			p.vel = d * 4.0; if not p._climbs(d, true): continue
+			all += 1; var sec := [0.0]; go(1.0, 120.0, func(_t): sec[0] += float(w.solid.caught(p.pos, Solid.STEP)) / 120.0; return p._over.is_empty()); if sec[0] > 0.03: bad.append([k, rot, i, snappedf(sec[0], 0.01)])
+		w.solid.drop_it(b.id); w.fac.remove(b)
+	print("  %d climbs onto %d kinds, %d through something" % [all, Solid.kinds().size(), bad.size()]); ok(all > 750, "one climbs as before: %d" % all); ok(bad.is_empty(), "through something solid: %d, %s" % [bad.size(), bad.slice(0, 8)]); close()
+
 ## What the rules do beside the ordinary: blows, belts, stone in the way of a blow, breath in a saddle, and the numbers the tests in Rust go by.
 func test_gait_rest() -> void:
 	open(); var own := {}; var text := FileAccess.get_file_as_string("res://native/src/gait.rs"); var row := text.substr(text.find("fn rules() -> Rules")); row = row.substr(0, row.find("} }")); var re := RegEx.create_from_string("([a-z_]+): (-?[0-9.]+)"); for m in re.search_all(row): own[m.get_string(1)] = float(m.get_string(2))

@@ -13,6 +13,8 @@ uniform float relief = 1.0;    // how thick the paint stands
 uniform float chalk = 1.0;     // pastel dust and canvas
 uniform vec4 faces[6];         // people near by: middle on the screen, reach. The brush is finest on a face
 uniform vec2 drift = vec2(0.0);   // the paint follows the view when it turns, in screen heights
+uniform sampler2D seeds_a : filter_nearest, repeat_disable; uniform sampler2D seeds_b : filter_nearest, repeat_disable;   // where the broad and the small dabs lie, from daubs.glsl
+uniform bool held = false;     // there are such places, and every dab stays on its thing in the world. Else the dabs lie on a grid that only turns with the view
 uniform float plate = 1.0;     // how far tones settle into steps
 uniform float rush = 0.0;      // a blow has just landed: every stroke flies out from the middle, and the rim goes dark
 uniform float wrath = 0.0;     // 1: only ink, bone and blood are left
@@ -37,24 +39,30 @@ float hairs(vec2 p, float id) { return textureLod(noise_t, vec2(p.x * 0.022 + id
 // How different two colours will look once they are pastel: hue counts as much as light.
 float apart(vec3 a, vec3 b) { return distance(a / max(max(a.r, max(a.g, a.b)), 0.02), b / max(max(b.r, max(b.g, b.b)), 0.02)) + abs(sqrt(dot(a, W)) - sqrt(dot(b, W))) * 1.3; }
 // One layer of dabs. Each picks up one colour where it stands, runs along the form there, and is refused where the colour is not its own.
-void dabs(inout vec3 col, inout float lit, inout float body, vec2 at, vec2 asp, float s, float lod, float near, float amount) {
-	vec3 here = col; vec2 g = floor(at / s); float top = -1.0; vec3 pick = vec3(0.0); vec2 P = vec2(0.0), F = vec2(1.0, 0.0); float K = 0.0, M = 0.0, H = 0.5;
-	for (int i = -1; i <= 1; i++) { for (int j = -1; j <= 1; j++) {
-		vec2 id = g + vec2(float(i), float(j)); vec3 r = hash(id, s * 91.0), r2 = hash(id + 17.0, s * 53.0); if (r.z <= top) { continue; }
-		vec2 c = (id + 0.5 + (r.xy - 0.5) * 0.7) * s, d = at - c; if (dot(d, d) > s * s * 1.10) { continue; }
-		vec2 u = (c - drift) / asp, e = vec2(s * 0.55) / asp; vec3 own = textureLod(screen, u, lod).rgb; if (bad(own) || apart(own, here) > near) { continue; }
+// kept: 0 a grid shifted by `off`, 1 and 2 the places in seeds_a and seeds_b. grit: specks that belong to a dab and go where it goes.
+void dabs(inout vec3 col, inout float lit, inout float body, inout vec3 grit, vec2 u0, vec2 asp, vec2 off, float s, float lod, float near, float amount, int kept) {
+	vec2 at = u0 * asp + (kept > 0 ? vec2(0.0) : off); vec3 here = col; vec2 g = kept > 0 ? floor(at / s + fract(off / s)) + 1.0 : floor(at / s); float top = -1.0; vec3 pick = vec3(0.0); vec2 P = vec2(0.0), F = vec2(1.0, 0.0); float K = 0.0, M = 0.0, H = 0.5; int seats = kept > 0 ? 2 : 1;
+	for (int i = -1; i <= 1; i++) { for (int j = -1; j <= 1; j++) { for (int k0 = 0; k0 < seats; k0++) {
+		vec2 id = g + vec2(float(i), float(j)); vec3 r, r2; vec2 c; float turn, z = s;
+		if (kept > 0) {
+			ivec2 t = ivec2(int(id.x) * 2 + k0, int(id.y)); vec4 q = kept == 1 ? texelFetch(seeds_a, t, 0) : texelFetch(seeds_b, t, 0); z = s * fract(q.w); if (z <= 0.0) { continue; } c = q.xy; vec2 d0 = at - c; if (dot(d0, d0) > z * z * 1.10) { continue; }
+			r = hash(vec2(q.z * 813.0, q.z * 97.0), 3.0); r2 = hash(vec2(q.z * 311.0, q.z * 571.0), 5.0); turn = floor(q.w) * 0.0245437 + 0.15;
+		} else { r = hash(id, s * 91.0); r2 = hash(id + 17.0, s * 53.0); c = (id + 0.5 + (r.xy - 0.5) * 0.7) * s; turn = (textureLod(noise_t, c * 0.30, 3.0).g - 0.5) * 5.0 + (r2.x - 0.5) * 0.7 + 0.15; }
+		vec2 d = at - c; if (r.z <= top || dot(d, d) > z * z * 1.10) { continue; }
+		vec2 u = (kept > 0 ? c : c - off) / asp, e = vec2(s * 0.55) / asp; vec3 own = textureLod(screen, u, lod).rgb; if (bad(own) || apart(own, here) > near) { continue; }
 		float lum = dot(own, W), a = (dot(textureLod(screen, u + vec2(e.x, 0.0), lod).rgb, W) - lum) * 1.5, b = (dot(textureLod(screen, u + vec2(0.0, e.y), lod).rgb, W) - lum) * 1.5;
-		float turn = (textureLod(noise_t, c * 0.30, 3.0).g - 0.5) * 5.0 + (r2.x - 0.5) * 0.7 + 0.15; vec2 f = vec2(cos(turn), sin(turn)), t = vec2(-b, a); float n = length(t);
-		if (dot(t, f) < 0.0) { t = -t; } f = normalize(mix(f, t / max(n, 1e-4), smoothstep(0.012, 0.07, n)) + 1e-4); if (rush > 0.01) { vec2 o = c - drift - 0.5 * asp; float far = length(o); o /= max(far, 1e-3); if (dot(o, f) < 0.0) { f = -f; } f = normalize(mix(f, o, rush * smoothstep(0.10, 0.45, far))); }
-		vec2 p = vec2(dot(d, f), dot(d, vec2(-f.y, f.x))) / s; p.y += (r2.y - 0.5) * 0.45 * p.x * p.x; if (abs(p.x) > 1.0 || abs(p.y) > 0.40) { continue; } float k = r2.z, h = hairs(p / 0.34, k);
+		vec2 f = vec2(cos(turn), sin(turn)), t = vec2(-b, a); float n = length(t);
+		if (dot(t, f) < 0.0) { t = -t; } f = normalize(mix(f, t / max(n, 1e-4), smoothstep(0.012, 0.07, n)) + 1e-4); if (rush > 0.01) { vec2 o = (u - 0.5) * asp; float far = length(o); o /= max(far, 1e-3); if (dot(o, f) < 0.0) { f = -f; } f = normalize(mix(f, o, rush * smoothstep(0.10, 0.45, far))); }
+		vec2 p = vec2(dot(d, f), dot(d, vec2(-f.y, f.x))) / z; p.y += (r2.y - 0.5) * 0.45 * p.x * p.x; if (abs(p.x) > 1.0 || abs(p.y) > 0.40) { continue; } float k = r2.z, h = hairs(p / 0.34, k);
 		float mask = min(0.98 - abs(p.x) - (h - 0.5) * 1.5 * step(0.0, p.x), (0.34 - abs(p.y)) * 1.6 - (h - 0.5) * 0.18); if (mask < 0.0) { continue; }
 		top = r.z; pick = own; P = p; F = f; K = k; M = mask; H = h;
-	} }
+	} } }
 	if (top < 0.0) { return; }
 	float h = H; vec2 L = vec2(-0.62, -0.78), q = vec2(dot(L, F), dot(L, vec2(-F.y, F.x))) * 0.055;   // the lamp stands to the upper left
 	float rise = smoothstep(0.0, 0.10, M) + h * 1.5; vec2 Q = P + q; float m2 = min(0.98 - abs(Q.x) - (h - 0.5) * 1.5 * step(0.0, Q.x), (0.34 - abs(Q.y)) * 1.6 - (h - 0.5) * 0.18), there = smoothstep(0.0, 0.10, m2) + hairs(Q / 0.34, K) * 1.5;
 	float cover = smoothstep(0.0, 0.035, M) * amount; pick *= 1.0 + ((K - 0.5) * 0.15 + (h - 0.5) * 0.26) * mix(1.0, 0.6, smoothstep(0.45, 0.9, dot(pick, W))); pick *= mix(vec3(0.965, 0.99, 1.045), vec3(1.035, 1.005, 0.95), fract(K * 7.7));   // no two loads of paint are the same
 	col = mix(col, pick, cover); lit = mix(lit, clamp(rise - there, -1.0, 1.0), cover); body = mix(body, h, cover);
+	if (kept > 0) { grit = mix(grit, textureLod(noise_t, P * 0.05 + vec2(K * 7.1, K * 3.7), 1.0).rgb, cover); }
 }
 float steps(float l, float n, float rough) { float s = clamp(l + rough * smoothstep(0.02, 0.2, l) * smoothstep(1.0, 0.7, l), 0.0, 1.0) * n; return (floor(s) + smoothstep(0.30, 0.70, fract(s))) / n; }
 vec3 pastel(vec3 c, float l, float rough) {
@@ -71,18 +79,19 @@ vec3 inked(vec3 c, float l, float rough) {
 void fragment() {
 	float res = 1.0 / SCREEN_PIXEL_SIZE.y / 1080.0; vec2 asp = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0), px = SCREEN_PIXEL_SIZE * max(res, 0.6), u = SCREEN_UV, q = u - 0.5; float v = dot(q, q);
 	vec2 at = u * asp + drift; vec3 n1 = texture(noise_t, at * 2.3).rgb, n2 = texture(noise_t, at * vec2(9.0, 7.0) + 0.3).rgb;
-	float fine = 0.0, near_by = 0.0; for (int i = 0; i < 6; i++) { if (faces[i].z > 0.0) { fine = max(fine, smoothstep(1.0, 0.55, length((u - faces[i].xy) * asp) / faces[i].z)); near_by = max(near_by, smoothstep(1.0, 0.7, length((u - faces[i].xy) * asp - vec2(0.0, faces[i].z * 2.0)) / (faces[i].z * 3.0))); } }
+	float fine = 0.0, near_by = 0.0; vec2 on = vec2(0.0); vec3 grit = vec3(0.5); for (int i = 0; i < 6; i++) { if (faces[i].z > 0.0) { float f = smoothstep(1.0, 0.55, length((u - faces[i].xy) * asp) / faces[i].z); if (f > fine) { fine = f; on = faces[i].xy * asp; } near_by = max(near_by, smoothstep(1.0, 0.7, length((u - faces[i].xy) * asp - vec2(0.0, faces[i].z * 2.0)) / (faces[i].z * 3.0))); } }
 	vec3 raw = textureLod(screen, u, 0.0).rgb; if (bad(raw)) { raw = coat(u, px * 2.0); } float lit = 0.0, body = 0.5, load = mix(1.0, 0.55, fine);
 	if (paint > 0.0) {
 		vec2 br = px * mix(1.0, 0.40, fine); raw = mix(raw, coat(u + ((n2.rg - 0.5) * 1.6) * br * (1.0 - fine), br), paint * mix(1.0, 0.45, fine)); float pl = log2(1.0 / SCREEN_PIXEL_SIZE.y);
-		dabs(raw, lit, body, at, asp, 0.030, pl - 6.8, 0.085, paint * (1.0 - near_by) * 0.80); if (small) { dabs(raw, lit, body, at, asp, 0.0135, pl - 8.0, 0.105, paint * (1.0 - fine) * mix(0.72, 0.45, near_by)); }
-		if (fine > 0.05) { dabs(raw, lit, body, at, asp, 0.0070, pl - 9.0, 0.06, paint * fine * 0.35); }
+		dabs(raw, lit, body, grit, u, asp, drift, 0.030, pl - 6.8, 0.085, paint * (1.0 - near_by) * 0.80, held ? 1 : 0); if (small) { dabs(raw, lit, body, grit, u, asp, drift, 0.0135, pl - 8.0, 0.105, paint * (1.0 - fine) * mix(0.72, 0.45, near_by), held ? 2 : 0); }
+		if (fine > 0.05) { dabs(raw, lit, body, grit, u, asp, held ? -on : drift, 0.0070, pl - 9.0, 0.06, paint * fine * 0.35, 0); }
 	}
+	if (held) { n2 = grit; n1.g = grit.r; }   // nothing of the paint lies on the glass
 	float l = dot(raw, W), rough = (n2.b - 0.5) * 0.10 + (n1.g - 0.5) * 0.06;
 	vec3 col = wrath < 1.0 ? pastel(raw, l, rough) : vec3(0.0); if (wrath > 0.0) { col = mix(col, inked(raw, l, rough), wrath); }
 	if (paint > 0.0) {
 		col += lit * load * relief * mix(0.16, 0.22, smoothstep(0.2, 0.9, l)) * mix(vec3(0.80, 0.74, 1.0), vec3(1.0, 0.98, 0.90), step(0.0, lit));
-		vec2 w = at * 1080.0 / 2.6; float weave = sin(w.x * 3.14159) * sin(w.y * 3.14159) * (mod(floor(w.x) + floor(w.y), 2.0) * 2.0 - 1.0), dust = textureLod(noise_t, at * 1.7, 0.0).r + textureLod(noise_t, at * 4.3, 0.0).b - 1.0, thin = smoothstep(0.60, 0.40, body);
+		vec2 w = at * 1080.0 / 2.6; float weave = sin(w.x * 3.14159) * sin(w.y * 3.14159) * (mod(floor(w.x) + floor(w.y), 2.0) * 2.0 - 1.0), dust = held ? grit.r + grit.b - 1.0 : textureLod(noise_t, at * 1.7, 0.0).r + textureLod(noise_t, at * 4.3, 0.0).b - 1.0, thin = smoothstep(0.60, 0.40, body); if (held) { weave = 0.0; }
 		col += (weave * 0.016 + dust * 0.05) * thin * chalk * load; col = mix(col, vec3(1.0, 0.975, 0.94), smoothstep(0.04, 0.30, dust + weave * 0.05) * thin * 0.12 * chalk * load * (1.0 - wrath));
 	}
 	col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.22 * (1.0 - wrath)); float grey = dot(col, W); col = mix(vec3(grey), col, 1.0 + 0.22 * smoothstep(0.55, 0.95, grey) * (1.0 - wrath)); col = pow(max(col, vec3(0.0)), vec3(1.0 + 0.60 * smoothstep(0.60, 0.92, grey) * (1.0 - wrath)));   // light paint keeps its colour, and pale things stand apart

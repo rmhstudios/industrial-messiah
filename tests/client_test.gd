@@ -110,6 +110,35 @@ func test_menu_pages() -> void:
 	for p in ["new", "load", "join", "settings", "credits"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
+## Everybody moves and holds what they hold in the second world of an evening, too, and after a look into the mirror of the menu.
+func test_figures_again() -> void:
+	var a := Figures.new(); add_child(a); a.nat.spawn(0, 1.0); a.update(0.016, Vector3.ZERO); var m := Mats.slot("cloth", 0, true); var d := Mats.dyed("cloth", 6); a.free()
+	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
+	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
+	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
+func test_view_behind() -> void:
+	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)
+	var own := w.middle(); ok(own.distance_to(w.cam_pos()) < 0.01, "through your own eyes: where they are"); p.first_person = false; p._in = 0.0; await frames(90)
+	ok(w.cam_pos().distance_to(p.pos) > 5.0, "from behind the camera stands off: %.1f m" % w.cam_pos().distance_to(p.pos)); ok(w.middle().distance_to(own) < 2.5, "and the middle stays with you: %.1f m" % w.middle().distance_to(own))
+	ok(w.figs.close > w.cam_pos().distance_to(p.pos), "your own body is drawn in full"); p.camera_owned = false; ok(w.middle() == w.cam_pos(), "a film looks for itself"); leave(w)
+## Hopping: straight on you win nothing, with the view turning you do, and as much at 30 pictures a second as at 240.
+func test_hop() -> void:
+	var fly := func(fps: float, sec: float, turn: float) -> float:   # turn: radians a second, with A held
+		var hv := Vector3(0, 0, -Player.RUN); var last := Vector3(-1, 0, 0) if turn else Vector3(0, 0, -1); var n := int(sec * fps)
+		for i in n: var wd := last if turn == 0.0 else Vector3(-1, 0, 0).rotated(Vector3.UP, turn * (i + 1) / fps); hv = Player.glide(hv, last, wd, Player.RUN, 1.0 / fps); last = wd
+		return hv.length()
+	ok(is_equal_approx(fly.call(60.0, 7.0, 0.0), Player.RUN), "straight on: no faster"); var best := []; for fps in [30.0, 60.0, 144.0, 240.0]: best.append(fly.call(fps, 4.0, 2.0))
+	ok(best.min() > Player.RUN * 1.3 and best.max() < best.min() * 1.05, "four seconds of strafing, at 30, 60, 144 and 240 pictures: %s" % [best]); ok(fly.call(60.0, 60.0, 1.5) <= Data.HOP.most + 0.01, "and there is an end to it"); ok(fly.call(60.0, 4.0, 12.0) < best.min(), "whoever whirls about wins less: %.1f" % fly.call(60.0, 4.0, 12.0))
+	var still := Vector3.ZERO; for i in 40: still = Player.glide(still, Vector3(0, 0, -1), Vector3(0, 0, -1), Player.WALK, 1.0 / 60)
+	ok(still.length() > Player.WALK * 0.6 and still.length() <= Player.WALK, "from standing you still get over a wall: %.1f" % still.length()); var back := Vector3(0, 0, -Player.RUN); for i in 20: back = Player.glide(back, Vector3(0, 0, 1), Vector3(0, 0, 1), Player.RUN, 1.0 / 60)
+	ok(back.z > -1.0, "backwards brakes"); var fast := Vector3(0, 0, -16); var a := Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 0.05); ok(a.length() > 14.0 and a.length() < 16.0, "a hop that comes late costs a part: %.1f" % a.length())
+	for i in 90: fast = Player.legs(fast, Vector3(0, 0, -1), Player.RUN, 1.0 / 60)
+	ok(absf(fast.length() - Player.RUN) < 0.1, "who stays down soon runs as ever"); ok(Player.legs(Vector3(0, 0, -16), Vector3.ZERO, 0.0, 0.2).length() < 2.0, "and who lets go stops")
+	var w := world(false); var p: Player = w.player; await frames(3); p.puppet = false; p.control = true; p.pos = w.terrain.at(Vector2(60, 90)); p.vel = Vector3(0, 0, -14); p.grounded = true; Settings.v.hop = true
+	p.command("jump"); ok(not p.grounded and p.vel.y > 6.0 and absf(Vector2(p.vel.x, p.vel.z).length() - 14.0) < 0.01, "off the ground with all of it"); p.command("jump"); ok(p._hop > 0.0 and p.vel.y > 6.0, "asked for in the air: kept, not done")
+	p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.05; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(not p.grounded and p.vel.z < -13.9, "a little early is in time: %s" % p.vel); p.grounded = true; p.vel = Vector3(0, 0, -14); p._hop = 0.0; p._stride(1.0 / 60, Vector3.ZERO, 0.0, 0.0); ok(p.grounded and p.vel.z > -13.9, "and without a jump the ground holds you")
+	leave(w)
 ## What a host reads about the way in from outside, whatever the router says.
 func test_way_out() -> void:
 	var hand := "Forward it."; ok(Net.told("203.0.113.9", "", "", hand) == {ip = "203.0.113.9", text = hand}, "forwarded by hand: the address from outside, not the one at home")

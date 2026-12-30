@@ -2970,10 +2970,19 @@ func test_raid_pace() -> void:
 			s._raid_second()
 			if s.raid: came += 1; s.raid = {}
 		n.append(came)
-	ok(n[0] >= 50 and n[0] <= 72, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
+	ok(n[0] >= 84 and n[0] <= 110, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
 	var t := sim(); t.level = 6; t.rep = [80.0, 0.0, 0.0, 0.0]
 	for i in 400: t.start_raid(); who[int(t.raid.house == 0)] += 1; t.raid = {}
 	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.hostility() > 1.0, "an offended house comes sooner")
+
+## Nobody plays for hours and meets nobody: two raiders come after half an hour, even to somebody who has no rank yet, and some more after that.
+func test_first_raid() -> void:
+	var s := sim(); s.join(1, "A"); var t := 0; var came := []
+	while t < 7200:
+		s._raid_second(); t += 1
+		if s.raid and s.raid.state == "fight": came.append([t, s.count_ents("enemy")]); s._end_raid(false)
+	ok(s.level == 0 and came.size() >= 3 and came.size() <= 6, "without a rank: %d raids in two hours" % came.size()); ok(came[0][0] > 1500 and came[0][0] < 2100 and came[0][1] == 2, "the first after %d min, %d raiders" % [came[0][0] / 60, came[0][1]])
+	ok(Data.raid_size(0) > 1.0 and Data.raid_size(1) < Data.raid_size(2) and Data.raid_size(3) == 3.0, "they grow with your rank")
 
 ## A pen nobody has fed yet holds no worm. A hungry one warns first, and a save does not forget which it is.
 func test_pen() -> void:

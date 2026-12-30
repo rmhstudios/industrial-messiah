@@ -46,9 +46,9 @@ var players := {}; var ents := {}; var next_ent := 1
 var time := 0.0; var clock := 0.30 ## clock: 0..1 day fraction
 var days := 0                      ## midnights gone by
 var storm := 0.0; var storm_t := 900.0; var storming := false
-var threat := 0.0; var worm_cd := 60.0; var rogue_t := 2400.0
+var threat := 0.0; var worm_cd := 60.0; var rogue_t := Data.ROGUE.every.x
 var great := false   ## the raid that rank 15 brings is still to come: none is sent in the dark
-var raid := {}; var raid_t := 1500.0; var raids_won := 0
+var raid := {}; var raid_t := Data.RAID_FIRST; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
@@ -1329,7 +1329,7 @@ func raid_budget() -> float: return Data.raid_size(level) * float(crew_def().rai
 func _raid_second() -> void:
 	if raid.is_empty():
 		if great and mod("raids") > 0.0: great = false; start_raid(rng.randi_range(0, 3), 2.2); return
-		if level >= 3: raid_t -= hostility() * mod("raids")
+		raid_t -= hostility() * mod("raids")
 		if raid_t <= 0.0: start_raid(); raid_t = rng.randf_range(Data.RAID_EVERY.x, Data.RAID_EVERY.y)
 		return
 	raid.t -= 1.0; var foes := count_ents("enemy"); raid.n = foes
@@ -1426,7 +1426,7 @@ func _second() -> void:
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 and not resting() else 0.0))
 	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0 and mod("serpents") > 0.0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)
-	if level >= 6: rogue_t -= mod("serpents"); if rogue_t <= 0.0: rogue_t = rng.randf_range(2400.0, 3600.0); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
+	if level >= Data.ROGUE.rank: rogue_t -= mod("serpents"); if rogue_t <= 0.0: rogue_t = rng.randf_range(Data.ROGUE.every.x, Data.ROGUE.every.y); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
 	if not _laid: _laid = true; _lay_wrecks()
 	for p: P in players.values(): _hum(p)
 	_suits(); _wings(); _raid_second(); _towers(); _contracts_second(); _progress()
@@ -1535,7 +1535,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. More manna falls with the dew, a storm brings it faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
-		level += 1; emit.call("prophecy", level, 0); happen("rank", "", [level]); if level == 3: raid_t = 240.0
+		level += 1; emit.call("prophecy", level, 0); happen("rank", "", [level]); if level == 3 and raids_won == 0: raid_t = minf(raid_t, 240.0)   # the guide asks for one
 		if level == 15: great = true; spawn_worm(Data.erg_center(7), true)
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)

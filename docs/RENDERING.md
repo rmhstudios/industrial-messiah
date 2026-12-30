@@ -4,7 +4,7 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 ## The painter
 
-`shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. Whatever hides behind a stroke need not be drawn finely.
+`shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. *Paint texture* off takes away what is patterned: dabs, relief, canvas and chalk. Whatever hides behind a stroke need not be drawn finely.
 
 ## Ground
 

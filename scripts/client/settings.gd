@@ -44,7 +44,8 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	brush = ["Brush strokes", "World", "opt", 2, ["Off", "Broad", "Full"], [0, 1, 2, 2, 2], ""],
+	canvas = ["Paint texture", "World", "bool", true, [], [false, true, true, true, true], ""],
+	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
@@ -86,6 +87,7 @@ func _ready() -> void:
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
 	if _good or _read(c, PATH + ".bak"):
+		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
@@ -94,6 +96,13 @@ func _ready() -> void:
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
 	apply()
+
+## What older versions called otherwise. Up to 0.5.0 the paint texture was one option, `brush`: off, broad, full.
+static func _carry(c: ConfigFile) -> void:
+	var b = c.get_value("options", "brush", -1); if b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", b > 0); c.set_value("options", "fine", b > 1)
+
+## How the finished picture is painted, for every material of post.gdshader.
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas else 0.0); m.set_shader_parameter("small", v.fine)
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false

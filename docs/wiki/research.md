@@ -22,7 +22,7 @@ Learning a building does not pay for it, and gear and vehicles still have to be 
 |---|---|---|
 | Scriptorium | The start | Research and psalms |
 | Ark | Manna harvester | [Harvesters](harvesters.md) |
-| Carpenter's shop | Tempered blade, dew lilies, halo, shepherd's crook or flaming sword | [Gear](#gear) |
+| Carpenter's shop | Tempered blade, dew lilies, halo or flaming sword | [Gear](#gear) |
 | Landing flower | Wheel of eyes, Behemoth or Leviathan | [Wheels of eyes and giants](giants-and-flight.md) |
 
 ## Crews pay more
@@ -63,7 +63,6 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
 | 5 | **Manna fuel** | 34,000 | 600 manna residue, 300 water | Burning bush, Manna fuel. Lights the burning bush. |
 | 6 | **Wrought works** | 30,000 | 250 fireforged steel, 60 circuit | Fires, halls and refineries can be raised to II. |
-| 6 | **Shepherd's crook** | 36,000 | 100 fireforged steel, 100 gearset | Shepherd's crook. A serpent that trusts you carries you. |
 | 6 | **Serpent baskets** | 38,000 | 250 fireforged steel, 250 glass, 30 motor | Serpent basket, Serpent feed, Serpent gall. Farm serpents for gall. |
 | 6 | **Stronger harvesters** | 40,000 | 60 motor, 200 fireforged steel | All harvesters dig 60 % faster and hold twice as much. |
 | 6 | **Manna spires** | 45,000 | 300 fireforged steel, 50 motor | Manna spire. Fixed drills that never stop. |
@@ -133,7 +132,6 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 | <img src="../../assets/icons/gear_bag2.png" width="48" alt=""> | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
 | <img src="../../assets/icons/gear_bag3.png" width="48" alt=""> | **Water skin of the wilderness** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
-| <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd's crook** | 10 fireforged steel, 5 gearset | [Shepherd's crook](research.md), 6 | It lets you climb on while it circles |
 | <img src="../../assets/icons/gear_jawbone.png" width="48" alt=""> | **Jawbone of an ass** | 20 gearset, 10 fireforged steel | [Tempered blade](research.md), 2 | Sends friends and raiders flying. Press 4 to take it in hand |
 
 <!-- /data -->

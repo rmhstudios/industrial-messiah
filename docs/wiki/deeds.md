@@ -39,7 +39,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **More Subtil** | See a serpent surface. Survive. |
 | **Public Transit** | Ride a serpent. |
 | **Frequent Rider** | Ride a serpent for 2 kilometres. |
-| **Bruise Thy Head** | Bring down a rogue serpent. |
+| **Bruise Thy Head** | Overcome the crooked serpent. |
 | **Domesticated, Sort Of** | Raise serpents in a pit. |
 | **Free-Range** | Let a hungry serpent break out. |
 | **Assisted Migration** | Get launched by a catapult. |

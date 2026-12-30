@@ -57,6 +57,10 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 - **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
 - Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
 
+### The walls of a keep
+
+A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from the letters of its map and everything else as blocks that can be switched and moved. `KeepWalls` (`scripts/client/keep_walls.gd`) puts it into the world and is what both sides ask; it leans on nothing of the client. `Terrain.level_keep(id)` makes the ground flat and raises the walls, `KeepWalls.fall` and `raise` take them down and up. Its static functions are the hooks: each does nothing where no keep stands. Raiders there see and walk by it, see `native/src/foes.rs`.
+
 ## Parts and features
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
@@ -80,6 +84,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `unload(row)` | Such a row, in the new world, before anybody is in it |
 | `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
+| `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
 **Fertile land** is a grid beside the manna's, made by `native/src/fertile.rs` from the seed and `Data.FERTILE` alone, so host and clients build the same one and it is neither saved nor sent. Only which fields are held travels, as the part's `state()`. `SpiceField.fat_at` is what digging yields, `rich_soil` what the ground is by nature.
 
@@ -126,6 +131,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | What | `data` | When |
 |---|---|---|
 | `joined` | | Somebody came |
+| `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
 | `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
 | `raised` | how many | Somebody raised or lowered buildings with the trowel |
 | `lost` | type | A building was destroyed, nobody is named |
@@ -220,7 +226,7 @@ The part `strongholds` holds ground against the crew: squatters on four veins of
 - **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
 - **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
 - **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
-- **Keeps** come on the rocks 4 to 7 as kind 2, with the ids 7 to 10. Until then these are free.
+- **Keeps** on the rocks 4 to 7 are a part of their own, `keep` (`KeepRules`), with its numbers in `Data.KEEPS` and tests in `tests/keep_test.gd`. A garrison is a list per chamber until somebody comes or is heard, then a band of kind "hold" per chamber, never more awake than `Data.WRATH.awake`. Chambers are worked out from the map (`KeepRules.plan`). `KeepRules.rows(ter, id, flags)` gives the rows for `keep_out` on both sides. Whoever fells a captain calls `parts.keep.fallen(id, folk)`, who struck last first.
 
 `Sim.hurt_enemy` tells the part of everyone who falls. What they leave lies in `spoils` and goes out in `state` as whole numbers, four for each. It has its own dice, so nothing else in a world falls differently.
 
@@ -371,6 +377,8 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+
+**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 

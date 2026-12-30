@@ -128,6 +128,7 @@ func _draw_imbues() -> void:
 	_clear(_tiles); var r := row()
 	for id: String in Data.IMBUE:
 		var d: Dictionary = Data.IMBUE[id]; var got: bool = id in r.have; var q := _plate("imbue_" + id, mark == id, Vector2(206, 34), _mark.bind(id)); var h: HBoxContainer = q[1]; _tiles.add_child(q[0])
+		var pic := UI.icon("imbue_" + id, 26); h.add_child(_quiet(pic)); if d.get("won", false) and not got: pic.modulate = SHADE
 		h.add_child(_quiet(UI.label("?" if d.get("won", false) and not got else d.name, 13, UI.BONE if got else UI.DIM, "body", 600)))
 		h.add_child(UI.gap()); var at := _sits(id); if at: h.add_child(_quiet(UI.icon("arm_" + at, 32)))
 		elif got: h.add_child(_quiet(UI.label("Yours", 12, UI.GOOD)))

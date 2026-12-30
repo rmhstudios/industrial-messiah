@@ -1,58 +1,92 @@
-<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN -->
+<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN -->
 # Multiplayer
 
-Up to 8 players share one garden, one store and one purse. One of you hosts, and the world is saved on that computer.
+Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
 
-## Host a world
+A world lies either **on your computer** or **online**. An online world belongs to your RMH Studios account. It runs while at least one person is in it, on the computer of one of the players. When that one leaves, another takes over and everybody plays on.
 
-1. Choose *New expedition* or load a world, and switch on *Let others join*. Choosing *Group* switches it on by itself.
-2. Or open a running world: pause menu, *Invite friends*, *Open to friends*. Here you can also set a password and the port.
-3. Copy the address that is shown and send it to your friends.
+![The page Worlds with your own worlds, who is in them and a field for a code](img/worlds.jpg)
 
-*Continue* starts a world closed. Open it from the pause menu.
+## Sign in
+
+Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser opens. Say yes there and go back to the game. *Sign out* is on the same page.
 
 ## Join a world
 
-Choose *Join a crew*, enter the address and, if there is one, the password. An address looks like `203.0.113.9:24545`. Games in your own network are listed and need no address.
+- **With a code or a link:** put it into *Code or link* and choose *Join*. A code looks like `KQ7M-2XHD`.
+- **From the list:** *Everybody's* shows worlds that are open to all, those with people in them first. *Yours* shows your own and those you have been in. A lock means that there is a password.
 
-Everybody needs the same version and build of the game. If they differ, the message says who has the older one. The game [updates itself](settings.md#updates) at the next start.
+Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Forget* takes a world off your list.
 
-## Crew size
+## Start a world online
+
+*Worlds*, *New world*:
+
+| | |
+|---|---|
+| Open to | *Whoever has the code*, or *Everybody*: then it is in the list |
+| Password | Asked of everybody who comes in for the first time, also in the list |
+| Begin with | A new garden or one of your own saves. The save itself stays as it is |
+
+To put a world online that you are playing, open the pause menu, *Invite friends*, *Put this world online*.
+
+**Invite:** the pause menu, *Invite friends*, shows the code. *Copy link* copies an address of the website that does the same.
+
+![Invite friends in an online world: the code and a button that copies the link](img/invite.jpg)
+
+## Your online world
+
+*Change* beside one of your worlds:
+
+- *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
+- *Earlier saves* goes back to one of the last ten, while nobody is in the world.
+- *Keep a copy* puts the world on your computer, under *Load*.
+- *Delete* takes the world away for everybody, with its saves.
+
+In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.
+
+## When the host leaves
+
+Everybody else sees a short pause and goes on where they stood, with what they carried. Vehicles, raids and serpents go on too. If somebody does not come back within a minute, what they carried goes into the stores.
+
+If the host's game or line breaks off, the world goes on from its last save, which is at most a minute old.
+
+## Without an account
+
+- **Same network:** in a world on your computer open the pause menu, *Invite friends*, *Only your network*, *Open*. You can set a password. The others find it under *Worlds*. It ends when you leave.
+- **A [dedicated server](#dedicated-server):** *Worlds*, then type its address, such as `203.0.113.9:24545`. If you are signed in, the field is behind *By address*.
+
+## A world grows with its crew
+
+Every world begins with the numbers for one person. When a second person has played in it for an hour, it grows for good:
 
 <!-- data:crews -->
 
-| Size | Players | Manna in the garden | Talents for research, charters | Raids | Harvesters |
+|  | Raids reckon with | Manna in the garden | Talents for research, charters | Raids | Harvesters |
 |---|--:|--:|--:|--:|--:|
-| **Solo** | 1 | 9,000,000 | ×1 | ×1 | 10 |
-| **Group** | 4 | 18,000,000 | ×2 | ×1.9 | 26 |
+| **Alone** | 1 | 9,000,000 | ×1 | ×1 | 10 |
+| **Together** | 4 | 18,000,000 | ×2 | ×1.9 | 26 |
 
 <!-- /data -->
 
-You choose the size when you start a world, and it cannot be changed later. Any world still takes up to 8 players. Raids also grow a little with the number of players who are there, and the houses bear more before they raid.
+What is taken doubles with what lies in the ground, so your rank and the way to the next stay as they are. A friend who only looks in for less than an hour changes nothing. Up to 8 players can be in any world. Raids also grow a little with the number of players who are there, and the houses bear more before they raid.
 
 ## If a friend cannot get in
 
-The game uses **UDP port 24545**. TCP is not needed.
-
-1. Leave *Open the port on my router (UPnP)* on. Many routers then open the port by themselves.
-2. If that fails, forward UDP 24545 in your router to the address of your computer. *Invite friends* names it.
-3. Allow the game in your firewall. On Windows: Windows Security, Firewall, Allow an app.
-4. Check that you all have the same version.
-5. If a second router stands in front of yours, it has to forward the port too.
-6. If your provider shares one address between several customers, no port can be opened. Use a VPN such as Tailscale, or a [dedicated server](#dedicated-server).
+Everybody needs the same version of the game. It [updates itself](settings.md#updates) at the next start, and if they differ, the message says who has the older one.
 
 | Message | Meaning |
 |---|---|
-| No answer | The world is closed, or a router or firewall blocks the port |
-| Answered, but sent no world | Usually different versions |
+| Wrong password | Ask the owner. Capitals count |
 | This crew is full | 8 players are in |
-| Wrong password | Ask the host. Capitals count |
+| Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
+| No answer, by address | The server is off, or a router or firewall blocks UDP port 24545 |
 
-Your own public address often does not work from inside your own network. Use the list of games there.
+Nobody has to forward a port for an online world, and no player ever learns the address of another. The world runs on the host's computer, and RMH Studios passes on what the games tell each other.
 
 ## Passwords
 
-A password has up to 60 characters. It is never sent over the network, only a proof that you know it. The rest of the traffic is not encrypted.
+A password has up to 60 characters. The password of an online world goes to RMH Studios over an encrypted line. The one of a server or of a world on your network is never sent, only a proof that you know it. What the games tell each other while you play is not encrypted.
 
 ## Talking
 
@@ -83,7 +117,7 @@ Hold **5** (View + RB on a controller), look at what you mean and let go. A ligh
 
 ## The host
 
-The host sets the world rules in the pause menu at any time, and everybody is told. All are on at first.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu at any time, and everybody is told. All are on at first.
 
 | Rule | Off means |
 |---|---|
@@ -111,8 +145,8 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 
 - Join and leave at any time. You arrive at your bed, or at the cottage if you have none.
 - When you leave, your pack goes into the stores.
-- Come back from the same computer with the same name, and your gear and bed are still yours.
-- If the host leaves, the session ends for everybody. The world stays with the host.
+- Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
+- If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).
 - If a line breaks, the game notices after 20 to 40 seconds.
 
 ## Dedicated server
@@ -123,6 +157,6 @@ A server keeps a world open without a host. It rests while nobody is on it.
 ./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Garden"
 ```
 
-`--crew 0` is Solo, `--crew 1` is Group. The same name goes on with the same world. Everything else is in [the server guide](../SERVER.md).
+`--crew 1` begins as a world that has grown, `--crew 0` as one for one person. The same name goes on with the same world. Everything else is in [the server guide](../SERVER.md).
 
 [All pages](README.md) · [Pranks and rescue](pranks-and-rescue.md) · [Scapegoat and chronicle](scapegoat-and-chronicle.md) · [Settings](settings.md) · [Controls](controls.md)

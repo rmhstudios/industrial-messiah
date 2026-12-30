@@ -12,7 +12,7 @@ Some veins and rocks have owners already. Drive them out and the ground is yours
 | The rock before the Singing Hills | House of Pison | 3 or 4 |
 | The rock before the Sea of Glass | House of Euphrates | 4 to 8 |
 
-The two nearest iron veins and the nearest copper vein are free. So are the rocks before the four farthest fields.
+The two nearest iron veins and the nearest copper vein are free. On the rocks before the four farthest fields stand the [keeps](keeps.md).
 
 - Nothing can be built within 45 m of a banner that stands: no machine, track, floor or [tablet](tablets.md), and nothing on a [Behemoth](behemoth-village.md) that is parked there. Rubble there cannot be raised until the ground is free.
 - For each further person near the camp about half as many more come out of the tents.
@@ -36,7 +36,7 @@ Breaking a stronghold angers its house, see [what angers them](houses-and-raids.
 | At the Singing Hills | 150 fireforged steel, 80 circuit, 20 motor |
 | At the Sea of Glass | 200 fireforged steel, 120 circuit, 50 motor |
 
-A Group finds twice as much.
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) finds twice as much.
 
 ## Keeping it
 
@@ -93,4 +93,4 @@ The works are mended after 30 minutes, once nobody is within 90 m. Fell the camp
 
 A champion always leaves his, of the others every second one. It does not matter where they fell or who felled them. It glows in the grass where they fell. Walk over it within 5 minutes and it is in your stores. They sell for next to nothing, and [merchants](trade.md#merchants) do not want them.
 
-[All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Defence](defence.md) · [Buildings](buildings.md)
+[All pages](README.md) · [Keeps](keeps.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Defence](defence.md) · [Buildings](buildings.md)

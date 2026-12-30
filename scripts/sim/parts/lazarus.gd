@@ -47,6 +47,9 @@ func shorten(p: Sim.P) -> void:
 func left(p: Sim.P) -> void:
 	bodies.erase(p.peer); linen.erase(p.peer); if not s.has_friend(p): _give_up()
 
+func luggage(p: Sim.P) -> Dictionary: return {linen = linen[p.peer]} if linen.has(p.peer) else {}
+func unpack(p: Sim.P, d: Dictionary) -> void: var t := Passing.num(d.get("linen"), 0.0, L.linen, 0.0); if t > 0.0: linen[p.peer] = t
+
 ## how: 1 called forth, with the whole pack, 2 where they fell, with half of it.
 func raise(who: Sim.P, by: Sim.P, how: int) -> void:
 	if who.on < 0: var p: Sim.P = s.players[-who.on]; if not s.parts.village.set_down(who, p): s.let_go(who, _before(p))

@@ -3,8 +3,10 @@
 //! Whom a blow hurts stays in `Sim._enemy_strike`, and what a blow at them does in `Sim.struck`: the client asks that as well. Tests: tests/fights.gd.
 //! They fight in turns: a few strike at one person, the others go round to the back and wait. Nothing here is thrown with dice: who crouches (`ready`) steps aside
 //! from a slow blow, and who has a guard up is open after it.
-use crate::{factory::NativeFactory, terrain::NativeTerrain};
+//! In a keep (`NativeKeep`, keep.rs) they see nobody through a wall, walk round it on the keep's way, and go on for a moment to where they saw somebody last.
+use crate::{factory::NativeFactory, keep::NativeKeep, terrain::NativeTerrain};
 use godot::prelude::*;
+use rustc_hash::FxHashMap;
 use std::f32::consts::{PI, TAU};
 
 /// Numbers per raider, in and out: [id, sort, x, z, yaw, state, t, cd, target x, z, building, how, veer, post x, z, leash, goal x, z, reach, way, heart, again, owes, turn, ready]
@@ -17,6 +19,16 @@ const WAY: usize = 19; const HEART: usize = 20; const AGAIN: usize = 21; const O
 const WALL: f32 = 1.0; const HUNT: f32 = 2.0; const SHOOT: f32 = 3.0; const SAP: f32 = 4.0;
 const POST: f32 = 1.5; // metres from it that count as there
 const WALK: f32 = 0.0; const WIND: f32 = 1.0; const STAGGER: f32 = 2.0; const STRUCK: f32 = 3.0; const COWED: f32 = 4.0; const GUARD: f32 = 5.0; const OPEN: f32 = 6.0; const ASIDE: f32 = 7.0; // STRUCK: goes on walking, and its blow lands now. COWED: a lion makes it stagger now
+
+const BODY: f32 = 0.3; const STAIR: f32 = 0.8; const EYES: f32 = 1.5; const MEMORY: f32 = 5.0; // MEMORY: seconds they go on to where somebody was, about one chamber far
+const NEAR: f32 = 39.0; // metres from the middle of a keep, to all sides, within which its walls count
+fn within(k: &NativeKeep, p: [f32; 2]) -> bool { let m = k.to_map(p); m[0].abs() < NEAR && m[1].abs() < NEAR }
+/// Whether no keep has a wall between the two. a, b: place and height of the eyes in the world.
+fn seen<K: std::ops::Deref<Target = NativeKeep>>(walls: &[K], a: [f32; 3], b: [f32; 3]) -> bool {
+    walls.iter().all(|k| { let (p, q) = ([a[0], a[1]], [b[0], b[1]]); if !within(k, p) && !within(k, q) { return true; } let (m, n) = (k.to_map(p), k.to_map(q)); k.k.sees([m[0], a[2] - k.base_y, m[1]], [n[0], b[2] - k.base_y, n[1]]) })
+}
+/// How high somebody stands there, in the world.
+fn ground<K: std::ops::Deref<Target = NativeKeep>>(walls: &[K], land: &NativeTerrain, q: [f32; 2]) -> f32 { walls.iter().find(|k| within(k, q)).map_or_else(|| land.height(q[0], q[1]), |k| k.base_y + k.k.height(k.to_map(q))) }
 
 #[derive(Clone, Copy, Default)]
 struct Sort { speed: f32, range: f32, wind: f32, cd: f32, see: f32, steps: bool, waits: bool, first: bool }
@@ -43,7 +55,7 @@ const LINE: f32 = 25.0; const MARCH: f32 = 0.6;        // how near those of one 
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFoes { sorts: Vec<Sort>, f: Fight, base: Base<RefCounted> }
+pub struct NativeFoes { sorts: Vec<Sort>, f: Fight, keeps: Array<Gd<NativeKeep>>, up: Vec<f32>, last: FxHashMap<i32, ([f32; 2], f32)>, base: Base<RefCounted> }
 
 fn turn(from: f32, to: f32, by: f32) -> f32 { let d = (to - from) % TAU; let d = (2.0 * d) % TAU - d; from + by.clamp(d.abs() - PI, d.abs()) * if d >= 0.0 { 1.0 } else { -1.0 } }
 fn len(v: [f32; 2]) -> f32 { (v[0] * v[0] + v[1] * v[1]).sqrt() }
@@ -68,6 +80,8 @@ impl NativeFoes {
     }
     /// Where a step aside from there ends, for whoever shows it before the host has said so.
     #[func] fn aside(from: Vector2, at: Vector2, id: i64, metres: f32) -> Vector2 { let q = away([from.x, from.y], [at.x, at.y], id as i32, metres); Vector2::new(q[0], q[1]) }
+    /// The keeps that stand, and how high in the world each of `people` of the next `step` stands.
+    #[func] fn walls(&mut self, keeps: Array<Gd<NativeKeep>>, up: PackedFloat32Array) { self.keeps = keeps; self.up = up.to_vec(); }
     /// The nearest of these points within reach: its index, or -1.
     #[func]
     fn nearest(at: PackedVector2Array, p: Vector2, within: f32) -> i64 {
@@ -78,24 +92,33 @@ impl NativeFoes {
     /// far off raiders want nobody else. walls, works: what a wall of raiders and a saboteur go for first, x and z and which building. Only asked for if there is one of them.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(&self, dt: f32, rows: PackedFloat32Array, people: PackedVector3Array, draws: PackedByteArray, guards: PackedVector2Array, goat: Vector3, lions: PackedVector3Array, shy: PackedInt32Array, walls: PackedVector3Array, works: PackedVector3Array, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
+    fn step(&mut self, dt: f32, rows: PackedFloat32Array, people: PackedVector3Array, draws: PackedByteArray, guards: PackedVector2Array, goat: Vector3, lions: PackedVector3Array, shy: PackedInt32Array, walls: PackedVector3Array, works: PackedVector3Array, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
         let (fac, land) = (fac.bind(), land.bind()); let mut out = rows.as_slice().to_vec(); let n = out.len() / ROW; let guards = guards.as_slice().iter().map(|p| [p.x, p.y, 0.0]).collect::<Vec<_>>();
         let folk = people.as_slice().iter().enumerate().map(|(i, p)| Man { at: [p.x, p.y], look: p.z, draws: draws.as_slice().get(i).is_some_and(|d| *d > 0) }).collect::<Vec<_>>(); let people = folk.iter().map(|m| [m.at[0], m.at[1], 0.0]).collect::<Vec<_>>();
         let c = Scene { folk: &folk, people: &people, guards: &guards, goat: [goat.x, goat.y, goat.z], walls: walls.as_slice(), works: works.as_slice(), fac: &fac, land: &land };
-        let at = self.turns(&mut out, &c); let march = march(&out); let mut many = vec![0; folk.len()]; for m in at.iter().filter_map(|w| w.and_then(|w| w.2)) { many[m] += 1; }
+        let mut bound: Vec<_> = (0..self.keeps.len()).map(|i| self.keeps.at(i)).collect(); let mut keeps: Vec<_> = bound.iter_mut().map(|k| k.bind_mut()).collect();
+        let mut last = std::mem::take(&mut self.last); if keeps.is_empty() { last.clear(); } else if !last.is_empty() { last.retain(|id, _| (0..n).any(|i| out[i * ROW] as i32 == *id)); }
+        let at = self.turns(&mut out, &c, &keeps); let march = march(&out); let mut many = vec![0; folk.len()]; for m in at.iter().filter_map(|w| w.and_then(|w| w.2)) { many[m] += 1; }
         for i in 0..n {
             let mut e = [0.0f32; ROW]; e.copy_from_slice(&out[i * ROW..(i + 1) * ROW]); let Some(d) = self.sorts.get(e[1] as usize) else { continue }; e[6] += dt; e[7] = (e[7] - dt).max(0.0); e[AGAIN] = (e[AGAIN] - dt).max(0.0); let mut p = [e[2], e[3]];
             // arm's length from each other, also while striking, so a mob surrounds you instead of stacking up
             let mut push = [0.0f32; 2];
             for o in 0..n { if o == i { continue; } let a = [p[0] - out[o * ROW + 2], p[1] - out[o * ROW + 3]]; if a[0].abs() >= 1.9 || a[1].abs() >= 1.9 { continue; } let gap = len(a); if gap < 1.9 { let w = if gap > 0.01 { [a[0] / gap, a[1] / gap] } else { [e[0].cos(), e[0].sin()] }; push[0] += w[0] * (1.9 - gap); push[1] += w[1] * (1.9 - gap); } }
             if push != [0.0; 2] { let k = 4.5 * dt / len(push).max(1.0); let q = [p[0] + push[0] * k, p[1] + push[1] * k]; if !fac.stands(q[0], q[1]) { p = q; } }
-            let ready = e[5] != WIND; self.one(&mut e, &mut p, d, dt, &c, at[i], march[i], at[i].and_then(|w| w.2).is_some_and(|m| many[m] > 1));
+            let was = [e[2], e[3]]; let home = keeps.iter().position(|k| within(k, was)); let id = e[0] as i32; let memory = last.get(&id).map(|m| m.0);
+            let ready = e[5] != WIND; self.one(&mut e, &mut p, d, dt, &c, at[i], march[i], at[i].and_then(|w| w.2).is_some_and(|m| many[m] > 1), home.map(|k| &mut *keeps[k]), memory);
+            // no step, and no shove of the others, takes them through a wall
+            if let Some(k) = home.or_else(|| keeps.iter().position(|k| within(k, p))) {
+                let k = &keeps[k]; let (a, b) = (k.to_map(was), k.to_map(p)); let q = k.k.slide([a[0], k.k.height(a), a[1]], [b[0] - a[0], 0.0, b[1] - a[1]], BODY, STAIR); p = k.to_world([q[0], q[2]]);
+                match at[i] { Some(w) => { last.insert(id, (w.1, MEMORY)); } None => if let Some(m) = last.get_mut(&id) { m.1 -= dt; if m.1 <= 0.0 || len([m.0[0] - p[0], m.0[1] - p[1]]) <= 1.0 { last.remove(&id); } } }
+            }
             // a blow at a person or a building begins here, and nowhere else
             if ready && e[5] == WIND && lions.as_slice().iter().any(|l| len([l.x - p[0], l.y - p[1]]) <= l.z) && !shy.as_slice().contains(&(e[0] as i32)) { e[5] = COWED; e[7] = d.cd; e[OWES] = 0.0; }
             e[READY] = if d.steps && e[HEART] > 0.0 && e[AGAIN] <= 0.0 && e[5] == WALK && nearest(p, &people, SEEN).is_some() { 1.0 } else { 0.0 };
             if e[5] == ASIDE || e[5] == COWED { e[TURN] = 0.0; } else if e[TURN] <= 0.0 { e[TURN] = (e[TURN] - dt).max(-30.0); } else if e[5] != WALK && e[5] != WIND && e[TURN] > 0.0 { e[TURN] = 2.0; }
             e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
         }
+        self.last = last;
         PackedFloat32Array::from(out)
     }
 }
@@ -111,21 +134,24 @@ fn march(rows: &[f32]) -> Vec<f32> {
 }
 impl NativeFoes {
     /// Whom each of them is after: one of `folk`, a brother, or nobody.
-    fn who(&self, e: &[f32], d: &Sort, c: &Scene) -> Option<(f32, [f32; 2], Option<usize>)> {
+    fn who<K: std::ops::Deref<Target = NativeKeep>>(&self, e: &[f32], d: &Sort, c: &Scene, keeps: &[K]) -> Option<(f32, [f32; 2], Option<usize>)> {
         if e[WAY] == SAP { return None; }
         let (p, post, leash) = ([e[2], e[3]], [e[13], e[14]], e[15]); let held = |q: [f32; 2]| leash <= 0.0 || len([q[0] - post[0], q[1] - post[1]]) <= leash;
+        // within a keep: only whom they can see. up: how high in the world that one stands
+        let eyes = if keeps.is_empty() { 0.0 } else { ground(keeps, c.land, p) + EYES };
+        let clear = |q: [f32; 2], up: Option<f32>| keeps.is_empty() || seen(keeps, [p[0], p[1], eyes], [q[0], q[1], up.unwrap_or_else(|| ground(keeps, c.land, q)) + EYES]);
         // whoever keeps a post sees only who comes near it: so they never stand at the end of the leash, one step to and one step fro
-        let near = |of: &[[f32; 3]], within: f32| { let mut best = None; let mut bd = within; for (i, o) in of.iter().enumerate() { let q = len([o[0] - p[0], o[1] - p[1]]); if q < bd && held([o[0], o[1]]) { bd = q; best = Some((q, [o[0], o[1]], i)); } } best };
+        let near = |of: &[[f32; 3]], up: &[f32], within: f32| { let mut best = None; let mut bd = within; for (i, o) in of.iter().enumerate() { let q = len([o[0] - p[0], o[1] - p[1]]); if q < bd && held([o[0], o[1]]) && clear([o[0], o[1]], up.get(i).copied()) { bd = q; best = Some((q, [o[0], o[1]], i)); } } best };
         let see = if e[WAY] == HUNT && leash <= 0.0 && e[18] <= 0.0 { f32::MAX } else if e[WAY] == WALL { d.see.min(6.0) } else { d.see };
-        let foe = near(c.people, see).map(|f| (f.0, f.1, Some(f.2))); let g = [c.goat[0], c.goat[1]]; let far = len([g[0] - p[0], g[1] - p[1]]);
-        if far <= c.goat[2] && held(g) { return Some((far, g, c.folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
+        let foe = near(c.people, &self.up, see).map(|f| (f.0, f.1, Some(f.2))); let g = [c.goat[0], c.goat[1]]; let far = len([g[0] - p[0], g[1] - p[1]]);
+        if far <= c.goat[2] && held(g) && clear(g, None) { return Some((far, g, c.folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
         if d.far() { return foe; } // a watchman goes only so far from his tower: an archer who stopped to shoot at him would stand out there for good
-        near(c.guards, foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
+        near(c.guards, &[], foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
     }
     /// Gives out the turns: at one person no more than `ring` strike hand to hand, and as many shoot. Champions first, then whoever is near and has waited long. Whoever has struck and is ready
     /// for more makes room for another, if one waits. -> whom each is after.
-    fn turns(&self, rows: &mut [f32], c: &Scene) -> Vec<Option<(f32, [f32; 2], Option<usize>)>> {
-        let n = rows.len() / ROW; let at: Vec<_> = (0..n).map(|i| { let e = &rows[i * ROW..(i + 1) * ROW]; self.sorts.get(e[1] as usize).and_then(|d| self.who(e, d, c)) }).collect();
+    fn turns<K: std::ops::Deref<Target = NativeKeep>>(&self, rows: &mut [f32], c: &Scene, keeps: &[K]) -> Vec<Option<(f32, [f32; 2], Option<usize>)>> {
+        let n = rows.len() / ROW; let at: Vec<_> = (0..n).map(|i| { let e = &rows[i * ROW..(i + 1) * ROW]; self.sorts.get(e[1] as usize).and_then(|d| self.who(e, d, c, keeps)) }).collect();
         for m in 0..c.folk.len() { for shoots in [false, true] {
             let mut busy = 0; let mut wait: Vec<(f32, usize)> = vec![]; let mut done = vec![];
             for i in 0..n {
@@ -139,7 +165,7 @@ impl NativeFoes {
         at
     }
     #[allow(clippy::too_many_arguments)]
-    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, c: &Scene, who: Option<(f32, [f32; 2], Option<usize>)>, march: f32, crowd: bool) {
+    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, c: &Scene, who: Option<(f32, [f32; 2], Option<usize>)>, march: f32, crowd: bool, keep: Option<&mut NativeKeep>, memory: Option<[f32; 2]>) {
         let fac = c.fac; let f = &self.f;
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == OPEN { if e[6] >= f.open { e[5] = WALK; } return; }
@@ -156,23 +182,27 @@ impl NativeFoes {
         } }
         // the scapegoat, else somebody close by, else what they came for, else the nearest building worth burning
         let (post, leash) = ([e[13], e[14]], e[15]); let man = who.and_then(|w| w.2); let who = who.map(|w| (len([w.1[0] - p[0], w.1[1] - p[1]]), w.1));
-        let aim = if who.is_some() { None } else if leash > 0.0 { Some((post, POST)) } else if e[18] > 0.0 { Some(([e[16], e[17]], e[18])) } else { None };
+        let held = |q: [f32; 2]| leash <= 0.0 || len([q[0] - post[0], q[1] - post[1]]) <= leash;
+        let aim = if who.is_some() { None } else if let Some(m) = memory.filter(|m| held(*m)) { Some((m, 1.0)) } else if leash > 0.0 { Some((post, POST)) } else if e[18] > 0.0 { Some(([e[16], e[17]], e[18])) } else { None };
         if let Some((q, _)) = aim.filter(|(q, reach)| len([q[0] - p[0], q[1] - p[1]]) <= *reach) { if leash <= 0.0 { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); } return; }
         let (bd, to) = match who.or(aim.map(|(q, _)| (1e9, q))) { Some(w) => w, None => {
             let place = fac.place(e[10] as i64).or_else(|| { let first = match e[WAY] { WALL => c.walls, SAP => c.works, _ => &[] }; let id = first.iter().map(|v| (len([v.x - p[0], v.y - p[1]]), v.z)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or_else(|| fac.prey(p[0], p[1]), |q| q.1 as i64); e[10] = id as f32; fac.place(id) });
             match place { Some((x, z, size)) => ((len([x - p[0], z - p[1]]) - size).max(0.0), [x, z]), None => (1e9, [0.0; 2]) }
         } };
-        let dir = [to[0] - p[0], to[1] - p[1]]; e[4] = turn(e[4], (-dir[0]).atan2(-dir[1]), dt * 7.0); let way = unit(dir); let wind = |e: &mut [f32; ROW]| { e[5] = WIND; e[6] = 0.0; e[8] = to[0]; e[9] = to[1]; e[11] = if who.is_some() { 1.0 } else { 0.0 }; };
-        if d.range <= 0.0 { if len(dir) > OFF { self.walk(e, p, d, dt, way, c, march); } return; }
+        // who strikes looks at what they strike, who walks in a keep looks where the way goes. road: where that is, way: straight there
+        let dir = [to[0] - p[0], to[1] - p[1]]; let way = unit(dir); let mut road = way; if let Some(k) = keep.filter(|_| bd > d.range * 0.85) { let w = k.k.way(k.to_map(*p), k.to_map(to)); let w = k.to_world(w); let w = [w[0] - p[0], w[1] - p[1]]; road = if len(w) > 1e-3 { unit(w) } else { [0.0; 2] }; }
+        if len(road) > 0.0 { e[4] = turn(e[4], (-road[0]).atan2(-road[1]), dt * 7.0); }
+        let wind = |e: &mut [f32; ROW]| { e[5] = WIND; e[6] = 0.0; e[8] = to[0]; e[9] = to[1]; e[11] = if who.is_some() { 1.0 } else { 0.0 }; };
+        if d.range <= 0.0 { if len(dir) > OFF { self.walk(e, p, d, dt, road, c, march); } return; }
         if e[WAY] == SHOOT && d.far() {
             if bd <= d.range * 0.97 && e[7] <= 0.0 && (e[TURN] == 1.0 || man.is_none()) { wind(e); return; }
             if who.is_some() && bd < NEARER { let q = [p[0] - way[0] * d.speed * dt, p[1] - way[1] * d.speed * dt]; if self.free(*p, q, c) { *p = q; } return; }
-            if bd <= FARTHER { return; } self.walk(e, p, d, dt, way, c, march); return;
+            if bd <= FARTHER { return; } self.walk(e, p, d, dt, road, c, march); return;
         }
         // not their turn: round to the back, and wait there. Also while they get their breath, if they are not alone
         if let Some(m) = man.filter(|_| d.waits && !d.far()) { let m = &c.folk[m]; if e[TURN] <= 0.0 { if bd < f.round + 0.8 { self.circle(p, d, dt, m, f.round, way, c); return; } } else if crowd && bd <= d.range * 0.85 && e[7] > 0.3 { self.circle(p, d, dt, m, d.range * 0.8, way, c); return; } }
         if bd <= d.range * 0.85 { if e[7] <= 0.0 && (e[TURN] == 1.0 || man.is_none() || !d.waits) { wind(e); } return; }
-        self.walk(e, p, d, dt, way, c, if who.is_some() { 1.0 } else { march });
+        self.walk(e, p, d, dt, road, c, if who.is_some() { 1.0 } else { march });
     }
     /// Can they stand there, and get there from here?
     fn free(&self, p: [f32; 2], q: [f32; 2], c: &Scene) -> bool { c.fac.id_on(q[0], q[1]).is_none_or(|id| c.fac.low(id)) && c.fac.wall_between(p, q, c.land.height(q[0], q[1])).is_none() }

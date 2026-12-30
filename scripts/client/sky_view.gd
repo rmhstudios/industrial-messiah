@@ -12,6 +12,15 @@ func _see(x: float) -> void:
 	if not is_equal_approx(x, lens): lens = x; mat.set_shader_parameter("lens", x)
 var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
+## Under a roof of a keep: 0 under the open sky, 1 where the sky gives almost nothing and flames give the light. `hush`: the colour of what is left
+## of the day there, and how much. Who sets it lets it glide, see features/keep.gd.
+var under := 0.0: set = _roof
+var hush := [Color.WHITE, 0.5]
+func _roof(x: float) -> void:
+	if under == x: return
+	under = x; if dim < 1.0: return
+	env.ambient_light_sky_contribution = 1.0 - x; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if x > 0.5 else Environment.REFLECTION_SOURCE_SKY; _last = -1.0; update()
+
 func _ready() -> void:
 	mat.shader = load("res://shaders/sky.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); var s := Sky.new(); s.sky_material = mat; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.ambient_light_color = ROOM
@@ -44,7 +53,8 @@ func _light(d: Vector3, h: float, dusk: float) -> void:
 	var sc := _tint(dusk, h); var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
-	sun.light_energy *= (1.0 - 0.92 * gloom) * (1.0 - (0.7 + 0.22 * _grim) * rain); if flash > 0.0: sun.light_energy += flash * 0.5
+	sun.light_energy *= (1.0 - 0.92 * gloom) * (1.0 - (0.7 + 0.22 * _grim) * rain); if not sun.shadow_enabled: sun.light_energy *= 1.0 - 0.9 * under   # without shadows it would shine through every roof
+	if flash > 0.0: sun.light_energy += flash * 0.5
 func _tint(dusk: float, h: float) -> Color: return Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.55 * gold * smoothstep(-0.16, 0.05, h))   # more of it and marble turns to yellow plaster
 ## Sight changes with every step of a camera that follows somebody. That alone must not paint the sky anew.
 func _thicken() -> void: if gloom > 0.0 or sunk > 0.0: env.fog_density = _thick()
@@ -82,4 +92,5 @@ func update() -> void:
 	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = (0.0005 + dusk * 0.0012 + storm * 0.03) * (1.0 - gloom)
 	RenderingServer.global_shader_parameter_set("storm", maxf(storm, rain * 0.28))   # the trees feel it, and the water
 	if dim < 1.0: env.ambient_light_energy = dim * 1.5; env.tonemap_exposure = 1.0; env.volumetric_fog_density = 0.0; RenderingServer.global_shader_parameter_set("dark", 0.5)
+	if under > 0.0 and dim >= 1.0: env.ambient_light_color = hush[0]; env.ambient_light_energy = lerpf(env.ambient_light_energy, hush[1], under); env.tonemap_exposure = lerpf(env.tonemap_exposure, 0.85, under)
 	_air = [env.fog_light_color, env.fog_light_energy, env.volumetric_fog_density]

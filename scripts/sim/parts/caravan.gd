@@ -2,7 +2,7 @@ class_name Caravan extends Part
 ## Merchants camped somewhere in the garden. Whoever brings them a sample of one thing raises its price, and they move on. Never the same
 ## thing twice in a row, or a crew could live off one. The numbers are `Data.CARAVAN`.
 
-const C := Data.CARAVAN; const SLACK := 2.0; const TRIES := 200; const GIVE_UP := 6000   ## SLACK: metres more than the client allows itself, for it is a moment ahead. TRIES: places looked at in a second, GIVE_UP: in all, before it begins anew
+const C := Data.CARAVAN; const SLACK := 2.0; const TRIES := 200; const GIVE_UP := 6000   ## SLACK: metres more than the client allows itself, for it is a moment ahead. TRIES: places looked at in a second, GIVE_UP: after so many the place they left will do again
 var at := Vector2.INF              ## where they are, INF: nowhere
 var last := ""                     ## the item they had last
 var camps := 0                     ## how many there have been
@@ -38,7 +38,7 @@ func second() -> void:
 func _lift() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF; _next = 0
 func _pitch(q: Vector2) -> void: at = q; _bare = [q, C.room, "The merchants are camped here"]; s.fac.keep_out.append(_bare)
 func _go() -> void: _from = at; _lift(); _look()
-## So many places at a time. In most worlds the first lot has one.
+## So many places at a time, one lot a second. Flat rock that nobody holds is rare, about one place in two thousand, so it goes on looking ever closer.
 func _look() -> void:
 	var h := s.home()
 	for i in TRIES:
@@ -46,7 +46,7 @@ func _look() -> void:
 		var q := h + Vector2.from_angle(k * 2.399963) * lerpf(C.near, C.far, fposmod(k * 0.7548777, 1.0)); if not _good(q): continue
 		if camps == 0: s.toast("Merchants are here: %d of one thing lifts its price" % C.sample)
 		camps += 1; _pitch(q); return
-	if _next >= GIVE_UP: _next = 0; _from = Vector2.INF
+	if _next % GIVE_UP == 0: _from = Vector2.INF
 func _good(q: Vector2) -> bool:
 	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
 	var lo := INF; var hi := -INF

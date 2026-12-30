@@ -1,3 +1,4 @@
+#include "res://shaders/strokes.gdshaderinc"
 // Shared surface model for every building, vehicle, worm and person.
 // Object space triplanar detail from two packed textures (brightness and roughness, slopes), desert dust on
 // anything that faces up, and all machine animation done here so it costs no CPU.
@@ -39,7 +40,7 @@ vec3 unit(vec3 v) { return v / sqrt(max(dot(v, v), 1e-12)); }   // a chip that d
 varying vec4 baked;   // sky seen, worn edge, hollow
 global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
 varying vec3 op; varying vec3 on;
-varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
+varying flat float lamp; varying flat float harm; varying flat float big;   // how bright its lights are, how broken it is, how much larger than it was made
 #ifdef FIRE
 varying vec3 run;
 #else
@@ -245,7 +246,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 #endif
 
 void vertex() {
-	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
+	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; big = max(pow(abs(determinant(mat3(MODEL_MATRIX))), 0.33333), 0.001); run = vec3(0.0);
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
@@ -433,7 +434,15 @@ void fragment() {
 	if (harm > 0.0) {   // soot and bare rust spread over what is badly hit
 		vec2 hu = (op.xz + op.y * vec2(0.7, 0.9)) * 0.16 + shift.xz; float hk = textureGrad(noise_t, hu, dFdx(hu), dFdy(hu)).r * 0.75 + d.r * 0.25, hm = smoothstep(0.66, 0.50, hk + (1.0 - harm) * 0.45); c = mix(c, vec3(0.022, 0.018, 0.015) + c * 0.10, hm * 0.88); ro = mix(ro, 0.92, hm); me *= 1.0 - hm;
 	}
-	vec3 nn = unit(n + g * bump); vec3 wn = unit(bx * nn.x + by * nn.y + bz * nn.z - slope);
+	vec3 rise = vec3(0.0);
+	if (strokes > 0.0 && !chevrons) {
+		float dist = length(VERTEX), keen = 1.0;
+#ifdef FIGURE
+		keen = flesh ? 0.25 : op.y > 1.50 ? 0.35 : 0.60; dist *= 0.5;   // people are small, and a face must stay a face
+#endif
+		c = painted(c, op + shift * 8.0, dx / uv_scale, dy / uv_scale, n, dist / (big * abs(PROJECTION_MATRIX[1][1])), keen, rise); rise *= 1.0 - smoothstep(60.0, 260.0, length(VERTEX));
+	}
+	vec3 nn = unit(n + g * bump + rise); vec3 wn = unit(bx * nn.x + by * nn.y + bz * nn.z - slope);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = tint == vec3(0.0) ? 0.0 : 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;

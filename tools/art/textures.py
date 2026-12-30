@@ -2,7 +2,7 @@
 Usage: python tools/art/textures.py [name ...]   (needs numpy, scipy, pillow)
 
 NAME.png: R = brightness detail (0.5 = neutral), G = roughness. NAME_n.png: R/G = slope toward +u/+v.
-Two maps with two channels each, because graphics memory keeps two unrelated channels well and four badly: packed into one,
+Two maps with two channels each (all but strokes), because graphics memory keeps two unrelated channels well and four badly: packed into one,
 the slopes of the worm's hide were off by two thirds of their size, in blocks of 4 x 4 that read as low resolution. Rows are stored bottom up: the shaders use
 height as v, so the picture stands upright on a wall and light from above falls on the upper edge of a stone.
 A scan ends at its own pixel. Everything finer comes from the scan itself, laid over again at half its size, plus what the
@@ -148,7 +148,26 @@ def value_noise():
             if o == 5: lo, hi = a.min(), a.max(); m = a.mean()
         a += m-a.mean(); return ((a-lo)/(hi-lo)*255).clip(0, 255).round().astype(np.uint8)
     Image.fromarray(np.stack([one(1, 4), one(2, 4), one(3, 16), one(4, 32)], 2), 'RGBA').save(f'{OUT}/noise.png', optimize=True); print('noise')
+def strokes():
+    """The painter's hand, laid on whatever the world is made of (shaders/strokes.gdshaderinc): 24 broad dabs a side, small ones here and there, each on top of
+    what was there. They follow a slow swirl, bend a little and run dry at the far end. R: how light this dab is and the marks of its bristles, 0.5 on average.
+    G: which load of paint, 0 cool to 1 warm. B, A: slope of the paint. Four channels, so it is the one map graphics memory gets as it is, 5.6 MB: one read has to do."""
+    N = 24; g = np.random.default_rng(140); turn = noise(141, 1, 4, 1.2)*1.2; C = [np.full((S, S), v, np.float32) for v in (0, .5, 0)]; hair = noise(142, 40, 700, .35); hair = np.clip(hair*.19+.5, 0, 1)
+    def layer(n, share, lift):
+        s = S/n; at = [(i, j) for i in range(n) for j in range(n) if g.random() < share]
+        for k in g.permutation(len(at)):
+            c = (np.array(at[k])+.5+(g.random(2)-.5)*.8)*s; a = turn[int(c[1]) % S, int(c[0]) % S]+(g.random()-.5)*.7; load, hue, bow = g.random(), g.random(), (g.random()-.5)*.45; r = int(s*1.15); X, Y = np.meshgrid(np.arange(-r, r+1), np.arange(-r, r+1)); i = np.ix_((Y[:, 0]+int(c[1])) % S, (X[0]+int(c[0])) % S)
+            x, y = (X*np.cos(a)+Y*np.sin(a))/s, (Y*np.cos(a)-X*np.sin(a))/s; y = y+bow*x*x; u, v = g.random(2)*S; h = nd.map_coordinates(hair, [v+y*s*(S/n/85), u+x*s*.07], order=1, mode='grid-wrap')   # long marks along the dab
+            wide = .36*np.sqrt(np.clip(1-np.clip(np.abs(x)/1.02, 0, 1)**3.5, 0, 1)); m = np.minimum(wide-np.abs(y)-(h-.5)*.10, .98-np.abs(x)-np.clip(h-.35, 0, 1)*1.5*(x > 0)); on = smooth(0, .035, m)
+            rim = np.exp(-((m-.05)/.035)**2)*.35+smooth(0, .07, m); t = (load-.5)*1.4+(h-.5)*1.4*(1-.3*x)   # paint is pushed up along both sides
+            for b, new in zip(C, (t, hue, (rim*.55+h*.95)*lift)): b[i] += (new-b[i])*on
+    for i in range(3): layer(N, 1, 1.)
+    layer(N*2+3, .42, .55)
+    half = lambda q: q.reshape(S//2, 2, S//2, 2).mean((1, 3)); t, hue, h = map(half, C); t = np.clip(t-blur(np.tile(t, (2, 2)), 40)[:S//2, :S//2]*.8, -1.1, 1.1); t = (t-t.mean())*52;   # no patches, which would show the repeat
+    hue = (hue-hue.mean())*250
+    d = lambda ax: (np.roll(h, -1, ax)-np.roll(h, 1, ax))/2; gx, gy = -d(1), d(0); z = 30/np.hypot(gx.std(), gy.std())*1.414/2; soft = lambda a: np.tanh(a*z*1.15/46)*46; q = np.stack([t, hue, soft(gx), soft(gy)], 2); q = np.flipud((q-q.mean((0, 1))+127.5).round().clip(0, 255).astype(np.uint8))
+    Image.fromarray(q, 'RGBA').save(f'{OUT}/strokes.png', optimize=True); print('strokes    mean', *q.mean((0, 1)).round(2), ' spread', *q.std((0, 1)).round(1))
 
-ALL = dict(concrete=concrete, metal=metal, rust=rust, rock=rock, cliff=cliff, leather=leather, hide=hide, sand=sand, cloth=cloth, ripple=ripple, pan=pan, noise=value_noise)
+ALL = dict(concrete=concrete, metal=metal, rust=rust, rock=rock, cliff=cliff, leather=leather, hide=hide, sand=sand, cloth=cloth, ripple=ripple, pan=pan, noise=value_noise, strokes=strokes)
 if __name__ == '__main__':
     for k in sys.argv[1:] or ALL: ALL[k]()

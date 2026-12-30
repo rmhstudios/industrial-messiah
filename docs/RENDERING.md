@@ -18,6 +18,12 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 - It runs right after the world is drawn, before `post.gdshader`, on whatever camera is looked through (`World.drift` puts it there, for *Screen* only). Without it (the mirror) dabs lie on a grid that turns with the view
 - Nothing else in the painter may be fixed to the screen: specks belong to a dab (`grit`), only the rim and the finest noise are the lens
 
+**Strokes on the world.** `shaders/strokes.gdshaderinc`, for when `paint` in the finish is 0: solid things, ground, cliffs, sky, pilgrims and bark carry the dabs themselves. The global `strokes` (0 off, 1 full) switches it, one question per pixel when off. Everything comes from `assets/textures/strokes.png`: tone and warmth of each dab colour the surface, the slope of its bristles goes into the normal, so the sun lights them.
+
+- **Where a dab lies** is worked out from the thing as it was made (`op` in `surf.gdshaderinc`), so paint stays on a limb that moves. The ground takes metres of the world, the sky a ball round the viewer seen from three sides, which has no seam and no pole. Never use the place on the screen.
+- **How large it is** follows the distance over `PROJECTION_MATRIX[1][1]`, not the pixels, so render scale does not change the picture. Sizes are powers of two, and where one gives way to the next each dab comes in on its own. Every size has its own offset, or the change would look like a zoom.
+- **What holds back:** white things take less tone, or they look dirty. People get dabs half as large, faces and hands a quarter of the strength (`keen`). `ROUGHNESS` stays as it is, it tells the pen what grows. The slope in the picture ends at a value that the pen does not take for a fold: whoever raises `rise` looks at the outlines.
+
 ## Ground
 
 `shaders/sand.gdshader`. Meadow colours, manna tint and depletion from a 256 x 256 map. Footprints, tracks and craters come from `NativeSand`: a wrapping height window around the camera. Red is depth, green is loose ground that catches light. Prints fill in with wind, faster in storms.
@@ -32,7 +38,7 @@ See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The 
 
 `shaders/surf.gdshaderinc` draws every solid thing from two textures per material: `NAME` holds brightness and roughness, `NAME_n` the slope in two directions. `tools/art/textures.py` builds them.
 
-- **Two channels per map, never four.** Graphics memory keeps pairs of unrelated channels well (BC5, EAC). Four in one map (BC3, BC7) come out in blocks of 4 x 4 texels, and that reads as low resolution whatever the size. Blue must be 0 and *Channel Pack* set to *Optimized*, that is how the importer recognises a pair.
+- **Two channels per map, never four.** Graphics memory keeps pairs of unrelated channels well (BC5, EAC). Four in one map (BC3, BC7) come out in blocks of 4 x 4 texels, and that reads as low resolution whatever the size. The one exception is `strokes.png`: it stays uncompressed (5.6 MB), because one read has to do for all four. Of a pair, blue must be 0 and *Channel Pack* set to *Optimized*, that is how the importer recognises a pair.
 - **Rows are stored bottom up.** The shaders use height as v, so this keeps the picture upright and its slopes right on a wall. A map stored the usual way lights bumps from the side and dents from above, and reads as mush.
 - **Two layers.** The texture, then the same one 5.7 times finer where the camera runs out of texels. `sand.gdshader` does this for cliffs and ground.
 - **No two alike.** Every instance shifts its texture by its number, and `macro` lays broad patches over it.

@@ -83,6 +83,18 @@ func test_old_paint() -> void:
 		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
 		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
+## The Tower of Babel ends in its cloud, higher than anybody flies, and that cloud never comes down to earth.
+func test_babel() -> void:
+	var part := {}; for p in Mats.model("seller"): part[p.name] = [p.xf.origin.y + p.mesh.get_aabb().position.y, p.xf.origin.y + p.mesh.get_aabb().end.y, p.mesh]
+	var sky: float = part.cloud[0]; ok(sky > 260.0, "the cloud hangs over everybody who flies, at %.0f m" % sky); ok(part.shaft[1] > sky and part.shaft[1] < part.cloud[1], "the tower ends inside it"); ok(part.pod[1] + 25.0 > sky and part.pod[1] + 25.0 < part.cloud[1], "so do the baskets, at the end of their way")
+	var at := {}; for v: Vector3 in part.pod[2].get_faces(): at[roundi(v.y * 100.0)] = true
+	var low: float = part.pod[2].get_aabb().position.y; ok(range(12).all(func(i): return at.has(roundi((low + i * 25.0) * 100.0)) or at.has(roundi((low + i * 25.0) * 100.0) + 1) or at.has(roundi((low + i * 25.0) * 100.0) - 1)), "a basket every 25 m, as clockwork 15 lifts them")
+	var w := world(true); var s: Sim = Net.sim; var b := s.fac.add("seller", Vector2i(20, 20), 0); w.fac.all[b.id] = b; w.builds.added(b); w.builds.flush(); var c: Dictionary = w.builds.cells[b.data.vk]; var up: float = b.data.xf.origin.y; var t := 0.0; var seen := []
+	while w.builds.young.has(b.id) and t < 30.0:
+		w.builds.grow(0.1); t += 0.1; seen.append([w.builds._heaven(c, b.data.vi, c.sky), c.xf[b.data.vi].origin.y])
+	ok(t > 4.0 and t < 12.0, "it takes its time to rise: %.1f s" % t); ok(seen[2][1] < up - 100.0 and absf(seen[-1][1] - up) < 0.01, "out of the ground, and stands on it at last"); ok(seen.all(func(q): return q[0].origin.y > up + 260.0), "its cloud stays above"); ok(seen[2][0].basis.x.length() < 0.1 and seen[-1][0].basis.x.length() > 0.99, "and gathers there")
+	w.builds.removed(b); t = 0.0; while w.builds.sinking.has(b.id) and t < 30.0: w.builds.grow(0.1); t += 0.1
+	ok(t > 4.0 and t < 12.0 and c.ids.is_empty(), "and to fall: %.1f s" % t); leave(w)
 func test_climb() -> void:
 	var S = Settings.get_script(); for want in [16.67, 8.33]: for power in [0.3, 1.0, 3.0, 9.0, 30.0]: for start in 5:
 		var i: int = start; var top := 99; var steps := 0

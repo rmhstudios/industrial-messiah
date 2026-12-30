@@ -138,7 +138,7 @@ func hide_away(b: Factory.B) -> void:
 	for c: Dictionary in cells.values(): var i: int = c.ids.find(b.id); if i >= 0: c.xf[i] = b.data.xf; _write(c, i, false)
 func _write(c: Dictionary, i: int, count: bool) -> void:
 	var on := _state(c.ids[i])
-	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
+	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf if p != c.get("sky", -1) else _heaven(c, i, p)); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
 
 ## Guns look about, turn to what comes near before it is in reach, and kick when they fire. Numbers of their own for the part that turns.
 var guns := {}; var thrown := {}; var _prey: Array = []; var _scan := 0.0   ## guns: id -> yaw, from, to, since, shot, wait. thrown: catapult -> when
@@ -275,22 +275,30 @@ var young := {}; var sinking := {}   ## sinking: id -> [building, seconds], alre
 func _tall(c: Dictionary) -> float:
 	if not c.has("tall"): c.tall = 0.0; for p in c.parts: c.tall = maxf(c.tall, p.xf.origin.y + p.mesh.get_aabb().end.y)
 	return c.tall
+## Some reach unto heaven: these take their time, a second for every 45 m.
+func _long(c: Dictionary) -> float: return maxf(_tall(c) - 20.0, 0.0) / 45.0 if c.has("parts") else 0.0
+## The cloud over the Tower of Babel does not come out of the ground with it. It gathers up there, and drifts apart when the tower goes.
+func _heaven(c: Dictionary, i: int, p: int) -> Transform3D:
+	var id: int = c.ids[i]; var up: Transform3D = c.xf[i]; var k := 1.0
+	if young.has(id) and young[id] < 1.0: up = _who(id).data.xf; k = smoothstep(0.35, 1.0, young[id])
+	elif sinking.has(id): up = _who(id).data.xf; k = 1.0 - smoothstep(0.0, 0.8, sinking[id][1])
+	var x: Transform3D = up * c.parts[p].xf; return x.scaled_local(Vector3.ONE * maxf(k, 0.001))
 func grow(dt: float) -> void:
 	for id: int in young.keys():
 		var b: Factory.B = fac.all.get(id)
 		if b == null or not b.data.has("vi"): young.erase(id); continue
-		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var small := Factory.low(b); var k: float = young[id] + dt / (0.20 if small else 0.55 + 0.08 * b.size); young[id] = k; if i >= c.cap: continue
+		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var small := Factory.low(b); var k: float = young[id] + dt / (0.20 if small else 0.55 + 0.08 * b.size + _long(c)); young[id] = k; if i >= c.cap: continue
 		c.xf[i] = b.data.xf if k >= 1.0 else _rising(b, k, _tall(c)); _write(c, i, false); if k < 1.0: continue
 		young.erase(id); var w := get_parent() as World; if w and b.size > 1 and w.cam_pos().distance_to(b.data.xf.origin) < 90.0: w.fx.burst("land", b.data.xf.origin)
 	for id: int in sinking.keys():
-		var q: Array = sinking[id]; var b: Factory.B = q[0]; q[1] += dt / (0.16 if Factory.low(b) else 0.40 + 0.05 * b.size); if q[1] >= 1.0 or not b.data.has("vk"): _leave(b); sinking.erase(id); gear.erase(id); continue
-		var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: continue
+		var q: Array = sinking[id]; var b: Factory.B = q[0]; var c: Dictionary = cells.get(b.data.get("vk", ""), {}); q[1] += dt / (0.16 if Factory.low(b) else 0.40 + 0.05 * b.size + (_long(c) if c else 0.0)); if q[1] >= 1.0 or not c: _leave(b); sinking.erase(id); gear.erase(id); continue
+		if b.data.vi >= c.cap: continue
 		var k: float = q[1] * q[1]; var lean := Basis(Vector3(sin(id * 2.4), 0, cos(id * 2.4)), 0.10 * k * (0.0 if b.kind == "shell" else 1.0)); var x: Transform3D = b.data.xf; c.xf[b.data.vi] = Transform3D(lean * x.basis, x.origin + Vector3.DOWN * (_tall(c) + 0.3) * k); _write(c, b.data.vi, false)
 static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 	var x: Transform3D = b.data.xf
 	if Factory.low(b): var q := 1.0 - k * k; return x * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - q * 0.12)), Vector3.UP * 0.40 * q)
 	if b.kind == "shell" and b.def.layer == 1: var q := 1.0 - k; return x.translated(Vector3.UP * 1.1 * q * q * (1.0 + 2.0 * k))
-	var up := 1.0 - pow(1.0 - minf(k / 0.72, 1.0), 2.6); var after := maxf(k - 0.62, 0.0); var over := 0.05 * sin(after * 16.5) * exp(-after * 7.0) * smoothstep(0.62, 0.72, k); var still := (1.0 - up) * 0.010   # it grinds on its way
+	var up := 1.0 - pow(1.0 - minf(k / 0.72, 1.0), 2.6); var after := maxf(k - 0.62, 0.0); var over := 0.05 * sin(after * 16.5) * exp(-after * 7.0) * smoothstep(0.62, 0.72, k); var still := (1.0 - up) * 0.010 * minf(20.0 / tall, 1.0)   # it grinds on its way
 	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
@@ -300,10 +308,11 @@ func removed(b: Factory.B, at_once := false) -> void:
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf" or type == "catapult" and p.name == "arm"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf" or type == "catapult" and p.name == "arm"); c.sky = c.parts.find_custom(func(p): return p.name == "cloud"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
 		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
 		for p in c.parts:
 			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
+			if p.name == "cloud": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # nobody builds in its shade
 			if type in SMALL: mi.visibility_range_end = Settings.v.builds; mi.visibility_range_end_margin = 12.0
 		for i in n: _write(c, i, i == n - 1)
 	dirty.clear()

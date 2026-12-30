@@ -7254,7 +7254,7 @@ func test_arms_fang() -> void:
 	ok(e.state != "stagger" and a.sick.has(e.id), "a champion stands, but the venom works")
 func test_arms_spear() -> void:
 	var s := arm_crew(); var p: Sim.P = s.players[1]; var e := arm_foe(s, "raider", Vector2(0, -4)); p.arm = Arms.byte("abishai", 1); p.only = Arms.SPEAR_SET; p.yaw = 0.0
-	s.parts.arms.tick(0.1); ok(e.state == "stagger" and e.hp == 1e6 - 23.0, "whoever runs in is stopped"); var hp := e.hp; e.state = "walk"; s.parts.arms.tick(0.1); ok(e.state == "walk" and e.hp == hp, "not twice in a row, by the rules of every stagger")
+	s.parts.arms.tick(0.1); ok(e.state == "stagger" and e.hp == 1e6 - Data.WEAPONS.abishai.quick, "whoever runs in is stopped"); var hp := e.hp; e.state = "walk"; s.parts.arms.tick(0.1); ok(e.state == "walk" and e.hp == hp, "not twice in a row, by the rules of every stagger")
 func test_arms_imbue() -> void:
 	var s := arm_crew(); var p: Sim.P = s.players[1]; var a: Arms = s.parts.arms; for i: String in Data.IMBUE: a.gift(p, i)
 	var set_ := func(l: Array) -> void: a.rows.Ada.own.sword = [5 if l.size() > 1 else 3, [l[0] if l else "", l[1] if l.size() > 1 else ""]]; s.ents.clear(); s.parts.arms._burn.clear(); s.parts.arms._mark.clear(); s.parts.arms._zap.clear()

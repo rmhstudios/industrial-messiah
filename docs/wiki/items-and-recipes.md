@@ -72,6 +72,7 @@ You carry up to 120 items in your pack, of any kinds. What lies in your stores h
 <!-- /data -->
 
 - One machine makes one thing at a time. Choose it with E.
+- Times are for the first [tier](tiers.md). Higher ones are faster.
 - Refining gives residue as well, and stops when that has nowhere to go: see [Residue](factory.md#residue).
 - On [living land](land.md) up to 6 % of all pieces come out double, for the same goods.
 - A felled [serpent](serpents.md) leaves gall and scales, too.

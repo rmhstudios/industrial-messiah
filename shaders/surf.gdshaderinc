@@ -312,6 +312,8 @@ void vertex() {
 			}
 		}
 	}
+	// the lamps on the trim of a higher tier: 34 burns steadily, 35 swells slowly. Both only glimmer without power, see tools/blender/trims.py
+	if (anim >= 34) { lamp = mod(c.z, 8.0) > 2.5 ? 0.15 : anim == 35 ? 0.62 + 0.5 * sin(TIME * 0.9 + fract(dot(MODEL_MATRIX[3].xz, vec2(0.131, 0.291))) * 6.28) : 1.0; }
 	if (chevrons) { run.xy = MODEL_MATRIX[3].xz; vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 h = ripple(q.xz, gears.x, run.z); VERTEX.y += clamp(h.x + pool(q.xz).r, -0.13, 0.15) * smoothstep(0.75, 0.45, abs(anim >= 7 ? length(op.xz - vec2(anim == 8 ? 1.0 : -1.0, -1.0)) - 1.0 : op.x)); }
 	if (anim == 29) {   // a horse's leg swings from the shoulder, what is below its knee trails behind. The same in steed.gdshader
 		vec3 e = unit(MODEL_MATRIX[1].xyz), f = unit(cross(vec3(0.0, 1.0, 0.0), MODEL_MATRIX[0].xyz)); float back = dot(e, f); mat3 b = about_x(-(max(back, 0.0) * 1.5 + max(-back, 0.0) * 0.25) * smoothstep(-0.46, -0.58, VERTEX.y)); vec3 k = vec3(0.0, -0.52, 0.0); VERTEX = k + b * (VERTEX - k); NORMAL = b * NORMAL;

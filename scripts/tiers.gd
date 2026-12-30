@@ -99,6 +99,6 @@ static func says(type: String, tier: int, r := {}) -> String:
 	var w: Dictionary = WAYS[OF[type].way]
 	match OF[type].way:
 		"store": return w.say % (r.store if r.has("store") else r.cap)
-		"works": return w.say % String.num(r.get("rate", 1.0), 1)
+		"works": var k: float = r.get("rate", 1.0); return w.say % (str(int(k)) if k == floorf(k) else String.num(k, 1))
 		"road": return w.say % (r.speed * 600.0)
 	return w.say % absf(r[w.key])

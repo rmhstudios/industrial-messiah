@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS -->
+<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS scripts/tiers.gd -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.
@@ -12,7 +12,7 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 | Great bow | 8 | 70 m | Serpents | 45 damage a second | 15 kW |
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
 
-What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+The table shows the first [tier](tiers.md). Higher tiers see further, strike harder or reach wider. For eyes and great bows the third tier is a [choice](tiers.md#eyes-and-great-bows) of far or fierce. A watchmen's tower gets more watchmen and a bulwark more health. What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
 
 ## Watching eyes
 
@@ -20,7 +20,7 @@ Each eye strikes the nearest raider in range once a second. It reaches further t
 
 ## Watchmen
 
-A tower keeps three watchmen. They go for raiders within 70 m of them, and a missing one is replaced after 20 seconds.
+A tower keeps three watchmen, more in a higher [tier](tiers.md). They go for raiders within 70 m of them, and a missing one is replaced after 20 seconds.
 
 - Each has 120 health and 12 more for every rank.
 - With the tempered blade researched they hit 1.5 times as hard, with the flaming sword twice as hard.
@@ -33,7 +33,7 @@ A great bow shoots only [serpents](serpents.md). It shoots a rogue serpent whene
 
 ## Bulwarks
 
-A bulwark costs 8 plates and has 500 health. Raiders never seek one out, but they do not walk around it either. If it stands between them and their target, they stop and beat it down. Put it where your eyes reach.
+A bulwark costs 8 plates and has 500 health, much more in a higher [tier](tiers.md). Raiders never seek one out, but they do not walk around it either. If it stands between them and their target, they stop and beat it down. Put it where your eyes reach.
 
 ## Mending
 
@@ -47,6 +47,7 @@ A lampstand gives light for 6 kW and goes dark below 30 % power. In thick darkne
 ## Making it stronger
 
 - Every verse of the Psalm of Shelter (rank 7, see [Research](research.md)) adds 10 % to the damage of eyes, great bows and watchmen.
+- Raise them to higher [tiers](tiers.md) with the trowel.
 - The gift of Dominion adds 15 %. See [Forbidden fruit](forbidden-fruit.md).
 
 ## Where to put it

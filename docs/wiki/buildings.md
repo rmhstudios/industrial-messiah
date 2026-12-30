@@ -14,13 +14,18 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
+| Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | Stop | Right mouse |
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
 
-**Taking down** also brings back the goods inside. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+**Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Tiers
+
+Many buildings can be made better where they stand, see [Tiers](tiers.md). The tables on this page show the first tier.
 
 ## Where things may stand
 
@@ -154,7 +159,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 
 <!-- /data -->
 
-A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling makes it three times as fast.
+A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling is its second [tier](tiers.md#the-whole-fleet) and makes it three times as fast.
 
 ## Power
 

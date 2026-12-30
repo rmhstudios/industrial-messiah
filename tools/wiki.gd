@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil}
+	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, fleet = _fleet}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -21,8 +21,9 @@ func go() -> void:
 		new += old.substr(at); if new == old: continue
 		if check: print("docs/wiki/%s: its tables are old, run tools/wiki.sh" % f); bad += 1
 		else: print("wrote docs/wiki/", f); var w := FileAccess.open(DIR + f, FileAccess.WRITE); w.store_string(new); w.close()
-	for n in TABLES: if n != "buildings" and not made.has(n): print("docs/wiki: the table %s is on no page" % n); bad += 1
+	for n in TABLES: if n not in ["buildings", "tiers"] and not made.has(n): print("docs/wiki: the table %s is on no page" % n); bad += 1
 	for c in Data.CATS: if not made.has("buildings:" + c): print("docs/wiki: buildings:%s is on no page" % c); bad += 1
+	for way in Tiers.WAYS: if not made.has("tiers:" + way): print("docs/wiki: tiers:%s is on no page" % way); bad += 1
 	if not bad: print("wiki tables ok (%d)" % made.size())
 	quit(1 if bad else 0)
 
@@ -54,6 +55,27 @@ func _buildings(cat: String) -> Array:
 func _kit() -> Dictionary:
 	var r := {}; for q in Factory.kit(Vector2i.ZERO, 0): var c: Dictionary = Data.BUILDINGS[q[0]].cost; for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
+## Every tier of the things that grow one way, see Tiers. Streams are swift too, each tier under its own name.
+func _tiers(way: String) -> Array:
+	var rows := []; var numeral := ["", "I", "II", "III", "IV"]
+	if way == "road": for i in Tiers.ROADS.size(): var k: String = Tiers.ROADS[i]; var d: Dictionary = Data.BUILDINGS[k]; rows.append([_pic(k) if i == 0 else "", "**%s**" % d.name, numeral[i + 1], d.desc.trim_suffix("."), "", _change(Tiers.step(k, i, i + 1)) if i else _goods(d.cost), _tech(d)])
+	for type: String in Tiers.OF:
+		if Tiers.OF[type].way != way: continue
+		for t in range(1, Tiers.count(type) + 1):
+			var d := Tiers.row(type, t); var says := Tiers.says(type, t, d) if t > 1 or way != "works" else ""
+			var cost: Dictionary = d.cost if t == 1 else Tiers.OF[type].up[t - 2].cost
+			var name: String = "**%s**" % d.name if t == 1 or d.name != Data.BUILDINGS[type].name else ""
+			rows.append([_pic(type) if t == 1 else "", name, numeral[Tiers.rank(type, t)], says, ("%+d" % d.power) if d.power else "", _goods(cost), _tech(d)])
+	return _table(["", "", "Tier", "What it does", ">Power, kW", "Cost of this step", "Research, rank"], rows)
+## A step that costs some goods and gives others back.
+func _change(d: Dictionary) -> String:
+	var pay := {}; var back := {}; for k in d: (pay if d[k] > 0 else back)[k] = absi(d[k])
+	return _goods(pay) + (", and gives back " + _goods(back) if back else "")
+## What the whole crew learns once, and every one of them has it.
+func _fleet() -> Array:
+	var rows := []; var numeral := ["", "I", "II", "III", "IV"]
+	for k: String in Tiers.FLEET: for i in Tiers.FLEET[k].size(): var t: String = Tiers.FLEET[k][i]; rows.append([Data.BUILDINGS.derrick.name if k == "derrick" else "Harvester", numeral[i + 1], _tech({tech = t})])
+	return _table(["", "Tier", "Research, rank"], rows)
 func _research() -> Array:
 	var keys := Data.TECHS.keys(); keys.sort_custom(func(a, b): return [Data.TECHS[a].level, Data.TECHS[a].cost] < [Data.TECHS[b].level, Data.TECHS[b].cost])
 	return _table([">Rank", "Research", ">Talents", "Goods", "Gives"], keys.map(func(k):

@@ -17,6 +17,7 @@ const CMDS := {
 	ent_fire = ["Tells something what to do. !picker is what you look at.", C, ["thing", "input", ""], "<kind | number | !picker> <input> [value]"], ent_teleport = ["Moves something to where you look.", C, [""], "<number>"],
 	ent_info = ["What is known of the thing or building you look at.", C, [""], "[number]"], ent_list = ["Everything that moves, or all of a kind.", C, ["thing"], "[kind]"],
 	build = ["Builds where you look, for nothing.", C, ["building", ""], "<building> [0 to 3 quarter turns]"], build_remove = ["Takes down the building you look at.", C, [""], "[number]"], build_repair = ["Mends the building you look at.", C, [""], "[number | all]"],
+	build_raise = ["Makes the building you look at another tier, for nothing.", C, ["", ""], "<tier> [number]"],
 	status = ["The world and who is in it.", S, [], ""], users = ["Names and numbers of the players.", S, [], ""], kick = ["Sends a player away.", A, ["player", ""], "<name | #number> [reason]"], say = ["Says something to everybody.", S, [""], "<text>"], save = ["Saves the world.", A, [], ""],
 	rcon = ["Runs a command on the host, for whoever knows the word.", S, [""], "<command>"]}
 ## name -> [default, help, flags, lowest, highest]. NAN: it is a text.
@@ -458,6 +459,12 @@ func _do_build_repair(q: Ask) -> void:
 	var l := s.fac.all.values().filter(func(b): return b.hp < b.maxhp) if q.word(0) == "all" else [_b(q)]; if l == [null]: return
 	for b: Factory.B in l: b.hp = b.maxhp; s._upd(b)
 	_did(q, "%d mended" % l.size())
+
+func _do_build_raise(q: Ask) -> void:
+	var n := _num(q.word(0), 1.0, 4.0); if is_nan(n): _usage(q, "build_raise"); return
+	var b: Factory.B = s.fac.all.get(_id(q.word(1)) if q.word(1) != "" else q.building); if b == null: _no(q, "There is no building with that number" if q.word(1) != "" else "Look at a building first"); return
+	var why := Trowel.why(b, int(n), Data.TECHS); if why != "": _no(q, why); return   # nothing has to be learned for a cheat
+	s.fac.refit(b, int(n)); s.parts.trowel._said([[b.id, int(n)]]); _did(q, "%s: %d" % [b.def.name, int(n)])
 
 # ---------------------------------------------------------------- of the server
 func _do_status(q: Ask) -> void:

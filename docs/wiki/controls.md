@@ -67,6 +67,8 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
 | X | take down: left mouse removes what you point at, X again to stop |
+| Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
+| Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
 
 ### Vehicles and mounts
 
@@ -127,6 +129,7 @@ Tapped alone, View opens the map.
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | hide everything on screen |
+| Menu | the [trowel](tiers.md) | | |
 
 ### Building
 
@@ -135,6 +138,8 @@ Tapped alone, View opens the map.
 | A or RT | place. Hold and look for a line |
 | X, Y | turn, turn back |
 | B or LT | done |
+
+With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
 With a tablet in hand, LT mirrors it and only B ends it.
 

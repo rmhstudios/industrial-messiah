@@ -66,7 +66,7 @@ func _fetch(p: Sim.P, w: Dictionary) -> void:
 	if p.on: s.let_go(p)
 	var y := s.terrain.height(p.pos.x, p.pos.z); var d := s.fac.deck(p.pos); var up := p.pos.y - (y if is_nan(d) else maxf(y, d))
 	w.back = p.pos if s.afoot(p) and up < 2.5 else s._footing(p)
-	var e: Sim.Ent = s.ents.get(p.vehicle); s._exit(p); if e and e.kind == "thopter": e.state = "land"; e.to = s._clear(e.pos)   # it comes down by itself
+	var e: Sim.Ent = s.ents.get(p.vehicle); s._exit(p); if e and Sim.lands(e): s.come_down(e)   # it comes down by itself
 func _place(p: Sim.P, at: Vector3) -> void: p.pos = at; s.emit.call("held", [0, 0, at, p.seq, true], p.peer)
 func _lend(kind: String, at: Vector2, to: Vector2, p: Sim.P = null) -> Sim.Ent:
 	var e := s.spawn(kind, at, "young" if kind == "worm" else "lent"); e.maxhp = 600.0; e.hp = 600.0; e.yaw = atan2(at.x - to.x, at.y - to.y); e.state = "ride" if kind == "worm" else "idle"

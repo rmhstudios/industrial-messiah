@@ -154,7 +154,7 @@ func _strike() -> void:
 	for id in _struck.keys(): if s.time - _struck[id] > Data.CHARIOT.again: _struck.erase(id)
 	if not list.any(func(c): return s.ents[c.id].hopper > 2.0): return
 	for e: Sim.Ent in s.ents.values():
-		if e.kind != "enemy" or _struck.has(e.id): continue
+		if not Sim.on_foot(e) or _struck.has(e.id): continue
 		var t := s.fac.rails.touch(e.pos, 0.5); if t.is_empty() or t[4] <= 2.0: continue
 		var by := driver(of(int(t[0]))); _struck[e.id] = s.time; s.hurt_enemy(e, Data.CHARIOT.hit, by.peer if by else 0)
 ## A serpent had it between its teeth, and let go.

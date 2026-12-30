@@ -49,9 +49,12 @@ jobs:
           - { name: mac, os: ubuntu-22.04, lib: libmessiah_native.dylib }   # linked on Linux, see tools/ci/mac_core.sh
     steps:
       - uses: actions/checkout@v4
+      - id: key   # by git, because Windows ends its lines otherwise and hashFiles would call the same files something else there
+        shell: bash
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - id: core
         uses: actions/cache@v4
-        with: { path: native/bin, key: "core-${{ matrix.name }}-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}", enableCrossOsArchive: true }
+        with: { path: native/bin, key: 'core-${{ matrix.name }}-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
       - if: steps.core.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
@@ -234,7 +237,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: key
-        run: echo "core=${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}" >> "$GITHUB_OUTPUT"
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - run: rm -rf native/bin
       - uses: actions/download-artifact@v4
         with: { name: native-windows, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }

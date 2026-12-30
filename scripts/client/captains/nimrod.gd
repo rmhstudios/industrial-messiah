@@ -1,0 +1,126 @@
+extends CaptainShow
+## What is seen and heard of Nimrod alone, see `CaptainShow`: the string of his bow, the arrows, the sign over the marked one, the rings of his rain, and
+## the dark after half. His arrows are judged by the feature like every blow (lines with a speed, walls and shields stop them), his rain is judged here.
+
+const OCHRE := Color(0.86, 0.56, 0.18)
+const ARROWS := ["arrow1", "arrow2", "arrow3", "long"]
+var flying: Array = []   ## {node, from, way, far, gone, speed}
+var rain: Array = []     ## {at, left, ring, shut, falls}
+var mark: MeshInstance3D; var eyes: OmniLight3D; var dark := false
+var him := 0; var was := ""
+var _ink: StandardMaterial3D
+
+func _paint() -> StandardMaterial3D:
+	if _ink == null: _ink = StandardMaterial3D.new(); _ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _ink.albedo_color = OCHRE; _ink.emission_enabled = true; _ink.emission = OCHRE
+	return _ink
+func _torus(r: float, thick: float) -> MeshInstance3D:
+	var m := TorusMesh.new(); m.inner_radius = r - thick; m.outer_radius = r; m.rings = 48; m.ring_segments = 6; m.material = _paint()
+	var n := MeshInstance3D.new(); n.mesh = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); return n
+func _ready() -> void:
+	mark = _torus(0.34, 0.09); mark.visible = false
+	eyes = OmniLight3D.new(); eyes.light_color = Color(1.0, 0.86, 0.6); eyes.omni_range = 3.5; eyes.light_energy = 2.5; eyes.visible = false; add_child(eyes)
+func _arrow() -> Node3D: var n := Mats.node("captains/nimrod_arrow"); add_child(n); return n
+
+func warm(stand: Node3D) -> void:
+	var a := Mats.node("captains/nimrod_arrow"); a.scale = Vector3.ONE * 0.02; stand.add_child(a)
+	var r := _torus(0.5, 0.05); remove_child(r); r.scale = Vector3.ONE * 0.02; stand.add_child(r)
+
+## Where somebody stands, whose machine this is or another.
+func _who(peer: int) -> Vector3:
+	if peer == w.my_id: return w.player.pos
+	var p: Dictionary = w.ents.people.get(peer, {}); if p.is_empty(): return Vector3.INF
+	return p.pos if p.pos is Vector3 else Vector3(p.pos.x, w.terrain.height(p.pos.x, p.pos.y), p.pos.y)
+func _fly(from: Vector3, to: Vector3, speed: float) -> void:
+	var d := to - from; var far := d.length(); if far < 0.5: return
+	var way_ := d / far; var k := KeepWalls.of(w.terrain, "nimrod"); if k: far = k.reach(from, way_, far)
+	var n := _arrow(); n.transform = Transform3D(Basis(Quaternion(Vector3.FORWARD, way_)), from); flying.append({node = n, from = from, way = way_, far = far, gone = 0.0, speed = speed})
+
+func begun(c: Dictionary, since: float) -> void:
+	him = c.id
+	if since > 0.3: was = c.act; return
+	if c.act == "mark": f._sound("drum", c.at + Vector3.UP * 2.0, 1.2)
+	elif c.act == "rage": _lamps(false)
+	elif c.act == "fall": _lamps(true)
+	elif c.act == "leap": w.fx.burst("land", c.at)
+	elif c.act == "stagger" and was in ARROWS:   # parried, it flies back
+		var p := _who(c.whom if c.whom else w.my_id); if p.is_finite(): _fly(p + Vector3.UP * 1.2, c.at + Vector3.UP * 2.2, 40.0)
+	was = c.act
+
+## He cuts the lamps down.
+func _lamps(on_: bool) -> void:
+	dark = not on_; var k: Feature = w.feature("keep"); var v: KeepView = k.props("nimrod") if k else null
+	if v: v.fires(on_)
+
+func step(c: Dictionary, t0: float, dt: float) -> void:
+	him = c.id
+	var shoots: bool = c.act in ARROWS or c.act == "rain"
+	var hit: float = c.hits[0] if c.hits else 0.0
+	if shoots and c.hits and t0 < hit and c.t >= hit:
+		var from: Vector3 = c.view.fist(false) + Vector3.UP * 0.1
+		f._sound("dart", from, 0.5 if c.act == "long" else 0.8)
+		if c.act == "rain": _fly(from, from + Vector3.UP * 14.0 + Vector3(0.01, 0, 0), 40.0)
+		else:
+			var a: Dictionary = f.rows.nimrod.acts[c.act]; var to := Vector3(c.at.x - sin(c.aim) * float(a.shape[1]), c.at.y + 1.1, c.at.z - cos(c.aim) * float(a.shape[1]))
+			_fly(from, to, a.shape[3])
+	for v: Node3D in c.view._weapon: if v.visible: _string(v, c.view.fist(true) if shoots and c.t > 0.15 and c.t < hit else Vector3.INF)
+	for a: Dictionary in flying.duplicate():
+		a.gone += a.speed * dt; a.node.position = a.from + a.way * minf(a.gone, a.far)
+		if a.gone >= a.far + 8.0: a.node.queue_free(); flying.erase(a)   # it stays a moment where it struck
+	var marked: bool = c.act in ["mark", "arrow1", "arrow2", "arrow3"] and c.whom != 0
+	var at := _who(c.whom) if marked else Vector3.INF; mark.visible = at.is_finite()
+	if mark.visible: mark.position = at + Vector3.UP * 2.6; mark.rotation = Vector3(PI * 0.5, c.t * 3.0, 0)
+	eyes.visible = dark and c.act != "fall"; if eyes.visible: eyes.position = c.view.joint(2).origin + Vector3(-sin(c.yaw), 0.1, -cos(c.yaw)) * 0.4
+	_rain(dt)
+
+func _rain(dt: float) -> void:
+	var r: float = f.rows.nimrod.rain_r
+	for q: Dictionary in rain.duplicate():
+		q.left -= dt; var k := clampf(q.left / 1.9, 0.05, 1.0); q.shut.scale = Vector3(k, 1.0, k)
+		for i in q.falls.size(): var n: Node3D = q.falls[i]; n.visible = q.left < 0.35; n.position = q.at + Vector3(cos(i * 2.4) * r * 0.6, maxf(q.left, 0.0) * 30.0 + 1.2, sin(i * 2.4) * r * 0.6)
+		if q.left > 0.0: continue
+		var p: Vector3 = w.player.pos
+		if q.left > -0.3 and not w.player.dead and not Scene.running() and Vector2(p.x - q.at.x, p.z - q.at.z).length() <= r:
+			w._struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, 0.0, "nimrod", "rain"])
+		w.fx.burst("land", q.at); f._sound("hit", q.at, 0.7); _drop(q)
+func _drop(q: Dictionary) -> void:
+	q.ring.queue_free(); q.shut.queue_free(); for n: Node3D in q.falls: n.queue_free()
+	rain.erase(q)
+func _ring(x: float, z: float, left: float) -> void:
+	var r: float = f.rows.nimrod.rain_r; var at := Vector3(x, w.terrain.height(x, z), z); var ring := _torus(r, 0.07); var shut := _torus(r, 0.16); ring.position = at + Vector3.UP * 0.08; shut.position = at + Vector3.UP * 0.1
+	var falls := []
+	for i in 5: var n := _arrow(); n.rotation.x = -PI * 0.5; n.visible = false; falls.append(n)
+	rain.append({at = at, left = left, ring = ring, shut = shut, falls = falls})
+
+## Bends the bow so that its string passes through `nock`, a place in the world, INF for unstrung by any hand. As `string` in tools/captain.gd.
+func _string(n: Node3D, nock_w: Vector3) -> void:
+	var nock := n.transform.affine_inverse() * nock_w if nock_w.is_finite() else Vector3(0.26, 0, 0)
+	if not n.has_meta("cords"):
+		var cords := []; var limbs := [null, null]
+		for k in n.find_children("*", "Node3D", true, false):
+			if k.name.begins_with("cord"): cords.append(k)
+			elif k.name.begins_with("up"): limbs[0] = k
+			elif k.name.begins_with("down"): limbs[1] = k
+		if cords: var two: Node3D = cords[0].duplicate(); cords[0].get_parent().add_child(two); cords.append(two)
+		var arrow := _arrow(); arrow.reparent(n, false); arrow.visible = false
+		n.set_meta("cords", cords); n.set_meta("limbs", limbs); n.set_meta("arrow", arrow)
+	var pull := maxf(nock.x - 0.26, 0.0); var bend := minf(pull * 0.24, 0.45); var limbs_: Array = n.get_meta("limbs")
+	if limbs_[0]: limbs_[0].rotation.y = -bend
+	if limbs_[1]: limbs_[1].rotation.y = bend
+	var i := 0
+	for c: Node3D in n.get_meta("cords"):
+		var e := -1.0 if i == 0 else 1.0; i += 1; var tip := Vector3(0, 0, 0.20 * e) + Basis(Vector3.UP, bend * e) * Vector3(0.29, 0, 1.40 * e); var d := tip - nock
+		c.transform = Transform3D(Basis(Quaternion(Vector3.FORWARD, d.normalized())) * Basis.from_scale(Vector3(1, 1, d.length())), nock)
+	var a: Node3D = n.get_meta("arrow"); a.visible = pull > 0.0
+	if a.visible: a.transform = Transform3D(Basis(Quaternion(Vector3.FORWARD, (Vector3(-0.03, 0, 0) - nock).normalized())), nock)
+
+func _clear() -> void:
+	for a: Dictionary in flying: a.node.queue_free()
+	flying.clear(); for q: Dictionary in rain.duplicate(): _drop(q)
+	mark.visible = false; eyes.visible = false; if dark: _lamps(true)
+func gone(_c: Dictionary) -> void: _clear()
+func state(d: Dictionary) -> void:
+	for r: Array in d.get("r", []): _ring(r[0], r[1], r[2])
+	if d.get("dark", false): _lamps(false)
+func on(a: Array) -> void:
+	if a[0] == "rain": _ring(a[1], a[2], a[3])
+	elif a[0] == "clear": _clear()

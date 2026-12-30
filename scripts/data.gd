@@ -306,7 +306,7 @@ const ITEMS := {
 	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
 	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
 	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
-	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is slain, for Rahab's Fang
+	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is put to flight, for Rahab's Fang
 }
 
 ## time in seconds for one craft at speed 1.
@@ -365,7 +365,7 @@ const BUILDINGS := {
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Scriptorium", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
 	garage = {name = "Ark", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the ark", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
-	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "hooks", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
+	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
 	airfield = {name = "Landing flower", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the landing flower", desc = "Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it."},
 	nest = {name = "Nest", cat = "Base", size = 5, hp = 700, power = 0, kind = "station", use = 5.0, safe = true, place = "solid", cost = {plate = 80, steel = 20}, tech = "dove", also = ["eagle"], prompt = "Open the nest", desc = "Buy silver doves and great eagles here. A dove left alone flies back to it."},
 	belt1 = {name = "Stream", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
@@ -408,6 +408,11 @@ const BUILDINGS := {
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
+	trophy_bed = {name = "Og's bed", cat = "Base", size = 2, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, max = 1, cost = {}, writ = "trophy_bed", desc = "You wake here after a fall."},
+	trophy_veils = {name = "The veils of Agag", cat = "Base", size = 3, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_veils", desc = ""},
+	trophy_antlers = {name = "The antlers of Nimrod", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_antlers", desc = "Its hooks show the second weapon of whoever stands near."},
+	trophy_anvil = {name = "The anvil of Tubal-cain", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_anvil", desc = ""},
+	trophy_skin = {name = "The skin of the crooked serpent", cat = "Base", size = 9, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_skin", desc = ""},
 }
 const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 
@@ -475,7 +480,6 @@ const TECHS := {
 	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
 	catapult = {name = "Palm catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
 	dove = {name = "Silver dove", level = 5, cost = 22000, items = {steel = 120, wire = 300}, desc = "Oh that I had wings. Build a nest to buy one."},
-	hooks = {name = "Shepherd's crook", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "A serpent that trusts you carries you."},
 	worm_pens = {name = "Serpent baskets", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},
 	derricks = {name = "Manna spires", level = 6, cost = 45000, items = {steel = 300, motor = 50}, desc = "Fixed drills that never stop."},
 	harvester2 = {name = "Stronger harvesters", level = 6, cost = 40000, items = {motor = 60, steel = 200}, desc = "All harvesters dig 60 % faster and hold twice as much."},
@@ -536,7 +540,7 @@ const GEAR := {
 	bag2 = {name = "Large water skin", tech = "veins2", after = "bag", cost = {glass = 20, steel = 5}, say = "Your water lasts twice as long", water = 2.0},
 	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
-	hooks = {name = "Shepherd's crook", tech = "hooks", cost = {steel = 10, gear = 5}, say = "It lets you climb on while it circles"},
+	hooks = {name = "Shepherd's crook", say = "A serpent of the brood lets you climb on"},   # nobody researches it, see Brood
 	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
 ## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
@@ -696,7 +700,11 @@ const ENEMIES := {
 	chief3 = {name = "Layer of snares", hp = 480.0, dmg = 24.0, burn = 80.0, speed = 5.4, range = 2.8, wind = 1.3, cd = 2.6, shield = false, cost = 6.0, lead = true},
 	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
 	## a captain is an enemy to every weapon, the rest of him is in CAPTAINS. His health here is out of reach, so that nobody's own machine decides that he falls
+	agag = {name = "Agag", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	agag_shade = {name = "Shrouded one", hp = 10.0, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 0.0, firm = true, captain = true},
 	og = {name = "Og of Bashan", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	tubal = {name = "Tubal-cain", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	nimrod = {name = "Nimrod", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 	works = {name = "Manna works", hp = 600.0, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true, girth = 4.0},   # last: see `Wire.SUBS`. It stands still, see the part `diggings`, which has its `hp` by field. girth: metres from its middle at which a blow meets it
 }
 const PLAYER_HP := 100.0
@@ -779,7 +787,7 @@ const ACHIEVEMENTS := {
 	worm_seen = {name = "More Subtil", desc = "See a serpent surface. Survive."},
 	worm_ride = {name = "Public Transit", desc = "Ride a serpent."},
 	worm_ride_far = {name = "Frequent Rider", desc = "Ride a serpent for 2 kilometres."},
-	worm_kill = {name = "Bruise Thy Head", desc = "Bring down a rogue serpent."},
+	worm_kill = {name = "Bruise Thy Head", desc = "Overcome the crooked serpent."},
 	worm_pen = {name = "Domesticated, Sort Of", desc = "Raise serpents in a basket."},
 	worm_escape = {name = "Free-Range", desc = "Let a hungry serpent break out."},
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
@@ -844,7 +852,7 @@ const OBJECTIVES := [
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks refineries.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds while a banner stands there.", goal = 1, mark = "hold"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand.", goal = 40, mark = "", pick = "electronics"},
-	{id = "ride", text = "Make a shepherd's crook, call a serpent and ride it", why = "At a carpenter's shop. Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
+	{id = "serpent", rank = 6, text = "Wake the crooked serpent and overcome it", why = "", goal = 1, mark = ""},
 	{id = "messiah", text = "Take all the manna this garden first held", why = "", goal = 1, mark = ""},
 ]
 ## The first rank at which one of these fields can be had by charter.
@@ -1001,4 +1009,84 @@ const CAPTAINS := {
 			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 3.0}, free = {len = 1.0}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
 		rows = [[3.0, 0.0, 5.0, ["sweep1", "sweep2"]], [1.0, 0.0, 5.0, ["sweep1", "sweep2", "great"]], [2.0, 2.0, 7.0, ["great"]]],
 		raged = {great = ["great3", "great3", "great3"]}},
+	## Tubal-cain: the measure of the forge. heat: seconds his hammer stays hot, cold: from one heating to the next, fire: seconds and metres of what it leaves,
+	## wet: seconds the anvil is useless with water on it, pour: water that takes. See parts/captains/tubal.gd.
+	tubal = {hp = 5500.0, crew = 0.75, step = 2.4, turn = 1.8, size = 0.9, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.4, stop = 3.0, near = 5.0,
+		behind = "spin", behind_after = 2.0, grab = "beat1", guard_after = 2.5, heat = 25.0, cold = 14.0, fire = [4.0, 1.3], wet = 20.0, pour = 30.0,
+		acts = {
+			beat1 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
+			beat2 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
+			beat3 = {len = 1.5, hit = [0.7], shape = ["arc", 4.6, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.4, step = 0.8},
+			beat4 = {len = 2.0, hit = [1.0], shape = ["arc", 4.4, 0.8], high = "all", guard = true, parry = true, dmg = 36.0, next = 2.0, step = 0.8},
+			hot1 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 24.0, next = 0.9, step = 0.8},
+			hot2 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 24.0, next = 0.9, step = 0.8},
+			hot3 = {len = 1.5, hit = [0.7], shape = ["arc", 4.6, 1.6], high = "low", guard = false, parry = false, dmg = 26.0, next = 1.4, step = 0.8},
+			hot4 = {len = 2.0, hit = [1.0], shape = ["arc", 4.4, 0.8], high = "all", guard = false, parry = false, dmg = 36.0, next = 2.0, step = 0.8},
+			spin = {len = 2.0, hit = [1.0], shape = ["arc", 4.0, 3.15], high = "low", guard = false, parry = false, dmg = 24.0, next = 2.0},
+			tongs = {len = 1.8, hit = [1.1], shape = ["line", 18.0, 0.7], high = "all", guard = false, parry = true, dmg = 24.0, next = 1.8},
+			charge = {len = 2.4, hit = [1.0], shape = ["line", 10.0, 1.1], high = "all", guard = false, parry = false, dmg = 40.0, next = 2.4},
+			fire = {len = 0.0, guard = false, parry = false, dmg = 7.0},
+			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, fetch = {len = 0.0}, heat = {len = 3.0}, rung = {len = 2.5}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 5.5, ["beat1", "beat2", "beat3", "beat4"]], [1.5, 3.5, 10.0, ["charge"]], [2.0, 6.0, 22.0, ["tongs"]]],
+		raged = {}},
+	## Nimrod keeps his distance. A line with a fourth number is an arrow: metres a second, so it takes its time. `rain` falls where his way says, `leap` is his jump back.
+	nimrod = {hp = 3800.0, crew = 0.75, step = 2.6, turn = 2.4, size = 0.7, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.2, stop = 15.0, near = 6.0,
+		behind = "", behind_after = 1e9, grab = "", guard_after = 1e9, close = 5.0, leap = 8.0, leap_wait = 6.0, reach = 4.5, back = 12.0,
+		rain_r = 2.0, rain_after = 1.2, rain_wait = 3.5,
+		acts = {
+			mark = {len = 1.2, next = 1.2, aim = 8.0},
+			arrow1 = {len = 1.0, hit = [0.45], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.8, aim = 8.0},
+			arrow2 = {len = 0.8, hit = [0.25], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.6, aim = 8.0},
+			arrow3 = {len = 1.5, hit = [0.7], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 30.0, next = 1.1, aim = 8.0},
+			long = {len = 2.8, hit = [2.0], shape = ["line", 32.0, 0.8, 60.0], high = "all", guard = false, parry = false, dmg = 55.0, next = 2.8, aim = 8.0},
+			rain = {len = 1.6, hit = [0.7], dmg = 25.0},
+			staff1 = {len = 1.0, hit = [0.7], shape = ["arc", 3.4, 1.4], high = "breast", guard = true, parry = true, dmg = 22.0, next = 1.0},
+			staff2 = {len = 1.1, hit = [0.7], shape = ["arc", 3.4, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.1},
+			push = {len = 1.4, hit = [0.8], shape = ["line", 3.6, 1.0], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.4},
+			leap = {len = 0.9}, sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 2.0}, free = {len = 0.6}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 5.0, ["staff1", "staff2", "push"]], [4.0, 4.0, 32.0, ["mark", "arrow1", "arrow2", "arrow3"]], [2.0, 7.0, 32.0, ["long"]]],
+		raged = {arrow1 = ["arrow1", "arrow2", "arrow1"]}},
+	## answer: what a quick blow (`quick` harm at most) gets while his left blade is ready, which takes `turned` of it, and `lowered` seconds after it nothing is ready. shade: a shrouded one's blow
+	agag = {hp = 4200.0, crew = 0.75, step = 2.4, turn = 2.6, size = 0.55, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.6, stop = 2.4, near = 4.0, quick = 27.0, turned = 0.25, lowered = 4.0, up = 20.0,
+		behind = "three", behind_after = 2.0, grab = "thrust", guard_after = 3.0,
+		acts = {
+			one = {len = 0.85, hit = [0.6], shape = ["arc", 3.0, 1.4], high = "all", guard = true, parry = false, dmg = 18.0, next = 0.85},
+			two = {len = 1.5, hit = [0.45], shape = ["arc", 3.0, 1.4], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.5},
+			three = {len = 1.2, hit = [0.8], shape = ["arc", 3.0, 3.15], high = "all", guard = false, parry = true, dmg = 34.0, next = 1.2, stuck = true},
+			thrust = {len = 2.0, hit = [1.3], shape = ["line", 6.5, 0.7], high = "all", guard = false, parry = false, dmg = 45.0, next = 2.0, aim = 1.0},
+			answer = {len = 1.1, hit = [0.5], shape = ["arc", 3.2, 1.0], high = "all", guard = true, parry = true, dmg = 16.0, next = 1.1},
+			shade = {len = 1.2, hit = [0.7], shape = ["arc", 3.0, 0.9], high = "all", guard = true, parry = true, dmg = 8.0, next = 1.2},
+			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 1.6}, free = {len = 0.4}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 3.6, ["one", "two", "three"]], [1.0, 0.0, 3.6, ["one", "two", "thrust"]], [2.0, 2.8, 8.0, ["thrust"]]],
+		raged = {}},
 }
+
+## The crooked serpent, see the part `serpent` and docs/superpowers/plans/2026-12-30-32-crooked-serpent.md. big: times a serpent of the grass. ring: metres from the
+## middle of its deep to the body that lies round it. near: metres from the middle within which somebody fights. empty: seconds with nobody there until it lies down again.
+## hp: for one, crew: share more for each further one. body: share of a blow that lands anywhere but on the head. rung: the same while its scales are shut. mend: share
+## of its health it wins back in a second, by how many of its guards nobody there can break. shy: seconds in which it leans away from whoever struck it.
+## open, pinned: seconds its scales stand up after a heavy blow, and that it bears blows after one out of a dash. heal: what a dive gives back. dive: seconds between two.
+## fed: share it wins a second from each line of coals, douse: metres within which a blow puts them out, coals: seconds they burn, most: how many lines.
+## under, burns: share of its health below which it dives, and breathes. tame: seconds of {use}, reach: metres from its head. gifts: which breaks which guard.
+const SERPENT := {big = 2.2, ring = 62.0, near = 100.0, empty = 20.0, hp = 14000.0, crew = 0.7, body = 0.5, rung = 0.05, mend = [0.0004, 0.0006, 0.03, 0.04, 0.05],
+	shy = 2.5, open = 8.0, pinned = 5.0, heal = 0.04, dive = 35.0, fed = 0.0004, douse = 5.0, coals = 40.0, most = 4, under = 0.65, burns = 0.30, tame = 3.0, reach = 16.0,
+	gifts = ["bed", "step", "eye", "furnace"],
+	acts = {
+		wake = {len = 6.0},                                                                                       # it comes up all round them. Nothing hurts yet
+		circle = {len = 5.0, pace = 14.0},
+		strike = {len = 4.8, aim = 0.7, hit = [1.8], lies = [1.8, 3.3], shape = ["line", 0.0, 6.0], over = 8.0, dmg = 65.0},     # its head comes down upon somebody and lies there
+		sweep = {len = 3.4, aim = 0.5, hit = [1.2, 2.2], shape = ["arc", 56.0, 1.2], safe = 16.0, high = 0.9, dmg = 45.0},     # along the ground from one side to the other. Jump, or stand by its neck
+		swim = {len = 2.5, legs = 4, pace = 13.0, half = 3.0, dmg = 20.0},                                                # under the ground after somebody, a new way each leg
+		burst = {len = 5.5, aim = 0.2, hit = [1.8], lies = [2.5, 4.5], shape = ["spot", 7.0], dmg = 70.0},                  # up in a ring of teeth
+		caught = {len = 5.0, lies = [0.5, 4.5]},                                                                   # driven up by a blow where it swam
+		breathe = {len = 5.0, aim = 0.6, hit = [1.3, 3.3], shape = ["line", 60.0, 3.5], turn = 0.45, dmg = 12.0, every = 0.25},   # a flame that goes from side to side
+		coil = {len = 10.0, hit = [9.0], ring = 24.0, gap = 1.0, dmg = 75.0},                                         # it closes round them. Out by the gap before it draws tight
+		lay = {len = 0.0}},                                                                                     # it has bowed
+	coal = 8.0, spoil = {tooth = 24, bile = 60}}
+## Serpents that carry you. near: metres from a horn. come: seconds until one is there. waits: seconds it circles for its rider. again: seconds until one that dived hurt comes back.
+## seats: places on the crooked one. keeps: seconds in which serpents of the grass stay away from a field it swam round, wide: metres beyond that field that still count.
+const BROOD := {near = 60.0, come = 8.0, waits = 60.0, again = 300.0, seats = 8, keeps = 3600.0, wide = 70.0, hp = 6.0,
+	ring = 18.0, skin = 120.0, old = 200.0,   # ring: metres round its rider for one of the usual size. skin: seconds a shed one lies. old: so near the ridden crooked one no old serpent comes
+	names = ["Rahab", "Tannin", "Nehushtan", "Ophir", "Shiloah", "Bezer", "Zohar", "Jachin"]}
+## What the captains and the crooked serpent leave for the home: building -> which of `Keep.trophies()` or "skin" brings it.
+const TROPHIES := {trophy_bed = "bed", trophy_veils = "veils", trophy_antlers = "antlers", trophy_anvil = "anvil", trophy_skin = "skin"}

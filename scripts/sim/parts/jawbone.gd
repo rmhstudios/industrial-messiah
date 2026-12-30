@@ -23,7 +23,7 @@ func _smite(p: Sim.P, yaw: float, peers: Array, ids: Array) -> void:
 		if s.may_prank(p, q) and _afoot(q) and s.time >= _rest.get(q.peer, 0.0) and not s.parts.carry.weary(q) and _meets(o, f, q.p2(), q.peer in peers) and (s.trust or s.fac.wall(p.pos, q.pos, false) == null): _strike(p, q, _way(o, f, q.p2()), w)
 	w.hold = false; _said(w)
 	for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and _meets(o, f, e.pos.move_toward(o, Data.ENEMIES[e.sub].get("girth", 0.0)), e.id in ids):
-			if Data.CAPTAINS.has(e.sub): s.hurt_enemy(e, J.harm, p.peer)   # nobody throws such a one
+			if Data.ENEMIES[e.sub].get("captain", false): s.hurt_enemy(e, J.harm, p.peer)   # nobody throws such a one
 			else: _throw(p, e, _way(o, f, e.pos))
 func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not s._safe(p)
 func _meets(o: Vector2, f: Vector2, at: Vector2, named: bool) -> bool: return named and o.distance_to(at) < FAR if s.trust else o.distance_to(at) <= J.reach and f.dot(_way(o, f, at)) >= J.arc

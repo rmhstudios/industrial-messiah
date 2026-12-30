@@ -731,7 +731,7 @@ func _off() -> Vector3:
 func _ride(dt: float) -> void:
 	trot = move_toward(trot, Data.VILLAGE.held_back if key("rein") or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else trot) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
+	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else trot, Callable() if young else w.fac.kept) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
 	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
@@ -755,7 +755,7 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 	elif box_t > 0.0: box_t = 0.0
 
 ## On the seventh day no harvester of yours drives, unless a serpent that was on its way is near: nobody has to stay for that.
-func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
+func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and not Brood.ours(o.sub) and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
@@ -861,8 +861,8 @@ func _camera(dt: float) -> void:
 		if vehicle and Data.BIRDS.has(w.ents.view.get(vehicle, {}).get("kind", "")): var c: Vector2 = Flyer.BIRDS[w.ents.view[vehicle].kind].view; foc.y += c.y - 2.6; d *= c.x
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
-			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
-			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0), s); side = lerpf(0.55, 1.9 + sin(t * 0.17) * 0.4, s)
+			var s := smoothstep(0.0, 1.0, _sit); var g: float = maxf(1.0, EntView.girth(w.ents.view.get(worm, {}).get("sub", ""))); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
+			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3 * g, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0) * g, s); side = lerpf(0.55, (1.9 + sin(t * 0.17) * 0.4) * g, s)
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview and aloft > 0.0: foc = pos + Vector3.UP * aloft; d = 0.0; side = 0.0   # the eye stands so high and looks where it likes: from behind the crosshair never leaves your feet
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
@@ -962,7 +962,7 @@ func _aim() -> void:
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy. Bring a harvester"}
-		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
+		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 * EntView.girth(e.sub) and w.has_gear("hooks") and w.feature("brood").answers(e): target = {use = "mount", id = e.id, text = "Climb on"}; return
 	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
 	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
 	if target: return

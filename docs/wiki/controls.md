@@ -88,7 +88,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
-| Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
+| Serpent | mouse steers, S holds it back | E leap off |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets
@@ -164,7 +164,7 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | Harvester | left stick, or RT forward and LT back | A digging, Y autopilot, D-pad left cherub, X get out |
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
 | Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
-| Serpent | either stick steers. Pull the left one back to hold it back | X leap off, RB + left stick press make it cough |
+| Serpent | either stick steers. Pull the left one back to hold it back | X leap off |
 | Chariot | left stick | Y orders, X get out |
 
 ### In windows

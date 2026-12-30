@@ -63,7 +63,7 @@ static func place(s: Sim, at: Vector3) -> Vector3:
 static func now(s: Sim) -> Dictionary:
 	var l := []; var plain := Sim.Ent.new()
 	for e: Sim.Ent in s.ents.values():
-		if not FOES.has(e.kind) or e.kind == "worm" and e.home != 0 or e.state == "roam": continue
+		if not FOES.has(e.kind) or e.kind == "worm" and (e.home != 0 or Brood.ours(e.sub)) or e.state == "roam": continue   # those of the brood come to a horn again
 		if e.kind == "enemy" and s.parts.wrath.bands.get(e.band, {}).get("kind", "") == "hold": continue   # a garrison wakes by itself, see Strongholds
 		var q := {}; for k in _vars(): var x: Variant = e.get(k); if x != plain.get(k): q[k] = x
 		if not e.state in FOES[e.kind]: q.state = "leave" if e.kind == "worm" else "walk"; q.t = 0.0   # ridden, or in the air from a jawbone

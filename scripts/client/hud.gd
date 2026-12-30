@@ -336,7 +336,7 @@ func _draw_overlay() -> void:
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
-		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
+		if e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
 			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), 14, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
@@ -446,7 +446,7 @@ func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_a
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
 func quiet() -> bool:
 	if toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
-	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" and not w.feature("strongholds").hides(e) or e.kind == "worm" and e.state != "leave": return false
+	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" and not w.feature("strongholds").hides(e) or e.kind == "worm" and not Brood.ours(e.sub) and e.state != "leave": return false
 	return true
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
@@ -655,7 +655,7 @@ func _build(c: Control) -> void:
 	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
 	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
-	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
+	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat] and (not Data.TROPHIES.has(q) or w.may_build(q))); var first := pick()
 	var known_ := func(q): return w.may_build(q)
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]
@@ -982,9 +982,9 @@ func _workshop(c: Control) -> void:
 		arms.visible = Armoury.page == 0; v.visible = not arms.visible
 		for i in 2: var b: Button = tabs.get_child(0).get_child(i); b.add_theme_stylebox_override("normal", UI.box(UI.SPICE, 6) if i == Armoury.page else UI.clear_box())); live.back().call()
 	var arming: Feature = w.feature("arms"); arming.bench("workshop", v)   # at once: it is what you see first, and the highlight of a controller looks for it
-	var ids := Data.GEAR.keys(); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))
+	var ids := Data.GEAR.keys().filter(func(k): return Data.GEAR[k].has("tech") or w.has_gear(k)); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))
 	_rows(ids, func(k):
-		var d: Dictionary = Data.GEAR[k]; var known_: bool = w.st.techs.has(d.tech); var have: bool = w.has_gear(k)
+		var d: Dictionary = Data.GEAR[k]; var known_: bool = not d.has("tech") or w.st.techs.has(d.tech); var have: bool = w.has_gear(k)
 		var first: String = d.after if d.has("after") and not w.has_gear(d.after) else ""; var p := UI.card(12); if not known_ or first: p.modulate.a = 0.42
 		var r := UI.h(20); p.add_child(r); r.add_child(UI.icon("gear_" + k, 84)); var t := UI.v(5); r.add_child(t); t.add_child(UI.label(d.name, 19, UI.BONE, "body", 600)); t.add_child(UI.label(Pad.say(d.say), 14, UI.DIM)); r.add_child(UI.gap()); v.add_child(p)
 		if have: r.add_child(UI.label("Yours", 14, UI.GOOD)); return
@@ -993,7 +993,7 @@ func _workshop(c: Control) -> void:
 		live.append(func(): var here := off("workshop") == 0.0; b.text = "Rank %d: %s" % [Data.TECHS[d.tech].level, Data.TECHS[d.tech].name] if not known_ else "Make the %s first" % String(Data.GEAR[first].name).to_lower() if first else ("Make" if here else _off_text("workshop")); b.disabled = not known_ or first != "" or here and w.cant_afford(d.cost) != ""); live.back().call())
 	_rows(w.features.values().filter(func(f): return f != arming), func(f: Feature): f.bench("workshop", v))
 ## First what can be made now, then what is done, then what nobody knows yet.
-func _gear_order(k: String) -> int: return Data.GEAR.keys().find(k) + (20 if not w.st.techs.has(Data.GEAR[k].tech) or Data.GEAR[k].has("after") and not w.has_gear(Data.GEAR[k].after) else 10 if w.has_gear(k) else 0)
+func _gear_order(k: String) -> int: return Data.GEAR.keys().find(k) + (20 if Data.GEAR[k].has("tech") and not w.st.techs.has(Data.GEAR[k].tech) or Data.GEAR[k].has("after") and not w.has_gear(Data.GEAR[k].after) else 10 if w.has_gear(k) else 0)
 func _make(k: String) -> void:
 	if off("workshop") != 0.0: go_to("workshop"); return
 	Net.send("craft", [k])

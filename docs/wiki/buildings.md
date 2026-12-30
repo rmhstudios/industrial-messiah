@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -153,7 +153,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 
 <!-- /data -->
 
-A spire takes manna from about 20 m around it, so several side by side share the same ground. Deep drilling makes it three times as fast.
+A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling makes it three times as fast.
 
 ## Power
 

@@ -89,6 +89,17 @@ impl NativeSpice {
     #[func] fn rich_soil(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 { 1.0 } else { self.soil(k as usize) } }
     /// 256 x 256 R8 for the picture of the map: yield * 100, 0 where no field.
     #[func] fn fat_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.first.len()).map(|k| if self.first[k] > 0.0 { (self.yields(k) * 100.0).round().min(255.0) as u8 } else { 0 }).collect::<Vec<_>>()) }
+    /// 256 x 256 RGBA8 for the map: every cell of a field in the colour of its grade. from: the least yield of each grade, as many as cols.
+    #[func]
+    fn fat_rgba(&self, from: PackedFloat32Array, cols: PackedColorArray) -> PackedByteArray {
+        let (from, cols) = (from.as_slice(), cols.as_slice()); let mut r = vec![0u8; self.first.len() * 4];
+        for (k, px) in r.chunks_exact_mut(4).enumerate() {
+            if self.first[k] <= 0.0 { continue; }
+            let y = self.yields(k); let c = cols[from.iter().rposition(|&f| y >= f - 0.0001).unwrap_or(0)];
+            px.copy_from_slice(&[c.r, c.g, c.b, c.a].map(|v| (v * 255.0).round() as u8));
+        }
+        PackedByteArray::from(r)
+    }
     #[func] fn set_claim(&mut self, e: i64, on: bool) { self.claims[e as usize] = on; }
     #[func] fn index_of(&self, p: Vector2) -> i64 { cell(p.x, p.y) as i64 }
     #[func] fn center_of(&self, i: i64) -> Vector2 { let c = center(i as i32); Vector2::new(c.0, c.1) }

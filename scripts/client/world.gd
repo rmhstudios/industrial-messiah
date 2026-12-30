@@ -33,6 +33,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	wrath = "res://scripts/client/features/wrath.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
+	fertile = "res://scripts/client/features/fertile.gd",
 }
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
@@ -146,6 +147,12 @@ func blow(at: Vector3, way: Vector3, most := 1) -> void:
 func of_machine(b: Factory.B) -> Control:
 	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
 	return null
+## What the features say of the place where you are about to build, see `Feature.ghost_word`.
+func ghost_word() -> String:
+	var t := ""; if player.path.is_empty(): return t
+	var n: int = Data.BUILDINGS[player.build].size; var at: Vector2 = (Vector2(player.path.back()[0]) + Vector2(n, n) * 0.5) * Data.TILE
+	for f: Feature in features.values(): var s := f.ghost_word(player.build, at); if s: t += "   " + s
+	return t
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:

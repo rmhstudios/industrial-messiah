@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.FERTILE -->
 # Giants and flight
 
 The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
@@ -20,7 +20,7 @@ A crew can own one of each. You buy them at a landing flower, and they are set d
 | Health | 5200 | 2400 |
 | Way home | On its own feet or by air | On autopilot only by air |
 
-Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
+Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). The rates go by the [ground](manna-and-ranks.md#fertile-ground), and the autopilot favours fertile spots. You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
 
 ## Unloading
 

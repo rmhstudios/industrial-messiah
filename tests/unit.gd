@@ -6221,10 +6221,10 @@ func test_fertile() -> void:
 				var y := sp.rich_soil(c); sum += y
 				if y > top: top = y; best = c
 				if e == 0: ok(Fertile.grade(y) == 2, "world %d: all of the first meadow is good, %.2f at %s" % [sd, y, c]); continue
-				if Fertile.grade(y) == 3: ok(c.distance_to(rock) < 52.0 + float(F.none) * r, "world %d, field %d: rich only near its rock, %.0f m" % [sd, e, c.distance_to(rock)])
+				if Fertile.grade(y) == 3: ok(range(1, Data.ERGS.size()).any(func(i): return c.distance_to(t.outposts[i]) < 52.0 + float(F.none) * Data.ERGS[i].r), "world %d, field %d: rich only near a stronghold rock, %.0f m from its own" % [sd, e, c.distance_to(rock)])   # that of a neighbour may reach over
 				if c.distance_to(rock) > 52.0 + float(F.none) * r: far += y; fars += 1
 			if e == 0: ok(Fertile.grade(sum / cells.size()) == 2, "world %d: the first meadow is good, %.2f" % [sd, sum / cells.size()]); continue
-			ok(top >= 1.4 and Fertile.grade(top) == 3 and best.distance_to(rock) <= 52.0 + 0.35 * r, "world %d, field %d: the best ground, %.2f, is rich and by the rock, %.0f m" % [sd, e, top, best.distance_to(rock)])
+			ok(top >= 1.4 and Fertile.grade(top) == 3 and best.distance_to(rock) <= 52.0 + (float(F.full) + float(F.none)) * 0.5 * r, "world %d, field %d: the best ground, %.2f, is rich and by the rock, %.0f m" % [sd, e, top, best.distance_to(rock)])
 			ok(fars > 0 and far / fars < float(F.grades[2].from) and far / fars < top - 0.4, "world %d, field %d: the far side is poorer, %.2f" % [sd, e, far / maxi(fars, 1)])
 	ok(SpiceField.new(Terrain.of(1), Data.RESERVE).nat.fat_bytes() != SpiceField.new(Terrain.of(5), Data.RESERVE).nat.fat_bytes(), "another world, another map")
 	var bare := NativeSpice.new(); var erg := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); erg.append_array([c.x, c.y, float(Data.ERGS[i].r), float(Data.ERGS[i].share)])

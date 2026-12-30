@@ -31,7 +31,7 @@ static func climb(b, garden := Vector3(2.6, 0, 12)) -> void:
 ## go on as they went for 0.25 s and slides back afterwards, see NativeTrack, so how far off they are then says something about the line or a loaded
 ## machine, not about frames and seats. Ask only when all is over: that it was silent shows when the next word comes.
 const SILENT := 0.333
-static func now() -> float: return Time.get_ticks_usec() / 1e6
+static func now() -> float: return Net.ms() / 1000.0
 static func silences(who: int) -> Callable:
 	var last := [-INF, now()]; var all := []
 	Net.people.connect(func(l):

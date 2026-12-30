@@ -133,7 +133,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suites: [unit, covenants, client frames opening, check balance saves, net feel, flood discord, play voice tow, dye pad defence, crew1/4, crew2/4, crew3/4, crew4/4] }
+      matrix: { suites: [unit, covenants, client frames opening, check balance saves, net feel, flood discord, play voice tow, dye pad defence, crew] }
     steps:
       - uses: actions/checkout@v4
       - id: core

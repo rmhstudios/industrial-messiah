@@ -133,7 +133,7 @@ func _arm(a: PackedStringArray, move: String) -> Image:
 	var stage := maxi(0, int(move.substr(5)) - 1) if move.begins_with("light") else 0; var beats := NativeTempo.beats(num, 3 if act == 5 else 4 if move == "only" else stage if stage < 3 else stage + 2, tier)
 	var long: float = beats[2] if act in [4, 5] else 0.4 if move == "draw" else 0.7; var n := 12 if own else 6
 	var t0 := float(a[3]) if a.size() > 3 else (0.02 if act in [4, 5] or move == "draw" else 0.6); var step := float(a[4]) if a.size() > 4 else long / float(n - 1) * 0.96
-	root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; var figs = load("res://scripts/client/figures.gd").new(); root.add_child(figs)
+	root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_2X; var figs = load("res://scripts/client/figures.gd").new(); root.add_child(figs)
 	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("9fc4dd" if own else "c4b7a8"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("cfd4ff"); env.environment.ambient_light_energy = 0.7; root.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.9, 0.7, 0); sun.light_energy = 1.4; root.add_child(sun); var cam := Camera3D.new(); root.add_child(cam); cam.make_current()
 	var gap := 3.0 if num == 3 else 2.5; var count := 1 if own else n * 2; var ids := []

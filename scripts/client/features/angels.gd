@@ -8,14 +8,14 @@ const A := Data.ANGELS
 const SEEN := 90.0; const TOWER := 7.5; const MARKS := 40   ## metres a bound one is drawn from, height of a tower, how many it shows at once
 
 var have: Array = []; var chosen := ""; var who := ""; var tower := 0; var down := 0.0; var ready_in := 0.0; var blows := {}
-var free := {}; var bound := {}   ## id of the keep -> view
+var loose := {}; var bound := {}   ## id of the keep -> view
 var at := Vector3(INF, INF, INF); var yaw := 0.0
 var _light: OmniLight3D; var _marks: MultiMeshInstance3D; var _shadow: MeshInstance3D; var _rock: Node3D
 var _t := 0.0; var _stone := -1.0; var _lands := Vector3.ZERO; var _from := Vector3.ZERO; var _stand := 0.0
 
 func _ready() -> void:
 	for k in Keeps.IDS:
-		for d: Array in [[free, true], [bound, false]]: var v: Node3D = View.new(k, d[1]); add_child(v); v.visible = false; d[0][k] = v
+		for d: Array in [[loose, true], [bound, false]]: var v: Node3D = View.new(k, d[1]); add_child(v); v.visible = false; d[0][k] = v
 	_light = OmniLight3D.new(); _light.visible = false; _light.light_color = Color(1.0, 0.94, 0.8); _light.light_specular = 0.3; add_child(_light)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.no_depth_test = true; m.albedo_color = Color(1.0, 0.95, 0.75, 0.4)
 	var mesh := CapsuleMesh.new(); mesh.radius = 0.28; mesh.height = 1.7; mesh.material = m
@@ -30,7 +30,7 @@ func warm(stand: Node3D) -> void:
 func hello(d: Dictionary) -> void: state(d)
 func state(d: Dictionary) -> void:
 	have = d.get("h", []); chosen = d.get("c", ""); who = d.get("w", ""); tower = d.get("t", 0); down = d.get("d", 0); blows = d.get("n", {})
-	var r := float(d.get("r", 0)); if r > ready_in + 1.0 or r < ready_in - 1.0 or r == 0.0 and ready_in < A.agag.again - 2.0: ready_in = r   # the word of a blow just spared is still on its way
+	var r := float(d.get("r", 0)); if not (ready_in > A.agag.again - 2.0 and r < ready_in): ready_in = r   # the word that it just spared you is still on its way
 func on(m: String, d: Variant) -> bool:
 	if m != "angel": return false
 	match d[0]:
@@ -58,7 +58,7 @@ func command(a: String) -> bool:
 	if a != "angel" and not (a == "swap" and Pad.on): return false
 	var id_ := _at_tower(); if id_ == 0: return false
 	Net.send("angel", [id_]); Sfx.play("cloth", w.player.pos); return true
-func tip() -> String: return ("{swap} your angel" if Pad.on else "{angel} choose your angel") if _at_tower() else ""
+func tip() -> String: return "{angel} choose your angel" if _at_tower() else ""
 
 ## Where its friend stands and looks, or its tower: [] for nowhere.
 func _goal() -> Array:
@@ -80,7 +80,7 @@ func step(dt: float) -> void:
 	_t += dt; ready_in = maxf(0.0, ready_in - dt); down = maxf(0.0, down - dt); _stand = maxf(0.0, _stand - dt)
 	_cells(); _fallstone(dt)
 	var g := _goal() if chosen != "" and down <= 0.0 else []
-	for k: String in free: free[k].visible = k == chosen and not g.is_empty()
+	for k: String in loose: loose[k].visible = k == chosen and not g.is_empty()
 	_light.visible = not g.is_empty(); _marks.multimesh.visible_instance_count = 0
 	if g.is_empty(): at = Vector3(INF, INF, INF); return
 	var to: Vector3 = g[0]; var face: float = g[1]
@@ -91,7 +91,7 @@ func step(dt: float) -> void:
 		var foe := _enemy(at, A.nimrod.shows); if foe.is_finite(): face = atan2(at.x - foe.x, at.z - foe.z)
 		if who == _name(): _show_through()
 	yaw = lerp_angle(yaw, face, 1.0 - exp(-dt * 5.0))
-	var v: Node3D = free[chosen]; var p := at + Vector3.UP * (0.25 + 0.1 * sin(_t * 1.6)); v.put(p, yaw, _t)
+	var v: Node3D = loose[chosen]; var p := at + Vector3.UP * (0.25 + 0.1 * sin(_t * 1.6)); v.put(p, yaw, _t)
 	if chosen == "og": v.stone(_stone < 0.0)
 	_light.position = p + Vector3.UP * 2.6; var wide := chosen == "nimrod"; _light.omni_range = 24.0 if wide else 8.0; _light.light_energy = 3.5 if wide else 1.4
 	if chosen == "tubal" and who == _name() and int(blows.get(who, 0)) == A.tubal.fifth - 1 and fmod(_t, 0.2) < dt: w.fx.burst("fire", w.player.pos + Basis(Vector3.UP, w.player.yaw) * Vector3(0.35, 1.2, -0.6))

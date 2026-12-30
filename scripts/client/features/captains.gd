@@ -37,11 +37,15 @@ func _new(id: int, who: String, at: Vector3, yaw: float) -> Dictionary:
 	var v: Node3D = View.new(who); add_child(v)
 	var c := {id = id, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = at, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, gone = 0.0, seen = false, next = [], wait = 0.0}
 	list[id] = c; return c
-func _who(id: int) -> String: var e: Dictionary = w.ents.view.get(id, {}) if w else {}; return e.sub if View.WHO.has(e.get("sub", "")) else "og"
+## Who that is. What he does is often heard before a snapshot has brought him, and then the keep he does it in names him.
+func _who(id: int, at_ := Vector3.INF) -> String:
+	var e: Dictionary = w.ents.view.get(id, {}) if w else {}; if View.WHO.has(e.get("sub", "")): return e.sub
+	var k := Keeps.here(w.terrain, Vector2(at_.x, at_.z), 2.0) if w and at_.is_finite() else ""
+	return k if View.WHO.has(k) else "og"
 func _floor(x: float, z: float) -> float: return w.terrain.height(x, z) if w else 0.0
 func _begin(d: Array) -> void:
 	var id: int = d[0]; var p := Vector3(d[2], _floor(d[2], d[3]), d[3])
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), p, d[4])
+	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, p), p, d[4])
 	if c.hold: return
 	if not w or not w.ents.view.has(id): c.at = p
 	# He is seen as late as every enemy is. Until then what he was doing goes on, or a blow near its end would be cut off.
@@ -58,7 +62,7 @@ func _sound(n: String, at: Vector3, pitch := 1.0) -> void: Sfx.play(n, at, pitch
 
 # ---------------------------------------------------------------- for scenes
 func act(id: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), at_, yaw)
+	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, at_), at_, yaw)
 	c.at = at_; c.yaw = yaw; c.aim = yaw; c.next = []; _set_act(c, name_, since)
 ## A scene moves him: the act alone, where he already is.
 func pose(id: int, name_: String, since: float) -> void:

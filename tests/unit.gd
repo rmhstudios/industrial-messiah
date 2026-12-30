@@ -126,6 +126,35 @@ func test_autopilot() -> void:
 	ok(lost == 0, "%d of 6 lost in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "serpents: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
 	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
 
+## An autopilot that cannot go on finds another way or says why: the hud reads it from the states "idle" and "wait".
+func test_autopilot_stops() -> void:
+	var said := []; var told := func(m: String, d: Variant, to := 0) -> void: if m == "toast": said.append([d[0], to])
+	var new := func(pads: Array, cottage: bool) -> Array:
+		var s := Sim.new(7); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.techs.autopilot = true; s.techs.harvester = true; s.emit = told
+		if cottage: s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+		for q in pads: s.fac.add("pad", q, 0)
+		var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 1e6; h.hp = 1e6; return [s, h]
+	var full := func(s: Sim, b: Factory.B) -> void: s.fac.nat.put_out(b.id, 1, b.def.cap - s.fac.nat.out_of(b.id, 1))
+	# not researched: only who pressed is told
+	var w: Array = new.call([], true); var s: Sim = w[0]; var h: Sim.Ent = w[1]; s.techs.erase("autopilot"); s.join(2, "B"); said.clear(); s.request(1, "auto", [h.id]); ok(not h.auto and said.size() == 1 and said[0][1] == 1 and said[0][0].contains("esearch"), "it says what to research: %s" % [said])
+	# only a cottage: a load comes home, and with full stores it waits and loses nothing
+	s.techs.autopilot = true; s.request(1, "auto", [h.id]); run(s, 200); ok(s.storage.get("raw_spice", 0) >= 299 and h.hopper < 200.0 and h.state != "wait", "the load is in the stores: %d, %s" % [s.storage.get("raw_spice", 0), h.state])
+	run(s, 240); var all: float = s.storage.raw_spice + h.hopper + h.dist; ok(h.state == "wait" and s.storage.raw_spice == 400 and absf(all - s.spice.extracted) < 1.0, "full stores: %s, %d and %.1f of %.1f dug" % [h.state, s.storage.raw_spice, h.hopper, s.spice.extracted])
+	s.storage.raw_spice = 0; run(s, 20); ok(h.hopper < 200.0 and h.state in ["seek", "go", "dig"], "goes on once there is room: %s" % h.state)
+	# neither: it waits in the field until somebody builds one
+	w = new.call([], false); s = w[0]; h = w[1]; h.hopper = 300.0; s.request(1, "auto", [h.id]); run(s, 20); ok(h.state == "wait", "nowhere to go: %s" % h.state); s.fac.add("pad", Vector2i(-6, 34), 0); run(s, 60); ok(s.stats.get("unloaded", 0.0) > 299.0, "a new pad is found")
+	# the pad is full: the next one, then the cottage, then it waits, and never goes to and fro
+	w = new.call([Vector2i(-6, 34), Vector2i(-20, 30)], true); s = w[0]; h = w[1]; var a: Factory.B = s.fac.of("pad")[0]; var b: Factory.B = s.fac.of("pad")[1]; full.call(s, a); h.hopper = 300.0; h.pos = a.center(); s.request(1, "auto", [h.id])
+	run(s, 60); ok(s.fac.nat.out_of(b.id, 1) >= 299, "the other pad: %d" % s.fac.nat.out_of(b.id, 1)); full.call(s, b); h.hopper = 300.0; h.state = "seek"; run(s, 60); ok(s.storage.get("raw_spice", 0) >= 299, "the cottage: %d" % s.storage.get("raw_spice", 0))
+	h.hopper = 300.0; h.state = "seek"; h.dig = false; run(s, 90); var at := h.pos; run(s, 60); ok(h.state == "wait" and h.pos == at and h.hopper >= 199.0, "waits where it is: %s, moved %.1f" % [h.state, h.pos.distance_to(at)])
+	s.fac.nat.put_out(a.id, 1, -int(a.def.cap)); run(s, 60); ok(h.state != "wait" and s.fac.nat.out_of(a.id, 1) > 100, "until a pad is free: %s" % h.state)
+	# a pad that empties slowly is left alone
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; a = s.fac.of("pad")[0]; full.call(s, a); h.hopper = 100.0; h.pos = a.center(); h.state = "unload"; h.auto = true; h.pad = a.id; h.cd = 8.0
+	for i in 30: s.fac.nat.put_out(a.id, 1, -1); run(s, 1)
+	ok(h.state == "unload" and h.pos == a.center(), "stays while the pad still takes: %s" % h.state)
+	# nothing left on the fields
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; s.claims[0] = false; s.spice.set_claims(s.claims); h.hopper = 50.0; s.request(1, "auto", [h.id]); run(s, 60); ok(h.state == "idle" and h.hopper == 0.0, "brings the rest home and stands idle: %s, %.1f" % [h.state, h.hopper])
+
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
 	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())

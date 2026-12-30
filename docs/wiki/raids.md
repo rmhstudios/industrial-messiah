@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs Data.ENEMIES Data.RAIDS Data.FIGHT -->
+<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/parts/votes.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs Data.ENEMIES Data.RAIDS Data.FIGHT -->
 # Raids
 
 How a raid on your base goes, how large it is and how it ends. What brings one is in [Houses](houses-and-raids.md).
@@ -16,8 +16,8 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 - In a Group, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
 - Every garden after the first adds 35 % to the size, and to the health and damage of each raider.
-- There are never more than 48 raiders.
-- Champions come from rank 5. Nobody carries a halo until you have beaten one raid.
+- There are never more than 40 fighters awake at once, friends and shields on wheels included.
+- Champions and leaders come from rank 5. Nobody carries a halo until you have beaten one raid.
 
 <!-- data:enemies -->
 
@@ -33,17 +33,76 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 Health grows by 7 % and damage by 4.5 % with every rank. How to fight each of them is in [Combat](combat.md).
 
+## How each house attacks
+
+Your first raid is a plain one, whoever sends it. From the second on, every house fights in its own way.
+
+| House | How it comes | What to do first |
+|---|---|---|
+| **Hiddekel** | A siege. Halos walk ahead side by side, slowly, and beat down bulwarks and watching eyes first | Fight before your wall, not behind it. Heavy blows and watchmen get through halos |
+| **Gihon** | An ambush at night, without a horn. It hunts people, not buildings | Stand together, back to a wall, and hold out until dawn |
+| **Pison** | It asks for a toll. Unpaid, archers come behind shields on wheels | Pay, or run round the shields and strike the archers |
+| **Euphrates** | Three or four groups from different sides at once, at your machines | Leave the nearest group to your eyes and go where there are none |
+
+### Hiddekel: the siege
+
+You have time: they walk slower than any others. Meet the front from the side or from behind, so that few of them can strike at you. Bulwarks hold them up where your eyes reach.
+
+### Gihon: the ambush
+
+- They set out only in the dark. By day they wait for the night, but no longer than 20 minutes.
+- Nothing on the screen tells of them. Somebody who carries a hare hears it: you are told 60 seconds before they come.
+- 12 seconds before they come, lamps near you burn low. Draw your blade.
+- They are a quarter fewer than in other raids, and rise 38 m from you. If you are several in different places, they rise around up to three of you.
+- When the day breaks they flee. You get no final sum for those who got away.
+- If nobody is on foot within 120 m of home, a weaker band comes for the nearest buildings.
+
+### Pison: the toll
+
+The house asks everybody for talents: half as much again as a gift to a house costs. You have 60 seconds.
+
+- The first of you who pays settles it for all, and they go home. The house likes you neither more nor less for it.
+- "Let them come", or no answer, sends the archers 45 seconds later.
+- Without enough talents you cannot choose "Pay". Sell something in the meantime.
+
+![The leader of Pison with a banner on his back beside shields on wheels, a friend with a green pennon before them](img/raid_shields.jpg)
+
+One shield rolls ahead of every four archers, four shields at most. It takes the shots of your watching eyes until it breaks at 140 health and more with every rank. It harms nobody, and you do not have to break it to win.
+
+### Euphrates: the sabotage
+
+They pass you by on the way to your machines. A saboteur needs more than a second for a blow, so strike him in it. Eyes spread out over the whole base help more than many in one place.
+
+## Their leader
+
+From rank 5 a leader comes with every raid after the first. You know him by the banner on his back, in the colour of his house.
+
+**Strike him first.** When he falls, none of the others guard or step aside any more, those of a second band neither.
+
+| House | Leader | Beware |
+|---|---|---|
+| Hiddekel | Breaker of gates | Heavy blows, and a halo |
+| Gihon | Thief in the night | Quick blows, and a halo |
+| Pison | Master of the bow | Shoots from 22 m |
+| Euphrates | Layer of snares | 80 damage to a building with every blow |
+
+## Friends who help
+
+If another house is your ally, 2 to 4 of its fighters come 20 seconds after the raiders, from the other side. They wear a pennon in the colour of their house, fight without your help and go home when it is over. How to make a friend is in [Houses](houses-and-raids.md).
+
 ## How a raid runs
 
-1. A horn sounds. The top of the screen names the house and counts down 45 seconds.
-2. All raiders appear together about 215 m from the landing, on one side. The side is different each time.
-3. They run for their targets. The top of the screen shows how many are left.
+1. A horn sounds. The top of the screen names the house and counts down 45 seconds. Gihon sends no horn, and Pison asks for its toll before.
+2. The raiders appear about 215 m from the landing, on one side, Euphrates on several. The side is different each time.
+3. The top of the screen shows how many are left.
 4. After 40 seconds, or once the first are down, a second band follows if two or more of you stand within 120 m of home. It is a third as strong as the first for every player beyond one.
-5. The raid ends when all of them are down, when the cottage falls, or after 7 minutes.
+5. The raid ends when all of them are down, when the cottage falls, at dawn after an ambush, or after 7 minutes.
+
+The great raid at rank 15 is always announced and cannot be bought off.
 
 ## What raiders go for
 
-Each raider picks the first of these that applies:
+Raiders of a plain raid, and those who run ahead of Pison's archers, pick the first of these that applies:
 
 1. The [scapegoat](scapegoat-and-chronicle.md), within 45 m.
 2. A person on foot within 26 m, or a watchman within 12 m if he is nearer. Saboteurs only notice you within 6 m.
@@ -62,7 +121,7 @@ You are paid talents for every raider that falls, whoever or whatever killed him
 ## Losing
 
 - **The cottage falls:** they take 8 % of your talents and leave. The cottage stands again with half its health.
-- **7 minutes pass:** the raiders vanish and you get no final sum.
+- **7 minutes pass, or the day breaks after an ambush:** the raiders are gone and you get no final sum.
 
 Buildings that were destroyed lie there as rubble. Stand within 14 m and use "Mend everything near" (E) to raise them again for half their price. Only the last 80 are kept.
 

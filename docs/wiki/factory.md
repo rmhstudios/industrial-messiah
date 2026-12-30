@@ -3,7 +3,7 @@
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
 
-![Rows of machines with streams between them](img/works.jpg)
+![The buildings side by side, with streams in front](img/works.jpg)
 
 ## Streams
 

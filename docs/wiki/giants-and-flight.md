@@ -3,7 +3,7 @@
 
 The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
 
-![The Leviathan at work in a field](img/leviathan.jpg)
+![The Leviathan, larger than the trees beside it](img/leviathan.jpg)
 
 ## The two giants
 
@@ -41,7 +41,7 @@ Nothing reaches a giant in the air, and it is not hunted on rock. More about the
 
 ## The cherub
 
-![The cherub carrying a giant through the air](img/seraph.jpg)
+![The cherub with a giant hanging below it, seen from the ground](img/seraph.jpg)
 
 The cherub comes with your first giant, and a crew has only one. It is not the seraph of the [seraph perch](harvesters.md#seraph-perch), which lifts only ordinary harvesters.
 

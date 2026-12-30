@@ -9,6 +9,8 @@ Raise one trade mast and press P anywhere: buying and selling work from any dist
 
 ## Prices
 
+![The market: each good with its stock, its price and a bar for how much of the full price is left](img/market.jpg)
+
 Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left.
 
 - **Falling.** Once you have sold as many as the depth, the price is down to 37 %. After twice as many it is at 14 %. It falls with every single piece, so selling in small lots brings no more than selling all at once.
@@ -32,6 +34,8 @@ It sells by itself whatever streams bring it, up to 600 items a minute with full
 A friend who lies in a stream can be sold here as well, see [Pranks and rescue](pranks-and-rescue.md).
 
 ## Contracts
+
+![The market, page Contracts: two contracts above, your standing with the four houses below](img/contracts.jpg)
 
 From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
 

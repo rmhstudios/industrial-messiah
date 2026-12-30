@@ -31,7 +31,7 @@ Chariots carry goods over golden tracks from stop to stop, by orders you give on
 - A line of track may go on over track that is already there, which costs nothing. It cannot cross a stream.
 - You cannot take down a tile while a chariot stands on it.
 
-![Golden tracks and a chariot stop from above](img/chariot_far.jpg)
+![Golden tracks between two chariot stops. On the right a chariot with four carts](img/chariot_far.jpg)
 
 ## Stops
 

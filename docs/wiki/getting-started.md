@@ -3,7 +3,7 @@
 
 You land on a rock with 100 iron plates and 10 gearsets in the stores. In the first half hour you turn them into a cottage, a small factory and your first harvester.
 
-![A first base: a cottage on the rock with a few machines around it](img/home.jpg)
+![The screen in the first hour: the next step at the top left, manna and rank in the middle, talents and compass on the right](img/first_hour.jpg)
 
 ## The loop
 

@@ -47,7 +47,7 @@ A storm also makes manna grow five times as fast and wind flowers give more, whi
 
 A finished room is shade and shelter, and beds and shelves can only stand in one.
 
-![A room with a bed and shelves](img/inside.jpg)
+![Inside a room: shelves with cloth, jars and scrolls, a stained window](img/inside.jpg)
 
 - It needs mosaic floor, a roof over every tile, and a wall, window or doorway on every open side, with at least one doorway.
 - *Whole room* builds one of 6 × 6 m at once. Placed against another room, it shares the wall.

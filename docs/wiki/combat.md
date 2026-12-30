@@ -3,7 +3,7 @@
 
 You fight raiders and serpents with a sword, by timing your blows and your guard. Each enemy asks for a different answer.
 
-![A sword raised against raiders](img/fight.jpg)
+![One pilgrim with a sword before a group of raiders](img/fight.jpg)
 
 ## Blows
 

@@ -3,7 +3,7 @@
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
 
-![Scriptorium, ark, carpenter's shop and landing flower side by side](img/yard.jpg)
+![The build menu: tabs for each kind, cards with the price below the name](img/build.jpg)
 
 ## Placing
 

@@ -3,7 +3,7 @@
 
 One tree near home bears a fruit at every new rank. Eating it gives the whole crew a gift for good and a curse for 20 minutes.
 
-![The tree with a fruit on it](img/fruit.jpg)
+![The tree beside the cottage, with a red fruit on its lowest branch](img/fruit.jpg)
 
 ## The tree
 

@@ -3,7 +3,7 @@
 
 When you have reached the last [rank](manna-and-ranks.md), you can let it rain. The garden goes under in 20 minutes, and a gopher ark takes the crew and a few chosen things to a new, richer and harder one. Nobody has to. You can stay in this garden for ever.
 
-![The gopher ark in the rain](img/flood_rain.jpg)
+![The half built gopher ark in the rain, with the ramp on the left](img/flood_rain.jpg)
 
 ## Calling the rain
 
@@ -81,7 +81,7 @@ Press **E** within 6 m of the ark to come aboard. The door shuts after 20 minute
 
 In the dark hold you see what you saved. After about 40 seconds it gets light and the crew votes for 30 seconds on one of three covenants. Which three depends on the garden. If nobody answers, it is the first.
 
-![Inside the hold of the gopher ark](img/flood_hold.jpg)
+![Pilgrims on benches in the hold of the gopher ark](img/flood_hold.jpg)
 
 <!-- data:covenants -->
 

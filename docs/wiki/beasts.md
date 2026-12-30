@@ -3,7 +3,7 @@
 
 Beasts live where the land is alive. Nobody has given them names yet, so the game never says what they are, and this page shows them only as pictures. You name them, and one of them can go with you and help you.
 
-![All eight kinds of beasts on a meadow](img/beasts.jpg)
+![Beasts grazing among flowers near a tree](img/beasts.jpg)
 
 ## The eight kinds
 
@@ -53,7 +53,7 @@ If you walk, you can come as near as 2 m.
 1. Walk up to within 7 m of one while it stands still. Look at it and press **E**.
 2. Type a name of 2 to 24 letters. You have 40 seconds. If you move 12 m away, it is off.
 
-![The field in which a beast is named](img/naming.jpg)
+![A fawn close by, and the box in which you write its name](img/naming.jpg)
 
 The name holds for the whole kind and the whole crew. The *Beasts* page shows who gave it and when. No two kinds can have the same name. The host can change a name or take it away.
 

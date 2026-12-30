@@ -95,7 +95,7 @@ Five broken harvesters lie out in the grass, marked by smoke. Their manna counts
 
 The numbers are for Solo. A Group finds twice as much.
 
-![A harvester towing a wreck on its cable](img/tow.jpg)
+![A harvester in front of a lost one, which smokes](img/tow.jpg)
 
 1. Bring a harvester to within 30 m of the wreck and get out.
 2. Press E at the wreck to tie the cable. One harvester pulls one wreck.

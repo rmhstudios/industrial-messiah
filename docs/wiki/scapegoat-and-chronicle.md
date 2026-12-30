@@ -39,7 +39,7 @@ Leaving and coming back does not help. If you still stand when the raid ends, th
 
 ## The chronicle
 
-![The window with the chronicle](img/chronicle.jpg)
+![A line of the chronicle, read out over the garden](img/chronicle.jpg)
 
 - At 18:00 up to 4 lines about the last day are read out. At most 6 are kept for each day.
 - It names names: who took away the stream that stopped the machines, who sounded the ram's horn before a serpent took the harvester, who ate the fruit, who sold a friend.

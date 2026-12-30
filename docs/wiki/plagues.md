@@ -38,7 +38,7 @@ Frogs sit on your streams, and a stream with a frog on it stands still. They com
 
 ## Locusts
 
-![A swarm of locusts over the flowers](img/locusts.jpg)
+![A swarm of locusts round the wind flowers](img/locusts.jpg)
 
 The swarm sits on wind flowers, great sunflowers and dew lilies. Those under it, in a circle of 20 m, give a tenth of what they give otherwise. After 40 seconds it goes to the next place. If you have no such flowers, this plague does not come.
 
@@ -52,7 +52,7 @@ After the third time it leaves for good.
 
 ## Darkness
 
-![The base in the plague of darkness](img/darkness.jpg)
+![Night all round, with light only near lamps](img/darkness.jpg)
 
 You see only 9 m. All lampstands go out, great sunflowers give no power, and watching eyes and great bows see half as far. No raid comes.
 
@@ -60,7 +60,7 @@ Seven lampstands have to burn at once within 60 m of home, and they need power. 
 
 ## Blood
 
-![Red water in the river](img/blood.jpg)
+![A river in the plague of blood: clear round a healed spring, red beyond](img/blood.jpg)
 
 Nobody can drink, dew lilies give no water, and machines that need water stand still. Three springs in the river nearest home are marked. Each needs 10 bitter wood.
 

@@ -18,6 +18,8 @@ The load of a lost harvester that you tow home counts as well. Harvesters, spire
 
 ## Fields
 
+![The map: the eight fields as orange circles, the deep grass as blue ones](img/map.jpg)
+
 There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*. It needs the rank and the talents, nothing else, so you may leave one out. Without its charter nobody can take manna from a field.
 
 <!-- data:fields -->

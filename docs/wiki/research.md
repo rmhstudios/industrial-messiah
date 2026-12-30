@@ -12,6 +12,8 @@ Research opens buildings, recipes, vehicles and gear for the whole crew. It is b
 3. Have the goods in your stores and the talents in your purse. If a price is above what your stores can hold, build shelves or [granaries](factory.md#stores).
 4. Stand at the **scriptorium**, within 6 m, and press *Learn*.
 
+![The scriptorium: jars full of scrolls, an open book and rings of gold round a basin](img/scriptorium.jpg)
+
 Anywhere else, or while something is missing, the card says *Set goal*. It stands on everybody's screen with what is still missing. The crew has one goal, and anyone can change or drop it.
 
 Learning a building does not pay for it, and gear and vehicles still have to be made or bought at their station:

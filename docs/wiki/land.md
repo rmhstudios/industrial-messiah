@@ -3,9 +3,9 @@
 
 Your works wither the land round them, and left alone it heals. Both have their use: withered land makes machines faster, living land makes them thriftier and keeps you healthy.
 
-![A base on living land](img/dressed.jpg)
+![Machines on living land, with olive groves between them](img/dressed.jpg)
 
-![The same base on withered land](img/subdued.jpg)
+![The same machines without groves: the ground is bare and thorns grow on the streams](img/subdued.jpg)
 
 ## What each gives
 

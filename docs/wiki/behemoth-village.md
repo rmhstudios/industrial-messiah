@@ -3,7 +3,7 @@
 
 The Behemoth has a deck on its back, 14 × 20 m and about 18 m above the ground. You can build a home there that goes wherever the Behemoth goes.
 
-![The village on the back of the Behemoth](img/village.jpg)
+![The village on top of the Behemoth's shell, with stairs up its side](img/village.jpg)
 
 How to get a Behemoth and drive it is told in [Giants and flight](giants-and-flight.md).
 
@@ -28,7 +28,7 @@ Press **B** on the deck. Price and research are the same as on the ground, and e
 - [Tablets](tablets.md) cannot be laid on the deck.
 - Dismantling gives back the full price and what a chest holds.
 
-![On the deck, between the rooms of the village](img/village_in.jpg)
+![On the deck: paving, a lampstand and the railing at the edge](img/village_in.jpg)
 
 ## What it does up there
 

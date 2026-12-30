@@ -3,7 +3,7 @@
 
 Pilgrims come to live at pilgrim shrines. Every one of them makes all your machines a little faster.
 
-![Pilgrims kneeling behind somebody](img/pilgrims.jpg)
+![A crowd of pilgrims walking behind a player](img/pilgrims.jpg)
 
 ## What they give
 

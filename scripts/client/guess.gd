@@ -35,8 +35,10 @@ func act(a: String, d := []) -> void:
 			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0])) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
-			var p: Dictionary = w.my_stat()[3]; var got := {}; for k in p: got[k] = -mini(p[k], int(w.st.cap - w.st.storage.get(k, 0)))
-			_spend(q, got); w.my_stat()[3] = {}; mine = q
+			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}
+			for k in p: var n := clampi(int(w.st.cap - w.st.storage.get(k, 0)), 0, p[k]); if n > 0: got[k] = -n
+			for k in p: if p[k] + got.get(k, 0) > 0: left[k] = p[k] + got.get(k, 0)
+			_spend(q, got); w.my_stat()[3] = left; mine = q
 		"sample":
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q

@@ -51,7 +51,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | World | **Pilgrims** |  |
 | World | **Soft particles** | Dust fades where it touches the ground. |
 | World | **Goods distance** |  |
-| World | **Small building distance** | Belts, splitters and walls. |
+| World | **Small building distance** | Streams, partings of waters and walls. |
 | World | **People distance** |  |
 | World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
 | World | **Paint texture** | Screen paints over the whole picture, World the things themselves. |

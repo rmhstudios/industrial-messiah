@@ -18,7 +18,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - A tile holds one item. There are no lanes: whatever joins a stream shares the same 120, 300 or 600.
 - A burrow passes 300 a minute, also on a rushing stream.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
-- Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side.
+- Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
 - Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
 - Two streams cannot cross. A line drawn across another takes over the tile where they meet. Go under it with a burrow.
 
@@ -72,7 +72,7 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 - **Streams** put goods into your stores only at the cottage. A granary only adds room.
 - **By hand** you unload with E within 13 m of the middle of the cottage or 6 m of shelves. There you also take goods out and use the hand press. A granary does not count.
 - **Building, research and trade** take from the stores at any distance.
-- **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit is lost. A harvester keeps it in its hold.
+- **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit stays in your pack. A harvester keeps it in its hold.
 - What you take down comes back in full, also above the limit.
 
 **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.

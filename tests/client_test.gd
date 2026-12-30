@@ -2035,6 +2035,29 @@ func test_con_free() -> void:
 	g._put(7, "belt1", at, 0); ok(w.fac.at(at) != null and w.fac.at(at).id >= Guess.TEMP, "a belt, guessed"); ok(st.storage == had, "and the stores do not dip for it"); g._put(8, "room", at + Vector2i(12, 0), 0); ok(st.storage == had, "nor for a room")
 	var s := Net.sim; Net.sim = null; var o: Variant = g.owe({plate = 5}); Net.sim = s; ok(st.storage == had, "nor for what is paid later"); g.spare(o); ok(st.storage == had, "and nothing comes back that was never taken")
 	g.caught_up(9); Con.run("sv_freebuild 0"); await frames(40); had = w.st.storage.duplicate(); g._put(10, "belt1", at + Vector2i(0, 3), 0); ok(w.st.storage != had, "with a price it is taken again"); g.caught_up(11); await uncon_(w)
+## What is drawn in red across other streams is not laid: it would turn or replace them.
+func test_red_stream() -> void:
+	var w := world(); await frames(3); var s := Net.sim; var p := w.player; s.storage.plate = 500; s.raid_t = 1e9; s.storm_t = 1e9; w.set_process(false); var o := Factory.tile(p.pos) + Vector2i(4, 4)
+	for y in 3: Net.send("build", ["belt1", o + Vector2i(2, y - 1), 1])
+	await frames(3); var across: Factory.B = s.fac.at(o + Vector2i(2, 0)); ok(across != null and across.rot == 1 and w.fac.at(across.pos) != null, "a stream runs across"); if across == null: leave(w); return
+	var draw := func(row: int) -> void: p.build = "belt1"; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); p.path = range(5).map(func(x): return [o + Vector2i(x, row), 0]); p._release()
+	var n := s.fac.all.size(); draw.call(0); await frames(3); ok(across.rot == 1 and s.fac.at(across.pos) == across and s.fac.all.size() == n and w.fac.at(across.pos).rot == 1, "nothing turns and nothing is laid: %d of %d" % [s.fac.all.size(), n])
+	ok(w.hud.toasts.get_child_count() > 0 and p.drag.x == 9999 and p.path.is_empty(), "it says why, and the next one can be drawn")
+	draw.call(4); await frames(3); ok(s.fac.all.size() == n + 5, "where nothing is in the way it lies: %d" % s.fac.all.size())
+	# whoever starts on a stream turns that tile: one that ended beside a machine has turned into it, and has to lead on from there
+	p.build = "belt1"; p.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p._blocked() != "" and p._blocked(false) == "", "a warning, no more"); p._release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); n = s.fac.all.size()
+	p.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.drag = o; p._release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == n, "but not into it from the side"); p.set_build(""); leave(w)
+## With full stores a loaded pack does not keep you from opening them.
+func test_full_stores() -> void:
+	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()
+	me[3] = {plate = 9, gear = 2}; ok(not w.can_unload(), "nothing of it fits"); me[3] = {plate = 9, wire = 9}; ok(w.can_unload(), "some of it does")
+	me[3] = {plate = 9, gear = 2, wire = 9}; var sim := Net.sim; Net.sim = null; w.guess.act("deposit"); Net.sim = sim; ok(w.my_stat()[3] == {plate = 9, gear = 2, wire = 4} and w.st.storage == {plate = 100, gear = 140, wire = 100}, "a guest sees at once what stays: %s %s" % [w.my_stat()[3], w.st.storage]); leave(w)
+## The windows of what you built are called as it is.
+func test_station_titles() -> void:
+	var w := world(); await frames(3)
+	for k: String in ["garage", "airfield", "workshop"]:
+		w.hud.open(k); await frames(1); var all: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text.to_lower()) if w.hud.win else []; ok(Data.BUILDINGS[k].name.to_lower() in all, "%s: %s" % [k, all.slice(0, 4)]); w.hud.close()
+	leave(w)
 func test_con_strides() -> void:
 	var w := await con_(true); var p := w.player; p.control = true; p.pos = w.terrain.at(Vector2(60, 60)); p.yaw = 0.0; await frames(30)
 	var walk := func(n: int) -> float: var a := p.p2(); var t := Net.sim.time; key_(KEY_W, true); await frames(n); key_(KEY_W, false); var r := a.distance_to(p.p2()) / (Net.sim.time - t); await frames(20); return r

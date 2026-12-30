@@ -6,6 +6,10 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
+		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
+	]],
 	["0.5.5", [
 		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],
 		["Join with a code or a link", "Or pick a world from the list. A world can have a password, and nobody sees the internet address of another."],

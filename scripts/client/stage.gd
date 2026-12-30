@@ -226,7 +226,7 @@ static func plague(s: Sim, kind: String) -> void:
 		"frogs":
 			p.frogs = []; var o := Vector2(5, 37); var l: Array = s.fac.all.values().filter(func(b): return Factory.beltlike(b)); l.sort_custom(func(a, b): return a.center().distance_squared_to(o) < b.center().distance_squared_to(o))
 			for b: Factory.B in l: if p.frogs.size() < 26 and p.frogs.all(func(f): return Vector2(f.x, f.z).distance_to(b.center()) > 3.0 + 2.6 * fposmod(b.id * 0.618, 1.0)): p._frog(b.id, b.center())
-		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0}
+		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0, back = false}
 		"darkness": p.now.out.clear()
 		"blood": p.now.springs[0][2] = true
 	p._apply()

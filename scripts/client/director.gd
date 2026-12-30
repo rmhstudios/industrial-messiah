@@ -399,7 +399,7 @@ func _play() -> void:
 ## `--shot chains`: a party holds a harvester, from outside, from its wheel, on the map and in the market. `--sub behemoth`: a giant.
 func _chains() -> void:
 	var p := w.player; var s := Net.sim; var wr: Wrath = s.parts.wrath; cam = p.cam; s.fac.add("mast", Vector2i(60, 60), 0); var c := _flat(s); var sub := String(a.get("sub", "")); var big := 5.0 if sub else 1.0; var h := s.spawn("harvester", c, sub); h.maxhp = 1e9; h.hp = 5e8; h.yaw = 0.6; h.hopper = 240.0; h.driver = w.my_id; h.quiet = 1e9; s.players[w.my_id].vehicle = h.id; s.players[w.my_id].pos = w.terrain.at(c)
-	wr.parties = 1; wr.full_of = [22.0, 91.0, 0.0, 48.0]; wr._ask[0] = {what = "dig", id = h.id}; wr._set_out(0); var id: int = wr.bands.keys().back(); var b: Dictionary = wr.bands[id]; b.t = 0.0; wr._come(id, b); var l := wr.of_band(id); for i in l.size(): l[i].pos = c + Vector2.from_angle(i * 1.3) * (14.0 + 12.0 * (big - 1.0) / 4.0)
+	wr.parties = 1; s.rep = [-24.0, -4.0, 32.0, 0.0]; wr.last[0] = ["dig", -3]; wr._ask[0] = {what = "dig", id = h.id}; wr._set_out(0); var id: int = wr.bands.keys().back(); var b: Dictionary = wr.bands[id]; b.t = 0.0; wr._come(id, b); var l := wr.of_band(id); for i in l.size(): l[i].pos = c + Vector2.from_angle(i * 1.3) * (14.0 + 12.0 * (big - 1.0) / 4.0)
 	get_viewport().disable_3d = true   # software Vulkan is slow
 	while h.chain == 0 and t < 40.0: s.players[w.my_id].hp = 100.0; await get_tree().process_frame
 	for q in ["hull", "wheel", "map", "market"]:
@@ -1403,7 +1403,7 @@ func _ui() -> void:
 	elif DisplayServer.get_name() == "headless": pass
 	else: for i in 20: await RenderingServer.frame_post_draw
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [12.0, -4.0, 45.0, 0.0]
+	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
 	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7

@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS scripts/tiers.gd -->
+<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS scripts/tiers.gd -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.
@@ -26,6 +26,19 @@ A tower keeps three watchmen, more in a higher [tier](tiers.md). They go for rai
 - With the tempered blade researched they hit 1.5 times as hard, with the flaming sword twice as hard.
 - They fight on without power.
 - The bite of a serpent kills them.
+
+## Against each house
+
+Every house [attacks in its own way](raids.md#how-each-house-attacks). A base that holds against all four has eyes on every side and two watchmen's towers.
+
+| House | What helps |
+|---|---|
+| Hiddekel | Watchmen, whom halos do not stop. Bulwarks within reach of your eyes, for the siege beats them down first |
+| Gihon | Eyes where you work at night. If nobody is at home, it is a weak raid on the nearest buildings |
+| Pison | You. Eyes and watchmen go for the shields on wheels first, because those are nearer, and the archers shoot meanwhile |
+| Euphrates | Eyes near your machines on all sides, not only where the last raid came from |
+
+A leader falls to eyes and watchmen as well as to you, and then the others stop guarding.
 
 ## Great bows
 
@@ -65,9 +78,9 @@ The game's own test sends raids at a base of 52 buildings with nobody at home. T
 | Rank | Nothing | 2 eyes | 4 eyes | 8 eyes | 12 eyes | 8 eyes and 2 watchmen's towers |
 |---|---|---|---|---|---|---|
 | 3 | 13 | 0 | 0 | 0 | 0 | |
-| 5 | 30 | 11 | 3 | 0 | 0 | |
-| 7 | 37 | 25 | 10 | 1 | 0 | 0 |
-| 11 | 52 | 42 | 25 | 6 | 1 | 0 |
-| 15 | 52 | 44 | 28 | 13 | 4 | 0 |
+| 5 | 38 | 11 | 8 | 2 | 0 | |
+| 7 | 42 | 13 | 8 | 2 | 1 | 0 |
+| 11 | 52 | 21 | 12 | 4 | 2 | 0 |
+| 15 | 52 | 33 | 24 | 9 | 5 | 0 |
 
 [All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Buildings](buildings.md)

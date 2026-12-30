@@ -151,6 +151,16 @@ One row plays alone with `tests/balance_sim.gd -- 1 players=4 reserve=3.4 covena
 
 The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids and parties take 14 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`, one raid in half an hour at most and some four parties an hour) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
 
+`houses=1` plays a crew with two allies and two neutral houses: no raids, half of the parties, nothing of what raids leave, and contracts at what allies pay. Four houses offer in turn, so that is 15 % more on average. No gift is in it, because contracts alone get there. `houses=-1` plays four sworn enemies: a raid in 20 minutes, a quarter larger. Shortest of the rows of `balance.sh`, in minutes, 1800 is the limit:
+
+| | Shortest |
+|---|--:|
+| As ever | 1815 |
+| Two allies (`houses=1`) | 1862 |
+| Four sworn enemies (`houses=-1`) | 1809 |
+
+Peace is no short cut: the time it saves is worth less than what raids leave. Whoever raises `BONDS.pays` or `BONDS.large` plays both again.
+
 ## Defence
 
 Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody is at: 40 smelters and 12 turbines, with its defences around them. `all` prints this table. Buildings lost, on average over four raids, by rank and by what defends:
@@ -190,6 +200,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

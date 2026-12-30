@@ -72,7 +72,7 @@ Rising air lifts you, and in it breath comes back up to twice as fast. Leaves cl
 
 Fly within 7 m above somebody and press the left mouse button, or hold it until somebody is in reach. Press it again to let go. It holds one at a time, and only while somebody flies it.
 
-**Raiders** strike nobody while they hang there. Let go, they keep the speed of the eagle and fall. The first 3 m do no harm, each further metre costs them 5 health. A champion is too heavy. While a raider hangs or falls, nothing else can strike him.
+**Raiders** strike nobody while they hang there. Let go, they keep the speed of the eagle and fall. The first 3 m do no harm, each further metre costs them 5 health. Champions, leaders of a raid and shields on wheels are too heavy. While a raider hangs or falls, nothing else can strike him.
 
 **Friends** can be seized as well, and land unhurt. It is a [prank](pranks-and-rescue.md#pranks), with the same rest between pranks and the same way to opt out. E lets go of the claws, and after 8 seconds the eagle lets go by itself.
 

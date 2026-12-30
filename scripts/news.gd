@@ -10,6 +10,9 @@ const ALL := [
 		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
 		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
 		["Some land is richer", "Rich ground gives up its manna faster, and it lies beside the rocks of the outer fields. Switch on Fertility on the map to see it. Serpents hear you sooner there."],
+		["Each house is a friend or an enemy", "Gifts and filled contracts win it over, digging in its fields angers it. What one house gains, its rival takes from you."],
+		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],
+		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
 	]],
 	["0.5.3", [
 		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],

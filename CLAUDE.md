@@ -12,7 +12,7 @@ tools/ready.sh                 # after adding a shader or kind of material: writ
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit with main merged in: CI only builds, this writes into the pull request that the tests pass
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
-tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd. What needs a world, windows, settings or the network: tests/client_test.gd
+tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
@@ -22,7 +22,7 @@ tests/pad.sh                   # the same with a made-up controller, from the ma
 tests/ui.sh                    # opens every window without a screen, in seven sizes: nothing cut off, no letters over each other
 tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, a newer version, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
-tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
+tests/raid.sh                  # two bots alone against raids. The one that only swings wins the first and loses most from rank 5 on, the one that guards and parries wins 4 of 5. Some 5 minutes. RANKS, WHO, HOUSES, TRIES, JOBS
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network

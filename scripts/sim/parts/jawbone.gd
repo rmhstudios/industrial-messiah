@@ -63,7 +63,7 @@ func _said(w: Dictionary) -> void:
 # ---------------------------------------------------------------- raiders
 func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:
 	s.hurt_enemy(e, J.harm, p.peer); if e.hp <= 0.0: return
-	var way := path(s.terrain, s.fac, e.pos, dir, J.heavy if e.sub == "champion" else J.throw); e.state = "thrown"; e.t = 0.0; e.from = e.pos; e.to = way[0]; _flying[e.id] = [way[1], p.peer]
+	var way := path(s.terrain, s.fac, e.pos, dir, J.heavy if Sim.steadfast(e.sub) else J.throw); e.state = "thrown"; e.t = 0.0; e.from = e.pos; e.to = way[0]; _flying[e.id] = [way[1], p.peer]
 ## How far something thrown gets: [the last free place, does anything stand behind it].
 static func path(terrain: Terrain, fac: Factory, from: Vector2, dir: Vector2, metres: float) -> Array:
 	var at := from; var n := ceili(metres / 0.3 - 0.001)
@@ -85,7 +85,7 @@ func tick(dt: float) -> void:
 		var e: Sim.Ent = s.ents.get(id); if e == null or e.state != "thrown": _flying.erase(id); continue
 		e.t += dt; e.pos = e.from.lerp(e.to, minf(e.t / J.air, 1.0)); if e.t < J.air - 0.001: continue
 		var hit: Array = _flying[id]; _flying.erase(id); e.pos = e.to; e.state = "walk"; e.cd = maxf(e.cd, 0.8)
-		if hit[0]: e.state = "stagger"; e.t = 0.0; s.fx("bash", s.terrain.at(e.pos) + Vector3.UP, e.id); s.hurt_enemy(e, J.wall, hit[1] if s.players.has(hit[1]) else 0)
+		if hit[0]: Sim.reel(e, false, s.time); s.fx("bash", s.terrain.at(e.pos) + Vector3.UP, e.id); s.hurt_enemy(e, J.wall, hit[1] if s.players.has(hit[1]) else 0)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [_swung, _rest, _open]: d.erase(p.peer)
 	for k: int in _open.keys(): if _open[k].by == p.peer: _open.erase(k)

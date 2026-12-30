@@ -75,7 +75,7 @@ A harvester on open ground is loud. One that digs calls a [serpent](serpents.md)
 
 ## Chains
 
-Every load you dig at the wheel angers the house whose field it is, and it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
+Every load you dig at the wheel angers the house whose field it is, and unless that house is a friend it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
 
 - It stands still and does not dig, whoever drives. It takes no damage from them.
 - *Chains 2:58* at the wheel, or over a harvester that you do not drive, says how long you have. Then its load is gone.

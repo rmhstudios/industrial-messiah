@@ -35,7 +35,7 @@ static func may(sim: Sim, p: Sim.P, id: int) -> bool:
 		var q: Sim.P = sim.players.get(-id); if q == null or not sim.may_prank(p, q) or q.on or not sim.afoot(q) or sim._safe(q) or sim.parts.games.plays(q) or sim.parts.carry.weary(q): return false
 		at = q.pos
 	else:
-		var o: Sim.Ent = sim.ents.get(id); if o == null or not Sim.on_foot(o) or o.state == "thrown" or o.sub == "champion": return false
+		var o: Sim.Ent = sim.ents.get(id); if o == null or not Sim.on_foot(o) or o.state == "thrown" or Sim.steadfast(o.sub): return false
 		at = sim.terrain.at(o.pos)
 	return grip(e).distance_to(at + Vector3.UP) <= C.reach + (SLACK if sim.trust else 0.0)
 func _seize(p: Sim.P, e: Sim.Ent, id: int) -> void:

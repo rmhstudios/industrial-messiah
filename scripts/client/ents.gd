@@ -101,16 +101,18 @@ func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
-	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
 		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or e.state == "seized" or (far > 1.0 and f.dot(d / far) < 0.35): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
-		if k.shield and not heavy: w._fx("shield", at, 0); continue
-		w._fx("hit", at, e.id); if heavy: _stagger(e)
-		var flesh: bool = e.sub not in ["", "drone"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
+		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Sim.struck(e, heavy, was == "guard", now); if e.state != was: e.sure = now + 0.4
+		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); w.tempo.strike(0); continue
+		if by: w._fx("shield", at, 0); continue
+		w._fx("hit", at, e.id)
+		var flesh: bool = e.sub not in ["", "drone", "cover"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		var down := wound(e, dmg); if flesh: w.tempo.strike(2 if down else int(heavy))
 	return ids
 ## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
@@ -143,11 +145,24 @@ func _tossed(e: Dictionary, dt: float) -> float:
 		if now < e.sure and beat.t < e.get("down", INF): return 0.0
 		e.slip = e.way[1] - Vector2(e.track.pos.x, e.track.pos.z); e.sure = 0.0; for k in ["way", "mine", "flew", "down"]: e.erase(k)
 	e.erase("toss"); return 0.0
-func _stagger(e: Dictionary) -> void: e.state = "stagger"; e.t = 0.0; e.sure = now + 0.4
-func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: _stagger(e)
+var turned := []   ## whose guard turned your last blow, for the host: it takes your word for it
+func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: Sim.reel(e, true, now); e.sure = now + 0.4
+## You draw back for a slow blow: whoever crouches before you steps out of its reach, by the same rule as in native/src/foes.rs. The host says so a moment later.
+const LEAP := 0.4
+func drawn(yaw: float) -> void:
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw))
+	for e in view.values():
+		if e.kind != "enemy" or not e.auto or e.state != "walk": continue
+		var d: Vector2 = e.pos - o; var far := d.length(); if far > 4.2 or far > 1.0 and f.dot(d / far) < 0.35: continue
+		var to: Vector2 = NativeFoes.aside(o, e.pos, e.id, Data.FIGHT.aside) - e.pos; to = Jawbone.path(w.terrain, w.fac, e.pos, to.normalized(), to.length())[0]
+		e.state = "aside"; e.t = 0.0; e.auto = false; e.sure = now + LEAP + 0.3; e.leap = [e.pos, to, 0.0]
+## Where they are on that step. Seen a moment before the host's own, they stand at its end until that has caught up.
+func _leaps(e: Dictionary, dt: float) -> void:
+	var l: Array = e.leap; l[2] += dt; var there: Vector2 = e.pos; e.pos = l[0].lerp(l[1], minf(l[2] / LEAP, 1.0))
+	if l[2] >= LEAP and (there.distance_to(l[1]) < 0.6 or l[2] > LEAP + 0.5) or e.state in ["thrown", "stagger"]: e.erase("leap"); e.slip = e.pos - there; e.pos = there   # `slip` puts them back and lets go
 
 func _make(a: Array) -> Dictionary:
-	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, step = 0.0, flash = 0.0, spd = 0.0, node = null}
+	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, firm = -1e9, row = 0, row_t = -1e9, heart = 1.0, cd = 0.0, owes = false, auto = false, flag = false, step = 0.0, flash = 0.0, spd = 0.0, node = null}
 	match e.kind:
 		"harvester":
 			if Data.GIANTS.has(e.sub): _giant(e)
@@ -160,10 +175,10 @@ func _make(a: Array) -> Dictionary:
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot", "ark": pass   # their features draw them
-		"enemy", "guard":
-			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
+		"enemy", "guard" when e.sub != "cover":   # the feature `raids` draws that
+			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if Figures.KIND.get(e.sub, 0) == 2 else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard": _brother(e.fig, e.id)
-			if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.
 static func girth(sub: String) -> float: return Data.OLD_WORM.size if sub == "old" else (Data.GAMES.race.size if sub == "young" else 1.0)
@@ -250,7 +265,8 @@ func _drop(e: Dictionary) -> void:
 ## The brothers are a dozen different men and women, and each stays who he or she is.
 func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if sub == "cover": return
+	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if Figures.KIND.get(sub, 0) == 2 else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
 	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
 	if corpses.size() > 14: _let(corpses[0][0]); corpses.pop_front()
@@ -293,6 +309,7 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 		elif e.kind == "enemy": e.up = tr.y
 		elif e.kind == "harvester": e.air = tr.y; if e.air > 0.0 or aloft(e): _steer(e, dt)
 	elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
+	if e.has("leap"): _leaps(e, dt)
 	e.was = e.pos; e.shown = e.yaw
 	e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 80.0 if Data.BIRDS.has(e.kind) else 40.0), 1.0 - exp(-dt * 8.0))
 	match e.kind:
@@ -559,15 +576,19 @@ func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	if beat.t >= e.get("next", INF): _take_off(e, dt)
 	if e.has("slip"): e.pos += e.slip; e.slip *= exp(-dt * 6.0); if e.slip.length() < 0.02: e.erase("slip")
 	var up := _tossed(e, dt) if e.has("toss") else 0.0
-	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
+	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub in ["gunner", "chief2"]; if e.fig < 0: return
 	match e.state:
-		"stagger", "thrown": an = Figures.STAGGER
+		"stagger", "thrown", "open": an = Figures.STAGGER
+		"guard": an = Figures.BLOCK
+		"aside": an = Figures.DODGE
 		"wind": an = Figures.AIM if gun else (Figures.WIND if e.kind == "enemy" else Figures.LIGHT)
-		"walk", "fight", "idle", "": an = Figures.AIM if gun and e.spd < 0.4 else Figures.IDLE
-	if e.kind == "enemy" and e.get("ls", "") == "wind" and e.state == "walk": e.swing = 0.3
-	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if e.sub != "champion" else Figures.HEAVY
+		"walk", "fight", "idle", "": an = Figures.AIM if gun and e.spd < 0.4 else Figures.SNEAK if e.kind == "enemy" and e.auto else Figures.IDLE   # whoever crouches would step aside from a slow blow
+	if e.kind == "enemy" and e.get("ls", "") == "wind" and e.state in ["walk", "open"]: e.swing = 0.3
+	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if Figures.KIND.get(e.sub, 0) != 2 else Figures.HEAVY
 	if up > 0.0: an = Figures.TUMBLE
-	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
+	var went: Vector2 = e.pos - e.get("last", e.pos); e.last = e.pos; var face: float = e.yaw; if an == Figures.DODGE: face = atan2(-went.x, -went.y) if went.length() > 0.001 else e.get("face", face)   # a roll goes ahead
+	e.face = face; e.act = an
+	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), face, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
 	if e.get("shield"): e.shield.position = Vector3(e.pos.x, g + 1.0, e.pos.y); e.shield.visible = e.state != "stagger"; e.shield.material_override.set_shader_parameter("power", 0.35 + e.flash * 2.0)
 ## Heads follow you when you come close.
 func _watch(e: Dictionary) -> float: var d: Vector2 = w.player.p2() - e.pos; return atan2(-d.x, -d.y) if d.length_squared() < 500.0 and not w.player.dead else float(e.yaw)

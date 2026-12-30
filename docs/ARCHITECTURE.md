@@ -132,7 +132,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `rank` | level | A new rank |
 | `research` | technology | |
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
-| `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | |
+| `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
+| `toll` | house | `who` paid a raid to go away |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `robbed` | house | A party took a load of manna |
 | `fell`, `rose` | | A player died, and stands again |
@@ -190,11 +191,15 @@ A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only ab
 
 ## Who sends raiders
 
-No clock does. What the crew decides angers the house whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. `Data.WRATH` holds every number. A new decision is one call: `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
+No clock does. What the crew decides moves what the house thinks of it whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. A new decision is two calls: `deed(house, key)`, with its number in `Data.BONDS` and its cause in `Wrath.WHY`, and `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
 
-- **Wrath** is `full_of`, one number per house. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid comes at `full()`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
+- **The relationship** is `Sim.rep`, -100 to 100, one number per house, and the only one a player is told. `Wrath.move` alone writes it: it keeps rivals apart, holds a truce and says when a level changes. Friends and houses in a truce send nobody, neutral ones only parties, hostile ones raids as well (`friendly`, `at_peace`, `hostile`).
+
+- **Wrath** is `full_of`, one number per house, hidden from players: it only decides when somebody comes. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid of a hostile house comes at `need(house)`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
 - **A band** is `Ent.band`, given by `muster(kind, house, at, budget, opts)`. Whatever counts raiders, frees something when they fall or sends them home asks `of_band(id)`, never for all enemies. Never more than `WRATH.awake` are awake. A part that musters a kind of its own, neither `party` nor `raid`, looks after that band itself, `drop(id)` included.
-- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings.
+- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings. `Ent.way` changes that order and how they walk, see `Raids.WAYS`. `Ent.heart` 0: they neither guard nor step aside.
+- **The course of a raid** is in the part `raids`: a style for each house, its leader (`lead` in `Data.ENEMIES`), the toll, shields on wheels (`thing`, never counted) and friends who help. `Sim.raid` may be a secret: clients get `Raids.told()`.
+- **A blow** goes through `Sim.struck`, which knows guards and halos, and whoever staggers somebody calls `Sim.reel`: nobody is staggered twice within `Data.FIGHT.firm` seconds, and those of `Sim.steadfast` by a parry alone. The client asks the same two, so it sees at once what the host will say. In a snapshot of an enemy `auto` means that they crouch to step aside, and `flag` that they have no heart left.
 - **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
 - **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
 

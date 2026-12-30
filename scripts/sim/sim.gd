@@ -725,7 +725,7 @@ func _unbuilt(at: Vector3) -> Vector3:
 	return ground(at)
 ## What somebody at that height stands on: indoors the floor. In the flood they swim over it.
 func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var floor_ := fac.deck(at); return _afloat(Vector3(at.x, y if is_nan(floor_) else maxf(y, floor_), at.z))
-func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, fac.water - Data.FLOOD.swim), at.z)
+func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, maxf(fac.water, terrain.level) - Data.FLOOD.swim), at.z)
 func _seats() -> void:
 	for p: P in players.values():
 		if p.on == 0: continue
@@ -1183,6 +1183,8 @@ func _hum(p: P) -> void:
 	var on := p.shield and p.dead <= 0.0 and afoot(p) and not terrain.is_rock(p.pos.x, p.pos.z)
 	if on and not p.hum: toast("Your halo calls serpents off the rock", "bad", p.peer)
 	p.hum = on
+const SWIMS := 26                    ## what a body does that swims, `Figures.SWIM`. The rules know nothing of figures
+const QUIET := [Cords.HANG, SWIMS]   ## who does that is not heard by serpents
 ## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
 func noises(lure := false) -> Array:
 	var r := []; var more := []; for q: Part in parts.values(): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))
@@ -1193,7 +1195,7 @@ func noises(lure := false) -> Array:
 	for b: Factory.B in fac.of("derrick"): if b.active: r.append([b.center(), 1.2, 0])
 	for b: Factory.B in fac.of("worm_pen"): r.append([b.center(), 0.4, 0])
 	for p: P in players.values():
-		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and p.anim & 31 != Cords.HANG:   # nor whoever hangs on a cord
+		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and not p.anim & 31 in QUIET:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
 	r.append_array(more); return r
 

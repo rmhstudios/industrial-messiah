@@ -56,7 +56,7 @@ func place(at: Vector3) -> bool:
 	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed)
 ## The nearest who lies within reach, or 0.
 func beside() -> int:
-	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or not Sim.stands(p.on, p.seat) or p.extra or p.tumbling or w.title or w.playing(): return 0
+	var p := w.player; var best := 0; var near: float = L.reach; if not (p.hands() or p.swims and not p.bound) or not Sim.stands(p.on, p.seat) or p.extra or p.tumbling or w.title or w.playing(): return 0
 	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and Sim.stands(a.on, a.seat) and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
@@ -77,7 +77,7 @@ func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() ==
 func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
 func _kneel(dt: float) -> void:
 	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.pos) else beside() if mine_ == 0 else 0
-	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and p.wish() != Vector3.ZERO: q = 0
+	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and (p.wish() != Vector3.ZERO or p.swims): q = 0
 	if q != _whom:
 		_whom = q; _knelt = 0.0; _asked = 0.0; _near = false
 	if _bent != (mine_ != 0 and q != 0):   # with somebody on your shoulder the knees are not your own

@@ -41,6 +41,16 @@ const GAIT := {
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
 	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
 }
+## The same body in deep water, read by the same two.
+const SWIM := {
+	pace = 3.6, run = 5.0,                             ## m/s one swims, and in a hurry. Whoever is heavy or carries somebody has only the first
+	drag = 1.0, stop = 2.5, stroke = 3.0,              ## share of the speed beyond that which the water takes in a second, whatever the keys say, and of the rest without a key. How many times its top speed a body gains in one
+	eyes = 1.15,                                       ## from the feet to the surface of whoever rests at the top, as in the flood
+	bob = 0.8, hold = 0.3,                             ## seconds the water takes to stop a fall and turn it, for who may dive and for who is held at the top. As long it takes with whoever is too high
+	float = 4.0, rise = 0.7,                           ## m/s it carries up at most after a fall, and whoever dived and does nothing
+	near = 0.2, leap = 7.5, out = 4.2,                 ## metres under the top from which one leaps out, how fast upwards, and the speed upwards that takes one out by itself
+	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
+}
 ## How tall a building is to someone walking into it.
 const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
 

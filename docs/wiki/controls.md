@@ -16,6 +16,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
 | Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
 | Alt | [dash](movement.md#dash), in the air too |
+| Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
 | C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
 | E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
@@ -94,11 +95,11 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 |---|---|
 | Left stick, press | walk, run until you stop |
 | Right stick, press | look, look from above |
-| A, B | jump, dash |
+| A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |
 | RT, LT | strike, guard |
-| RB (hold) | broken steps, slide when fast |
+| RB (hold) | broken steps, slide when fast, dive |
 | RB + left stick press | kneel |
 | LB | build |
 | D-pad up, down | camera closer, farther. Closest is first person |

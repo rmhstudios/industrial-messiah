@@ -79,7 +79,7 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 | Pack | All of it | Half of each item |
 | Not possible | | With a raider or a surfaced serpent within 12 m |
 
-Press **E** to pick up the fallen. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
+Press **E** to pick up the fallen, also while you swim: in deep water they float at the top. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
 
 If everybody falls, all wake after 8 seconds without their packs. Nobody can be saved while a game is on.
 

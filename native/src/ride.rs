@@ -179,6 +179,11 @@ impl NativeRide {
     #[func] fn take(&mut self, at: Vector2, yaw: f32, y: f32) { (self.x, self.z, self.yaw, self.y) = (at.x, at.y, yaw, y); (self.vx, self.vz, self.spin, self.rest, self.up, self.loose) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); self.bird.at(at.x, at.y, yaw, y); }
     /// Something heavy ran into it. For `loose` seconds the tracks slide sideways as if on ice.
     #[func] fn shove(&mut self, by: Vector2, loose: f32) { self.vx += by.x; self.vz += by.y; self.loose = loose.max(self.loose); }
+    /// A flier that is turned aside: it is there now, and what of its way led on into where it may not is gone.
+    #[func] fn nudge(&mut self, at: Vector2, y: f32) {
+        let (nx, nz) = (at.x - self.x, at.y - self.z); let l = nx.hypot(nz); if l > 1e-4 { let into = (self.vx * nx + self.vz * nz) / l; if into < 0.0 { self.vx -= nx / l * into; self.vz -= nz / l * into; } }
+        if y > self.y + 1e-3 { self.up = self.up.max(0.0); } (self.x, self.z, self.y) = (at.x, at.y, y);
+    }
     /// A crawler for one frame. Returns [x, z, yaw, speed]. `free`: nothing built ahead, `reach`: how far ahead its nose is, 5 for a harvester. Longer ones are slower to gather speed and to turn.
     #[func] fn crawl(&mut self, throttle: f32, steer: f32, top: f32, free: bool, reach: f32, dt: f32) -> PackedFloat32Array {
         let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); self.rest += dt.clamp(0.0, 0.1); let small = 5.0 / reach.max(5.0); let steep = 5.5f32.max(reach * 0.33);

@@ -57,6 +57,10 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 - **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
 - Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
 
+### The walls of a keep
+
+A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from the letters of its map and everything else as blocks that can be switched and moved. `KeepWalls` (`scripts/client/keep_walls.gd`) puts it into the world and is what both sides ask; it leans on nothing of the client. `Terrain.level_keep(id)` makes the ground flat and raises the walls, `KeepWalls.fall` and `raise` take them down and up. Its static functions are the hooks: each does nothing where no keep stands. Raiders there see and walk by it, see `native/src/foes.rs`.
+
 ## Parts and features
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
@@ -221,7 +225,7 @@ The part `strongholds` holds ground against the crew: squatters on four veins of
 - **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
 - **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
 - **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
-- **Keeps** come on the rocks 4 to 7 as kind 2, with the ids 7 to 10. Until then these are free.
+- **Keeps** on the rocks 4 to 7 are a part of their own, `keep` (`KeepRules`), with its numbers in `Data.KEEPS` and tests in `tests/keep_test.gd`. A garrison is a list per chamber until somebody comes or is heard, then a band of kind "hold" per chamber, never more awake than `Data.WRATH.awake`. Chambers are worked out from the map (`KeepRules.plan`). `KeepRules.rows(ter, id, flags)` gives the rows for `keep_out` on both sides. Whoever fells a captain calls `parts.keep.fallen(id, folk)`, who struck last first.
 
 `Sim.hurt_enemy` tells the part of everyone who falls. What they leave lies in `spoils` and goes out in `state` as whole numbers, four for each. It has its own dice, so nothing else in a world falls differently.
 

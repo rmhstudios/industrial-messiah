@@ -91,6 +91,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
 	arms = "res://scripts/sim/parts/arms.gd",
 	writings = "res://scripts/sim/parts/writings.gd",
+	keep = "res://scripts/sim/parts/keep.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -109,7 +110,7 @@ var foul := false                  ## nobody can drink: the waters are blood, se
 
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
-	terrain = Terrain.of(s); spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
+	terrain = Terrain.clean(s); spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
 	for i in Data.ERGS.size(): claims.append(i == 0)
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	storage = {plate = 100, gear = 10}
@@ -719,7 +720,7 @@ func room_on(b: Factory.B, e: Ent) -> bool: return ents.values().all(func(o): re
 ## Comes in by itself: fast and high from far away, slow over the spot, then straight down. From the ground it rises before it is off, and if somebody
 ## has built where it wants to stand it looks for another place.
 func _land(e: Ent, dt: float) -> void:
-	e.to = _clear(e.to); var d := e.pos.distance_to(e.to); var low := fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y)); var up := e.y - low
+	e.to = KeepWalls.landing(terrain, _clear(e.to)); var d := e.pos.distance_to(e.to); var low := fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y)); var up := e.y - low
 	if d > 8.0 and Data.BIRDS.has(e.kind): e.yaw = rotate_toward(e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y), dt * 1.5)
 	e.pos = e.pos.move_toward(e.to, dt * clampf(d * 0.45, 1.5, 34.0) * (clampf(up / 10.0, 0.05, 1.0) if d > 40.0 else 1.0)); low = fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y))
 	e.y = maxf(low, move_toward(e.y, low + (0.0 if d < 0.6 else clampf(2.5 + d * 0.4, 0.0, 60.0)), dt * (16.0 if d > 8.0 else 3.0))); if d < 0.1 and e.y <= low + 0.02: e.state = "idle"
@@ -1468,12 +1469,12 @@ func _foes(dt: float) -> void:
 	if _wits == null or alone != _alone:
 		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 0.0 if d.get("thing", false) else 6.0 if k in ["saboteur", "chief3"] else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
 		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
-	var folk := PackedVector3Array(); var draws := PackedByteArray(); for p: P in players.values():
-		if p.dead <= 0.0 and exposed(p) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
+	var folk := PackedVector3Array(); var draws := PackedByteArray(); var ups := PackedFloat32Array(); for p: P in players.values():
+		if p.dead <= 0.0 and exposed(p) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); ups.append(p.pos.y); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
 	var a := PackedFloat32Array()   # a gunner under water comes as close as a raider: there is nothing to shoot at from there
 	for e: Ent in L: a.append_array([e.id, SORTS.size() if e.state == "thrown" else 0 if Data.ENEMIES[e.sub].range > 6.0 and _over_head(e.pos) else SORTS.find(e.sub), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), e.turn, 0.0])
 	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Array(folk).any(func(q): return q.x == bait.x and q.y == bait.y): bait.z = -1.0
-	_aims(L); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
+	_aims(L); _wits.walls(terrain.standing, ups); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
 		var n := int(a[i + 5]); e.pos = e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e)); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
@@ -1498,8 +1499,8 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
-		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
+			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and KeepWalls.between(terrain, KeepWalls.feet(terrain, e.pos), p.pos) and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6 and KeepWalls.clear(terrain, KeepWalls.feet(terrain, e.pos), g.pos): g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
 		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if d.range < 6.0 else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)

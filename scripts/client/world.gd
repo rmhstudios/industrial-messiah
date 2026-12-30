@@ -37,6 +37,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	caravan = "res://scripts/client/features/caravan.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
+	keep = "res://scripts/client/features/keep.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",

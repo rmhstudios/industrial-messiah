@@ -11,6 +11,11 @@ const PLATEAU_H := 5.0
 
 var seed := 1
 var nat := NativeTerrain.new()
+var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
+var standing: Array[NativeKeep] = []
+var levelled := {}                  ## ids of the keeps the ground has been made flat for
+signal relevelled(where: Rect2)     ## the ground there is another than it was
+const BLEND := 14.0                 ## metres beyond the walls of a keep over which the flat ground goes back into the land
 var ores: Array = []               ## {item, pos: Vector2, r}
 var outposts := PackedVector2Array() ## one per erg
 var landmarks: Dictionary = {}     ## easter egg places
@@ -31,6 +36,19 @@ static func of(s: int) -> Terrain:
 		if _cache.size() > 2: _cache.clear()
 		_cache[s] = Terrain.new(s)
 	return _cache[s]
+## Flat ground under a keep that stands, at `Keeps.floor_y`, the same on host and client, and its walls up, see `KeepWalls`. Once: whoever asks again
+## changes nothing, also when the walls have fallen since.
+func level_keep(id: String) -> void:
+	if levelled.has(id): return
+	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; nat.level_square(m, half, BLEND, height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
+	relevelled.emit(Rect2(m, Vector2.ZERO).grow(half + BLEND))
+## For a new world: a planet of which nothing has been levelled. Whoever holds the old one keeps it as it is.
+static func clean(s: int) -> Terrain:
+	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
+	return of(s)
+## A game is over: nobody after it gets ground that was made for it.
+static func drop_levelled() -> void:
+	for s in _cache.keys(): if not _cache[s].levelled.is_empty(): _cache.erase(s)
 static var _soon := []             ## [seed, NativeTerrain at work]
 ## Begins to make a planet that will be wanted later, on a thread, so that `of` is quick by then. Asked as often as you like. Not on the
 ## WorkerThreadPool: native classes live on the main thread alone, so the thread is a native one, see `NativeTerrain::begin`.

@@ -164,7 +164,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 	var seen := {}; var landed: Array = []
 	for e: Sim.Ent in s.ents.values():
 		if Sim.on_foot(e):
-			if not (e.pos.distance_to(o) < 14.0 and hits.has(e.id) if s.trust else met(w, blow, o, yaw, e.pos)): continue
+			if not (e.pos.distance_to(o) < 14.0 and hits.has(e.id) if s.trust else met(w, blow, o, yaw, e.pos)) or not KeepWalls.clear(s.terrain, p.pos, e.pos): continue
 			any = true; seen[e.id] = true
 			var by := meet(e, w, blow, ctx, e.id in turned if s.trust and turned != null else e.state == "guard", s.time)
 			if by:

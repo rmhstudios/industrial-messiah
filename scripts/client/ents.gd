@@ -110,7 +110,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or ground(e.pos) < low or e.state == "seized" or not Arms.met(weapon, blow, o, yaw, e.pos): continue
+		if e.kind != "enemy" or ground(e.pos) < low or e.state == "seized" or not KeepWalls.clear(w.terrain, w.player.pos, e.pos) or not Arms.met(weapon, blow, o, yaw, e.pos): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2
 		e.heart = 0.0 if e.flag else 1.0; var was: String = e.state; var by := Arms.meet(e, weapon, blow, ctx, was == "guard", now); if e.state != was: e.sure = now + 0.4
 		if by == "guard": turned.append(e.id); w._fx("block", w.terrain.at(e.pos), 0); Sfx.play(weapon + "_block", at); w.tempo.strike(0); continue

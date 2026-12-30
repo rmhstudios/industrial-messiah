@@ -480,7 +480,8 @@ func test_market_covenant() -> void:
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
 ## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
 func test_merchants() -> void:
-	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); if not part.at.is_finite(): part._look()
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); var till := func() -> void: for i in 300: if not part.at.is_finite(): part._look()   # one lot a second, flat rock that nobody holds is rare
+	till.call()
 	var p := w.player; p.control = true; p.dead = false; ok(part.at.is_finite(), "there is a camp"); var at: Vector2 = part.at; part.last = ""; f.state(part.state()); ok(f.stands == at and f._camp.visible, "and it stands there"); ok(f._camp.position.distance_to(w.terrain.at(at)) < 1.2, "on the ground")
 	ok(w.statics.any(func(q): return q[0] == "merchants") and w.fac.kept(at), "rays see it, and nothing can be built on it")
 	var front := func(q: Vector2, d: float) -> void: var o: Vector3 = f._camp.transform * Vector3(0, 0, -d); p.pos = w.terrain.at(Vector2(o.x, o.z)); ok(absf(p.p2().distance_to(q) - d) < 0.6, "before it")
@@ -497,7 +498,7 @@ func test_merchants() -> void:
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
 	f.step(f.WAIT + 0.1); ok(look.call().get("use", "") == "sample", "the host never heard of it: they would take it still"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	# the host has it: they have moved on, what you see stays
-	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
+	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); till.call(); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
 	ok(f.at == next and f.stands == at and f._camp.visible and look.call().is_empty(), "the old camp is still there and offers nothing"); ok(w.fac.kept(next) and not w.fac.kept(at), "only the new place is kept free"); ok(f.marks().is_empty(), "no mark on the old one")
 	p.pos = w.terrain.at(at + Vector2(80, 0)); f.step(0.1); ok(f.stands == at, "80 m away it still stands"); p.pos = w.terrain.at(at + Vector2(100, 0)); f.step(0.1); ok(f.stands == next and w.statics.filter(func(q): return q[0] == "merchants").size() == 1, "out of sight it is at the new place, once")
 	p.pos = w.terrain.at(next + Vector2(100, 0)); ok(f.marks().size() == 1 and f.marks()[0][1] == "Merchants", "a mark from 100 m"); p.pos = w.terrain.at(next + Vector2(0, 300)); ok(f.marks().is_empty(), "none from 300 m")
@@ -2173,6 +2174,42 @@ func test_con_names() -> void:
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
 
+# ---------------------------------------------------------------- the keeps, as seen. What the host says is made up here, the rules have tests of their own
+func test_keep_view() -> void:
+	var w := world(true); await frames(2); var f = w.feature("keep"); var s: Sim = Net.sim; Net.set_process(false); var v: KeepView = f.props("og")
+	f.state({})   # with the rules in, the host has already said which stand
+	ok(f.keeps.size() == 4 and not v.visible and v.lamps.size() > 20, "built, and hidden until the host says that they stand")
+	var say := func(flags: int, awake := 0, cleared := 0, caskets := 0) -> void: f.state({k = [[0, flags, awake, cleared, caskets, 20, 0]]})
+	var veins := func() -> Array: return w.get_children().filter(func(n): return n.get_class() == "Node3D" and w.terrain.ores.any(func(o): return Keeps.here(w.terrain, o.pos) == "og" and Vector2(n.position.x, n.position.z) == o.pos))
+	say.call(1); ok(veins.call().size() > 0 and veins.call().all(func(n): return not n.visible), "the ore under it is put away: %d veins" % veins.call().size())
+	ok(v.visible and not v.leaf_open() and not f.props("agag").visible, "one stands, its inner gate shut")
+	say.call(1 | 4); v.step(2.0, 1.0, 10.0); ok(v._now.bar1 == 1.0 and v._now.bar0 == 0.0 and not v.leaf_open(), "the upper bar fell, and it alone")   # without a screen no MultiMesh says where its pieces are
+	say.call(1 | 6 | 16, 0, 1 << 1, 0); for i in 20: v.step(0.2, 1.0, 10.0)
+	ok(v.leaf_open() and v._now.leaf == 1.0, "both bars off, the leaves are in the ground"); say.call(1 | 6 | 8); ok(not v.leaf_open(), "and shut behind whoever fights")
+	var at := func(p: Vector2) -> void: var q: Vector3 = v.world_at(p, 0.1); w.player.pos = q
+	var toward := func(p: Vector2) -> Dictionary: var d: Vector3 = v.world_at(p) - w.player.pos; return f.aim(w.player.pos + Vector3.UP * 1.6, d.normalized())
+	var angel: Vector2 = Keeps.pairs("og", "a")[0][0]; say.call(1); at.call(angel + Vector2(0, -2.0)); ok(toward.call(angel).get("use") == "bond", "the angel: %s" % [toward.call(angel)])
+	var c: Vector2i = Keeps.all("og", "c")[0]; var spot := Keeps.spot(c.x, c.y); var room: int = f._chamber("og", c); at.call(spot + Vector2(1.6, 0)); var t: Dictionary = toward.call(spot); ok(room > 0 and t.get("use") == "casket" and t.n == room, "a casket, in chamber %d: %s" % [room, t])
+	say.call(1, 0, 0, 1 << room); for i in 8: v.step(0.2, 1.0, 10.0)
+	ok(toward.call(spot).is_empty() and v._now.lid0 == 1.0, "opened, it stays open")
+	var altar: Vector2 = Keeps.pairs("og", "A")[0][0]; at.call(altar + Vector2(-2.0, 0)); say.call(1); ok(toward.call(altar).is_empty(), "the altar says nothing while he lives"); f.state({k = [[0, 1 | 32, 0, 0, 0, 0, 3]]}); t = toward.call(altar); ok(t.get("use") == "altar", "and does after: %s" % [t])
+	f.use(t); await frames(3); var buttons: Array = w.hud.win.find_children("*", "Button", true, false).map(func(b): return b.text); ok(buttons.any(func(x): return x.begins_with("Call him back")) and "Let it fall" in buttons and "Let it stand" in buttons, "what it offers: %s" % [buttons]); w.hud.close()
+	f.state({k = [[0, 32, 0, 0, 0, 0, 3]]}); for i in 30: v.step(0.2, 1.0, 10.0)
+	ok(v.visible and v.down and v._rest.all(func(q): return not q[0].visible) and v.near.get_children().any(func(i): return i.visible), "the wall is down flat, the court and the altar stay")
+	say.call(1); for i in 30: v.step(0.2, 1.0, 10.0)
+	ok(not v.down and v._rest.all(func(q): return q[0].visible and q[0].transform.is_equal_approx(Transform3D.IDENTITY)), "and stands again")
+	# the light of it: fourteen lamps at most, six with shadows, and none that pop
+	w.player.camera_owned = false; w.player.cam.global_position = v.world_at(Vector2(-6, 0), 2.0); for i in 20: f.step(0.1)
+	for q: Array in f._slots: q[1] = []; q[2] = 0.0
+	f._lamp_t = 0.0; f.step(0.05); var lit: Array = f._slots.filter(func(q): return q[0].visible); ok(lit.size() <= 14 and lit.size() > 6 and lit.all(func(q): return q[2] < 0.3) and f._slots.filter(func(q): return q[0].shadow_enabled).size() <= 6, "%d lamps, faint at first" % lit.size())
+	var hall := Keeps.spot(27, 12); w.player.cam.global_position = v.world_at(hall, 1.7); for i in 12: f.step(0.05)
+	ok(w.sky.under == 1.0 and w.sky.env.ambient_light_sky_contribution == 0.0, "under a roof the sky gives nothing"); w.player.cam.global_position = v.world_at(Vector2.ZERO, 1.7); for i in 12: f.step(0.05)
+	ok(w.sky.under == 0.0 and w.sky.env.ambient_light_sky_contribution == 1.0, "and in the court all again")
+	var took := Time.get_ticks_usec(); for i in 200: f.step(1.0 / 60.0)
+	print("  keep: %.3f ms a frame" % ((Time.get_ticks_usec() - took) / 200000.0))
+	var a: KeepView = f.props("agag"); f.state({k = [[1, 1, 0, 0, 0, 20, 0]]}); a.veil(0, "cut"); ok(a._veil[0] == 1, "a veil cut"); a.veil(1, "burn"); for i in 20: a.step(0.1, 1.0 + i * 0.1, 10.0)
+	ok(a._burns.is_empty() and a._veil[1] == 2 and not v.visible, "and one burnt, and the keep the host no longer names is gone")
+	f.state({}); ok(not a.visible and veins.call().all(func(n): return n.visible), "none of them, and the ore is there"); Net.set_process(true); leave(w)
 # ---------------------------------------------------------------- the trowel
 ## You stand on open ground with full stores, eyes on what you are told to.
 func masons_() -> Array:

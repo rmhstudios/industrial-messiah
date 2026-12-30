@@ -24,7 +24,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | For the world | |
 |---|---|
 | `talents`, `stock ITEM`, `research`, `rank`, `charter`, `fruit`, `objective` | what a crew earns. `all` where there is a list. A rank only goes up |
-| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `sabbath` | `raid end` and `plague end` stop them |
+| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `sabbath` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too |
 | `land_heal`, `land_wither`, `manna_regrow` | |
 | `ent_create KIND`, `npc_create KIND`, `ent_remove`, `ent_remove_all KIND`, `ent_teleport NUMBER`, `ent_fire WHAT INPUT`, `ent_info`, `ent_list` | where you look, or what you look at. `!picker` is that too |
 | `build NAME`, `build_remove`, `build_repair all` | |
@@ -34,7 +34,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | `sv_freebuild` | building, making and research cost nothing. It rests during the flood |
 | `ai_disabled` | raiders, serpents and giants stand still |
 | `host_timescale` | 0.1 to 10 |
-| `sv_mod_...` | one for everything the world can be turned up or down in, 1 is as always. `cvarlist sv_mod` shows them |
+| `sv_mod_...` | one for everything the world can be turned up or down in, 1 is as always. `cvarlist sv_mod` shows them. `sv_mod_raids 0`: no raid and no party |
 | `ent_text`, `mat_debugdraw`, `r_drawviewmodel` | on your machine only |
 
 ## The host

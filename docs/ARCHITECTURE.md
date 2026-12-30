@@ -129,6 +129,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `research` | technology | |
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | |
+| `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
+| `robbed` | house | A party took a load of manna |
 | `fell`, `rose` | | A player died, and stands again |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
@@ -169,6 +171,16 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
+## Who sends raiders
+
+No clock does. What the crew decides angers the house whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. `Data.WRATH` holds every number. A new decision is one call: `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
+
+- **Wrath** is `full_of`, one number per house. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid comes at `full()`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
+- **A band** is `Ent.band`, given by `muster(kind, house, at, budget, opts)`. Whatever counts raiders, frees something when they fall or sends them home asks `of_band(id)`, never for all enemies. Never more than `WRATH.awake` are awake. A part that musters a kind of its own, neither `party` nor `raid`, looks after that band itself, `drop(id)` included.
+- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings.
+- **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
+- **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
+
 ## Changing how the world runs
 
 A part that makes something faster, dearer or impossible for everybody does not touch the rule. It answers `mod(key)` with a factor, 1.0 being as always, and calls `Sim.mods_changed()` whenever an answer changes. `Sim.mod(key)` multiplies what all parts say and remembers it for the tick, so it may be asked for every machine. Clients get those that are not 1 in the slow state `mods` and ask `World.mod(key)`.
@@ -191,7 +203,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
 | `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `_giant` |
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
-| `raids` | Clock to the next raid | `_raid_second` |
+| `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
 | `contracts` | Clocks of contracts | `_contracts_second` |
 | `thirst` | Water lost | `_thirst` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |

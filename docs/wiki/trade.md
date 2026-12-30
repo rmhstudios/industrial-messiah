@@ -71,6 +71,6 @@ From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a tim
 
 A Group pays twice that. An early gift is the cheap one, and standing does not fade by itself.
 
-Standing goes from -40 to 100. The better it is, the longer the time between raids, and the less often that house is the one that comes: at 40 it counts half, at 80 hardly at all. Who the houses are and what they send: [Houses and raids](houses-and-raids.md).
+Standing goes from -40 to 100. From 40 on a house is angered only half as easily by what you do on its fields, below 0 more easily. A gift also takes away 19 % of the wrath that brings a raid, and a filled contract angers the rival of that house by 8 %. *Contracts* shows the wrath of each. What angers them and whom they send: [Houses and raids](houses-and-raids.md).
 
 [All pages](README.md) · [Items and recipes](items-and-recipes.md) · [Manna and ranks](manna-and-ranks.md) · [Houses and raids](houses-and-raids.md)

@@ -28,7 +28,7 @@ Everybody needs the same version and build of the game. If they differ, the mess
 
 <!-- /data -->
 
-You choose the size when you start a world, and it cannot be changed later. Any world still takes up to 8 players. Raids also grow a little with the number of players who are there.
+You choose the size when you start a world, and it cannot be changed later. Any world still takes up to 8 players. Raids also grow a little with the number of players who are there, and the houses bear more before they raid.
 
 ## If a friend cannot get in
 

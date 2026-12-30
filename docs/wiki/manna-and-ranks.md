@@ -18,9 +18,9 @@ The load of a lost harvester that you tow home counts as well. Harvesters, spire
 
 ## Fields
 
-![The map: the eight fields as orange circles, the deep grass as blue ones](img/map.jpg)
+![The map: the eight fields, each ringed in the colour of its house, and the deep grass as light blue circles](img/map.jpg)
 
-There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*. It needs the rank and the talents, nothing else, so you may leave one out. Without its charter nobody can take manna from a field.
+There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*. It needs the rank and the talents, nothing else, so you may leave one out. Without its charter nobody can take manna from a field. The house whose land it is [does not like it](houses-and-raids.md#what-angers-them).
 
 <!-- data:fields -->
 
@@ -84,7 +84,7 @@ With rank come other things:
 |---|---|
 | 1 and each one after | A fruit ripens on the [forbidden tree](forbidden-fruit.md) |
 | 2 | Houses send [contracts](trade.md#contracts), and [merchants](trade.md#merchants) camp in the garden |
-| 3 | If you have not beaten a [raid](houses-and-raids.md) yet, one comes within 4 minutes. Raids grow with every rank, faster from here on |
+| 3 | The first [raid](houses-and-raids.md#when-raids-come) comes 4 minutes later. Raids grow with every rank |
 | 4 | [Plagues](plagues.md) may come, and rogue [serpents](serpents.md) come for your base now and then |
 | 15 | A rogue serpent rises at once, and a raid more than twice as large sets out |
 | 16 | The [stone table](flood.md) appears. The garden goes on for as long as you like |

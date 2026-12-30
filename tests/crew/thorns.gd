@@ -25,4 +25,6 @@ func guest(b) -> void:
 		else: await b.click()
 		await b.until(func(): return f._row.size() < 2 - k, 3, "a cut"); b.mouse(false); b.ok(f._row.size() == 1 - k and not f.stands(ids[k]), "the one before you goes, %d left" % f._row.size()); b.mark(["one", "two"][k]); await b.wait(0.6)
 	b.ok(not ids.any(func(i): return f.thorns.has(i)), "the host knows of both"); await b.wait_mark("gone", 40); b.ok(f._row.is_empty(), "none left")
-	await b.until(func(): return told.size() > 0, 5, "the host's land"); var off := 0; var a: PackedByteArray = told[0]; var mine: PackedByteArray = f.nat.bytes(); for i in a.size(): off = maxi(off, absi(a[i] - mine[i])); b.ok(off <= 0.045 * 255.0, "no place is off by more than %.3f" % (off / 255.0)); b.mark("seen")
+	await b.until(func(): return told.size() > 0, 5, "the host's land"); var off := 0; var a: PackedByteArray = told[0]; var mine: PackedByteArray = f.nat.bytes()
+	for i in a.size(): off = maxi(off, absi(a[i] - mine[i]))
+	b.ok(off <= 0.045 * 255.0, "no place is off by more than %.3f" % (off / 255.0)); b.mark("seen")

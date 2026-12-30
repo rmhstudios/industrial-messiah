@@ -188,7 +188,8 @@ func _draw_radar() -> void:
 	if w.st.techs.has("thumpers"): for q in w.terrain.deeps: var v: Vector2 = P.call(q); var r := Data.DEEP_R * k; if v.length() < R + r: _ring(c, v, r, R, UI.WATER)
 	for o in w.terrain.ores: pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
 	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
-	for e in w.ents.view.values(): if e.sub != "young": pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD))
+	var lurks: Feature = w.feature("wrath")
+	for e in w.ents.view.values(): if e.sub != "young" and not lurks.hides(e): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD))
 	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
 	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
 	for f: Feature in w.features.values(): f.map(radar, on_disc)
@@ -226,6 +227,7 @@ func _hint() -> void:
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
+	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
@@ -269,7 +271,7 @@ func _draw_overlay() -> void:
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
-		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0:
+		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0 and not w.feature("wrath").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
 			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), 14, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
@@ -338,7 +340,7 @@ func _marks() -> Array:
 	var r := []; if w.playing(): _people(r); return r   # only what counts in the game
 	if w.player.within: _people(r); return r.filter(func(m): return m[3] == w.player.on)
 	var p := w.player.pos; var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
-	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver: var why := _halt(e) if e.auto else ("Hopper full" if e.hopper >= _harv(e).cap * 0.98 else ""); if why: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), why, UI.SPICE])
+	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and not w.feature("wrath").chained.has(e.id): var why := _halt(e) if e.auto else ("Hopper full" if e.hopper >= _harv(e).cap * 0.98 else ""); if why: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), why, UI.SPICE])
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
 	for f: Feature in w.features.values(): r.append_array(f.marks())
@@ -660,7 +662,7 @@ func _market(c: Control) -> void:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
 			for i in s.contracts.size():
 				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
-			v.add_child(UI.caps("Standing", 15)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := UI.card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 14, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("raids less often" if s.rep[i] >= 40 else "", 13, UI.GOOD)); r.add_child(UI.gap()); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 13)); v.add_child(p)
+			v.add_child(UI.caps("Standing", 15)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := UI.card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 14, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("angered half as easily" if s.rep[i] >= 40 else "", 13, UI.GOOD)); r.add_child(UI.gap()); var wr := UI.label("", 14, UI.BAD); r.add_child(wr); live.append(func(): var f: Feature = w.feature("wrath"); var k: float = 100.0 * f.wroth[i] / f.full; wr.text = "Wrath %d %%" % k if k >= 1.0 else ""); live.back().call(); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 13)); v.add_child(p)
 		3:
 			_rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): var d: Dictionary = Data.ERGS[i]; var p := UI.card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s manna, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 14, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
 		4:
@@ -753,7 +755,7 @@ func _draw_map(m: Control) -> void:
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
-	for e in w.ents.view.values(): if e.sub != "young" and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for f: Feature in w.features.values(): f.map(m, P)
 	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
@@ -817,7 +819,7 @@ func _place(type: String) -> Button:
 	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]
 	live.append(func():
 		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = _off_text(type)
-		if d == 0.0 and win != null and Time.get_ticks_msec() - last_[0] > 2500: last_[0] = Time.get_ticks_msec(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
+		if d == 0.0 and win != null and Net.ms() - last_[0] > 2500: last_[0] = Net.ms(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
 	live.back().call(); return b
 ## At the station a card teaches. Anywhere else, or while something is missing, it sets the goal the crew saves up for.
 func _can_learn(it: Dictionary, co: float) -> bool: return off("study") == 0.0 and w.cant_afford(it) == "" and w.st.credits >= co
@@ -851,7 +853,7 @@ func _mine(v: Control, which: Callable) -> void:
 		if full: var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); live.append(func(): var cap: float = Data.GIANTS[e.sub].cap if big else _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap))
 		var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 14, UI.DIM); r.add_child(m); v.add_child(p); var name_: String = Data.GIANTS[e.sub].name + ". " if big else ("Wheel of eyes. " if e.kind == "thopter" else ("Cherub. " if e.kind == "airlifter" else ""))
 		live.append(func():
-			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
+			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto and not w.feature("wrath").chained.has(e.id) else "In chains" if w.feature("wrath").chained.has(e.id) else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
 	_head(c, "Workshop", _place("workshop")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460))
 	var ids := Data.GEAR.keys(); ids.sort_custom(func(a, b): return _gear_order(a) < _gear_order(b))

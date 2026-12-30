@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var solid: NativeSolid; var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", dev = "res://scripts/client/features/dev.gd", caravan = "res://scripts/client/features/caravan.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", caravan = "res://scripts/client/features/caravan.gd", wrath = "res://scripts/client/features/wrath.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -160,7 +160,7 @@ static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.lo
 ## You look different now. You wear it at once, the others hear of it at most twice a second, and of the last one always.
 func wear(look: PackedByteArray) -> void: Settings.profile.look = Look.to_text(look); Settings.save(); ents.dress(my_id); _untold = true; _tell_look()
 var _untold := false; var _told := -500
-func _tell_look() -> void: var now := Time.get_ticks_msec(); if _untold and now - _told >= 500: _untold = false; _told = now; Net.send("look", [mine()])
+func _tell_look() -> void: var now := Net.ms(); if _untold and now - _told >= 500: _untold = false; _told = now; Net.send("look", [mine()])
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -180,7 +180,7 @@ func cant_afford(cost: Dictionary, n := 1) -> String:
 ## The nearest good spice in a claimed field, on the side you come from.
 var _spot := Vector2.INF; var _spot_t := -1e9
 func spot_of_spice() -> Vector2:
-	var now := Time.get_ticks_msec() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
+	var now := Net.ms() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
 	_spot_t = now; var c := Data.erg_center(0); var a := player.p2(); if a.distance_to(c) < float(Data.ERGS[0].r): _spot = c; return c
 	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
 	_spot = c; return c
@@ -309,7 +309,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
 		"swing_hit": pass
-		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
+		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place

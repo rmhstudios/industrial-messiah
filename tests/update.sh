@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # update.sh BUILD : the game keeps itself up to date, with an exported build (IndustrialMessiah.x86_64 or .exe) and tests/update.py in the place of GitHub.
 # The new version is the same build with a few bytes more behind the end of its library, called 99.0.0. For Windows both kinds: unpacked, and as one single exe. RUN=wine on Linux, with a WINEPREFIX of its own. KINDS=zip or one: only that.
-set -uo pipefail; cd "$(dirname "$0")/.."; PY=$(command -v python3 || command -v python); B=$(cd "$(dirname "$1")" && pwd); T=$(mktemp -d); R=0; T0=$SECONDS; PORT=${PORT:-24570}; H=$T/hub; mkdir "$T/data" "$H" "$T/next"; HUB=; WIN=; [[ $1 != *.exe ]] || WIN=1
+# PARTS="server player word wrong": only these of the four parts, for two machines at a time. Only all of them are all.
+set -uo pipefail; cd "$(dirname "$0")/.."; PY=$(command -v python3 || command -v python); B=$(cd "$(dirname "$1")" && pwd); T=$(mktemp -d); R=0; T0=$SECONDS; PORT=${PORT:-24570}; H=$T/hub; mkdir "$T/data" "$H" "$T/next"; HUB=; WIN=; PARTS=${PARTS:-server player word wrong}; [[ $1 != *.exe ]] || WIN=1
 D=$T/data; U=$T/data; if command -v cygpath > /dev/null; then D=$(cygpath -w "$D"); elif [ -n "${RUN:-}" ]; then U=$(echo "$WINEPREFIX"/drive_c/users/*/AppData/Roaming); fi
 if [ $WIN ]; then export APPDATA=$D; U="$U/Godot/app_userdata/Industrial Messiah"; LIB=messiah_native.dll; X="My Garden.exe"; else export XDG_DATA_HOME=$T/data; U="$U/godot/app_userdata/Industrial Messiah"; LIB=libmessiah_native.so; X="My Garden.x86_64"; fi
 over() {   # ends every game of ours. On Linux politely, so that a server writes down what it has printed
@@ -11,6 +12,8 @@ trap 'over; kill $HUB 2> /dev/null; chmod -R u+w "$T" 2> /dev/null; rm -rf "$T" 
 until_() { local n=$1; shift; for i in $(seq $((n * 5))); do "$@" && return 0; sleep 0.2; done; return 1; }
 check() { local what=$1; shift; if "$@"; then echo "  ok   $what"; else echo "  FAIL $what"; R=1; echo "    asked:"; sed 's/^/      /' "$H/asked" 2> /dev/null | tail -n 8; ls -laR "$G" | head -40; tail -n 25 "$T"/*.txt "$U"/logs/*.log 2> /dev/null; fi; }
 no() { ! "$@"; }
+part() { [[ " $PARTS " == *" $1 "* ]]; }
+for p in $PARTS; do [[ " server player word wrong " == *" $p "* ]] || { echo "No part $p"; exit 1; }; done
 game() { local n=$1; shift; (cd "$G" && exec ${RUN:-} "./$X" --headless --max-fps 60 "$@") > "$T/$n.txt" 2>&1 & P=$!; }   # GAME's log, arguments
 # a fresh folder with the old game in it, under a name of the player's own, and nothing stored
 fresh() {
@@ -34,32 +37,40 @@ if command -v cygpath > /dev/null; then "$PY" tests/update.py "$(cygpath -w "$H"
 
 for KIND in ${KINDS:-$([ $WIN ] && echo zip one || echo tar)}; do echo "$KIND"
 	# a server alone in its folder, and somebody on it from just before the new version is ready
-	fresh server cut; mkdir "$T/$KIND guest"; for f in "$OLD"/*; do n=${f##*/}; cp "$f" "$T/$KIND guest/${n/#IndustrialMessiah/Guest}"; done
-	game server -- --server x --fresh x --update x --port $PORT --name Keep; SRV=$P; check "a server asks" until_ 30 ran
-	check "it goes on where the line broke" until_ 60 grep -q '^/signed/.*bytes=[1-9]' "$H/asked"; until_ 60 test -d "$N/new"; (cd "$T/$KIND guest" && exec ${RUN:-} "./Guest.${X##*.}" --headless --max-fps 30 -- --nosave --join 127.0.0.1:$PORT --name Guest) > "$T/guest.txt" 2>&1 & GUEST=$!
-	check "the new version is there" until_ 90 ready; sleep 14; check "never while somebody is on it" is old
-	if [ -n "${RUN:-}" ]; then wine taskkill /F /IM Guest.exe > /dev/null 2>&1; elif [ $WIN ]; then taskkill //F //IM Guest.exe > /dev/null 2>&1; else kill $GUEST; fi
-	check "it goes over by itself" until_ 90 is new; check "and is up again" until_ 40 listens; check "nothing is left lying about" until_ 30 clean; check "one world, the same" test "$(ls "$U/saves" | grep -c sav$)" = 1
-	[ $WIN ] || check "in the same process" kill -0 $SRV; n=$(asked file); over
-	[ $WIN ] || check "with the same garden" test "$(grep -oE 'seed [0-9]+' "$T/server.txt" | sort | uniq -c | awk '{print $1}')" = 2
-	n2=$(asked latest); game again; check "it asks again" until_ 30 ran "$n2"; sleep 3; check "and does not load it twice" test "$(asked file)" = "$n"
+	if part server; then
+		fresh server cut; mkdir "$T/$KIND guest"; for f in "$OLD"/*; do n=${f##*/}; cp "$f" "$T/$KIND guest/${n/#IndustrialMessiah/Guest}"; done
+		game server -- --server x --fresh x --update x --port $PORT --name Keep; SRV=$P; check "a server asks" until_ 30 ran
+		check "it goes on where the line broke" until_ 60 grep -q '^/signed/.*bytes=[1-9]' "$H/asked"; until_ 60 test -d "$N/new"; (cd "$T/$KIND guest" && exec ${RUN:-} "./Guest.${X##*.}" --headless --max-fps 30 -- --nosave --join 127.0.0.1:$PORT --name Guest) > "$T/guest.txt" 2>&1 & GUEST=$!
+		check "the new version is there" until_ 90 ready; sleep 14; check "never while somebody is on it" is old
+		if [ -n "${RUN:-}" ]; then wine taskkill /F /IM Guest.exe > /dev/null 2>&1; elif [ $WIN ]; then taskkill //F //IM Guest.exe > /dev/null 2>&1; else kill $GUEST; fi
+		check "it goes over by itself" until_ 90 is new; check "and is up again" until_ 40 listens; check "nothing is left lying about" until_ 30 clean; check "one world, the same" test "$(ls "$U/saves" | grep -c sav$)" = 1
+		[ $WIN ] || check "in the same process" kill -0 $SRV; n=$(asked file); over
+		[ $WIN ] || check "with the same garden" test "$(grep -oE 'seed [0-9]+' "$T/server.txt" | sort | uniq -c | awk '{print $1}')" = 2
+		n2=$(asked latest); game again; check "it asks again" until_ 30 ran "$n2"; sleep 3; check "and does not load it twice" test "$(asked file)" = "$n"
+	fi
 
 	# a player in the menu, while a second game runs from the same folder
-	fresh player; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
-	game second -- --server x --nosave --port $PORT; until_ 30 listens; sleep 1; check "a second one does not take over under the first" is old; over
-	n=$(asked latest); game third; check "the next start does" until_ 30 is new; check "and runs" until_ 30 ran "$n"; check "nothing is left lying about" until_ 30 clean; check "it was loaded once" test "$(asked file)" = 1
+	if part player; then
+		fresh player; game first; check "loaded while the menu is up" until_ 90 ready; check "the game that runs stays as it is" is old
+		game second -- --server x --nosave --port $PORT; until_ 30 listens; sleep 1; check "a second one does not take over under the first" is old; over
+		n=$(asked latest); game third; check "the next start does" until_ 30 is new; check "and runs" until_ 30 ran "$n"; check "nothing is left lying about" until_ 30 clean; check "it was loaded once" test "$(asked file)" = 1
+	fi
 
-	fresh word; W=$PWD/tests/update_word.gd; [ -z $WIN ] || ! command -v cygpath > /dev/null || W=$(cygpath -m "$W"); printf '[autoload]\nTheWord="*%s"\n' "$W" > "$G/override.cfg"
-	game word; check "the word in the menu does it at once" until_ 90 is new; check "and the game is back" until_ 30 ran 1; rm "$G/override.cfg"; check "nothing is left lying about" until_ 30 clean
+	if part word; then
+		fresh word; W=$PWD/tests/update_word.gd; [ -z $WIN ] || ! command -v cygpath > /dev/null || W=$(cygpath -m "$W"); printf '[autoload]\nTheWord="*%s"\n' "$W" > "$G/override.cfg"
+		game word; check "the word in the menu does it at once" until_ 90 is new; check "and the game is back" until_ 30 ran 1; rm "$G/override.cfg"; check "nothing is left lying about" until_ 30 clean
+	fi
 
-	fresh wrong wrong; game wrong; until_ 60 grep -q ^/signed "$H/asked"; sleep 5; check "a file with another sum is thrown away" clean; check "and the game is as it was" is old
-	# that version has a library no system would load
-	mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
-	if [ $KIND = one ]; then "$PY" -I tools/ci/pck.py one "$T/broken$KIND/IndustrialMessiah.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe" || R=1; elif [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-v99.0.0-windows.zip"; else tar czf "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" -C "$T/broken$KIND" .; fi
-	fresh broken; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 10 clean; check "and the game is as it was" is old; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
-	if [ -z $WIN ] && [ "$(id -u)" != 0 -o -n "$(command -v setpriv)" ]; then   # root may write everywhere
-		fresh closed; mkdir -p "$U"; chmod a-w "$G"; AS=; if [ "$(id -u)" = 0 ]; then chmod 755 "$T"; chown -R 65534 "$T/data"; AS="setpriv --reuid=65534 --clear-groups"; fi
-		(cd "$G" && HOME=$T/data exec $AS "./$X" --headless --max-fps 60) > "$T/closed.txt" 2>&1 & check "a folder that cannot be written" until_ 30 ran; sleep 2; check "nothing is loaded for it" test "$(asked file)" = 0; check "and the game is as it was" is old; chmod u+w "$G"
+	if part wrong; then
+		fresh wrong wrong; game wrong; until_ 60 grep -q ^/signed "$H/asked"; sleep 5; check "a file with another sum is thrown away" clean; check "and the game is as it was" is old
+		# that version has a library no system would load
+		mkdir "$T/broken$KIND"; cp "$OLD"/* "$T/broken$KIND/"; echo nonsense > "$T/broken$KIND/$LIB"; mkdir -p "$T/kept"; mv "$H"/IndustrialMessiah-* "$T/kept/"
+		if [ $KIND = one ]; then "$PY" -I tools/ci/pck.py one "$T/broken$KIND/IndustrialMessiah.exe" "$H/IndustrialMessiah-v99.0.0-windows.exe" || R=1; elif [ $WIN ]; then "$PY" -c "import sys, zipfile, os; z = zipfile.ZipFile(sys.argv[2], 'w'); [z.write(os.path.join(sys.argv[1], f), f) for f in os.listdir(sys.argv[1])]" "$T/broken$KIND" "$H/IndustrialMessiah-v99.0.0-windows.zip"; else tar czf "$H/IndustrialMessiah-v99.0.0-linux.tar.gz" -C "$T/broken$KIND" .; fi
+		fresh broken; game broken; check "one that does not run here is noted" until_ 90 grep -rqs failed "$U/installs"; check "and thrown away" until_ 10 clean; check "and the game is as it was" is old; over; rm "$H"/IndustrialMessiah-*; mv "$T"/kept/* "$H/"
+		if [ -z $WIN ] && [ "$(id -u)" != 0 -o -n "$(command -v setpriv)" ]; then   # root may write everywhere
+			fresh closed; mkdir -p "$U"; chmod a-w "$G"; AS=; if [ "$(id -u)" = 0 ]; then chmod 755 "$T"; chown -R 65534 "$T/data"; AS="setpriv --reuid=65534 --clear-groups"; fi
+			(cd "$G" && HOME=$T/data exec $AS "./$X" --headless --max-fps 60) > "$T/closed.txt" 2>&1 & check "a folder that cannot be written" until_ 30 ran; sleep 2; check "nothing is loaded for it" test "$(asked file)" = 0; check "and the game is as it was" is old; chmod u+w "$G"
+		fi
 	fi
 done
 over; grep -hE "SCRIPT ERROR|handle_crash" "$T"/*.txt | grep -v broken && R=1

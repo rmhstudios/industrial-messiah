@@ -25,7 +25,7 @@ You land on a rock with 100 iron plates and 10 gearsets in the stores. In the fi
 
 Watch the power: the cottage's 40 kW carry about four fires and four miners. Wind flowers add 24 kW each.
 
-The first raid comes after half an hour, about two raiders. Have your sword ready: key 1. [Combat](combat.md) and [Defence](defence.md) tell how to meet them.
+The first load you dig with a harvester brings [two raiders](houses-and-raids.md#parties) who want to chain it. The first raid on your base comes 4 minutes after rank 3. Have your sword ready: key 1. [Combat](combat.md) and [Defence](defence.md) tell how to meet them.
 
 ## By hand
 

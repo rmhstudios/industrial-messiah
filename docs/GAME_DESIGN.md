@@ -9,7 +9,7 @@
 1. Pitch a cottage on the rock where you landed. Nothing else stands in this garden.
 2. Carry manna by hand. It is slow on purpose, so the first machine feels like a miracle.
 3. Sell, research, automate the step that hurts most.
-4. Success raises the threat: digging draws serpents, wealth draws raids.
+4. Success raises the threat: digging draws serpents, and angers the house whose field it is.
 5. A new prophecy rank opens a field, a machine or a problem.
 
 There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by share of the garden's manna taken (`Data.PROPHECIES`), early ones minutes apart, late ones hours apart.
@@ -40,7 +40,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Streams, refiner's fires, refineries, craftsmen's halls, Tower of Babel |
 | The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one cherub in time. The leviathan dies of one strike, the behemoth limps home |
-| People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
+| People want what you have | Four houses with their own raid mix, two fields each. What you do on their land angers them, and they answer there. A good standing halves that, a gift takes some of it away, and a contract angers the rival of whoever is glad of it |
 | A low price is an errand, not a wait | From rank 2 on merchants are camped somewhere in the garden. Bring them 20 of one thing and its price rises at once, up to 125 % of its value. Then they move on, and never take the same thing twice in a row, so nobody lives off one product. Waiting works as well, and nobody has to go |
 | Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
 | Nobody has to walk behind | Whatever one of you drives or flies takes friends along, with their hands free: they fight, look and leap off when they like, and keep its speed. On a serpent it is a game: hold it back so that they can climb on, turn hard for long and the last one flies off |
@@ -109,9 +109,12 @@ None of them is needed, and none makes a crew much faster: with an ass for every
 
 ## Raids
 
-The first comes after half an hour (`Data.RAID_FIRST`), whatever your rank is, and then one every 20 to 30 minutes while no house is a friend. A house at a standing of 40 counts half, one at 80 hardly at all, down to a fourth of the raids (`Sim.hostility`). They do not get bigger for being rarer.
+No clock sends anybody. Every decision has its weight in wrath (`Data.WRATH`), and the house that is angry the most answers. Whoever builds, plans or trades at home is left alone.
 
-Before rank 3 it is two or three people, at rank 3 three or four. In your first raid nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
+- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how angry each of them is.
+- **A raid** comes for the base when a house has had enough, from rank 3 on and at most once in half an hour. The first follows four minutes after rank 3. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
+
+At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
 
 ## The chronicle and the goat
 

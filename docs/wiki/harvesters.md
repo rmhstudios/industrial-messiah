@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
@@ -72,6 +72,15 @@ A harvester on open ground is loud. One that digs calls a [serpent](serpents.md)
 - The driver of a destroyed harvester loses 60 health, or is swallowed if a friend is near enough to help.
 - A [balm of Gilead](defence.md) mends harvesters.
 
+## Chains
+
+Every load you dig at the wheel angers the house whose field it is, and it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
+
+- It stands still and does not dig, whoever drives. It takes no damage from them.
+- *Chains 2:58* at the wheel, or over a harvester that you do not drive, says how long you have. Then its load is gone.
+- Get out (E) and fell all of them, and it drives on with its load. Friends can do that for you.
+- An autopilot runs for the rock before they are near.
+
 ## Seraph perch
 
 From rank 8 you can build a perch for seraphs. When a serpent is within 130 m of the harvester it hunts, a seraph lifts the harvester into the air for 22 seconds and sets it down where it was. Each perch can hold up three at a time.
@@ -101,7 +110,8 @@ The numbers are for Solo. A Group finds twice as much.
 1. Bring a harvester to within 30 m of the wreck and get out.
 2. Press E at the wreck to tie the cable. One harvester pulls one wreck.
 3. Drive home at 6.5 m/s. Towing is louder than digging, and a serpent goes for your harvester, not for the wreck.
-4. Within 50 m of the cottage the wreck is taken apart by itself, even if your stores are full.
+4. On the way home a house [lies in wait](houses-and-raids.md#parties) for what you tow.
+5. Within 50 m of the cottage the wreck is taken apart by itself, even if your stores are full.
 
 E at the wreck lets it go again. It stays where you leave it. The cable also breaks when a seraph lifts your harvester. Giants cannot tow.
 

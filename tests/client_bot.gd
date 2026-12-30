@@ -244,13 +244,27 @@ var pad_at := Vector2i(-9, 12)
 var track: Array[Vector2] = []   ## where the harvester went, to come back the same way
 func steer(to: Vector2, near: float) -> void:
 	var p := w.player; var e := t + 120.0; key(KEY_W, true); var last := p.vpos; var hung := 0.0
-	while t < e and p.vpos.distance_to(to) > near and p.vehicle:
+	while t < e and p.vpos.distance_to(to) > near and p.vehicle and not _chained():
 		var d := to - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); key(KEY_A, off > 0.06); key(KEY_D, off < -0.06); await get_tree().process_frame
 		hung = hung + 0.05 if p.vpos.distance_to(last) < 0.1 and not p.dig else 0.0; last = p.vpos; if track.is_empty() or p.vpos.distance_to(track[-1]) > 18.0: track.append(p.vpos)
 		if hung > 1.5:   # nose against a rock: back off and go round
 			hung = 0.0; key(KEY_W, false); key(KEY_D, false); key(KEY_S, true); key(KEY_A, true); await wait(3.0); key(KEY_S, false); key(KEY_A, false); key(KEY_W, true); await wait(2.5)
 	for k in [KEY_W, KEY_A, KEY_D]: key(k, false)
+	if _chained(): await _break_chains(); await steer(to, near); return
 	await wait(0.3)
+## A party holds what we drive. Get out, run up and swing as in `raid`, climb in again and go on. Whoever cannot win waits until they have the load.
+func _chained() -> bool: var e: Sim.Ent = Net.sim.ents.get(w.player.vehicle) if Net.sim else null; return e != null and e.chain != 0
+func _break_chains() -> void:
+	var s := Net.sim; var p := w.player; var car := p.vehicle; var from := t; var falls := 0; var was := false; var dug := p.dig; if dug: mouse(true); mouse(false)
+	await tap(KEY_E); await wait(0.4); p.weapon = 1
+	while s.ents.has(car) and s.ents[car].chain and t - from < 240.0:
+		var near: Sim.Ent = null; for e: Sim.Ent in s.parts.wrath.of_band(s.ents[car].chain): if near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2()): near = e
+		if p.dead and not was: falls += 1
+		was = p.dead; if near == null or p.dead: key(KEY_W, false); await get_tree().process_frame; continue
+		key(KEY_W, near.pos.distance_to(p.p2()) > 1.9); duel(near); await get_tree().process_frame
+	key(KEY_W, false); mouse(false); note("        chained: free after %.0f s, fell %d times, %.0f manna left in it" % [t - from, falls, s.ents[car].hopper]); await until(func(): return not p.dead, 30.0)
+	await walk(w.ents.view[car].pos, 6.0); if p.target.get("use", "") != "enter": await walk(w.ents.view[car].pos, 4.5)
+	await tap(KEY_E); await wait(0.4); if dug and p.vehicle: mouse(true); mouse(false)
 func haul(n: float) -> void:
 	var p := w.player; var s := Net.sim; var goal: float = s.stats.get("unloaded", 0.0) + n; var pad := (Vector2(pad_at) + Vector2(2, 2)) * 2.0
 	while s.stats.get("unloaded", 0.0) < goal and p.vehicle:

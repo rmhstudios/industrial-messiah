@@ -1,13 +1,13 @@
 # Balance
 
-All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaign for solo and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 58 % of the time, travel, breaks for raids. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, or if one in the first 8 hours passes 60: that is when people decide whether to stay.
+All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaign for solo and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, or if one in the first 8 hours passes 60: that is when people decide whether to stay.
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 33.0 h | 50 min | 27 min | +123 % |
-| Group of 2 | 33.7 h | 54 min | 27 min | +106 % |
-| Group of 4 | 32.5 h | 64 min | 32 min | +107 % |
-| Group of 8 | 31.7 h | 70 min | 36 min | +107 % |
+| Solo | 33.1 h | 50 min | 27 min | +118 % |
+| Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
+| Group of 4 | 32.1 h | 51 min | 27 min | +107 % |
+| Group of 8 | 31.2 h | 56 min | 34 min | +107 % |
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
@@ -24,10 +24,10 @@ Four and eight people are closest to the limit, so more orders were played for t
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 31.8 h | 49 min | 28 min | +127 % |
-| Group of 2 | 32.9 h | 51 min | 25 min | +108 % |
-| Group of 4 | 31.1 h | 50 min | 27 min | +108 % |
-| Group of 8 | 30.3 h | 51 min | 29 min | +111 % |
+| Solo | 32.2 h | 47 min | 28 min | +127 % |
+| Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
+| Group of 4 | 31.5 h | 50 min | 26 min | +109 % |
+| Group of 8 | 30.7 h | 50 min | 33 min | +109 % |
 
 The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
 
@@ -106,16 +106,16 @@ After the flood (see "The flood" in `docs/GAME_DESIGN.md`) a garden holds 1.7 ti
 
 | Garden | Alone | Four |
 |---|---|---|
-| The first garden | 39.1, 38.7, 0 % | 40.0, 39.2, 0 % |
-| Long summer | 39.3, 38.7, 0 % | 40.0, 39.1, 0 % |
-| The narrow way | 39.1, 39.0, +1 % | 40.1, 39.3, 0 % |
-| Giants in the earth | 39.3, 38.9, +1 % | 40.1, 39.2, 0 % |
-| The full ear | 36.2, 37.3, -4 % | 39.0, 38.3, -2 % |
-| Swords into plowshares | 43.1, 42.4, +10 % | 44.2, 42.7, +9 % |
-| Every man under his vine, dressed | 38.8, 38.2, 0 % | 40.5, 39.4, 0 % |
-| Tongues of fire | 39.5, 38.7, 0 % | 39.8, 39.1, 0 % |
-| *Dressed* | 39.0, 38.4, -1 % | 41.0, 39.5, +1 % |
-| *Gold* | 38.1, 37.6, -3 % | 39.2, 38.3, -2 % |
+| The first garden | 39.4, 38.6, 0 % | 40.0, 39.2, 0 % |
+| Long summer | 39.3, 38.3, -1 % | 39.8, 39.3, 0 % |
+| The narrow way | 39.5, 39.2, +1 % | 39.9, 39.3, 0 % |
+| Giants in the earth | 39.5, 39.0, +1 % | 40.3, 39.3, 0 % |
+| The full ear | 37.5, 37.2, -4 % | 39.3, 38.0, -3 % |
+| Swords into plowshares | 42.7, 42.1, +9 % | 43.0, 42.4, +8 % |
+| Every man under his vine, dressed | 38.7, 38.4, 0 % | 40.4, 39.5, 0 % |
+| Tongues of fire | 39.4, 38.7, 0 % | 40.1, 39.3, 0 % |
+| *Dressed* | 38.7, 38.5, 0 % | 40.5, 39.5, +1 % |
+| *Gold* | 38.9, 38.3, -1 % | 38.9, 38.5, -2 % |
 
 The last two rows are no covenants. *Dressed* is the first garden with `land=dress`, which *Every man under his vine* is measured against, since it is played that way. *Gold* is the first garden with 38000 talents in the pocket: two stacks of living water, the dearest goods that fit into one place, sold at the full price. The dearest goods in all eight places are 113000, and with that (`gold=113000`) it is 1 % shorter still.
 
@@ -136,7 +136,7 @@ Two have other numbers than they were given at first. *Swords into plowshares* t
 
 One row plays alone with `tests/balance_sim.gd -- 1 players=4 reserve=3.4 covenant=swords`. `gold=38000` is what they bring along, `storms=1` lets the bot feel storms, which it leaves out elsewhere (hardly any difference), and any key of `MODS` overrides that of the covenant: `price=0.8`.
 
-The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids take 10 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
+The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids and parties take 14 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`, one raid in half an hour at most and some four parties an hour) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
 
 ## Defence
 

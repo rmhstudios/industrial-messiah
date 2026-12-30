@@ -46,7 +46,7 @@ func look(dt: float) -> bool:
 	var go := (hull.origin - _was) / maxf(_dt, 0.001); if go.length() > 90.0: go = _v
 	_was = hull.origin; _dt = dt; if _new: _v = go
 	var push := hull.basis.inverse() * (go - _v); _v = _v.lerp(go, 1.0 - exp(-dt * 5.0)); var level := Basis(Vector3.UP, hy); var tilt := (level.inverse() * hull.basis).orthonormalized(); var tip := tilt.get_euler(); var to := Vector2(tip.x * c.follow.x, tip.z * c.follow.y)
-	_tip = to if _new else _tip.lerp(to, 1.0 - exp(-dt * 8.0)); var calm: float = Settings.v.shake; var lean := Vector3(clampf(-push.x * 0.012, -0.05, 0.05), clampf(-push.y * 0.010, -0.035, 0.035), clampf(-push.z * 0.012, -0.06, 0.06)) * calm; _lean = Vector3.ZERO if _new else _lean.lerp(lean, 1.0 - exp(-dt * 6.0))
+	_tip = to if _new else _tip.lerp(to, 1.0 - exp(-dt * 8.0)); var calm: float = Settings.v.shake; var lean := Vector3(clampf(-push.x * 0.004, -0.016, 0.016), clampf(-push.y * 0.004, -0.014, 0.014), clampf(-push.z * 0.004, -0.02, 0.02)) * calm; _lean = Vector3.ZERO if _new else _lean.lerp(lean, 1.0 - exp(-dt * 6.0))
 	var turn := Basis.from_euler(Vector3(p.pitch, angle_difference(hy, p.yaw), 0)); var neck := Vector3(0, 0.09, -0.10); var at: Vector3 = c.eye + _lean + turn * neck - neck + Vector3(0, -0.4, -1.0) * c.peer * smoothstep(0.55, 1.35, -p.pitch)
 	var sh: float = p.trauma * p.trauma * calm * 0.45; var shake := Vector3(sin(_t * 23.0) * 0.022, sin(_t * 19.0 + 2.0) * 0.022, sin(_t * 15.0) * 0.03) * sh
 	eye = Transform3D(level * Basis.from_euler(Vector3(_tip.x, 0, _tip.y)) * turn * Basis.from_euler(shake + Vector3(0, 0, _lean.x * -0.35)), hull * (c.at + at))

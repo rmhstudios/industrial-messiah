@@ -51,7 +51,7 @@ A lampstand gives light for 6 kW and goes dark below 30 % power. In thick darkne
 
 ## Where to put it
 
-- Raids come from any side, so defend all of them.
+- Raids come from any side, so defend all of them. Parties out in the fields never come to your base.
 - Eyes, harvester pads, Towers of Babel, watchmen's towers, refineries and serpent baskets draw raiders first. Keep those within reach of your eyes.
 - Two eyes less than 26 m apart cover each other.
 - Rogue serpents go for harvester pads, manna spires and serpent baskets first. Put great bows near those.

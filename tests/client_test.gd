@@ -1264,6 +1264,46 @@ func test_chariot_whirl_ends() -> void:
 	ok(n < 1200, "no track, so it came down"); n = 0; while n < 400 and not (fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0): Net._process(0.05); n += 1; await get_tree().process_frame
 	Net.set_process(true)
 	ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
+## A house holds the harvester you drive: your own machine stands still as well, whether you are the host or a guest who hears and is heard three ticks later,
+## and drives on once they are felled or have what they came for.
+func test_chained_driver() -> void:
+	for guest: bool in [false, true]: for end in ["felled", "robbed"]:
+		var who := "%s, %s" % ["guest" if guest else "host", end]; var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("wrath"); var p: Player = w.player; var wr: Wrath = s.parts.wrath; var me: Sim.P = s.players[1]; s.worm_cd = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9
+		var h := s.spawn("harvester", Data.erg_center(1)); h.maxhp = 1e9; h.hp = 1e9; h.hopper = 50.0; h.driver = 1; me.vehicle = h.id; me.pos = s.terrain.at(h.pos); await frames(8); var line := [[]]; var own := s.emit; var steers := []
+		if guest: Net.sim = null; s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: line[-1].append([Net.message, m, d])
+		var go := func(k: int) -> void:
+			for i in k:
+				me.hp = 100.0; w.me()["hp"] = 100.0
+				if guest and i % 6 == 0:
+					steers.append([p.pos, p.yaw, 0.0, 0, 0, p.vpos, 0.0, p.vyaw, p.dig, s.time + 0.05, h.id, p.yaw, 0]); if steers.size() > 3: Net.sim = s; Net._apply_state(1, steers.pop_front()); Net.sim = null
+					s.tick(); line[-1].append([Net.ents, s.time, s.ent_snapshot()]); line[-1].append([Net.message, "state", s.slow_state()]); line.append([])
+					if line.size() > 4: for m: Array in line.pop_front(): if m[0] == Net.ents: Net.ents.emit(m[1], m[2], 1, 1) else: Net.message.emit(m[1], m[2])
+				await get_tree().process_frame
+		var key := func(down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = down; Input.parse_input_event(e)
+		p.control = true; p.enter(h.id, h.pos, 0.0); key.call(true); await go.call(90); ok(p.vspd > 3.0 and h.chain == 0, "%s: drives %.1f m/s" % [who, p.vspd])
+		wr.parties = 1; wr._ask[1] = {what = "dig", id = h.id}; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); for i in 100:
+			if h.chain: break
+			if i % 20 == 0: for e in wr.of_band(id): e.pos = h.pos + Vector2(e.id % 3 * 2.0 - 2.0, -26.0).rotated(-h.yaw)   # ahead of it, once more if it got past them
+			await go.call(6)
+		await go.call(100); ok(h.chain == id and f.holds(h.id), "%s: they hold it" % who); if h.chain == 0: key.call(false); Net.sim = s; s.emit = own; leave(w); continue
+		var at: Vector2 = wr.bands[id].hold.at; p.dig = true; var far := [0.0]; for i in 20: await go.call(6); far[0] = maxf(far[0], maxf(p.vpos.distance_to(at), h.pos.distance_to(at)))
+		ok(far[0] < 0.03 and not p.dig and absf(p.vspd) < 0.01, "%s: at full throttle %.2f m from there, digs %s" % [who, far[0], p.dig]); ok("Chains 2:" in w.hud.hint.text and not "{dig}" in w.hud.hint.text, "%s: %s" % [who, w.hud.hint.text]); ok(f._mm.multimesh.visible_instance_count > 20, "%s: %d links are seen" % [who, f._mm.multimesh.visible_instance_count])
+		for e in wr.of_band(id) if end == "felled" else []: s.hurt_enemy(e, 1e9, 1)
+		if end == "robbed": wr.bands[id].hold.left = 0.1
+		await go.call(150); ok(h.chain == 0 and not f.holds(h.id) and f.chained.is_empty() and p.vpos.distance_to(at) > 8.0, "%s: free, %.0f m on" % [who, p.vpos.distance_to(at)]); ok(h.pos.distance_to(p.vpos) < 6.0, "%s: for the host as well: %.1f m" % [who, h.pos.distance_to(p.vpos)]); ok(f._mm.multimesh.visible_instance_count == 0, "%s: nothing is left lying" % who); ok((h.hopper == 0.0) == (end == "robbed"), "%s: %.0f in it" % [who, h.hopper])
+		key.call(false); await frames(1); Net.sim = s; s.emit = own; leave(w)
+## Whoever lies in wait beside the way home is on no map until they get up. A band that is on its way is, and what stands in chains says for how long.
+func test_wrath_maps() -> void:
+	var w := world(true); await frames(2); var f = w.feature("wrath"); var s: Sim = Net.sim; Net.set_process(false); s.ents.clear(); var at := Vector2(300, 120)
+	var lost := s.spawn("wreck", at); lost.hopper = 0.0; var h := s.spawn("harvester", at + Vector2(60, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "dig"; var foe := s.spawn("enemy", at + Vector2(-40, 0), "raider"); foe.house = 2; foe.maxhp = 50.0; foe.hp = 50.0; var other := s.spawn("enemy", at + Vector2(-40, 4), "raider"); other.house = 1; other.maxhp = 50.0; other.hp = 50.0
+	w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({w = [0, 0, 65, 0], full = 130, bands = b, chains = chains}); f.step(0.1)
+	var see := func(id: int) -> bool: return f.hides(w.ents.view[id])
+	tell.call([[5, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); ok(f.lies(f.bands[0]) and see.call(foe.id) and not see.call(other.id) and not see.call(h.id), "they lie, and only they are hidden")
+	tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]) and not see.call(foe.id), "one fell, so they are found out"); tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]), "and stay so")
+	tell.call([[6, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); tell.call([[6, "party", 2, at.x - 30.0, at.y, 2, lost.id]]); ok(not see.call(foe.id), "they are up"); tell.call([[7, "party", 2, at.x - 40.0, at.y, 2, h.id]]); ok(not f.lies(f.bands[0]), "who comes for a harvester does not lie in wait")
+	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
+	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); var texts: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Wrath 50 %" in texts, "the market knows how angry they are: %s" % [texts.filter(func(x): return "Wrath" in x)]); w.hud.close()
+	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
 func test_chariot_reins_rest() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame

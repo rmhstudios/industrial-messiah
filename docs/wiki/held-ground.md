@@ -52,7 +52,7 @@ Nobody holds anything under the covenant Swords into plowshares or during the [f
 
 A house that holds the rock beside a field digs and refines manna there. Its works stand at the edge of the field, just outside its camp: a great wheel, vats and jars in the look of the house. Nothing can be built within 9 m of them.
 
-1. **Go there.** Guards stand round them, about half as many as in the camp. They wake and follow like [those of the camp](#taking-it), and there are more of them for each further person.
+1. **Go there.** A few guards stand round them, more on later fields. They wake and follow like [those of the camp](#taking-it), and there are more of them for each further person.
 2. **Break them.** Strike them with a blade, or anything else of yours that hurts a raider. Your watching eyes and watchmen leave them alone. They do not strike back.
 3. **Take the store.** It goes straight into your stores. It is full the first time, and after that it takes 40 minutes to fill, so whoever comes back early finds little.
 

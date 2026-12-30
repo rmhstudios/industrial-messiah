@@ -29,8 +29,8 @@ func test_works_places() -> void:
 ## A few numbers until somebody is near, then the thing and about half the guards of a camp, and gone again with whoever saw them.
 func test_works_wake() -> void:
 	var D := Data.DIGGINGS; var q := dug_(2); var s: Sim = q[0]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]
-	ok(d.list.size() == 7 and d.list.map(func(x): return x.present) == [true, true, true, false, false, false, false] and s.count_ents("enemy") == 0, "those of held rocks stand, as numbers: %s" % [d.list.map(func(x): return x.present)])
-	ok(d.state() == {at = [[1, 0, 100], [2, 0, 100], [3, 0, 100]]} and d.keep() == {}, "told, and nothing to keep: %s" % [d.state()])
+	ok(d.list.size() == 7 and d.list.all(func(x): return x.present) and s.count_ents("enemy") == 0, "those of held rocks stand, as numbers: %s" % [d.list.map(func(x): return x.present)])
+	ok(d.state() == {at = D.fields.map(func(f): return [f, 0, 100])} and d.keep() == {}, "told, and nothing to keep: %s" % [d.state()])
 	near_(s, w, D.wake - 5.0); near_(s, w, D.wake - 5.0, 2); s.parts.dev.unseen[1] = true; s.parts.dev.unseen[2] = true; run(s, 1.2); var e: Sim.Ent = s.ents.get(w.id); ok(e != null and e.sub == "works" and e.house == 1 and e.pos == w.q.at and is_equal_approx(e.maxhp, D.hp[0] * (1.0 + s.level * 0.07) * s.difficulty) and e.hp == e.maxhp, "it stands there")
 	var l := guards_(s, w); var camp: Strongholds = s.parts.strongholds; ok(l.size() >= 1 and l.size() == d._crowd(w, w.met).size() and l.size() < camp._crowd(camp.list[4], w.met).size() and s.parts.wrath.bands[w.band].kind == "hold", "guards: %d, a camp has %d" % [l.size(), camp._crowd(camp.list[4], w.met).size()])
 	ok(l.all(func(x): return x.house == 1 and x.pay == Data.HELD.pay and Strongholds.idle(x) and x.pos.distance_to(w.q.at) < 14.0), "at posts round it")
@@ -86,7 +86,7 @@ func test_works_share() -> void:
 ## With the stronghold the works go, unpaid, and come back whole with it. A keep holds the far fields.
 func test_works_fall() -> void:
 	var q := dug_(); var s: Sim = q[0]; var d: Diggings = q[2]; var w: Diggings.Works = q[3]; near_(s, w, 12.0); run(s, 1.1); ok(w.id and w.band, "awake"); s.hurt_enemy(s.ents[w.id], 100.0, 1); run(s, 0.2)
-	var had := s.storage.duplicate(); var camp: Strongholds = s.parts.strongholds; camp.list[4].broken = true; run(s, 1.1); ok(not w.present and w.id == 0 and w.band == 0 and not s.parts.wrath.bands.values().any(func(b): return b.kind == "hold" and b.at == w.q.at) and s.storage.refined == had.refined and d.state().at.map(func(r): return r[0]) == [2, 3] and not s.fac.holder(w.q.at).contains("manna works") and w.row.is_empty(), "gone, and nothing paid")
+	var had := s.storage.duplicate(); var camp: Strongholds = s.parts.strongholds; camp.list[4].broken = true; run(s, 1.1); ok(not w.present and w.id == 0 and w.band == 0 and not s.parts.wrath.bands.values().any(func(b): return b.kind == "hold" and b.at == w.q.at) and s.storage.refined == had.refined and d.state().at.map(func(r): return r[0]) == [2, 3, 4, 5, 6, 7] and not s.fac.holder(w.q.at).contains("manna works") and w.row.is_empty(), "gone, and nothing paid")
 	camp.list[4].broken = false; run(s, 1.1); ok(w.present and w.hp == 1.0 and not w.broken and w.id, "back, whole")
 	smash_(s, w); ok(w.broken, "broken"); camp.list[4].broken = true; run(s, 1.1); ok(not w.broken and not w.present and d.broken_of(1) == 0 and s.parts.wrath.might(1) == 1.0, "nothing left of it"); camp.list[4].broken = false; run(s, 1.1); ok(w.present and not w.broken, "whole when retaken")
 	var k := Holds.new(); s.add_part("keep", k); run(s, 1.1); ok(not d.list[3].present, "nobody holds the fourth"); k.on[4] = true; run(s, 1.1); ok(d.list[3].present and s.fac.holder(d.list[3].q.at) != "", "a keep does"); k.on.clear(); run(s, 1.1); ok(not d.list[3].present, "and no more")
@@ -103,6 +103,6 @@ func test_works_save() -> void:
 
 ## Nobody holds anything where nobody comes to fight.
 func test_works_never() -> void:
-	var s := under(""); run(s, 2.2); ok(s.parts.diggings.state() == {} and s.fac.keep_out.all(func(k): return k.size() < 4), "nobody at all comes to this world"); s.raid_t = 0.0; run(s, 1.1); ok(s.parts.diggings.state().at.size() == 3, "now they do")
+	var s := under(""); run(s, 2.2); ok(s.parts.diggings.state() == {} and s.fac.keep_out.all(func(k): return k.size() < 4), "nobody at all comes to this world"); s.raid_t = 0.0; run(s, 1.1); ok(s.parts.diggings.state().at.size() == 7, "now they do")
 	var w: Diggings.Works = s.parts.diggings.list[0]; near_(s, w, 12.0); run(s, 1.1); ok(w.id > 0, "awake"); s.parts.flood.phase = 1; run(s, 0.3); ok(w.id == 0 and w.band == 0 and s.parts.diggings.state() == {} and s.fac.keep_out.all(func(k): return k.size() < 4), "before the water they are gone"); s.parts.flood.phase = 0
 	var q := dug_(1, 5, "swords"); s = q[0]; run(s, 3.0); ok(s.parts.diggings.state() == {} and s.fac.holder(s.parts.diggings.list[0].q.at) == "", "swords into plowshares")

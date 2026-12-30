@@ -4,7 +4,7 @@ extends "res://tests/cockpit_test.gd"
 ## They stand, turn, keep you out, lie broken and smoke, and are gone with the stronghold.
 func test_works_seen() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("diggings"); s.raid_t = 100.0; s.parts.dev.still = true; r.go.call(1.5)
-	var d: Diggings = s.parts.diggings; var q: Dictionary = d.list[0].q; ok(f.works.size() == 7 and f.works.keys() == Data.DIGGINGS.fields, "made before anybody sees one"); ok(f.at.keys() == [1, 2, 3] and f.works[1].root.visible and not f.works[4].root.visible, "those of held rocks: %s" % [f.at])
+	var d: Diggings = s.parts.diggings; var q: Dictionary = d.list[0].q; ok(f.works.size() == 7 and f.works.keys() == Data.DIGGINGS.fields, "made before anybody sees one"); ok(f.at.keys() == Data.DIGGINGS.fields and f.works[1].root.visible, "those of held rocks: %s" % [f.at])
 	var e: Dictionary = f.works[1]; ok(e.whole.visible and not e.broken.visible and not e.smoke.emitting and e.root.position.distance_to(w.terrain.at(q.at)) < 0.01 and is_equal_approx(e.root.rotation.y, wrapf(q.yaw, -PI, PI)), "whole, where it is")
 	var wheel := MeshInstance3D.new(); wheel.mesh = BoxMesh.new(); e.whole.add_child(wheel); e.wheel = [wheel, Transform3D.IDENTITY, Vector3.ZERO, Vector3.RIGHT]
 	r.p.pos = w.terrain.at(q.at + Vector2(0, 20)); r.go.call(0.5); ok(not wheel.transform.is_equal_approx(Transform3D.IDENTITY), "the wheel turns")

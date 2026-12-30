@@ -961,7 +961,7 @@ static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them
 ## solid: what of a whole one nobody walks through, [x, z, metres] in its own frame, the field towards -z, as tools/blender/diggings.py builds it. wake: how near somebody must be for it and its guards to stand there. guards: their share of a camp of that field. hp: by field.
 ## pay: what a broken one gives, by field, times how full its store is and `reserve` of the crew. fill: seconds until the store is full again. down: seconds it stays broken,
 ## and after that until nobody is within `clear` metres. less: how much smaller the raids of its house are for each that is broken.
-const DIGGINGS := {fields = [1, 2, 3, 4, 5, 6, 7], near = Vector2(44, 56), turn = 0.4, level = 7.0, room = 9.0, wake = 70.0, guards = 0.5,
+const DIGGINGS := {fields = [1, 2, 3, 4, 5, 6, 7], near = Vector2(44, 56), turn = 0.55, level = 7.0, room = 9.0, wake = 70.0, guards = 0.5,
 	hp = [600.0, 800.0, 1000.0, 1300.0, 1600.0, 1900.0, 2300.0], fill = 2400.0, down = 1800.0, clear = 90.0, less = 0.15,
 	solid = [[0.0, -1.4, 2.4], [-4.3, -0.5, 1.45], [4.3, -0.5, 1.45]],
 	pay = {refined = [40, 70, 110, 150, 200, 260, 330], plate = [30, 40, 50, 60, 70, 80, 90], steel = [10, 20, 30, 50, 70, 90, 120]}}

@@ -22,7 +22,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); _lose(id))
 	multiplayer.peer_connected.connect(_be_patient)
-	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = Time.get_ticks_msec(); _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
+	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = ms(); _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit(NOBODY % _joined))
 	multiplayer.server_disconnected.connect(func(): var why := _why_over(); stop(); failed.emit(why))
 
@@ -37,7 +37,7 @@ func _why_over() -> String:
 	_look_back(); if _stood > 0: return "Your game stood still for %d seconds. The line to the host was lost" % roundi(_stood * 0.001)
 	return "The line to the host was lost" if _frame - _heard >= PATIENCE - 1000 else "The host closed the session"
 func _look_back() -> void:
-	var now := Time.get_ticks_msec(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
+	var now := ms(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
 	_frame = now
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
 ## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
@@ -51,11 +51,11 @@ func _be_patient(id: int) -> void:
 ## comes afterwards and on the main thread, so the guest is told when their world is done.
 var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
-	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = Time.get_ticks_msec()   # we have not stood still
+	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = ms()   # we have not stood still
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
-	var n := 0
+	var n := 0; if p == null: return   # nobody to answer: the line is gone
 	while busy[0]:
-		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll(); if p.get_available_packet_count() > n: n = p.get_available_packet_count(); _heard = Time.get_ticks_msec()
+		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll(); if p.get_available_packet_count() > n: n = p.get_available_packet_count(); _heard = ms()
 		_wire.unlock(); OS.delay_msec(10)
 
 ## A world that comes up in steps, see World.up, hears nothing until it stands. Messages wait here in their order. Snapshots are dropped: a newer
@@ -74,7 +74,7 @@ func _hand(msg: String, data: Variant) -> void:
 var quiet := -1.0; const QUIET := 3.0
 func unanswered() -> bool: return quiet >= QUIET
 func _word() -> void:
-	quiet = minf(quiet, 0.0); _heard = Time.get_ticks_msec(); if _heard - _woke > 2000: _stood = 0   # until then it may have been said before we stood still
+	quiet = minf(quiet, 0.0); _heard = ms(); if _heard - _woke > 2000: _stood = 0   # until then it may have been said before we stood still
 
 ## How far a guest has come on the way in, for the menu to say, and how long each part may take. ENet by itself calls for 31 s, and somebody who answers but
 ## never sends a world, such as a game too old to say why, would be waited for without end.
@@ -87,8 +87,13 @@ func way_in() -> String:
 	if reached != GREETED: return ""
 	return "Connected. Waiting for the world" if _boxed.is_empty() else "Connected. The world is on its way, %d%%" % (100 * _box.size() / maxi(1, _boxed[0]))
 func _patience() -> void:
-	var t := Time.get_ticks_msec() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
+	var t := ms() - _heard; if not (reached == CALLING and t > CALL or reached == GREETED and t > GREET): return
 	var why := (NOBODY if reached == CALLING else DUMB) % _joined; stop(); failed.emit(why)
+
+## The clock by which a line is silent, a call has been long enough and a voice has had its share. A test that runs on a time of its own sets `clock`
+## to it, see tests/crew_pair.gd. Else it is the wall. Only how long we block the game to say goodbye always goes by the wall.
+var clock := -1
+func ms() -> int: return clock if clock >= 0 else Time.get_ticks_msec()
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
@@ -105,7 +110,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.rules.merge(o.get("rules", {}), true); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
-	sim.emit = _emit; sim.archive = _archive; sim.save_name = save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
+	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp)
 		if e != "": sim = null; saver.release(); return e
@@ -116,12 +121,31 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	return ""
 ## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
 func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n)
+## What the console of the host needs from the machine, see Dev and Sim.desk.
+func _desk(what: String, data: Variant) -> Variant:
+	match what:
+		"kick": _eject(data[0], data[1])
+		"lock": lock = data
+		"locked": return lock != ""
+		"name": host_label = data if data != "" else "%s's expedition" % my_name
+		"here": return {name = host_label if online else "", at = "" if not online else party.at[0] if party.at else "port %d" % my_port}
+		"address": return _line_of(data).get_remote_address() if _line_of(data) else ""
+		"ping": return roundi(_line_of(data).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if _line_of(data) else -1
+	return null
+func _line_of(id: int) -> ENetPacketPeer: return (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id) if _alive(id) else null
+## Sent away, but not for good: they may knock again.
+func _eject(id: int, why: String) -> void:
+	if sim == null or not ready_peers.has(id) or id == 1 and not dedicated: return
+	sim.leave(id); _lose(id); _turn_away(id, why)
+## The word with which a guest may run commands on this machine: --rcon WORD or MESSIAH_RCON. "": nobody may.
+static func rcon_word() -> String:
+	var a := OS.get_cmdline_user_args(); var i := a.find("--rcon"); return a[i + 1] if i >= 0 and i + 1 < a.size() and not a[i + 1].begins_with("--") else OS.get_environment("MESSIAH_RCON")
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true) -> String:
 	if not Invite.port_ok(port): return "The port must be a number from %d to %d" % Invite.PORTS
 	if port == LAN_PORT: return "Port %d is where games on a network find each other. Choose another" % port
 	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = "%s's expedition" % my_name
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = sim.parts.dev.value("hostname") if sim else ""; if host_label == "": host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
 	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _upnp = Thread.new(); _upnp.start(look_out.bind(port, upnp))   # a server knows its own address, and tests have no business out there
 	return ""
@@ -154,7 +178,7 @@ func join(ip: String, port := PORT) -> String:
 	ip = to[0]; port = to[1]; _joined = Invite.written(ip, port)
 	if not ip.is_valid_ip_address(): var four := IP.resolve_hostname(ip, IP.TYPE_IPV4); if four != "": ip = four   # a home with both kinds of address forwards its port for this one
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = Time.get_ticks_msec(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; reached = CALLING; _frame = ms(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
 ## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that
 ## is lost the host takes the guest for silent and keeps their place for up to 40 s.
 const GOODBYE := 500   ## ms
@@ -196,11 +220,11 @@ func _said(r: int) -> void:
 	var why := misfit(version); if why != "": _turn_away(id, why); return
 	var id_ := version.get_slice(" ", 1); if lock == "": _welcome(id, name, id_); return
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40), Sim.hex_id(id_)]; _msg.rpc_id(id, "lock", _door[id][0])
-	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+	_wait(10.0).connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 3
+const WIRE := 4
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
@@ -223,11 +247,13 @@ static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: retur
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not _door.has(id) or _door[id].size() < 2: return
 	var d: Array = _door[id]; _door[id] = []
 	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1], d[2]); return
-	await get_tree().create_timer(1.0).timeout; _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
+	await _wait(1.0); _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
+## Seconds on the wall. `host_timescale` is about the world: a line is as slow as it was, and guessing a password must not get ten times quicker.
+func _wait(sec: float) -> Signal: return get_tree().create_timer(sec, true, false, true).timeout
 func _turn_away(id: int, why: String) -> void:
 	_door.erase(id); if sim == null or not _alive(id): return
 	if dedicated: print("SERVER turned someone away: ", why)
-	_msg.rpc_id(id, "kick", why); await get_tree().create_timer(3.0).timeout; if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
+	_msg.rpc_id(id, "kick", why); await _wait(3.0); if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
 ## Is somebody with this id here already? Silent, it is what a crash left behind, and its place is free. While it still speaks, one person
 ## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
 const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
@@ -235,7 +261,7 @@ func _again(id_: Variant) -> String:
 	var k := sim.folk_key(id_); if k == "": return ""
 	for p: Sim.P in sim.players.values():
 		if p.id != k: continue
-		if p.peer == 1 or Time.get_ticks_msec() - p.heard < SILENT: return ""
+		if p.peer == 1 or ms() - p.heard < SILENT: return ""
 		_lose(p.peer); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
@@ -244,7 +270,7 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
 	_stands.erase(id); _told = {}; _busy = [-1]   # from here on everything anew, for whoever has only the welcome. No machine has this number, so also that none works
-	var p: Sim.P = sim.players[id]; p.fair = false; if not over or Time.get_ticks_msec() - p.heard < SILENT: p.heard = Time.get_ticks_msec() + LOADING   # whose game had crashed by then does not become a stranger when they come back
+	var p: Sim.P = sim.players[id]; p.fair = false; if not over or ms() - p.heard < SILENT: p.heard = ms() + LOADING   # whose game had crashed by then does not become a stranger when they come back
 	var w := sim.welcome(id); w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 
 # ---------------------------------------------------------------- into the next world
@@ -252,7 +278,7 @@ func _greet(id: int, over: bool) -> void:
 ## their requests are done comes along, and so do the port, the password, the party, who listens and who still stands at the door. A guest hears of
 ## it as of any other world, with a second `welcome`. See "Passing over into another world" in docs/NETWORKING.md.
 func pass_on(next: Sim) -> void:
-	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.save_name = save_name
+	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.desk = _desk; next.save_name = save_name
 	for p: Sim.P in old.players.values(): next.join(p.peer, p.name, "", p)
 	next.emit = _emit; old.emit = func(_m, _d, _p = 0): pass
 	sim = next; _me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.0; _soon = false; _still = false; _since.clear()
@@ -285,10 +311,10 @@ func send_state(s: Array) -> void:
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite() or _deaf.has(id) or s[9] <= _since.get(id, -1.0): return
-	p.heard = Time.get_ticks_msec(); _stands[id] = true
+	p.heard = ms(); _stands[id] = true
 	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
 	var deck: int = maxi(0, s[12]) if s.size() > 12 and s[12] is int else 0; var hull: Sim.Ent = sim.ents.get(deck); if hull and hull.sub != "behemoth": deck = 0
-	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up
+	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late * Engine.time_scale); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up. A line is late by the clock on the wall, whatever `host_timescale` says
 	p.yaw = s[1] + turn; p.pitch = s[2]; p.anim = s[3]; p.look = s[11] + turn
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
@@ -319,7 +345,7 @@ func talk(b: PackedByteArray) -> void:
 @rpc("any_peer", "unreliable", "call_remote", 5) func _talk(b: PackedByteArray) -> void: if sim: _pass_on(multiplayer.get_remote_sender_id(), b)
 @rpc("authority", "unreliable", "call_remote", 5) func _voice(b: PackedByteArray) -> void: if b.size() > 4: voice.emit(b.decode_u32(0), b.slice(4))
 func _pass_on(id: int, b: PackedByteArray) -> void:
-	if not online or not ears.has(id) or not Talk.may(_flow, id, Time.get_ticks_msec() * 0.001) or not NativeEar.sane(b): return
+	if not online or not ears.has(id) or not Talk.may(_flow, id, ms() * 0.001) or not NativeEar.sane(b): return
 	var c := PackedByteArray(); c.resize(4); c.encode_u32(0, id); c.append_array(b)
 	for to in ears:
 		if to == id: continue
@@ -353,12 +379,12 @@ var _load := {}   ## peer -> [bytes, how many unpacked, next piece, when each wa
 var _box := PackedByteArray(); var _boxed := []; var _after := []   ## the guest: what has come, [how many bytes it will be, how many unpacked], what waits
 func _next(id: int) -> void:
 	var l: Array = _load.get(id, []); if l.is_empty() or not _alive(id): return
-	var b: PackedByteArray = l[0]; var i: int = l[2]; l[2] = i + PIECE; l[3].append(Time.get_ticks_msec()); if l[2] >= b.size(): _load.erase(id)
+	var b: PackedByteArray = l[0]; var i: int = l[2]; l[2] = i + PIECE; l[3].append(ms()); if l[2] >= b.size(): _load.erase(id)
 	_world_piece.rpc_id(id, i, b.size(), l[1], b.slice(i, i + PIECE))
 @rpc("any_peer", "reliable") func _world_got() -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not sim.players.has(id) or not _load.has(id): return
 	var l: Array = _load[id]; if l[3].is_empty(): return
-	var t := Time.get_ticks_msec(); var p: Sim.P = sim.players[id]; if p.heard > t: p.heard = t + LOADING
+	var t := ms(); var p: Sim.P = sim.players[id]; if p.heard > t: p.heard = t + LOADING
 	var took: int = t - l[3].pop_front(); l[4] = mini(l[4], took); _next(id); if took < l[4] + SLOWER: _next(id)
 @rpc("authority", "reliable") func _world_piece(at: int, whole: int, n: int, b: PackedByteArray) -> void:
 	if at == 0: _box = PackedByteArray(); _boxed = [whole, n]; _after = []   # another world before the last one was all here: nobody will see that one
@@ -407,26 +433,28 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 
 func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
-	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; _look_back(); _patience(); return
+	var real := dt / maxf(Engine.time_scale, 0.01)   # `host_timescale` is about the world. The line, the disk and the beacon go by the clock on the wall
+	if sim == null: quiet += minf(real, 0.1) if quiet >= 0.0 else 0.0; _look_back(); _patience(); return
 	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
 	if halt and not online: _said(saver.poll()); return
-	if _rest(): _said(saver.poll()); _beacon(dt); return
-	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
-	while _acc >= Data.TICK and n < 4 and sim.heir == null: _acc -= Data.TICK; sim.tick(); n += 1; _nth += 1
+	if _rest(): _said(saver.poll()); _beacon(real); return
+	var most := maxi(4, ceili(Engine.time_scale * 0.7))   # ticks in one frame. More with `host_timescale`, or a host at the 15 pictures a second of a window in the background would do 6 times where everybody's clock does 10
+	Probe.go(); _acc = minf(_acc + dt, (most + 1) * Data.TICK); var t := Time.get_ticks_usec(); var n := 0
+	while _acc >= Data.TICK and n < most and sim.heir == null: _acc -= Data.TICK; sim.tick(); n += 1; _nth += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
 	if n > 0: Probe.lap("sim")
 	if sim.due: sim.due = false; save()
 	if sim.heir: pass_on(sim.heir); return
 	if sim.hush:   # one last state, so that everybody knows. After that no packet of this world may still be under way when the next one begins
 		if not _still: _still = true; _tell_state()
-		_said(saver.poll()); _beacon(dt); return
+		_said(saver.poll()); _beacon(real); return
 	_still = false
 	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
 		var a := sim.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
 		if ready_peers.size() > (0 if dedicated else 1): var parts := Wire.pack_ents(sim.time, a); for id in ready_peers: if _sees(id): for b in parts: _snap.rpc_id(id, b)
 	if _nth >= 2: _nth %= 2; _swifts()   # by ticks and not by the clock, so that each packet holds a new step
-	_ta += dt; _tm += dt; _te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += dt; var remote := ready_peers.size() > (0 if dedicated else 1)
+	_ta += dt; _tm += dt; _te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += real; var remote := ready_peers.size() > (0 if dedicated else 1)
 	if _te >= 0.0333:   # people and what they drive: passed on as fast as they send it
 		_te = fmod(_te, 0.0333); var q := sim.player_snapshot(); if not dedicated: people.emit(q)
 		if remote: var b := Wire.pack_people(q); for id in ready_peers: if _sees(id): _folk.rpc_id(id, b)
@@ -447,7 +475,7 @@ func _process(dt: float) -> void:
 		Probe.lap("spice")
 	if _save_t > 180.0: Probe.go(); save(); Probe.lap("save")
 	_said(saver.poll())
-	_beacon(dt)
+	_beacon(real)
 ## What parts have to say to each player by themselves, see `Part.swift`.
 func _swifts() -> void:
 	for q: Part in sim.parts.values():

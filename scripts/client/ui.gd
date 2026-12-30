@@ -8,6 +8,7 @@ const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Co
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
+const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it
 static var _f := {}
 ## body: Nunito, to read. title: Forum, the letters of the name of the game, cut like Roman stone. It has one weight, so a heavier one is made. num: Nunito with figures of one width.
 static func font(kind := "body", weight := 400, track := 0) -> Font:
@@ -78,6 +79,9 @@ static func lit(pad := Vector2(12, 4)) -> PanelContainer: var p := PanelContaine
 ## Big buttons that hold a picture or a row.
 static func faces(b: Button, on := false, cut := 9.0) -> void:
 	for q in [["normal", WARM if on else IRON], ["hover", Color("ffdf9c") if on else Color("fff0cc")], ["pressed", Color("ffe2a8")], ["disabled", OFF]]: b.add_theme_stylebox_override(q[0], box(q[1], cut, Vector2(14, 8), "down" if q[0] == "pressed" else "up", SPICE if on else Color.TRANSPARENT))
+## Rows of a list without gaps, which has no room for a line round each. on: chosen by the keys.
+static func row(b: Button, on := false) -> void:
+	for q in [["normal", WARM if on else Color.TRANSPARENT], ["hover", Color("ffdf9c") if on else WARM], ["pressed", Color("ffe2a8")]]: b.add_theme_stylebox_override(q[0], box(q[1], 4, Vector2(14, 2), "flat", SPICE if on else Color.TRANSPARENT))
 static func button(t: String, f: Callable, primary := false, size := 14) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
@@ -95,11 +99,12 @@ static func gap() -> Control: var c := Control.new(); c.size_flags_horizontal = 
 static func line() -> ColorRect: var c := ColorRect.new(); c.color = FAINT; c.custom_minimum_size = Vector2(1, 1); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func scroll(c: Control, sz: Vector2) -> ScrollContainer:
 	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); bars(s); return s
-static func bars(s: ScrollContainer) -> void:
-	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()]:
-		var air := Vector2(8, 0) if bar is VScrollBar else Vector2(0, 6); var pad := Vector2(8, 3) if bar is VScrollBar else Vector2(3, 7)   # the container leaves room for the margins of the box, not for the size of the bar
-		for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, pad, "down", Color.TRANSPARENT, air))
-		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, pad, "up", Color.TRANSPARENT, air))
+static func bars(s: Control) -> void:
+	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()] if s is ScrollContainer else [s.get_v_scroll_bar()]: thin(bar)
+static func thin(bar: ScrollBar) -> void:
+	var air := Vector2(8, 0) if bar is VScrollBar else Vector2(0, 6); var pad := Vector2(8, 3) if bar is VScrollBar else Vector2(3, 7)   # the container leaves room for the margins of the box, not for the size of the bar
+	for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, pad, "down", Color.TRANSPARENT, air))
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, pad, "up", Color.TRANSPARENT, air))
 static func icon(n: String, s := 56.0) -> Control:
 	var p := "res://assets/icons/%s.png" % n; var t := TextureRect.new(); t.custom_minimum_size = Vector2(s, s); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; if ResourceLoader.exists(p): t.texture = load(p)
 	return t
@@ -107,6 +112,19 @@ static func icon(n: String, s := 56.0) -> Control:
 static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.shader = load("res://shaders/outline.gdshader"); m.set_shader_parameter("tone", Color(BONE, 0.5)); c.material = m; return c
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); return e
+## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK, which EYES is not.
+const SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
+static func journal(size := 14) -> RichTextLabel:
+	var r := RichTextLabel.new(); r.selection_enabled = true; r.context_menu_enabled = false; r.deselect_on_focus_loss_enabled = false; r.scroll_following = true; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.tab_stops = PackedFloat32Array([180, 144, 140, 100, 100, 100, 100, 100, 100, 100, 100, 100])   # how wide each column is, not where it stands: a name, a value, what it is
+	r.add_theme_font_override("normal_font", font("num", 500)); r.add_theme_font_size_override("normal_font_size", size); r.add_theme_color_override("default_color", BONE); r.add_theme_color_override("selection_color", MARK); r.add_theme_constant_override("line_separation", 0)
+	for k in ["normal", "focus"]: r.add_theme_stylebox_override(k, clear_box(Vector2.ZERO))
+	bars(r); return r
+## The corner of a window that can be pulled larger. Its lines stand inside the page of the window, clear of the line round that.
+class Grip extends Control:
+	var _over := false
+	func _init() -> void: custom_minimum_size = Vector2(36, 36); size = custom_minimum_size; mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE; mouse_entered.connect(_light.bind(true)); mouse_exited.connect(_light.bind(false))
+	func _light(x: bool) -> void: _over = x; queue_redraw()
+	func _draw() -> void: for i in 3: var d := 6.0 + 5.0 * i; draw_line(size - Vector2(18.0, 18.0 + d), size - Vector2(18.0 + d, 18.0), Color(BONE, 0.9 if _over else 0.5), 1.6, true)
 ## The name of a rule of the world, and below it what the word alone does not say.
 static func rule(k: String, size := 15) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): v.add_child(label(Data.RULE_HELP[k], 13, DIM))

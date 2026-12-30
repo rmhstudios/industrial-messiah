@@ -613,6 +613,7 @@ func test_why_over() -> void:
 	var over := func(heard: int) -> String: read.clear(); n._heard = Time.get_ticks_msec() - heard; n.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
 	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
 	n._stood = 0; n._frame = Time.get_ticks_msec(); n._meanwhile(func(): n._frame -= 25000); n._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
+	n._answer_for_us(null, [true]); ok(n._wire.try_lock(), "with no line left there is nobody to answer, and nothing stays locked"); n._wire.unlock()   # it comes back at once
 	n._stood = 0; n._frame = Time.get_ticks_msec(); for i in 3: n._frame -= 10000; n._process(0.016)
 	said = over.call(30); ok(said == closed, "half a minute in which no frame took long: %s" % said); hall.free()
 ## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
@@ -1454,3 +1455,60 @@ func test_games_seek() -> void:
 	# once more, and touched
 	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.1); g.time_left = 0.0; r.go.call(0.1); g.seeker = [1, 2]; g._tell(); p.pos = s.terrain.at(T); cy.pos = s.terrain.at(T + Vector2(20, 0)); r.go.call(0.3); ok(g.phase == "run" and w.hidden(3), "hidden again")
 	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths and toasts.size() > 1, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()
+## `host_timescale` is about the world: the host does as many ticks as its clock asks for, and whoever stands at the door is waited for by the clock on the wall.
+func ran_(s: Sim, scale: float, fps: float) -> float:
+	Engine.time_scale = scale; Net._acc = 0.0; var t := s.time; for i in int(fps): Net._process(scale / fps)
+	Engine.time_scale = 1.0; return s.time - t
+func test_net_scaled_ticks() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; await get_tree().process_frame
+	for q in [[10.0, 60.0], [10.0, 15.0], [4.0, 15.0], [1.0, 30.0]]: var got := ran_(s, q[0], q[1]); ok(absf(got / q[0] - 1.0) < 0.06, "%d times as fast at %d pictures: %.1f s in one" % [q[0], q[1], got])
+	var slow := ran_(s, 1.0, 2.0); ok(absf(slow - 0.8) < 0.11, "a host that stood for half a second still does not catch all of it up: %.1f s" % slow); ok(Engine.time_scale == 1.0, "and time is as it was"); Net.stop(false)
+func waited_(scale: float) -> int:
+	Engine.time_scale = scale; var done := [false]; Net._wait(0.3).connect(func(): done[0] = true); var k := 0
+	while not done[0] and k < 200: await get_tree().process_frame; k += 1
+	Engine.time_scale = 1.0; return k
+func test_net_scaled_door() -> void:
+	var one: int = await waited_(1.0); var ten: int = await waited_(10.0); var tenth: int = await waited_(0.1); ok(one >= 15 and one <= 21, "0.3 s at the door: %d pictures" % one); ok(absi(ten - one) <= 1 and absi(tenth - one) <= 1, "the same however fast the world goes: %d and %d" % [ten, tenth])
+
+## A party of that house comes for a harvester you drive, over a line that takes `lag` seconds each way: what the host says arrives late, and so
+## does where you steer. Gives what `go` and the rest need, with the raiders standing `far` metres beside it.
+func _hunted(sub: String, lag := 0.0, far := 14.0) -> Dictionary:
+	var r: Dictionary = await _rest(["Asher"], 0); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var wr: Wrath = s.parts.wrath; r.f = w.feature("wrath"); s.time = 0.0; s.worm_cd = 1e9; var c := Data.erg_center(1)
+	var h := s.spawn("harvester", c, sub); h.maxhp = 1e9; h.hp = 1e9; h.driver = 1; h.quiet = 1e9; var me: Sim.P = s.players[1]; me.vehicle = h.id; me.pos = s.terrain.at(h.pos); me.steer = Vector3(h.pos.x, 0, h.pos.y); w._on("state", s.slow_state()); w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); p.enter(h.id, h.pos, 0.0)
+	var down := []; var up := []; var T := {t = 0.0, tick = 0.0, slow = 0.0}; s.emit = func(m, d, to = 0): r.said.append([m, d, to]); if to in [0, 1] or to < -1: down.append([T.t + lag, w._on.bind(m, d)])
+	r.go = func(sec: float, each := Callable(), dt := 0.02) -> void:
+		for i in roundi(sec / dt):
+			T.t += dt; T.tick += dt; if p.vehicle: up.append([T.t + lag, p.vehicle, Vector3(p.vpos.x, p.vy, p.vpos.y), p.vyaw, p.dig])
+			while up and up[0][0] <= T.t + 0.001: var q: Array = up.pop_front(); if me.vehicle == q[1]: me.steer = q[2]; me.steer_yaw = q[3]; s.ents[q[1]].dig = q[4] and s.ents[q[1]].chain == 0
+			if me.vehicle == 0: me.pos = p.pos
+			me.stamp = s.time; if T.tick >= 0.0999: T.tick = 0.0; T.slow += 0.1; s.tick(); down.append([T.t + lag, w.ents.snapshot.bind(s.time, s.ent_snapshot(), 1, 1)]); if T.slow >= 0.499: T.slow = 0.0; down.append([T.t + lag, w._on.bind("state", s.slow_state())])
+			while down and down[0][0] <= T.t + 0.001: down.pop_front()[1].call()
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt)
+			if each.is_valid(): each.call()
+	r.h = h; r.wr = wr; r.me = me
+	r.come = func() -> int:
+		wr._ask[1] = {what = "dig", id = h.id}; wr.parties = 1; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); var n := 0
+		for e in wr.of_band(id): var wide: float = wr.bands[id].get("wide", far) + (Data.GIANTS[sub].half.x if sub else 0.0); e.pos = h.pos + Vector2(wide * (1 if n % 2 else -1), 3.0 * (n / 2)); e.post = e.pos; n += 1
+		return id
+	r.go.call(0.6); return r
+
+## Chains hold a harvester on the machine of whoever drives it as well: it stops where the host holds it, once, and stands there.
+func test_chains_hold() -> void:
+	for sub in ["", "leviathan"]: for lag in [0.0, 0.08]:
+		var name := "%s at %d ms" % [sub if sub else "harvester", lag * 1000]; var r: Dictionary = await _hunted(sub, lag); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h: Sim.Ent = r.h; var f: Feature = r.f
+		r.key.call(KEY_W, true); r.go.call(2.0); ok(p.vspd > 2.0 and not f.holds(h.id), "%s drives %.1f m/s" % [name, p.vspd]); r.come.call(); p.dig = true
+		var t := [0.0]; r.go.call(6.0, func(): t[0] += float(h.chain == 0)); ok(h.chain != 0, "%s: they got it" % name); ok(f.holds(h.id) and not p.dig and not h.dig, "%s: it is known, and digs no more" % name)
+		var at: Vector2 = s.parts.wrath.bands[h.chain].hold.at; ok(p.vpos.distance_to(at) < 0.03, "%s stands %.3f m from where it is held" % [name, p.vpos.distance_to(at)])
+		var was := [p.vpos, w.ents.view[h.id].node.position]; var worst := [0.0, 0.0]; r.key.call(KEY_A, true); p.dig = true
+		r.go.call(3.0, func(): worst[0] = maxf(worst[0], p.vpos.distance_to(was[0])); worst[1] = maxf(worst[1], Vector2(w.ents.view[h.id].node.position.x - was[1].x, w.ents.view[h.id].node.position.z - was[1].z).length()))
+		ok(worst[0] < 0.01 and worst[1] < 0.12, "%s: full throttle moves it by %.3f m, drawn %.3f m" % [name, worst[0], worst[1]]); ok(not p.dig and p.helm.y > 0.9 and f.tug > 0.9, "%s: the lever is down all the same" % name)
+		ok(w.hud.hint.text.contains("{use} get out") and w.hud.hint.text.contains(UI.clock(f.left(h.id))) and f.left(h.id) < 180.0, "%s says how long: %s" % [name, w.hud.hint.text])
+		# out at once, whoever holds it, and in again
+		p._use(); ok(p.vehicle == 0, "%s: out at once" % name); r.go.call(0.4); ok(r.me.vehicle == 0 and f.marks().size() == 1 and f.marks()[0][1] == "Chains " + UI.clock(f.left(h.id)), "%s: and it stands over it: %s" % [name, f.marks()])
+		r.me.vehicle = h.id; h.driver = 1; p.enter(h.id, h.pos, h.yaw); r.go.call(0.4); ok(p.vpos.distance_to(at) < 0.03, "%s holds whoever climbs in" % name)
+		# your last blow frees it, before the host has heard of it
+		for e in s.parts.wrath.of_band(h.chain): w.ents.fallen[e.id] = w.ents.now + 3.0; w.ents.view.erase(e.id)
+		ok(not f.holds(h.id), "%s: free with the last of them" % name); for e in s.parts.wrath.of_band(h.chain): s.hurt_enemy(e, 1e9, 1)
+		r.go.call(2.5); ok(h.chain == 0 and p.vpos.distance_to(at) > 3.0 and h.pos.distance_to(p.vpos) < 3.0, "%s drives on, %.1f m by now, for the host %.1f m" % [name, p.vpos.distance_to(at), h.pos.distance_to(at)]); ok(f.chained.is_empty(), "%s: nothing is left of it" % name)
+		for k in [KEY_W, KEY_A]: r.key.call(k, false)   # or whoever comes next walks off
+		_leave(r); w.free()

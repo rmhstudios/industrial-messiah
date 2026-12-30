@@ -34,18 +34,19 @@ func on(m: String, d: Variant) -> bool:
 	return true
 
 func busy() -> bool: return mode != NONE or up != 0
-func pad_mode() -> String: return "place" if mode != NONE else ""   # with only the stone in hand you jump, run and use things as ever
+func pad_mode() -> String: return ["", "place", "hang"][mode]   # with only the stone in hand you jump, run and use things as ever
 func hint() -> String:
 	match mode:
-		HANG: return "{hit} lay     {turn} turn     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
+		HANG: return "{hit} lay     {turn} turn     {mirror} mirror     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
 		CARVE: return "{hit} drag over what to carve     {done} done"
 	return ("{hit} lay it     " if _aground() else "") + "{guard} put it down" if up else ""
 func command(a: String) -> bool:
 	match a:
 		"tablets": if mode == CARVE: unhang()
-		"turn", "turn_back": if mode == HANG and not _wants: turns = posmod(turns + (1 if a == "turn" else -1), 4)
+		"turn", "turn_back": if mode == HANG and not _wants: turns = Pattern.turned(turns, 1 if a == "turn" else -1)
+		"mirror": if mode == HANG and not _wants: _mirror()
 	if a == "tablets": w.hud.toggle("tablets")
-	return a == "tablets" or a in ["turn", "turn_back"] and mode == HANG
+	return a == "tablets" or a in ["turn", "turn_back", "mirror"] and mode == HANG
 ## A key that means "enough" for a building in hand means it here, too.
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and mode != NONE and w.player.control: unhang(); get_viewport().set_input_as_handled()
@@ -136,8 +137,8 @@ class Ghosts extends Node3D:
 	func hide_piece(i: int) -> void: put(i, AWAY, RED)
 	func send() -> void: for type in leaves: for l: Bunch in leaves[type]: if l.stale: l.stale = false; l.node.multimesh.buffer = l.buf
 
-var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## at: the pattern's corner in the world
-var _what := 0; var _g: Ghosts; var _ways: Array = []; var _turned: Array = []     ## _ways: the pattern in each of its four turns, see _way
+var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## turns: which of the ways to lay it, see Pattern.way. at: the pattern's corner in the world
+var _what := 0; var _g: Ghosts; var _sides: Array = [null, null]; var _ways: Array = []; var _turned: Array = []     ## _g: the one of _sides that shows, as it was carved or mirrored. _ways: the pattern in each of its eight ways, see _way
 var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []; var _seen := 0; var _late := false   ## the slices: what Pattern.check said, the next row, about which place, and whether something was built or taken down meanwhile
 var _level := 0.0; var _red := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
@@ -145,28 +146,41 @@ func hang(tablet: int) -> void:
 	if not _aground(): return
 	unhang(); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = [null, null, null, null]; _turned = [bodies[tablet], null, null, null]; _asked_of = []; _red = 0; _cost = {}; _show_card()
-	_g = Ghosts.new(); _g.setup(bodies[tablet], mat, w.builds); _g.visible = false; add_child(_g)
+	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _cost = {}; _show_card()
+	_g = _side(0)
 ## Ends hanging and carving.
 func unhang() -> void:
 	_then = []; if mode == CARVE: w.player.overview = _over; w.player.aloft = 0.0; w.player.pitch = _look; _frame.visible = false; _size.visible = false; _drawn = false
-	if _g: _g.queue_free(); _g = null
+	for g in _sides: if g: g.queue_free()
+	_sides = [null, null]; _g = null
 	mode = NONE; _wants = false; _card.visible = false
-## The pattern turned k times: its rows in the order in which they are laid, each with its place in what was carved at the end, and where its floors lie.
+## The light for this way. What is mirrored has one of its own: its pieces are turned, as they will be built, and not themselves mirrored.
+func _side(k: int) -> Ghosts:
+	var i := k >> 2; if not _sides[i]: var g := Ghosts.new(); g.setup(_shape(k & 4), mat, w.builds); g.visible = false; add_child(g); _sides[i] = g
+	return _sides[i]
+## Left for right as you see it, in the place where it hangs.
+func _mirror() -> void:
+	var yaw := w.player.yaw; turns = Pattern.flipped(turns, absf(cos(yaw)) >= absf(sin(yaw))); var g := _side(turns)
+	g.transform = _stand(at, turns); g.visible = _g.visible; _g.visible = false; _g = g; _asked_of = []
+func _shape(k: int) -> Dictionary:
+	if not _turned[k]: _turned[k] = Pattern.mirror(_turned[0]) if k == 4 else Pattern.turn(_shape(k - 1))
+	return _turned[k]
+## The pattern laid this way: its rows in the order in which they are laid, each with its place in what was carved at the end, and where its floors lie.
 func _way(k: int) -> Dictionary:
 	if _ways[k]: return _ways[k]
-	for i in range(1, k + 1): if not _turned[i]: _turned[i] = Pattern.turn(_turned[i - 1])
-	var t: Dictionary = _turned[k]; var rows: Array = t.rows if k else t.rows.duplicate(true); var floors := {}
+	var t := _shape(k); var rows: Array = t.rows if k else t.rows.duplicate(true); var floors := {}
 	for i in rows.size(): rows[i].append(i); if Pattern.layer(rows[i][0]) == 0: floors[Vector2i(rows[i][1], rows[i][2])] = true
 	_ways[k] = {size = t.size, rows = Pattern.order(rows), floors = floors}; return _ways[k]
-## The other turns, before somebody asks for them: half of one in each frame.
+## The other ways, before somebody asks for them: half of one in each frame, those on this side first. Then the light of the other side.
 func _get_ready() -> void:
-	for k in range(1, 4):
-		if not _turned[k]: _turned[k] = Pattern.turn(_turned[k - 1]); return
+	for i in range(1, Pattern.WAYS):
+		var k := i ^ (turns & 4)
+		if not _turned[k]: _shape(k); return
 		if not _ways[k]: _way(k); return
-## Where the node stands so that what was carved lies turned from the corner on. A quarter takes (x, y) to (depth - y, x).
+	_side(turns ^ 4)
+## Where the node stands so that what was carved lies turned from the corner on. A quarter takes (x, y) to (depth - y, x). Mirrored it is as wide and as deep.
 func _stand(corner: Vector2i, k: int) -> Transform3D:
-	var s: Vector2i = bodies[_what].size; var o: Vector2i = corner + [Vector2i.ZERO, Vector2i(s.y, 0), s, Vector2i(0, s.x)][k]; return Transform3D(Basis(Vector3.UP, k * -PI * 0.5), Vector3(o.x, 0, o.y) * 2.0)
+	var s: Vector2i = bodies[_what].size; var o: Vector2i = corner + [Vector2i.ZERO, Vector2i(s.y, 0), s, Vector2i(0, s.x)][k & 3]; return Transform3D(Basis(Vector3.UP, (k & 3) * -PI * 0.5), Vector3(o.x, 0, o.y) * 2.0)
 func _follow(dt: float) -> void:
 	var c := w.player.cursor
 	if not _wants:   # what you have laid stays where it is until all of it is asked
@@ -194,7 +208,7 @@ func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states
 func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
-var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
+var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and way, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
 static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Factory.key(type, pos, rot) if Pattern.layer(type) >= 0 else Vector3i(pos.x, pos.y, 9)
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:

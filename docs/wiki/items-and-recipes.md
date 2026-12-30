@@ -1,0 +1,79 @@
+<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP -->
+# Items and recipes
+
+Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md).
+
+## Items
+
+- **Price**: talents for one while nobody has sold any lately.
+- **Depth**: how many you can sell before the price is down to about 37 %. It is deeper for larger crews and with some gifts and psalms, see [Trade](trade.md#prices).
+- **Market sells at**: what one costs when you buy it, four times its price. The market sells only these four goods, so that nobody gets stuck.
+
+Refined manna, pots of manna, manna essence and living water are what the market is for. Machine parts have shallow markets: make them to build with.
+
+<!-- data:items -->
+
+| Item | Price | Depth | Market sells at | Made in | Goes into |
+|---|--:|--:|--:|---|---|
+| Raw manna | 2 | 1,500 |  |  | refined manna |
+| Iron ore | 0.5 | 300 |  |  | iron plate |
+| Copper ore | 0.5 | 300 |  |  | copper wire |
+| White sand | 0.2 | 300 |  |  | glass |
+| Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale |
+| Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna |
+| Copper wire | 1.8 | 160 | 7.2 | Refiner's fire | circuit, motor |
+| Glass | 2 | 160 | 8 | Refiner's fire | manna essence, circuit |
+| Refined manna | 11 | 1,400 |  | Refinery | manna essence, pot of manna, logic core |
+| Manna residue | 0.3 | 300 |  | Refinery | fireforged steel, manna fuel, serpent feed |
+| Manna fuel | 3 | 200 |  | Refinery |  |
+| Gearset | 8 | 140 | 32 | Craftsmen's hall | motor, heavy frame |
+| Circuit | 14 | 140 |  | Craftsmen's hall | logic core |
+| Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame |
+| Pot of manna | 30 | 1,100 |  | Craftsmen's hall |  |
+| Serpent feed | 4 | 200 |  | Refinery | serpent gall, serpent scale |
+| Motor | 46 | 80 |  | Craftsmen's hall | logic core |
+| Heavy frame | 88 | 70 |  | Craftsmen's hall |  |
+| Serpent gall | 40 | 160 |  | Serpent basket | manna essence |
+| Serpent scale | 150 | 60 |  | Serpent basket | living water |
+| Logic core | 190 | 90 |  | Craftsmen's hall | living water |
+| Manna essence | 135 | 700 |  | Refinery | living water |
+| Living water | 950 | 260 |  | Refinery |  |
+
+<!-- /data -->
+
+You carry up to 120 items in your pack, of any kinds. What lies in your stores has a limit for each item, see [Stores](factory.md#stores).
+
+## Recipes
+
+**A minute** is what one machine makes at normal speed with full power. Multiply its ingredients in the same way: a recipe of 2 seconds runs 30 times a minute. The last column names the research that opens it and the [rank](manna-and-ranks.md) for that. A recipe without one is there from the start, once you can build its machine.
+
+<!-- data:recipes -->
+
+| Makes | Machine | Out of | Seconds | A minute | Research, rank |
+|---|---|---|--:|--:|---|
+| 1 iron plate | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 2 iron ore | 2 | 30 |  |
+| 1 copper wire | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 1 copper ore | 2 | 30 |  |
+| 1 glass | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 2 white sand | 3 | 20 | [Glasswork](research.md), 3 |
+| 1 fireforged steel | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 2 iron plate, 1 manna residue | 4 | 15 | [Fireforged steel](research.md), 4 |
+| 1 refined manna, 1 manna residue | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 3 raw manna | 2 | 30 |  |
+| 1 manna fuel | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 2 manna residue, 1 water | 3 | 20 | [Manna fuel](research.md), 5 |
+| 1 serpent feed | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 2 manna residue, 2 water | 3 | 20 | [Serpent baskets](research.md), 6 |
+| 1 manna essence | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 4 refined manna, 1 serpent gall, 1 glass | 6 | 10 | [Manna essence](research.md), 7 |
+| 1 living water | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 3 manna essence, 1 serpent scale, 1 logic core | 15 | 4 | [Living water](research.md), 11 |
+| 1 gearset | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 2 iron plate | 3 | 20 |  |
+| 1 circuit | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 3 copper wire, 1 glass | 4 | 15 | [Electronics](research.md), 4 |
+| 1 pot of manna | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 2 refined manna, 1 iron plate | 3 | 20 | [Pots of manna](research.md), 4 |
+| 1 motor | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 2 gearset, 4 copper wire, 1 fireforged steel | 6 | 10 | [Motors](research.md), 5 |
+| 1 heavy frame | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 4 fireforged steel, 3 gearset | 10 | 6 | [Heavy frames](research.md), 7 |
+| 1 logic core | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 5 circuit, 3 refined manna, 1 motor | 12 | 5 | [Logic cores](research.md), 10 |
+| 1 serpent gall | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 2 serpent feed | 6 | 10 | [Serpent baskets](research.md), 6 |
+| 1 serpent scale | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 10 serpent feed, 4 water | 24 | 2.5 | [Shed scales](research.md), 9 |
+
+<!-- /data -->
+
+- One machine makes one thing at a time. Choose it with E.
+- Refining gives residue as well, and stops when that has nowhere to go: see [Residue](factory.md#residue).
+- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods.
+- A felled [serpent](serpents.md) leaves gall and scales, too.
+
+[All pages](README.md) · [Factory](factory.md) · [Trade](trade.md) · [Research](research.md)

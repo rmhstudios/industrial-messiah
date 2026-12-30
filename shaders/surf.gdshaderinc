@@ -1,3 +1,4 @@
+#include "res://shaders/strokes.gdshaderinc"
 // Shared surface model for every building, vehicle, worm and person.
 // Object space triplanar detail from two packed textures (brightness and roughness, slopes), desert dust on
 // anything that faces up, and all machine animation done here so it costs no CPU.
@@ -39,7 +40,7 @@ vec3 unit(vec3 v) { return v / sqrt(max(dot(v, v), 1e-12)); }   // a chip that d
 varying vec4 baked;   // sky seen, worn edge, hollow
 global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
 varying vec3 op; varying vec3 on;
-varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
+varying flat float lamp; varying flat float harm; varying flat float big;   // how bright its lights are, how broken it is, how much larger than it was made
 #ifdef FIRE
 varying vec3 run;
 #else
@@ -62,7 +63,7 @@ varying flat vec3 tone; varying flat vec4 hemmed; varying vec2 seam_at;   // hem
 uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the simulated cloth, native/src/cloth.rs
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
-varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds
+varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds, 3 what you hold yourself while you look through your own eyes
 uniform bool flesh = false;
 const ivec2 CAPE = ivec2(17, 21);
 vec3 cape_at(ivec2 q, int row) { q = clamp(q, ivec2(0), CAPE - 1); return texelFetch(capes, ivec2(q.y * CAPE.x + q.x, row), 0).xyz; }
@@ -220,7 +221,8 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 			float t = max(gears.x - c.z, 0.0), kick = anim == 13 ? 0.16 * smoothstep(0.0, 0.025, t) * exp(-t * 7.0) : 0.42 * smoothstep(0.0, 0.04, t) * exp(-t * 1.8); mat3 m = about_y(mix(c.x, c.y, ease5(0.0, 1.3, since))); to = m * vec3(0.0, 0.0, kick); return m * about_x(kick * (anim == 13 ? 0.22 : 0.10)); }
 		case 14: { float a = 0.4189; vec2 d = normalize(sun.xz + 1e-5); float q = gears.w, s_ = sin(q), k = 1.0 - cos(q); vec3 x = vec3(d.y, 0.0, -d.x);   // leans to the sun
 			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
-		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (smoothstep(0.04, 0.50, f) - smoothstep(0.54, 1.0, f)); to.x = 0.03 * sin(work * T60 * 24.0) * act * smoothstep(0.0, 2.0, to.y); break; }   // the pod floats up its rails and settles again
+		case 15: to = vec3(0.03 * sin(work * T60 * 24.0) * act, 25.0 * fract(work / 6.0), 0.0); break;   // baskets 25 m apart, STEP in eden.py: each goes up to the place of the next one, then it starts over, and nobody sees that
+		case 33: return about_y(TIME * 0.006 + seed * 6.28);   // a cloud turns, hardly to be seen
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
 		case 32: return beast(c, v, uv, uv2, from, to);
@@ -245,7 +247,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 #endif
 
 void vertex() {
-	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
+	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; big = max(pow(abs(determinant(mat3(MODEL_MATRIX))), 0.33333), 0.001); run = vec3(0.0);
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
@@ -258,7 +260,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb == 1.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { away = true; }   // your own arms are never in your view, only what they hold
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { away = true; } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -433,7 +435,15 @@ void fragment() {
 	if (harm > 0.0) {   // soot and bare rust spread over what is badly hit
 		vec2 hu = (op.xz + op.y * vec2(0.7, 0.9)) * 0.16 + shift.xz; float hk = textureGrad(noise_t, hu, dFdx(hu), dFdy(hu)).r * 0.75 + d.r * 0.25, hm = smoothstep(0.66, 0.50, hk + (1.0 - harm) * 0.45); c = mix(c, vec3(0.022, 0.018, 0.015) + c * 0.10, hm * 0.88); ro = mix(ro, 0.92, hm); me *= 1.0 - hm;
 	}
-	vec3 nn = unit(n + g * bump); vec3 wn = unit(bx * nn.x + by * nn.y + bz * nn.z - slope);
+	vec3 rise = vec3(0.0);
+	if (strokes > 0.0 && !chevrons) {
+		float dist = length(VERTEX), keen = 1.0;
+#ifdef FIGURE
+		keen = flesh ? 0.25 : op.y > 1.50 ? 0.35 : 0.60; dist = limb > 2.5 ? 0.0 : dist * 0.5;   // people are small, and a face must stay a face. What you hold out comes nearer and goes with every step and blow: it keeps the finest dabs, or they would change on it all the time
+#endif
+		c = painted(c, op + shift * 8.0, dx / uv_scale, dy / uv_scale, n, dist / (big * abs(PROJECTION_MATRIX[1][1])), keen, rise); rise *= 1.0 - smoothstep(60.0, 260.0, length(VERTEX));
+	}
+	vec3 nn = unit(n + g * bump + rise); vec3 wn = unit(bx * nn.x + by * nn.y + bz * nn.z - slope);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = tint == vec3(0.0) ? 0.0 : 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;

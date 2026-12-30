@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # one.sh GAME.exe : makes the single file out of an exported Windows build and starts it as a server, alone in an empty folder and with nothing stored:
 # the first start has to put the Rust core onto the disk and begin again, the second has to find it there, and a newer build has to replace it. RUN=wine on Linux, with a WINEPREFIX of its own.
+# Then the game keeps itself up to date, see update.sh.
 set -uo pipefail; cd "$(dirname "$0")/.."; PY=$(command -v python3 || command -v python); T=$(mktemp -d); R=0; mkdir "$T/data" "$T/game"; X="$T/game/IndustrialMessiah-windows.exe"
 trap 'rm -rf "$T" 2> /dev/null || true' EXIT
 "$PY" -I tools/ci/pck.py one "$1" "$X" && "$PY" -I tools/ci/pck.py icon "$X" || exit 1; chmod +x "$X"
@@ -21,4 +22,5 @@ for n in first second updated; do
 	if [ "$up" ] && [ -z "$bad" ] && { [ $n != second ] || [ "$again" = 0 ]; }; then echo "ok   $n start"; else echo "FAIL $n start"; tail -n 30 "$U"/logs/* "$T/$n.txt"; R=1; fi
 done
 [ "$(ls "$U"/native/*/ | grep -c messiah)" = 2 ] && [ "$(ls "$U/native" | wc -l)" = 1 ] && cmp "$U"/native/*/messiah_native.dll "$T/new/messiah_native.dll" || { echo "FAIL the core of the newest build lies there, whole and alone"; ls -R "$U/native"; R=1; }
+tests/update.sh "$1" || R=1   # KINDS=one takes the single file alone, the unpacked one runs on another machine
 exit $R

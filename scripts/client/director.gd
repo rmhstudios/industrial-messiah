@@ -42,7 +42,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
@@ -87,8 +87,9 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
 	if n in FLOOD: Stage.base(s); Stage.home(s, 5)
 	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
+	if n in MERCHANTS: s.level = maxi(s.level, Data.CARAVAN.level); s.parts.caravan._look()
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
-	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
+	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, MERCHANTS.get(n, cam_shot[0])))))
 	if n in FLOOD: s.clock = float(o.get("clock", "0.40")); Stage.crew(s, 4); Stage.flood(s, float(o.get("sec", FLOOD[n][0])), int(o.get("storeys", FLOOD[n][1])))
 	s.parts.land.settle()   # as if all that had stood here for a long time
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
@@ -103,9 +104,11 @@ func start() -> void:
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
 	if a.shot in FRUIT: _fruit(); return
+	if a.shot in MERCHANTS: _merchants(); return
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
+	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if String(a.shot).begins_with("along"): _along(); return
 	if a.shot in BIRDS: _birds(); return
@@ -117,6 +120,7 @@ func start() -> void:
 	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
+	if a.shot == "console": _console(); return
 	if a.shot == "chariots": _chariots(); return
 	if a.shot in CROWD: _crowd(); return
 	if a.shot == "carve": _carving(); return
@@ -127,6 +131,7 @@ func start() -> void:
 	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
+	if a.shot == "chains": _chains(); return
 	if a.shot in ["beasts", "beasts_night", "naming"]: _beasts(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
@@ -138,7 +143,7 @@ func start() -> void:
 		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
-		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1)
+		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1); if a.has("mirror"): w.feature("tablets").command("mirror")
 		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
@@ -172,6 +177,33 @@ func _staged(how: int) -> int:
 	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, say = ""}
 	if how == 5: f.list[q.id].merge({say = "", load = {plate = Data.CHARIOT.cart * Data.CHARIOT.carts}}, true); for k: int in f.stops: f.stops[k][1] = 0
 	return q.id
+func _mouse(at: Vector2, b: MouseButton) -> void:
+	for e: InputEventMouse in [InputEventMouseMotion.new(), InputEventMouseButton.new()]:
+		e.position = at; e.global_position = at; if e is InputEventMouseButton: e.button_index = b; e.pressed = true
+		get_viewport().push_input(e, true)
+## `--shot console`: its log with a row of every kind, what completes a line, the log read back, and the smallest it can be over an open window. `--only log,list` takes just those.
+func _console() -> void:
+	done = true; var p := w.player; cam = p.cam; p.pos = w.terrain.at(Vector2(3, 15)); p.yaw = 0.2; p.pitch = -0.05; for i in 20: await RenderingServer.frame_post_draw
+	w.hud.visible = false; for i in 2: await RenderingServer.frame_post_draw
+	var sheet := CanvasLayer.new(); add_child(sheet); var pic := TextureRect.new(); pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image()); sheet.add_child(pic); get_viewport().disable_3d = true; w.hud.visible = true   # as in `_ui`: one picture of the world behind all of them
+	for q in ["log", "list", "wheel", "marked", "read", "small"]:
+		if a.has("only") and not q in String(a.only).split(","): continue
+		Con.wipe(); Con.past = []; Con.place = Rect2(); Con.open(); var v = Con.view; var e: LineEdit = v.entry
+		Con.run("developer 1"); Con.say("Loaded 214 sounds", "dev"); Con.run("developer"); Con.run("developer 0"); Con.run("fovv 80"); Con.run("alias home \"echo home; wait 2; echo there\"; home")
+		Con.say("Can't use cheat command god in multiplayer, unless the server has sv_cheats set to 1.", "warn"); Con.say("Cannot call method 'height' on a null value.   scripts/client/features/chariots.gd:223", "bad"); Con.say("Saved First Expedition", "good"); Con.run("cvarlist con_fi")
+		Con.say("The harvester at the second field stands still, its hopper is full and no seraph has room for it. ".repeat(2).strip_edges())
+		if q == "list": e.text = "con_"; v._ask(); for i in 3: v._step(1)
+		if q == "wheel": v._line("c"); v._ask(); v._step(1); v._step(1); await RenderingServer.frame_post_draw; for i in 2: _mouse(v._btns[4].get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+		if q == "wheel": v._pick = v._top + 7; v._line(v._rows[v._pick][0]); v._put_list()   # the keys at one row, the mouse at another
+		if q == "marked":
+			for i in 3: await RenderingServer.frame_post_draw
+			var r: Rect2 = v.text.get_global_rect(); _mouse(r.position + Vector2(60, 30), MOUSE_BUTTON_LEFT); get_viewport().warp_mouse(r.position + Vector2(300, 210))   # what is marked follows the real pointer
+		if q == "read": Con.run("cmdlist"); v._line("find manna")
+		if q == "small": Con.close(); w.hud.open("stores"); Con.place = Rect2(40, 60, 100, 100); Con.open(); v._line("c"); v._ask()
+		for i in 12: await RenderingServer.frame_post_draw
+		if q == "read": v._roll(-1.0); v.grip._light(true); for i in 6: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT console ", q); v.grip._light(false); Con.close(); if w.hud.win: w.hud.close()
+	get_tree().quit()
 ## `--shot follow` and the like: the pilgrims behind somebody who kneels, from 3 m and from 60 m, at dusk round their shrines, on the way to a store, and the wave of a
 ## movement through all of them in eight moments. `follow_deck`: they wait below a giant, whoever they follow is on its deck. `follow_dark`: they stand still in the thick darkness, and that one goes on. `--act kneel|dead|float|run|sneak` another movement, `--eye x,y,z,lx,ly,lz` another place, from whoever they follow and as that one looks.
 const CROWD := ["follow", "follow_far", "follow_deck", "follow_dark", "vesper", "baskets", "wave", "idle"]
@@ -362,6 +394,23 @@ func _play() -> void:
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## `--shot chains`: a party holds a harvester, from outside, from its wheel, on the map and in the market. `--sub behemoth`: a giant.
+func _chains() -> void:
+	var p := w.player; var s := Net.sim; var wr: Wrath = s.parts.wrath; cam = p.cam; s.fac.add("mast", Vector2i(60, 60), 0); var c := _flat(s); var sub := String(a.get("sub", "")); var big := 5.0 if sub else 1.0; var h := s.spawn("harvester", c, sub); h.maxhp = 1e9; h.hp = 5e8; h.yaw = 0.6; h.hopper = 240.0; h.driver = w.my_id; h.quiet = 1e9; s.players[w.my_id].vehicle = h.id; s.players[w.my_id].pos = w.terrain.at(c)
+	wr.parties = 1; wr.full_of = [22.0, 91.0, 0.0, 48.0]; wr._ask[0] = {what = "dig", id = h.id}; wr._set_out(0); var id: int = wr.bands.keys().back(); var b: Dictionary = wr.bands[id]; b.t = 0.0; wr._come(id, b); var l := wr.of_band(id); for i in l.size(): l[i].pos = c + Vector2.from_angle(i * 1.3) * (14.0 + 12.0 * (big - 1.0) / 4.0)
+	get_viewport().disable_3d = true   # software Vulkan is slow
+	while h.chain == 0 and t < 40.0: s.players[w.my_id].hp = 100.0; await get_tree().process_frame
+	for q in ["hull", "wheel", "map", "market"]:
+		if a.has("only") and not q in String(a.only).split(","): continue
+		p.camera_owned = q == "wheel"; p.control = false; w.hud.visible = q != "hull"; if q == "wheel": p.enter(h.id, h.pos, h.yaw); cam.fov = 60.0
+		if q == "map": w.hud.open("map")
+		if q == "market": w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild()
+		var t0 := t
+		while t - t0 < 1.5:
+			get_viewport().disable_3d = t - t0 < 1.2; s.players[w.my_id].hp = 100.0; if q == "hull": cam.fov = 50.0; cam.look_at_from_position(w.terrain.at(c + Vector2(10, 10) * big) + Vector3.UP * 4.0 * big, w.terrain.at(c) + Vector3.UP * 1.2 * big)
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT chains %s: %s, %d links" % [q, w.feature("wrath").chained, w.feature("wrath")._mm.multimesh.visible_instance_count])
+	get_tree().quit()
 ## `--shot beast`: one worm through everything it does, a picture at each of these moments: what it is doing, seconds into it, camera (right, up, back from
 ## where it comes up), what it looks at. `--only strike,slam`, `--sub old`, `--alone x` without the harvester, `--hp 600` for one that survives.
 const BEAST := [["mound", "approach", 1.6, Vector3(-46, 3, 34), Vector3(0, 2, 12)], ["swell", "emerge", 0.35, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["breach", "emerge", 0.75, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["strike", "emerge", 1.12, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["thrown", "emerge", 1.3, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["rise", "emerge", 1.7, Vector3(-46, 3, 14), Vector3(0, 9, -4)], ["hang", "emerge", 2.6, Vector3(-46, 3, 14), Vector3(0, 9, -6)], ["fall", "emerge", 3.6, Vector3(-46, 3, 14), Vector3(0, 8, -8)], ["over", "emerge", 3.2, Vector3(-40, 5, 20), Vector3(0, 3, 0)], ["slam", "emerge", 4.4, Vector3(-46, 3, 14), Vector3(0, 6, -8)], ["after", "emerge", 4.95, Vector3(-46, 3, 14), Vector3(0, 6, -8)], ["crawl", "circle", 4.0, Vector3(-46, 14, -30), Vector3(0, 2, -14)], ["coil", "circle", 11.0, Vector3(-80, 60, 0), Vector3(-20, 0, 0)], ["dive", "leave", 1.5, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["down", "leave", 4.5, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["tail", "gone", 1.0, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["last", "gone", 4.0, Vector3(-60, 8, -30), Vector3(0, 2, -10)]]
@@ -408,6 +457,21 @@ func _works() -> void:
 				w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [out, name.get_slice(":", 0), k])
 	print("SHOT works draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
+## `--shot tower`: the Tower of Babel from its foot, from across the garden, from as high as anybody flies, by night, and while it is built and taken down. `--only foot,far` takes just those.
+const TOWER := {foot = [0.36, Vector3(-15, 1.7, 14), Vector3(0, 13, 0), 75, 1.0], up = [0.36, Vector3(-9, 1.7, 9), Vector3(0, 60, 0), 75, 1.0], far = [0.33, Vector3(-330, 40, 260), Vector3(0, 150, 0), 60, 1.0], high = [0.40, Vector3(70, 215, 90), Vector3(0, 268, 0), 70, 1.0],
+	night = [0.95, Vector3(-60, 6, 80), Vector3(0, 100, 0), 80, 1.0], rise = [0.36, Vector3(-120, 20, 150), Vector3(0, 130, 0), 85, 0.35], fall = [0.36, Vector3(-120, 20, 150), Vector3(0, 130, 0), 85, -0.5]}
+func _tower() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var b: Factory.B = w.fac.all.values().filter(func(x): return x.type == "seller")[0]; var foot: Vector3 = b.data.xf.origin; p.pos = foot + Vector3(-20, 0, 24)
+	for n: String in TOWER:
+		if a.has("only") and not n in String(a.only).split(","): continue
+		var q: Array = TOWER[n]; w.sky.clock = q[0]; w.st.clock = q[0]; Net.sim.clock = q[0]; w.sky._last = -1.0; cam.fov = q[3]; cam.look_at_from_position(foot + q[1], foot + q[2]); w.builds.young.erase(b.id); w.builds.sinking.erase(b.id); var end := t + 2.5
+		while t < end:
+			RenderingServer.render_loop_enabled = t > end - 0.2; w.builds.set_active(PackedInt32Array([b.id]))   # nobody looks until the last moment. Needs --fixed-fps
+			if q[4] > 0.0 and q[4] < 1.0: w.builds.young[b.id] = q[4]
+			elif q[4] < 0.0: w.builds.sinking[b.id] = [b, -q[4]]
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n); print("SHOT tower ", n, ", triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	get_tree().quit()
 ## `--shot stream`: goods afloat on all three streams and round their bends. `--count` pictures `--step` seconds apart, `--eye x,y,z,lx,ly,lz` from the first bend. `--walk x,z,x2,z2,seconds` sends somebody there and back, `--river x` goes to a river instead. `--self x` sees it through their eyes, `--cut x` lets them strike.
 var _root := Vector2(36, 78)
 ## Where a river near the middle is about knee deep over a few metres.
@@ -587,6 +651,22 @@ func _fruit() -> void:
 	if a.shot == "fruit_eat": f.use(p.target); while f.hold < Data.FRUIT.hold * 0.5 - 0.4: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true; for i in 12: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.shot); get_tree().quit()
+## `--shot merchants`, `merchants_night`: their camp from in front, from behind, from afar, and what you are offered there with 20 of something in the pack.
+const MERCHANTS := {merchants = 0.33, merchants_night = 0.93}   ## name: clock
+func _merchants() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; cam.fov = 55.0; var s := Net.sim; var out := String(a.out).trim_suffix(".png"); var c: Vector2 = s.parts.caravan.at; print("merchants at %s, %.0f m from home" % [c, c.distance_to(s.home())])
+	var d := (s.home() - c).normalized(); var side := d.orthogonal(); var g := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
+	s.glut.refined = s.depth("refined"); s.players[1].pack = {refined = 25, plate = 30}; p.pos = g.call(c + d * 3.0 - side * 0.5, 0.0); p.body_yaw = atan2(d.x, d.y); RenderingServer.render_loop_enabled = false; var begun := t
+	while t - begun < 1.5: await get_tree().process_frame
+	for q in [["", d * 9.0 + side * 3.0, 2.3, 1.3, 50.0], ["_side", d * 3.5 - side * 7.5, 1.9, 1.0, 55.0], ["_back", -d * 8.0 + side * 5.0, 3.6, 1.0, 55.0], ["_far", d * 75.0 + side * 20.0, 6.0, 3.0, 40.0], ["_eyes", Vector2.ZERO, 0.0, 0.0, 70.0]]:
+		if a.has("only") and not (String(q[0]).trim_prefix("_") if q[0] else "front") in String(a.only).split(","): continue
+		w.hud.visible = o_hud() or q[0] in ["_eyes", "_far"]
+		if q[0] == "_eyes": p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = g.call(c + d * 3.6 - side * 0.3, 0.0); p.yaw = atan2(d.x, d.y); p.body_yaw = p.yaw; p.pitch = -0.12
+		else: cam.look_at_from_position(g.call(c + q[1], q[2]), g.call(c, q[3])); cam.fov = q[4]
+		if q[0] == "_far": p.pos = g.call(c + q[1], 0.0)   # the mark over it is for whoever is far away
+		RenderingServer.render_loop_enabled = true; for i in 10: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + q[0] + ".png"); print("SHOT %s%s  %s" % [a.shot, q[0], p.target.get("text", "")]); RenderingServer.render_loop_enabled = false
+	get_tree().quit()
 ## `--shot belly`: swallowed with a friend, through your own eyes and with the real rules: across, the throat, a blow on the wall, the lamp above. `--shot bulge`: a serpent
 ## with somebody in it beside an empty one, from 40 and 60 m, the cough, the flight, and who comes out of it. `--who 3,8` dresses the two, `--only` takes just some pictures.
 func _jonah() -> void:
@@ -1103,7 +1183,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1192,6 +1272,7 @@ func _hanging() -> void:
 	if _full == 1 and a.has("hole"): var h := Net.sim.fac.add("belt1", Vector2i(_room / 2.0) - Vector2i(8, 8), 0); w.placed([h.id, h.type, h.pos, h.rot, h.hp, "", ""], false)
 	if _full == 1: _full = 2; Probe.go(); f.hang(part.list[-1].id); Probe.lap("hang")
 	var e := w.terrain.at(_room + Vector2(int(minf(since, 5.0) * 12.0) * 2 - 120, 20)); p.pos = e; p.vel = Vector3.ZERO; p.cam.look_at_from_position(e + Vector3(0, 20, 0), w.terrain.at(_room + Vector2(e.x - _room.x, 0)))
+	if a.has("mirror") and _full == 2 and f.turns & 4 != (4 if since > 2.0 and since < 4.0 else 0): Probe.go(); f.command("mirror"); Probe.lap("mirror")   # there and back
 	if since > 5.5 and _full == 2: _full = 3; Probe.go(); f.press(); Probe.lap("lay")
 	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
 	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)
@@ -1282,7 +1363,7 @@ func _feast() -> void:
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
 const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale"]
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -1329,6 +1410,9 @@ func _ui() -> void:
 		match q:
 			"toasts": h.toast("Not enough water in your stores", "bad"); h.toast("Contract delivered. House of Pison pays ◎ 3,900", "good"); secs = 0.5
 			"deed": h.ach_busy = false; h.ach_q = []; s.time = 9999.0; await get_tree().create_timer(0.6).timeout; h.achievement("first_harvester")
+			"console", "console_small":
+				Con.deaf = false; Con.wipe(); Con.place = Rect2(40, 60, 1, 1) if q == "console_small" else Rect2(); Con.open(); Con.run("cvarlist"); var v = Con.view; v._line("c"); v._ask()
+				if q == "console_small": v._rows = [["voice_enable", "Open microphone"], ["engine_no_focus_sleep_and_longer_than_any", "Exclusive fullscreen"], ["cl_firstperson_vehicle", "1"], ["condump", ""]]; v._put_list()   # below the title, or it would rightly be over that
 			"tip": h._tips.append(["water", h.GAUGES.water[1], h.r_wa]); h._say()
 			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.toast("RAID. House of Hiddekel \"Thou art weighed, and found wanting.\"", "raid"); secs = 1.4
 			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
@@ -1383,8 +1467,9 @@ func _ui() -> void:
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
-		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
+		w.feature("votes").step(0.0); for l in _misfits(h) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
 		if q == "reins": p.on = 0; p.seat = 0
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
@@ -1407,17 +1492,18 @@ func _ui() -> void:
 		if is_instance_valid(h.last): h._stay(); p.control = false
 	get_tree().quit()
 ## What does not fit: plates over each other or off the picture, letters outside their plate, letters over letters. Works without a screen, see tests/ui.sh.
-func _misfits(h) -> Array:
-	var out := []; var all := Rect2(Vector2.ZERO, h.root.size).grow(13.0); var plates: Array = h.root.find_children("*", "PanelContainer", true, false).filter(func(c): return c is UI.Plate and c.is_visible_in_tree() and _clearly(c) and not c.is_queued_for_deletion())
+func _misfits(h, at: Control = h.root) -> Array:
+	var out := []; var all := Rect2(Vector2.ZERO, h.root.size).grow(13.0); var plates: Array = at.find_children("*", "PanelContainer", true, false).filter(func(c): return c is UI.Plate and c.is_visible_in_tree() and _clearly(c) and not c.is_queued_for_deletion())
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
-		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
-		var mid: Vector2 = h.radar.global_position + h.RC; if h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
+		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and (at == h.root or not Con.view.list in [c, o]) and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		var mid: Vector2 = h.radar.global_position + h.RC; if at == h.root and h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
+	var gone := at.get_children().filter(func(g): return g.is_queued_for_deletion())   # a window that was made anew: the old one is away before the next picture, as with the plates above
 	var seen := []
-	for l: Control in h.root.find_children("*", "Label", true, false) + h.root.find_children("*", "Button", true, false) + h.root.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
-		if not l.is_visible_in_tree() or not _clearly(l) or l.get("text") == "" and l.get_child_count() == 0: continue
+	for l: Control in at.find_children("*", "Label", true, false) + at.find_children("*", "Button", true, false) + at.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
+		if not l.is_visible_in_tree() or not _clearly(l) or gone.any(func(g): return g.is_ancestor_of(l)) or l.get("text") == "" and l.get_child_count() == 0: continue
 		var r := l.get_global_rect(); var sc := l.get_parent(); var holder: Control = null
-		while sc and sc != h.root:
+		while sc and sc != at:
 			if sc is UI.Plate and holder == null: holder = sc
 			if sc is ScrollContainer: break
 			sc = sc.get_parent()

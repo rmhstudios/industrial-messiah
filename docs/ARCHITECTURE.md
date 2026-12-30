@@ -43,8 +43,19 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh. Capes are cloth in `native/src/cloth.rs` |
 | `Fx`, `Sfx` | Pooled dust, sparks, beams, sound |
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
-| `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Solid` | What of a building is in the way, see "Buildings are solid where their models are" |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
+
+### Buildings are solid where their models are
+
+`Solid.tris` takes the triangles of a model, `NativeSolid` (`native/src/solid.rs`) turns them into columns of 12.5 cm, once per game and behind the loading cover. Whoever changes a model changes its shape with it, there is nothing to set by hand. What no body can get to is filled, and a shape ends at the tiles of its building.
+
+- **What counts.** The part `body`, and those in `Data.BODY` that move only within their own shape. Leaves, flowers, cloth and flames are listed in `Data.SOFT`, by material, or by model and material where the same material is solid elsewhere. `thin` is for stalk and leaves in one surface: only pieces as thin as a leaf are left out.
+- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (shade, sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
+- **`Player.surface(p)`** gives `[height, building of the tile]`, and a third entry where no body can stand. `Player.slid` moves any body, `Solid.go` your own.
+- **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
+- Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
 
 ## Parts and features
 
@@ -118,6 +129,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `research` | technology | |
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
 | `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | |
+| `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
+| `robbed` | house | A party took a load of manna |
 | `fell`, `rose` | | A player died, and stands again |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
@@ -158,6 +171,16 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
+## Who sends raiders
+
+No clock does. What the crew decides angers the house whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. `Data.WRATH` holds every number. A new decision is one call: `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
+
+- **Wrath** is `full_of`, one number per house. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid comes at `full()`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
+- **A band** is `Ent.band`, given by `muster(kind, house, at, budget, opts)`. Whatever counts raiders, frees something when they fall or sends them home asks `of_band(id)`, never for all enemies. Never more than `WRATH.awake` are awake. A part that musters a kind of its own, neither `party` nor `raid`, looks after that band itself, `drop(id)` included.
+- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings.
+- **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
+- **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
+
 ## Changing how the world runs
 
 A part that makes something faster, dearer or impossible for everybody does not touch the rule. It answers `mod(key)` with a factor, 1.0 being as always, and calls `Sim.mods_changed()` whenever an answer changes. `Sim.mod(key)` multiplies what all parts say and remembers it for the tick, so it may be asked for every machine. Clients get those that are not 1 in the slow state `mods` and ask `World.mod(key)`.
@@ -180,7 +203,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
 | `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `_giant` |
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
-| `raids` | Clock to the next raid | `_raid_second` |
+| `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
 | `contracts` | Clocks of contracts | `_contracts_second` |
 | `thirst` | Water lost | `_thirst` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
@@ -280,9 +303,62 @@ A new building needs one, also when a part brings it, but only one for each vers
 
 Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
+## The console
+
+| File | What |
+|---|---|
+| `scripts/cvars.gd` | The language: variables, commands, aliases, `wait`, completion. Knows nothing of the game |
+| `scripts/console.gd`, `scripts/client/con_view.gd` | The autoload `Con`: log, history, keys, what the engine writes. The window |
+| `scripts/con_commands.gd`, `scripts/client/features/dev.gd` | What happens on this machine: settings, binds, files, sessions, noclip, readings |
+| `scripts/sim/parts/dev.gd` | What changes the shared world, and who may |
+
+**A setting** is a variable by itself, made from its row in `Settings.DEFS`. Where Source has a name for it, add that to `ConCommands.NAMES`.
+
+**A variable or command of this machine**: `Con.c.add_var(name, default, help, flags, {low, high, options, changed})`, `Con.c.add_cmd(name, run, help, flags, complete)`, from a `_ready` at the start. What comes later is not in `config.cfg` yet when that is read. Names are small letters.
+
+**A command of the host**: a row in `Dev.CMDS` and a function `_do_NAME(q)`. It answers with `_did` when it had an effect, which marks the world, and with `_no` when not. A variable: a row in `Dev.VARS`. Every key of `Data.MODS` has one already, `sv_mod_KEY`.
+
+`CHEAT` needs `sv_cheats 1`. `SERVER` is decided by the host. `ADMIN` only the host, the console of a server or `rcon` may do. `PROTECTED` is never shown, logged or written down. With `sv_cheats 0` every cheat variable goes back to its default.
+
+**Cheats and deeds.** `Dev.cheated` is saved, goes over with the flood and silences `Sim.ach` for good. Whatever a client awards by itself has to ask for it, as `World.onward` does.
+
+**Names.** The console says and completes the words on screen, through `Cvars.slug`, never those of the code.
+
+## Updates
+
+A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/core.gd` swaps, `native/src/install.rs` has the locks and the renaming. `main.update` is null in the editor, in tests, under Steam (`SteamAppId`) and where there is no build for the system. The menu shows its `state`. A server does it only with `--update x`.
+
+1. **Ask.** 2 s after the menu is up and every hour, for the newest numbered release on GitHub. `latest` is a pre-release and never counts. Versions are compared number by number.
+2. **Load**, in a thread, also while somebody plays: at full speed alone, at most 500 KB/s with others in the game. A line that was cut goes on where it stopped. The SHA-256 has to be the one that GitHub names, and without one nothing is loaded.
+3. **Unpack** beside the game, never over it. The new version is started once from there without a window (`--trial FILE`, answered at the top of `core.gd`) and has to write that file. Then `ready`, last of all.
+4. **Swap** at the next start, or when the player says so: `core.gd` runs before everything else, moves the old files to `old/` and the new ones into their place, and starts the game again with the same arguments. Names that the player gave to the game stay. The `.pck` goes last: until then the old rules are the ones that start, and they finish the work. The new version tidies up.
+
+**Rule: whatever happens, a game can be started, and it is the old one or the new one**, with one gap on Windows, see below. A version that does not answer `--trial` never reaches anybody by itself, so keep that as it is: the one that asks is always older. A player never hears of a failure, it goes to the log.
+
+| What goes wrong | What happens |
+|---|---|
+| No line, GitHub does not answer, the line is cut | Five tries without a byte, then again in an hour. What has come is kept, also when the game ends |
+| The file is not what GitHub says it is | Thrown away. The next start of the game tries again |
+| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. The menu says *Get* |
+| The folder may not be written, or macOS runs the app from a hidden copy (`AppTranslocation`) | Nothing is loaded. The menu says *Get* and opens the page |
+| Disk nearly full | Three times the size has to be free, else nothing is loaded |
+| Another game or server runs from the same folder | No swap: it would read its new `.pck` at the old places. The next start tries again |
+| A file cannot be moved (virus scanner) | Tried for a second, then all of it is undone. This version is not loaded again, the menu says *Get* |
+| Power cut in the middle of a swap | The next start finishes it. The gap: Windows cannot exchange a program that runs in one step. Cut just between its two names, the `.exe` lies in `IndustrialMessiah-update\old` and has to be moved back by hand |
+| Automatic updates are switched off | What was loaded is thrown away |
+| The player has put another version there by hand | What was staged is thrown away |
+| Tagged without raising `Data.VERSION` | Loaded once and not again: what was put in is noted by its tag |
+
+| Where | What |
+|---|---|
+| `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
+| `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
+
+The files of a release are called `IndustrialMessiah-TAG-windows.exe`, `windows.zip`, `macos.zip` and `linux.tar.gz`, see `tools/ci/release.sh`: games out there look for exactly these. Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
+
 ## Adding things
 
-**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
+**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Data.TOP`. Where a body meets it follows from the model. Leaves or cloth in a material that is solid elsewhere need an entry in `Data.SOFT`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 

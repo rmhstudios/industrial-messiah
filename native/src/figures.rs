@@ -310,14 +310,16 @@ impl Fig {
             if self.anim == DEAD { let v = dir_len(self.vel, self.face.x); self.way = if v > 2.5 { -1.0 } else if v < -1.0 || hash(self.seed.wrapping_add(self.steps)) > 0.45 { 1.0 } else { -1.0 }; }   // running they fall on their face
             if self.anim == FALL { self.way = if ahead(0) > ahead(1) { 1.0 } else { -1.0 }; } if self.was == DEAD && !full { self.squat = Spring { x: 0.60, v: 0.0 }; }
             if full { self.off[1].x -= self.drop.x * self.ik; self.drop = Spring::default(); }
-            if matches!(self.was, FALL | TUMBLE) && !full { let f = -self.fell; self.squat.v += (0.30 * f + 0.016 * f * f).clamp(0.0, 7.0); self.lean[0].v += (self.fell * 0.10).max(-1.4); }   // the knees take the landing
+            if matches!(self.was, FALL | TUMBLE) && !full { let f = -self.fell; self.squat.v += (0.30 * f + 0.016 * f * f).clamp(0.0, 7.0); self.lean[0].v += if self.eyes.is_some() { 0.0 } else { (self.fell * 0.10).max(-1.4) }; }   // the knees take the landing
         }
         let slow = if self.squat.x > 0.30 { 0.16 } else { 0.10 }; self.squat.to(0.0, slow, dt); if !matches!(self.anim, FALL | TUMBLE) { self.fell = 0.0; }
         self.walk(dt, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik = if full { 0.0 } else { (self.ik + (ik_to - self.ik).clamp(-st, st)).clamp(0.0, 1.0) }; let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
         // Eyes: as far as a neck and a spine go. What is behind you, you do not stare at.
         let l = wrap(self.look - self.face.x); let see = 1.0 - s(1.9, 2.6, l.abs()); let look = self.head.to(if matches!(self.anim, DEAD | TUMBLE) { 0.0 } else { l.clamp(-1.25, 1.25) * see }, 0.075, dt); let nod = self.nod.to(if matches!(self.anim, DEAD | DODGE | TUMBLE) { 0.0 } else { self.eye * mix(0.35, 1.0, see) }, 0.05, dt);
         let (sy, cy) = self.face.x.sin_cos(); let local = |v: Vector3| Vector3::new(v.x * cy - v.z * sy, v.y, v.x * sy + v.z * cy); let a = local(self.acc); let lv = local(self.vel);
-        self.lean[0].to((lv.z * 0.037 + a.z.clamp(-18.0, 18.0) * 0.011).clamp(-0.46, 0.30), 0.07, dt); self.lean[1].to((-lv.x * 0.010 - a.x.clamp(-18.0, 18.0) * 0.011 + spin.clamp(-6.0, 6.0) * lv.z * -0.0035).clamp(-0.28, 0.28), 0.07, dt);
+        // Who looks out of this body stays upright: the view hangs from its neck, and a head that swings with every start and stop makes people sick.
+        let own = if self.eyes.is_some() { 0.12 } else { 1.0 };
+        self.lean[0].to((lv.z * 0.037 + a.z.clamp(-18.0, 18.0) * 0.011).clamp(-0.46, 0.30) * own, 0.07, dt); self.lean[1].to((-lv.x * 0.010 - a.x.clamp(-18.0, 18.0) * 0.011 + spin.clamp(-6.0, 6.0) * lv.z * -0.0035).clamp(-0.28, 0.28) * own, 0.07, dt);
         for i in 0..2 { let ahead = -local(self.foot[i].at - self.pos).z / c; let a = &mut self.arm[i]; let from = a.x; a.to(ahead.clamp(-0.6, 0.6), 0.030, dt); let most = 6.5; if (a.x - from).abs() > most * dt { a.x = from + (a.x - from).signum() * most * dt; a.v = a.v.clamp(-most, most); } }
 
         // Pose of the upper body, then what the legs and eyes add to it.
@@ -326,10 +328,10 @@ impl Fig {
         if self.eyes.is_some() && self.anim == HEAVY { r[ARML] = [0.55, -0.35, -0.12]; r[FOREL][0] = 1.25; }   // the other arm stays out of the picture
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
-            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);
-            off.y += -low + if air { 0.045 * u } else { mix(-0.018, mix(0.012, -0.035, u), x.abs()) }; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
+            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u * own; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x * own, 0.028, dt);
+            off.y += -low - 0.018 + (if air { 0.045 * u + 0.018 } else { mix(0.0, mix(0.030, -0.017, u), x.abs()) }) * own; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * own * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
             let feet = (wrap(self.foot[0].yaw - self.face.x) + wrap(self.foot[1].yaw - self.face.x)) * 0.5; let lag = self.lag.to(if self.going { 0.0 } else { feet.clamp(-0.6, 0.6) * 0.45 }, 0.05, dt);
-            let give = self.squat.x; off.y -= give; r[TORSO][0] -= give * 1.5; r[HEAD][0] += give * 1.0; r[ARML][2] -= give * 1.3 * steady; r[ARMR][2] += give * 1.3 * steady; r[ARML][0] += give * 0.9 * steady; r[ARMR][0] += give * 0.7 * steady;
+            let give = self.squat.x * own.max(0.5); off.y -= give; r[TORSO][0] -= give * 1.5; r[HEAD][0] += give * 1.0; r[ARML][2] -= give * 1.3 * steady; r[ARMR][2] += give * 1.3 * steady; r[ARML][0] += give * 0.9 * steady; r[ARMR][0] += give * 0.7 * steady;
             r[BODY][1] += self.hip.x + lag - (l - q) * mix(0.14, 0.22, u) * sway; r[BODY][2] += x * mix(-0.045, -0.03, u) + self.lean[1].x * 0.4; r[BODY][0] += self.lean[0].x * 0.35; r[TORSO][1] += -(self.hip.x + lag) * 0.9 + (l - q) * 0.10 * steady; r[TORSO][2] += self.lean[1].x * 0.6 + x * mix(0.045, 0.03, u); r[TORSO][0] += self.lean[0].x * 0.65; r[HEAD][0] -= self.lean[0].x * 0.75; r[HEAD][2] -= self.lean[1].x * 0.7;
         }
         if !matches!(self.anim, DODGE | DEAD | TUMBLE) { let body = if matches!(self.anim, BLOCK | AIM | WIND) { 0.5 } else if matches!(self.anim, CARRIED | FLOAT) { 0.0 } else { 0.30 }; r[TORSO][1] += look * body * mix(1.0, 0.6, self.run.x); r[HEAD][1] += look * (1.0 - body * mix(1.0, 0.6, self.run.x)); r[TORSO][0] += nod * 0.22; r[HEAD][0] += nod * 0.50; }
@@ -424,10 +426,10 @@ impl Fig {
         let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt);
         // Swings keep a part of the turn of the body, else the blade would leave the picture.
         let own = match self.anim { LIGHT => 0.22, HEAVY => 0.25, SMITE => 0.50, _ => 0.0 }; for (k, w) in [r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own].into_iter().enumerate() { self.swing[k].to(w, 0.014, dt); }
-        self.jolt[0].to((-self.acc.y * 0.0030).clamp(-0.06, 0.05), 0.055, dt); self.jolt[1].to((flat(self.acc).dot(fwd(yaw)) * 0.0016).clamp(-0.03, 0.03), 0.07, dt); if hold < 0.002 { return; }
-        let late = (self.sway[0].x - want).clamp(-0.12, 0.12); let down = self.stow * self.stow * (3.0 - 2.0 * self.stow); let (ya, pi) = (want + late, pitch.clamp(-0.95, 1.1) + (self.sway[1].x - pitch).clamp(-0.10, 0.10) - down * 0.55);
+        self.jolt[0].to((-self.acc.y * 0.0015).clamp(-0.03, 0.025), 0.055, dt); self.jolt[1].to((flat(self.acc).dot(fwd(yaw)) * 0.0005).clamp(-0.01, 0.01), 0.07, dt); if hold < 0.002 { return; }
+        let late = ((self.sway[0].x - want) * 0.5).clamp(-0.06, 0.06); let down = self.stow * self.stow * (3.0 - 2.0 * self.stow); let (ya, pi) = (want + late, pitch.clamp(-0.95, 1.1) + ((self.sway[1].x - pitch) * 0.5).clamp(-0.05, 0.05) - down * 0.55);
         let view = Basis::from_axis_angle(Vector3::UP, ya) * Basis::from_axis_angle(Vector3::RIGHT, pi) * Basis::from_axis_angle(Vector3::BACK, late * -0.5) * turn([self.swing[0].x, self.swing[1].x, self.swing[2].x]); let neck = v3(PIVOT[HEAD]); let at = m[TORSO] * neck; let body = m[TORSO].basis.orthonormalized().get_quaternion();
-        let b = Basis::from_quaternion(body.slerp(view.orthonormalized().get_quaternion(), hold)); let bob = (self.phase * TAU).sin() * 0.012 * s(0.5, 4.0, flat(self.vel).length()); let up = Vector3::new(bob * 0.8, 0.055 + bob.abs() + self.jolt[0].x - down * 0.34, -0.05 + self.jolt[1].x) * hold;
+        let b = Basis::from_quaternion(body.slerp(view.orthonormalized().get_quaternion(), hold)); let bob = (self.phase * TAU).sin() * 0.006 * s(0.5, 4.0, flat(self.vel).length()); let up = Vector3::new(bob * 0.8, 0.055 + bob.abs() + self.jolt[0].x - down * 0.34, -0.05 + self.jolt[1].x) * hold;
         let frame = Transform3D::new(b, at + b * up - b * neck); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { let p = v3(PIVOT[j]); let up = PARENT[j]; m[j] = if up == TORSO { frame } else { m[up] } * Transform3D::new(q[j], p - q[j] * p); }
     }
 }
@@ -564,6 +566,8 @@ impl NativeFigures {
     #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on && yaw.is_finite() && pitch.is_finite() { Some((yaw, pitch)) } else { None }; if !on { f.hold = Spring::default(); } } }
     /// From the feet to the base of the skull, as last posed.
     #[func] fn neck(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::UP * 1.58, |f| Basis::from_axis_angle(Vector3::UP, f.face.x) * (f.out[TORSO] * v3(PIVOT[HEAD])) * f.scale + Vector3::UP * f.step_y.x) }
+    /// Your own eye goes after the neck, up and down more slowly than aside: steps are not for the stomach.
+    #[func] fn head(eye: Vector3, neck: Vector3, dt: f32) -> Vector3 { let k = 1.0 - (-dt * 11.0).exp(); let d = neck - eye; let up = 1.0 - (-dt * if d.y.abs() < 0.12 { 4.0 } else { 9.0 }).exp(); eye + Vector3::new(d.x * k, d.y * up, d.z * k) }
     /// The same action again, from the start. Whoever is carried kicks.
     #[func] fn restart(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.t = 0.0; f.combo += 1; f.was = -1; } }
     /// Seconds from the start of a quick and of a heavy cut until the edge meets what stands before you.

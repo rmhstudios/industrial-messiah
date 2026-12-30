@@ -9,19 +9,21 @@ const BUTTONS := {JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_B
 ## What each button does in each situation. Hints read it too. `more` counts while View is held. Keep the README in step.
 const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = "build", rb = "sneak", lt = "guard", rt = "hit", l3 = "run", r3 = "overview", up = "closer", down = "farther", left = "remove", right = "shield", start = "pause"}
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
+const LAY := {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
 static var MAP := {
-	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
+	foot = FOOT, place = _with(FOOT, LAY), hang = _with(_with(FOOT, LAY), {lt = "mirror"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), soar = _with(SEAT, {ls = "wings", rt = "beat", lt = "stoop", a = "hit"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
 ## The same actions on the keyboard, as short as a hint needs them.
 const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", rein = "S", climb = "SPACE", descend = "CTRL", beat = "SPACE", stoop = "CTRL", wings = "W S", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C"}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. Free on the keyboard: Z and the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
+## one, so it also counts while another is open. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
 static var EXTRA := {
 	tablets = [KEY_O, "l3", true],
 	dye = [KEY_U, "x", false],
 	jawbone = [KEY_4, "swap", false],
+	mirror = [KEY_Z, "guard", false],
 	games = [KEY_Y, "r3", true],
 }
 static func extra(k: Key, window: bool) -> String:

@@ -1,0 +1,76 @@
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES -->
+# Trade
+
+Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one.
+
+## The mast
+
+Raise one trade mast and press P anywhere: buying and selling work from any distance, and nothing has to be carried. Without a mast you can neither sell nor buy by hand. Contracts, gifts, charters and the Tower of Babel need none.
+
+## Prices
+
+![The market: each good with its stock, its price and a bar for how much of the full price is left](img/market.jpg)
+
+Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left.
+
+- **Falling.** Once you have sold as many as the depth, the price is down to 37 %. After twice as many it is at 14 %. It falls with every single piece, so selling in small lots brings no more than selling all at once.
+- **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass.
+- **Selling all the time.** A line that sells a ninth of the depth every minute settles at 37 % of the price, and that is the most one good can earn. A line that sells more earns less. At half that rate you keep 61 % of the price and still earn 82 % of the most.
+
+For Solo that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
+
+**What makes the market deeper:** a Group has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
+
+## Buying
+
+The market sells iron plates, copper wire, gearsets and glass for four times their full price. That price never moves. What you buy has to fit into your stores.
+
+## Merchants
+
+![The camp of the merchants: a striped awning with two of them behind a table, an ass on each side](img/merchants.jpg)
+
+From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 m from home. Bring them a sample and the price of that thing rises at once, for the whole crew.
+
+1. Take at least 20 of one thing into your pack. Pick something whose price has fallen far.
+2. Find the camp on the map (M), a green dot.
+3. Press **E** in front of them. The line shows the price before and after. If you carry several things, they take the one that gains the most.
+
+- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: in a Group with four it is 17 %.
+- Above the full price it sinks back by itself, as fast as a low price recovers.
+- They then move on, at least 250 m away, and do not take the same thing twice in a row.
+- Nothing can be built within 7 m of the camp.
+
+## Tower of Babel
+
+![The Tower of Babel](img/tower.jpg)
+
+It sells by itself whatever streams bring it, up to 600 items a minute with full power, at the same falling price as the market. It takes every kind of good: put a discerning eye before it if something should stay. More towers sell faster, but the price is one for all of them.
+
+A friend who lies in a stream can be sold here as well, see [Pranks and rescue](pranks-and-rescue.md).
+
+## Contracts
+
+![The market, page Contracts: two contracts above, your standing with the four houses below](img/contracts.jpg)
+
+From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
+
+1. **Accept** within 10 minutes. An offer that you let pass costs nothing.
+2. **Deliver** within 20 minutes. All of it has to lie in your stores at once, and you can deliver from anywhere.
+
+- A contract pays 1.6 times the full price of the goods and does not lower the market price. For a flooded good that is much more than the market gives.
+- Houses ask for what they want and you have already made, more of it the more you have made. If you have made none of that, they ask for plates or gearsets.
+- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8.
+
+## Gifts and standing
+
+*Send gift* under *Contracts* raises your standing with one house by 15. It costs 200 talents at the start and 2.1 times as much with every rank up to rank 12:
+
+| Rank | 0 | 3 | 6 | 9 | 12 and later |
+|---|--:|--:|--:|--:|--:|
+| Solo, talents | 200 | 1,850 | 17,150 | 158,860 | 1,471,170 |
+
+A Group pays twice that. An early gift is the cheap one, and standing does not fade by itself.
+
+Standing goes from -40 to 100. From 40 on a house is angered only half as easily by what you do on its fields, below 0 more easily. A gift also takes away 19 % of the wrath that brings a raid, and a filled contract angers the rival of that house by 8 %. *Contracts* shows the wrath of each. What angers them and whom they send: [Houses and raids](houses-and-raids.md).
+
+[All pages](README.md) · [Items and recipes](items-and-recipes.md) · [Manna and ranks](manna-and-ranks.md) · [Houses and raids](houses-and-raids.md)

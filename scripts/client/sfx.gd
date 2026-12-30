@@ -23,7 +23,10 @@ func _process(dt: float) -> void:
 	_quiet += dt; if muted or _quiet < _again: return
 	if AudioServer.get_time_since_last_mix() < 1.0: _again = 1.5; return
 	_quiet = 0.0; _again = minf(_again * 2.0, 60.0); var d := AudioServer.output_device; AudioServer.output_device = "Default"; if d != "Default": AudioServer.output_device = d
-func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
+const LOUD := 0.32   ## what 100 % is: half as loud to the ear as the files are
+## How loud the music or the effects are now. Voices have their own bus, so the crew is heard in the background too.
+func loud(b: String) -> float: return 0.0 if Settings.v.hush and Settings.away else LOUD * (Settings.v.music if b == "Music" else Settings.v.sfx)
+func _vol() -> void: _bus("Master", Settings.v.master); for b in ["Music", "Effects"]: _bus(b, loud(b))
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 
 func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:
@@ -53,7 +56,7 @@ func scene(w: World, dt: float) -> void:
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
-		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot", dove = "glide", eagle = "glide"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot", dove = "glide", eagle = "glide"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
 		if k == "" or not bank.has(k) or e.kind == "worm" and e.state == "pen" or k == "chariot" and e.hopper < 0.5: continue
 		if e.kind in Data.FLIES and not e.driver and e.state != "home" or e.kind == "harvester" and not e.driver and not e.auto: continue
 		if k == "glide":   # the air over its feathers, the faster the louder and higher

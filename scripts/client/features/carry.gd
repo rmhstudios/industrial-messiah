@@ -100,7 +100,7 @@ func _fly(q: int, dt: float) -> void:
 	if b.is_empty() or not Sim.stands(b.on, b.seat) or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
 	if a.down == 0.0:
 		a.v.y -= Player.G * dt; var s := p.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
-		var f: float = p.surface(a.at)[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)
+		var f: float = p.surface(a.at, Solid.STEP + maxf(0.0, -a.v.y * dt))[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)
 	else: a.down += dt; if a.has("spot"): a.at = w.feature("village").off_deck(a.spot)
 	if a.ease == 0.0:
 		var shown: float = b.beat.lag + 0.1   # what they say is drawn that much later
@@ -166,9 +166,9 @@ func _float(dt: float) -> void:
 func _above(ground: float, dt: float) -> Vector3:
 	var p := _me(); var top := ground; var hole := drift.under; var way := Vector3(drift.dir.x, 0, drift.dir.y)
 	for i in range(-6, 5):   # half a second ahead, and back to where the camera is
-		var b: Factory.B = w.fac.at(Factory.tile(p.pos + way * (drift.speed * 0.1 * i if i > -3 else p.dist * (i + 2) * 0.25))); if b == null or Factory.beltlike(b) and b.kind != "tunnel": continue
+		var q := p.pos + way * (drift.speed * 0.1 * i if i > -3 else p.dist * (i + 2) * 0.25); var b: Factory.B = w.fac.at(Factory.tile(q)); if b == null or Factory.beltlike(b) and b.kind != "tunnel": continue
 		if b.kind == "tunnel" and i > -3: hole = true
-		top = maxf(top, b.data.xf.origin.y + Data.TOP.get(b.type, 2.0))
+		top = maxf(top, maxf(b.data.xf.origin.y + Data.TOP.get(b.type, 2.0), w.solid.ground(Vector3(q.x, q.y + 12.0, q.z), 0.0).x))
 	return Vector3(p.pos.x, lerpf(p.focus.y if p.focus.is_finite() else p.pos.y, top, 1.0 - exp(-dt * 8.0)), p.pos.z) if hole else Vector3.INF
 ## Up, wherever they are: just out of a burrow the body is still coming up.
 func _stand(v: Vector3) -> void: var p := _me(); drift = null; p.unbind(); _rise(); p.vel = v; p.grounded = false; p.anim = 0

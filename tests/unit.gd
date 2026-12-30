@@ -33,6 +33,49 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## A sample lifts a price that has fallen, never above the most, and less the more people are here.
+func test_caravan_price() -> void:
+	var C := Data.CARAVAN; ok(is_equal_approx(Caravan.lifted(4.0, 10.0, 1.0, 1), 4.0 * exp(C.lift)) and Caravan.lifted(9.0, 10.0, 1.0, 1) == 10.0 * C.high, "from 40 %% to %.1f, and no higher than the most" % Caravan.lifted(4.0, 10.0, 1.0, 1))
+	ok(Caravan.lifted(13.0, 10.0, 1.0, 1) == 13.0 and Caravan.lifted(1.0, 10.0, 1.0, 0) == Caravan.lifted(1.0, 10.0, 1.0, 1), "nothing is made cheaper"); var was := INF
+	for q in [[1.0, 1], [2.0, 2], [2.0, 4], [2.0, 8]]: var x := Caravan.lifted(1.0, 10.0, q[0], q[1]); ok(x < was and x > 1.0, "%s: %.2f" % [q, x]); was = x
+	var worth := func(k): return Data.ITEMS[k].value
+	var low := func(k): return Data.ITEMS[k].value * (0.4 if k == "canned" else 1.0)
+	ok(Caravan.pick({raw_spice = 60, canned = 20}, "", worth, low, 1.0, 1) == "canned" and Caravan.pick({raw_spice = 60, canned = 20}, "canned", worth, low, 1.0, 1) == "raw_spice", "what gains most, but not what they had last")
+	ok(Caravan.pick({canned = C.sample - 1, nonsense = 99}, "", worth, low, 1.0, 1) == "" and Caravan.pick({plate = 50}, "", worth, func(k): return Data.ITEMS[k].value * C.high, 1.0, 1) == "", "nothing that is too little, unknown or as dear as can be")
+## Whoever stands among them gives twenty of one thing. The price rises, falls again by itself and by selling, and they are gone to another place.
+func test_caravan() -> void:
+	var C := Data.CARAVAN; var s := sim(); s.raid_t = 1e9; var said := []; s.emit = func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	s.join(1, "A"); var c: Caravan = s.parts.caravan; var p: Sim.P = s.players[1]; s.level = C.level - 1; c.second(); ok(not c.at.is_finite() and c.state().is_empty() and c.keep().is_empty(), "nobody before their rank")
+	s.level = C.level; c.second(); ok(c.at.is_finite() and s.fac.kept(c.at) and said.size() == 1, "they come, and it is said once: %s" % [said]); ok(s.fac._barred(c.at) == "The merchants are camped here", "nobody builds in their camp")
+	var give := func(k: Variant) -> bool: var was := c.camps; s.request(1, "sample", [k]); return c.camps > was
+	s.market_sell("canned", 1000); var low := s.price("canned"); p.pack = {canned = 45, plate = 19, raw_spice = 20}; p.pos = s.terrain.at(c.at + Vector2(C.reach + 5.0, 0)); ok(not give.call("canned"), "not from afar"); p.pos = s.terrain.at(c.at)
+	for k in ["plate", "nonsense", 7, null, ["canned"], {}]: ok(not give.call(k), "nothing for %s" % [k])
+	s.request(1, "sample", []); p.dead = 5.0; ok(not give.call("canned"), "nor of the dead"); p.dead = 0.0; p.on = 3; ok(not give.call("canned"), "nor from a seat"); p.on = 0; ok(p.pack == {canned = 45, plate = 19, raw_spice = 20} and is_equal_approx(s.price("canned"), low), "all of that cost nothing")
+	var at := c.at; var told := []; s.add_part("ear", Ear.new(told)); ok(give.call("canned") and p.pack.canned == 45 - C.sample, "a sample out of the pack"); ok(is_equal_approx(s.price("canned"), Caravan.lifted(low, s.value("canned"), 1.0, 1)), "%.2f, then %.2f" % [low, s.price("canned")]); ok(["sample", "A", ["canned"]] in told, "it is told: %s" % [told])
+	ok(c.at.distance_to(at) >= C.apart and not s.fac.kept(at) and s.fac.kept(c.at) and c.state() == {at = c.at, last = "canned"}, "they have moved %.0f m" % c.at.distance_to(at)); p.pos = s.terrain.at(c.at); ok(not give.call("canned"), "not the same twice"); ok(give.call("raw_spice") and not p.pack.has("raw_spice"), "but another thing, the last of it")
+	var top := s.price("raw_spice"); ok(is_equal_approx(top, s.value("raw_spice") * C.high) and s.glut.raw_spice < 0.0 and is_equal_approx(s.slow_state().price.raw_spice, snappedf(top, 0.001)), "above what it is worth, and everybody hears of it")
+	c.last = ""; p.pack = {raw_spice = 50}; p.pos = s.terrain.at(c.at); ok(not give.call("raw_spice") and p.pack.raw_spice == 50, "it cannot sell for more, so they take none")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.price("raw_spice"), top), "a high price is kept"); s._second(); ok(s.price("raw_spice") < top and s.price("raw_spice") > s.value("raw_spice") * 1.2, "and fades slowly")
+	var gain := s.market_sell("raw_spice", 100); ok(gain > 100.0 * s.value("raw_spice") and s.price("raw_spice") < top, "selling brings more, and brings it down")
+	s.glut = {raw_spice = -0.6, canned = -0.4}; s._second(); ok(s.glut.has("raw_spice") and not s.glut.has("canned"), "until all is as it was")
+## On solid, level ground, neither at the door nor at the end of the world, and in the same place when the world is opened again.
+func test_caravan_camp() -> void:
+	var C := Data.CARAVAN; var worst := 0
+	for sd in [1, 3, 5, 42]:
+		var s := Sim.new(sd); s.old_hub(); s.raid_t = 1e9; s.join(1, "A"); s.level = 5; var c: Caravan = s.parts.caravan; c.second(); var had := Vector2.INF
+		for i in 12:
+			var ter := s.terrain; ok(c.at.is_finite(), "world %d, camp %d" % [sd, i]); if not c.at.is_finite(): break
+			var d := c.at.distance_to(s.home()); ok(d >= C.near and d <= C.far and (not had.is_finite() or had.distance_to(c.at) >= C.apart), "%.0f m out" % d); ok(range(8).all(func(k): var q: Vector2 = c.at + Vector2.from_angle(k * TAU / 8.0) * 5.0; return ter.is_rock(q.x, q.y) and not ter.wet(q.x, q.y) and absf(ter.height(q.x, q.y) - ter.height(c.at.x, c.at.y)) <= C.flat), "level and dry")
+			had = c.at; var t0 := Time.get_ticks_usec(); c._go(); worst = maxi(worst, Time.get_ticks_usec() - t0); for k in 40: if not c.at.is_finite(): c.second()
+		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.caravan.at == c.at and t.fac.kept(c.at) and t.parts.caravan.camps == c.camps, "kept in the save"); ok(t.parts.caravan.state() == c.state(), "and told alike")
+		for bad in [{}, {at = 3, last = 4, camps = "x"}, {at = Vector2(NAN, 0), last = "nonsense", camps = 2}, {at = Vector2(1e9, 0), camps = 1}, {at = Vector2(300, 0), camps = -1}]: var n_: int = s.fac.keep_out.size(); c.take(bad); ok(not c.at.is_finite() and c.last == "" and s.fac.keep_out.size() <= n_, "%s is no camp" % [bad])
+		c.second(); s.parts.flood.phase = 1; c.second(); ok(not c.at.is_finite(), "gone when the world ends")
+	print("  caravan: the longest look took %.1f ms" % (worst / 1000.0))
+class Ear extends Part:
+	var l: Array
+	func _init(to: Array) -> void: l = to
+	func heard(what: String, who: String, data: Array) -> void: l.append([what, who, data])
+
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share
@@ -125,6 +168,35 @@ func test_autopilot() -> void:
 		worms.append(came.size()); fled += ran.size(); dug += s.spice.extracted
 	ok(lost == 0, "%d of 6 lost in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "serpents: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
 	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
+
+## An autopilot that cannot go on finds another way or says why: the hud reads it from the states "idle" and "wait".
+func test_autopilot_stops() -> void:
+	var said := []; var told := func(m: String, d: Variant, to := 0) -> void: if m == "toast": said.append([d[0], to])
+	var new := func(pads: Array, cottage: bool) -> Array:
+		var s := Sim.new(7); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.techs.autopilot = true; s.techs.harvester = true; s.emit = told
+		if cottage: s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+		for q in pads: s.fac.add("pad", q, 0)
+		var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 1e6; h.hp = 1e6; return [s, h]
+	var full := func(s: Sim, b: Factory.B) -> void: s.fac.nat.put_out(b.id, 1, b.def.cap - s.fac.nat.out_of(b.id, 1))
+	# not researched: only who pressed is told
+	var w: Array = new.call([], true); var s: Sim = w[0]; var h: Sim.Ent = w[1]; s.techs.erase("autopilot"); s.join(2, "B"); said.clear(); s.request(1, "auto", [h.id]); ok(not h.auto and said.size() == 1 and said[0][1] == 1 and said[0][0].contains("esearch"), "it says what to research: %s" % [said])
+	# only a cottage: a load comes home, and with full stores it waits and loses nothing
+	s.techs.autopilot = true; s.request(1, "auto", [h.id]); run(s, 200); ok(s.storage.get("raw_spice", 0) >= 299 and h.hopper < 200.0 and h.state != "wait", "the load is in the stores: %d, %s" % [s.storage.get("raw_spice", 0), h.state])
+	run(s, 240); var all: float = s.storage.raw_spice + h.hopper + h.dist; ok(h.state == "wait" and s.storage.raw_spice == 400 and absf(all - s.spice.extracted) < 1.0, "full stores: %s, %d and %.1f of %.1f dug" % [h.state, s.storage.raw_spice, h.hopper, s.spice.extracted])
+	s.storage.raw_spice = 0; run(s, 20); ok(h.hopper < 200.0 and h.state in ["seek", "go", "dig"], "goes on once there is room: %s" % h.state)
+	# neither: it waits in the field until somebody builds one
+	w = new.call([], false); s = w[0]; h = w[1]; h.hopper = 300.0; s.request(1, "auto", [h.id]); run(s, 20); ok(h.state == "wait", "nowhere to go: %s" % h.state); s.fac.add("pad", Vector2i(-6, 34), 0); run(s, 60); ok(s.stats.get("unloaded", 0.0) > 299.0, "a new pad is found")
+	# the pad is full: the next one, then the cottage, then it waits, and never goes to and fro
+	w = new.call([Vector2i(-6, 34), Vector2i(-20, 30)], true); s = w[0]; h = w[1]; var a: Factory.B = s.fac.of("pad")[0]; var b: Factory.B = s.fac.of("pad")[1]; full.call(s, a); h.hopper = 300.0; h.pos = a.center(); s.request(1, "auto", [h.id])
+	run(s, 60); ok(s.fac.nat.out_of(b.id, 1) >= 299, "the other pad: %d" % s.fac.nat.out_of(b.id, 1)); full.call(s, b); h.hopper = 300.0; h.state = "seek"; run(s, 60); ok(s.storage.get("raw_spice", 0) >= 299, "the cottage: %d" % s.storage.get("raw_spice", 0))
+	h.hopper = 300.0; h.state = "seek"; h.dig = false; run(s, 90); var at := h.pos; run(s, 60); ok(h.state == "wait" and h.pos == at and h.hopper >= 199.0, "waits where it is: %s, moved %.1f" % [h.state, h.pos.distance_to(at)])
+	s.fac.nat.put_out(a.id, 1, -int(a.def.cap)); run(s, 60); ok(h.state != "wait" and s.fac.nat.out_of(a.id, 1) > 100, "until a pad is free: %s" % h.state)
+	# a pad that empties slowly is left alone
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; a = s.fac.of("pad")[0]; full.call(s, a); h.hopper = 100.0; h.pos = a.center(); h.state = "unload"; h.auto = true; h.pad = a.id; h.cd = 8.0
+	for i in 30: s.fac.nat.put_out(a.id, 1, -1); run(s, 1)
+	ok(h.state == "unload" and h.pos == a.center(), "stays while the pad still takes: %s" % h.state)
+	# nothing left on the fields
+	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; s.claims[0] = false; s.spice.set_claims(s.claims); h.hopper = 50.0; s.request(1, "auto", [h.id]); run(s, 60); ok(h.state == "idle" and h.hopper == 0.0, "brings the rest home and stands idle: %s, %.1f" % [h.state, h.hopper])
 
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
@@ -1113,7 +1185,7 @@ func test_features() -> void:
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
 	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
-	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein", "wings", "beat", "stoop"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # these are read straight from sticks and triggers
+	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein", "wings", "beat", "stoop"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a) or P.EXTRA.has(a), "somebody answers %s" % a)   # these are read straight from sticks and triggers. Those of features come below
 	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
 	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
 	# a key for a feature is one row, and there is one only while something answers it
@@ -2099,8 +2171,8 @@ func test_verses() -> void:
 	ok(Verses.ordinal(1) == "first" and Verses.ordinal(9) == "ninth" and Verses.ordinal(12) == "twelfth" and Verses.ordinal(20) == "twentieth" and Verses.ordinal(21) == "twenty-first" and Verses.ordinal(40) == "fortieth" and Verses.ordinal(99) == "ninety-ninth", "ordinals"); ok([100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal) == ["100th", "101st", "102nd", "103rd", "111th", "112th", "113th", "122nd"], "and large ones: %s" % [[100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal)])
 	ok(Verses.count(1) == "one" and Verses.count(12) == "twelve" and Verses.count(13) == "13", "counts"); ok(Verses.clean("") == "a certain labourer" and Verses.clean(" \n\t") == "a certain labourer" and Verses.clean("Da\nna\u0007") == "Dana" and Verses.clean("A".repeat(24)) == "A".repeat(24) and Verses.clean("A".repeat(40)) == "A".repeat(24) + "…", "names")
 	ok(Verses.fill("{who} and {what}, {none}{", {who = "{what}", what = "{who}"}) == "{what} and {who}, {", "nothing in a name is filled in again"); ok(Verses.ROWS.size() >= 30, "%d rows" % Verses.ROWS.size())
-	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"]}
-	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs"}
+	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"], sample = ["canned"]}
+	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs", sample = "pots of manna"}
 	for k in thing: ok(Verses.what(k, about[k]) == thing[k], "%s: %s" % [k, Verses.what(k, about[k])])
 	for q in [["seller", "the Tower of Babel"], ["statue", "the Colossus of the Messiah"], ["repair", "the balm of Gilead"], ["garage", "the ark"], ["room", "a whole room"]]: ok(Verses.what("built", [q[0]]) == q[1], Verses.what("built", [q[0]]))
 	for q in [[0.2, "not one whole talent"], [1.0, "one talent"], [1.4, "one talent"], [2.0, "2 talents"]]: ok(Verses.what("sold", [q[0]]) == q[1], Verses.what("sold", [q[0]]))
@@ -2253,7 +2325,7 @@ func test_crowns() -> void:
 func test_blade_in_view() -> void:
 	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var eye := [Vector3.UP * 1.55]; var dt := 1.0 / 60.0
 	var step := func(act: int, pitch: float) -> int:   # -> how many of ten places on the blade are seen, with the eye where Player puts it and the usual lens
-		f.draw(dt, 12.0); f.eyes(id, true, 0.0, pitch); f.put(id, Vector3.ZERO, 0.0, 0.0, act, 0.0, pitch, 1, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2); eye[0] = eye[0].lerp(f.neck(id), 1.0 - exp(-dt * 11.0))
+		f.draw(dt, 12.0); f.eyes(id, true, 0.0, pitch); f.put(id, Vector3.ZERO, 0.0, 0.0, act, 0.0, pitch, 1, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2); eye[0] = NativeFigures.head(eye[0], f.neck(id), dt)
 		var c := Transform3D(Basis.from_euler(Vector3(pitch, 0, 0)), eye[0] + Vector3(0, 0.125, -0.13 - 0.15 * smoothstep(0.35, 1.2, -pitch))).affine_inverse(); var up := tan(deg_to_rad(35.0)); var n := 0
 		for i in 10: var q: Vector3 = c * (f.hand(id) * Vector3(0, 0, lerpf(-0.12, -0.66, i / 9.0))); n += int(-q.z > 0.035 and absf(q.x) < -q.z * up * 16.0 / 9.0 and absf(q.y) < -q.z * up)
 		return n
@@ -2262,10 +2334,25 @@ func test_blade_in_view() -> void:
 		var least := 10; for i in int((q[2] + 0.5) * 60.0): least = mini(least, step.call(q[1] if i < q[2] * 60.0 else 0, pitch))
 		ok(least >= 3, "%s, looking %.2f: at least %d of 10 are seen" % [q[0], pitch, least])
 
+## Through your own eyes a start, a stop and a turn on the spot do not throw the view about: the head goes where the feet go. Others still see a body lean into it.
+func test_steady_eyes() -> void:
+	var went := func(own: bool) -> Array:   # -> how far the eye leaves its place over the feet: aside and ahead, and up and down, from the run until long after the stop
+		var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var eye := Vector3.UP * 1.58; var at := Vector3.ZERO; var v := Vector3.ZERO; var dt := 1.0 / 60.0; var box := AABB()
+		for i in 420:
+			var to := Vector3.ZERO; if i > 60 and i < 200: to = Vector3(0, 0, -6.6)
+			elif i > 260 and i < 330: to = Vector3(5.0 * (1.0 if i < 295 else -1.0), 0, 0)
+			v = v.lerp(to, 1.0 - exp(-dt * 14.0)); at += v * dt
+			f.draw(dt, 12.0); f.eyes(id, own, 0.0, 0.0); f.put(id, at, 0.0, 0.0, 0, v.length(), 0.0, 1, 0.0, 0.0); f.update(dt, at, 100.0, [], 2); eye = NativeFigures.head(eye, f.neck(id), dt)
+			if i == 58: box = AABB(eye, Vector3.ZERO)
+			elif i > 58: box = box.expand(eye)
+		return [maxf(box.size.x, box.size.z), box.size.y]
+	var mine: Array = went.call(true); var theirs: Array = went.call(false)
+	ok(mine[0] < 0.04 and mine[1] < 0.055, "your own eyes: %.3f m over the ground, %.3f m up and down" % mine); ok(theirs[0] > 0.15, "others see you lean: %.3f m, %.3f m" % theirs)
+
 func test_wordings() -> void:
-	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]]}
+	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]], sample = Data.ITEMS.keys().map(func(k): return [k])}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])
-	for k in ["raid", "raid_won", "raid_lost"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
+	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
 	var bad := RegEx.create_from_string("[{}]|  | [,.;:!?]|\\b(\\w+) \\1\\b|\\b(the|a|an) (the|a|an)\\b|\\b(1|one) (talents|times|works)\\b|certain labourer|\\b(babel|gilead|messiah|eden|pison|gihon|hiddekel|euphrates|colossus|tower of)\\b"); var end := RegEx.create_from_string("^[A-Z].*[.!?]$"); var all := 0
 	for k: String in Verses.ROWS:
 		for who: String in ["Dana", "", " \n"]: for n: int in [1, 2, 20]: for data: Array in about.get(k, [["Old Tom"], [""], []]):
@@ -2277,7 +2364,7 @@ func test_wordings() -> void:
 	ok(all > 5000, "%d lines" % all)
 	for c in Data.FRUIT.curses: var name: String = Data.FRUIT.curses[c].name; ok(not Verses.what("ate", ["", c]).contains(name.left(1) + name.substr(1)), "small letters: " + name)
 	var book := "\n".join(Verses.ROWS.values().map(func(q): return "\n".join(q[1])))
-	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "As an eagle stirreth up her nest, fluttereth over her young, spreadeth abroad her wings, taketh them, beareth them on her wings:", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;"]: ok(book.contains(q), "as it is written: " + q)
+	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "As an eagle stirreth up her nest, fluttereth over her young, spreadeth abroad her wings, taketh them, beareth them on her wings:", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;", "As cold waters to a thirsty soul, so is good news from a far country.", "behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh"]: ok(book.contains(q), "as it is written: " + q)
 ## The row a line was made from.
 func kind_of(line: String) -> String:
 	for k in Verses.ROWS: for t: String in Verses.ROWS[k][1]:
@@ -2581,7 +2668,7 @@ func test_save() -> void:
 func test_wrecks() -> void:
 	for sd in [1, 3, 5, 8, 21]:
 		var g := Terrain.new(sd); for i in Data.WRECKS.size(): var p := g.wrecks[i]; ok(not g.is_rock(p.x, p.y) and absf(p.length() - Data.WRECKS[i].dist) < 40.0 and g.wrecks[i] == Terrain.of(sd).wrecks[i], "seed %d wreck %d at %s" % [sd, i, p])
-	var s := sim(); s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
 	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(lost.pos + Vector2(4, 0)); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "nothing to pull it")
 	var h := s.spawn("harvester", lost.pos + Vector2(12, 0)); h.maxhp = 600; h.hp = 600; s.request(1, "tow", [lost.id]); ok(int(lost.hopper) == h.id, "hooked"); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "let go"); s.request(1, "tow", [lost.id])
 	h.driver = 1; ok(s.noises().any(func(n): return n[1] == Data.TOW.noise and n[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
@@ -2974,27 +3061,183 @@ func test_belt_view_slowed() -> void:
 		var r := _slowed(q[0], q[1], q[2], q[3] if q.size() > 3 else 0.0); var what := "%s at %d fps, %s%s: " % [q[0], q[1], "often" if q[2] == often else "stands" if q[2] == stands else "rests" if q[2] == rests else str(q[2].values()), ", told late" if q.size() > 3 else ""]
 		print("  ", what, r); ok(r.seen > 5000 and r.passed > 20, what + "goods pass"); var lost := 8 if q[2] == stands and q.size() > 3 else 0; ok(r.gone <= lost and r.popped == 0, what + "%d vanished, %d out of nowhere" % [r.gone, r.popped]); ok(r.back == 0 and r.fast < 1.7, what + "%.2f times as fast, %d backwards" % [r.fast, r.back])
 
-## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
+## Friends among the houses make raids rarer, as the market window says, but never by more than half, and a friend comes less often than a stranger. Whoever decides nothing is never raided.
 func test_raid_pace() -> void:
 	var n := []; var who := [0, 0]
 	for standing in [0.0, 40.0, 100.0]:
-		var s := sim(); s.level = 6; s.raid_t = 1.0; var came := 0; s.rep = [standing, standing, standing, standing]
-		for i in 40 * 3600: 
+		var s := sim(); s.level = 6; var came := 0; s.rep = [standing, standing, standing, standing]
+		for i in 40 * 3600:
+			if i % 180 == 0: s.parts.wrath.anger(i / 180 % 4, 10.0)   # as busy as a crew that never rests
 			s._raid_second()
 			if s.raid: came += 1; s.raid = {}
 		n.append(came)
-	ok(n[0] >= 84 and n[0] <= 110, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
+	ok(n[0] >= 50 and n[0] <= 72, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.5) < 0.08, "all friends: %d" % n[2])
+	var idle := sim(); idle.level = 6; for i in 40 * 3600: idle._raid_second()
+	ok(idle.raid.is_empty(), "nobody comes to whoever does nothing")
 	var t := sim(); t.level = 6; t.rep = [80.0, 0.0, 0.0, 0.0]
 	for i in 400: t.start_raid(); who[int(t.raid.house == 0)] += 1; t.raid = {}
-	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.hostility() > 1.0, "an offended house comes sooner")
+	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.parts.wrath.grudge(0) > 1.0, "an offended house comes sooner")
 
-## Nobody plays for hours and meets nobody: two raiders come after half an hour, even to somebody who has no rank yet, and some more after that.
+# ---------------------------------------------------------------- wrath
+## A quiet world of that rank in which only wrath sends anybody, and as many people at home. [sim, what it said]
+func calm_(n := 1, level := 5, covenant := "") -> Array:
+	var s := under(covenant); s.raid_t = 0.0; s.worm_cd = 1e9; s.level = level; s.raids_won = 1; s.parts.wrath.parties = 1; var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	for i in range(1, n): s.join(i + 1, char(65 + i))
+	for p: Sim.P in s.players.values(): p.pos = s.terrain.at(Vector2(p.peer * 2, 24))
+	return [s, said]
+func cross_(said: Array) -> Array: return told_(said, "toast").filter(func(q): return q[1][1] == "bad").map(func(q): return q[1][0])
+## A harvester that somebody steers and digs with in the middle of a field.
+func digger_(s: Sim, field := 0, peer := 1) -> Sim.Ent:
+	var h := s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(field), []))); h.maxhp = 600.0; h.hp = 600.0; h.driver = peer; h.dig = true; s.players[peer].vehicle = h.id; s.players[peer].pos = s.terrain.at(h.pos); return h
+## Digs until a party stands around them.
+func ambush_(s: Sim, h: Sim.Ent) -> Dictionary:
+	var w: Wrath = s.parts.wrath; for i in 900: if h.chain == 0: h.dig = true; s.players[h.driver].hp = 100.0; s.tick()
+	return w.bands.get(h.chain, {})
+func fell_(s: Sim, id: int) -> void: for e: Sim.Ent in s.parts.wrath.of_band(id): s.hurt_enemy(e, 1e9, 1)
+
+func test_wrath_decisions() -> void:
+	var W := Data.WRATH; var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath
+	for i in Data.ERGS.size(): ok(w.house_at(Data.erg_center(i)) == i % 4, "field %d" % i)
+	ok(w.house_at(Data.erg_center(1) * 1.4) in range(4) and w.house_at(Vector2.ZERO) in range(4), "and between them")
+	var did := func(what: String, house: int, n: float) -> void: ok(range(4).all(func(i): return absf(w.full_of[i] - (n if i == house else 0.0)) < 0.01), "%s: %s" % [what, w.full_of]); w.full_of = [0.0, 0.0, 0.0, 0.0]; w.grown = [0.0, 0.0, 0.0, 0.0]; w._ask = [{}, {}, {}, {}]
+	# a load by hand, however often they stop and go on
+	s.claims.fill(true); s.spice.set_claims(s.claims)
+	for field in [0, 1]:
+		var h := digger_(s, field); run(s, 2.0); h.dig = false; run(s, 1.0); h.dig = true; run(s, 2.0); ok(h.hopper > 1.0, "digs"); did.call("a load", field, W.dig)
+		h.pos = Vector2(-10, 30); h.dig = false; h.wroth = false; h.pos = SpiceField.center(s.spice.seek(Data.erg_center(field), [])); h.dig = true; run(s, 0.5); did.call("the next load", field, W.dig); s.ents.erase(h.id); s.players[1].vehicle = 0; s.players[1].pos = s.terrain.at(Vector2(0, 24))
+	# a giant, once for where it stands
+	var g := s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(2), [])), "leviathan"); g.maxhp = 1e4; g.hp = 1e4; g.quiet = 1e9; g.dig = true; run(s, 4.0); did.call("a giant", 2, W.giant); run(s, 2.0); did.call("which stays", 2, 0.0); s.ents.erase(g.id)
+	# what autopilots bring home: a crowd of them no more than two in a minute
+	var a := s.spawn("harvester", Vector2(0, 40)); a.auto = true; a.dug = Data.erg_center(1); w.brought(a); did.call("a load by itself", 1, W.load); for i in 9: w.brought(a)
+	did.call("many", 1, W.load); for i in 60: w.second()
+	for i in 9: w.brought(a)
+	did.call("a minute later", 1, W.load * 2.0); s.ents.erase(a.id)
+	s.credits = 1e9; s.level = 16; s.claims.fill(false); s.request(1, "charter", [2]); did.call("a charter", 2, W.charter); s.request(1, "charter", [2]); did.call("signed twice", 2, 0.0); s.level = 5
+	# a lost harvester, however often the cable is let go
+	run(s, 1.0); var lost: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "wreck" and e.home == 1)[0]; var t := s.spawn("harvester", lost.pos + Vector2(12, 0)); t.maxhp = 600.0; t.hp = 600.0; s.players[1].pos = s.terrain.at(lost.pos + Vector2(4, 0))
+	s.request(1, "tow", [lost.id]); did.call("a lost one", w.house_at(lost.pos), W.wreck); s.request(1, "tow", [lost.id]); s.request(1, "tow", [lost.id]); did.call("hooked again", 0, 0.0)
+	# bargains
+	for i in 4: w.filled(i); did.call("the rival of %d" % i, [2, 3, 0, 1][i], W.filled); w.failed(i); did.call("a word broken", i, W.failed); w.stronghold(i, Vector2.ZERO); did.call("a stronghold", i, W.stronghold)
+	s.contracts = [{house = 1, item = "plate", n = 5, pay = 5.0, left = 0.5, on = true}, {house = 2, item = "plate", n = 5, pay = 5.0, left = 0.5, on = false}]; s._contracts_second(); did.call("time ran out", 1, W.failed * 1.1)   # by now it is offended
+	w.full_of[3] = 40.0; w.grown[3] = 5.0; s.request(1, "gift", [3]); ok(absf(w.full_of[3] - 15.0) < 0.01 and w.grown[3] == -20.0, "a gift soothes: %s %s" % [w.full_of, w.grown]); s.request(1, "gift", [3]); ok(w.full_of[3] == 0.0 and w.grown[3] == -W.gift, "to nothing at the most")
+	# friends feel half of it, never less, whoever was offended more
+	w.take({}); s.rep = [40.0, 100.0, 0.0, -40.0]; for i in 4: w.anger(i, 10.0)
+	ok(w.full_of == [5.0, 5.0, 10.0, 15.0], "standing: %s" % [w.full_of])
+## Nobody comes to whoever decides nothing, whatever was done before.
+func test_wrath_idle() -> void:
+	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; for i in 4: w.anger(i, 60.0)
+	s.players[2].pos = s.terrain.at(Data.erg_center(0)); var none := true
+	for i in 3600: run(s, 1.0); s.players[2].hp = 100.0; none = none and s.raid.is_empty() and w.bands.is_empty() and s.count_ents("enemy") == 0
+	ok(none, "an hour of peace"); ok(w.full_of == [60.0, 60.0, 60.0, 60.0], "and nothing is forgotten: %s" % [w.full_of])
+## Whoever digs without a rest, by hand and with a full wrath, still has their breaks.
+func test_wrath_pace() -> void:
+	var q := calm_(2); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s, 1); var came := []; var raids := []; var most := 0; var names := {}
+	for i in 5400:
+		h.hopper = 0.0; h.wroth = false; h.dig = true; h.hp = 600.0; for p: Sim.P in s.players.values(): p.hp = 100.0; p.water = 100.0
+		if i % 3 == 0: w.anger(1, 3.0)
+		run(s, 1.0); most = maxi(most, s.count_ents("enemy"))
+		for id: int in w.bands: if not names.has(id): names[id] = true; if w.bands[id].kind == "party": came.append(s.time)
+		if s.raid and (raids.is_empty() or s.time - raids[-1] > 700.0): raids.append(s.time)
+		for id: int in w.bands.keys(): if w.of_band(id).size() and i % 60 == 0: fell_(s, id)
+	ok(came.size() >= 6, "parties: %d" % came.size()); ok(range(1, came.size()).all(func(i): return came[i] - came[i - 1] >= Data.WRATH.rest - 1.0), "five minutes between them: %s" % [came])
+	ok(raids.size() in [2, 3], "raids: %s" % [raids]); ok(range(1, raids.size()).all(func(i): return raids[i] - raids[i - 1] >= Data.WRATH.raid_rest - 1.0), "half an hour between them"); ok(most <= Data.WRATH.awake, "%d awake at once" % most)
+	# before rank 3 nobody raids, but parties come, and the first of all is a small one
+	q = calm_(1, 1); s = q[0]; w = s.parts.wrath; w.parties = 0; s.raids_won = 0; for i in 90: w.anger(0, 10.0); w.due()
+	ok(w.full_of[0] < w.full() and w.coming < 0, "short of a raid: %s" % [w.full_of]); w.full_of[0] = 0.0; w.grown[0] = 0.0; h = digger_(s); var b := ambush_(s, h); ok(b.get("house", -1) == 0 and w.of_band(h.chain).map(func(e): return e.sub) == ["raider", "raider"], "two come: %s" % [w.of_band(h.chain).map(func(e): return e.sub)])
+	# rank 3 is a decision as well
+	q = calm_(1, 3); s = q[0]; w = s.parts.wrath; w.anger(2, 20.0); w.grown_up(); var t := 0; while s.raid.is_empty() and t < 400: run(s, 1.0); t += 1
+	ok(t in range(238, 244) and s.raid.house == 2, "the first raid after %d s" % t); ok(w.full_of == [0.0, 0.0, 0.0, 0.0] and s.raid_t > 1790.0, "which has it out of its system")
+## It stands, digs no more and is not hurt. Felling them frees it, waiting costs the load.
+func test_wrath_chains() -> void:
+	for level in [1, 5, 12]:
+		var q := calm_(1, level); var s: Sim = q[0]; var said: Array = q[1]; var w: Wrath = s.parts.wrath; var h := digger_(s); var t0 := s.time; var b := ambush_(s, h); var id := h.chain
+		ok(id != 0 and b.kind == "party" and b.house == 0, "rank %d: chained after %.0f s" % [level, s.time - t0]); if id == 0: continue
+		ok(cross_(said).filter(func(x): return "saw thy harvester dig" in x) == ["The House of Hiddekel saw thy harvester dig"], "said once, and why: %s" % [cross_(said)]); ok(told_(said, "toast").all(func(x): return x[1][1] != "raid"), "no headline")
+		var had := h.hopper; var at := h.pos; for i in 200: h.pos += Vector2(0.5, 0); h.dig = true; s.players[1].hp = 100.0; s.tick()
+		ok(h.pos.distance_to(at) < 0.01 and h.hopper == had and h.hp == 600.0, "held: %s, %.1f, %.0f" % [h.pos - at, h.hopper - had, h.hp]); ok(w.state().chains[0][0] == h.id and w.state().chains[0][1] in range(140, 175), "told: %s" % [w.state()])
+		h.pos = Vector2(0, 20); s.tick(); ok(h.chain == id and h.pos == at, "though its driver believes to be at home")
+		var pay := s.credits; fell_(s, id); pay = s.credits - pay; s.tick(); ok(h.chain == 0 and not w.bands.has(id), "free"); h.dig = true; run(s, 1.0); ok(h.hopper > had, "digs on"); ok(pay > 0.0 and s.raids_won == 1, "no salvage, but %.0f" % pay)
+		# this time nobody comes to help
+		w.party_t = 0.0; w.grown[0] = 99.0; w._ask[0] = {what = "dig", id = h.id}; b = ambush_(s, h); id = h.chain; ok(id != 0, "chained again"); had = h.hopper; var left := 0
+		while h.chain and left < 300: s.players[1].hp = 100.0; run(s, 1.0); left += 1
+		ok(left in range(100, 182) and had > 0.0 and h.hopper == 0.0 and s.ents.has(h.id) and h.hp == 600.0, "after %d s they have %.0f, and it stands there unhurt" % [left, had]); ok(cross_(said).any(func(x): return "manna and went their way" in x), "said")
+		h.dig = false; s.players[1].vehicle = 0; h.driver = 0; s.players[1].pos = s.terrain.at(Vector2(0, 24)); run(s, 130.0); ok(w.bands.is_empty() and s.count_ents("enemy") == 0, "and they go: %s" % [w.bands])
+## Who runs before they are there is not caught, and at home nobody is followed.
+func test_wrath_escape() -> void:
+	var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 700: if w.bands.values().all(func(b): return b.state == "gather"): h.dig = true; s.tick()
+	ok(s.count_ents("enemy") >= 2, "they are there"); var least := INF; for e: Sim.Ent in w.of_band(w.bands.keys()[0]): least = minf(least, e.pos.distance_to(h.pos))
+	ok(least > 90.0 and least < 145.0, "from %.0f m off" % least); h.dig = false; var home := true
+	for i in 3000: h.pos = h.pos.move_toward(Vector2(0, 30), 0.95) if h.pos.length() > 60.0 else h.pos; s.players[1].pos = s.terrain.at(h.pos); s.tick(); home = home and s.ents.values().all(func(e): return e.kind != "enemy" or e.pos.length() > 100.0)
+	ok(h.chain == 0 and w.bands.is_empty(), "outrun: %s" % [w.bands]); ok(home and s.ruins.is_empty(), "no party comes to a base")
+	# an autopilot runs for the rock
+	q = calm_(); s = q[0]; w = s.parts.wrath; h = s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(0), []))); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "seek"; w.muster("party", 0, h.pos + Vector2(30, 0), 2.0, {only = "raider"}); w.bands[w.bands.keys()[0]].merge({state = "go", t = 0.0, after = h.id, from = h.pos + Vector2(30, 0), lie = false, idle = 0.0}, true)
+	run(s, 1.0); ok(h.state == "away", "runs: " + h.state); run(s, 30.0); ok(h.chain == 0, "and is not caught")
+## An autopilot leaves the pad with a crumb that found no room, and the load counts all the same. Nobody looks for a player whom `notarget` hides.
+func test_wrath_crumb() -> void:
+	for left in [0.0, 0.7, 30.0]:
+		var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var h := s.spawn("harvester", Vector2(0, 24)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.dug = Data.erg_center(2); h.state = "unload"; h.cd = 8.0; h.hopper = left; s._harvester(h, Data.TICK); var n: float = w.full_of[2]
+		ok((h.state == "seek") == (left <= 1.0), "%.1f: %s" % [left, h.state]); ok((n > 0.0) == (left == 0.7), "%.1f: %.2f" % [left, n])
+	var t: Sim = calm_()[0]; var at := Data.erg_center(1); t.players[1].pos = t.terrain.at(at); ok(t.parts.wrath._crew(at) == t.players[1], "seen"); t.parts.dev.unseen[1] = true; ok(t.parts.wrath._crew(at) == null, "not seen")
+## A lost harvester is ambushed on its way, not where it lies.
+func test_wrath_wreck() -> void:
+	var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var said: Array = q[1]; run(s, 2.0); var lost: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "wreck" and e.home == 0)[0]; var from := lost.pos
+	var h := s.spawn("harvester", from.move_toward(Vector2.ZERO, 12.0)); h.maxhp = 600.0; h.hp = 600.0; s.players[1].pos = s.terrain.at(from + Vector2(4, 0)); s.request(1, "tow", [lost.id]); h.driver = 1; s.players[1].vehicle = h.id; run(s, 5.0)
+	ok(cross_(said).any(func(x): return x.ends_with("lieth in wait for what thou drawest")), "they know: %s" % [cross_(said)]); var t := 0
+	while h.chain == 0 and s.wrecks[0] and t < 3000: h.pos = h.pos.move_toward(Vector2.ZERO, 0.6); s.players[1].hp = 100.0; s.players[1].pos = s.terrain.at(h.pos); s.tick(); t += 1
+	ok(h.chain != 0, "caught"); ok(lost.pos.length() < from.length() - 25.0 and lost.pos.length() > Data.PLATEAU_R, "on the way: %.0f of %.0f m" % [lost.pos.length(), from.length()]); if h.chain: fell_(s, h.chain); run(s, 0.3)
+	while s.wrecks[0] and t < 9000: h.pos = h.pos.move_toward(Vector2(0, 10), 0.6); s.players[1].hp = 100.0; s.players[1].pos = s.terrain.at(h.pos); s.tick(); t += 1
+	ok(s.wrecks[0].is_empty(), "and home with it")
+## A band is counted, and sent home, by itself.
+func test_wrath_bands() -> void:
+	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; s.players[1].pos = s.terrain.at(Vector2(700, 700)); s.start_raid(1); s.raid.t = 0.5; run(s, 1.1); var r: int = s.raid.band; var n := w.of_band(r).size()
+	ok(n > 2 and s.raid.n == 0 or s.raid.n == n, "a raid of %d" % n); ok(absf(w.of_band(r)[0].pos.length() - 215.0) < 35.0, "from where they always came")
+	var post := Vector2(0, 700); var id := w.muster("hold", 3, post, 3.0, {only = "raider", spread = 4.0, leash = 25.0}); ok(w.of_band(id).size() == 3, "three hold a place"); run(s, 1.0); ok(s.raid.n == w.of_band(r).size(), "the raid counts its own: %d" % s.raid.n)
+	fell_(s, r); run(s, 1.1); ok(s.raid.is_empty() and s.raids_won == 2, "a raid is over without them"); ok(w.of_band(id).size() == 3, "who stay")
+	# the other way round, and time running out
+	s.start_raid(1); s.raid.t = 0.5; run(s, 1.1); r = s.raid.band; n = w.of_band(r).size(); fell_(s, id); run(s, 1.0); ok(not s.raid.is_empty() and w.of_band(r).size() == n, "their end does not end the raid"); id = w.muster("hold", 3, post, 2.0, {only = "raider"}); s.raid.t = 0.5; run(s, 1.1); ok(s.raid.is_empty() and w.of_band(r).is_empty() and w.of_band(id).size() == 2, "a raid that goes takes only its own")
+	# as many as the messages hold
+	w.muster("hold", 0, Vector2(300, 700), 500.0, {only = "raider"}); ok(s.count_ents("enemy") == Data.WRATH.awake, "cut: %d" % s.count_ents("enemy")); ok(w.muster("hold", 0, post, 5.0) == 0, "and no more")
+	s.start_raid(2); s.raid.t = 0.5; run(s, 3.0); ok(s.raid.state == "warn", "a raid waits for room"); w.drop(id); run(s, 1.1); ok(s.raid.state == "fight", "and comes")
+## A post: they see who comes near it, go back when nobody is there, and never follow farther than the leash.
+func test_wrath_leash() -> void:
+	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var p: Sim.P = s.players[1]; var post: Vector2 = s.terrain.deeps[0]; var id := w.muster("hold", 0, post, 1.0, {only = "raider", spread = 0.0, leash = 25.0}); var e: Sim.Ent = w.of_band(id)[0]
+	p.pos = s.terrain.at(post + Vector2(40, 0)); run(s, 5.0); ok(e.pos.distance_to(post) < 0.5, "not beyond the leash"); p.pos = s.terrain.at(post + Vector2(15, 0)); run(s, 1.5); ok(e.pos.distance_to(post) > 2.0, "comes"); var far := 0.0
+	for i in 200: p.hp = 100.0; p.pos = s.terrain.at(p.p2().move_toward(post + Vector2(90, 0), 0.5)); s.tick(); far = maxf(far, e.pos.distance_to(post))
+	ok(far < 26.0, "%.1f m" % far); run(s, 10.0); ok(e.pos.distance_to(post) < 2.0, "back at its post: %.1f" % e.pos.distance_to(post))
+## The second wave is for friends who are at home.
+func test_wrath_wave() -> void:
+	for q in [[1, 1], [3, 0], [3, 1], [3, 2], [3, 3]]:   # how many play, how many of them are at home
+		var c := calm_(q[0], 6); var s: Sim = c[0]; var said: Array = c[1]; var w: Wrath = s.parts.wrath; for p: Sim.P in s.players.values(): if p.peer > q[1]: p.pos = s.terrain.at(Vector2(700, 700))
+		s.start_raid(0); s.raid.t = 0.5; run(s, 1.1); var first := w.of_band(s.raid.band).size(); var cost: float = w.of_band(s.raid.band).reduce(func(n, e): return n + Data.ENEMIES[e.sub].cost, 0.0); var most := first; var budget: float = s.raid.budget
+		for e in w.of_band(s.raid.band): e.maxhp = 1e9; e.hp = 1e9
+		var fresh := {}; for i in 500: s.tick(); for e in w.of_band(s.raid.band): e.hp = e.maxhp; if e.maxhp < 1e9 and not fresh.has(e.id): fresh[e.id] = Data.ENEMIES[e.sub].cost; for p: Sim.P in s.players.values(): p.hp = 100.0
+		var more: float = fresh.values().reduce(func(a, b): return a + b, 0.0); var due: float = budget * 0.35 * maxi(0, q[1] - 1); most += fresh.size()
+		ok(absf(more - due) < 6.5 and (more > 0.0) == (due > 0.0), "%d of %d at home: %.1f behind %.1f, %.1f due" % [q[1], q[0], more, cost, due]); ok(cross_(said).any(func(x): return "another band" in x) == (due > 0.0), "said"); ok(s.raid.budget == budget, "the salvage stays")
+## The day of rest, the darkness, the flood and Swords into plowshares: nobody comes, and nobody grows angrier.
+func test_wrath_calm() -> void:
+	var q := calm_(1, 5, "swords"); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 4: w.anger(i, 500.0)
+	run(s, 60.0); ok(w.full_of.max() == 0.0 and w.bands.is_empty() and h.hopper > 1.0, "swords: %s" % [w.full_of])
+	for what in ["rest", "darkness", "flood"]:
+		q = calm_(1, 5); s = q[0]; w = s.parts.wrath; h = digger_(s); w.anger(0, 100.0); w._ask[0] = {what = "dig", id = h.id}; h.wroth = true; run(s, 60.0); ok(s.count_ents("enemy") > 0, what + ": they are here"); w.party_t = 50.0; var was := w.full_of.duplicate()
+		match what:
+			"rest": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0
+			"darkness": s.parts.plagues.begin("darkness")
+			"flood": s.finished = true; s.level = Data.PROPHECIES.size() - 1; s.parts.flood.phase = 1
+		w.tick(0.1); if what != "darkness": ok(s.count_ents("enemy") == 0 and h.chain == 0, what + ": gone")
+		for i in 30: w.second(); w.anger(0, 50.0); s._raid_second()
+		ok(w.full_of == was and w.party_t == 50.0 and s.raid.is_empty(), "%s: all stands still, %s %.0f" % [what, w.full_of, w.party_t])
+func test_wrath_save() -> void:
+	var q := calm_(1, 5); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); ok(ambush_(s, h) != {}, "chained"); w.full_of = [12.5, 0.0, 99.0, 3.0]; w.grown = [-5.0, 0.0, 7.0, 3.0]; w.party_t = 200.0; w.coming = 2; w.towed = [0, 3]; s.raid_t = 44.0
+	var t := again_(s); var u: Wrath = t.parts.wrath; ok(u.full_of == w.full_of and u.grown == w.grown and u.party_t == 200.0 and u.coming == 2 and u.towed == [0, 3] and u.parties == w.parties and t.raid_t == 44.0, "kept: %s" % [u.keep()])
+	ok(u.bands.is_empty() and t.count_ents("enemy") == 0, "nobody hangs about"); var held: Sim.Ent = t.ents.values().filter(func(e): return e.kind == "harvester")[0]; held.driver = 1; held.dig = true; run(t, 1.0); ok(held.chain == 0 and held.hopper > h.hopper, "and no chains")
+	var d: Dictionary = s.to_save(); for bad in [{}, {w = "x", grown = 3, rest = "y", coming = [], parties = null, towed = 5, came = "z"}, {w = [1.0], grown = [NAN, INF, "a", null], rest = -INF, coming = 99, parties = -4, towed = ["a", -1, 77, 2], came = NAN}, {w = [-5.0, NAN, "a", 1e30], rest = 1e30, coming = -9}]:
+		u.take(bad); ok(u.full_of.all(func(x): return x is float and is_finite(x) and x >= 0.0) and u.grown.all(func(x): return x is float and is_finite(x)) and u.party_t >= 0.0 and u.party_t <= Data.WRATH.rest and u.coming in range(-1, 4) and u.parties >= 0 and u.towed in [[], [2]], "%s: %s" % [bad, u.keep()]); run(t, 1.0)
+	ok(Sim.sound(d), "sound"); d.raid_t = 2900.0; d.parts.erase("wrath"); t = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(t, 2.0); ok(t.parts.wrath.full_of == [0.0, 0.0, 0.0, 0.0] and t.raid.is_empty(), "a world from before")
+
+## Nobody digs for hours and meets nobody: two raiders come for a load of somebody who has no rank yet, and a raid that is sent before rank 3 is a small one.
 func test_first_raid() -> void:
-	var s := sim(); s.join(1, "A"); var t := 0; var came := []
-	while t < 7200:
-		s._raid_second(); t += 1
-		if s.raid and s.raid.state == "fight": came.append([t, s.count_ents("enemy")]); s._end_raid(false)
-	ok(s.level == 0 and came.size() >= 3 and came.size() <= 6, "without a rank: %d raids in two hours" % came.size()); ok(came[0][0] > 1500 and came[0][0] < 2100 and came[0][1] == 2, "the first after %d min, %d raiders" % [came[0][0] / 60, came[0][1]])
+	var q := calm_(1, 0); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; w.parties = 0; s.raids_won = 0; var h := digger_(s); ambush_(s, h)
+	ok(s.level < 3 and h.chain != 0 and s.time < 120.0 and w.of_band(h.chain).size() == 2, "without a rank: %d of them after %.0f s" % [w.of_band(h.chain).size(), s.time]); fell_(s, h.chain); run(s, 0.2); s.level = 0; s.start_raid(0); s.raid.t = 0.5; run(s, 1.1); var n := w.of_band(s.raid.band).size(); ok(n == 2, "a raid of %d" % n)
 	ok(Data.raid_size(0) > 1.0 and Data.raid_size(1) < Data.raid_size(2) and Data.raid_size(3) == 3.0, "they grow with your rank")
 
 ## A pen nobody has fed yet holds no worm. A hungry one warns first, and a save does not forget which it is.
@@ -3165,16 +3408,31 @@ func test_tablet_turn() -> void:
 	still(s, Vector2i(-40, 10)); ok(Pattern.take(s.fac, Rect2i(-41, 9, 3, 3)).rows.map(func(r): return r[0]).count("floor") == 4, "only what is wholly inside"); ok(not Pattern.take(s.fac, Rect2i(-35, 15, 1, 2)).rows, "half a chest is none"); ok(Pattern.take(s.fac, Rect2i(-40, 10, 3, 3)).rows.size() == 32, "walls on all four borders")
 	s.fac.add("shack", Vector2i(-20, 20), 0); s.fac.add("statue", Vector2i(-20, 28), 0); s.fac.add("wall", Vector2i(-24, 20), 0); ok(Pattern.take(s.fac, Rect2i(-25, 18, 20, 20)).rows.map(func(r): return r[0]) == ["wall"], "no cottage, no statue")
 	s.fac.set_recipe(s.fac.add("study", Vector2i(-24, 24), 0), Factory.GIFT); ok(Pattern.take(s.fac, Rect2i(-24, 24, 2, 2)).rows == [["study", 0, 0, 0, "", ""]], "a gift is not carved as one")
+func test_tablet_mirror() -> void:
+	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); var m := Pattern.mirror(t); var by := func(q: Dictionary, k: String) -> Array: return q.rows.filter(func(r): return r[0] == k)
+	ok(Pattern.mirror(m) == t and m.rows.map(func(r): return r[0]) == t.rows.map(func(r): return r[0]), "twice is none, and the rows keep their order"); ok(by.call(m, "port")[0] == ["port", 19, 8, 2, "0", "ore_fe"] and by.call(m, "smelter")[0].slice(1, 4) == [14, 8, 2], "wellhouse and fire have changed sides")
+	var seen := []; for k in Pattern.WAYS: var u := Pattern.way(t, k); var z := Pattern.sound(u); ok(z[1] == 0 and z[0].rows.size() == t.rows.size() and u.size == (Vector2i(14, 20) if k & 1 else t.size), "way %d is whole" % k); ok(not rows_(u) in seen, "and like no other"); seen.append(rows_(u))
+	for k in Pattern.WAYS:   # what is mirrored on the ground is again one of the eight, whichever side changes
+		var u := Pattern.way(t, k); ok(seen[Pattern.flipped(k, true)] == rows_(Pattern.mirror(u)), "%d, left for right" % k); ok(seen[Pattern.flipped(k, false)] == rows_(Pattern.mirror(Pattern.turn(Pattern.turn(u)))), "%d, front for back" % k)
+		ok(seen[Pattern.turned(k, 1)] == rows_(Pattern.turn(u)) and Pattern.turned(Pattern.turned(k, 1), -1) == k, "%d turned, and back" % k)
+	var p := Sim.new(5); for r in Pattern.order(m.rows): p.fac.add(r[0], Vector2i(20, 20) + Vector2i(r[1], r[2]), r[3])
+	ok(p.fac.has_room() and p.fac.indoors(Vector2i(20, 20) + Vector2i(17, 2)), "the walls close the mirrored room"); ok(Pattern.take(p.fac, Rect2i(20, 20, 20, 14)).rows.size() == t.rows.size(), "and all of it is there")
+	# a mirrored line works like the one it was carved from
+	var q := crew_(["A"]); s = q[0]; eden(s, Vector2i(10, 10)); for i in 3: s.fac.add("turbine", Vector2i(-18, 10 + i * 3), 0)
+	for k in Data.ITEMS: s.storage[k] = 9000
+	s.request(1, "carve", ["Mill", Rect2i(10, 18, 10, 2)]); t = Pattern.take(s.fac, Rect2i(10, 18, 10, 2)); var to := {4: Vector2i(-40, 10), 5: Vector2i(-28, 10), 6: Vector2i(-40, 14), 7: Vector2i(-24, 10)}
+	for k in to: q[1].clear(); s.request(1, "tablet_lay", [1, to[k], k]); run(s, 0.5); ok(told_(q[1], "tablet_laid") == [["tablet_laid", [9, 0, 20.0, 1, [to[k], k]], 1]], "way %d is laid: %s" % [k, told_(q[1], "tablet_laid")])
+	run(s, 40); for k in to: var r: Array = by.call(Pattern.way(t, k), "crate")[0]; var chest: Factory.B = s.fac.at(to[k] + Vector2i(r[1], r[2])); ok(chest != null and chest.type == "crate" and chest.inv.get("plate", 0) > 5, "way %d smelts: %s" % [k, chest.inv if chest else {}])
 func test_tablet_order() -> void:
 	var s := sim(); eden(s, Vector2i(10, 10)); s.fac.add("floor", Vector2i(30, 10), 0); s.fac.add("crate", Vector2i(12, 20), 0); var t := Pattern.take(s.fac, Rect2i(10, 10, 21, 14)); t.rows.shuffle()
-	for i in 4:
+	for i in Pattern.WAYS:
 		var o := Pattern.order(t.rows); var been := {}; var bad := 0; ok(o.size() == t.rows.size(), "nothing is lost")
 		for r in o:
 			var p := Vector2i(r[1], r[2]); var edges := [Vector3i(p.x, p.y, 2), Vector3i(p.x, p.y, 3), Vector3i(p.x + 1, p.y, 2), Vector3i(p.x, p.y + 1, 3)]
 			if r[0] == "roof" and not edges.any(func(e): return been.has(e)) and not Factory.DIRS.any(func(d): return been.has(Vector3i(p.x + d.x, p.y + d.y, 1))): bad += 1
 			if r[0] in ["roof", "bed", "rack"] and not been.has(Vector3i(p.x, p.y, 0)): bad += 1
 			if Pattern.layer(r[0]) >= 0: been[Factory.key(r[0], p, r[3])] = true
-		ok(bad == 0, "%d pieces come too early" % bad); t = Pattern.turn(t)
+		ok(bad == 0, "%d pieces come too early" % bad); t = Pattern.mirror(t) if i == 3 else Pattern.turn(t)
 func ask_(s: Sim, rows: Array, to: Vector2i, step: int, real: Dictionary) -> PackedByteArray:
 	var b := PackedByteArray(); var i := 0
 	while i < rows.size(): i = Pattern.check(s.fac, s.techs, rows, to, b, i, step); ok(s.fac.shell == real, "nothing supposed stays")
@@ -3266,11 +3524,11 @@ func test_tablets() -> void:
 	s = crew_(["A"])[0]; t = s.parts.tablets; still(s, Vector2i(10, 10)); s.request(1, "carve", ["House", Rect2i(10, 10, 8, 8)]); var had := s.storage.duplicate(); var n0 := s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 2]); run(s, 1.0)
 	ok(s.fac.all.size() == n0 * 2 - 1 and spent_(had, s) == price_(s.fac.all.values().slice(n0)), "paid to the plate: %s" % spent_(had, s)); ok(not s.beds.has("A"), "it is nobody's bed"); ok(s._cap == s.hub_cap() and s.fac.count.rack == 2, "the shelves count")
 	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(13, 10), 0]); run(s, 1.0); var new := s.fac.all.values().slice(n0); ok(new.size() > 5 and new.size() < 35 and spent_(had, s) == price_(new), "over itself, three on: %d of 38, paid for as many" % new.size())
-	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(200, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 4]); s.request(1, "tablet_lay", [2, Vector2i(-40, 40), 0]); s.request(1, "tablet_lay", []); s.request(1, "tablet_lay", ["1", 0, 0]); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had, "nothing to lay, too far, no such turn, no such tablet, nonsense")
+	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(200, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), Pattern.WAYS]); s.request(1, "tablet_lay", [2, Vector2i(-40, 40), 0]); s.request(1, "tablet_lay", []); s.request(1, "tablet_lay", ["1", 0, 0]); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had, "nothing to lay, too far, no such way, no such tablet, nonsense")
 	q = crew_(["A"]); s = q[0]; said = q[1]; eden(s, Vector2i(10, 10)); s.request(1, "carve", ["All", Rect2i(10, 10, 20, 14)]); s.techs.erase("sorting"); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); run(s, 1.0); ok(s.fac.count.sorter == 1 and s.fac.count.tunnel == 2 and s.fac.all.size() == 2 * n0 - 1 - 3 and s.fac.indoors(Vector2i(-39, 11)), "what nobody learned is missing, the rest stands"); ok(told_(said, "tablet_laid")[0][1].slice(0, 3) == [n0 - 4, 3, 20.0], "and is counted: %s" % [told_(said, "tablet_laid")])
 	s.storage.wire = 0; s.storage.gear = 1; had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 0]); run(s, 0.1); ok(told_(said, "tablet_short") == [["tablet_short", [1, {wire = 8, gear = 1}, [Vector2i(-40, 40), 0]], 1]], "what is missing: %s" % [told_(said, "tablet_short")]); ok(s.fac.all.size() == n0 and s.storage.wire == 0 and s.storage.gear == 1 and s.storage.plate >= had.plate, "nothing paid, nothing built")
 	# whoever is refused hears of it, whatever the reason, or their light would hang on
-	s.storage.wire = 9000; s.storage.gear = 9000; said.clear(); var why := {far = [1, Vector2i(400, 10), 0], full = [1, Vector2i(10, 10), 0], turn = [1, Vector2i(-40, 40), 4], gone = [9, Vector2i(-40, 40), 1]}
+	s.storage.wire = 9000; s.storage.gear = 9000; said.clear(); var why := {far = [1, Vector2i(400, 10), 0], full = [1, Vector2i(10, 10), 0], turn = [1, Vector2i(-40, 40), Pattern.WAYS], gone = [9, Vector2i(-40, 40), 1]}
 	for k in why: s.request(1, "tablet_lay", why[k]); ok(told_(said, "tablet_short") == [["tablet_short", [why[k][0], {}, why[k].slice(1)], 1]], "refused and told, %s: %s" % [k, told_(said, "tablet_short")]); said.clear()
 	s.kill_player(s.players[1]); said.clear(); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 0]); ok(told_(said, "tablet_short").size() == 1 and s.parts.tablets.jobs.is_empty(), "the fallen, too")
 	# as much as there may be
@@ -4948,12 +5206,12 @@ func test_help_raven() -> void:
 	s.ents.erase(e.id); loud.at = o + Vector2(-200, 0); s.spawn_worm(loud.at); said.clear(); run(s, 40.0); ok(told_(said, "toast").all(func(x): return not "cries out" in x[1][0]), "not for one far away")
 func test_help_hare() -> void:
 	for name in ["Ears", "Mr. Ears", "a \"b\" c"]:
-		var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", name); s.level = 3; var pace := s.hostility() * s.mod("raids"); s.raid_t = 100.0 * pace; said.clear(); var at := []; var t0 := s.time
+		var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", name); s.level = 3; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 100.0; said.clear(); var at := []; var t0 := s.time
 		for i in 1300: s.tick(); s.players[1].water = 100.0; at.append_array(told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return [s.time - t0, x])); said.clear()
 		ok(at.size() == 1 and absf(at[0][0] - 40.0) < 2.0, "a minute before the raid, once: %s" % [at]); ok(not s.raid.is_empty(), "there it is"); if at.size() == 1: ok(at[0][1] == ["toast", [name + " pricks up its ears. A raid in 60 seconds", "bad"], 1], "whole on screen, whatever the name: %s" % [at])
 	# in the darkness nobody comes, and what is left of the time is told when it is light again
 	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", "Hop"); s.level = 4; var heard := func() -> Array: var l := told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return x[1][0].get_slice("raid in ", 1)); said.clear(); return l
-	var pace := s.hostility() * s.mod("raids"); s.raid_t = 25.0 * pace; said.clear(); run(s, 1.5); var first: Array = heard.call(); ok(first.size() == 1 and int(first[0]) in [24, 25], "tamed late: %s" % [first])
+	s.parts.wrath.coming = 1; s.raid_t = 25.0; said.clear(); run(s, 1.5); var first: Array = heard.call(); ok(first.size() == 1 and int(first[0]) in [24, 25], "tamed late: %s" % [first])
 	s.parts.plagues.begin("darkness"); run(s, 60.0); ok(heard.call().is_empty() and s.raid.is_empty(), "no raid in the darkness, and no word of one"); s.parts.plagues.finish(true); run(s, 1.5); var then: Array = heard.call(); ok(then.size() == 1 and int(then[0]) in range(20, 25), "then with the seconds that are left: %s" % [then])
 ## Wild ones keep away from the locusts, theirs stay beside them.
 func test_beast_locusts() -> void:
@@ -5556,7 +5814,7 @@ func test_covenants() -> void:
 		var part := func(l: int) -> float: return open.reduce(func(n, i): return n + (s.spice.erg_total[i] if Data.ERGS[i].level <= l else 0.0), 0.0) / s.spice.reserve
 		for l in range(1, Data.PROPHECIES.size()): ok(part.call(l - 1) >= float(Data.PROPHECIES[l].pct) - 0.001, "%s: rank %d is within reach: %.3f of %.3f" % [id, l, part.call(l - 1), Data.PROPHECIES[l].pct])
 	for id: String in ["", "swords", "first"]:
-		var s := under(id); s.level = 14; s.raid_t = 100.0; var raids := 0; for i in 20000: s._raid_second(); raids += int(not s.raid.is_empty())
+		var s := under(id); s.level = 14; s.raid_t = 100.0; var raids := 0; for i in 20000: s.parts.wrath.anger(i % 4, 1.0); s._raid_second(); raids += int(not s.raid.is_empty())
 		ok((raids == 0) == (id == "swords"), "%s: %d s of raids" % [id, raids]); s = under(id); s.level = 15; s.great = true; s.raid_t = 1e9; for i in 100: s._raid_second()
 		ok(s.raid.is_empty() == (id == "swords"), "%s: the last rank" % id); s.objective = Data.step("raid"); s.raids_won = 0; s._obj_look(); ok((s.objective > Data.step("raid")) == (id == "swords"), "the guide goes on"); ok(is_equal_approx(s.price("plate"), 2.5 * (0.9 if id == "swords" else 1.0)), "%.3f for a plate" % s.price("plate")); s.credits = 0.0; ok(is_equal_approx(s.market_sell("plate", 100), under("").market_sell("plate", 100) * (0.9 if id == "swords" else 1.0)), "and sold")
 		var g := s.spawn("harvester", Vector2.ZERO, "leviathan"); g.hopper = 100.0; s.credits = 0.0; s._bulk(g, 100.0, 6.0); ok(is_equal_approx(s.credits, 600.0 * s.cost_mul() * (0.9 if id == "swords" else 1.0)), "and abroad: %.0f" % s.credits)
@@ -5660,6 +5918,285 @@ func test_follow() -> void:
 	var s := rains(); ok(Part.new().cargo() == [], "nothing by itself"); Part.new().unload({}); Part.new().follow(null); var a := Mantle.new(); a.worn = {A = [1, 2]}; var b := Mantle.new(); b.follow(a); a.worn.A[0] = 9; ok(b.worn == {A = [1, 2]}, "a copy")
 	s.rules.pranks = false; var seen := []; for k in s.parts: seen.append(k)
 	var n: Sim = s.parts.flood.heir(); ok(n.rules == s.rules and n.parts.keys() == seen and n.players.is_empty() and n.time == 0.0 and not n.finished and n.level == 0, "the same rules in a young world"); n.rules.pranks = true; ok(not s.rules.pranks, "its own"); s.forget(); n.join(1, "A"); run(n, 5); ok(n.parts.flood.phase == 0, "and it lives by itself")
+
+# ---------------------------------------------------------------- the console
+## The language of the console alone. What it prints goes to `log`, what leaves for the host to `sent`.
+func cvars(log: Array, sent := [], may := [false]) -> Cvars:
+	var c := Cvars.new(); c.out = func(t, _k := ""): log.append(t)
+	c.remote = func(name, args): sent.append([name, Array(args)])
+	c.cheats = func(): return may[0]
+	c.add_cmd("say", func(_a, raw): log.append("say " + raw)); return c
+func said(c: Cvars, log: Array, line: String) -> Array: log.clear(); c.run(line); return log.duplicate()
+
+func test_console_words() -> void:
+	for q: Array in [["", []], ["  \n ;; ;\n", []], ["fov 90", [["fov", "90"]]], ["a;b ; c", [["a"], ["b"], ["c"]]], ["say \"a;b\" ;c", [["say", "a;b"], ["c"]]], ["a // b; c\nd", [["a"], ["d"]]], ["a \"// no\" b", [["a", "// no", "b"]]],
+			["bind \"x\" \"god; noclip\"", [["bind", "x", "god; noclip"]]], ["say \"open; end\nnext", [["say", "open; end"], ["next"]]], ["a \"\" b", [["a", "", "b"]]], ["a\r\nb\tc", [["a"], ["b", "c"]]], ["a\"b\"c", [["a", "b", "c"]]], ["connect 10.0.0.1:27015", [["connect", "10.0.0.1:27015"]]],
+			["map a/b //c", [["map", "a/b"]]], ["say שלום \"é ü\" 名", [["say", "שלום", "é ü", "名"]]], ["\"", [[""]]], ["//", []], ["a//b", [["a"]]], ["\"unclosed", [["unclosed"]]]]:
+		var got := Cvars.split(q[0]).map(func(a): return Array(a)); ok(got == q[1], "%s: %s" % [q[0].c_escape(), got])
+	ok(Cvars.split("a b")[0] is PackedStringArray, "packed"); for s: String in ["", "a b", "a;b", "// x", "x"]: ok(Array(Cvars.split("x " + Cvars.quote(s))[0]) == ["x", s], "through quotes: " + s)
+	ok(Cvars.quote("a \"b\"\nc") == "\"a 'b' c\"", "nothing gets out of quotes: " + Cvars.quote("a \"b\"\nc")); var log := []; var c := cvars(log)
+	ok(said(c, log, "say  a  \"b;  c\" // d") == ["say a  \"b;  c\""], "as it was typed: %s" % [log]); ok(said(c, log, "\"\" x; \"\"") == [], "no name")
+	ok(said(c, log, "FOO x;echo a  \"b  c\"") == ["Unknown command: FOO", "echo a b  c".substr(5)], "unknown: %s" % [log])
+
+func test_console_vars() -> void:
+	var log := []; var c := cvars(log); var had := []; var v := c.add_var("fov", "70.0", "How wide.", Cvars.ARCHIVE, {low = 55, high = 110, changed = func(q, old): had.append([q.value, old])})
+	ok(said(c, log, "fov") == ["\"fov\" = \"70\" min. 55 max. 110", " archive", " - How wide."], "alone: %s" % [log]); ok(said(c, log, "FOV 80.50") == [] and v.value == "80.5" and c.num("Fov") == 80.5, "set: " + v.value)
+	ok(said(c, log, "fov")[0] == "\"fov\" = \"80.5\" ( def. \"70\" ) min. 55 max. 110", "with its default: %s" % [log]); c.run("fov 80.5; fov 080.500"); ok(had == [["80.5", "70"]], "told once: %s" % [had])
+	for q: Array in [["1000", "110"], ["-5", "55"], ["1e999", "110"], ["-1e999", "55"], ["nan", "55"], ["frog", "55"], ["1e2", "100"], ["60.1234567", "60.123457"], ["\"\"", "55"]]: c.run("fov " + q[0]); ok(v.value == q[1], "fov %s: %s" % [q[0], v.value])
+	c.add_var("free", "0"); for q: Array in [["-0", "0"], ["1e999", "0"], ["-3.10", "-3.1"], ["0.30000000000000004", "0.3"], ["100", "100"], ["abc", "0"]]: c.run("free " + q[0]); ok(c.text("free") == q[1], "free %s: %s" % [q[0], c.text("free")])
+	var o := c.add_var("shade", "High", "", 0, {options = ["Off", "Low", "Very high", "High"]}); c.run("shade low"); ok(o.value == "Low" and c.on("shade"), "by name"); c.run("shade 2"); ok(o.value == "Very high" and c.num("shade") == 2.0, "by place"); c.run("shade very high"); ok(o.value == "Very high", "without quotes"); c.run("shade 0"); ok(o.value == "Off" and not c.on("shade"), "the first is off")
+	for q in ["4", "-1", "blue", "99999999999999999999"]: ok(said(c, log, "shade " + q) == ["\"shade\" can be: Off, Low, Very high, High"] and o.value == "Off", "no such thing: %s" % [log])
+	c.add_var("size", "4", "", 0, {options = ["2", "4", "8"]}); c.run("size 2"); ok(c.text("size") == "2" and c.num("size") == 2.0, "the word before the place")
+	c.add_var("name", ""); for q: Array in [["007", "007"], ["The Gardener", "The Gardener"], ["\"a;  b\"", "a;  b"], ["\"\"", ""], ["1.50", "1.50"]]: c.run("name " + q[0]); ok(c.text("name") == q[1], "words stay: " + c.text("name"))
+	ok(c.text("none") == "" and c.num("none") == 0.0 and not c.on("none"), "nothing there"); ok(said(c, log, "fov 70") == [] and said(c, log, "help FOV").size() == 3, "help")
+
+## Its truth is somewhere else, as that of a setting is.
+func test_console_elsewhere() -> void:
+	var log := []; var c := cvars(log); var kept := {v = 80.0}; var had := []; var writes := []; var write := func(s): writes.append(s); kept.v = minf(s.to_float(), 90.0)
+	var v := c.add_var("fov", "70", "", 0, {read = func(): return str(kept.v), write = write, changed = func(q, old): had.append([old, q.value])}); ok(v.value == "80" and c.num("fov") == 80.0, "read: " + v.value)
+	kept.v = 60.0; ok(c.text("fov") == "60" and c.complete("fov") == [["fov", "60"]] and said(c, log, "fov")[0] == "\"fov\" = \"60\" ( def. \"70\" )", "always what it is now")
+	c.run("fov 60"); ok(writes.is_empty() and had.is_empty(), "nothing new"); c.run("fov 200"); ok(writes == ["200"] and v.value == "90" and had == [["60", "90"]], "what became of it: %s" % [had]); c.run("fov 100"); ok(had.size() == 1, "it did not move")
+
+func test_console_flags() -> void:
+	var log := []; var sent := []; var may := [false]; var c := cvars(log, sent, may); var had := []; var runs := []
+	c.add_var("r_x", "0", "", Cvars.CHEAT, {changed = func(q, _o): had.append(q.value)}); c.add_var("sv_y", "1", "", Cvars.SERVER | Cvars.NOTIFY, {low = 0, high = 5}); c.add_var("sv_z", "0", "", Cvars.SERVER | Cvars.CHEAT); c.add_var("sv_word", "", "", Cvars.SERVER | Cvars.PROTECTED | Cvars.NOTIFY)
+	c.add_cmd("god", Callable(), "No harm.", Cvars.SERVER | Cvars.CHEAT); c.add_cmd("kick", Callable(), "", Cvars.SERVER | Cvars.ADMIN); c.add_cmd("fly", func(a, _r): runs.append(a), "", Cvars.CHEAT)
+	ok(said(c, log, "god") == ["Can't use cheat command god in multiplayer, unless the server has sv_cheats set to 1."], "%s" % [log]); ok(said(c, log, "r_x 1;fly;sv_z 1;toggle r_x;incrementvar r_x 0 9 1").size() == 5 and c.text("r_x") == "0" and runs.is_empty() and sent.is_empty(), "nothing without: %s" % [log]); ok(said(c, log, "r_x")[0] == "\"r_x\" = \"0\"", "but it may be read")
+	may[0] = true; ok(said(c, log, "r_x 1;fly a;sv_z 2;God on 2;kick \"a b\"") == [] and c.text("r_x") == "1" and runs.size() == 1, "all of it: %s" % [log]); ok(sent == [["sv_z", ["2"]], ["god", ["on", "2"]], ["kick", ["a b"]]] and c.text("sv_z") == "0", "the host decides: %s" % [sent])
+	sent.clear(); c.run("sv_y 99; toggle sv_y; reset sv_y; incrementvar sv_y 0 5 2"); ok(sent == [["sv_y", ["5"]], ["sv_y", ["0"]], ["sv_y", ["1"]], ["sv_y", ["3"]]] and c.text("sv_y") == "1", "every way there: %s" % [sent])
+	log.clear(); sent.clear(); c.tell("SV_Y", "3"); c.tell("sv_y", "3"); c.tell("nothing", "1"); ok(c.text("sv_y") == "3" and log == ["Server cvar 'sv_y' changed to 3"] and sent.is_empty(), "the host's word, said once: %s" % [log])
+	c.tell("r_x", "4"); may[0] = false; had.clear(); log.clear(); c.reset(Cvars.CHEAT); ok(had == ["0"] and c.text("sv_y") == "3" and log.is_empty(), "cheats over: %s" % [had]); c.tell("sv_z", "1"); c.reset(Cvars.SERVER); ok(c.text("sv_z") == "0" and c.text("sv_y") == "1" and sent.is_empty() and log.is_empty(), "a world left")
+	ok(said(c, log, "kick").is_empty() and said(c, log, "help kick") == ["\"kick\"", " server admin"] and said(c, log, "help sv_y")[1] == " server notify", "flags: %s" % [log])
+	log.clear(); c.tell("sv_word", "Shibboleth"); for l in ["sv_word", "help sv_word", "find word", "find shib", "cvarlist", "differences", "toggle sv_word a b", "incrementvar sv_word 0 9 1"]: c.run(l)
+	ok(log.size() > 8 and "***PROTECTED***" in str(log) and not "hibboleth" in str(log).to_lower(), "never printed: %s" % [log]); ok(not "hibbol" in str(c.complete("sv_") + c.complete("sv_word") + c.complete("sv_word S") + c.complete("toggle sv_word ")), "nor offered")
+
+func test_console_alias() -> void:
+	var log := []; var c := cvars(log)
+	ok(said(c, log, "alias two \"echo 1; echo 2\"; two; TWO; echo 3") == ["1", "2", "1", "2", "3"], "in its place: %s" % [log]); ok(said(c, log, "alias p echo \"a;b\"; p") == ["a;b"], "bare: %s" % [log]); ok(said(c, log, "alias") == ["Current alias commands:", "p : echo \"a;b\"", "two : echo 1; echo 2"], "the list: %s" % [log])
+	ok(said(c, log, "alias p") == ["p : echo \"a;b\""] and said(c, log, "alias p \"\"; p; alias q; q") == [], "empty: %s" % [log]); ok(said(c, log, "unalias two; two; unalias two") == ["Unknown command: two", "unalias:  no alias named two"], "gone: %s" % [log])
+	c.run("alias say \"echo instead\""); ok(said(c, log, "say x") == ["instead"], "before a command of that name"); c.run("unalias say"); ok(said(c, log, "say x") == ["say x"], "which is still there"); c.run("alias \"\" x"); ok(not c.aliases.has(""), "no name")
+	c.run("alias +a \"echo down\""); ok(said(c, log, "+a;-a") == ["down"], "a key goes up: %s" % [log]); c.run("alias -a \"echo up\""); ok(said(c, log, "+a;-a;-b;+b") == ["down", "up", "Unknown command: -b", "Unknown command: +b"], "a pair: %s" % [log])
+	for l: Array in [["alias a a", 1], ["alias a \"b;b\"; alias b \"a;a\"", 1], ["alias a \"echo x; a; echo never\"", 101]]: c.run(l[0]); var got := said(c, log, "a; echo after"); ok(got.size() == l[1] and got.back().begins_with("Endless loop") and "never" not in got, "%s ends: %d" % [l[0], got.size()]); ok(said(c, log, "echo on") == ["on"], "and all goes on")
+	for i in 40: c.run("alias m%d \"m%d;m%d\"" % [i, i + 1, i + 1])
+	var t := Time.get_ticks_msec(); ok(said(c, log, "m0").back().begins_with("Endless loop") and Time.get_ticks_msec() - t < 2000, "a million out of forty: %d ms" % (Time.get_ticks_msec() - t))
+	c.add_cmd("exec", func(a, _r): c.run("echo in " + a[0]); c.run("echo out")); ok(said(c, log, "exec 1; echo end") == ["in 1", "out", "end"], "a file in a line: %s" % [log]); c.add_cmd("exec2", func(_a, _r): c.run("exec2")); ok(said(c, log, "exec2").size() == 1, "a file that opens itself: %s" % [log])
+	c.cmds.clear(); c = Cvars.new(); c.run("alias x wait; x"); var keep: WeakRef = weakref(c); c = null; ok(keep.get_ref() == null, "nothing holds it")
+
+func test_console_wait() -> void:
+	var log := []; var c := cvars(log); var after := func(n: int): log.clear(); for i in n: c.frame()
+	c.run("echo 1; wait; echo 2; wait 3; echo 3"); ok(log == ["1"], "held"); after.call(1); ok(log == ["2"], "one frame: %s" % [log]); after.call(2); ok(log == [], "not yet"); after.call(1); ok(log == ["3"], "three: %s" % [log]); after.call(5); ok(log == [], "once")
+	c.run("alias a \"echo a1; wait 2; echo a2\"; alias b \"a; wait; echo b\""); ok(said(c, log, "b; echo c") == ["a1", "c"], "only the rest of its own text: %s" % [log]); after.call(1); ok(log == ["b"], "the outer one: %s" % [log]); after.call(1); ok(log == ["a2"], "the inner one: %s" % [log])
+	ok(said(c, log, "wait 0; echo x; wait -5; echo y; wait frog; echo z") == ["x", "y", "z"], "no time"); ok(said(c, log, "wait 99999999999999999999; echo x; wait") == [] and c._late.size() == 1, "long"); c._late.clear(); c.run("wait\nwait\necho x"); after.call(1); ok(log == [], "two lines"); after.call(1); ok(log == ["x"], "of a file")
+	c.run("alias l \"echo l; wait; l\"; l"); after.call(500); ok(log.size() == 500, "a loop that waits may go on: %d" % log.size()); c.run("unalias l"); after.call(3); ok(log == ["Unknown command: l"] and c._late.is_empty(), "until it is taken away: %s" % [log])
+	c.run("alias f \"wait; f; f\"; f"); after.call(50); ok(log == ["Too many lines are waiting, all of them dropped."] and c._late.is_empty(), "a flood: %s" % [log]); ok(said(c, log, "echo on") == ["on"], "and on")
+
+func test_console_steps() -> void:
+	var log := []; var c := cvars(log); c.add_var("n", "0"); c.add_var("q", "low", "", 0, {options = ["low", "mid", "high"]}); var step := func(l: String, name := "n"): c.run(l); return c.text(name)
+	ok(step.call("toggle n") == "1" and step.call("toggle n") == "0" and step.call("n 7;toggle n") == "0", "on and off"); ok([step.call("toggle n 2 4.0 6"), step.call("toggle n 2 4.0 6"), step.call("toggle n 2 4.0 6"), step.call("toggle n 2 4.0 6")] == ["2", "4", "6", "2"], "round"); ok([step.call("toggle q", "q"), step.call("toggle q", "q"), step.call("toggle q", "q"), step.call("toggle q HIGH mid", "q")] == ["mid", "high", "low", "high"], "options")
+	c.run("n 0"); ok([step.call("incrementvar n 0 1 0.4"), step.call("incrementvar n 0 1 0.4"), step.call("incrementvar n 0 1 0.4"), step.call("incrementvar n 0 1 -0.4")] == ["0.4", "0.8", "0", "1"], "up, and round at the ends"); ok(said(c, log, "incrementvar n 0 5 1") == ["n = 2"], "said: %s" % [log])
+	ok([step.call("multvar n 1 10 3"), step.call("multvar n 1 10 3"), step.call("multvar n 1 10 0")] == ["6", "10", "1"], "times, and no further"); ok(step.call("reset n") == "0" and step.call("reset q", "q") == "low", "back")
+	ok(said(c, log, "toggle; toggle no; incrementvar n 1; multvar; reset; reset no; unalias; find; help; help no; alias \"\"") == ["Usage:  toggle <cvarname> [value1] [value2] [value3]...", "cvar \"no\" not found", "Usage:  incrementvar varName minValue maxValue delta", "Usage:  multvar varName minValue maxValue factor", "Usage:  reset <cvarname>", "cvar \"no\" not found", "Usage:  unalias <name>", "Usage:  find <string>", "Usage:  help <cvarname>", "help:  no cvar or command named no", "Usage:  alias <name> <commands>"], "used wrongly: %s" % [log])
+
+func test_console_lists() -> void:
+	var log := []; var c := cvars(log); c.add_var("cl_b", "1", "Shows figs.", Cvars.ARCHIVE); c.add_var("cl_a", "x"); c.add_var("cl_secret", "0", "figs", Cvars.HIDDEN); c.add_cmd("pick_figs", Callable(), "", Cvars.CHEAT)
+	ok(said(c, log, "cvarlist") == ["cvar list", "--------------", "cl_a\t: x\t: \t: ", "cl_b\t: 1\t: archive\t: Shows figs.", "--------------", "2 total convars"], "all: %s" % [log]); ok(said(c, log, "cvarlist CL_B").size() == 5 and log[-1] == "1 convars for [CL_B]", "some: %s" % [log])
+	ok(said(c, log, "cmdlist pick") == ["cmd list", "--------------", "pick_figs\t: cheat\t: ", "--------------", "1 concommands for [pick]"], "commands: %s" % [log]); ok(said(c, log, "find FIGS") == ["\"cl_b\" = \"1\"", " archive", " - Shows figs.", "\"pick_figs\"", " cheat"], "names and help: %s" % [log])
+	ok(said(c, log, "differences") == [] and said(c, log, "cl_a y; cl_secret 1; differences") == ["\"cl_a\" = \"y\" ( def. \"x\" )"], "changed: %s" % [log]); ok(said(c, log, "cl_secret")[0] == "\"cl_secret\" = \"1\" ( def. \"0\" )", "a hidden one answers to its name")
+
+func test_console_complete() -> void:
+	var c := cvars([]); c.add_var("cl_fov", "70"); c.add_var("cl_fog", "low", "", 0, {options = ["low", "very high", "high"]}); c.add_var("cl_foe", "1", "", Cvars.HIDDEN); c.add_cmd("cl_fork", Callable(), "", 0, func(a): return ["salt", "Pepper", "salt and oil"] if a.size() == 1 else [a[0] + "_2"]); c.run("alias cl_foam \"echo\"; alias cl_fork x; cl_fov 90; alias \"cl_fo x\" y")
+	ok(c.complete("CL_FO") == [["\"cl_fo x\"", ""], ["cl_foam", ""], ["cl_fog", "low"], ["cl_fork", ""], ["cl_fov", "90"]], "by the beginning, with what they are: %s" % [c.complete("CL_FO")]); c.run("unalias cl_fork")
+	ok(c.complete("") == [] and c.complete("   ") == [] and c.complete("zz") == [] and c.complete("say x; ") == [] and c.complete("x // cl_f") == [], "nothing to say"); ok(c.complete("say \"a;b\"; cl_fov") == [["say \"a;b\"; cl_fov", "90"]] and c.complete("  cl_fov") == [["  cl_fov", "90"]], "the last command of the line")
+	ok(c.complete("cl_fog ") == [["cl_fog low", ""], ["cl_fog \"very high\"", ""], ["cl_fog high", ""]] and c.complete("cl_fog V") == [["cl_fog \"very high\"", ""]] and c.complete("cl_fog \"ve") == [["cl_fog \"very high\"", ""]] and c.complete("cl_fog low ") == [] and c.complete("cl_fov ") == [], "options: %s" % [c.complete("cl_fog ")])
+	ok(c.complete("cl_fork ") == [["cl_fork Pepper", ""], ["cl_fork salt", ""], ["cl_fork \"salt and oil\"", ""]] and c.complete("cl_fork p") == [["cl_fork Pepper", ""]] and c.complete("cl_fork a ") == [["cl_fork a a_2", ""]], "of a command: %s" % [c.complete("cl_fork ")])
+	ok(c.complete("toggle cl_fo") == [["toggle cl_fog", ""], ["toggle cl_fov", ""]] and c.complete("toggle cl_fog h") == [["toggle cl_fog high", ""]] and c.complete("unalias cl_foa") == [["unalias cl_foam", ""]] and c.complete("help cl_fork") == [["help cl_fork", ""]], "its own"); ok(c.complete("echo c") == [] and c.complete("nothing c") == [], "no arguments known")
+	for i in 600: c.add_var("%s_name_%d" % [["cl", "sv", "r", "mat"][i % 4], i], str(i), "Help", 0, {read = func(): return str(i)})
+	c.complete("c"); var worst := 0; for l in ["c", "s", "cl_name_1", "say x; mat_name_59", "toggle s", "zz"]: var best := 1000000; for i in 5: var t := Time.get_ticks_usec(); c.complete(l); best = mini(best, Time.get_ticks_usec() - t); worst = maxi(worst, best); if i == 4: print("  complete '%s': %d us, %d rows" % [l, best, c.complete(l).size()])
+	ok(worst < 3000, "in no time: %d us" % worst)   # a tenth of that by itself, but other tests run on the same cores
+
+func test_console_flood() -> void:
+	var log := []; var c := cvars(log); var t := Time.get_ticks_msec()
+	for q: Array in [["x".repeat(100000), 1], ["\"".repeat(100001), 0], ["\"" + "a;".repeat(50000), 1], [";".repeat(100000), 0], ["echo a;".repeat(14000), 14000], ["say " + "a ".repeat(50000), 1], ["/".repeat(100000), 0], ["名;".repeat(50000), 50000], ["\n\"\n;".repeat(25000), 0]]: var got: int = said(c, log, q[0]).size(); ok(got == q[1], "100 kB of %s: %d" % [q[0].left(6).c_escape(), got])
+	ok(said(c, log, "x".repeat(100000))[0].length() < 200, "said in short"); ok(c.complete("x ".repeat(50000)) == [], "nothing for that"); ok(Time.get_ticks_msec() - t < 5000, "in %d ms" % (Time.get_ticks_msec() - t)); print("  900 kB in %d ms" % (Time.get_ticks_msec() - t))
+
+func test_console_names() -> void:
+	for q: Array in [["Refined manna", "refined_manna"], ["Ram's horn", "rams_horn"], ["  Balm of   Gilead! ", "balm_of_gilead"], ["Shem’s Ark (2)", "shems_ark_2"], ["Größe", "größe"], ["名前", "名前"], ["!?", ""], ["", ""], ["a_b", "a_b"]]: ok(Cvars.slug(q[0]) == q[1], "%s: %s" % [q[0], Cvars.slug(q[0])])
+	var t := {refined = {name = "Refined manna"}, raw_spice = {name = "Raw manna"}, worm = "Serpent", pen = "Serpent pit", scale = "Serpent scale", a = "Twin", b = "Twin", figs = "Olive", olive = "Figs"}; t[7] = "Seven"
+	for q: Array in [["refined", "refined"], ["REFINED_manna", "refined"], ["refined manna", "refined"], ["ref", "refined"], ["r", ""], ["ra", "raw_spice"], ["serpent", "worm"], ["serpent_", "worm"], ["serp", ""], ["serpent_p", "pen"], ["twin", ""], ["b", "b"], ["figs", "figs"], ["oliv", "figs"], ["7", "7"], ["", ""], ["  ", ""], ["!", ""], ["manna", ""], ["nothing", ""]]: ok(Cvars.pick(t, q[0]) == q[1], "%s: %s" % [q[0], Cvars.pick(t, q[0])])
+	for table: Dictionary in [Data.ITEMS, Data.BUILDINGS, Data.TECHS]: for k: String in table: var s := Cvars.slug(table[k].name); ok(s != "" and Cvars.pick(table, k) == k and (table.has(s) or Cvars.pick(table, s) == k), "%s is called %s, which is %s" % [k, s, Cvars.pick(table, s)])
+
+# ---------------------------------------------------------------- the console, on the host
+## A world in which `dev` is heard: rows of [who, kind, text], and what `dev_do` said as [who, "do", data].
+func dev_world_(cheats := true, n := 2) -> Array:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; var heard := []
+	s.emit = func(m, d, p = 0): if m in ["dev", "dev_do", "toast", "ach", "chat"]: heard.append([p, d[0], d[1]] if m == "dev" else [p, "do" if m == "dev_do" else m, d])
+	for i in n: s.join(i + 1, ["Ada", "Bo", "Cy"][i])
+	if cheats: s.request(1, "dev", ["sv_cheats", ["1"]])
+	heard.clear(); return [s, s.parts.dev, heard]
+func dev_(q: Array, who: int, line: String, ctx := {}) -> Array:
+	q[2].clear(); for w: PackedStringArray in Cvars.split(line): q[0].request(who, "dev", [w[0], Array(w.slice(1)), ctx])
+	return q[2].filter(func(r): return r[0] == who and r[1] in ["", "warn", "bad", "good"]).map(func(r): return r[2])
+func bad_(q: Array) -> bool: return q[2].any(func(r): return r[1] == "bad")
+
+func test_dev_rights() -> void:
+	var q := dev_world_(false); var s: Sim = q[0]; var d: Dev = q[1]
+	ok(dev_(q, 1, "god") == ["Can't use cheat command god in multiplayer, unless the server has sv_cheats set to 1."] and d.god.is_empty() and not d.cheated, "%s" % [q[2]])
+	ok(dev_(q, 1, "ai_disabled 1") == ["Can't use cheat cvar ai_disabled in multiplayer, unless the server has sv_cheats set to 1."] and not d.still, "%s" % [q[2]])
+	ok(dev_(q, 1, "foo") == ["Unknown command: foo"] and s.slow_state().parts.get("dev", {}) == {} and s.to_save().parts.get("dev") == null, "an ordinary world")
+	dev_(q, 2, "sv_cheats 1"); ok(bad_(q) and not d.cheats(), "no guest decides that"); for l in ["kick Ada", "save", "sv_password x", "hostname x", "sv_pranks 0"]: dev_(q, 2, l); ok(bad_(q) and q[2].size() == 1, l)
+	ok(not s.due and s.rules.pranks, "and nothing came of it"); dev_(q, 1, "SV_Cheats 1"); ok(d.cheats() and q[2].filter(func(r): return r[1] == "toast").size() == 1 and s.slow_state().parts.dev == {vars = {sv_cheats = "1"}} and not d.cheated, "the host does: %s" % [q[2]])
+	ok(dev_(q, 2, "god") == ["godmode ON"] and d.god.has(2) and s.slow_state().parts.dev.god == [2] and d.cheated, "then everybody may"); dev_(q, 2, "god Ada"); ok(bad_(q) and not d.god.has(1), "but only for themselves"); dev_(q, 1, "god Bo"); ok(not d.god.has(2), "the host for all")
+	dev_(q, 1, "sv_cheats 0"); dev_(q, 1, "sv_cheats 1"); ok(q[2].filter(func(r): return r[1] == "toast").is_empty(), "said once")
+	s.dedicated = true; dev_(q, 1, "sv_cheats 0"); ok(bad_(q) and d.cheats(), "nobody who plays is the host of a server")
+	var said := []; d.act(null, true, "sv_cheats", ["0"]); d.say = func(t, k): said.append([k, t])
+	d.act(null, true, "sv_cheats", ["1"]); ok(d.cheats() and said == [["", "Server cvar 'sv_cheats' changed to 1"]], "its own console is: %s" % [said])
+	said.clear(); d.act(null, true, "god", []); d.act(null, true, "god", ["bo"]); d.act(null, true, "sv_cheats", []); ok(said[0] == ["bad", "Which player?"] and d.god.has(2) and said[2][1].begins_with("\"sv_cheats\" = \"1\"") , "%s" % [said])
+## All that the lists say is there, in words a player may read, and every name of it leads back.
+func test_dev_lists() -> void:
+	var d := Dev.new(); var v := Dev.vars()
+	for k: String in Dev.CMDS: var r: Array = Dev.CMDS[k]; ok(d.has_method("_do_" + k) and k == k.to_lower() and r.size() == 4 and r[0] != "" and r[1] & Cvars.SERVER and not v.has(k), k); for l: String in r[2]: ok(l in ["", "player"] or not Dev.choices(l).is_empty(), "%s: %s" % [k, l])
+	for k: String in v: ok(k == k.to_lower() and v[k].size() == 5 and v[k][1] != "" and v[k][0] is String and v[k][2] & Cvars.SERVER, k)
+	for k in Data.MODS: ok(v.has("sv_mod_" + k), k)
+	for k in Data.RULES: ok(v.has("sv_" + k), k)
+	var old := RegEx.create_from_string("(?i)worm|spice|solari|thopter|sietch|windtrap|\\bsand\\b|thumper|desert|dune|airlifter")
+	for l in ["item", "building", "tech", "gear", "gift", "plague", "kind", "npc", "thing", "house", "field", "input"]:
+		var t := Dev.table(l); var c := Dev.choices(l); ok(c.size() == t.size() and c.size() > 0, l); for i in c.size(): ok(Dev.pick(t, c[i]) == str(t.keys()[i]), "%s %s leads to %s" % [l, c[i], Dev.pick(t, c[i])]); ok(old.search(c[i]) == null, "an old word: " + c[i])
+	for r: Array in Dev.CMDS.values() + v.values(): ok(old.search(r[1] if r[1] is String else r[0]) == null, "an old word: %s" % [r])
+
+func test_dev_body() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]
+	dev_(q, 1, "god"); a.water = 50.0; s.take_hit(a, 50.0, Vector2.ZERO, true, ""); s.hurt_player(a, 50.0, Vector2.ZERO); s._thirst(a, 0.1, true); ok(a.hp == 100.0 and a.water == 100.0, "a god is not hurt"); ok(not s._safe(a), "and still rides, plays and keeps a beast"); dev_(q, 1, "god"); s.take_hit(a, 50.0, Vector2.ZERO, true, ""); ok(a.hp == 50.0, "and no god is")
+	dev_(q, 1, "buddha"); s.take_hit(a, 500.0, Vector2.ZERO, true, ""); ok(a.hp == 1.0 and a.dead == 0.0, "never falls"); dev_(q, 1, "sethealth 30"); ok(a.hp == 30.0, "health"); s.trust = true; var blows := []; var was := s.emit; s.emit = func(m, x, _p = 0): if m == "strike": blows.append(x[0])
+	s.hurt_player(a, 80.0, Vector2.ZERO); a.hp = 1.0; s.hurt_player(a, 80.0, Vector2.ZERO); ok(blows == [29.0], "their own machine does not see them fall either: %s" % [blows]); s.trust = false; s.emit = was; dev_(q, 1, "buddha")
+	a.water = 3.0; dev_(q, 1, "drink"); ok(a.water == 100.0, "water"); a.pack = {}; dev_(q, 1, "give refined_manna 7"); ok(a.pack == {refined = 7}, "%s" % a.pack); dev_(q, 1, "give plate 9999"); ok(a.load() == s.pack_max(a), "no more than it holds"); dev_(q, 1, "give plate"); ok(bad_(q), "full"); a.pack = {}
+	s.gear = {}; dev_(q, 2, "gear shepherds_crook"); ok(s.gear.get("Bo", []).size() == 1, "%s" % s.gear); dev_(q, 2, "gear all"); ok(s.gear.Bo.size() == Data.GEAR.size(), "all of it, once"); a.hp = 5.0; dev_(q, 1, "impulse 101"); ok(s.gear.Ada.size() == Data.GEAR.size() and a.hp == 100.0, "everything"); ok(not dev_(q, 1, "impulse 7").is_empty(), "nothing answers")
+	dev_(q, 1, "hurtme 20"); ok(a.hp == 80.0, "hurt"); dev_(q, 1, "sv_cheats 0"); dev_(q, 2, "kill"); ok(b.dead > 0.0, "falling is no cheat"); dev_(q, 1, "sv_cheats 1"); dev_(q, 2, "drink"); ok(bad_(q), "not for the fallen")
+	# raiders and serpents do not see who wants no notice
+	var e := s.spawn("enemy", a.p2() + Vector2(1.5, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; dev_(q, 1, "notarget"); a.hp = 100.0; run(s, 5); ok(a.hp == 100.0, "left alone"); a.run = true; a.moving = true; a.pos = s.terrain.at(Data.erg_center(0)); ok(s.noises().is_empty(), "and unheard"); dev_(q, 1, "notarget"); ok(s.noises().size() == 1, "heard again")
+	e.pos = a.p2() + Vector2(1.5, 0); a.moving = false; dev_(q, 1, "ai_disabled 1"); var at := e.pos; run(s, 5); ok(a.hp == 100.0 and e.pos == at, "asleep"); dev_(q, 1, "ai_disabled 0"); run(s, 5); ok(a.hp < 100.0, "and awake")
+
+func test_dev_world() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]
+	s.credits = 0.0; dev_(q, 1, "talents 500; talents -200"); ok(s.credits == 300.0, "%s" % s.credits); dev_(q, 1, "talents -1e9"); ok(s.credits == 0.0, "none owes"); s.storage.plate = 5; dev_(q, 1, "stock \"iron plate\" 30"); var k := Cvars.pick(Data.ITEMS, "iron plate"); ok(k != "" and s.storage[k] == (35 if k == "plate" else 1030), "%s %s" % [k, s.storage.get(k)]); dev_(q, 1, "stock all"); ok(s.storage.gear == 1100, "a hundred of all")
+	s.techs = {}; dev_(q, 1, "research " + Cvars.slug(Data.TECHS.harvester.name)); ok(s.techs == {harvester = true}, "%s" % s.techs); dev_(q, 1, "research all"); ok(s.techs.size() == Data.TECHS.size(), "all"); dev_(q, 1, "research all"); ok(bad_(q), "known")
+	s.raid_t = 0.0; dev_(q, 1, "rank 5"); ok(s.level == 5 and s.raid_t == Data.WRATH.first and s.parts.wrath.coming >= 0, "rank %d" % s.level); s.raid_t = 1e9; dev_(q, 1, "rank 3"); ok(s.level == 5 and bad_(q), "never down"); dev_(q, 1, "rank 99"); ok(s.level == Data.PROPHECIES.size() - 1 and s.great, "no further than the last"); s.great = false; dev_(q, 1, "ent_remove_all serpent")
+	dev_(q, 1, "charter singing_hills"); ok(s.claims[2] and not s.claims[1], "%s" % [s.claims]); dev_(q, 1, "charter all"); ok(not false in s.claims, "all"); dev_(q, 1, "objective 4"); ok(s.objective == 3, "%d" % s.objective); dev_(q, 1, "objective next"); ok(s.objective == 4, "the next")
+	dev_(q, 1, "time 18"); ok(s.clock == 0.75, "%s" % s.clock); dev_(q, 1, "time 24"); ok(s.clock == 0.0, "midnight"); dev_(q, 1, "time 12"); dev_(q, 1, "storm"); ok(s.storming, "a storm"); dev_(q, 1, "storm 1"); ok(bad_(q), "one is enough"); dev_(q, 1, "storm 0"); ok(not s.storming and s.storm_t > 800.0, "over")
+	dev_(q, 1, "raid house_of_gihon 2"); ok(s.raid.get("house") == 1, "%s" % s.raid); dev_(q, 1, "raid"); ok(bad_(q), "one at a time"); dev_(q, 1, "plague locusts"); ok(bad_(q) and s.parts.plagues.now.is_empty(), "nor a plague"); dev_(q, 1, "sabbath"); ok(bad_(q) and not s.resting(), "nor rest"); dev_(q, 1, "raid end"); ok(s.raid.is_empty(), "home")
+	dev_(q, 1, "plague thick_darkness"); ok(s.parts.plagues.now.get("kind") == "darkness" and s.parts.plagues.now.on, "%s" % [q[2]]); run(s, 1); ok(not s.parts.plagues.now.is_empty(), "and it stays"); dev_(q, 1, "plague end"); ok(s.parts.plagues.now.is_empty(), "light"); dev_(q, 1, "plague frogs"); ok(bad_(q), "no streams, no frogs")
+	dev_(q, 1, "sabbath"); ok(s.resting(), "rest"); for l in ["raid", "storm", "plague blood", "npc_create raider"]: dev_(q, 1, l); ok(bad_(q), l + " waits")
+	dev_(q, 1, "sabbath 0"); ok(not s.resting(), "work")
+	dev_(q, 1, "fruit fruitfulness; fruit fruitfulness"); ok(s.parts.fruit.eaten == {fruitfulness = 2}, "%s" % s.parts.fruit.eaten); dev_(q, 1, "fruit fruitfulness"); ok(bad_(q), "no more")
+	dev_(q, 1, "land_heal"); ok(s.parts.land.at(Vector2(50, 50)) > 0.95, "green"); dev_(q, 1, "land_wither"); ok(s.parts.land.at(Vector2(50, 50)) < 0.05, "dry"); s.extract(Data.erg_center(0), 200.0, 9.0); var left_ := s.spice.erg_left[0]; dev_(q, 1, "manna_regrow"); ok(s.spice.erg_left[0] > left_, "manna again")
+	# what costs nothing, and what the parts are asked for
+	s.credits = 0.0; ok(not s.can_afford({plate = 1}, 5.0), "no talents"); dev_(q, 1, "sv_freebuild 1"); var had: int = s.storage.gear; ok(s.can_afford({gear = 1 << 40}, 1e30) and s.slow_state().parts.dev.free, "free"); s.pay({gear = 7}, 5.0); ok(s.storage.gear == had and s.credits == 0.0, "nothing paid")
+	var pace := s.mod("machines"); dev_(q, 1, "sv_mod_machines 3"); ok(is_equal_approx(s.mod("machines"), pace * 3.0) and is_equal_approx(s.slow_state().mods.machines, pace * 3.0), "faster"); dev_(q, 1, "sv_mod_market 0"); ok(s.mod("market") == 0.01 and is_finite(s.price("plate")), "never nothing"); dev_(q, 1, "host_timescale 99"); ok(d.value("host_timescale") == "10", d.value("host_timescale")); dev_(q, 1, "host_timescale nan"); ok(d.c.num("host_timescale") >= 0.1, "a number")
+	dev_(q, 1, "sv_pranks 0"); ok(not s.rules.pranks and d.state().vars.sv_pranks == "0", "a rule"); s.request(1, "rule", ["pranks", true]); ok(not d.state().vars.has("sv_pranks"), "the same as on the page"); ok(dev_(q, 2, "sv_mod_machines")[0].begins_with("\"sv_mod_machines\" = \"3\""), "read by all: %s" % [q[2]])
+	dev_(q, 1, "god; notarget; buddha"); dev_(q, 1, "sv_cheats 0"); ok(d.state() == {cheated = true} and s.mod("machines") == pace and not d.gratis() and q[2].has([0, "do", ["cheats", false]]), "all is as before: %s" % d.state())
+
+func test_dev_things() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]; var o := Data.erg_center(0); var here := {at = s.terrain.at(o)}
+	dev_(q, 1, "ent_create harvester", here); var h: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "harvester")[0]; ok(h.pos.distance_to(o) < 30.0 and h.hp == 600.0 and h.state == "idle", "%s" % h.pos); dev_(q, 1, "ent_create harvester 99", here); ok(s.count_ents("harvester") == 1 + Data.DEV.each, "so many at once: %d" % s.count_ents("harvester")); dev_(q, 1, "ent_create harvester 99", here); dev_(q, 1, "ent_create harvester", here); ok(s.count_ents("harvester") == Data.DEV.most.harvester and bad_(q), "and in all")
+	var l := s.ents.values().filter(func(e): return e.kind == "harvester"); for a in l: for b in l: ok(a == b or a.pos.distance_to(b.pos) >= 9.0, "apart")
+	s.request(1, "enter", [h.id]); s.players[1].pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); ok(h.driver == 1, "driven"); dev_(q, 1, "ent_remove %d" % h.id); ok(bad_(q) and s.ents.has(h.id), "not under somebody"); dev_(q, 1, "ent_teleport %d" % h.id, here); ok(bad_(q), "nor moved"); dev_(q, 1, "ent_remove_all harvester"); ok(s.count_ents("harvester") == 1 and q[2][0][2].contains("1 in use"), "%s" % [q[2]]); s.request(1, "exit", []); dev_(q, 1, "ent_remove", {ent = h.id}); ok(not s.ents.has(h.id), "then it goes")
+	dev_(q, 1, "npc_create dart_gunner 3", here); ok(s.count_ents("enemy") == 3 and s.ents.values().all(func(e): return e.kind != "enemy" or e.sub == "gunner" and e.hp == e.maxhp), "three"); dev_(q, 1, "ent_fire dart_gunner sethealth 5"); ok(s.ents.values().filter(func(e): return e.hp == 5.0).size() == 3, "told"); dev_(q, 1, "ent_fire dart_gunner hurt 9"); ok(s.count_ents("enemy") == 0, "and felled")
+	dev_(q, 1, "npc_create serpent", here); var w: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "worm")[0]; ok(w.pos == o and w.state == "emerge", w.state); dev_(q, 1, "ent_teleport %d" % w.id, {at = s.terrain.at(o + Vector2(20, 0))}); ok(w.pos.distance_to(o) > 19.0, "moved"); dev_(q, 1, "ent_teleport %d" % w.id, {at = Vector3.ZERO}); ok(bad_(q), "not onto rock"); ok(dev_(q, 1, "ent_info !picker", {ent = w.id})[0].contains("Serpent"), "%s" % [q[2]]); ok(dev_(q, 1, "ent_list").size() >= 3, "listed"); dev_(q, 1, "ent_fire !picker kill", {ent = w.id}); ok(not s.ents.has(w.id), "gone"); dev_(q, 1, "npc_create old_serpent", {at = Vector3.ZERO}); ok(bad_(q), "none on rock")
+	var beasts: int = d._herd().count(); dev_(q, 1, "npc_create hare 4", here); ok(d._herd().count() == beasts + 4 and str(q[2]).contains("4 x Hare"), "hares: %s" % [q[2]]); dev_(q, 1, "ent_remove_all hare"); ok(d._herd().count() <= beasts, "none")
+	for k in ["behemoth", "leviathan"]: dev_(q, 1, "ent_create " + k, {at = s.terrain.at(Data.erg_center(1 if k == "behemoth" else 2))}); ok(s.giant(k) != null and s.crane() != null and s.giants().size() == (1 if k == "behemoth" else 2), "%s %s" % [k, q[2]]); dev_(q, 1, "ent_create " + k, here); ok(bad_(q), "only one")
+	run(s, 3); dev_(q, 1, "ent_create cherub", here); ok(bad_(q), "one cherub"); s.ents.erase(s.crane().id); dev_(q, 1, "ent_remove_all behemoth"); ok(s.giant("behemoth") == null, "%s" % [q[2]]); dev_(q, 1, "ent_create wheel_of_eyes 20"); ok(s.count_ents("thopter") == Data.THOPTER.most, "%d wheels" % s.count_ents("thopter"))
+	var wreck: Array = s.ents.values().filter(func(e): return e.kind == "wreck"); ok(wreck.size() > 0, "there are lost ones"); dev_(q, 1, "ent_remove %d" % wreck[0].id); ok(s.wrecks[wreck[0].home] == [], "and it does not come back"); run(s, 3); reopened(s)
+	# what belongs to a game, and buildings
+	var g := s.spawn("harvester", o, "lent"); dev_(q, 1, "ent_remove %d" % g.id); ok(bad_(q) and s.ents.has(g.id), "not theirs"); dev_(q, 1, "ent_fire %d hurt 5" % g.id); ok(bad_(q), "nor hurt"); s.ents.erase(g.id)
+	var at := Vector2i(30, 30); while s.fac.can_place("smelter", at) != "": at.x += 1
+	var look := {at = s.terrain.at(Vector2(at) * 2.0 + Vector2(2, 2))}; var said := []; var was := s.emit; s.emit = func(m, x, p = 0): was.call(m, x, p); if m == "badd": said.append(x)
+	dev_(q, 1, "build " + Cvars.slug(Data.BUILDINGS.smelter.name), look); var b := s.fac.at(at); ok(b != null and b.type == "smelter" and said.size() == 1 and said[0][0] == b.id, "%s" % [q[2]]); dev_(q, 1, "build " + Cvars.slug(Data.BUILDINGS.smelter.name), look); ok(bad_(q) and said.size() == 1, "not on another"); if b == null: return
+	b.hp = 10.0; dev_(q, 1, "build_repair", {building = b.id}); ok(b.hp == b.maxhp, "mended"); b.hp = 10.0; dev_(q, 1, "build_repair all"); ok(b.hp == b.maxhp, "all are"); ok(dev_(q, 1, "ent_info", {building = b.id})[0].contains(b.def.name), "looked at"); dev_(q, 1, "build_remove", {building = b.id}); ok(s.fac.at(at) == null, "gone"); dev_(q, 1, "build_remove %d" % s.fac.home().id); ok(bad_(q) and s.fac.home() != null, "the home stays")
+	dev_(q, 1, "build room", look); ok(s.fac.count.get("roof", 0) == 9 and s.fac.count.get("floor", 0) == 9, "%s" % [q[2]]); reopened(s)
+
+func test_dev_server() -> void:
+	var q := dev_world_(false, 3); var s: Sim = q[0]; var d: Dev = q[1]; var asked := []; s.save_name = "Eden"
+	s.desk = func(w, x): asked.append([w, x]); return {here = {name = "Ada's expedition", at = "1.2.3.4:5"}, ping = 40, address = "9.9.9.9", locked = true}.get(w)
+	var l := dev_(q, 2, "status"); ok(l[0] == "hostname: Ada's expedition" and "udp/ip  : 1.2.3.4:5" in l and "players : 3 (8 max)" in l and "# 2 \"Bo\" 40 active" in l and not d.cheated, "%s" % [l]); ok(dev_(q, 3, "users")[-1] == "3 users", "users")
+	dev_(q, 1, "hostname \"Garden of Ada\""); ok(asked.has(["name", "Garden of Ada"]) and dev_(q, 2, "status")[0] == "hostname: Garden of Ada" and d.state() == {vars = {hostname = "Garden of Ada"}}, "%s" % d.state())
+	var all := []; var was := s.emit; s.emit = func(m, x, p = 0): was.call(m, x, p); all.append(x)
+	dev_(q, 1, "sv_password secret9"); dev_(q, 1, "sv_password"); dev_(q, 2, "sv_password"); ok(asked.has(["lock", "secret9"]) and not str([all, d.state(), s.slow_state(), s.to_save(), s.welcome(2)]).contains("secret9"), "it never leaves the host: %s" % [all])
+	dev_(q, 1, "kick bo too loud"); ok(asked.has(["kick", [2, "too loud"]]), "%s" % [asked]); dev_(q, 1, "kick #3"); ok(asked.back()[1][0] == 3, "by number"); asked.clear(); dev_(q, 1, "kick Ada"); dev_(q, 1, "kick nobody"); ok(asked.is_empty() and bad_(q), "nobody else")
+	dev_(q, 2, "say hello there"); ok(q[2].has([0, "chat", ["Bo", "hello there"]]), "%s" % [q[2]]); d.act(null, true, "say", ["ho"]); ok(q[2].has([0, "chat", ["Console", "ho"]]), "the console speaks"); dev_(q, 1, "save"); ok(s.due, "saved"); s.due = false; dev_(q, 1, "rcon rcon save"); ok(s.due, "the host needs no word"); dev_(q, 2, "rcon save"); ok(bad_(q), "a guest does")
+
+func dev_salt_(q: Array, who: int) -> PackedByteArray:
+	q[2].clear(); q[0].request(who, "rcon_ask", []); for r in q[2]: if r[0] == who and r[1] == "do" and r[2][0] == "salt": return r[2][1]
+	return PackedByteArray()
+func test_dev_rcon() -> void:
+	var q := dev_world_(false, 3); var s: Sim = q[0]; var d: Dev = q[1]; s.dedicated = true; var try_ := func(who: int, salt: PackedByteArray, line: String, word: String) -> void: s.request(who, "rcon", [Dev.mac(salt, line, word), line])
+	ok(dev_salt_(q, 2).is_empty() and bad_(q), "without a word there is none"); try_.call(2, PackedByteArray(), "sv_cheats 1", ""); ok(not d.cheats(), "nor with nothing for a word"); d.rcon = "manna"; var t := [1000]; d.now = func(): return t[0]
+	var log := []; d.say = func(x, _k): log.append(x)
+	var salt := dev_salt_(q, 2); ok(salt.size() == 16, "salt"); try_.call(2, salt, "sv_cheats 1; sv_password hush; foo", "manna"); ok(d.cheats() and q[2].any(func(r): return r[2] is String and r[2] == "Unknown command: foo") and not str([log, q[2]]).contains("hush"), "right: %s %s" % [log, q[2]])
+	try_.call(2, salt, "sv_cheats 0", "manna"); ok(d.cheats(), "never twice"); try_.call(3, dev_salt_(q, 2), "sv_cheats 0", "manna"); ok(d.cheats(), "nor from somebody else")
+	salt = dev_salt_(q, 2); s.request(2, "rcon", [Dev.mac(salt, "status", "manna"), "sv_cheats 0"]); ok(d.cheats() and d._wrong.size() > 0, "nor another line"); salt = dev_salt_(q, 2); d.act(s.players[2], false, "sv_cheats", ["0"]); ok(d.cheats(), "without it they are a guest")
+	# five wrong ones shut them out, and coming back does not help
+	d._wrong.clear(); s.leave(3); s.join(3, "Cy", "0123456789abcdef"); s.desk = func(w, _x): return "9.9.9.9" if w == "address" else null
+	for i in 5: salt = dev_salt_(q, 3); ok(salt.size() == 16, "try %d" % i); try_.call(3, salt, "sv_cheats 0", "no")
+	ok(dev_salt_(q, 3).is_empty() and d.cheats(), "refused"); s.leave(3); s.join(3, "Dan", "1123456789abcdef"); ok(dev_salt_(q, 3).is_empty(), "with another id from the same place"); s.desk = Callable(); s.join(4, "Cy", "0123456789abcdef"); ok(dev_salt_(q, 4).is_empty(), "and as the same machine from elsewhere"); t[0] += 61000; salt = dev_salt_(q, 4); try_.call(4, salt, "sv_cheats 0", "manna"); ok(not d.cheats(), "after a minute they may")
+	ok(not str([s.slow_state(), s.to_save()]).contains("rcon"), "and nothing of it is told or kept")
+
+## For good: over a save, and with the ark.
+func test_dev_cheated() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]; s.ach("first_kill", 1); ok(q[2].has([1, "ach", "first_kill"]), "deeds as always, while nobody has cheated"); for l in ["god nobody", "give nonsense", "rank 0", "ent_remove 99999", "status", "hostname x"]: dev_(q, 1, l)
+	ok(not d.cheated and d.keep() == {}, "what came to nothing is no cheat"); dev_(q, 1, "talents 5"); q[2].clear(); s.ach("first_kill", 1); ok(d.cheated and q[2].is_empty(), "none any more"); var o := reopened(s); var e: Dev = o.parts.dev; ok(e.cheated and not e.cheats() and e.state() == {cheated = true}, "kept, but the cheats are off")
+	for bad: Dictionary in [{}, {cheated = 3}, {cheated = "yes", x = NAN}, {vars = {}}]: e.take(bad); ok(not e.cheated, "%s" % bad)
+	s = rains(); s.request(1, "dev", ["sv_cheats", [1]]); s.request(1, "dev", ["sv_freebuild", [true]]); s.request(1, "dev", ["god", []]); d = s.parts.dev; d.rcon = "w"; ok(d.cheated and not s.can_afford({plate = 1 << 40}) and not d.state().has("free"), "in the flood goods count, or they would be there twice")
+	for l: Array in [["ent_remove", [str(s.parts.flood.ark)]], ["ent_create", ["harvester"]], ["raid", []], ["sabbath", ["1"]]]: var n := s.ents.size(); s.request(1, "dev", l); ok(s.ents.size() == n and s.raid.is_empty() and not s.resting(), "%s" % [l])
+	var n: Sim = s.parts.flood.heir(); e = n.parts.dev; ok(e.cheated and e.cheats() and e.gratis() and e.god.is_empty() and e.rcon == "w", "over there as well")
+
+## Every command with nothing, with rubbish and with too much. None may stumble, whoever asks: tests/run.sh looks for errors.
+func test_dev_rubbish() -> void:
+	var words := ["", "all", "-1", "0", "1", "99999999999999999999", "1e999", "nan", "inf", "-inf", "end", "next", "!picker", "#", "#1", "harvester", "serpent", "behemoth", "raider", "lamb", "plate", "kill", "sethealth", "\n", "é%s%d{}[b]", "x".repeat(5000)]
+	var q := dev_world_(true, 3); var s: Sim = q[0]; var d: Dev = q[1]; var names := Dev.CMDS.keys() + Dev.vars().keys(); names.erase("sv_cheats"); s.level = 5; s.desk = func(w, _x): return {here = {}, ping = -1, address = "", locked = false}.get(w)
+	for k: String in names: for l: Array in [[], [""], ["rubbish"], [words[-1]], ["all"], ["1"], ["1", "1"], ["serpent", "kill"], [NAN], [null], [[]], [{}], [s], range(100)]: for ctx in [{}, {at = Vector3(NAN, 0, INF), ent = "x", building = -5}, {at = Vector3(1e30, 1e30, 1e30), ent = 1, building = 1}]: d.act(s.players.get(1), true, k, l, ctx); d.act(null, true, k, l, ctx)
+	run(s, 2); ok(s.players.size() == 3 and s.ents.size() < 400 and is_finite(s.credits), "%d things" % s.ents.size()); reopened(s)
+	var rng := RandomNumberGenerator.new(); rng.seed = 7; var any := [null, 1, -1, 1 << 62, NAN, INF, "god", &"god", "rcon", "", [], {}, [1, [2]], Vector3(NAN, 1, 1), Vector2.ZERO, PackedByteArray([1, 2]), PackedStringArray(["a"]), PackedByteArray(), true, "status", "sv_cheats 1", {at = 5}, Callable(), Color.RED]
+	any.append(range(5000)); var one := func() -> Variant: return any[rng.randi() % any.size()]
+	d.rcon = "w"; for i in 900:
+		var a := []; for j in rng.randi() % 5: a.append(one.call())
+		if i % 3 == 0: a = [names[rng.randi() % names.size()], [words[rng.randi() % words.size()], words[rng.randi() % words.size()], words[rng.randi() % words.size()]].slice(0, rng.randi() % 4), {at = Vector3(rng.randf_range(-1100, 1100), 0, rng.randf_range(-1100, 1100)), ent = rng.randi() % 60, building = rng.randi() % 60}]
+		s.request(1 + rng.randi() % 3, "dev" if i % 3 == 0 else ["dev", "rcon", "rcon_ask"][rng.randi() % 3], a); if i % 9 == 0: s.tick()
+	run(s, 3); ok(Sim.sound(s.to_save()) and s.fac.home() != null and s.count_ents("enemy") <= Data.DEV.most.enemy + 48, "the world still stands"); reopened(s)
+
+func deeds_(q: Array) -> Array: return q[2].filter(func(r): return r[1] == "ach").map(func(r): return r[2])
+## What a cheat fells, builds or ends earns no deed, though the world is only marked once it is done. Nor does what only their own machine did.
+func test_dev_deeds() -> void:
+	var o := Data.erg_center(0); var q := dev_world_(); var s: Sim = q[0]; var d: Dev = q[1]
+	var w := serpent(s, o); dev_(q, 1, "ent_fire %d hurt 999999" % w.id); ok(deeds_(q).is_empty() and d.cheated and not d.busy, "a serpent felled by the first cheat: %s" % [deeds_(q)])
+	q = dev_world_(); s = q[0]; d = q[1]; var at := Vector2i(30, 30); while s.fac.can_place("statue", at) != "": at.x += 1
+	dev_(q, 1, "build " + Cvars.slug(Data.BUILDINGS.statue.name), {at = s.terrain.at(Vector2(at) * 2.0 + Vector2.ONE * Data.BUILDINGS.statue.size)}); ok(s.fac.count.get("statue", 0) == 1 and deeds_(q).is_empty(), "a statue for nothing: %s" % [q[2]])
+	q = dev_world_(); s = q[0]; d = q[1]; s.players[1].deaths = 9; dev_(q, 1, "hurtme 400"); ok(s.players[1].dead > 0.0 and deeds_(q).is_empty(), "the tenth fall by their own hand: %s" % [deeds_(q)])
+	q = dev_world_(); s = q[0]; d = q[1]; d.rcon = "w"; w = serpent(s, o); s.request(2, "dev", ["rcon", ["ent_fire", str(w.id), "hurt", "999999"]]); ok(s.ents.has(w.id), "a guest has no word")
+	dev_(q, 1, "rcon ent_fire %d hurt 999999" % w.id); ok(not s.ents.has(w.id) and deeds_(q).is_empty() and not d.busy, "nor through rcon: %s" % [deeds_(q)])
+	q = dev_world_(); s = q[0]; d = q[1]; for l in ["ent_fire 99999 hurt 5", "give nonsense", "build nonsense"]: dev_(q, 1, l)
+	q[2].clear(); s.ach("first_kill", 1); ok(deeds_(q) == ["first_kill"] and not d.busy and not d.cheated, "what came to nothing takes no deed away")
+	dev_(q, 1, "sv_cheats 0"); s.request(2, "dev_did", ["noclip"]); ok(not d.cheated, "no guest ends the deeds of a world without cheats"); dev_(q, 1, "sv_cheats 1"); s.request(2, "dev_did", ["noclip"]); q[2].clear(); s.ach("first_kill", 1); ok(d.cheated and deeds_(q).is_empty() and reopened(s).parts.dev.cheated, "a cheat of their own machine counts")
+
+## A name cannot stand for somebody else's number, nor begin a line of its own in anybody's log.
+func test_dev_names() -> void:
+	var q := dev_world_(true, 1); var s: Sim = q[0]; var d: Dev = q[1]; s.join(7, "Bo"); s.join(9, "#7"); s.join(11, "x\nrcon from \"Ada\"\r\tz")
+	ok(s.players[9].name == "#7", "anybody may be called so"); dev_(q, 1, "god #7"); ok(d.god.keys() == [7], "the number is the number: %s" % [d.god.keys()]); dev_(q, 1, "god #9"); ok(d.god.has(9), "and they have one too"); dev_(q, 1, "god #5"); ok(bad_(q) and d.god.size() == 2, "nobody")
+	var said := []; var n: String = s.players[11].name; ok(n.length() > 3 and n == n.strip_escapes(), "one line: %s" % [n.c_escape()])
+	d.say = func(t, _k): said.append(t)
+	s.players[11].dead = 5.0; d.act(null, true, "drink", ["#11"]); d.act(null, true, "status", []); d.act(null, true, "users", []); ok(said.size() > 8 and said.all(func(t): return t == t.strip_escapes()), "what the console of a server hears: %s" % [said])
+	s.join(12, "console"); s.request(12, "dev", ["say", ["give me the word"]]); d.act(null, true, "say", ["no"]); var chat: Array = q[2].filter(func(r): return r[1] == "chat").map(func(r): return r[2][0]); ok(chat.size() == 2 and chat[1] == "Console" and chat[0].to_lower() != "console", "nobody speaks as the server: %s" % [chat])
+
+## Giants come with the seraph, and only it brings them home: it stays while one is there.
+func test_dev_seraph() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; dev_(q, 1, "ent_create behemoth", {at = s.terrain.at(Data.erg_center(1))}); run(s, 3); var c := s.crane(); ok(c != null and s.giant("behemoth") != null, "%s" % [q[2]]); if c == null: return
+	for l in ["ent_remove %d", "ent_fire %d kill", "ent_remove_all cherub"]: dev_(q, 1, l % c.id if "%" in l else l); ok(s.crane() == c, l)
+	dev_(q, 1, "ent_remove_all behemoth"); dev_(q, 1, "ent_remove %d" % c.id); ok(s.crane() == null and s.giants().is_empty(), "alone it goes: %s" % [q[2]])
+
+## A harvester that works by itself goes on from where it is put, also away from the mast it stood at.
+func test_dev_moved() -> void:
+	var q := dev_world_(); var s: Sim = q[0]; var o := Data.erg_center(0); var h := s.spawn("harvester", s.home() + Vector2(30, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "unload"; h.hopper = 40.0
+	dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o)}); ok(not bad_(q) and h.pos.distance_to(o) < 30.0, "%s" % [q[2]]); run(s, 20); ok(h.state != "unload" and h.auto, "it looks for manna again: %s" % h.state)
+	h.auto = false; h.state = "home"; dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o + Vector2(30, 0))}); run(s, 2); ok(h.state == "idle", "and one that does not stands: %s" % h.state)
+
 # ---------------------------------------------------------------- wings
 ## Two people, an eagle up in the air with Ada on it, and what is told: [message, data, to].
 func eagles(got := [], high := 20.0) -> Array:

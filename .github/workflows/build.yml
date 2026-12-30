@@ -14,7 +14,7 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
-  # This builds, and tries what needs a real Windows or a Mac. All other tests run where the change is made: tests/all.sh, which leaves its word on the commit.
+  # This builds, and tries what needs a real Windows or a Mac. All other tests run where the change is made: tests/all.sh, which says so in the pull request.
   # A merge into main usually has exactly the files its pull request was built with. Then `run` is the id of that run: nothing below is built again, the
   # release takes the builds from there. Merged before that run was through: it is waited for. Empty: everything is built here. `tested`: the tests have
   # passed on these files, else `test` runs them before anything is published.
@@ -23,7 +23,7 @@ jobs:
     if: github.ref == 'refs/heads/main'   # everywhere else it is skipped, and nobody waits for it
     runs-on: ubuntu-latest
     timeout-minutes: 50   # tools/ci/built.sh waits up to 45
-    permissions: { contents: read, actions: read, statuses: read, pull-requests: read }
+    permissions: { contents: read, actions: read, pull-requests: read }
     outputs: { run: '${{ steps.find.outputs.run }}', tested: '${{ steps.find.outputs.tested }}' }
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
-          BY=$(tools/ci/tested.sh || true); echo "tested=$BY" >> "$GITHUB_OUTPUT"; echo "Tested as commit: ${BY:-none, so it is tested now}" | tee -a "$GITHUB_STEP_SUMMARY"
+          BY=$(tools/ci/tested.sh || true); echo "tested=$BY" >> "$GITHUB_OUTPUT"; echo "Tested in pull request: ${BY:-none, so it is tested now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Most changes leave the Rust core alone: then the finished library comes from an earlier run, of this pull request or of main, see `keep`.
   core:

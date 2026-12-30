@@ -53,7 +53,7 @@ You have time: they walk slower than any others. Meet the front from the side or
 - They set out only in the dark. By day they wait for the night, but no longer than 20 minutes.
 - Nothing on the screen tells of them. Somebody who carries a hare hears it: you are told 60 seconds before they come.
 - 12 seconds before they come, lamps near you burn low. Draw your blade.
-- They rise 38 m from you. If you are several in different places, they rise around up to three of you.
+- They are a quarter fewer than in other raids, and rise 38 m from you. If you are several in different places, they rise around up to three of you.
 - When the day breaks they flee. You get no final sum for those who got away.
 - If nobody is on foot within 120 m of home, a weaker band comes for the nearest buildings.
 

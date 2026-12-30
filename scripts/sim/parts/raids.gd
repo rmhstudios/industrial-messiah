@@ -115,7 +115,7 @@ func _come() -> void:
 	var r := s.raid; var w: Wrath = s.parts.wrath; var room: int = Data.WRATH.awake - awake(); if room < 1: r.t = 1.0; return   # as many as can be are awake already
 	var far := Vector2.from_angle(r.ang) * 215.0; var left: float = r.budget; var spots := [[far, 22.0]]; var hunted := _prey() if r.style == "hunt" else []
 	if r.style == "hunt" and hunted.is_empty(): r.style = "plain"; left *= R.few   # they came for somebody who is not there
-	elif r.get("hush", false): spots = _around(hunted)
+	elif r.get("hush", false): spots = _around(hunted); left *= R.ambush   # they are upon somebody who has no time to make ready
 	elif r.style == "sap": var k := 3 if left < 12.0 else 4; spots = range(k).map(func(i): return [Vector2.from_angle(r.ang + i * TAU / k + s.rng.randf_range(-0.3, 0.3)) * 215.0, 6.0])
 	if s.level >= R.lead and s.raids_won > 0 and room > 4:
 		r.band = w.muster("raid", r.house, spots[0][0], 0.5, {band = r.band, only = "chief%d" % r.house, spread = 3.0}); r.chief = w.of_band(r.band)[0].id; left -= minf(Data.ENEMIES["chief%d" % r.house].cost, left * 0.5)   # he is worth some of them

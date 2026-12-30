@@ -1,7 +1,7 @@
 extends Node3D
 ## A whole keep laid out from its map, to walk through with the camera: tools/keep.sh OUT_PREFIX [view ...]. Without a view all of them, one picture each.
 ## KEEP=og, agag, nimrod or tubal. The view `check` only says what is wrong with the map and what the whole of it costs.
-## OPEN=1: the bars gone, the inner gate and the cell open, the bonds broken. FAR=1: made of what stands for it in the distance. `lay` is where every piece goes. The game's own view of a keep can take it as it is.
+## OPEN=1: the bars gone, the inner gate and the cell open, the bonds broken. FAR=1: made of what stands for it in the distance. Where every piece goes, scripts/client/keep_view.gd says, as for the game.
 
 ## name: [camera x, y, z, looks at x, y, z, hour 0 to 1, angle, [[x, z, yaw in degrees, kind of figure], ...]], metres from the middle of the keep
 const VIEWS := {og = {
@@ -81,112 +81,11 @@ nimrod = {
 	courtnight = [[-6.6, 1.75, 4.6], [13, 4.4, -0.6], 0.90, 76.0, [[4, -1, 90, 2]]],
 },
 }
-## What a keep is built of. `walls` are faces in a chamber, `outer` towards the field and the open sky, one is drawn by lot. ceil: how high the ceiling is, lift: how much higher with each tile from the walls, beam: every which row has one.
-## buttress: what leans on the outside, on every which tile. Fires: [model, how far before the wall, how high, how large] on a wall and in the open. light and shade: of its flames, and what is left of the day under a roof.
-const STYLE := {
-	og = {pre = "", walls = ["wall_a", "wall_a", "wall_a", "wall_b", "wall_c", "wall_a", "wall_d", "wall_a"], outer = ["wall_a", "wall_a", "wall_c"], ceil = 5.25, lift = 0.7, beam = 3, buttress = ["horn", 3], pole = "horn", wallfire = ["wallfire", 0.38, 2.72, 0.75], hearth = ["hearth", 0.0, 2.1, 1.35], light = Color(1.0, 0.62, 0.32), shade = Color(0.62, 0.50, 0.95), dim = 0.26},
-	agag = {pre = "agag_", walls = ["wall_a", "wall_b", "wall_a", "wall_b", "wall_a", "wall_c", "wall_a", "wall_b"], outer = ["wall_a"], ceil = 7.4, lift = 0.0, beam = 0, buttress = ["", 1], pole = "agag_mast", wallfire = ["agag_lamp", 0.38, 2.95, 0.55], hearth = ["agag_censer", 0.0, 2.15, 1.0], light = Color(1.0, 0.80, 0.52), shade = Color(0.52, 0.66, 1.0), dim = 0.40},
-	nimrod = {pre = "nimrod_", walls = ["wall_a", "wall_b", "wall_a", "wall_c", "wall_b", "wall_a", "wall_d", "wall_b"], outer = ["wall_a"], ceil = 5.25, lift = 0.0, beam = 0, buttress = ["nimrod_brace", 4], pole = "nimrod_post", wallfire = ["nimrod_torch", 0.42, 2.75, 0.6], hearth = ["nimrod_fire", 0.0, 0.45, 1.5], light = Color(1.0, 0.70, 0.30), shade = Color(0.95, 0.76, 0.66), dim = 0.75, power = 8.0},
-	tubal = {pre = "tubal_", walls = ["wall_a", "wall_a", "wall_b", "wall_a", "wall_c", "wall_a", "wall_b", "wall_a"], outer = ["wall_a", "wall_b", "wall_a"], ceil = 6.0, lift = 0.6, beam = 3, buttress = ["tubal_buttress", 3], pole = "tubal_pylon", wallfire = ["tubal_cresset", 0.38, 2.75, 0.7], hearth = ["tubal_crucible", 0.0, 1.75, 1.15], light = Color(1.0, 0.50, 0.20), shade = Color(1.0, 0.62, 0.62), dim = 1.0, power = 9.0},
-}
-const SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0)]   ## north, and on to the left
-static func dice(c: int, r: int, of: int) -> int: return absi(hash(Vector3i(c, r, 7))) % of
-static func put(o: Dictionary, n: String, p: Vector2, turn: float, y := 0.0, k := Vector3.ONE) -> void:
-	if not o.has(n): o[n] = []
-	o[n].append(Transform3D(Basis(Vector3.UP, turn * PI * 0.5) * Basis.from_scale(k), Vector3(p.x, y, p.y)))
-## How many tiles to the nearest wall, up to 3: the ceiling climbs with it.
-static func deep(id: String, c: int, r: int) -> int:
-	for w in range(1, 3): for b in range(-w, w + 1): for a in range(-w, w + 1): if Keeps.at(id, c + a, r + b) in ["#", " ", "D", "U"]: return w
-	return 3
-## -> {model: [where each stands]}, and under "keeps/fire" where the flames are.
-static func lay(id: String) -> Dictionary:
-	var o := {}; var u: Dictionary = STYLE[id]; var pre: String = "keeps/" + u.pre
-	for r in Keeps.N:
-		for c in Keeps.N:
-			var k := Keeps.at(id, c, r); var p := Keeps.spot(c, r); var d := dice(c, r, 840)
-			if k == " ": continue
-			if k == "#" or k == "U": _wall(o, id, c, r, d); continue
-			var roof := Keeps.roofed(id, c, r); var lift: float = u.lift * (deep(id, c, r) - 1)
-			if k == "~":
-				put(o, "keeps/slime", p, d % 4)
-				for s in 4: if not Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y) in ["~"]: put(o, "keeps/brink", p, s)
-			elif "^+".contains(k): _fall(o, id, c, r)
-			elif "=s/".contains(k): _ledge(o, id, c, r)
-			elif Keeps.at(id, c + (1 if c < 8 else 0), r) != " ": put(o, pre + ("floor_c" if id == "nimrod" and not roof else "floor_b" if id == "og" and d % (9 if roof else 3) == 0 else "floor_a"), p, d % 4 if id != "nimrod" else 0)
-			if roof and k != "D" and not HALLS.has(id): var gap: bool = d % 23 == 0 and (lift > 0.0 or id == "agag"); put(o, pre + ("roof_gap" if gap else "roof"), p, d % 4, lift); if gap and id == "agag": put(o, "keeps/agag_shaft", p, 0.0)
-			if roof and k != "D" and u.beam and r % u.beam == 0: put(o, pre + "beam", p, 0.0, lift)
-			if id == "agag" and roof and k != "D" and c % 4 == 1: put(o, "keeps/agag_swag", p, 0.0)
-			for i in 4: if Keeps.at(id, c + SIDES[i].x, r + SIDES[i].y) == "#" and Keeps.at(id, c + SIDES[(i + 1) % 4].x, r + SIDES[(i + 1) % 4].y) == "#": put(o, pre + "post", p + Vector2(SIDES[i] + SIDES[(i + 1) % 4]) * 1.04, 0.0)
-			if k == "P" and roof: put(o, pre + "pillar", p, d % 2, 0.0, Vector3(1.0, (u.ceil + lift) / u.ceil, 1.0))
-			elif k == "P": put(o, "keeps/" + u.pole, p, 1.0 if p.x < Keeps.spot(17, 0).x else -1.0)
-			elif k == "f": _fire(o, id, c, r)
-			elif k == "c": put(o, "keeps/casket", p, _away(id, c, r))
-	for q: Array in Keeps.pairs(id, "D"): put(o, pre + "door", q[0], 0.0 if q[1] else 1.0)
-	for q: Array in Keeps.pairs(id, "G"): put(o, pre + "door", q[0], 1.0); put(o, "camps/gate" if id == "og" else pre + "gate", q[0] + Vector2(-2.1, 0), 1.0)
-	for q: Array in Keeps.pairs(id, "I"): put(o, pre + "door", q[0], 1.0); put(o, pre + "leaf", q[0], 1.0); put(o, "keeps/bar", q[0], 1.0, 1.55); put(o, "keeps/bar", q[0], 1.0, 3.25)
-	for q: Array in Keeps.pairs(id, "A"): put(o, "camps/altar", q[0], 1.0)
-	for q: Array in Keeps.pairs(id, "a"):
-		var door: Array = Keeps.cell(id); var s := 0; for i in 4: if (door[0] - q[0]).normalized().dot(Vector2(SIDES[i])) > 0.9: s = i
-		put(o, "keeps/bonds", q[0], s); for e in [-1.0, 1.0]: put(o, "keeps/grate", door[0] + Vector2(SIDES[s]).orthogonal() * -1.76 * e, s + (0.0 if e > 0.0 else 2.0))
-	for x: Array in HALLS.get(id, []): _hall(o, x)
-	for q: Array in Keeps.PROPS[id]: put(o, "keeps/" + q[0], Keeps.spot(q[1], q[2]), q[3], q[4] if q.size() > 4 else 0.7 * (deep(id, roundi(q[1]), roundi(q[2])) - 1) if q[0] == "chain" else 0.0, Vector3.ONE * (q[5] if q.size() > 5 else 1.0))
-	return o
-static func _away(id: String, c: int, r: int) -> int:   ## the side that looks away from a wall, or -1
-	for s in 4: if Keeps.at(id, c - SIDES[s].x, r - SIDES[s].y) == "#": return s
-	return -1
-static func _fire(o: Dictionary, id: String, c: int, r: int) -> void:
-	var s := _away(id, c, r); var p := Keeps.spot(c, r); var free := s < 0 or not Keeps.roofed(id, c, r); var q: Array = STYLE[id].hearth if free else STYLE[id].wallfire
-	put(o, "keeps/" + q[0], p, 0.0 if free else float(s)); put(o, "keeps/fire", p - (Vector2.ZERO if free else Vector2(SIDES[s]) * q[1]), 0.0, q[2], Vector3(1.0, 0.93 if free else 1.0, 1.0) * q[3])
-## A channel of fire, straight, round a corner or with an arm to one side, and the grating over it.
-static func _fall(o: Dictionary, id: String, c: int, r: int) -> void:
-	var on := []; for s in 4: on.append("^+U".contains(Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y)))
-	var along: bool = on[1] or on[3]; var n := on.count(true); var name_ := "channel"; var turn := 0 if along else 1
-	if n == 3 or on[0] != on[2]:   # round a corner the side that is open for nothing lies against a wall
-		name_ = "tee"; for s in 4: if not on[s] and on[(s + 2) % 4] and (n == 3 or not on[(s + 1) % 4] and Keeps.at(id, c + SIDES[(s + 1) % 4].x, r + SIDES[(s + 1) % 4].y) == "#" or not on[(s + 3) % 4] and Keeps.at(id, c + SIDES[(s + 3) % 4].x, r + SIDES[(s + 3) % 4].y) == "#"): turn = (s + 2) % 4
-	put(o, "keeps/tubal_" + name_, Keeps.spot(c, r), turn)
-	if Keeps.at(id, c, r) == "+": put(o, "keeps/tubal_grating", Keeps.spot(c, r), 0.0 if along else 1.0)
-## A ledge looks to where the floor is. A stair is one piece for both its tiles, its foot to +z before it is turned.
-static func _ledge(o: Dictionary, id: String, c: int, r: int) -> void:
-	var p := Keeps.spot(c, r); put(o, "keeps/nimrod_floor_" + ("a" if Keeps.roofed(id, c, r) else "c"), p, 0.0)
-	if Keeps.at(id, c, r) != "/":
-		for s in 4: if ",.123456789K".contains(Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y)): put(o, "keeps/nimrod_ledge", p, s); break
-		return
-	for s in 4: if "=s".contains(Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y)): put(o, "keeps/nimrod_stair", p - Vector2(SIDES[s]) * Keeps.TILE * 0.5, s)
-static func _wall(o: Dictionary, id: String, c: int, r: int, d: int) -> void:
-	var p := Keeps.spot(c, r); var q: Dictionary = STYLE[id]; var pre: String = "keeps/" + q.pre; var open := []; var under := false
-	for s in 4: var n := Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y); open.append(n != "#" and n != "U"); under = under or n != "#" and n != " " and n != "U" and Keeps.roofed(id, c + SIDES[s].x, r + SIDES[s].y) or n in ["D", "G", "I"]
-	var torn: bool = id == "og" and not under and open[0] == open[2] and open[1] == open[3] and open[0] != open[1] and d % 5 == 0
-	var hall := false; for x in HALLS.get(id, []): hall = hall or c >= x[0] - 1 and c <= x[2] + 1 and r >= x[1] - 1 and r <= x[3] + 1
-	if not torn: put(o, pre + ("plate" if hall else "cap"), p, d % 4 if not hall else (1.0 if open[1] or open[3] else 0.0))
-	for s in 4:
-		if not open[s]: continue
-		var n := Keeps.at(id, c + SIDES[s].x, r + SIDES[s].y); var face: String = q.outer[d % q.outer.size()] if n == " " else q.walls[(d + s) % 8]
-		if Keeps.at(id, c, r) == "U": face = "sluice"
-		put(o, "keeps/wall_torn" if torn else pre + face, p, s)
-		if open[(s + 1) % 4]: put(o, pre + "post", p + (Vector2(SIDES[s]) + Vector2(SIDES[(s + 1) % 4])) * 0.88, 0.0)
-		if n == " " and q.buttress[0] != "" and (c + r) % q.buttress[1] == 0 and not torn and absf(p.y) > 8.0 and Keeps.at(id, c, r) == "#": put(o, "keeps/" + q.buttress[0], p, s)
-## Pitched roofs: [column and row of the first and the last tile of the hall, does its ridge run from west to east]. They reach over the walls round it.
-const HALLS := {nimrod = [[3, 5, 24, 9, true], [26, 1, 34, 9, false], [23, 2, 24, 3, true], [26, 11, 34, 16, true], [3, 26, 24, 30, true], [26, 26, 34, 34, false], [5, 1, 9, 3, true], [14, 32, 19, 34, true], [5, 11, 6, 11, false], [5, 24, 6, 24, false]]}
-const EAVE := 6.05; const SLOPE := 0.62
-static func _hall(o: Dictionary, x: Array) -> void:
-	var a := Keeps.spot(x[0] - 1.5, x[1] - 1.5); var b := Keeps.spot(x[2] + 1.5, x[3] + 1.5); var m := (a + b) * 0.5; var ew: bool = x[4]
-	var half := (b.y - a.y if ew else b.x - a.x) * 0.5; var long := (b.x - a.x if ew else b.y - a.y) * 0.5; var al := Vector3.RIGHT if ew else Vector3.BACK; var ac := Vector3.BACK if ew else Vector3.LEFT; var top := EAVE + SLOPE * half
-	var mid := Vector3(m.x, 0, m.y); var add := func(n: String, t: Transform3D) -> void: n = "keeps/nimrod_" + n; o.get_or_add(n, []).append(t)
-	for s: float in [-1.0, 1.0]:
-		var dn := ac * s - Vector3.UP * SLOPE; var z := dn.cross((ac * s * SLOPE + Vector3.UP).normalized()).normalized(); var e := 0.0
-		while e < half + 0.6:   # from the ridge down, and a little over the eaves
-			var w: float = half + 0.6 - e if half + 0.6 - e < 2.7 else 2.0
-			for i in int(long): add.call("roof", Transform3D(Basis(dn * w * 0.5, (ac * s * SLOPE + Vector3.UP).normalized(), z), mid + al * (i * 2.0 + 1.0 - long) + ac * s * (e + w * 0.5) + Vector3.UP * (top - SLOPE * (e + w * 0.5))))
-			e += w
-		for i in range(1, int(long), 2): add.call("rafter", Transform3D(Basis(dn * half, (ac * s * SLOPE + Vector3.UP).normalized(), z), mid + al * (i * 2.0 - long) + ac * s * half * 0.5 + Vector3.UP * (top - SLOPE * half * 0.5)))
-		var way := al * -s; var x_ := Vector3.UP.cross(way); add.call("gable", Transform3D(Basis(x_ * half, Vector3.UP * SLOPE * half, way), mid + al * s * (long - 1.0) + Vector3.UP * EAVE))
-		if half > 6.0: add.call("crown", Transform3D(Basis(x_, Vector3.UP, way), mid + al * s * (long + 0.1) + Vector3.UP * (top + 0.1)))
-	for i in range(1, int(long), 2): if half > 5.0: add.call("rafter", Transform3D(Basis(ac * (half - 1.0) * 2.0, Vector3.UP * 1.2, ac.cross(Vector3.UP) * 1.4), mid + al * (i * 2.0 - long) + Vector3.UP * 6.5))
-	for i in int(long): add.call("ridge", Transform3D(Basis(al, Vector3.UP, al.cross(Vector3.UP)), mid + al * (i * 2.0 + 1.0 - long) + Vector3.UP * top))
+const STYLE := KeepView.STYLE; const HALLS := KeepView.HALLS; const SIDES := KeepView.SIDES
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var id := OS.get_environment("KEEP"); if id == "": id = "og"
-	var out: String = a[0]; var L := lay(id); var open := OS.get_environment("OPEN") != ""; if open: _opened(L)
+	var out: String = a[0]; var L := KeepView.lay(id); var open := OS.get_environment("OPEN") != ""; if open: _opened(L)
 	var draws := 0; var tris := 0; var corners := 0; var kinds := 0
 	for n: String in L:
 		var m_ := n + "_far" if OS.get_environment("FAR") != "" and ResourceLoader.exists("res://assets/models/%s_far.glb" % n) else n

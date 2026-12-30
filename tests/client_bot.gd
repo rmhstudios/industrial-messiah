@@ -74,11 +74,12 @@ func voices() -> bool:
 			note("sent %d packets" % sent)
 		_:
 			var seen := {near = false, afar = false, plain = false, angels = false}
+			if me != "Deaf": await until(func(): return _got.has(id), 30.0)   # from the first word on: on a busy machine Mouth is in long before it speaks
 			await until(func():
 				for s in Voice.speaking(): if s[0] == id: seen["angels" if s[2] else "plain"] = true
 				for s in Voice.slots: if s.who == id and s.ear.speaking(): seen.near = seen.near or s.g.x > 0.8 and s.g.y < 0.1; seen.afar = seen.afar or s.g.y > 0.5 and s.g.x < 0.05
 				if me == "Far" and Voice.slots.any(func(s): return s.who == ids.Flood) and not Voice.muted.has(ids.Flood): Voice.mute(ids.Flood, true)
-				return false, 28.0)
+				return false, 28.0 if me == "Deaf" else 21.0)
 			var g: Dictionary = _got.get(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 1}); var f: Dictionary = _got.get(ids.get("Flood", 0), {n = 0, odd = 0}); var c := []; for s in Voice.slots: c.append(Array(s.ear.count()))
 			if me == "Ear": await until(func(): return w.st.players.size() < 2, 40.0)   # the others are not done yet, and whoever is still here when the host goes never reports
 			if me == "Deaf": return step("voices off: nothing arrives", _got.is_empty()) and ok

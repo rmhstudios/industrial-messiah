@@ -86,5 +86,8 @@ func left(p: Sim.P) -> void:
 	for q: int in offers.keys(): if offers[q][0] == p.peer: offers.erase(q)
 	var d := of(p.peer); if d: _end(d)
 
+## Another machine takes over: the duel is off and nobody has lost it, but who has *Blades* on still has.
+func luggage(p: Sim.P) -> Dictionary: return {on = true} if _in.get(p.peer, false) else {}
+func unpack(p: Sim.P, d: Dictionary) -> void: _in[p.peer] = d.get("on") is bool and d.on
 func _tell() -> void: s.emit.call("duel", state(), 0)
 func state() -> Dictionary: return {d = duels.duplicate(true), o = offers.duplicate(true)} if duels or offers else {}

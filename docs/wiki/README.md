@@ -62,6 +62,7 @@ flowchart LR
 | [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
+| [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
 | [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
@@ -82,7 +83,7 @@ flowchart LR
 
 | Page | What it answers |
 |---|---|
-| [Multiplayer](multiplayer.md) | Hosting, joining, voice, rules of the world, votes |
+| [Multiplayer](multiplayer.md) | Online worlds, codes and links, joining, voice, rules of the world, votes |
 | [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
 | [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
 | [Deeds](deeds.md) | All achievements |

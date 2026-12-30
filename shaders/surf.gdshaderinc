@@ -271,6 +271,10 @@ void vertex() {
 		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 		vec3 zz = unit(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = unit(mm * x); by = unit(mm * y); bz = unit(mm * zz);
 	} else {
+	if (bare && !away && op.y > 0.895) {   // through your own eyes a wide sleeve would fill the picture: it lies close about the forearm and begins only short of the elbow
+		float y = min(op.y, 1.06); vec3 axis = vec3(sign(op.x) * (0.240 - 0.002 * clamp((y - 0.815) / 0.345, 0.0, 1.0)), y, -0.045 * clamp((1.16 - y) / 0.345, 0.0, 1.0)); vec3 out_ = vec3(VERTEX.x - axis.x, 0.0, VERTEX.z - axis.z); float r = length(out_), lim = 0.040;
+		VERTEX = axis + out_ * (r > lim ? (lim + (r - lim) * 0.08) / r : 1.0);
+	}
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = unit(mm * bx + 1e-6); by = unit(mm * by + 1e-6); bz = unit(mm * bz + 1e-6);
@@ -346,6 +350,9 @@ vec4 stream(float L, float side, float lane, float v, float px) {
 void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
+#endif
+#ifdef FIGURE
+	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand
 #endif
 	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);

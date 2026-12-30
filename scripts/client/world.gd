@@ -37,6 +37,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	caravan = "res://scripts/client/features/caravan.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
+	keep = "res://scripts/client/features/keep.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",
@@ -58,7 +59,9 @@ var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMateri
 var soft := false
 signal _next
 func up(d: Dictionary) -> void:
-	soft = true; process_mode = PROCESS_MODE_DISABLED; var go := func(): if Net.sim: _next.emit() else: Net._meanwhile(_next.emit)
+	soft = true; process_mode = PROCESS_MODE_DISABLED; var one := func(): if Net.sim: _next.emit() else: Net._meanwhile(_next.emit)
+	var go := func():   # under a still picture nobody sees whether a frame is late, so then as many steps go into one as there is time for
+		one.call(); var end := Time.get_ticks_msec() + 30; while soft and Crossing.lies() and Time.get_ticks_msec() < end: one.call()
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
 func setup(d: Dictionary) -> void:
 	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
@@ -74,6 +77,8 @@ func setup(d: Dictionary) -> void:
 	while Solid.next(): if soft: await _next
 	solid = Solid.make(); player.solid = solid; builds.changed.connect(_firm)
 	add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
+	if d.has("view"): player.yaw = d.view[0]; player.pitch = d.view[1]   # another machine runs the world now: you never left
+	_wheel = d.get("wheel", [])
 	player.body_yaw = player.yaw; add_child(player)
 	if soft: await _next
 	_scenery()
@@ -93,6 +98,12 @@ func setup(d: Dictionary) -> void:
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
 	if not title: Con.w = self
 	sky.clock = st.clock; sky.update(); if warms(): var q := Warm.new(); q.w = self; add_child(q)
+## What you sat in when another machine took over: [id, place, yaw, height]. You sit in it again as soon as it is there.
+var _wheel := []
+func _back_in() -> void:
+	if not ents.view.has(_wheel[0]): return
+	var q := _wheel; _wheel = []; if player.vehicle or my_stat()[4] > 0.0: return
+	player.enter(q[0], q[1], q[2]); if ents.view[q[0]].kind in Data.FLIES: player.vy = q[3]; ents.ride.take(q[1], q[2], q[3])
 ## Bodies meet a building where it is drawn. What stands on streams, rails and rooms has no shape.
 func _firm(b: Factory.B, there: bool) -> void:
 	if b.kind in Solid.NONE: return
@@ -291,6 +302,7 @@ func _on(m: String, d: Variant) -> void:
 		"active": builds.set_active(d)
 		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
 		"look": looks[d[0]] = d[1]; ents.dress(d[0])
+		"grown": crew = d[0]; spice.widen(d[1]); st.ext *= d[1]; st.reserve = spice.reserve; for i in st.left.size(): st.left[i] *= d[1]   # a second person plays here, see Sim.grow
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)
@@ -354,13 +366,14 @@ func _struck(d: Array) -> void:
 func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
-		"swing_hit": if x != my_id: ents.ring("hit", p, x)
+		"leap": feature("arms").fx.leap(p, x); Sfx.play("dart", p)
+		"swing_hit": feature("arms").struck(x); if x != my_id: ents.ring("hit", p, x)
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
 		"works_broken": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
-		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
+		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3); feature("arms").parry(p)
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p); ents.ring("block", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
@@ -420,6 +433,7 @@ var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the wo
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return
+	if _wheel: _back_in()
 	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1 * maxf(1.0, speed)); moves += 1; passed = dt; var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)

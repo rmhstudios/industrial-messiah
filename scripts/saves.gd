@@ -9,14 +9,17 @@ var error := ""
 var _disk := NativeSaves.new(); var _task := -1; var _pack := []; var _to := ""; var _meta := PackedByteArray()
 
 static func _os(p: String) -> String: return ProjectSettings.globalize_path(p)
-static func file(n: String) -> String: return dir + n + ".sav"
-static func shelf(n: String) -> String: return dir + "backups/" + n + "/"
+## A name that is a whole path, "user://online/ID", lies there and not among the player's own: the copy of a world that lives on the site.
+static func file(n: String) -> String: return (n if n.begins_with("user://") else dir + n) + ".sav"
+static func shelf(n: String) -> String: return n + "/" if n.begins_with("user://") else dir + "backups/" + n + "/"
 
 # ---------------------------------------------------------------- writing
 ## The world is copied at once, between two ticks. Packing and writing happen elsewhere and need nothing from the game.
-func start(s: Sim, n: String) -> void:
-	finish(); var d := s.to_save(false).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
+## staying: whose place and pack are kept for them, because the world goes on with them, see Sim.to_pass.
+func start(s: Sim, n: String, staying := []) -> void:
+	finish(); var d := _whole(s, staying).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
 	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
+static func _whole(s: Sim, staying: Array) -> Dictionary: return s.to_save(false) if staying.is_empty() else s.to_pass(staying, false)   # without the buildings, `start` adds them
 ## Call every frame. DONE comes once per save, then error says how it went, empty is good.
 func poll(wait := false) -> int:
 	if _to == "": return IDLE
@@ -28,7 +31,7 @@ func poll(wait := false) -> int:
 func finish() -> String: return "" if poll(true) == IDLE else error
 func writing() -> bool: return _to != ""
 ## False when another running game has this save open.
-func claim(n: String) -> bool: return _disk.lock(_os(dir + "backups/" + n + ".lock"))
+func claim(n: String) -> bool: return _disk.lock(_os(shelf(n).trim_suffix("/") + ".lock"))
 func release() -> void: finish(); _disk.unlock()
 ## A name nothing is saved under yet, so that a new expedition never replaces an old one. It is ours afterwards.
 func fresh(n: String) -> String:
@@ -80,6 +83,16 @@ static func open(n: String, copy := "") -> Dictionary:
 		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away
 		if why == "": why = "That save is damaged" if FileAccess.file_exists(f) else "That save is missing"
 	return {error = why}
+## The file as it is, or that of the newest copy if it cannot be read: for the site, see Online.
+static func bytes(n: String) -> PackedByteArray:
+	for f: String in [file(n)] + copies(n).map(func(c): return c.file): if FileAccess.file_exists(f) and not NativeSaves.read(_os(f)).is_empty(): return FileAccess.get_file_as_bytes(f)
+	return PackedByteArray()
+## Such bytes as a save of our own, under this name or the next one that is free. Says which, or "".
+static func keep(n: String, b: PackedByteArray) -> String:
+	var w := Saves.new(); n = w.fresh(n); var t := file(n) + ".in"; DirAccess.make_dir_recursive_absolute(dir); var f := FileAccess.open(t, FileAccess.WRITE); if f: f.store_buffer(b); f.close()
+	var r := NativeSaves.read(_os(t)) if f else []; if f: DirAccess.remove_absolute(t)
+	var why := "damaged"; if r.size() > 2: w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
+	w.release(); return n if why == "" else ""
 static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad

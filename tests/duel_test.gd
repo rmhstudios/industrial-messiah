@@ -52,3 +52,11 @@ func test_watch_along() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.watchmen.with == {"Ada": b.id}, "kept")
 	run(s, 8.0); s.players[2].pos = s.terrain.at(o); s.request(1, "watch", [b.id]); ok(Wm.with == {"Ada": b.id}, "too far from the tower to send them"); a.pos = s.terrain.at(o); s.request(1, "watch", [b.id]); ok(Wm.with.is_empty() and Wm.counted(o, 50.0) == 0, "home")
 	run(s, 40.0); ok(three.call().all(func(e): return e.pos.distance_to(b.center()) <= 61.0), "at their post")
+
+## The host goes in the middle of a duel: over there nobody fights, nobody has lost, and the two may ask each other again at once.
+func test_duel_passed_on() -> void:
+	var s := sim(); s.join(1, "Abel", ABEL); s.join(2, "Eve", EVE); s.join(3, "Seth", "00000000000000cc"); s.raid_t = 1e9; s.worm_cd = 1e9
+	for i in [2, 3]: s.players[i].pos = s.terrain.at(Vector2(30 + i * 2, 30)); s.request(i, "blades", [true])
+	s.request(2, "duel_offer", [3]); s.request(3, "duel_take", [2]); ok(s.parts.duel.duels.size() == 1, "they cross blades")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2, 3])))); var eve := t.join(1, "Eve", EVE); var seth := t.join(2, "Seth", "00000000000000cc"); run(t, 0.3)
+	ok(t.parts.duel.state().is_empty(), "no duel over there"); seth.pos = eve.pos + Vector3(2, 0, 0); ok(t.may_fight(eve, seth), "and both still want one"); t.request(1, "duel_offer", [2]); t.request(2, "duel_take", [1]); ok(t.parts.duel.duels.size() == 1, "so they begin anew")

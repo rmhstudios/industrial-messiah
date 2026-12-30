@@ -86,12 +86,12 @@ func _research() -> Array:
 		var d: Dictionary = Data.TECHS[k]; var gives := []
 		for b in Data.BUILDINGS: if Data.BUILDINGS[b].get("tech", "") == k: gives.append(Data.BUILDINGS[b].name)
 		for r in Data.RECIPES: if Data.RECIPES[r].get("tech", "") == k and not Data.ITEMS[r].name in gives: gives.append(Data.ITEMS[r].name)
-		for g in Data.GEAR: if Data.GEAR[g].tech == k: gives.append(Data.GEAR[g].name)
+		for g in Data.GEAR: if Data.GEAR[g].get("tech", "") == k: gives.append(Data.GEAR[g].name)
 		return [d.level, "**%s**" % d.name, _num(d.cost), _goods(d.items), ", ".join(gives) + (". " if gives and d.desc else "") + d.desc]))
 func _psalms() -> Array:
 	return _table([">Rank", "Psalm", ">First verse, talents", "Goods", "Each verse"], Data.PSALMS.values().map(func(d): return [d.level, "**%s**" % d.name, _num(d.cost), _goods(d.items), _gain(d.desc, d.gain)]))
 func _gear() -> Array:
-	return _table(["", "Gear", "Cost", "Research, rank", ""], Data.GEAR.keys().map(func(k): var d: Dictionary = Data.GEAR[k]; return [_pic("gear_" + k), "**%s**" % d.name, _goods(d.cost), _tech(d), d.say.format({shield = "G", jawbone = "4"})]))
+	return _table(["", "Gear", "Cost", "Research, rank", ""], Data.GEAR.keys().filter(func(k): return Data.GEAR[k].has("tech")).map(func(k): var d: Dictionary = Data.GEAR[k]; return [_pic("gear_" + k), "**%s**" % d.name, _goods(d.cost), _tech(d), d.say.format({shield = "G", jawbone = "4"})]))
 func _weapons() -> Array:
 	return _table(["Weapon", ">Quick", ">Every, s", ">Slow", ">Reach, m", "Hands"], Data.WEAPONS.values().map(func(d): return ["**%s**" % d.name, _num(d.quick), _num(d.gap), _num(d.heavy), _num(d.reach), "two" if d.two else "one"]))
 func _armtiers() -> Array:

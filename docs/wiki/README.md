@@ -58,7 +58,7 @@ flowchart LR
 
 | Page | What it answers |
 |---|---|
-| [Serpents](serpents.md) | What calls them, escaping, killing, riding, keeping them |
+| [Serpents](serpents.md) | What calls them, escaping, putting them to flight, riding, keeping them |
 | [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |

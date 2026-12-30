@@ -142,7 +142,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 31 | Smelt 50 steel | It uses up residue, which blocks refineries. |
 | 32 | Break the hold of a house | Nobody builds while a banner stands there. |
 | 33 | Make 40 circuits | Glass comes from sand. |
-| 34 | Make a shepherd's crook, call a serpent and ride it | At a carpenter's shop. Climb on while it circles. |
+| 34 | Wake the crooked serpent and overcome it |  |
 | 35 | Take all the manna this garden first held |  |
 
 <!-- /data -->

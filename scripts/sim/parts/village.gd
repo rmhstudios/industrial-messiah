@@ -19,16 +19,16 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- riding along
 ## Nobody rides along on what is lent for a game.
-static func seats(e: Sim.Ent) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
+static func seats(e: Sim.Ent) -> int: return 0 if e.sub in Data.LENT else Data.BROOD.seats - 1 if e.sub == "crooked" else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## About where a serpent's third ring lies, where the first one behind the rider sits, or the one `back` further.
-static func ring3(e: Sim.Ent, back := 0) -> Vector2: return e.pos + Vector2(sin(e.yaw), cos(e.yaw)) * (NECK + RING * (3 + back)) * (Data.OLD_WORM.size if e.sub == "old" else 1.0)
+static func ring3(e: Sim.Ent, back := 0) -> Vector2: return e.pos + Vector2(sin(e.yaw), cos(e.yaw)) * (NECK + RING * (3 + back)) * Brood.girth(e.sub)
 func _along(p: Sim.P, e: Sim.Ent, wish: int) -> void:
 	if e == null or e.driver == 0 or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or s.held_by(-p.peer) or not _reaches(p, e): return   # with somebody on the shoulder their prompt is to set them down
 	var free := range(seats(e)); for q: Sim.P in s.held_by(e.id): free.erase(q.seat)
 	if free: s.hold(p, e.id, wish if wish in free else free[0])
 	elif seats(e): s.toast("No room left", "bad", p.peer)
 func _reaches(p: Sim.P, e: Sim.Ent) -> bool:
-	if e.kind == "worm": return e.state == "ride" and ring3(e).distance_to(p.p2()) < (V.climb if s.trust else V.flank)
+	if e.kind == "worm": return e.state == "ride" and ring3(e).distance_to(p.p2()) < (V.climb if s.trust else V.flank) * Brood.girth(e.sub)
 	var up := e.y - p.pos.y if e.kind in Data.FLIES else 0.0; return e.lift <= 0.0 and up < V.high + (V.slack if s.trust else 0.0) and Sim.gap(e.kind, e.sub, e.pos, e.yaw, p.p2()) < V.near + (V.slack if s.trust else 0.0)
 ## The last in the row flies off to the outer side of the turn. A prank like any other: whoever will not have it stays, and nobody else goes for them.
 func _shake(p: Sim.P) -> void:

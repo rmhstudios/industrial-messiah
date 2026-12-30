@@ -62,9 +62,8 @@ Inside nothing else can hurt you, and you keep your pack. Friends see where you 
 
 | How to get somebody out | |
 |---|---|
-| Wound the serpent | 80 damage in all, or kill it |
+| Wound the serpent | 80 damage in all, or put it to flight |
 | Sound a ram's horn | Within 60 m of it, not on the day of rest |
-| Ride it | Hold **C** for 2 seconds |
 | Wait | After 50 seconds it lets go by itself on dry rock |
 
 If everybody alive is inside, it lets go after 8 seconds. You can strike the wall with the left mouse button. Friends see it, but it does not free you. For 4 seconds after you are out no serpent can hurt you.

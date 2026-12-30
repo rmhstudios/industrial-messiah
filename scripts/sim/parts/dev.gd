@@ -318,7 +318,7 @@ func _create(q: Ask, name: String, of: Dictionary) -> void:
 	if room < 1: _no(q, "%d are enough" % D.most[d.kind]); return
 	var want := mini(int(n), room); var made := 0; var why := ""
 	if d.kind == "beast":
-		made = s.parts.beasts.bring(d.sub, q.at, want); if made == 0: why = "No beast can stand there"
+		var had := _herd().count(); s.parts.beasts.bring(d.sub, q.at, want); made = _herd().count() - had; if made == 0: why = "No beast can stand there"
 	else:
 		while made < want and why == "":
 			why = _make(d, q.at); if why == "": made += 1

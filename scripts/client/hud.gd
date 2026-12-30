@@ -771,7 +771,7 @@ func _invite(c: Control) -> float:
 	if state == "in":
 		row.call("Open to", UI.tabs(["Whoever has the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
 		var b := UI.button("Put this world online", _go_online, true, 16); c.add_child(b); var busy := UI.wrap(UI.label("", 14, UI.DIM), 545); c.add_child(busy); tall = 360.0
-		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Load as it is now"); live.back().call()
+		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Continue as it is now"); live.back().call()
 	elif state == "asking": row.call("Go on in your browser", UI.button("Cancel", Account.cancel))
 	else:
 		c.add_child(UI.button("Sign in with RMH Studios", Account.sign_in, true, 16)); c.add_child(UI.wrap(UI.label(Account.error if Account.error != "" else "You get a code to send them", 14, UI.DIM), 545)); tall = 300.0

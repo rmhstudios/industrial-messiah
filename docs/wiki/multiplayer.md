@@ -40,7 +40,7 @@ To put a world online that you are playing, open the pause menu, *Invite friends
 
 - *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
-- *Keep a copy* puts the world on your computer, under *Load*.
+- *Keep a copy* puts the world on your computer, under *Continue*.
 - *Delete* takes the world away for everybody, with its saves.
 
 In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.

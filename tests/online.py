@@ -16,12 +16,13 @@ if sys.argv[1] == 'browse':   # as somebody who is signed in on the site and say
     except urllib.error.HTTPError as e: assert e.code == 400
     urllib.request.urlopen(to, timeout=10).read(); sys.exit()
 
-class No(Exception): pass
+class No(Exception):
+    def __init__(s, code, save=None): super().__init__(code); s.save = save
 WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_needed='That garden has a password', wrong_password='Wrong password', full='Full', banned='You are shut out', not_host='Somebody else hosts now', bad_input='No')
 class Site:
     LEASE = 30; HEARD = 13
     def __init__(s, port, ttl=3600):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow = {}, False, False, 0; s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
         s.crossing = Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
@@ -32,12 +33,13 @@ class Site:
                 if site.down: s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return
                 u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); code, body, more = 200, b'', {}
                 try:
-                    r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.ask(s, s.command, u.path, q, raw)
+                    r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.cloud(s, s.command, u.path, q, raw) if u.path.startswith('/api/cloud-saves') else site.ask(s, s.command, u.path, q, raw)
                     if isinstance(r, str): code, more = 302, {'Location': r}
                     elif isinstance(r, bytes): body, more, code = r, {'Content-Type': 'application/octet-stream'}, 200 if r else 204
                     else: body, more = json.dumps(r).encode(), {'Content-Type': 'application/json'}
                 except No as e:
-                    c = str(e); code = {'sign_in': 401, 'not_found': 404, 'not_host': 409, 'invalid_grant': 400}.get(c, 403); body = json.dumps({'error': WORDS.get(c, c), 'code': c}).encode(); more = {'Content-Type': 'application/json'}
+                    c = str(e); code = {'sign_in': 401, 'not_found': 404, 'not_host': 409, 'invalid_grant': 400, 'conflict': 409, 'newer_save': 409, 'full': 409, 'damaged': 422}.get(c, 403); body = json.dumps({'error': WORDS.get(c, c), 'code': c, **({'save': e.save} if e.save else {})}).encode(); more = {'Content-Type': 'application/json'}
+                if site.gone: site.gone = False; s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return   # it is done, and nobody hears of it
                 site.answers.append((s.headers.get('Authorization', '')[7:], u.path, code, body if len(body) < 5000 else b''))
                 s.send_response(code); [s.send_header(k, v) for k, v in more.items()]; s.send_header('Content-Length', str(len(body))); s.end_headers(); s.wfile.write(body)
             do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do
@@ -61,6 +63,28 @@ class Site:
         r = dict(id=w['id'], name=w['name'], owner={k: o[k] for k in ['id', 'name', 'handle']}, visibility=w['visibility'], locked=bool(w['password']), running=on, players=len(w['players']) if on else 0, maxPlayers=8, version=w['version'], playedSeconds=w['seconds'], lastPlayedAt=None, createdAt='2026-12-29T00:00:00Z', mine=mine, member=member)
         if mine or member: r['code'] = w['code']
         return r
+    def cloud(s, h, how, path, q, raw):   # worlds on the account, by docs/cloud-saves.md of the site. kept: id -> [owner, name, [versions, the newest last]]
+        who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
+        if who is None or time.time() > until: raise No('sign_in')
+        time.sleep(s.slow); p = path.split('/')[3:]; show = lambda i: dict({k: v for k, v in s.kept[i][2][-1].items() if k != 'raw'}, id=i, name=s.kept[i][1])
+        with s.lock:
+            if not p: assert q == {'game': 'industrial-messiah'}; return {'saves': [show(i) for i in s.kept if s.kept[i][0] == who], 'most': 4}
+            i = p[0]; w = s.kept.get(i); assert re.fullmatch('[0-9a-f]{32}', i)
+            if w and w[0] != who: raise No('not_found')
+            if how == 'PUT':
+                base, sha = int(q['base']), hashlib.sha256(raw).hexdigest(); assert q['game'] == 'industrial-messiah' and q['name'] and q['version'] and int(q['format']) > 5 and int(q['seconds']) >= 0 and q['device']
+                if sha != q['sha256']: raise No('damaged')
+                if w and w[2][-1]['sha256'] == sha: return {'save': show(i)}
+                if not w and base: raise No('not_found')
+                if w and int(q['format']) < w[2][-1]['format']: raise No('newer_save', show(i))
+                if w and base != w[2][-1]['rev']: raise No('conflict', show(i))
+                if not w and sum(x[0] == who for x in s.kept.values()) >= 4: raise No('full')
+                w = s.kept.setdefault(i, [who, '', []]); w[1] = q['name']; now = time.gmtime()
+                w[2].append(dict(rev=base + 1, sha256=sha, size=len(raw), version=q['version'], format=int(q['format']), playedSeconds=int(q['seconds']), device=q['device'], savedAt=time.strftime('%Y-%m-%dT%H:%M:%S.000Z', now), raw=raw)); return {'save': show(i)}
+            if not w: raise No('not_found')
+            if how == 'DELETE': del s.kept[i]; return {'ok': True}
+            if p[1] == 'versions': return {'versions': [{k: v for k, v in x.items() if k != 'raw'} for x in reversed(w[2])]}
+            b = next(x['raw'] for x in w[2] if x['rev'] == int(q.get('rev', w[2][-1]['rev']))); return b[:-9] + b'\0' * 9 if s.spoil else b
     def ask(s, h, how, path, q, raw):
         who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
         if who is None or time.time() > until: raise No('sign_in')
@@ -210,6 +234,41 @@ class Scene:
         n = {}; two = [p for p in s.site.puts if n.setdefault(p[1], p[2]) > p[2] or n.update({p[1]: p[2]})]; one = {}; [one.setdefault((p[1], p[2]), set()).add(p[3]) for p in s.site.puts]
         s.ok(not two and all(len(v) == 1 for v in one.values()), f'{len(s.site.puts)} saves, one host at a time: {sorted((e, *w) for (_, e), w in one.items())}'); s.ok(not s.crossing.wrong and not [l for l in s.site.log if isinstance(l, str)], 'nothing strange was said to the site or the crossing')
 
+def row(g, name): return next((r for r in g('rows') if r['name'] == name), {})
+def at(s, g, name, state, what, t=20): return s.till(lambda: row(g, name) if row(g, name).get('state') == state else None, t, f'{what}: {state}') or s.ok(False, f'     but {row(g, name)} {g("state")["note"]}') or row(g, name)
+def played(s, g, name, more, copy=None):   # in, one belt more, saved and out again. How much stands there afterwards
+    e = g('own', name, *([copy] if copy else [])); s.ok(e == '' and g('stands', 60000), f'{g.name} plays {name} {e}'); n = g('state')['buildings']
+    for k in range(more): g('build', 'belt1', 12 + n % 9 + k, 14 + n // 9)
+    s.till(lambda: g('state')['buildings'] == n + more, 10, f'{more} built on {n}'); g('close'); return n + more
+def newest(s, name): return next(w[2][-1] for w in s.site.kept.values() if w[1] == name)
+
+def cloud(s):   # one player, two computers
+    a = Game(s, 'Adam'); s.ok(a('local', 'Eden') == '', 'a world without an account'); a('close'); s.ok(row(a, 'Eden')['state'] == '', 'nobody is signed in, and nothing is said of it'); a('sign_in'); time.sleep(1)
+    s.ok(at(s, a, 'Eden', 'here', 'signed in') and not s.site.kept, 'what was there before goes nowhere by itself'); n = first = played(s, a, 'Eden', 2); r = at(s, a, 'Eden', 'same', 'it goes up once it is played')
+    s.ok(newest(s, 'Eden')['sha256'] == r.get('sha'), 'what is there is what lies on the disk')
+    b = Game(s, 'Laptop', PLAYER='adam'); b('sign_in'); r = at(s, b, 'Eden', 'there', 'the other computer'); q = b('cloud', 'fetch', r); s.ok(q == {'name': 'Eden'}, f'fetched {q}'); m = played(s, b, 'Eden', 1); s.ok(m == n + 1, f'goes on with {n}'); at(s, b, 'Eden', 'same', 'and back up')
+    q = a('cloud', 'fetch', row(a, 'Eden')); s.ok(q == {'name': 'Eden'} and row(a, 'Eden')['state'] == 'same', f'the first one takes what is newer {q}'); n = played(s, a, 'Eden', 1); s.ok(n == m + 1, f'and goes on with {m}'); at(s, a, 'Eden', 'same', 'up again')
+    s.site.spoil = True; b('cloud', 'look'); r = at(s, b, 'Eden', 'down', 'newer elsewhere'); q = b('cloud', 'fetch', r); s.ok(q.get('code') == 'damaged' and row(b, 'Eden')['sha'] == r['sha'], f'what comes damaged replaces nothing {q}'); s.site.spoil = False
+    # Both go on without each other. Whichever is chosen, the other one stays
+    s.site.down = True; x = played(s, b, 'Eden', 3); s.ok(row(b, 'Eden')['state'] == 'both', 'played on without the newer one'); played(s, a, 'Eden', 1); at(s, a, 'Eden', 'up', 'no line, so it waits'); s.site.down = False; a('cloud', 'look'); at(s, a, 'Eden', 'same', 'and goes up when there is one'); b('cloud', 'look')
+    r = at(s, b, 'Eden', 'both', 'two computers'); q = b('cloud', 'fetch', r); s.ok(q.get('code') == 'both', 'the player is asked'); rev = newest(s, 'Eden')['rev']; o = b('cloud', 'other', 'Eden'); s.ok(o.get('time', -1) >= 0 and o.get('device') == 'Linux', f'and told what the other is {o}')
+    theirs = newest(s, 'Eden')['sha256']; q = b('cloud', 'choose', 'Eden', True); s.ok(q == {'name': 'Eden'} and theirs in row(b, 'Eden')['older'], f'ours: the other one lies among the copies {q}'); r = at(s, b, 'Eden', 'same', 'ours goes up'); s.ok(newest(s, 'Eden')['rev'] == rev + 1 and newest(s, 'Eden')['sha256'] == r.get('sha'), 'as the next version')
+    s.site.down = True; played(s, a, 'Eden', 1); s.site.down = False; a('cloud', 'look'); r = at(s, a, 'Eden', 'both', 'the other way round'); q = a('cloud', 'choose', 'Eden', False); t = row(a, 'Eden'); s.ok(q == {'name': 'Eden'} and t['state'] == 'same' and t['sha'] == newest(s, 'Eden')['sha256'] and r['sha'] in t['older'], f'theirs: ours lies among the copies {q} {t} {r["sha"]} {newest(s, "Eden")["sha256"]}')
+    v = a('cloud', 'versions', t); s.ok([k['rev'] for k in v] == list(range(rev + 1, 0, -1)), f'{len(v)} versions'); q = a('cloud', 'earlier', t, v[-1]); s.ok('copy' in q, f'the first one comes {q}'); k = played(s, a, 'Eden', 0, q['copy']); s.ok(k <= first, f'back to the first one, with {k} of {first}'); at(s, a, 'Eden', 'same', 'which is the newest now')
+    q = a('cloud', 'take_off', row(a, 'Eden')); s.ok(not q.get('error') and not s.site.kept and row(a, 'Eden')['state'] == 'here', f'taken off, and still here {q}'); played(s, a, 'Eden', 1); time.sleep(1); s.ok(not s.site.kept, 'it stays off'); b('cloud', 'look'); s.ok(row(b, 'Eden')['state'] == 'here', 'the other computer keeps its own, too')
+    q = a('cloud', 'put', 'Eden'); s.ok(not q.get('error') and row(a, 'Eden')['state'] == 'same', f'on it again {q}')
+
+def cloud_rough(s):   # what can go wrong on the way
+    a = Game(s, 'Adam'); a('sign_in'); s.ok(a('local', 'Eden') == '', 'a new world'); a('save'); r = at(s, a, 'Eden', 'same', 'goes up while it is played'); rev = newest(s, 'Eden')['rev']
+    a('build', 'belt1', 12, 12); s.site.gone = True; a('save'); s.till(lambda: newest(s, 'Eden')['rev'] == rev + 1, 10, 'it arrives, but the answer is lost'); a('build', 'belt1', 13, 12); a('save'); s.till(lambda: newest(s, 'Eden')['rev'] == rev + 2, 30, 'the next one goes on from it'); at(s, a, 'Eden', 'same', 'nobody is asked anything')
+    s.site.down = True; a('build', 'belt1', 14, 12); a('save'); at(s, a, 'Eden', 'up', 'no line'); a.kill(); a.p.wait(); s.site.down = False; a = Game(s, 'Adam', 'Adam2'); s.till(lambda: newest(s, 'Eden')['rev'] == rev + 3, 20, 'killed: it goes up at the next start'); r = at(s, a, 'Eden', 'same', 'and all is well'); s.ok(newest(s, 'Eden')['sha256'] == r.get('sha'), 'the very one from the disk')
+    s.ok(a('own', 'Eden') == '' and a('stands', 60000), 'once more'); a('build', 'belt1', 15, 12); time.sleep(0.5); s.site.slow = 0.6; t = time.time(); a.start('quit'); a.p.wait(20); s.site.slow = 0; f = next(f'{d}/Eden.sav' for d, _, l in os.walk(a.home) if 'Eden.sav' in l and 'backups' not in d)
+    s.ok(newest(s, 'Eden')['sha256'] == hashlib.sha256(open(f, 'rb').read()).hexdigest(), f'the window is closed: the last save goes up first, {time.time() - t:.1f} s'); s.ok(a.p.returncode == 0, 'and the game ends well')
+    os.remove(next(f'{d}/cloud.json' for d, _, l in os.walk(a.home) if 'cloud.json' in l)); [os.remove(f'{d}/cloud.json.bak') for d, _, l in os.walk(a.home) if 'cloud.json.bak' in l]; a = Game(s, 'Adam', 'Adam3'); at(s, a, 'Eden', 'same', 'nobody knows any more what belongs together: found again'); 
+    for n in ['Nod', 'Ararat', 'Shinar']: s.ok(a('local', n) == '', n); a('close'); at(s, a, n, 'same', 'on the account')
+    s.ok(a('local', 'Uz') == '', 'a fifth'); a('save'); at(s, a, 'Uz', 'here', 'four are all'); a('close'); s.ok(len(s.site.kept) == 4, 'and none had to go'); q = a('cloud', 'put', 'Uz'); s.ok(q.get('code') == 'full', f'it says so {q}')
+    a('cloud', 'take_off', row(a, 'Nod')); q = a('cloud', 'put', 'Uz'); s.ok(not q.get('error') and row(a, 'Uz')['state'] == 'same', 'one off, one on'); a('sign_out'); s.ok(all(r['state'] == '' for r in a('rows')) and len(a('rows')) == 5, 'signed out: all five are still here')
+
 def crew(s):
     s.site.ttl = 12; adam, eve, seth = s.crew('Adam', 'Eve', 'Seth')
     r = eve.on('look_up', 'ABCD-EFGH'); s.ok(r == dict(error=WORDS['not_found'], code='not_found'), f'an unknown code: {r}')
@@ -256,7 +315,7 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 1, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'line', 'two', 'away']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'line', 'two', 'away']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:

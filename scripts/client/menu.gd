@@ -2,12 +2,12 @@ extends CanvasLayer
 ## The first page: a painting that moves, the name of the game and what you can do. No world runs behind it, so it is there at once and
 ## costs next to nothing. The files of the game come in meanwhile, see Ahead. "Your likeness" stands on a stage of its own, see Booth.
 
-var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var past := ""
+var root := Control.new(); var panel: Control; var note: Label; var o := {open = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
-	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); go("news" if Settings.updated() else "home"); Sfx.music("title")
+	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); me.changed.connect(_someone); safe.changed.connect(_moved); go("news" if Settings.updated() else "home"); Sfx.music("title")
 func _exit_tree() -> void: lan.close(); hud_tools.free()
 func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
@@ -54,7 +54,7 @@ static func _licences() -> PackedStringArray:
 	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
 	return t
 ## Where Back leads, when that is not the first page.
-const UP := {past = "load", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
+const UP := {past = "continue", clash = "continue", off = "past", address = "worlds", found = "worlds", own = "worlds", knock = "worlds", stored = "own", drop = "own"}
 func pad_back() -> void: if page != "home": go(UP.get(page, "home"))
 func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
@@ -64,9 +64,9 @@ func go(p: String, anim := true) -> void:
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); emblem = Control.new(); emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE; panel.add_child(emblem)
 		star = _paint("logo_star.webp", Rect2(-300, -300, 600, 600)); star.pivot_offset = Vector2(300, 300); _paint("logo_words.webp", Rect2(-340, -128, 680, 260))
-		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); var saves := Saves.list(); var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
-		if saves.size() > 0: row.add_child(_word("Continue", func(): _host({save = saves[0].name}), 42))
-		for q in [["New expedition", "new"], ["Load", "load"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: if q[1] != "load" or saves.size() > 0: row.add_child(_word(q[0], go.bind(q[1])))
+		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); _some = not Saves.list().is_empty() or safe.used() > 0; var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
+		if _some: row.add_child(_word("Continue", func(): go("continue"); safe.look(), 42))
+		for q in [["New expedition", "new"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: row.add_child(_word(q[0], go.bind(q[1])))
 		for q in [["What's new", go.bind("news")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
@@ -77,14 +77,12 @@ func go(p: String, anim := true) -> void:
 				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
 				c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
-			"load":
-				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
-				for s in Saves.list():
-					var r := UI.h(8); if Saves.copies(s.name).size() > 0: r.add_child(UI.button("Earlier", _past.bind(s.name)))
-					r.add_child(UI.button("Land", func(): _host({save = s.name}), true)); l.add_child(_saved(s.name, s, r))
-			"past":
-				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, past, "load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
-				for s in Saves.copies(past): l.add_child(_saved("", s, UI.button("Land", func(): _host({save = past, copy = s.file}))))
+			"continue": sz = Vector2(820, 520); _own_worlds(c)
+			"past": sz = Vector2(700, 520); _past(c)
+			"clash": sz = Vector2(700, 300); _clash(c)
+			"off":
+				sz.y = 220.0; _top(c, "Take it off your account?", "past"); c.add_child(UI.wrap(UI.label("%s stays on this computer. All of its saves on your account go." % _cut(own.name), 15), 552)); c.add_child(UI.gap())
+				var l := UI.h(12); c.add_child(l); l.add_child(UI.gap()); l.add_child(UI.button("Take it off", func(): if _safe(await safe.take_off(own)): own.state = "here"; go("continue", false), true, 16))
 			"worlds": sz = Vector2(760, 664) if me.state == "in" else Vector2(632, 520); _worlds(c)
 			"address": _top(c, "By address", "worlds"); _address(c, true)
 			"found": _found(c)
@@ -141,19 +139,21 @@ class Word extends Button:
 			var c := Vector2(x, size.y * 0.54); var p := PackedVector2Array(); for i in 8: p.append(c + Vector2.from_angle(i * PI / 4.0) * (r if i % 2 == 0 else r * 0.34))
 			draw_polyline(p + PackedVector2Array([p[0]]), Color("4a2a55"), big * 0.13, true); draw_colored_polygon(p, Color("ffd873"))
 # ---------------------------------------------------------------- worlds that live on the site, and the way to one without it
-var me: Object = Account; var there: Object = Online   ## a test puts somebody else here
+var me: Object = Account; var there: Object = Online; var safe: Object = Cloud   ## a test puts somebody else here
 var tab := 0; var ask := ""; var code := ""; var ip := ""; var secret := ""; var made := {}   ## which list, what is searched and typed. made: the world that is being founded
 var pick := {}; var asked := {}                  ## the world whose page is open. What we want to go into, while the password is asked for
 var _shelf: VBoxContainer; var _got := {}; var _next := ""; var _turn := 0; var _again := 0.0; var _was := ""   ## the rows on the page. What the site said last, by tab
 
 ## Signed in, signed out or on the way there.
 func _someone() -> void:
+	if page == "continue": go("continue", false); note.text = me.error; return
 	if page not in ["worlds", "address", "found", "own", "stored", "drop", "knock"]: return
 	if me.state != "in": _got = {}
 	go("worlds", false); note.text = me.error
 ## What is under way is said below, and what stands in the list does not grow old.
 func _gate(dt: float) -> void:
-	if there.busy != "": note.text = there.busy; _was = there.busy
+	var way: String = there.busy if there.busy != "" else safe.busy
+	if way != "": note.text = way; _was = way
 	elif _was != "":
 		if note.text == _was: note.text = ""
 		_was = ""
@@ -199,7 +199,7 @@ func _world(w: Dictionary) -> Control:
 	elif w.get("member") and tab == 0: r.add_child(_named(UI.button("Forget", func(): _did(await there.forget(w.id), "worlds")), w, "forget"))
 	r.add_child(_named(UI.button("Join", func(): _enter({id = w.id, name = w.name}), true), w, "join")); return r
 ## So that a controller finds the same button again when the list has been filled anew.
-func _named(b: Button, w: Dictionary, k: String) -> Button: b.set_meta("what", "%s %s" % [k, w.id]); return b
+func _named(b: Button, w: Dictionary, k: String) -> Button: b.set_meta("what", "%s %s" % [k, w.get("id", w.get("name", ""))]); return b
 static func _unix(t: Variant) -> int: return int(Time.get_unix_time_from_datetime_string(t.left(19))) if t is String and t.length() >= 19 else 0
 static func _when(t: Variant) -> String: var u := _unix(t); return Saves.when(u).capitalize() if u > 0 else ""
 func _by_code() -> void:
@@ -239,7 +239,7 @@ func _keep() -> void:
 	if made.password != "": f.password = made.password
 	if f and _did(await there.change(pick.id, f)): made.password = ""; go("own", false); notice("Saved")
 func _copy() -> void:
-	var a: Dictionary = await there.keep_copy(pick.id); if _did(a): notice("It lies under Load as " + _cut(a.get("name", pick.name)))
+	var a: Dictionary = await there.keep_copy(pick.id); if _did(a): notice("It lies under Continue as " + _cut(a.get("name", pick.name)))
 func _drop() -> void: if _did(await there.remove(pick.id), "worlds"): notice("Deleted")
 func _stored(l: Array) -> void:
 	for k in _shelf.get_children(): _shelf.remove_child(k); k.queue_free()
@@ -251,13 +251,64 @@ func _address(c: Control, all: bool) -> void:
 	c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(_row("Password", _secret(Net.key, func(t): Net.key = t))); c.add_child(UI.button("Connect", func(): _join(ip), all, 17 if all else 15)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
 	for k in found: c.add_child(_row("%s   %d aboard" % [_cut(found[k][1]), int(found[k][2])], UI.button("Join", func(): _join(k), true)))
 func _secret(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
-func _past(n: String) -> void: past = n; go("past")
+# ---------------------------------------------------------------- your own worlds, here and on your account
+var own := {}   ## the row of `Cloud.rows` whose page is open
+const STATE := {here = "Only on this computer", there = "On your account", same = "On your account", up = "Going to your account", down = "Newer on your account", both = "Played on two computers"}
+func _own_worlds(c: Control) -> void:
+	var h: HBoxContainer = hud_tools.head(c, "Continue"); if safe.on() and safe.known: h.add_child(UI.label("%d of %d on your account" % [safe.used(), safe.most], 14, UI.DIM))
+	h.add_child(UI.button("Back", go.bind("home"))); var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(l, Vector2(740, 330 if me.state != "in" else 390)))
+	for s: Dictionary in safe.rows():
+		var r := UI.h(8); if s.state == "both": r.add_child(_named(UI.button("Choose", func(): own = s; go("clash"), true), s, "land"))
+		else: r.add_child(_named(UI.button("More", func(): own = s; go("past")), s, "more")); r.add_child(_named(UI.button("Land", _land.bind(s), true), s, "land"))
+		l.add_child(_saved(s.name, s, r, STATE.get(s.state, "")))
+	if l.get_child_count() == 0: l.add_child(UI.label("No world yet", 15, UI.DIM))
+	if me.state == "in": return
+	var f := UI.h(14); f.custom_minimum_size.y = 40; c.add_child(f); f.add_child(UI.label("Go on in your browser" if me.state == "asking" else "Signed in, you can go on with them on any computer", 14, UI.DIM)); f.add_child(UI.gap())
+	f.add_child(UI.button("Cancel", func(): me.cancel()) if me.state == "asking" else UI.button("Sign in with RMH Studios", func(): note.text = ""; me.sign_in()))
+## Something about them has changed. The row under a controller stays the same one, see `_named`.
+func _moved() -> void:
+	if page == "home" and not _some and safe.used() > 0: go("home", false)
+	if page == "continue" and safe.busy == "" and not _landing: var t := note.text; go("continue", false); note.text = t
+var _some := false   ## is there anything to go on with
+var _landing := false
+## The newest save first, wherever it was made, and then into it.
+func _land(s: Dictionary) -> void:
+	if _landing or safe.busy != "": return
+	_landing = true; note.text = ""; var a: Dictionary = await safe.fetch(s); _landing = false; if not is_inside_tree(): return
+	if a.get("code") == "both": own = s; go("clash"); return
+	if _safe(a): _host({save = a.name})
+func _safe(a: Dictionary) -> bool:
+	if not is_inside_tree(): return false
+	if a.has("error"): notice(a.error); return false
+	return true
+## One world: whether it is on the account, and everything one can go back to.
+func _past(c: Control) -> void:
+	_top(c, _cut(own.name), "continue"); if safe.on():
+		var on: bool = own.state != "here"; var r := UI.h(10); r.add_child(UI.label(STATE.get(own.state, ""), 14, UI.DIM)); r.add_child(UI.gap())
+		r.add_child(UI.button("Take it off", go.bind("off")) if on else UI.button("Put it on your account", func(): if _safe(await safe.put(own.name)): own.state = safe.state(own.name); go("past", false), true)); c.add_child(r)
+	c.add_child(UI.label("Earlier saves", 15)); var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.scroll(l, Vector2(620, 310))); var here: Array = Saves.copies(own.name) if own.state != "there" else []
+	var fill := func(more: Array) -> void:
+		if not is_instance_valid(l): return
+		for k in l.get_children(): l.remove_child(k); k.queue_free()
+		var all := here.map(func(s): return [s, "", _host.bind({save = own.name, copy = s.file})])
+		for v: Dictionary in more: var at := _unix(v.get("savedAt")); if not here.any(func(s): return absf(s.time - v.playedSeconds) <= 1.0): all.append([{at = at, time = float(v.playedSeconds)}, "On your account", _go_back.bind(v)])
+		all.sort_custom(func(a, b): return a[0].at > b[0].at); for q in all: l.add_child(_saved("", q[0], UI.button("Land", q[2]), q[1]))
+	fill.call([]); var got: Array = await safe.versions(own); if page == "past" and not got.is_empty(): fill.call(got.slice(1))
+func _go_back(v: Dictionary) -> void:
+	if _landing or safe.busy != "": return
+	_landing = true; var a: Dictionary = await safe.earlier(own, v); _landing = false; if _safe(a): _host({save = a.name, copy = a.copy})
+## Two computers have gone on with the same world without each other.
+func _clash(c: Control) -> void:
+	_top(c, _cut(own.name), "continue"); c.add_child(UI.wrap(UI.label("It was played on two computers. Go on with one of them, the other one stays under More.", 15), 620)); c.add_child(UI.gap())
+	var t: Dictionary = safe.other(own.name); var from: String = " (%s)" % t.device if t.get("device", "") != "" else ""
+	for q in [["This computer", own, true], ["The other one" + from, t, false]]: c.add_child(_saved(q[0], q[1], UI.button("Go on", func(): if _safe(await safe.choose(own.name, q[2])): _host({save = own.name}), true)))
 func _top(c: Control, t: String, back := "home") -> void: hud_tools.head(c, t).add_child(UI.button("Back", go.bind(back)))
 func _row(t: String, x: Control) -> Control: var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(t, 15)); r.add_child(UI.gap()); r.add_child(x); return r
 ## A save with the time it was written and how long had been played by then.
-func _saved(t: String, s: Dictionary, x: Control) -> Control:
+func _saved(t: String, s: Dictionary, x: Control, how := "") -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": var n := UI.label(t, 15); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.custom_minimum_size.x = 190; r.add_child(n)
-	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 14, UI.DIM)); r.add_child(UI.gap()); if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 14, UI.DIM))
+	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 14, UI.DIM)); r.add_child(UI.gap()); if how != "": r.add_child(UI.label(how, 13, UI.AMBER if how == STATE.both else UI.DIM))
+	if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 14, UI.DIM))
 	r.add_child(x); return r
 func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.save(); Loading.open(get_tree()); Ahead.hurry = true; await get_tree().create_timer(Loading.IN).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, int(Settings.profile.port), Settings.profile.upnp); if e != "": Loading.done(); notice(e)
 func _join(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); var e := Net.join(a); if e != "": notice(e)

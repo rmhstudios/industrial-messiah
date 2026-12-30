@@ -23,7 +23,7 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download the game from [Releases](../../releases/latest). Whoever wants to try what is not finished takes [latest](../../releases/tag/latest), which is made anew with every change. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
+Download the game from [Releases](../../releases/latest). Whoever wants to try what is not finished takes [latest](../../releases/tag/latest), which is made anew with every change. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Continue*, *More*.
 
 - **Windows**: the `.exe` is the whole game, just run it. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: open the `.dmg` and pull the game into *Applications*. The first time macOS refuses, because the build is not signed. Allow it in *System Settings*, *Privacy & Security*, *Open Anyway*.
@@ -143,7 +143,7 @@ Started again with the same name, it goes on with the same world. `--fresh` star
 
 `--exec "map 1; sv_cheats 1; noclip"` runs lines of the console as soon as the game is up.
 
-Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
+Every expedition keeps earlier copies of itself: *Continue*, *More*. Signed in with RMH Studios, you find your worlds on every computer, see [Saves](docs/wiki/settings.md#saves).
 
 ## Develop
 

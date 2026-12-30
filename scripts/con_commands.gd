@@ -334,7 +334,7 @@ static func _maps() -> void:
 static func _load(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  load <savename>"); return
 	var n := " ".join(args); var l := Saves.list().filter(func(s): return s.name.to_lower() == n.to_lower()); if l.is_empty(): say("Can't load '%s', file missing!" % n.left(80), "warn"); return
-	_go("load", func(m): m._host({save = l[0].name}))
+	_go("continue", func(m): m._host({save = l[0].name}))
 static func _saves() -> void:
 	var l := Saves.list(); for s in l: say("%s   %s" % [s.name, Saves.when(s.at)])
 	if l.is_empty(): say("No expeditions yet")

@@ -273,6 +273,7 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 |---|---|
 | `scripts/account.gd` | The autoload `Account`: signing in through the browser, the key, and every question to the site (`api`) |
 | `scripts/online.gd` | The autoload `Online`: the worlds, the way in, hosting, changing hosts |
+| `scripts/cloud.gd` | The autoload `Cloud`: the player's own worlds on their account, see "Worlds on the account" |
 | `scripts/crossing_line.gd` | The way through the crossing: `Host` for the one, `Way` for the others |
 | `scripts/errand.gd` | One HTTPS request on a thread of its own |
 | `scripts/net.gd` | Everything else, as in any other game. `Net.keeper` is set in an online world, and then `Online` decides who comes in, what becomes of a dead line and what happens before we leave |
@@ -300,6 +301,28 @@ A world can live on RMH Studios instead of on somebody's computer. It runs only 
 Nothing here may wait for the disk, the site or a peer without an end. The longest a closed window can take is 45 s, with a site that does not answer and guests who do not go. It is usually under one.
 
 **On your own machine**: `--site http://127.0.0.1:PORT` or `MESSIAH_SITE`. Without encryption only there. `MESSIAH_BROWSER` is a program that gets the page in place of the browser.
+
+## Worlds on the account
+
+A player's own worlds, not those above. They live on this computer, and `scripts/cloud.gd` keeps them on the account as well. The site's half of the contract is `docs/cloud-saves.md` in its repository. Change both together.
+
+**Rule: the file here comes first, and no save is ever written over unseen.** `Net.saved` tells `Cloud` that a save is on the disk. It then sends the file as it is, with its SHA-256, while the game goes on. Nothing of it runs in a frame but the hash.
+
+**Comparing, not remembering.** `user://cloud.json` says for each world which version of the site and which file here were last the same (`rev`, `sha`). Whether something has to go up or come down follows from that and the files (`Cloud.state`), so there is no queue that could be lost. If the file itself is lost, `_match` finds again what is equal, and the rest shows up twice instead of being mixed.
+
+| What happens | What `Cloud` does |
+|---|---|
+| No internet, the site is away or does not know such saves yet | Nothing goes up before the site has said what it has (`known`). Tries again after 15 s, up to 5 minutes, and at the next start |
+| The answer to a save is lost | The hash was written down before it went (`sent`), so the save there is known as ours and the next one goes on from it |
+| Two computers went on without each other | The site refuses what was not made from its newest version (`conflict`). The player chooses, and the other one stays among the copies as `-first` |
+| What comes is damaged | The hash does not fit, and nothing here is replaced |
+| What comes is from a newer game | It is opened once before it replaces anything. Refused, and both stay |
+| What lies here is damaged | It does not go up |
+| Four are there already | The fifth stays here, and the player is told once |
+| Taken off on another computer | It stays here and does not go up by itself again (`off`) |
+| The window is closed | The last save gets up to 4 s to go up, else it goes at the next start |
+
+Whoever wants to land waits up to 4 s for the site to say whether there is a newer one (`Cloud.LOOK`). After that the save here is opened. A dedicated server, `--nosave`, worlds of the title and online worlds have nothing to do with it. Somebody who signs in with worlds already here does not get them all sent up: each goes when it is next saved, or with *Put it on your account*.
 
 ## Testing
 

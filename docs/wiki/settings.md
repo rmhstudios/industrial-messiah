@@ -93,14 +93,25 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 
 - The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
-- *Continue* opens the world on your computer that you played last.
+- *Continue* lists your worlds, the one you played last on top. *Land* opens one.
 - A new expedition never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.
 
+### Your worlds on your account
+
+Sign in with RMH Studios, and your worlds are kept on your account too. You then find them under *Continue* on every computer where you sign in.
+
+- An account keeps 4 worlds. A fifth stays on the computer where you made it.
+- Every save goes to your computer first and to your account right after, while you play on. Without the internet it goes there later.
+- A world goes on your account when it is saved while you are signed in. To put one there at once, choose *More* and *Put it on your account*. *Take it off* removes it from the account, and it stays on your computer.
+- If you played one world on two computers without the internet, *Continue* shows *Played on two computers*. *Choose* lets you go on with one of them. The other one is kept under *More*.
+- The account also keeps earlier saves of each world, among them the last one from each of the three latest versions you played.
+- A dedicated server keeps its world to itself.
+
 ### Going back to an earlier copy
 
-1. In the title menu choose *Load*.
-2. Choose *Earlier* beside the world.
+1. In the title menu choose *Continue*.
+2. Choose *More* beside the world.
 3. Choose *Land* beside the copy.
 
 The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.

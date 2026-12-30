@@ -226,7 +226,7 @@ func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
-	saver.finish(); saver.start(sim, save_name); return saver.finish()
+	saver.finish(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); return e
 var saver := Saves.new(); var _tell := false
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return

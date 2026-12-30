@@ -6,6 +6,10 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. An account keeps four."],
+		["Continue shows all your worlds", "Under More you put one on your account, take it off, or go back to an earlier save."],
+	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
 		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],

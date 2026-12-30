@@ -779,8 +779,10 @@ func test_save_copy() -> void:
 	var h := Sim.new(3, 1); Stage.rich(h); h.fac.capture(); Stage.home(h); var parts: Array = h.fac.all.values().filter(func(b): return b.kind == "shell"); h.fac.capture(); parts[0].hp *= 0.5; h.fac.remove(parts[-1])
 	var g := Sim.from_save(bytes_to_var(var_to_bytes(h.to_save()))); ok(parts.size() > 20 and g.fac.save() == h.fac.save(), "a room of %d pieces survives" % parts.size()); ok(g.fac.all.size() == h.fac.all.size() and g.fac.all[parts[0].id].hp == parts[0].hp and not g.fac.all.has(parts[-1].id), "with its damage")
 	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
+## A world as an older format would have it: until 5 all of the ground was in it.
+static func older(s: Sim, f: int) -> Dictionary: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("dug"); d.erase("held"); d.amt = s.spice.nat.amounts(); d.format = f; return d
 func test_old_save() -> void:
-	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
+	var a := Sim.new(3, 2); var d := older(a, 1); d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
 	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
 ## What a feature is to the sim: it counts what it gets.
@@ -1149,7 +1151,7 @@ func test_fruit_ground() -> void:
 	wait.call(); ok(f.at.is_finite(), "once there is room it grows within a minute"); for i in 8: full.join(i + 1, "P%d" % i); var q := full._arrival(i + 1); ok(not full.fac.kept(Vector2(q.x, q.z)), "nobody arrives in the trunk on a full plateau")
 	# an old save with ruins where the tree would stand
 	var plain := Sim.new(5); plain.join(1, "A"); var spot: Vector2 = plain.parts.fruit.at; var hurt := Sim.new(5); hurt.fac.add("shack", Vector2i(-2, -2), 0); var mid := Vector2i((spot / 2.0).floor()); for o in [Vector2i(3, 3), Vector2i(-4, -4), Vector2i(0, 3)]: hurt._kill_building(hurt.fac.add("smelter", mid + o, 0))
-	var d: Dictionary = bytes_to_var(var_to_bytes(hurt.to_save())); d.format = 2; d.erase("parts"); d.erase("rules"); var again := Sim.from_save(d); again.join(1, "A"); clear.call(again, "an old save with ruins"); ok(again.ruins.size() == 3 and again.ruins.all(func(r): return again.fac.can_place(r[0], r[1], r[2]) == ""), "which can all be mended")
+	var d := older(hurt, 2); d.erase("parts"); d.erase("rules"); var again := Sim.from_save(d); again.join(1, "A"); clear.call(again, "an old save with ruins"); ok(again.ruins.size() == 3 and again.ruins.all(func(r): return again.fac.can_place(r[0], r[1], r[2]) == ""), "which can all be mended")
 	# whatever is parked where it would stand
 	for v in [["harvester", "", Vector2(5, 0)], ["thopter", "", Vector2(0, 5)], ["wreck", "", Vector2(-4, 0)], ["airlifter", "", Vector2(0, 22)], ["harvester", "behemoth", Vector2(0, 40)], ["harvester", "leviathan", Vector2(14, 0)]]:
 		var w := Sim.new(5); w.fac.add("shack", Vector2i(-2, -2), 0); var e := w.spawn(v[0], spot + v[2], v[1]); w.join(1, "A"); clear.call(w, "%s %s" % [v[0], v[1]]); var to: Vector2 = (w.parts.fruit.at - e.pos).abs(); var half: Vector2 = Data.GIANTS[v[1]].half if v[1] else (Data.AIRLIFTER.half if v[0] == "airlifter" else Vector2(3.5, 6.5)); ok((to - half).max(Vector2.ZERO).length() > 5.0, "not through a parked %s %s: %s" % [v[0], v[1], to])
@@ -2482,7 +2484,7 @@ func test_rules() -> void:
 func test_format3() -> void:
 	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and d.parts == {} and Sim.sound(d), "our format"); ok(Sim.from_save(d.duplicate(true)).rules == {pranks = true, plagues = false, fruit_free = true}, "rules are kept")
 	for f in [1, 2]:
-		var o := d.duplicate(true); o.format = f; o.erase("parts"); o.erase("rules"); ok(Sim.sound(o), "format %d is sound" % f); var w := Sim.from_save(o); ok(w.rules == {pranks = true, plagues = true, fruit_free = true}, "with the rules as they come")
+		var o := older(s, f); o.erase("parts"); o.erase("rules"); ok(Sim.sound(o), "format %d is sound" % f); var w := Sim.from_save(o); ok(w.rules == {pranks = true, plagues = true, fruit_free = true}, "with the rules as they come")
 		w = Sim.from_save(bytes_to_var(var_to_bytes(w.to_save()))); ok(w.to_save().format == Sim.FORMAT and w.storage == s.storage and w.crew == s.crew + int(f == 1), "saved anew and opened again")
 	var o := d.duplicate(true); o.rules = {pranks = false, plagues = 7, odd = true}; ok(Sim.from_save(o).rules == {pranks = false, plagues = true, fruit_free = true}, "a missing or strange rule is as it comes"); o.rules = 5; ok(Sim.from_save(o).rules.size() == 3, "no rules at all")
 	o = d.duplicate(true); o.parts = {ghost = {a = 1}, probe = 5}; ok(Sim.sound(o), "odd parts are sound"); var g := Sim.from_save(o); ok(g.to_save().parts.ghost == {a = 1}, "what this version does not know is kept"); var t := Probe_.new(); g.add_part("probe", t); ok(t.kept == {}, "junk is not handed out"); t.kept = {b = 2}; ok(g.to_save().parts == {ghost = {a = 1}, probe = {b = 2}}, "each keeps its own")
@@ -2659,7 +2661,7 @@ func test_saves() -> void:
 	var d := s.to_save(); var raw := var_to_bytes(d); var f := FileAccess.open(Saves.file("B"), FileAccess.WRITE); f.store_32(0x494D5331); f.store_32(raw.size()); f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD)); f.close()
 	r = Saves.open("B"); ok(r.has("sim") and Saves.copies("B").size() == 1, "a save from 0.2.0 opens, and stays as it was beside the new one")
 	# the released game has our own number and an older layout: its last file stays, once, however often this one saves
-	d = s.to_save(); d.format = Sim.FORMAT - 1; d.credits = 7.0; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("E")), ProjectSettings.globalize_path(Saves.shelf("E")), raw.size(), var_to_bytes({v = Data.VERSION, time = 5.0}), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
+	d = older(s, Sim.FORMAT - 1); d.credits = 7.0; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("E")), ProjectSettings.globalize_path(Saves.shelf("E")), raw.size(), var_to_bytes({v = Data.VERSION, time = 5.0}), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
 	var pins := func(m := "E") -> Array: return Saves.copies(m).filter(func(q): return q.file.contains("-keep")).map(func(q): return bytes_to_var(NativeSaves.read(ProjectSettings.globalize_path(q.file))[2].decompress(1 << 24, FileAccess.COMPRESSION_ZSTD)).format)
 	Saves.open("E"); ok(pins.call() == [Sim.FORMAT - 1], "a save in an older layout is kept, whatever number it has: %s" % [pins.call()]); Saves.open("E"); ok(pins.call().size() == 1, "looking twice keeps it once")
 	for i in 8: age.call(Saves.file("E"), 7200); w.start(s, "E"); w.finish(); ok(Saves.open("E").sim.credits == s.credits, "goes on")
@@ -3387,11 +3389,32 @@ func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
 	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
 		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
-		var s := Sim.from_save(d); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var s := Sim.from_save(d); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
 		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
 		if "latest" in f:
 			ok(c.track == 40 and c.stop == 2 and c.lampstand == 1 and c.grove == 1, "the new buildings: %s" % c); var l: Array = s.parts.chariots.list; ok(l.size() == 1 and l[0].carts == 1 and l[0].orders.size() == 2 and l[0].load == {gear = 40}, "the chariot, its orders and load: %s" % [l]); ok(s.parts.beasts.given.get("hart", []) == ["Mehetabel", "Ada", 1], "the beast's name")
 		var had: int = s.fac.of("crate")[0].inv.plate; s.join(1, "Ada", "00000000000000aa"); ok(s.players[1].name == "Ada" and s.folk.size() == 2, "Ada is known: %s" % s.folk); run(s, 120.0); ok(s.fac.of("crate")[0].inv.plate > had + 30, "and the mill goes on: %d, then %d" % [had, s.fac.of("crate")[0].inv.plate]); s.forget()
+## Of the ground a save keeps only what was taken from it.
+func test_dug() -> void:
+	var s := sim(); ok(s.spice.nat.dug().is_empty(), "nobody has dug yet"); var none := var_to_bytes(s.to_save()).size(); var laid: PackedFloat32Array = s.spice.nat.amounts(); var at: Vector2 = s.spice.nat.richest(Vector2.ZERO, 2000.0)
+	for i in 6: s.spice.nat.take(at + Vector2(i * 9.0, 0.0), 40.0 * (i + 1), 14.0)
+	var a: PackedFloat32Array = s.spice.nat.amounts(); var d := s.to_save(); var gone := 0; for i in a.size(): gone += int(a[i] != laid[i])
+	ok(gone > 5 and d.dug.size() == gone * 6 and not d.has("amt") and var_to_bytes(d).size() < none + gone * 6 + 200, "%d places, %d bytes" % [gone, d.dug.size()])
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok(t.spice.nat.amounts() == a and is_equal_approx(t.spice.reserve, s.spice.reserve), "every one as it was"); t.forget()
+	d.held *= 2.0; ok(Sim.sound(d), "a version that lays out half as much"); t = Sim.from_save(d); var b: PackedFloat32Array = t.spice.nat.amounts(); var fine := true; for i in a.size(): fine = fine and b[i] <= laid[i] and (a[i] == laid[i] or absf(b[i] - a[i] * 0.5) < 0.01 + a[i] * 1e-4); ok(fine, "what is left goes along with it"); t.forget()
+	for w in [null, "x", PackedByteArray([1, 2, 3]), PackedFloat32Array()]: var x := d.duplicate(); x.dug = w; ok(not Sim.sound(x), "no such ground: %s" % [w])
+	for w in [null, "x", NAN, INF]: var x := d.duplicate(); x.held = w; ok(not Sim.sound(x), "no such reserve: %s" % [w])
+	var x := d.duplicate(); x.dug = PackedByteArray(); x.dug.resize(600); x.dug.fill(255); t = Sim.from_save(x); var c: PackedFloat32Array = t.spice.nat.amounts(); fine = true; for i in c.size(): fine = fine and is_finite(c[i]) and c[i] >= 0.0 and c[i] <= laid[i]; ok(fine, "numbers from nowhere do no harm"); t.forget(); s.forget()
+## Bytes of a save that come from elsewhere, see Cloud.
+func test_saves_elsewhere() -> void:
+	Saves.dir = "user://test_else_%d/" % OS.get_process_id(); var w := Saves.new(); var s := sim(); var put := func(c: float) -> PackedByteArray: s.credits = c; w.start(s, "Eden"); w.finish(); return FileAccess.get_file_as_bytes(Saves.file("Eden"))
+	var held := func() -> Array: return Saves.copies("Eden").map(func(c): var r := Saves._open(c.file); var m: float = r.sim.credits; r.sim.forget(); return m)
+	var a: PackedByteArray = put.call(1.0); var m := Saves.about(a); ok(m == {v = Data.VERSION, format = Sim.FORMAT, time = s.time}, "what it says of itself: %s" % m); var bad := a.duplicate(); bad[a.size() / 2] ^= 1; ok(Saves.about(bad).is_empty() and Saves.about(PackedByteArray()).is_empty() and Saves.about("nonsense, and more of it".to_utf8_buffer()).is_empty(), "nothing if a bit is wrong")
+	var d := older(s, 5); var raw := var_to_bytes(d); w._disk.start(Saves._os(Saves.file("Old")), Saves._os(Saves.shelf("Old")), raw.size(), var_to_bytes({v = "0.5.7", time = 7.0}), raw.compress(FileAccess.COMPRESSION_ZSTD), 60); w._disk.finish(); m = Saves.about(FileAccess.get_file_as_bytes(Saves.file("Old"))); ok(m.get("format") == 5 and m.v == "0.5.7", "0.5.7 does not write its format outside: %s" % m)
+	var b: PackedByteArray = put.call(2.0); ok(Saves.replace("Eden", a) == "" and Saves._open(Saves.file("Eden")).sim.credits == 1.0, "another one in its place"); put.call(3.0); ok(Saves.replace("Eden", a, true) == "" and 3.0 in held.call(), "held: %s" % [held.call()])
+	ok(Saves.replace("Eden", bad) != "" and FileAccess.get_file_as_bytes(Saves.file("Eden")) == a, "a damaged one replaces nothing"); var v := Saves.new(); v.claim("Eden"); ok(Saves.replace("Eden", b) != "" and FileAccess.get_file_as_bytes(Saves.file("Eden")) == a, "nor does any while it is played"); v.release()
+	ok(Saves.shelve("Eden", b, 1700000000) and Saves.shelve("Eden", a, 1700000000) and Saves.shelve("Eden", b, 1700000000) and not Saves.shelve("Eden", bad, 1700000000), "among the copies"); var h: Array = Saves.copies("Eden").filter(func(c): return c.at < 1700000009); ok(h.size() == 2 and held.call().slice(-2) == [1.0, 2.0], "two from one second, both are kept: %s" % [held.call()])
+	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)]); s.forget()
 ## Raiders cannot break a station, so they must not stand in front of one for ever.
 func test_raid_station() -> void:
 	for spot in [Vector2i(20, -1), Vector2i(20, -3), Vector2i(20, 1)]:

@@ -17,7 +17,7 @@ static func shelf(n: String) -> String: return n + "/" if n.begins_with("user://
 ## The world is copied at once, between two ticks. Packing and writing happen elsewhere and need nothing from the game.
 ## staying: whose place and pack are kept for them, because the world goes on with them, see Sim.to_pass.
 func start(s: Sim, n: String, staying := []) -> void:
-	finish(); var d := _whole(s, staying).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
+	finish(); var d := _whole(s, staying).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, format = Sim.FORMAT, time = s.time, part = s.spice.fraction()})
 	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 static func _whole(s: Sim, staying: Array) -> Dictionary: return s.to_save(false) if staying.is_empty() else s.to_pass(staying, false)   # without the buildings, `start` adds them
 ## Call every frame. DONE comes once per save, then error says how it went, empty is good.
@@ -93,6 +93,24 @@ static func keep(n: String, b: PackedByteArray) -> String:
 	var r := NativeSaves.read(_os(t)) if f else []; if f: DirAccess.remove_absolute(t)
 	var why := "damaged"; if r.size() > 2: w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
 	w.release(); return n if why == "" else ""
+## What such bytes say of themselves: {v, format, time}, {} if a single bit is wrong. Older ones do not name their format outside, so they are looked into.
+static func about(b: PackedByteArray) -> Dictionary:
+	var r := NativeSaves.parts(b); if r.size() < 3: return {}
+	var m = bytes_to_var(r[1]) if r[1].size() >= 4 else null; if not m is Dictionary: m = {}
+	if not m.get("format") is int:
+		if r[0] <= 0 or r[0] > 1 << 28: return {}
+		var d = bytes_to_var(r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD)); if not d is Dictionary or not d.get("format") is int: return {}
+		m.format = d.format; m.time = d.get("time", 0.0)
+	return {v = str(m.get("v", "")), format = m.format, time = float(m.get("time", 0.0))}
+## Such bytes in the place of the save of this name. hold: that one stays for good among the copies, for nobody else has it. "" or what went wrong.
+static func replace(n: String, b: PackedByteArray, hold := false) -> String:
+	var r := NativeSaves.parts(b); if r.size() < 3: return "That save is damaged"
+	var w := Saves.new(); if not w.claim(n): return "That expedition is already running in another window"
+	var why := "" if not hold or not FileAccess.file_exists(file(n)) or NativeSaves.seal(_os(file(n)), _os(shelf(n))) else "No second copy could be written"
+	if why == "": w._disk.start(_os(file(n)), _os(shelf(n)), r[0], r[1], r[2], gap); why = w._disk.finish()
+	w.release(); return why
+## Such bytes among the copies of a save, for good. at: when they were written. False if the disk does not take them.
+static func shelve(n: String, b: PackedByteArray, at: int) -> bool: return NativeSaves.shelve(b, _os(shelf(n)), at)
 static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad

@@ -4,6 +4,15 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.6.0", [
+		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],
+		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen."],
+		["Merchants camp in the garden", "From rank 2 on. Bring them 20 of one thing you make, and its price rises."],
+		["Buildings are solid where you see them", "Walk under arches and between pillars, and stand on ledges and roofs."],
+		["A steadier view in first person", ""],
+		["The health gauge is filled again above 60", ""],
+		["The rank bar is no longer black at its right end", ""],
+	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
 		["The Tower of Babel reaches unto heaven", "Its top stands in a cloud no one can fly up to. What you sell climbs it in baskets of light."],

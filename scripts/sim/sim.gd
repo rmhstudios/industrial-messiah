@@ -52,7 +52,32 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", raids = "res://scripts/sim/parts/raids.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {   ## name -> script of a feature's rules, see Part. One row for each, so that two branches can add theirs
+	carry = "res://scripts/sim/parts/carry.gd",
+	fruit = "res://scripts/sim/parts/fruit.gd",
+	scapegoat = "res://scripts/sim/parts/scapegoat.gd",
+	votes = "res://scripts/sim/parts/votes.gd",
+	chronicles = "res://scripts/sim/parts/chronicles.gd",
+	tablets = "res://scripts/sim/parts/tablets.gd",
+	jawbone = "res://scripts/sim/parts/jawbone.gd",
+	bells = "res://scripts/sim/parts/bells.gd",
+	chariots = "res://scripts/sim/parts/chariots.gd",
+	jonah = "res://scripts/sim/parts/jonah.gd",
+	lazarus = "res://scripts/sim/parts/lazarus.gd",
+	land = "res://scripts/sim/parts/land.gd",
+	beasts = "res://scripts/sim/parts/beasts.gd",
+	sabbath = "res://scripts/sim/parts/sabbath.gd",
+	games = "res://scripts/sim/parts/games.gd",
+	plagues = "res://scripts/sim/parts/plagues.gd",
+	village = "res://scripts/sim/parts/village.gd",
+	multitude = "res://scripts/sim/parts/multitude.gd",
+	flood = "res://scripts/sim/parts/flood.gd",
+	dev = "res://scripts/sim/parts/dev.gd",
+	caravan = "res://scripts/sim/parts/caravan.gd",
+	wrath = "res://scripts/sim/parts/wrath.gd",
+	trowel = "res://scripts/sim/parts/trowel.gd",
+	raids = "res://scripts/sim/parts/raids.gd",
+}
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -549,7 +574,7 @@ func _built(b: Factory.B, count := true) -> void:
 func _count_buildings(known := true) -> void:
 	_pil = parts.land.pilgrims() + parts.multitude.home; _cap = hub_cap(); if known and _pil >= 50: ach("pilgrims")
 func _kill_building(b: Factory.B, violent := true) -> void:
-	if violent and b.type not in ["worm_pen", "thumper"]: ruins.append([b.type, b.pos, b.rot, b.recipe, b.filter, b.center()]); if ruins.size() > 80: ruins.pop_front()
+	if violent and b.type not in ["worm_pen", "thumper"]: ruins.append([b.type, b.pos, b.rot, b.recipe, b.filter, b.center()] + ([b.tier] if b.tier > 1 else [])); if ruins.size() > 80: ruins.pop_front()
 	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings()
 	if b.type == "beacon": var o := fac.add("track", b.pos, 0); emit.call("badd", [o.id, o.type, o.pos, o.rot, o.hp, "", ""], 0)   # it stood on one
 	if violent:
@@ -571,11 +596,12 @@ func _mend(p: P) -> void:
 		if fac.can_place(r[0], r[1], r[2]) != "":
 			if order.call(r) != 2 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall, a lamp for its track
 			continue
-		var c := _part(Data.tile_cost(r[0], r[1], Data.cost_in(r[0], covenant), covenant), Data.MEND); if not can_afford(c): short = true; continue
+		var tier: int = r[6] if r.size() > 6 else 1; var c := _part(Tiers.price(r[0], tier, covenant) if tier > 1 else Data.tile_cost(r[0], r[1], Data.cost_in(r[0], covenant), covenant), Data.MEND); if not can_afford(c): short = true; continue
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
 		_clear_ruin(r[0], r[1], r[2]); var b := fac.add(r[0], r[1], r[2]); up += 1; if r[3] != "": fac.set_recipe(b, r[3])
 		if r[4] != "": fac.set_filter(b, r[4])
-		emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); _count_buildings()
+		emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if tier > 1: parts.trowel.set_tier(b, tier)
+		_count_buildings()
 	for b: Factory.B in fac.all.values():
 		if b.hp >= b.maxhp * 0.98 or b.center().distance_to(p.p2()) > Data.MEND_REACH: continue
 		var c := _part(Factory.price(b, covenant), Data.MEND * (1.0 - b.hp / b.maxhp)); if not can_afford(c): short = true; continue
@@ -778,9 +804,9 @@ func _lies(p: P, under: Ent) -> Vector3:
 	return _unbuilt(terrain.at(under.pos) + _aside(under, 1.5)) if under else ground(p.pos)
 
 func has_gear(p: P, id: String) -> bool: return id in gear.get(p.name, []) or id in gear.get("*", [])
-func _bag(p: P) -> float: return Data.GEAR.bag.water if has_gear(p, "bag") else 1.0
+func _bag(p: P) -> float: return Tiers.WORN.bag.reduce(func(r, k): return Data.GEAR[k].water if has_gear(p, k) else r, 1.0)
 func _craft(p: P, id: String) -> void:
-	var d: Dictionary = Data.GEAR.get(id, {}); if d.is_empty() or not techs.has(d.tech) or has_gear(p, id): return
+	var d: Dictionary = Data.GEAR.get(id, {}); if d.is_empty() or not techs.has(d.tech) or has_gear(p, id) or d.has("after") and not has_gear(p, d.after): return
 	if _at(p, "workshop") == null: return
 	if not can_afford(d.cost): toast("Not enough materials in company storage", "bad", p.peer); return
 	pay(d.cost); if not gear.has(p.name): gear[p.name] = []
@@ -1333,12 +1359,12 @@ func _rogue_target(e: Ent) -> Factory.B:
 	return fac.all.get(fac.nat.lured(e.pos.x, e.pos.y))
 func _docks() -> int:
 	var n := 0
-	n += fac.of("dock").size()
+	for b: Factory.B in fac.of("dock"): n += b.def.get("lifts", 3)
 	return n
 func _carryall(h: Ent) -> bool:
 	var up := 0
 	for o: Ent in ents.values(): if o.lift > 0.0 and o.sub == "": up += 1
-	return up < _docks() * 3 and fac.sat > 0.3
+	return up < _docks() and fac.sat > 0.3
 ## A serpent's blow, as much of it as the parts let through.
 func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
 	for q: Part in parts.values(): n = q.spare(p, n, e)
@@ -1520,7 +1546,7 @@ func watch(eyes: Array, power: float, place: Callable, shot: Callable) -> void:
 	for b: Factory.B in eyes.duplicate():
 		if L.is_empty(): return
 		var c: Vector3 = place.call(b); var i := NativeFoes.nearest(at, Vector2(c.x, c.z), b.def.range * sight); if i < 0: continue
-		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (0.5 if Data.ENEMIES[e.sub].shield else 1.0))
+		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (b.def.get("pierce", 0.5) if Data.ENEMIES[e.sub].shield else 1.0))
 		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
 ## One balm for a second: the first worn piece in reach and every harvester but `not_`.
 func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
@@ -1630,7 +1656,7 @@ static func from_save(d: Dictionary) -> Sim:
 	if not d.has("days"): s.days = maxi(0, roundi(s.time / 1440.0 + 0.30 - s.clock))
 	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
 	if not d.has("gear"):
-		s.gear = {"*": Data.GEAR.keys().filter(func(k): return k != "bag" and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
+		s.gear = {"*": Data.GEAR.keys().filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
 	return s

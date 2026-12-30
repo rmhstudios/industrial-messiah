@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/strongholds.gd Data.HELD Data.SPOILS -->
+<!-- from: scripts/sim/parts/strongholds.gd scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
 # Held ground
 
 Some veins and rocks have owners already. Drive them out and the ground is yours to build on.
@@ -42,6 +42,39 @@ Build something within 45 m of where the banner stood. Ground with nothing of yo
 In a world from before version 0.6 you keep every place where something of yours stands. Rocks beside a field you hold a charter for are yours for good.
 
 Nobody holds anything under the covenant Swords into plowshares or during the [flood](flood.md).
+
+## Manna works
+
+A house that holds the rock beside a field digs and refines manna there. Its works stand at the edge of the field, just outside its camp: a great wheel, vats and jars in the look of the house. Nothing can be built within 9 m of them.
+
+1. **Go there.** Guards stand round them, about half as many as in the camp. They wake and follow like [those of the camp](#taking-it), and there are more of them for each further person.
+2. **Break them.** Strike them with a blade, or anything else of yours that hurts a raider. Your watching eyes and watchmen leave them alone. They do not strike back.
+3. **Take the store.** It goes straight into your stores. It is full the first time, and after that it takes 40 minutes to fill, so whoever comes back early finds little.
+
+<!-- data:works -->
+
+| Field | Health | Refined manna | Iron plate | Fireforged steel |
+|---|--:|--:|--:|--:|
+| Valley of Achor | 600 | 40 | 30 | 10 |
+| Singing Hills | 800 | 70 | 40 | 20 |
+| Sea of Glass | 1,000 | 110 | 50 | 30 |
+| Vale of Siddim | 1,300 | 150 | 60 | 50 |
+| Valley of Dry Bones | 1,600 | 200 | 70 | 70 |
+| Field of Blood | 1,900 | 260 | 80 | 90 |
+| Land of Nod | 2,300 | 330 | 90 | 120 |
+
+<!-- /data -->
+
+A Group finds twice as much. Health grows with your rank like a raider's.
+
+While works lie broken:
+
+- the house takes no share of what you dig on [that field](manna-and-ranks.md#fertile-ground), though its camp still stands;
+- its raids are 15 % smaller for each of its works that is broken. With the fifth for each camp you hold, a raid never drops below a fifth of its size.
+
+The house thinks 6 worse of you, and is stirred up enough to send a [party](houses-and-raids.md#parties) for its works. Its rival is not pleased by it.
+
+The works are mended after 30 minutes, once nobody is within 90 m. Fell the camp and the works go with it, unpaid. They stand again when the house takes the rock back.
 
 ## What the fallen leave
 

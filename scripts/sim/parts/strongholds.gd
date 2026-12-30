@@ -97,6 +97,7 @@ func _look() -> void:
 		_rng.seed = s.seed * 31 + 7
 	else: spoils.clear()
 	for h in list: _sleep(h); _fence(h)
+	if s.parts.has("diggings"): s.parts.diggings._look()   # what they hold goes and comes with them
 func _fence(h: Camp) -> void:
 	s.fac.keep_out.erase(h.row); h.row = []; if _on and not h.broken: h.row = bar(h.q.kind, h.q.house, h.q.at); s.fac.keep_out.append(h.row)
 func joined(_p: Sim.P) -> void: _look()

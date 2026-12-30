@@ -62,8 +62,10 @@ func drop_deeds() -> void: act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodg
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims
 ## In water one may go under in, with free hands and light feet. In the flood everybody stays on top.
-func dives() -> bool: return swims and _afoot() and w.fac.water == -INF and not heavy()
-func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
+func dives() -> bool: return control and _loose()
+func _afoot() -> bool: return control and _legs()
+func _legs() -> bool: return vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
+func _loose() -> bool: return swims and _legs() and w.fac.water == -INF and not heavy()   ## the same while a window has your keys: who is under water stays there
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
 ## friend's shoulder, nor inside of anything.
 func aboard() -> bool: return on > 0 and not Sim.inner(seat)
@@ -472,12 +474,12 @@ func _scrape(dt: float, sand: bool) -> void:
 func water() -> float: return maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
 ## In deep water. low: how high the ground is there, or the roof. Says whether you swim: then nothing else moves you, and your hands are busy.
 func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
-	var y := water(); var was := swims; swims = Flood.swims(y - low, was and not _foots) and (was or pos.y < y - Data.FLOOD.stand and vel.y <= 0.0)
+	var y := water(); var was := swims; _foots = _foots and (was or grounded and y - low > Data.FLOOD.stand); swims = Flood.swims(y - low - (Data.SWIM.foot if _foots and not was else 0.0), was and not _foots) and (was or pos.y < y - Data.FLOOD.stand and vel.y <= 0.0)
 	if not swims or was and not gait.dived() and _climbs(wd): return false
 	if not was:
 		_over = []; set_build(""); drop_work(); drop_deeds()
 		if launched: _ended(pos)
-	_foots = false; var S := Data.SWIM; var free := dives(); var runs := held("run") and not _heavy; var top: float = (S.run if runs else S.pace) * float(pace > 0.0) * w.mod("pace"); var to := _strokes_to(wd); push = Vector3.ZERO; _wade = 0.0
+	_foots = false; var S := Data.SWIM; var free := _loose(); var runs := held("run") and not _heavy; var top: float = (S.run if runs else S.pace) * float(pace > 0.0) * w.mod("pace"); var to := _strokes_to(wd); push = Vector3.ZERO; _wade = 0.0
 	if w.fac.water == -INF: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * 0.6   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var h := dt / n
 	for i in n:
@@ -490,7 +492,7 @@ func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
 	if ground_speed > 1.0 and fmod(_strokes, 1.45) < dt: Sfx.play("splash", pos, 0.07 if gait.dived() else 0.16)
 	return true
 var _strokes := 0.0   ## seconds, for what one hears of them
-var _foots := false   ## the feet of whoever swims at the top have found a bank or a cliff: they walk up it as on land
+var _foots := false   ## the feet of whoever rests at the top have found a bank or a cliff: they walk up it as on land, and out into a little deeper water than others before they swim again. Without both one would swim and stand by turns
 ## Where somebody in the water wants to go: level at the top, where they look below it, and up and down by the keys.
 func _strokes_to(wd: Vector3) -> Vector3:
 	if not dives(): return wd
@@ -506,7 +508,7 @@ func _bed(was: Vector3, to: Vector3, f: float, free: bool, h: float) -> void:
 		var o: Vector4 = w.terrain.nat.face(to.x, to.z); var deep := o.w - to.y; if deep <= 0.001: break
 		var n := Vector3(o.x, o.y, o.z); to = _aside(to, Vector3(o.x, 0, o.z) * deep * o.y); to.y += deep * o.y * o.y; vel -= n * minf(vel.dot(n), 0.0)
 	if to != from: f = surface(to)[0]
-	_foots = top and f > to.y - 0.02; if f > to.y: to.y = f; vel.y = maxf(vel.y, 0.0)
+	_foots = top and f > maxf(to.y, water() - Data.SWIM.eyes) - 0.02; if f > to.y: to.y = f; vel.y = maxf(vel.y, 0.0)
 	if to.y > was.y + 0.6 or not free and feet.loose == 0 and to.y > was.y + 0.01 and to.y + TALL > _above(to) + HAIR * 0.5: to = Vector3(was.x, maxf(was.y, surface(was)[0]), was.z); vel = Vector3.ZERO   # a corner, or no room over it
 	pos = to; _low_ = f
 ## What the legs make of a wish, the same on the ground and on the deck. up: metres it rises within the next one. floor, wall: the way out of what is touched.
@@ -572,14 +574,15 @@ func fling(v: Vector3, from := Vector3.INF) -> void:
 func _tumble(dt: float) -> void:
 	vel.y -= G * dt; var n := maxi(1, ceili(vel.length() * dt / PIECE)); var h := dt / n; var f := -INF
 	for i in n:
-		vel *= _slide(Vector3(vel.x, 0, vel.z) * h); f = maxf(surface(pos, _rise(vel.y * h))[0] - sink, water() - Data.FLOOD.eyes); if pos.y > f: continue
+		var top := water() - Data.FLOOD.eyes; if pos.y < top - Data.SWIM.near: top = -INF   # the water catches who falls into it, not who is under it
+		vel *= _slide(Vector3(vel.x, 0, vel.z) * h); f = maxf(surface(pos, _rise(vel.y * h))[0] - sink, top); if pos.y > f: continue
 		var o: Vector4 = w.terrain.nat.face(pos.x, pos.z); var out := Vector3(o.x, o.y, o.z); if f - pos.y < 0.3 or o.y > Data.GAIT.ramp or vel.length() < 3.0: break
 		var deep := minf((f - pos.y) * o.y, 1.0); _slide(Vector3(o.x, 0, o.z) * deep); pos.y += deep * o.y; vel -= out * minf(vel.dot(out), 0.0); f = surface(pos)[0]; if pos.y <= f: pos.y = maxf(pos.y, f - 0.3)   # off a cliff, not up it
 	ground_speed = Vector2(vel.x, vel.z).length(); _roll_on(dt); if pos.y <= f: pos.y = f; _alight()
 func _roll_on(dt: float) -> void: anim = manner; if ground_speed > 0.5: body_yaw = lerp_angle(body_yaw, atan2(-vel.x, -vel.z), 1.0 - exp(-dt * 8.0))
 ## The end of a flight, on the ground or on the deck.
 func _alight() -> void:
-	var fast := -vel.y; var wet: bool = on == 0 and pos.y > surface(pos)[0] + 0.1; vel.y = 0.0; grounded = true; unbind(); anim = 0; came_down.emit(); if guide.is_valid() or wet: return
+	var fast := -vel.y; var wet: bool = on == 0 and (pos.y > surface(pos)[0] + 0.1 or pos.y < water() - Data.FLOOD.stand); vel.y = 0.0; grounded = true; unbind(); anim = 0; came_down.emit(); if guide.is_valid() or wet: return
 	w.fx.burst("land", pos); if on == 0: w.tv.stamp(pos, yaw, 0.5, 0.5, 0.14, 0.06)
 	Sfx.play("land", pos); trauma = maxf(trauma, minf(0.3, fast * 0.02))
 ## Led along under the ground: nothing up there reaches you.

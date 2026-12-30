@@ -114,6 +114,10 @@ func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 o
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
 ## Or at the head of a serpent, where sun and raiders reach them just as well.
 func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
+## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
+func _over_head(at: Vector2) -> bool: return maxf(fac.water, terrain.level) - terrain.height(at.x, at.y) > Data.SWIM.head
+## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.
+func _out_of_reach(p: P) -> bool: return afoot(p) and (p.anim & 31 == SWIMS or _over_head(p.p2()))
 ## Counted from one: a world begins on the morning of its first.
 func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
@@ -1383,8 +1387,9 @@ func _foes(dt: float) -> void:
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2())
-	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach])
+	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2())
+	var a := PackedFloat32Array()   # a gunner under water comes as close as a raider: there is nothing to shoot at from there
+	for e: Ent in L: a.append_array([e.id, SORTS.size() if e.state == "thrown" else 0 if Data.ENEMIES[e.sub].range > 6.0 and _over_head(e.pos) else SORTS.find(e.sub), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach])
 	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Vector2(bait.x, bait.y) in folk: bait.z = -1.0
 	a = _wits.step(dt, a, folk, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
@@ -1397,13 +1402,14 @@ func _foes(dt: float) -> void:
 
 func _enemy_strike(e: Ent, d: Dictionary) -> void:
 	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty
+	if e.dist > 0.5 and _over_head(e.pos): return
 	if d.range > 6.0: fx("dart", terrain.at(e.pos) + Vector3.UP * 1.4, terrain.at(e.target) + Vector3.UP * 1.1)
 	var done := false
 	if e.dist > 0.5:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)

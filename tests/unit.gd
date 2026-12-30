@@ -1909,6 +1909,29 @@ func test_rider() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; b.pos = s.terrain.at(Vector2(0, 14)); s.gear = {Ada = ["hooks"]}; s.clock = 0.5; w.state = "stage"; a.worm = w.id; w.driver = 1; s.tick(); a.shade = false; a.water = 50.0; s._thirst(a, 1.0, true); ok(a.water < 50.0, "the sun dries them")
 	var e := s.spawn("enemy", w.pos + Vector2(20, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; run(s, 1.0); ok(e.pos.distance_to(w.pos) < 18.5, "raiders come for them: %.1f m" % e.pos.distance_to(w.pos))
 	e.pos = w.pos + Vector2(0, 1); e.yaw = 0.0; e.dist = 1.0; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "and strike them"); a.worm = 0; w.driver = 0; var h := s.spawn("harvester", w.pos); a.vehicle = h.id; h.driver = 1; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "whoever drives as well")
+## Raiders walk along the bed of a lake: nobody who swims is anybody to them, and under water they strike nobody. So they go for the next one, or for the base.
+func test_raid_water() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); var r := RandomNumberGenerator.new(); r.seed = 3; var lake := Vector2.INF; var deep := func(o: Vector2) -> float: return s.terrain.level - s.terrain.height(o.x, o.y)
+	for i in 60000: var o := Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)); if range(24).all(func(k): return deep.call(o + Vector2.from_angle(k * TAU / 8.0) * (1 + k / 8) * 3.0) > 2.5): lake = o; break
+	ok(lake != Vector2.INF, "a lake"); var swim := func(p: Sim.P, at: Vector2, up := 1.15) -> void: p.pos = Vector3(at.x, s.terrain.level - up, at.y); p.anim = Sim.SWIMS; p.hp = 100.0
+	var foe := func(sub: String, at: Vector2) -> Sim.Ent: var e := s.spawn("enemy", at, sub); e.maxhp = 1e6; e.hp = 1e6; e.state = "walk"; return e
+	# struck by none of them, wherever they stand, nor when they swam off in the last moment
+	for sub: String in ["raider", "duelist", "gunner", "champion"]:
+		var e: Sim.Ent = foe.call(sub, lake + Vector2(0, 2)); swim.call(a, lake); b.pos = s.terrain.at(lake + Vector2(300, 300)); run(s, 6.0); ok(a.hp == 100.0, "%s: %.0f left" % [sub, a.hp]); e.pos = lake + Vector2(0, 1.5); e.yaw = 0.0; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES[sub]); ok(a.hp == 100.0, "%s: no blow from down there" % sub)
+		a.anim = 0; a.pos = s.terrain.at(lake) + Vector3.UP * 6.0; s._enemy_strike(e, Data.ENEMIES[sub]); ok(a.hp == 100.0, "%s: nor at who leaps out" % sub); s.ents.erase(e.id)
+	# on to the next, and back once they are out
+	var dry := func(near: Vector2) -> Vector2:
+		for k in 4000: var o := near + Vector2.from_angle(k * 2.4) * (2.0 + k * 0.03); if deep.call(o) < -0.3 and range(8).all(func(i): return deep.call(o + Vector2.from_angle(i * TAU / 8.0) * 2.0) < 0.5): return o
+		return Vector2.INF
+	var bank: Vector2 = dry.call(lake); ok(bank != Vector2.INF, "a bank"); swim.call(a, lake); var e: Sim.Ent = foe.call("raider", bank); var goal := s.fac.add("crate", Factory.tile(s.terrain.at(bank + (bank - lake).normalized() * 30.0)), 0); s._count_buildings(); e.tid = goal.id
+	var was := e.pos.distance_to(goal.center()); run(s, 3.0); ok(e.pos.distance_to(goal.center()) < was - 8.0, "with one in the water they go for the base: %.1f of %.1f m" % [e.pos.distance_to(goal.center()), was]); ok(e.dist < 0.5 or e.state == "walk", "and for nobody")
+	b.anim = 0; b.pos = s.terrain.at(e.pos + (bank - lake).normalized().orthogonal() * 12.0); if s._over_head(b.p2()): b.pos = s.terrain.at(bank)
+	was = e.pos.distance_to(b.p2()); run(s, 1.5); ok(e.pos.distance_to(b.p2()) < was - 3.0, "or for the next one: %.1f of %.1f m" % [e.pos.distance_to(b.p2()), was]); b.pos = s.terrain.at(bank + Vector2(400, 0)); b.dead = 60.0; a.anim = 0; a.pos = s.terrain.at(bank); e.pos = bank + (bank - lake).normalized() * 9.0; was = 9.0; run(s, 1.0); ok(e.pos.distance_to(bank) < was - 3.0, "and take up who comes out: %.1f m" % e.pos.distance_to(bank))
+	run(s, 8.0); ok(a.hp < 100.0, "with blows"); s.ents.clear()
+	# whoever stands on the bank holds up nobody who comes through the water, with a bow or without
+	for sub: String in ["raider", "gunner"]: a.hp = 1e6; a.dead = 0.0; a.pos = s.terrain.at(bank); e = foe.call(sub, bank.lerp(lake, clampf(12.0 / bank.distance_to(lake), 0.0, 1.0))); var wet := s._over_head(e.pos); a.hp = 100.0; run(s, 7.0); ok(wet and not s._over_head(e.pos), "%s comes out of the water, %.1f m from them" % [sub, e.pos.distance_to(bank)]); s.ents.clear()
+	# and in the flood they stand under all of it
+	a.hp = 100.0; a.dead = 0.0; s.fac.water = s.terrain.at(bank).y + 4.0; a.pos = s.terrain.at(bank) + Vector3.UP * 3.0; a.anim = Sim.SWIMS; e = foe.call("champion", bank + Vector2(0, 1)); e.yaw = 0.0; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES.champion); ok(a.hp == 100.0, "nor in the flood")
 ## A body lies on the ground, from wherever it was let go of.
 func test_lazarus_air() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); b.pos = a.pos; s.kill_player(b); var low := a.pos; var flat := func(what: String) -> void: ok(b.on == 0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.01 and s.fac.at(Factory.tile(b.pos)) == null, "%s: %.1f m up" % [what, b.pos.y - s.terrain.height(b.pos.x, b.pos.z)]); a.pos = s.terrain.at(b.p2() + Vector2(1, 0)); b.dead = 120.0; s.request(1, "bear", [2]); ok(b.on == -1, "%s: and taken up again" % what)

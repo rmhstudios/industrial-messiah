@@ -16,7 +16,7 @@ macro_rules! rules { ($t:ident, $from:literal, $($n:ident),+) => {
 } }
 rules!(Rules, "Data.GAIT", fall, friction, stop, accel, crest, crest_from, air, sway, stray, stray_push, thrown, jump, early, late, edge, slide_from, slide_to, slide_push, slide_most, slide_rest, slide_rub, slide_drag, slide_turn,
     breaths, breath, dash, dash_time, dash_ease, dash_least, dash_keep, floor, ramp, surf_least, surf_push, wall_from, wall_time, wall_free, wall_top, wall_push, wall_out, wall_up, wall_jumps, wall_again, wade, wade_drag);
-rules!(Water, "Data.SWIM", eyes, drag, stop, stroke, bob, hold, float, rise, near, leap, out);
+rules!(Water, "Data.SWIM", eyes, drag, stop, stroke, bob, hold, float, rise, near, stay, leap, out);
 
 fn flat(v: Vector3) -> Vector3 { Vector3::new(v.x, 0.0, v.z) }
 fn sized(v: Vector3, l: f32) -> Vector3 { let n = v.length(); if n > 1e-5 { v * (l / n) } else { Vector3::ZERO } }
@@ -34,7 +34,7 @@ struct Gait {
     wanted: f32, landed: f32, off: f32, leapt: bool,      // seconds a pressed jump still counts, since the feet came down, since they left the ground, and was that a jump
     dash: f32, dashed: bool, over: f32, after: f32,       // seconds left of a dash, was there one in this flight, what it loses in a second at its end and the speed then
     rest: f32, run: f32, last: Vector3, kicks: f32,       // seconds until a slide pushes again, seconds on this wall, the wall last run along, jumps off walls in this flight
-    stood: Vector3, dived: bool,                          // the ground they stood on, and are they under water because they want to be
+    stood: Vector3, dived: bool, stay: f32,                          // the ground they stood on, and are they under water because they want to be
 }
 impl Gait {
     fn new(r: Rules, s: Water) -> Gait { Gait { r, s, mode: AIR, breaths: r.breaths, landed: 9.0, off: 9.0, ..Default::default() } }
@@ -153,23 +153,25 @@ impl Gait {
     }
     /// One step of a body in deep water. deep: metres from its feet up to the surface. free: may it dive and leap? Else it is held at the top. A wish that points
     /// down begins a dive, which lasts until they are up again; only in one does the wish count upwards and downwards, else it lies level.
+    /// Nobody leaps again before the water has had its share of the speed: a jump pressed on the way in waits until then, and brings one up at once.
     /// Whoever leaves the water by speed or by a jump flies for the rest of the step: then the mode is AIR.
     fn swim(&mut self, dt: f32, v: Vector3, wish: Vector3, top: f32, deep: f32, free: bool) -> (Vector3, Vector3) {
         let (mut v, mut way, s) = (v, Vector3::ZERO, self.s); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() || !deep.is_finite() { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
-        if self.mode != SWIM { self.fresh(); self.mode = SWIM; self.dived = false; self.leapt = false; self.off = 9.0; self.landed = 9.0; self.stood = Vector3::ZERO; }
+        if self.mode != SWIM { self.fresh(); self.mode = SWIM; self.dived = false; self.stay = s.stay; self.leapt = false; self.off = 9.0; self.landed = 9.0; self.stood = Vector3::ZERO; }
         let n = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / n as f32; let air = Ask { wish: flat(wish), top, ..Default::default() };
         for _ in 0..n {
             self.rest = (self.rest - h).max(0.0); self.breathe(h); let on = deep - way.y - s.eyes; let was = v;
             if self.mode == SWIM {
                 if !free || self.dived && on < s.near && wish.y >= 0.0 { self.dived = false; } else if wish.y < 0.0 { self.dived = true; }
-                if free && on <= s.near && self.wanted > 0.0 { let up = v.y; v = self.leap(v, 0.0, top); v.y = up.max(s.leap); self.off = 9.0; }
+                if free && on <= s.near && self.stay <= 0.0 && self.wanted > 0.0 { let up = v.y; v = self.leap(v, 0.0, top); v.y = up.max(s.leap); self.off = 9.0; }
                 else if free && on <= 0.0 && v.y > s.out { self.mode = AIR; self.leapt = true; self.dived = false; self.dash = 0.0; }
             }
             if self.mode != SWIM { v = self.in_air(h, v, &air); way += (was + v) * (0.5 * h); continue; }
+            let waits = free && !self.dived && self.wanted > 0.0 && (self.stay > 0.0 || on > s.near);
             if self.dash > 0.0 { self.dash -= h; let l = v.length(); if self.dash < self.r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); } if !self.dived { v.y = self.carry(h, v.y, on, free, 0.0); } }
             else if self.dived { let drift = if wish.length_squared() < 1e-4 { Vector3::UP * s.rise } else { Vector3::ZERO }; v = drift + self.stroke(h, v - drift, wish, top); }
-            else { v = self.stroke(h, flat(v), flat(wish), top) + Vector3::UP * self.carry(h, v.y, on, free, if wish.y > 0.0 { top } else { 0.0 }); }
-            way += (was + v) * (0.5 * h); self.wanted = (self.wanted - h).max(0.0);
+            else { v = self.stroke(h, flat(v), flat(wish), top) + Vector3::UP * self.carry(h, v.y, on, free && !waits, if waits { s.float } else if wish.y > 0.0 { top } else { 0.0 }); }
+            way += (was + v) * (0.5 * h); if !waits { self.wanted = (self.wanted - h).max(0.0); } self.stay = (self.stay - h).max(0.0);
         }
         (v, way)
     }
@@ -237,7 +239,7 @@ mod tests {
     /// As in `Data.GAIT`, tests/gait_test.gd compares.
     fn rules() -> Rules { Rules { fall: 19.0, friction: 6.5, stop: 2.0, accel: 11.0, crest: 1.6, crest_from: 10.0, air: 5.0, sway: 0.7, stray: 4.6, stray_push: 14.0, thrown: 6.0, jump: 6.8, early: 0.10, late: 0.06, edge: 0.10, slide_from: 6.0, slide_to: 4.0, slide_push: 2.0, slide_most: 11.0, slide_rest: 1.5, slide_rub: 1.0, slide_drag: 0.25, slide_turn: 0.9,
         breaths: 3.0, breath: 4.5, dash: 13.0, dash_time: 0.42, dash_ease: 0.12, dash_least: 8.2, dash_keep: 0.85, floor: 0.70, ramp: 0.38, surf_least: 3.5, surf_push: 48.0, wall_from: 5.0, wall_time: 1.75, wall_free: 0.8, wall_top: 9.5, wall_push: 12.0, wall_out: 5.0, wall_up: 6.8, wall_jumps: 3.0, wall_again: 0.8, wade: 0.25, wade_drag: 4.0 } }
-    fn water() -> Water { Water { eyes: 1.15, drag: 1.0, stop: 2.5, stroke: 3.0, bob: 0.8, hold: 0.3, float: 4.0, rise: 0.7, near: 0.2, leap: 7.5, out: 4.2 } }
+    fn water() -> Water { Water { eyes: 1.15, drag: 1.0, stop: 2.5, stroke: 3.0, bob: 0.8, hold: 0.3, float: 4.0, rise: 0.7, near: 0.2, stay: 0.25, leap: 7.5, out: 4.2 } }
     fn ask(wish: Vector3) -> Ask { Ask { wish, top: 8.2, floor: UP, ..Default::default() } }
     /// Hops over level ground, pressed `off` seconds after the feet come down (before, if below 0). side: strafes, turning so many rad/s.
     fn hops(n: i32, fps: f32, off: f32, side: f32) -> f32 {
@@ -341,8 +343,10 @@ mod tests {
         let mut g = wet(); g.mode = SWIM; g.dived = true; bathe(&mut g, FWD, 5.0, (UP + FWD * 0.2).normalized(), 5.0, true, 60.0, 1.0); assert!(g.mode == AIR, "who comes up fast is out by that alone");
     }
     #[test] fn leaps() {
-        let mut g = wet(); g.swim(0.01, FWD * 9.0, FWD, 3.6, 1.15, true); g.wanted = 0.1; let (v, way) = g.swim(1.0 / 60.0, FWD * 9.0, FWD, 3.6, 1.15, true); assert!(g.mode == AIR && v.y > 7.0 && flat(v).length() > 8.9 && flat(v).length() < 9.05 && way.y > 0.1, "{v} {way}"); assert!(g.wanted == 0.0);
+        let mut g = wet(); bathe(&mut g, FWD * 9.0, 1.15, FWD, 3.6, true, 60.0, 0.3); g.wanted = 0.1; let (v, way) = g.swim(1.0 / 60.0, FWD * 9.0, FWD, 3.6, 1.15, true); assert!(g.mode == AIR && v.y > 7.0 && flat(v).length() > 8.9 && flat(v).length() < 9.05 && way.y > 0.1, "{v} {way}"); assert!(g.wanted == 0.0);
         let mut g = wet(); g.wanted = 0.1; g.swim(0.05, FWD, FWD, 3.6, 1.15, false); assert!(g.mode == SWIM, "not who is held"); let mut g = wet(); g.wanted = 0.1; g.swim(0.05, FWD, FWD, 3.6, 3.0, true); assert!(g.mode == SWIM, "nor from far below");
+        // the water has its share first, at every entry, and a jump pressed on the way in waits for it
+        for fps in [30.0, 60.0, 144.0] { let mut g = wet(); g.wanted = 0.01; let (mut v, mut d, mut t) = (FWD * 15.0 - UP * 7.5, 1.2, 0.0f32); while g.mode != AIR || t == 0.0 { let (w, way) = g.swim(1.0 / fps, v, FWD, 5.0, d, true); v = w; d -= way.y; t += 1.0 / fps; assert!(t < 1.5, "lost at {fps}"); } assert!(t > 0.25 && flat(v).length() < 12.8 && v.y > 5.0, "{t} s, {v}"); }
         // pressed a moment too early it still counts, as at a landing
         let mut g = wet(); g.mode = SWIM; g.dived = true; g.wanted = 0.1; bathe(&mut g, UP * 3.6, 1.6, UP, 3.6, true, 60.0, 0.1); assert!(g.mode == AIR);
     }

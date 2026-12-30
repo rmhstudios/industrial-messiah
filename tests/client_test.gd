@@ -1013,7 +1013,7 @@ func climb_(h: Array, to: Array, next: Callable, most: int, by := 0.025) -> Stri
 	if n >= most: return "not down: %s, gap %.1f" % [f.q, f._gap()]
 	for i in roundi(0.3 / by): await next.call()
 	key_(KEY_W, false); if p.on or h[4].on: return "up again"
-	var foot := clampf(p.pos.y, w.terrain.height(p.pos.x, p.pos.z), maxf(w.terrain.height(p.pos.x, p.pos.z), p.water() - Data.SWIM.eyes))   # from the bed of a lake one comes up
+	var bed := w.terrain.height(p.pos.x, p.pos.z); var foot := clampf(p.pos.y, bed, maxf(bed, p.water() - Data.SWIM.eyes)) if p.swims else bed   # who swims comes up from the bed of a lake
 	return "" if jump < 0.2 and deep < 0.6 and absf(p.pos.y - foot) < 0.3 else "jump %.2f, %.2f under the ground, at last %.2f over it" % [jump, deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)]
 ## Wherever it can stand, on the plateau and in the fields, one walks up from the ground and down to it. 240 places, as fast as the machine counts.
 func test_deck_ladder_all() -> void:

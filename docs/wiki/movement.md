@@ -48,12 +48,14 @@ Where the water is deeper than 1.25 m you swim. Nobody drowns.
 
 - **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
 - **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
-- **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself.
+- **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself. Coming down you are in the water for a quarter of a second before the next leap, and it slows you. Press Space on the way in and you leap as soon as you can.
 - **Alt** dashes in the water too, for one of the same three breaths. Under water it goes where you look.
 - **Falling in** does no harm. The faster you fall, the deeper you go under.
 - **Getting out:** swim to a shallow bank and you stand up. At an edge up to about 1.2 m over the water, swim towards it and press Space.
 
 Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
+
+[Raiders](houses-and-raids.md#what-raiders-go-for) do not follow or strike you while you swim.
 
 In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
 

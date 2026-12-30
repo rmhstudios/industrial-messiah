@@ -22,5 +22,5 @@ for n in first second updated; do
 	if [ "$up" ] && [ -z "$bad" ] && { [ $n != second ] || [ "$again" = 0 ]; }; then echo "ok   $n start"; else echo "FAIL $n start"; tail -n 30 "$U"/logs/* "$T/$n.txt"; R=1; fi
 done
 [ "$(ls "$U"/native/*/ | grep -c messiah)" = 2 ] && [ "$(ls "$U/native" | wc -l)" = 1 ] && cmp "$U"/native/*/messiah_native.dll "$T/new/messiah_native.dll" || { echo "FAIL the core of the newest build lies there, whole and alone"; ls -R "$U/native"; R=1; }
-tests/update.sh "$1" || R=1   # here, because this is the only test on a real Windows: every player gets the next version by it
+tests/update.sh "$1" || R=1   # KINDS=one takes the single file alone, the unpacked one runs on another machine
 exit $R

@@ -92,7 +92,7 @@ static func prepare(o: Dictionary) -> void:
 	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, MERCHANTS.get(n, cam_shot[0])))))
 	if n in FLOOD: s.clock = float(o.get("clock", "0.40")); Stage.crew(s, 4); Stage.flood(s, float(o.get("sec", FLOOD[n][0])), int(o.get("storeys", FLOOD[n][1])))
 	s.parts.land.settle()   # as if all that had stood here for a long time
-	if n.begins_with("keep_"): _keep_stage(s, n.trim_prefix("keep_"))
+	if n.begins_with("keep_"): _keep_stage(s, n.trim_prefix("keep_"), int(o.get("flags", "1")))
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
 func start() -> void:
@@ -1509,7 +1509,7 @@ func _clearly(c: Node) -> bool:
 
 # ---------------------------------------------------------------- the keeps
 ## `--shot keep_og`, `keep_agag`, `keep_nimrod`, `keep_tubal`: a keep through the real client, at its gate, in a hall, in its court, and at the gate by night.
-## `--only hall` takes just those. name: [camera, looks at, lens], metres from the middle of the keep.
+## `--only hall` takes just those, `field` from far off. `--flags 32` says something else of it than that it stands, see scripts/sim/parts/keep.gd. name: [camera, looks at, lens], metres from the middle of the keep.
 const KEEP_VIEWS := {
 	og = {gate = [Vector3(-53, 1.75, 5.5), Vector3(-30, 4.6, 0), 62], hall = [Vector3(17.4, 1.75, -10.6), Vector3(26, 2.3, 5), 76], court = [Vector3(-11.8, 1.75, 2.6), Vector3(6, 3.0, -0.4), 74], field = [Vector3(-185, 3.2, 26), Vector3(0, 7, 0), 26]},
 	agag = {gate = [Vector3(-54, 1.75, 6.5), Vector3(-30, 6.2, 0), 62], hall = [Vector3(-14.6, 1.75, -17.6), Vector3(6, 2.6, -20.2), 72], court = [Vector3(-7.6, 1.75, 4.0), Vector3(12, 3.6, -0.4), 76], field = [Vector3(-185, 3.2, 26), Vector3(0, 8, 0), 26]},
@@ -1520,12 +1520,12 @@ const KEEP_VIEWS := {
 class KeepStands extends Part:
 	var told := {}
 	func state() -> Dictionary: return told
-static func _keep_stage(s: Sim, k: String) -> void:
+static func _keep_stage(s: Sim, k: String, flags := 1) -> void:
 	s.ents.clear(); s.raid_t = 1e9
 	var camps := Strongholds.places(s.terrain); for i in range(camps.size() - 1, -1, -1): if camps[i].field >= 4: camps.remove_at(i)   # the house gave up its camp for the keep
 	var held: Array = s.parts.strongholds.list; for i in range(held.size() - 1, -1, -1): if held[i].q.field >= 4: held.remove_at(i)
 	if s.parts.has("keep"): return
-	var p := KeepStands.new(); p.told = {k = [[Keeps.IDS.find(k), 1, 0, 0, 0, 20, 0]]}; s.add_part("keep", p)
+	var p := KeepStands.new(); p.told = {k = [[Keeps.IDS.find(k), flags, 0, 0, 0, 20, 0]]}; s.add_part("keep", p)
 func _keep_shots(k: String) -> void:
 	cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var f: Feature = w.feature("keep")
 	RenderingServer.render_loop_enabled = false   # nobody sees the frames in between, and without a graphics card each takes seconds. Needs --fixed-fps
@@ -1533,6 +1533,7 @@ func _keep_shots(k: String) -> void:
 	print("SHOT %s ready" % a.shot); f.state(w.st.get("parts", {}).get("keep", {k = [[Keeps.IDS.find(k), 1, 0, 0, 0, 20, 0]]})); var v: Node3D = f.props(k); var x := v.transform
 	# Nobody levels the rock for a keep that only stands in a picture: the land is put away for a flat one. --ground keeps it
 	if not a.has("ground"): _keep_ground(v.position.y)
+	for n in w.find_children("merchants*", "Node3D", true, false): n.visible = false   # they camp where they like while no keep stands in their way
 	var only := String(a.get("only", "gate,hall,court,night")).split(","); var folk := [w.figs.nat.spawn(1, 1.0), w.figs.nat.spawn(2, 1.0)]; p.pos = v.world_at(Vector2(0, -70))
 	for n: String in ["gate", "hall", "court", "field", "night"]:
 		if not n in only: continue

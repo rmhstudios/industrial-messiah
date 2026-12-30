@@ -12,9 +12,9 @@ vec4 dab(vec2 u, vec2 ux, vec2 uy, float k, float over) {
 	return a;
 }
 // c: the colour that is painted over. p: where on the thing, as it was made. n: which way it faces there. far: how far away, in units of p, over PROJECTION_MATRIX[1][1]. amount: 1, less where things must stay readable
-// -> the colour. rise: the slope of the paint, to be added to n
+// -> the colour. rise: the slope of the paint, to be added to n. n may have any length: between the corners of a round thing it is shorter than 1. Without one there is no paint
 vec3 painted(vec3 c, vec3 p, vec3 dx, vec3 dy, vec3 n, float far, float amount, out vec3 rise) {
-	vec3 w = abs(n); w *= w; w = max(w * w - 0.06, 0.0); w /= w.x + w.y + w.z; float o = clamp(log2(max(far, 0.001)) + 0.6, -2.0, 10.0), k = floor(o), over = (o - k - 0.25) * 2.8 - 0.2; vec4 q; vec2 m = vec2(0.0); rise = vec3(0.0);
+	vec3 w = n * n; w /= max(w.x + w.y + w.z, 1e-9); w = max(w * w - 0.06, 0.0); w /= max(w.x + w.y + w.z, 0.05); float o = clamp(log2(max(far, 0.001)) + 0.6, -2.0, 10.0), k = floor(o), over = (o - k - 0.25) * 2.8 - 0.2; vec4 q; vec2 m = vec2(0.0); rise = vec3(0.0);
 	if (w.x > 0.0) { q = dab(p.zy, dx.zy, dy.zy, k, over) - 0.5; m += q.rg * w.x; rise += vec3(0.0, q.a, q.b) * w.x; }
 	if (w.y > 0.0) { q = dab(p.xz + 0.31, dx.xz, dy.xz, k, over) - 0.5; m += q.rg * w.y; rise += vec3(q.b, 0.0, q.a) * w.y; }
 	if (w.z > 0.0) { q = dab(p.xy + 0.67, dx.xy, dy.xy, k, over) - 0.5; m += q.rg * w.z; rise += vec3(q.b, q.a, 0.0) * w.z; }

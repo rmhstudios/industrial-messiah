@@ -22,6 +22,7 @@ mod ride;
 mod rooms;
 mod sand;
 mod saves;
+mod solid;
 mod spice;
 mod strokes;
 mod swift;

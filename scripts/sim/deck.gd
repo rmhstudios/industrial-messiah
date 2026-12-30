@@ -98,10 +98,13 @@ static func _goods(d: Variant) -> Dictionary:
 	return r
 static func filled(chest: Dictionary) -> int: return chest.values().reduce(func(n, k): return n + k, 0)
 
+## The shapes of what stands there, in the frame of its tiles, on a client. null on the host, whose rules only need boxes.
+var solid: NativeSolid
 ## As Player.surface on the ground: [height, what stands there, whether it is in the way].
 func surface(q: Vector3, step := STEP) -> Array:
 	var p := q - AT; var k := fac.deck(p, step); if is_nan(k): return [-INF, null]
-	var b := fac.at(Factory.tile(p)); if b == null: return [k, null]
+	var b := fac.at(Factory.tile(p)); if solid: var s := solid.ground(p, step); k = maxf(k, s.x); return [k, b, true] if s.y > 0.0 else [k, b]
+	if b == null: return [k, null]
 	var top: float = Y + Data.TOP.get(b.type, 2.0); return [maxf(k, top), b] if q.y + step >= top else [k, b, true]
 ## Where somebody can stand or lie there: on what is under them, else on the nearest tile that is free. Beside the garden: in it.
 func rest(q: Vector3) -> Vector3:

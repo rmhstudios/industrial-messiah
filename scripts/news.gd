@@ -6,6 +6,10 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.5.7", [
+		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
+		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
+	]],
 	["0.5.6", [
 		["You dodge what you see", "A blow counts by how you stood when it reached you on your own screen, however far away the host is."],
 		["One file for a Mac", "The download is a disk image now. Open it and pull the game into Applications."],

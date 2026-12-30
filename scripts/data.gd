@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.5.6"
+const VERSION := "0.5.7"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -323,7 +323,7 @@ const RECIPES := {
 const BUILDINGS := {
 	hub = {name = "Garden temple", cat = "", size = 6, hp = 5000, power = 40, kind = "hub", store = 1500.0, reach = 22.0, cost = {}, desc = "Everything delivered here goes into shared company storage."},
 	shack = {name = "Cottage", cat = "Base", size = 3, hp = 2000, power = 40, kind = "hub", store = 400.0, reach = 13.0, max = 1, place = "rock", cost = {}, desc = "Your stores, a bed and a barrel of dew. Take it down and pitch it elsewhere at any time."},
-	room = {name = "Whole room", cat = "Base", size = 3, hp = 1, power = 0, kind = "kit", cost = {plate = 45}, desc = "Every piece for 6 by 6 metres. Put one beside another and they share a wall."},
+	room = {name = "Whole room", cat = "Base", size = 3, hp = 1, power = 0, kind = "kit", cost = {plate = 43}, desc = "Every piece for 6 by 6 metres. Put one beside another and they share a wall."},
 	floor = {name = "Mosaic floor", cat = "Base", size = 1, hp = 400, power = 0, kind = "shell", layer = 0, cost = {plate = 1}, desc = "Machines may stand on it."},
 	panel = {name = "Wall", cat = "Base", size = 1, hp = 420, power = 0, kind = "shell", layer = 2, cost = {plate = 2}, desc = ""},
 	window = {name = "Stained window", cat = "Base", size = 1, hp = 360, power = 0, kind = "shell", layer = 2, cost = {plate = 2}, desc = ""},
@@ -368,7 +368,7 @@ const BUILDINGS := {
 	worm_pen = {name = "Serpent basket", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
-	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
+	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Halos stop half the damage."},
 	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
 	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
 	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
@@ -627,7 +627,7 @@ const ACHIEVEMENTS := {
 	autopilot = {name = "Look, No Hands", desc = "Put a harvester on autopilot."},
 	fleet = {name = "Convoy", desc = "Run 10 harvesters at once."},
 	first_kill = {name = "First Blood, Second Shift", desc = "Defeat a raider."},
-	slow_blade = {name = "Slow to Anger", desc = "Break through a shield with a heavy attack."},
+	slow_blade = {name = "Slow to Anger", desc = "Break through a halo with a heavy attack."},
 	parry = {name = "En Garde, Supply Chain", desc = "Parry an attack."},
 	parry_10 = {name = "Untouchable", desc = "Parry 10 attacks without being hit."},
 	champion = {name = "Regime Change", desc = "Defeat a house champion."},
@@ -637,7 +637,7 @@ const ACHIEVEMENTS := {
 	worm_ride = {name = "Public Transit", desc = "Ride a serpent."},
 	worm_ride_far = {name = "Frequent Rider", desc = "Ride a serpent for 2 kilometres."},
 	worm_kill = {name = "Bruise Thy Head", desc = "Bring down a rogue serpent."},
-	worm_pen = {name = "Domesticated, Sort Of", desc = "Raise serpents in a pit."},
+	worm_pen = {name = "Domesticated, Sort Of", desc = "Raise serpents in a basket."},
 	worm_escape = {name = "Free-Range", desc = "Let a hungry serpent break out."},
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
@@ -692,8 +692,8 @@ const OBJECTIVES := [
 	{id = "refine", text = "Research refining. Lead manna from the pad through a refinery to your cottage", why = "3 raw manna sell for 6. The refined manna they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
 	{id = "lift", text = "Research the Tower of Babel and lead refined manna into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
 	{id = "stake", text = "Research ram's horns and plant one with {plant} in deep grass", why = "The serpent goes for the horn. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
-	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
-	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
+	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Halos only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
+	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field runs dry spot by spot.", goal = 1, mark = "hub"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the craftsmen's hall.", goal = 40, mark = "", pick = "electronics"},

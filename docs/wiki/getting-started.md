@@ -115,8 +115,8 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 24 | Research refining. Lead manna from the pad through a refinery to your cottage | 3 raw manna sell for 6. The refined manna they make sells for 11. |
 | 25 | Research the Tower of Babel and lead refined manna into it | It sells by itself, but the price falls when you sell a lot of one thing. |
 | 26 | Research ram's horns and plant one with H in deep grass | The serpent goes for the horn. Do not stand beside it. |
-| 27 | Survive a raid. 1 draws your sword | Shields only stop fast swings. Hold left mouse for a slow one. |
-| 28 | Buy the charter for a second field with P | A field gives less and less as it runs dry. |
+| 27 | Survive a raid. 1 draws your sword | Halos only stop fast swings. Hold left mouse for a slow one. |
+| 28 | Buy the charter for a second field with P | A field runs dry spot by spot. |
 | 29 | Research the autopilot and switch it on with F | Harvesters then work without you, and run from serpents. A rogue one still gets them. |
 | 30 | Smelt 50 steel | It uses up residue, which blocks a refinery once your stores are full of it. |
 | 31 | Make 40 circuits | Glass comes from sand. Give each product its own line and join them at the craftsmen's hall. |

@@ -330,7 +330,7 @@ impl Fig {
         }
         match self.anim { BLOCK => return Some(if view { Hold::of(&a.guard_view) } else { Hold::of(&arms::curve(&a.guard, t)) }), WIND if !view => return Some(Hold::of(&arms::curve(&a.wind, t))), _ => {} }
         if !(a.two || a.carried || view) || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | CLIMB | VAULT | HANG) || self.anim == SWIM && !view { return None; }   // through one's own eyes a swimmer keeps the weapon still, or it flails across the picture
-        let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
+        let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), SLIDE if a.carried => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
         if !matches!(self.anim, DODGE | STAGGER) { let go = s(0.2, 2.0, flat(self.vel).length()); h.at += Vector3::new(0.0, br * 0.007 * (1.0 - go), 0.0) + if view { Vector3::ZERO } else { Vector3::new(0.0, 0.0, (self.arm[0].x - self.arm[1].x) * 0.045 * go) }; h.tip = (h.tip + Vector3::new(0.0, br * 0.012, 0.0)).normalized(); }
         Some(h)
     }

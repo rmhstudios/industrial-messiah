@@ -11,7 +11,7 @@ use std::f32::consts::{PI, TAU};
 /// leash: metres from the post at which nobody is worth following any more. With nobody in sight they walk back to it. 0: they keep none.
 /// reach: metres from the goal at which they have it. They stand there and wait for what `Sim` makes of it. 0: they want none, and burn buildings.
 /// way: one of `Raids.WAYS`. heart: 0: neither guards nor steps aside. again: seconds until they can step aside once more. owes: 1: somebody struck their guard, and they answer it.
-/// turn: 1: theirs to strike at whoever they are at. ready: 1: would step aside now, which is seen.
+/// turn: 1: theirs to strike at whoever they are at. 2: they have, and are getting their breath, or their guard is up or beaten: until that is over nobody else has it. Below 0: for so many seconds they have waited for it. ready: 1: would step aside now, which is seen.
 pub const ROW: usize = 25;
 const WAY: usize = 19; const HEART: usize = 20; const AGAIN: usize = 21; const OWES: usize = 22; const TURN: usize = 23; const READY: usize = 24;
 const WALL: f32 = 1.0; const HUNT: f32 = 2.0; const SHOOT: f32 = 3.0; const SAP: f32 = 4.0;
@@ -92,7 +92,7 @@ impl NativeFoes {
             // a blow at a person or a building begins here, and nowhere else
             if ready && e[5] == WIND && lions.as_slice().iter().any(|l| len([l.x - p[0], l.y - p[1]]) <= l.z) && !shy.as_slice().contains(&(e[0] as i32)) { e[5] = COWED; e[7] = d.cd; e[OWES] = 0.0; }
             e[READY] = if d.steps && e[HEART] > 0.0 && e[AGAIN] <= 0.0 && e[5] == WALK && nearest(p, &people, SEEN).is_some() { 1.0 } else { 0.0 };
-            if ![WALK, WIND].contains(&e[5]) { e[TURN] = 0.0; }
+            if e[5] == ASIDE || e[5] == COWED { e[TURN] = 0.0; } else if e[TURN] <= 0.0 { e[TURN] = (e[TURN] - dt).max(-30.0); } else if e[5] != WALK && e[5] != WIND && e[TURN] > 0.0 { e[TURN] = 2.0; }
             e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
         }
         PackedFloat32Array::from(out)
@@ -120,18 +120,20 @@ impl NativeFoes {
         if far <= c.goat[2] && held(g) { return Some((far, g, c.folk.iter().position(|m| len([m.at[0] - g[0], m.at[1] - g[1]]) < 0.1))); }
         near(c.guards, foe.map_or(12.0, |f| f.0.min(12.0))).map(|f| (f.0, f.1, None)).or(foe)
     }
-    /// Gives out the turns: at one person no more than `ring` strike, champions first, then whoever is nearest. -> whom each is after.
+    /// Gives out the turns: at one person no more than `ring` strike hand to hand, and as many shoot. Champions first, then whoever is near and has waited long. Whoever has struck and is ready
+    /// for more makes room for another, if one waits. -> whom each is after.
     fn turns(&self, rows: &mut [f32], c: &Scene) -> Vec<Option<(f32, [f32; 2], Option<usize>)>> {
         let n = rows.len() / ROW; let at: Vec<_> = (0..n).map(|i| { let e = &rows[i * ROW..(i + 1) * ROW]; self.sorts.get(e[1] as usize).and_then(|d| self.who(e, d, c)) }).collect();
-        for m in 0..c.folk.len() {
-            let mut busy = 0; let mut wait: Vec<(f32, usize)> = vec![];
+        for m in 0..c.folk.len() { for shoots in [false, true] {
+            let mut busy = 0; let mut wait: Vec<(f32, usize)> = vec![]; let mut done = vec![];
             for i in 0..n {
-                let Some((far, _, Some(who))) = at[i] else { continue }; if who != m { continue; } let e = &mut rows[i * ROW..(i + 1) * ROW]; let d = &self.sorts[e[1] as usize]; if !d.waits { continue; }
-                if e[TURN] > 0.0 && far > self.f.round + WAIT { e[TURN] = 0.0; }
-                if e[TURN] > 0.0 || e[5] == WIND || e[5] == GUARD && e[OWES] > 0.0 { busy += 1; } else if e[5] == WALK && far <= self.f.round + WAIT { wait.push((far + e[7] * 3.0 - if d.first { 100.0 } else { 0.0 }, i)); }
+                let Some((far, _, Some(who))) = at[i] else { continue }; if who != m { continue; } let e = &mut rows[i * ROW..(i + 1) * ROW]; let d = &self.sorts[e[1] as usize]; if !d.waits || d.far() != shoots { continue; } let within = if shoots { d.range } else { self.f.round + WAIT };
+                if e[TURN] > 0.0 && far > within { e[TURN] = 0.0; }
+                if e[TURN] == 2.0 && e[5] == WALK && e[7] <= 0.0 { e[TURN] = 0.0; done.push((far, i)); continue; }
+                if e[TURN] > 0.0 || e[5] == WIND || e[5] == GUARD && e[OWES] > 0.0 { busy += 1; } else if e[5] == WALK && far <= within { wait.push((far + e[7] * 3.0 + e[TURN] * 2.0 - if d.first { 100.0 } else { 0.0 }, i)); }
             }
-            wait.sort_by(|a, b| a.0.total_cmp(&b.0)); for (_, i) in wait.iter().take(self.f.ring.saturating_sub(busy)) { rows[i * ROW + TURN] = 1.0; }
-        }
+            for v in [&mut wait, &mut done] { v.sort_by(|a, b| a.0.total_cmp(&b.0)); } for (_, i) in wait.iter().chain(&done).take(self.f.ring.saturating_sub(busy)) { rows[i * ROW + TURN] = 1.0; }
+        } }
         at
     }
     #[allow(clippy::too_many_arguments)]
@@ -140,10 +142,10 @@ impl NativeFoes {
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == OPEN { if e[6] >= f.open { e[5] = WALK; } return; }
         if e[5] == ASIDE { let k = (dt / (LEAP - e[6] + dt).max(dt)).min(1.0); let q = [p[0] + (e[8] - p[0]) * k, p[1] + (e[9] - p[1]) * k]; if self.free(*p, q, c) { *p = q; } if e[6] >= LEAP - 0.001 { e[5] = WALK; } return; }
-        if e[5] == WIND { if e[6] >= d.wind { e[5] = STRUCK; e[7] = d.cd; e[6] = 0.0; e[TURN] = 0.0; } return; }
+        if e[5] == WIND { if e[6] >= d.wind { e[5] = STRUCK; e[7] = d.cd; e[6] = 0.0; } return; }
         if e[5] == GUARD {
             // whoever struck it has an answer coming as soon as it is down, and only then are they open
-            let near = nearest(*p, c.people, d.range + 1.5); if let Some((_, q)) = near { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); } if e[6] < f.up { return; }
+            let near = nearest(*p, c.people, d.range + 1.0); if let Some((_, q)) = near { e[4] = turn(e[4], (p[0] - q[0]).atan2(p[1] - q[1]), dt * 7.0); } if e[6] < f.up { return; }
             e[6] = 0.0; if let (Some((_, q)), true) = (near, e[OWES] > 0.0) { e[5] = WIND; e[8] = q[0]; e[9] = q[1]; e[11] = 1.0; } else { e[5] = OPEN; e[OWES] = 0.0; } return;
         }
         // somebody before them draws back for a slow blow: out of its reach
@@ -161,13 +163,13 @@ impl NativeFoes {
         let dir = [to[0] - p[0], to[1] - p[1]]; e[4] = turn(e[4], (-dir[0]).atan2(-dir[1]), dt * 7.0); let way = unit(dir); let wind = |e: &mut [f32; ROW]| { e[5] = WIND; e[6] = 0.0; e[8] = to[0]; e[9] = to[1]; e[11] = if who.is_some() { 1.0 } else { 0.0 }; };
         if d.range <= 0.0 { if len(dir) > OFF { self.walk(e, p, d, dt, way, c, march); } return; }
         if e[WAY] == SHOOT && d.far() {
-            if bd <= d.range * 0.97 && e[7] <= 0.0 { wind(e); return; }
+            if bd <= d.range * 0.97 && e[7] <= 0.0 && (e[TURN] == 1.0 || man.is_none()) { wind(e); return; }
             if who.is_some() && bd < NEARER { let q = [p[0] - way[0] * d.speed * dt, p[1] - way[1] * d.speed * dt]; if self.free(*p, q, c) { *p = q; } return; }
             if bd <= FARTHER { return; } self.walk(e, p, d, dt, way, c, march); return;
         }
         // not their turn: round to the back, and wait there. Also while they get their breath, if somebody else is at it
-        if let Some(m) = man.filter(|_| d.waits) { let m = &c.folk[m]; if e[TURN] <= 0.0 { if bd < f.round + 0.8 { self.circle(p, d, dt, m, f.round, way, c); return; } } else if bd <= d.range * 0.85 && e[7] > 0.3 { self.circle(p, d, dt, m, d.range * 0.8, way, c); return; } }
-        if bd <= d.range * 0.85 { if e[7] <= 0.0 { wind(e); } return; }
+        if let Some(m) = man.filter(|_| d.waits && !d.far()) { let m = &c.folk[m]; if e[TURN] <= 0.0 { if bd < f.round + 0.8 { self.circle(p, d, dt, m, f.round, way, c); return; } } else if bd <= d.range * 0.85 && e[7] > 0.3 { self.circle(p, d, dt, m, d.range * 0.8, way, c); return; } }
+        if bd <= d.range * 0.85 { if e[7] <= 0.0 && (e[TURN] == 1.0 || man.is_none() || !d.waits) { wind(e); } return; }
         self.walk(e, p, d, dt, way, c, if who.is_some() { 1.0 } else { march });
     }
     /// Can they stand there, and get there from here?
@@ -176,7 +178,7 @@ impl NativeFoes {
     #[allow(clippy::too_many_arguments)]
     fn circle(&self, p: &mut [f32; 2], d: &Sort, dt: f32, m: &Man, round: f32, way: [f32; 2], c: &Scene) {
         let l = len([p[0] - m.at[0], p[1] - m.at[1]]); let off = turn(0.0, (p[0] - m.at[0]).atan2(p[1] - m.at[1]) - m.look, PI); // 0: right behind them
-        let by = if off.abs() > 0.5 { -off.signum() } else { 0.0 }; let side = [-way[1] * by, way[0] * by]; let k = d.speed * 0.6 * dt; let back = (round - l).clamp(-k, k);
+        let by = if off.abs() > 0.5 { -off.signum() } else { 0.0 }; let side = [-way[1] * by, way[0] * by]; let k = d.speed * 0.6 * dt; let back = (round - l).clamp(-k, d.speed * dt);
         let q = [p[0] + side[0] * k - way[0] * back, p[1] + side[1] * k - way[1] * back]; if self.free(*p, q, c) { *p = q; }
     }
     /// One step that way: round what is not worth it, and through what is.

@@ -30,7 +30,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
-	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := false; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
+	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -655,7 +655,8 @@ func _buy_giant(p: P, sub: String) -> void:
 	e.to = to; e.from = to + (to - home()).normalized() * 420.0; e.pos = e.from; e.span = 16.0; e.lift = 0.8; toast("The %s is coming in by air" % sub, "good"); if crane() == null: spawn("airlifter", e.from).state = "away"
 
 func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
-	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; return e
+	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; if raids_won == 0: e.heart = 0.0   # nobody guards or steps aside before you have won your first raid: that is for the blade alone
+	return e
 
 func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
@@ -1374,25 +1375,25 @@ func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TI
 ## Whoever is thrown thinks nothing: the part `jawbone` flies them. They go along as a sort Rust does not know, so it leaves them as they are and the others
 ## still keep out of their way.
 const FOE := ["walk", "wind", "stagger", "", "", "guard", "open", "aside"]; static var SORTS: Array = Data.ENEMIES.keys(); const ROW := 25   ## numbers in a row there
-var _wits: NativeFoes
+var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
-	var L := []; var hold := PackedVector2Array()
+	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
 		if e.kind == "enemy": L.append(e)
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
-	if _wits == null:
-		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0, float(fences(k) and not steadfast(k)), float(fences(k)), float(steadfast(k))])
-		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, f.ring, f.round]))
+	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other
+	if _wits == null or alone != _alone:
+		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
+		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
 	var folk := PackedVector3Array(); var draws := PackedByteArray(); for p: P in players.values():
-		p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 		if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
-	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), float(e.turn), 0.0])
+	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), e.turn, 0.0])
 	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Array(folk).any(func(q): return q.x == bait.x and q.y == bait.y): bait.z = -1.0
 	_aims(L); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
-		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23] > 0.0; e.auto = a[i + 24] > 0.0; i += ROW
+		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
 		if n == 3: n = 6 if e.owes else 0; e.owes = false; blows.append(e)
 		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]

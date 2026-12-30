@@ -315,19 +315,53 @@ func _do_stake(g: Array) -> void:
 
 ## Every world has the forbidden tree somewhere else near home. Where fixed places are built on, it goes out of the way first.
 static func make_room(s: Sim) -> void: s.parts.fruit.uproot(); s.parts.fruit._root(Vector2(-90, -90))
-## One person with the first sword and nothing else holds off raids at several ranks. The bot only runs up and swings, a person does better.
+## One person alone against raids at one rank, each time by another house, with the blade one has by then. `--who swing` only runs up and swings, `--who guard` raises the blade
+## in time, now and then too early, leaves a raised guard alone and strikes whoever is open. Whoever falls has lost. `--rank 0` is the very first raid. See tests/raid.sh.
 func raid() -> bool:
-	var s := Net.sim; var p := w.player; await wait(0.5); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; make_room(s); Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -1), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings(); var good := true
-	for lv in [3, 5, 8]:
-		s.level = lv; s.players[1].hp = 100.0; var won := s.raids_won; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
-		s.start_raid(1); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var falls := 0; var was := false; var from := t; var lost := s.ruins.size(); p.weapon = 1
-		while not s.raid.is_empty() and t - from < 240.0:
-			var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
-			low = minf(low, w.my_stat()[2]); if p.dead and not was: falls += 1
-			was = p.dead; if near == null or p.dead: key(KEY_W, false); await get_tree().process_frame; continue
-			key(KEY_W, near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0); duel(near); await get_tree().process_frame
-		key(KEY_W, false); note("rank %d: %d raiders, %.0f s, fell %d times, lowest health %.0f, %d pieces broken" % [lv, n, t - from, falls, low, s.ruins.size() - lost]); note("       won" if s.raids_won > won else "       lost"); good = good and falls <= {3: 1, 5: 2, 8: 5}[lv] and s.raids_won > won; s.ruins.clear(); await wait(4.0)
-	return good
+	var a := {who = "swing", rank = "5", tries = "5", seed = "1"}; var l := Array(OS.get_cmdline_user_args()); for i in l.size() - 1: if l[i].begins_with("--"): a[l[i].trim_prefix("--")] = l[i + 1]
+	var s := Net.sim; var p := w.player; var me: Sim.P = s.players[1]; var rank := int(a.rank); await wait(0.5); seed(int(a.seed)); s.rng.seed = int(a.seed); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; make_room(s)
+	Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -1), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings()
+	s.level = maxi(rank, 3); s.gear["*"] = ["blade3"] if rank >= 9 else ["blade2"] if rank >= 5 else []; await wait(1.2); var held := 0; var tries := int(a.tries)
+	for k in tries:
+		me.hp = 100.0; me.water = 100.0; me.parries = 0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(k % 4); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0
+		while not s.raid.is_empty() and not p.dead and t - from < 240.0:
+			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()
+			else:
+				var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
+				if near: key(KEY_W, near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0); duel(near)
+			if me.parries > had: _parried += 1
+			had = me.parries; await get_tree().process_frame
+		var left := s.count_ents("enemy"); var well: bool = s.raids_won > won and not p.dead; held += int(well); key(KEY_W, false); mouse(false); mouse(false, MOUSE_BUTTON_RIGHT)
+		note("%s: %d raiders of house %d, %s after %.0f s, %d left, lowest health %.0f, %d parries" % ["first raid" if rank == 0 else "rank %d" % rank, n, k % 4, "won" if well else "lost", t - from, left, 0.0 if p.dead else low, _parried]); _parried = 0
+		if s.raid: s.parts.raids.end(false)
+		s.ruins.clear(); if p.dead: me.dead = 0.05
+		await until(func(): return not p.dead, 20.0); await wait(1.0)
+	print("RAID %s %d %d %d" % [a.who, rank, held, tries]); return true
+var _coming := {}; var _from := -1.0; var _early := 0.1; var _whom := 0; var _parried := 0   ## who has drawn back: when that blow lands. When a slow blow was begun, how long before it lands the blade is raised
+## One picture of somebody who knows how to fight, by what they see and no more.
+func _fence() -> void:
+	var p := w.player; var o := p.p2(); var best := {}; var least := INF
+	for e: Dictionary in w.ents.view.values():
+		if e.kind != "enemy" or Data.ENEMIES[e.sub].range <= 0.0: continue
+		var k: Dictionary = Data.ENEMIES[e.sub]; var far := o.distance_to(e.pos); var at_me: bool = far < k.range + 0.8 and absf(angle_difference(e.yaw, atan2(e.pos.x - o.x, e.pos.y - o.y))) < 0.6
+		if e.state == "wind" and at_me and not _coming.has(e.id): _coming[e.id] = t + k.wind - e.t + w.ents.beat.lag
+		var worth := far + (4.0 if e.state == "guard" and far < 4.0 else -3.0 if e.state in ["open", "stagger"] else 0.0) - (0.5 if e.id == _whom else 0.0) + (3.0 if e.pos.length() > 70.0 else 0.0); if worth < least: least = worth; best = e
+	var next := 0; for id: int in _coming.keys():
+		if t > _coming[id] + 0.06 or not w.ents.view.has(id) or w.ents.view[id].state in ["stagger", "aside", "thrown"]: _coming.erase(id); continue
+		if next == 0 or _coming[id] < _coming[next]: next = id
+	var soon: float = _coming[next] - t if next else INF; var face := func(e: Dictionary) -> void: var d: Vector2 = e.pos - o; p.yaw = atan2(-d.x, -d.y)
+	if soon < (0.3 if p.rmb else _early) and (p.act == 0 or p.rmb):
+		if not p.rmb: _early = randf_range(0.1, 0.35); _from = -1.0; p.lmb = false; mouse(true, MOUSE_BUTTON_RIGHT)
+		face.call(w.ents.view[next]); key(KEY_W, false); return
+	if p.rmb: mouse(false, MOUSE_BUTTON_RIGHT)
+	if best.is_empty(): key(KEY_W, false); return
+	_whom = best.id; face.call(best); var far := o.distance_to(best.pos); key(KEY_W, far > 1.9); if far > 3.0: return
+	var slow: bool = Data.ENEMIES[best.sub].shield or best.state == "guard"
+	if _from >= 0.0:   # held until whoever crouched has jumped
+		if soon > 0.7 and t - _from > 0.3 and best.state != "aside" and (not best.auto or t - _from > 0.9): mouse(false); _from = -1.0
+	elif p.act == 0 and slow and soon > 0.9: _from = t; mouse(true)
+	elif p.act == 0 and not slow and soon > 0.45: mouse(true); mouse(false)
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)
 	if Data.ENEMIES.get(e.sub, {}).get("shield", false):   # only a slow blade gets through a shield

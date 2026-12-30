@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --update x to keep itself up to date --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --exec "line; line" (for the console, once there is a menu, a world or a server), --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd] [--update coming|ready|byhand], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --update x to keep itself up to date --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --exec "line; line" (for the console, once there is a menu, a world or a server), --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd] [--update coming|ready|byhand], --site URL (in place of rmhstudios.com, for tests), --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
@@ -12,7 +12,7 @@ func _ready() -> void:
 	while i < u.size():
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
-	Net.message.connect(_on); Net.failed.connect(_failed)
+	Net.message.connect(_on); Net.failed.connect(_failed); Online.main = self
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
 	if args.has("nosave"): Settings.temp = true
@@ -34,7 +34,7 @@ func _ready() -> void:
 	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
-	if args.has("bot") and args.bot != "flood": Settings.temp = true   # tests/flood.sh looks at the saves
+	if args.has("bot") and not args.bot in ["flood", "online"]: Settings.temp = true   # tests/flood.sh looks at the saves
 	if args.get("bot", "") in ["opening", "play", "tow"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
@@ -46,6 +46,7 @@ func _ready() -> void:
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
 	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
+	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.past = args.past
 	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
@@ -78,7 +79,7 @@ func _on(m: String, d: Variant) -> void:
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: _begin(d); return
-	if d.get("over", false): _cross(d, clock); return
+	if d.get("over", false) or Net.keeper and world: _cross(d, clock); return   # into the next garden, or another machine runs this one now
 	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
@@ -92,7 +93,7 @@ func _on(m: String, d: Variant) -> void:
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _bot() -> void:
-	if not args.has("bot") or args.bot in ["pad", "title", "crew"]: return
+	if not args.has("bot") or args.bot in ["pad", "title", "crew", "online"]: return
 	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return
 	var bot = code.new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 ## From the menu into a game: the loading picture comes first, then whatever is still on the disk, then the world, piece by piece.
@@ -105,7 +106,8 @@ func _begin(d: Dictionary) -> void:
 ## clock: of the player, which goes on from world to world, see Net._since.
 func _raise(d: Dictionary, clock: float) -> void:
 	if next: next.free()   # whoever waits for that one is never woken
-	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; get_viewport().disable_3d = false; Net.hold = false
+	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; if Net.keeper: Net.keeper.back(world)
+	get_viewport().disable_3d = false; Net.hold = false
 ## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
 ## have not even seen that one keeps their loading picture.
 func _cross(d: Dictionary, clock: float) -> void:

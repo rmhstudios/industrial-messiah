@@ -41,15 +41,19 @@ func state(d: Dictionary) -> void:
 	var told := {}
 	for r: Array in d.get("k", []):
 		var k: String = Keeps.IDS[r[0]]; var first: bool = not rows.has(k) or not keeps[k].visible; rows[k] = r; told[k] = true; _show(k, first)
-	for k: String in rows.keys(): if not told.has(k): rows.erase(k); keeps[k].visible = false   # no keep in this world, or not under its rules
+	for k: String in rows.keys(): if not told.has(k): rows.erase(k); keeps[k].visible = false; _ore(k, false)   # no keep in this world, or not under its rules
 func _show(k: String, at_once: bool) -> void:
 	var v: KeepView = keeps[k]; var f := flags(k); var up := f & 1 != 0; var beaten := f & 32 != 0
-	v.visible = up or beaten; if not v.visible: return
+	v.visible = up or beaten; _ore(k, up); if not v.visible: return
 	v.fall(not up, at_once); if not up and v.falling(): _dust(v)
 	v.fires(up); v.bars(3 if beaten else f >> 1 & 3, at_once)
 	var open: bool = f & 8 == 0 and (beaten or f & 6 == 6); if not at_once and v.leaf_open() != open: Sfx.play("clang", v.world_at(Keeps.pairs(k, "I")[0][0], 2.0), 1.0, 0.6)
 	v.gate(open, at_once); v.angel(f & 16 != 0, at_once)
 	var c := v.caskets; for i in c.size(): v.casket(i, rows[k][4] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
+## The veins under a standing keep stay shut, and would stick through its floors.
+func _ore(k: String, under: bool) -> void:
+	var at := w.terrain.ores.filter(func(o): return Keeps.here(w.terrain, o.pos) == k).map(func(o): return o.pos)
+	for n in w.get_children(): if n.get_class() == "Node3D" and Vector2(n.position.x, n.position.z) in at: n.visible = not under
 func _chamber(k: String, t: Vector2i) -> int:
 	for n: int in _rooms[k]: if t in _rooms[k][n]: return n
 	return 0

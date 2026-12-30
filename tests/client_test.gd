@@ -1933,7 +1933,9 @@ func test_keep_view() -> void:
 	var w := world(true); await frames(2); var f = w.feature("keep"); var s: Sim = Net.sim; Net.set_process(false); var v: KeepView = f.props("og")
 	ok(f.keeps.size() == 4 and not v.visible and v.lamps.size() > 20, "built, and hidden until the host says that they stand")
 	var say := func(flags: int, awake := 0, cleared := 0, caskets := 0) -> void: f.state({k = [[0, flags, awake, cleared, caskets, 20, 0]]})
-	say.call(1); ok(v.visible and not v.leaf_open() and not f.props("agag").visible, "one stands, its inner gate shut")
+	var veins := func() -> Array: return w.get_children().filter(func(n): return n.get_class() == "Node3D" and w.terrain.ores.any(func(o): return Keeps.here(w.terrain, o.pos) == "og" and Vector2(n.position.x, n.position.z) == o.pos))
+	say.call(1); ok(veins.call().size() > 0 and veins.call().all(func(n): return not n.visible), "the ore under it is put away: %d veins" % veins.call().size())
+	ok(v.visible and not v.leaf_open() and not f.props("agag").visible, "one stands, its inner gate shut")
 	say.call(1 | 4); v.step(2.0, 1.0, 10.0); ok(v._now.bar1 == 1.0 and v._now.bar0 == 0.0 and not v.leaf_open(), "the upper bar fell, and it alone")   # without a screen no MultiMesh says where its pieces are
 	say.call(1 | 6 | 16, 0, 1 << 1, 0); for i in 20: v.step(0.2, 1.0, 10.0)
 	ok(v.leaf_open() and v._now.leaf == 1.0, "both bars off, the leaves are in the ground"); say.call(1 | 6 | 8); ok(not v.leaf_open(), "and shut behind whoever fights")
@@ -1960,4 +1962,4 @@ func test_keep_view() -> void:
 	print("  keep: %.3f ms a frame" % ((Time.get_ticks_usec() - took) / 200000.0))
 	var a: KeepView = f.props("agag"); f.state({k = [[1, 1, 0, 0, 0, 20, 0]]}); a.veil(0, "cut"); ok(a._veil[0] == 1, "a veil cut"); a.veil(1, "burn"); for i in 20: a.step(0.1, 1.0 + i * 0.1, 10.0)
 	ok(a._burns.is_empty() and a._veil[1] == 2 and not v.visible, "and one burnt, and the keep the host no longer names is gone")
-	f.state({}); ok(not a.visible, "none of them"); Net.set_process(true); leave(w)
+	f.state({}); ok(not a.visible and veins.call().all(func(n): return n.visible), "none of them, and the ore is there"); Net.set_process(true); leave(w)

@@ -5,7 +5,7 @@ func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 
 ## The seat of every machine: view inside and outside remembered apart, the eye goes with the hull, smoothly and alike at any frame rate, and the hull gets its missing piece back.
-class Bench:   # as much of the world and the player as a cockpit asks for
+class Rig:   # as much of the world and the player as a cockpit asks for
 	var ents = self; var st := {techs = {}}; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
 	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
@@ -15,7 +15,7 @@ class Bench:   # as much of the world and the player as a cockpit asks for
 func test_cockpit() -> void:
 	var conf = Settings; conf.temp = true; var kept := [conf.v.cab, conf.v.eyes, conf.v.shake]; var pl := Player.new(); conf.v.cab = true; conf.v.eyes = true; pl.first_person = true
 	pl.vehicle = 7; pl.see(false); ok(not conf.v.cab and conf.v.eyes and pl.first_person and not pl.seeing(), "outside in a vehicle, still own eyes on foot"); pl.vehicle = 0; ok(pl.seeing(), "on foot it is as it was"); pl.see(false); pl.vehicle = 7; pl.see(true); ok(conf.v.cab and not conf.v.eyes and not pl.first_person, "and the other way round"); pl.free()
-	var b := Bench.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
+	var b := Rig.new(); add_child(b.cam); for k in ["soft", "thin", "smoke", "spice"]: b._dust[k] = ShaderMaterial.new()
 	var c := Cockpit.new(); c.w = b; c.p = b; add_child(c); conf.v.shake = 1.0; var id := 0
 	for k: String in Cockpit.CABS:
 		var ends := []; id += 1

@@ -9,6 +9,8 @@ var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.n
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
+	duel = "res://scripts/client/features/duel.gd",
+	watchmen = "res://scripts/client/features/watchmen.gd",
 	votes = "res://scripts/client/features/votes.gd",
 	scapegoat = "res://scripts/client/features/scapegoat.gd",
 	chronicles = "res://scripts/client/features/chronicles.gd",
@@ -347,13 +349,13 @@ func _struck(d: Array) -> void:
 func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
-		"swing_hit": pass
+		"swing_hit": if x != my_id: ents.ring("hit", p, x)
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
-		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
+		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p); ents.ring("block", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
 		"raven": Sfx.play("raven", p + Vector3.UP, 1.3)

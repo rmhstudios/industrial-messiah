@@ -18,6 +18,7 @@ jobs:
   # built or tested again, the release takes the builds from there. Merged before that run was through: it is waited for. Empty: everything is built here.
   built:
     name: Already built
+    if: github.ref == 'refs/heads/main'   # everywhere else it is skipped, and nobody waits for it
     runs-on: ubuntu-latest
     timeout-minutes: 50   # tools/ci/built.sh waits up to 45
     permissions: { contents: read, actions: read }
@@ -28,19 +29,14 @@ jobs:
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
-          [ "$GITHUB_EVENT_NAME/$GITHUB_REF" = push/refs/heads/main ] || exit 0
-          RUN=$(tools/ci/built.sh "$T" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
-        with: { name: 'tree-${{ steps.find.outputs.tree }}', path: tree.txt, overwrite: true }
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # One job per system, so nothing waits for a machine it does not need. Most changes leave the Rust core alone: then the finished library comes from
   # an earlier run, of this pull request or of main, see `keep`.
   native-linux:
     name: Rust core (${{ matrix.name }})
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -64,11 +60,17 @@ jobs:
         run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
+      - id: tree   # tells main later which files this run was about, see tools/ci/built.sh
+        if: matrix.name == 'linux' && github.event_name == 'pull_request'
+        run: T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+      - if: steps.tree.outputs.tree
+        uses: actions/upload-artifact@v4
+        with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true }
 
   native-test:
     name: Test (rust)
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -90,7 +92,7 @@ jobs:
   native-windows:
     name: Rust core (${{ matrix.name }})
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -100,7 +102,7 @@ jobs:
   native-mac:
     name: Rust core (mac)
     needs: built
-    if: ${{ !needs.built.outputs.run }}
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -121,10 +123,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: native-mac, path: native/bin/libmessiah_native.dylib, if-no-files-found: error }
 
+  # Tests wait for no other job: each machine takes the Rust core that is kept, or builds it itself after a change to it.
   # Each row is one machine and takes about as long as the others. What measures time stands beside others here but never runs beside them.
   test:
     name: Test (${{ matrix.suites }})
-    needs: native-linux
+    needs: built
+    if: ${{ !cancelled() && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     strategy:
@@ -132,8 +136,19 @@ jobs:
       matrix: { suites: [unit, covenants, client frames opening, check balance saves, net feel, flood discord, play voice tow, dye pad defence, crew1/4, crew2/4, crew3/4, crew4/4] }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: native-linux, path: native/bin }
+      - id: core
+        uses: actions/cache/restore@v4
+        with: { path: native/bin, key: "core-linux-${{ hashFiles('native/Cargo.*', 'native/src/**', 'tools/ci/mac_*') }}", enableCrossOsArchive: true }
+      - if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-linux-
+      - if: steps.core.outputs.cache-hit != 'true'
+        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.so bin/
       - uses: actions/cache@v4
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
       - id: import
@@ -149,6 +164,7 @@ jobs:
   export:
     name: Export (${{ matrix.preset }})
     needs: [native-linux, native-windows, native-mac]
+    if: ${{ !cancelled() && needs.native-linux.result == 'success' && needs.native-windows.result == 'success' && needs.native-mac.result == 'success' }}   # said here, because `built` is skipped mostly, and that would skip all below it
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     strategy:
@@ -188,6 +204,7 @@ jobs:
   whole:
     name: Builds complete
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs: { missing: '${{ steps.look.outputs.missing }}' }
@@ -207,6 +224,7 @@ jobs:
   one-file:
     name: ${{ matrix.name }}
     needs: export
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -229,7 +247,7 @@ jobs:
   mac:
     name: Shaders (mac)
     needs: whole
-    if: needs.whole.outputs.missing != '0'
+    if: ${{ !cancelled() && needs.whole.result == 'success' && needs.whole.outputs.missing != '0' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

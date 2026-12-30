@@ -21,7 +21,7 @@ Every keep shows you who lives there: a scene when you first come to its gate, a
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
 - The second time in the same garden you see only the last 3 seconds.
-- It does not begin while an enemy is near you or a raid is on. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
+- It does not begin while an enemy is near you, a raid is on or a window is open. The one at the gate waits and begins when you next stand before the gate with nothing in the way. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
 
 ## Inside
 
@@ -36,7 +36,7 @@ Two keepers, each a champion with more health, stand in halls of their own. Each
 ## Caskets and the angel
 
 - Three caskets stand in side chambers. Each opens once, with E, after its chamber is cleared: spoils or parts go into your stores.
-- An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free.
+- An angel is held in bonds behind one keeper. When that keeper has fallen, hold E beside the angel for 3 seconds. It stays free, and it is yours, see [the angels in bonds](angels.md).
 
 ## Og of Bashan
 
@@ -66,6 +66,7 @@ The king in the house of veils is polite and slow, all but his hands. He carries
 | The shrouded ones, after his row | Pale, without gold, without a sound | Guard or dash. One blow and a veil falls. It stands up after 20 seconds |
 
 - **Strike now:** after his third blow he stands on one foot with his back half turned. Blows count half as much again.
+- **The veils:** who stands behind a hanging veil he does not see. He goes where he saw you last, and his thrust comes through the cloth, which stirs first. A blade cuts a veil and coals on the blade burn it away. It stays gone for the whole fight.
 - **At half his health** he bows, the lights of the court sink, and there are three of him. The true one casts a shadow and his bangles ring. Strike a false one and all of them answer.
 
 ## Nimrod
@@ -76,10 +77,12 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 |---|---|---|
 | The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
 | Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
-| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it |
-| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push |
+| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it, and a shield breaks with it |
+| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |
+| The hunters, on whoever wears the mark | A hatch high in a wall of the court opens | Step away, guard, or have a shield between you and the hatch |
 
 - **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows count half as much again.
+- **Shields on wheels:** walk against one to push it. It rolls with its broad side first. It stops the long arrow once and then breaks. He never steps to where a shield would come between you and him.
 - **At half his health** he cuts the lamps down. He shoots quicker, and with more of you the mark goes from one to another with every arrow.
 
 ## Tubal-cain
@@ -96,7 +99,8 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 
 - **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows count half as much again. It stays hot for 25 seconds.
 - **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows count half as much again.
-- **Water:** hold E (on a controller, the use button) at the anvil to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Water:** look at the anvil and press E (on a controller, the use button) to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Break the anvil:** strike it with eight heavy blows. It is broken for good and he never heats the hammer again, but his beat, hot or cold, is a fifth quicker.
 - **Stagger:** only a parry staggers him, so only while the hammer is cold.
 - **At half his health** he breaks the floor open and fire burns along both sides of the court. From then on the hammer stays hot until water is poured on the anvil.
 - If all of you in the court fall or leave, he is at his bench again, whole.

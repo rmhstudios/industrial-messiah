@@ -71,6 +71,26 @@ func test_nimrod_string_rain_kneel_and_fall() -> void:
 	s.hurt_enemy(e, 1e9, 2); run(s, 0.3); ok(f_(s) == null and s.parts.captains.done(N) and "fall" in acts_(), "he falls")
 func part_(s: Sim) -> Captains: return s.parts.captains
 
+func test_nimrod_shields_hunters_and_walls() -> void:
+	var s := court_(); s.parts.dev.god[1] = true; run(s, Data.KEEPS.waking + 0.2); var f := f_(s); var way: CaptainWay = f.way; var p: Sim.P = s.players[1]; var W = load("res://scripts/sim/parts/captains/nimrod.gd")
+	var to := Keeps.frame(s.terrain, N); var h: Array = W.shield({}, 6); var m: Vector2 = h[0]   # a shield in the court, broad side to north and south
+	put_(s, p, to * (m + Vector2(0, -1.0))); f.e.pos = to * (m + Vector2(0, 8.0)); said.clear()
+	s.request(1, "captain", [N, "push", 6, 0, 1]); ok(way.shields.has(6) and is_equal_approx(way.shields[6][0].y, m.y + Data.CAPTAINS.nimrod.shove) and said.any(func(q): return q[0] == "captain_x" and q[1][1] == "shield"), "walked against, it rolls and all are told: %s" % [way.shields])
+	ok(way.state().s.has(6), "and who joins")
+	var now: Vector2 = way.shields[6][0]; put_(s, p, to * (now + Vector2(0, -4.0))); s.request(1, "captain", [N, "push", 6, 0, 1]); ok(way.shields[6][0] == now, "not from afar")
+	ok(W.between(s.terrain, f.e.pos, p.p2(), way.shields) == 6 and not way.may(to * (now + Vector2(0, 6.0))), "he does not step where it is between them")
+	f.e.yaw = Captains._yaw(p.p2() - f.e.pos); f.queue = []; part_(s)._begin(f, "long", 1); said.clear(); var kept := f.e.pos
+	for i in 58: f.e.pos = kept; put_(s, p, to * (now + Vector2(0, -4.0))); s.tick()
+	ok(way.shields[6][2] == false and W.between(s.terrain, f.e.pos, p.p2(), way.shields) != 6, "it stops the long arrow once, then breaks: %s %s" % [way.shields, f.act])
+	said.clear(); part_(s)._begin(f, "walk"); f.rest = 99.0; way.since_hunt = 99.0; f.prey = 1; part_(s)._begin(f, "mark", 1); run(s, 0.1)
+	ok(said.any(func(q): return q[0] == "captain_x" and q[1][1] == "hunt") and way.hunts.size() == 1, "a hunter shoots at the marked one")
+	var w := KeepWalls.of(s.terrain, N); var open := 0
+	for n: int in W.HATCHES: open += int(w.sees(W.hatch(s.terrain, n), part_(s)._up(seat_(s))))
+	ok(open >= 1, "from a hatch he sees into the court: %d" % open)
+	part_(s)._begin(f, "push"); f.e.pos = seat_(s); put_(s, p, seat_(s) + Vector2(2.5, 0)); ok(way.harm(p) == 1.0, "in the open")
+	var wall := w.reach(part_(s)._up(seat_(s)), Vector3(1, 0, 0), 40.0); f.e.pos = seat_(s) + Vector2(wall - 3.0, 0); put_(s, p, seat_(s) + Vector2(wall - 0.6, 0)); ok(way.harm(p) > 1.5, "against a wall it hurts more: %.1f m" % wall)
+	s.players[1].dead = 100.0; run(s, 0.3); ok(W.shield({}, 6)[2] and said.any(func(q): return q[0] == "captain_x" and q[1][1] == "whole"), "when the keep fills again they are back")
+
 ## A bot that dashes from what will meet it, jumps what runs low, leaves the rings and walks up to him. One that only stands dies.
 func test_nimrod_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0

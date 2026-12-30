@@ -967,6 +967,15 @@ const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [
 const WATCH := {reach = 3.5, slack = 2.0, fight = 20.0, close = 8.0, jump = 60.0, behind = 14.0, unseen = 50.0, hurry = 9.5, again = 120.0, answer = 2.5, answer_far = 3.5}
 ## A duel between friends, see the part `duel`. ask: metres at which one challenges, hold: seconds of {use} for it, answer: to raise the blade. ring: metres across. hp: of each, and `harm` times the plain number of the weapon, so ten quick or four heavy blows of the sword.
 ## ready: before blows count, kneel: after yielding. again: within so many seconds the same two meet for best of three. near: a raider or serpent within so many ends it. parried: seconds whoever was parried strikes nothing. wait: for the answer of the struck.
+## The four angels in bonds, one for each keep, see the part `angels`. down: seconds it is gone once struck down. wear: seconds enemies must stand within `near` metres
+## of it until then, it has no health bar. at_home: metres round its tower that it guards. every: seconds between two stones, far: how far it casts one, fall: how long
+## the stone flies, ring: metres in which it throws down. again: seconds until it can stand before you once more. shows: metres. fifth: which blow burns, burn: share of a
+## sword blow that goes on burning.
+const ANGELS := {down = 120.0, wear = 8.0, near = 2.2, at_home = 40.0,
+	og = {name = "The angel with the millstone", every = 20.0, far = 22.0, fall = 1.2, ring = 4.0, dmg = 30.0},
+	agag = {name = "The angel that stood in the way", again = 180.0},
+	nimrod = {name = "The angel that went before the camp", shows = 40.0},
+	tubal = {name = "The angel in the flame", fifth = 5, burn = 0.8}}
 const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
@@ -1011,8 +1020,8 @@ const CAPTAINS := {
 		raged = {great = ["great3", "great3", "great3"]}},
 	## Tubal-cain: the measure of the forge. heat: seconds his hammer stays hot, cold: from one heating to the next, fire: seconds and metres of what it leaves,
 	## wet: seconds the anvil is useless with water on it, pour: water that takes. See parts/captains/tubal.gd.
-	tubal = {hp = 5500.0, crew = 0.75, step = 2.4, turn = 1.8, size = 0.9, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.4, stop = 3.0, near = 5.0,
-		behind = "spin", behind_after = 2.0, grab = "beat1", guard_after = 2.5, heat = 25.0, cold = 14.0, fire = [4.0, 1.3], wet = 20.0, pour = 30.0,
+	tubal = {hp = 5500.0, crew = 0.75, step = 2.4, turn = 1.8, size = 0.9, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.1, stop = 3.0, near = 5.0,
+		behind = "spin", behind_after = 2.0, grab = "beat1", guard_after = 2.5, heat = 25.0, cold = 14.0, fire = [4.0, 1.3], wet = 20.0, pour = 30.0, knocks = 8, angry = 1.2,
 		acts = {
 			beat1 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
 			beat2 = {len = 1.3, hit = [0.7], shape = ["arc", 4.2, 0.9], high = "all", guard = false, parry = false, dmg = 22.0, next = 0.9, step = 0.8},
@@ -1030,9 +1039,10 @@ const CAPTAINS := {
 		rows = [[3.0, 0.0, 5.5, ["beat1", "beat2", "beat3", "beat4"]], [1.5, 3.5, 10.0, ["charge"]], [2.0, 6.0, 22.0, ["tongs"]]],
 		raged = {}},
 	## Nimrod keeps his distance. A line with a fourth number is an arrow: metres a second, so it takes its time. `rain` falls where his way says, `leap` is his jump back.
-	nimrod = {hp = 3800.0, crew = 0.75, step = 2.6, turn = 2.4, size = 0.7, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.2, stop = 15.0, near = 6.0,
+	nimrod = {hp = 3800.0, crew = 0.75, step = 2.6, turn = 2.4, size = 0.7, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.0, stop = 15.0, near = 6.0,
 		behind = "", behind_after = 1e9, grab = "", guard_after = 1e9, close = 5.0, leap = 8.0, leap_wait = 6.0, reach = 4.5, back = 12.0,
 		rain_r = 2.0, rain_after = 1.2, rain_wait = 3.5,
+		hunt_wait = 2.4, hunt_fly = 1.0, pinned = 1.7, shove = 0.2,
 		acts = {
 			mark = {len = 1.2, next = 1.2, aim = 8.0},
 			arrow1 = {len = 1.0, hit = [0.45], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 20.0, next = 0.8, aim = 8.0},
@@ -1040,6 +1050,7 @@ const CAPTAINS := {
 			arrow3 = {len = 1.5, hit = [0.7], shape = ["line", 32.0, 0.55, 90.0], high = "all", guard = true, parry = true, dmg = 30.0, next = 1.1, aim = 8.0},
 			long = {len = 2.8, hit = [2.0], shape = ["line", 32.0, 0.8, 60.0], high = "all", guard = false, parry = false, dmg = 55.0, next = 2.8, aim = 8.0},
 			rain = {len = 1.6, hit = [0.7], dmg = 25.0},
+			hunt = {len = 1.0, guard = true, parry = false, dmg = 10.0},
 			staff1 = {len = 1.0, hit = [0.7], shape = ["arc", 3.4, 1.4], high = "breast", guard = true, parry = true, dmg = 22.0, next = 1.0},
 			staff2 = {len = 1.1, hit = [0.7], shape = ["arc", 3.4, 1.6], high = "low", guard = false, parry = false, dmg = 24.0, next = 1.1},
 			push = {len = 1.4, hit = [0.8], shape = ["line", 3.6, 1.0], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.4},
@@ -1047,7 +1058,7 @@ const CAPTAINS := {
 		rows = [[3.0, 0.0, 5.0, ["staff1", "staff2", "push"]], [4.0, 4.0, 32.0, ["mark", "arrow1", "arrow2", "arrow3"]], [2.0, 7.0, 32.0, ["long"]]],
 		raged = {arrow1 = ["arrow1", "arrow2", "arrow1"]}},
 	## answer: what a quick blow (`quick` harm at most) gets while his left blade is ready, which takes `turned` of it, and `lowered` seconds after it nothing is ready. shade: a shrouded one's blow
-	agag = {hp = 4200.0, crew = 0.75, step = 2.4, turn = 2.6, size = 0.55, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.6, stop = 2.4, near = 4.0, quick = 27.0, turned = 0.25, lowered = 4.0, up = 20.0,
+	agag = {hp = 4200.0, crew = 0.75, step = 2.4, turn = 2.6, size = 0.55, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.3, stir = 0.8, stop = 2.4, near = 4.0, quick = 27.0, turned = 0.25, lowered = 4.0, up = 20.0,
 		behind = "three", behind_after = 2.0, grab = "thrust", guard_after = 3.0,
 		acts = {
 			one = {len = 0.85, hit = [0.6], shape = ["arc", 3.0, 1.4], high = "all", guard = true, parry = false, dmg = 18.0, next = 0.85},

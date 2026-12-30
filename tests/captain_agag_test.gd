@@ -52,6 +52,21 @@ func test_agag_shrouded_ones_and_weak_moment() -> void:
 	var a: Sim.Ent = shades_(s)[0]; s.hurt_enemy(a, 18.0, 1); run(s, 0.2); ok(shades_(s).size() == 1, "one blow and a veil falls"); run(s, C.up); ok(shades_(s).size() == 2, "and stands up")
 	f.act = "stuck"; f.t = 0.0; var h := f.e.hp; s.hurt_enemy(f.e, 18.0, 1); ok(is_equal_approx(h - f.e.hp, 27.0), "half as much again, and no answer")
 
+func test_agag_veils() -> void:
+	var s := up_(); var f := f_(s); var way: CaptainWay = f.way; var p: Sim.P = s.players[1]; var W = load("res://scripts/sim/parts/captains/agag.gd")
+	var q: Array = W.ends(s.terrain, 26); var mid: Vector2 = (q[0] + q[1]) * 0.5; var n_: Vector2 = (q[1] - q[0]).orthogonal().normalized()
+	f.e.pos = mid + n_ * 2.0; put_(s, p, mid - n_ * 2.0)
+	ok(way.seen([p]).is_empty() and KeepWalls.of(s.terrain, A).sees(s.parts.captains._up(f.e.pos), s.parts.captains._up(p.p2())), "behind a veil he does not see them, and a blow still goes through")
+	f.queue = []; f.rest = 0.0; s.parts.captains._begin(f, "walk"); said.clear(); var at := p.p2(); var first := -1
+	for i in 40:
+		f.e.pos = mid + n_ * 2.0 if f.act == "walk" else f.e.pos; put_(s, p, at); s.tick()
+		if first < 0 and "thrust" in acts_(): first = i
+	var stir := said.filter(func(x): return x[0] == "captain_x" and x[1][1] == "stir")
+	ok(stir.size() >= 1 and stir[0][1][2] == 26 and first * Data.TICK > 0.6, "the cloth moves first, then the thrust: %d %s" % [first, acts_()])
+	s.request(1, "captain", [A, "veil", 26, "sword"]); ok(way.down.get(26) == "cut" and way.seen([p]).size() == 1 and way.state().v[26] == "cut", "a blade cuts it, he sees them, who joins is told")
+	s.request(1, "captain", [A, "veil", 27, "sword"]); ok(not way.down.has(27) or W.ends(s.terrain, 27)[0].distance_to(p.p2()) < 5.5, "not from afar")
+	said.clear(); s.players[1].dead = 100.0; run(s, 0.3); ok(said.any(func(x): return x[0] == "captain_x" and x[1][1] == "whole") and way.down.is_empty(), "when the keep fills again they hang whole")
+
 func test_agag_half_and_fall() -> void:
 	var s := up_(); var f := f_(s); var e := f.e; e.hp = e.maxhp * 0.4; said.clear(); run(s, 12.0)
 	ok("rage" in acts_() and s.parts.captains.state().x.agag.three and shades_(s).size() == 2, "three of him: %s" % [acts_()])

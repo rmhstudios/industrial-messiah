@@ -42,6 +42,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	serpent = "res://scripts/client/features/serpent.gd",
 	brood = "res://scripts/client/features/brood.gd",
 	trophies = "res://scripts/client/features/trophies.gd",
+	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
@@ -384,9 +385,11 @@ func _struck(d: Array, then := []) -> void:
 	var how := Player.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
 	if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
 	var n: float = d[0]; var me_ := my_stat()
+	var angel = feature("angels"); if d.size() > 7 and d[7] == "fire" and angel.fireproof(): return
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
+	if ward == 0 and how != "parry" and n >= me_[2] and angel.spares(): return   # the blow that would fell you does not
 	if n > 0.0: me_[2] = maxf(float(ward), me_[2] - n); _on("hurt", [n, d[1]])
 	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()
 

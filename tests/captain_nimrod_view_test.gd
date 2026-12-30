@@ -46,3 +46,22 @@ func test_nimrod_seen() -> void:
 	x.state({r = [[p.x + 5.0, p.z, 1.0]], dark = true}); ok(x.rain.size() == 1 and x.dark, "who joins sees rings and dark")
 	w._on("captain_x", ["nimrod", "clear"]); ok(x.rain.is_empty() and x.flying.is_empty() and not x.dark, "all cleared away")
 	Net.set_process(true); Net.stop(false); w.free()
+
+## A real client walks against a shield, shoots it through `ask`, and sees it glide; the dark stays dark through news of the keep.
+func test_nimrod_shields_from_the_client() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
+	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var f: Feature = w.feature("captains"); var x: CaptainShow = f.shows.nimrod; x.set_process(false); s.parts.captains.wake("nimrod"); var fight: Captains.Fight = s.parts.captains.fights.nimrod
+	var m: Vector2 = x.Way.shield({}, 6)[0]; var to := Keeps.frame(w.terrain, "nimrod"); var at: Vector2 = to * (m + Vector2(0, -1.0)); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos
+	var way_: Vector2 = to.basis_xform(Vector2(0, 1)); var want := Vector3(way_.x, 0.0, way_.y)
+	ok(x.shoving(w.player.pos, want) == [6, 0, 1] and x.shoving(w.player.pos, -want).is_empty(), "walking against it, not from it: %s" % [x.shoving(w.player.pos, want)])
+	x.ask(["push", 6, 0, 1]); ok(fight.way.shields.has(6), "the push reaches the host")
+	w._on("captain_x", ["nimrod", "shield", 6, m.x, m.y + 2.0, 0, true]); var k: KeepView = w.feature("keep").props("nimrod")
+	for i in 10: k._roll(1.0 / 60.0)
+	ok(k._rolls[6][0].y > m.y and k._rolls[6][0].y < m.y + 2.0, "it glides: %s" % [k._rolls[6]])
+	x._lamps(false); k.fires(true); ok(k.snuffed, "news of the keep leaves the dark"); x._lamps(true); ok(not k.snuffed, "until he falls")
+	w._on("captain_x", ["nimrod", "hunt", 10, at.x, at.y]); ok(x.hunts.size() == 1, "an arrow from a hatch"); var hp: float = w.my_stat()[2]
+	for i in 80: x._process(1.0 / 60.0)
+	ok(x.hunts.is_empty(), "and it lands: %s of %s" % [w.my_stat()[2], hp])
+	w._on("captain_x", ["nimrod", "whole"]); ok(x.shields.is_empty(), "whole again")
+	Net.set_process(true); Net.stop(false); w.free()

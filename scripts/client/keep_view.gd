@@ -164,24 +164,24 @@ static func court(keep: String) -> Dictionary:
 		var t: Vector2i = todo.pop_back(); if seen.has(t) or "#DIG ".contains(Keeps.at(keep, t.x, t.y)): continue
 		seen[t] = true; for d: Vector2i in SIDES: todo.append(t + d)
 	return seen
-## The chambers, halls and passages of a keep: [{bits, tiles}]. `bits` are the numbers of `lay`'s enemies that stand in one, bit n for n, and 9 for a room with a keeper only.
-static func chambers(keep: String) -> Array:
-	var o := []; var seen := {}
+const RULES := "res://scripts/sim/parts/keep.gd"   ## whose `plan` says which chamber a tile belongs to, so that its numbers and the ones seen here are the same
+## Chamber number -> its tiles. The numbers are the bits of `awake`, `cleared` and `caskets` in what the host says.
+static func chambers(keep: String) -> Dictionary:
+	var of: Dictionary = load(RULES).plan(keep).of if ResourceLoader.exists(RULES) else _plain(keep); var o := {}
+	for t: Vector2i in of: if of[t] > 0: o.get_or_add(of[t], []).append(t)
+	return o
+## Without rules: the number that stands in a room, whatever lies between doors.
+static func _plain(keep: String) -> Dictionary:
+	var o := {}
 	for r in Keeps.N:
 		for c in Keeps.N:
-			var from := Vector2i(c, r); if seen.has(from) or not Keeps.inside(Keeps.at(keep, c, r)) or "DIG".contains(Keeps.at(keep, c, r)): continue
-			var q := {bits = 0, tiles = []}; var todo: Array[Vector2i] = [from]; var keeper := false
+			var todo: Array[Vector2i] = [Vector2i(c, r)]; var room := []; var n := 9
 			while not todo.is_empty():
-				var t: Vector2i = todo.pop_back(); var k := Keeps.at(keep, t.x, t.y); if seen.has(t) or not Keeps.inside(k) or "DIG".contains(k): continue
-				seen[t] = true; q.tiles.append(t); keeper = keeper or k == "K"; if k.is_valid_int(): q.bits |= 1 << k.to_int()
+				var t: Vector2i = todo.pop_back(); var k := Keeps.at(keep, t.x, t.y); if o.has(t) or " #UDGI".contains(k): continue
+				o[t] = 0; room.append(t); if k >= "1" and k <= "9": n = mini(n, int(k))
 				for d: Vector2i in SIDES: todo.append(t + d)
-			if keeper and q.bits == 0: q.bits = 1 << 9
-			o.append(q)
+			for t: Vector2i in room: o[t] = n
 	return o
-## The number of the chamber a tile lies in, 9 if it has none.
-static func chamber(rooms: Array, t: Vector2i) -> int:
-	for q: Dictionary in rooms: if t in q.tiles: for n in range(1, 10): if q.bits & 1 << n: return n
-	return 9
 ## How high the head of a hammer hangs at `t` seconds of the shared clock. `late`: it goes half a round after the others.
 static func hammer(t: float, late: bool) -> float:
 	var p := fposmod(t / BEAT.hammer + (0.5 if late else 0.0), 1.0); var lift: float = Keeps.HAZARD.tubal_hammer.lift
@@ -191,6 +191,7 @@ static func hammer(t: float, late: bool) -> float:
 ## How high the fire stands over the gratings at `t`, 0 to 1. It hurts above a half.
 static func breath(t: float) -> float: var p := fposmod(t / BEAT.breath, 1.0); return smoothstep(0.60, 0.68, p) * (1.0 - smoothstep(0.93, 1.0, p))
 
+func leaf_open() -> bool: return _want.get("leaf", 0.0) > 0.5
 func build(ter: Terrain, keep: String) -> void:
 	id = keep; house = Keeps.IDS.find(id); var u: Dictionary = STYLE[id]; var m := Keeps.middle(ter, id)
 	transform = Transform3D(Basis(Vector3.UP, -Keeps.turn(id) * PI * 0.5), Vector3(m.x, Keeps.floor_y(ter, id), m.y)); add_child(near); add_child(far); far.visible = false
@@ -240,8 +241,8 @@ func _light(L: Dictionary, u: Dictionary) -> void:
 func _go(key: String, to: float, at_once: bool) -> void:
 	if at_once: _now[key] = to; _want[key] = to; _apply(key)
 	elif _want.get(key, 0.0) != to: _want[key] = to; if not _now.has(key): _now[key] = 0.0
-## How many of the two bars before the inner gate have fallen.
-func bars(n: int, at_once := false) -> void: for i in 2: _go("bar%d" % i, float(i < n), at_once)
+## Which of the two bars before the inner gate have fallen: bit 0 the lower, bit 1 the upper.
+func bars(mask: int, at_once := false) -> void: for i in 2: _go("bar%d" % i, float(mask & 1 << i != 0), at_once)
 ## The leaves of the inner gate: they sink into the ground to open.
 func gate(open: bool, at_once := false) -> void: _go("leaf", float(open), at_once)
 func angel(free: bool, at_once := false) -> void: _go("grate", float(free), at_once); _go("bonds", float(free), at_once)

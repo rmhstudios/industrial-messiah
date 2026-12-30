@@ -4,14 +4,14 @@ extends Feature
 
 signal at_gate(id: String, at: Transform3D)   ## you stand before a standing keep for the first time in this world, for whoever plays a scene there
 
-const BOND := 3.0; const CALL := 5           ## seconds of holding until the angel is free, seals of wrath that call a captain back. The host judges both
 const FAR_AT := 150.0; const BACK := 10.0    ## metres to the middle beyond which only the shape is drawn, and how much further it takes to change back
 const LAMPS := [6, 8]; const LIT := 90.0; const FADE := 3.5   ## lamps that cast shadows and lamps that do not, metres up to which one is lit, how much of it comes or goes in a second
 const DOOR := 0.4                            ## seconds in which the light changes under a door
 
+var K: Dictionary = load("res://scripts/data.gd").get_script_constant_map().get("KEEPS", {})   ## Data.KEEPS: how long to hold, how near to stand, seals. The host judges all of it
 var keeps := {}          ## id -> KeepView
 var rows := {}           ## id -> [house, flags, awake, cleared, caskets, living, captain]
-var _seen := {}          ## id -> {chamber by its place in `KeepView.chambers`: you have been in it}
+var _seen := {}          ## id -> {chamber number: you have been in it}
 var _rooms := {}         ## id -> KeepView.chambers
 var _slots := []         ## [light, lamp it shows or [], how much of it]. The first `LAMPS[0]` cast shadows
 var _far := {}; var _near := {}; var _lamp_t := 0.0; var _wanted := [[], []]
@@ -38,16 +38,21 @@ func stands(k: String) -> bool: return flags(k) & 1 != 0
 
 # ---------------------------------------------------------------- what the host says
 func state(d: Dictionary) -> void:
+	var told := {}
 	for r: Array in d.get("k", []):
-		var k: String = Keeps.IDS[r[0]]; var first: bool = not rows.has(k) or not keeps[k].visible; rows[k] = r; _show(k, first)
+		var k: String = Keeps.IDS[r[0]]; var first: bool = not rows.has(k) or not keeps[k].visible; rows[k] = r; told[k] = true; _show(k, first)
+	for k: String in rows.keys(): if not told.has(k): rows.erase(k); keeps[k].visible = false   # no keep in this world, or not under its rules
 func _show(k: String, at_once: bool) -> void:
 	var v: KeepView = keeps[k]; var f := flags(k); var up := f & 1 != 0; var beaten := f & 32 != 0
 	v.visible = up or beaten; if not v.visible: return
 	v.fall(not up, at_once); if not up and v.falling(): _dust(v)
-	v.fires(up); v.bars(2 if beaten else int(f & 2 != 0) + int(f & 4 != 0), at_once)
-	var open: bool = beaten or f & 6 == 6 and f & 8 == 0; if not at_once and v._want.get("leaf", 0.0) != float(open): Sfx.play("clang", v.world_at(Keeps.pairs(k, "I")[0][0], 2.0), 1.0, 0.6)
+	v.fires(up); v.bars(3 if beaten else f >> 1 & 3, at_once)
+	var open: bool = f & 8 == 0 and (beaten or f & 6 == 6); if not at_once and v.leaf_open() != open: Sfx.play("clang", v.world_at(Keeps.pairs(k, "I")[0][0], 2.0), 1.0, 0.6)
 	v.gate(open, at_once); v.angel(f & 16 != 0, at_once)
-	var c := Keeps.all(k, "c"); for i in c.size(): v.casket(i, rows[k][4] & 1 << KeepView.chamber(_rooms[k], c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
+	var c := Keeps.all(k, "c"); for i in c.size(): v.casket(i, rows[k][4] & 1 << _chamber(k, c[i]) != 0 or _sure.has("%s/%d" % [k, i]), at_once)
+func _chamber(k: String, t: Vector2i) -> int:
+	for n: int in _rooms[k]: if t in _rooms[k][n]: return n
+	return 0
 func _dust(v: KeepView) -> void: for i in 24: var q := Vector2(-34.0 + 68.0 * fmod(i * 0.618, 1.0), 33.0 * (1.0 if i % 2 else -1.0)); w.fx.burst("land", v.world_at(q if i % 3 else Vector2(q.y, q.x), 1.0))
 
 # ---------------------------------------------------------------- what you can do there
@@ -60,31 +65,34 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var q := _where(p.pos); var k: String = q[0]; if k == "" or not rows.has(k) or not keeps[k].visible: return {}
 	var v: KeepView = keeps[k]; var f := flags(k); if absf(p.pos.y - v.position.y) > 2.0: return {}
 	var a: Vector2 = Keeps.pairs(k, "a")[0][0]
-	if f & 1 and not f & 16 and q[1].distance_to(a) < 3.0 and _facing(dir, v.world_at(a)): return {use = "bond", keep = k, text = "Free the angel (hold)"}
+	if f & 1 and not f & 16 and q[1].distance_to(a) < float(K.get("bond", 3.0)) and _facing(dir, v.world_at(a)): return {use = "bond", keep = k, text = "Free the angel (hold)"}
 	var c := Keeps.all(k, "c")
 	for i in c.size():
-		var s := Keeps.spot(c[i].x, c[i].y); var n := KeepView.chamber(_rooms[k], c[i])
-		if f & 1 and q[1].distance_to(s) < 2.3 and not rows[k][4] & 1 << n and not _sure.has("%s/%d" % [k, i]) and _facing(dir, v.world_at(s)): return {use = "casket", keep = k, n = n, i = i, text = "Open"}
+		var s := Keeps.spot(c[i].x, c[i].y); var n := _chamber(k, c[i])
+		if f & 1 and q[1].distance_to(s) < float(K.get("casket", 2.6)) and not rows[k][4] & 1 << n and not _sure.has("%s/%d" % [k, i]) and _facing(dir, v.world_at(s)): return {use = "casket", keep = k, n = n, i = i, text = "Open"}
 	var al: Vector2 = Keeps.pairs(k, "A")[0][0]
-	if f & 32 and q[1].distance_to(al) < 2.8 and _facing(dir, v.world_at(al)): return {use = "altar", keep = k, text = "Altar"}
+	if f & 32 and q[1].distance_to(al) < float(K.get("altar", 3.5)) and _facing(dir, v.world_at(al)): return {use = "altar", keep = k, text = "Altar"}
 	return {}
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
 		"bond": _hold = 0.0; _keep = t.keep; return true
-		"casket": Net.send("casket", [t.keep, t.n]); _sure["%s/%d" % [t.keep, t.i]] = 2.0; keeps[t.keep].casket(t.i, true); Sfx.play("open", w.player.pos); return true
+		"casket":
+			Net.send("casket", [t.keep, t.n]); var r: Array = rows[t.keep]   # it opens at once where the host will let it: a cleared chamber, or a keep that is beaten
+			if r[3] & 1 << t.n or r[1] & (32 | 64): _sure["%s/%d" % [t.keep, t.i]] = 2.0; keeps[t.keep].casket(t.i, true); Sfx.play("open", w.player.pos)
+			return true
 		"altar": _altar = t.keep; w.hud.open(id); return true
 	return false
 func released(_a: String) -> void: _hold = -1.0
 func page_size() -> Vector2: return Vector2(520, 200)
 ## What the altar offers: the captain again for seals, and what is to become of the keep.
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "Altar"); var h := UI.h(12); c.add_child(h); var k := _altar; if k == "": return
-	var f := flags(k); var add := func(t: String, what: String, on: bool) -> void:
+	var k := _altar; var names: Array = K.get("names", []); w.hud._head(c, names[Keeps.IDS.find(k)] if k and names else "Altar"); var h := UI.h(12); c.add_child(h); if not rows.has(k): return
+	var f := flags(k); var seals: int = K.get("seals", 5); var add := func(t: String, what: String, on: bool) -> void:
 		var b := UI.button(t, func() -> void: Net.send("altar", [k, what]); w.hud.close()); b.disabled = not on; h.add_child(b)
-	add.call("Call him back · %d seals" % CALL, "call", w.my_stat()[3].get("seal", 0) >= CALL)
+	if f & 32 and rows[k][6] == 3: add.call("Call him back · %d seals" % seals, "call", w.my_stat()[3].get("seal", 0) >= seals)
 	if f & 1:
-		if not f & 64: add.call("Let it stand", "stand", true)
-		add.call("Let it fall", "fall", true)
+		if f & 32 and not f & 64: add.call("Let it stand", "stand", true); add.call("Let it fall", "fall", true)
+		elif f & 64: add.call("Let it fall", "fall", true)
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
@@ -102,8 +110,8 @@ func _holding(dt: float) -> void:
 	var t: Dictionary = w.player.target; var on: bool = _hold >= 0.0 and t.get("by", "") == id and t.get("use", "") == "bond"
 	_hold = _hold + dt if on else -1.0; _ring.visible = on
 	if not on: return
-	_ring.value = _hold / BOND; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
-	if _hold >= BOND: Net.send("bond", [_keep]); _hold = -1.0; _ring.visible = false
+	var long: float = K.get("hold", 3.0); _ring.value = _hold / long; _ring.position = _ring.get_parent_control().size * 0.5 + Vector2(36, -27)
+	if _hold >= long: Net.send("bond", [_keep]); _hold = -1.0; _ring.visible = false
 func _roofed(k: String, v: KeepView, p: Vector3) -> bool:
 	var q := Keeps.to_map(w.terrain, k, Vector2(p.x, p.z)); var c := Keeps.tile(q)
 	return not v.down and p.y - v.position.y < float(Keeps.HIGH[k]) + 1.5 and Keeps.inside(Keeps.at(k, c.x, c.y)) and Keeps.roofed(k, c.x, c.y)
@@ -111,7 +119,7 @@ func _roofed(k: String, v: KeepView, p: Vector3) -> bool:
 func _under(k: String, v: KeepView, cam: Vector3) -> void:
 	if _roofed(k, v, cam): w.sky.hush = [KeepView.STYLE[k].shade, KeepView.STYLE[k].dim]
 	var q := _where(w.player.pos); if q[0] != k or v.down: return
-	var t := Keeps.tile(q[1]); for i in _rooms[k].size(): if t in _rooms[k][i].tiles: _seen[k][i] = true
+	var n := _chamber(k, Keeps.tile(q[1])); if n: _seen[k][n] = true
 ## The nearest flames are lamps: six with shadows, eight without. A lamp that is wanted no more goes out slowly before it lights another.
 func _lamps(dt: float, cam: Vector3) -> void:
 	_lamp_t -= dt
@@ -156,9 +164,9 @@ func on_map(m: Control, to_map: Callable, k: float) -> void:
 		if not stands(n): continue
 		var f := Keeps.frame(w.terrain, n); var cell := Vector2.ONE * (Keeps.TILE * k + 0.6); var walls := {}; var floors := []
 		var bits: int = rows[n][2] | rows[n][3]
-		for i in _rooms[n].size():
-			var q: Dictionary = _rooms[n][i]; if not _seen[n].has(i) and not q.bits & bits: continue
-			for t: Vector2i in q.tiles:
+		for i: int in _rooms[n]:
+			if not _seen[n].has(i) and not bits & 1 << i: continue
+			for t: Vector2i in _rooms[n][i]:
 				floors.append(t)
 				for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]: if "#U".contains(Keeps.at(n, t.x + d.x, t.y + d.y)): walls[t + d] = true
 		for l in [[floors, Color(UI.BONE, 0.75)], [walls.keys(), Color(UI.INK, 0.9)]]:

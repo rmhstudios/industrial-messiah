@@ -42,6 +42,7 @@ const ROWS := {
 	run_over = [18, ["And the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "And {who} drove by, and {other} was moved out of the way, and out of the sandals.", "And {other} stood upon the golden track to see whether the horses would stay. And they stayed not.", "And there was one upon the track, and then there was none."]],   # 2 Kings 9:20
 	chariot_bought = [16, ["And, behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder; and {who} had but asked for a ride home.", "And, behold, the mountain was full of horses and chariots of fire, and no man could find a place to walk.", "And {who} brought forth a chariot, and named it {other}, and was the last to get out.", "And the horses were fed with fire, and left nothing over."]],   # 2 Kings 2:11, 6:17
 	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
+	sample = [12, ["As cold waters to a thirsty soul, so is good news from a far country.", "And, behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh; and {who} gave them {what} besides.", "And {who} stood among the merchants, and praised {what} until the evening.", "And the merchants spake of {what} in every city, and of {who} in none."]],   # Prov 25:25, Gen 37:25
 	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
 	removed = [5, ["Remove not the ancient landmark, which thy fathers have set.", "And {who} took away {what}, and gave no reason.", "And that which was built was unbuilt; ask of {who}."]],   # Prov 22:28
 	sold = [5, ["It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "And {who} came down from the market with {what}, and went softly.", "And {who} sold, and the merchants smiled also."]],   # Prov 20:14
@@ -52,6 +53,7 @@ const ROWS := {
 const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 1:5
 const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
 const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
+const _WARES := {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores"}   ## goods that are counted. The others are called as they are
 const QUIET := ["rose", "ripe", "swung", "felled", "fed"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
@@ -91,6 +93,7 @@ static func what(key: String, data: Array) -> String:
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
+		"sample": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
 		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:

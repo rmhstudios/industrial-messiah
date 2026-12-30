@@ -4,10 +4,10 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 32.9 h | 50 min | 27 min | +124 % |
+| Solo | 33.1 h | 50 min | 27 min | +118 % |
 | Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
-| Group of 4 | 32.3 h | 54 min | 26 min | +107 % |
-| Group of 8 | 31.3 h | 51 min | 25 min | +108 % |
+| Group of 4 | 32.2 h | 54 min | 25 min | +107 % |
+| Group of 8 | 31.2 h | 53 min | 29 min | +107 % |
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
@@ -24,10 +24,10 @@ Four and eight people are closest to the limit, so more orders were played for t
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 31.8 h | 49 min | 28 min | +127 % |
-| Group of 2 | 32.9 h | 51 min | 25 min | +108 % |
-| Group of 4 | 31.1 h | 50 min | 27 min | +108 % |
-| Group of 8 | 30.3 h | 51 min | 29 min | +111 % |
+| Solo | 32.2 h | 47 min | 28 min | +127 % |
+| Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
+| Group of 4 | 31.6 h | 50 min | 25 min | +110 % |
+| Group of 8 | 30.3 h | 50 min | 31 min | +111 % |
 
 The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
 
@@ -171,6 +171,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
+| What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

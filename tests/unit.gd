@@ -33,6 +33,49 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## A sample lifts a price that has fallen, never above the most, and less the more people are here.
+func test_caravan_price() -> void:
+	var C := Data.CARAVAN; ok(is_equal_approx(Caravan.lifted(4.0, 10.0, 1.0, 1), 4.0 * exp(C.lift)) and Caravan.lifted(9.0, 10.0, 1.0, 1) == 10.0 * C.high, "from 40 %% to %.1f, and no higher than the most" % Caravan.lifted(4.0, 10.0, 1.0, 1))
+	ok(Caravan.lifted(13.0, 10.0, 1.0, 1) == 13.0 and Caravan.lifted(1.0, 10.0, 1.0, 0) == Caravan.lifted(1.0, 10.0, 1.0, 1), "nothing is made cheaper"); var was := INF
+	for q in [[1.0, 1], [2.0, 2], [2.0, 4], [2.0, 8]]: var x := Caravan.lifted(1.0, 10.0, q[0], q[1]); ok(x < was and x > 1.0, "%s: %.2f" % [q, x]); was = x
+	var worth := func(k): return Data.ITEMS[k].value
+	var low := func(k): return Data.ITEMS[k].value * (0.4 if k == "canned" else 1.0)
+	ok(Caravan.pick({raw_spice = 60, canned = 20}, "", worth, low, 1.0, 1) == "canned" and Caravan.pick({raw_spice = 60, canned = 20}, "canned", worth, low, 1.0, 1) == "raw_spice", "what gains most, but not what they had last")
+	ok(Caravan.pick({canned = C.sample - 1, nonsense = 99}, "", worth, low, 1.0, 1) == "" and Caravan.pick({plate = 50}, "", worth, func(k): return Data.ITEMS[k].value * C.high, 1.0, 1) == "", "nothing that is too little, unknown or as dear as can be")
+## Whoever stands among them gives twenty of one thing. The price rises, falls again by itself and by selling, and they are gone to another place.
+func test_caravan() -> void:
+	var C := Data.CARAVAN; var s := sim(); s.raid_t = 1e9; var said := []; s.emit = func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	s.join(1, "A"); var c: Caravan = s.parts.caravan; var p: Sim.P = s.players[1]; s.level = C.level - 1; c.second(); ok(not c.at.is_finite() and c.state().is_empty() and c.keep().is_empty(), "nobody before their rank")
+	s.level = C.level; c.second(); ok(c.at.is_finite() and s.fac.kept(c.at) and said.size() == 1, "they come, and it is said once: %s" % [said]); ok(s.fac._barred(c.at) == "The merchants are camped here", "nobody builds in their camp")
+	var give := func(k: Variant) -> bool: var was := c.camps; s.request(1, "sample", [k]); return c.camps > was
+	s.market_sell("canned", 1000); var low := s.price("canned"); p.pack = {canned = 45, plate = 19, raw_spice = 20}; p.pos = s.terrain.at(c.at + Vector2(C.reach + 5.0, 0)); ok(not give.call("canned"), "not from afar"); p.pos = s.terrain.at(c.at)
+	for k in ["plate", "nonsense", 7, null, ["canned"], {}]: ok(not give.call(k), "nothing for %s" % [k])
+	s.request(1, "sample", []); p.dead = 5.0; ok(not give.call("canned"), "nor of the dead"); p.dead = 0.0; p.on = 3; ok(not give.call("canned"), "nor from a seat"); p.on = 0; ok(p.pack == {canned = 45, plate = 19, raw_spice = 20} and is_equal_approx(s.price("canned"), low), "all of that cost nothing")
+	var at := c.at; var told := []; s.add_part("ear", Ear.new(told)); ok(give.call("canned") and p.pack.canned == 45 - C.sample, "a sample out of the pack"); ok(is_equal_approx(s.price("canned"), Caravan.lifted(low, s.value("canned"), 1.0, 1)), "%.2f, then %.2f" % [low, s.price("canned")]); ok(["sample", "A", ["canned"]] in told, "it is told: %s" % [told])
+	ok(c.at.distance_to(at) >= C.apart and not s.fac.kept(at) and s.fac.kept(c.at) and c.state() == {at = c.at, last = "canned"}, "they have moved %.0f m" % c.at.distance_to(at)); p.pos = s.terrain.at(c.at); ok(not give.call("canned"), "not the same twice"); ok(give.call("raw_spice") and not p.pack.has("raw_spice"), "but another thing, the last of it")
+	var top := s.price("raw_spice"); ok(is_equal_approx(top, s.value("raw_spice") * C.high) and s.glut.raw_spice < 0.0 and is_equal_approx(s.slow_state().price.raw_spice, snappedf(top, 0.001)), "above what it is worth, and everybody hears of it")
+	c.last = ""; p.pack = {raw_spice = 50}; p.pos = s.terrain.at(c.at); ok(not give.call("raw_spice") and p.pack.raw_spice == 50, "it cannot sell for more, so they take none")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.price("raw_spice"), top), "a high price is kept"); s._second(); ok(s.price("raw_spice") < top and s.price("raw_spice") > s.value("raw_spice") * 1.2, "and fades slowly")
+	var gain := s.market_sell("raw_spice", 100); ok(gain > 100.0 * s.value("raw_spice") and s.price("raw_spice") < top, "selling brings more, and brings it down")
+	s.glut = {raw_spice = -0.6, canned = -0.4}; s._second(); ok(s.glut.has("raw_spice") and not s.glut.has("canned"), "until all is as it was")
+## On solid, level ground, neither at the door nor at the end of the world, and in the same place when the world is opened again.
+func test_caravan_camp() -> void:
+	var C := Data.CARAVAN; var worst := 0
+	for sd in [1, 3, 5, 42]:
+		var s := Sim.new(sd); s.old_hub(); s.raid_t = 1e9; s.join(1, "A"); s.level = 5; var c: Caravan = s.parts.caravan; c.second(); var had := Vector2.INF
+		for i in 12:
+			var ter := s.terrain; ok(c.at.is_finite(), "world %d, camp %d" % [sd, i]); if not c.at.is_finite(): break
+			var d := c.at.distance_to(s.home()); ok(d >= C.near and d <= C.far and (not had.is_finite() or had.distance_to(c.at) >= C.apart), "%.0f m out" % d); ok(range(8).all(func(k): var q: Vector2 = c.at + Vector2.from_angle(k * TAU / 8.0) * 5.0; return ter.is_rock(q.x, q.y) and not ter.wet(q.x, q.y) and absf(ter.height(q.x, q.y) - ter.height(c.at.x, c.at.y)) <= C.flat), "level and dry")
+			had = c.at; var t0 := Time.get_ticks_usec(); c._go(); worst = maxi(worst, Time.get_ticks_usec() - t0); for k in 40: if not c.at.is_finite(): c.second()
+		var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.caravan.at == c.at and t.fac.kept(c.at) and t.parts.caravan.camps == c.camps, "kept in the save"); ok(t.parts.caravan.state() == c.state(), "and told alike")
+		for bad in [{}, {at = 3, last = 4, camps = "x"}, {at = Vector2(NAN, 0), last = "nonsense", camps = 2}, {at = Vector2(1e9, 0), camps = 1}, {at = Vector2(300, 0), camps = -1}]: var n_: int = s.fac.keep_out.size(); c.take(bad); ok(not c.at.is_finite() and c.last == "" and s.fac.keep_out.size() <= n_, "%s is no camp" % [bad])
+		c.second(); s.parts.flood.phase = 1; c.second(); ok(not c.at.is_finite(), "gone when the world ends")
+	print("  caravan: the longest look took %.1f ms" % (worst / 1000.0))
+class Ear extends Part:
+	var l: Array
+	func _init(to: Array) -> void: l = to
+	func heard(what: String, who: String, data: Array) -> void: l.append([what, who, data])
+
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share
@@ -2128,8 +2171,8 @@ func test_verses() -> void:
 	ok(Verses.ordinal(1) == "first" and Verses.ordinal(9) == "ninth" and Verses.ordinal(12) == "twelfth" and Verses.ordinal(20) == "twentieth" and Verses.ordinal(21) == "twenty-first" and Verses.ordinal(40) == "fortieth" and Verses.ordinal(99) == "ninety-ninth", "ordinals"); ok([100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal) == ["100th", "101st", "102nd", "103rd", "111th", "112th", "113th", "122nd"], "and large ones: %s" % [[100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal)])
 	ok(Verses.count(1) == "one" and Verses.count(12) == "twelve" and Verses.count(13) == "13", "counts"); ok(Verses.clean("") == "a certain labourer" and Verses.clean(" \n\t") == "a certain labourer" and Verses.clean("Da\nna\u0007") == "Dana" and Verses.clean("A".repeat(24)) == "A".repeat(24) and Verses.clean("A".repeat(40)) == "A".repeat(24) + "…", "names")
 	ok(Verses.fill("{who} and {what}, {none}{", {who = "{what}", what = "{who}"}) == "{what} and {who}, {", "nothing in a name is filled in again"); ok(Verses.ROWS.size() >= 30, "%d rows" % Verses.ROWS.size())
-	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"]}
-	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs"}
+	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"], sample = ["canned"]}
+	var thing := {built = "the refiner's fire", removed = "the stream", lost = "the watching eye", rank = "Tiller", research = "Manna harvester", raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235 talents", giant_lost = "the leviathan", ate = "dust", plague = "frogs", sample = "pots of manna"}
 	for k in thing: ok(Verses.what(k, about[k]) == thing[k], "%s: %s" % [k, Verses.what(k, about[k])])
 	for q in [["seller", "the Tower of Babel"], ["statue", "the Colossus of the Messiah"], ["repair", "the balm of Gilead"], ["garage", "the ark"], ["room", "a whole room"]]: ok(Verses.what("built", [q[0]]) == q[1], Verses.what("built", [q[0]]))
 	for q in [[0.2, "not one whole talent"], [1.0, "one talent"], [1.4, "one talent"], [2.0, "2 talents"]]: ok(Verses.what("sold", [q[0]]) == q[1], Verses.what("sold", [q[0]]))
@@ -2292,7 +2335,7 @@ func test_blade_in_view() -> void:
 		ok(least >= 3, "%s, looking %.2f: at least %d of 10 are seen" % [q[0], pitch, least])
 
 func test_wordings() -> void:
-	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]]}
+	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]], sample = Data.ITEMS.keys().map(func(k): return [k])}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])
 	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
 	var bad := RegEx.create_from_string("[{}]|  | [,.;:!?]|\\b(\\w+) \\1\\b|\\b(the|a|an) (the|a|an)\\b|\\b(1|one) (talents|times|works)\\b|certain labourer|\\b(babel|gilead|messiah|eden|pison|gihon|hiddekel|euphrates|colossus|tower of)\\b"); var end := RegEx.create_from_string("^[A-Z].*[.!?]$"); var all := 0
@@ -2306,7 +2349,7 @@ func test_wordings() -> void:
 	ok(all > 5000, "%d lines" % all)
 	for c in Data.FRUIT.curses: var name: String = Data.FRUIT.curses[c].name; ok(not Verses.what("ate", ["", c]).contains(name.left(1) + name.substr(1)), "small letters: " + name)
 	var book := "\n".join(Verses.ROWS.values().map(func(q): return "\n".join(q[1])))
-	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;"]: ok(book.contains(q), "as it is written: " + q)
+	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;", "As cold waters to a thirsty soul, so is good news from a far country.", "behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh"]: ok(book.contains(q), "as it is written: " + q)
 ## The row a line was made from.
 func kind_of(line: String) -> String:
 	for k in Verses.ROWS: for t: String in Verses.ROWS[k][1]:

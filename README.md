@@ -155,4 +155,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To publish a new version, raise `VERSION` in `scripts/data.gd` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.

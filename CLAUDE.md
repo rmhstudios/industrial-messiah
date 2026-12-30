@@ -59,6 +59,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
 | `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
+| `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Keeps every dab of paint on its place in the world. See "The painter" in `docs/RENDERING.md` |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
@@ -124,3 +125,4 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 - `RenderSceneData.get_cam_projection()` is already reversed-Z. Its near and far values are useless, use the camera's.
 - `.txt` shader files ship only because `export_presets.cfg` has them in `include_filter`.
 - Several games starting at once on a cold shader cache can crash the software Vulkan driver. Start one first.
+- Materials from `Mats` live as long as the game runs. A texture they hold must be made once and written to, never replaced: with a second world or the mirror of the menu everybody froze and held nothing.

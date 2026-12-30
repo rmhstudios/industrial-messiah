@@ -110,6 +110,18 @@ func test_menu_pages() -> void:
 	for p in ["new", "load", "join", "settings", "credits"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
+## Everybody moves and holds what they hold in the second world of an evening, too, and after a look into the mirror of the menu.
+func test_figures_again() -> void:
+	var a := Figures.new(); add_child(a); a.nat.spawn(0, 1.0); a.update(0.016, Vector3.ZERO); var m := Mats.slot("cloth", 0, true); var d := Mats.dyed("cloth", 6); a.free()
+	var b := Figures.new(); add_child(b); var i := b.nat.spawn(0, 1.0); b.nat.put(i, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, Figures.LAMP, 0.0, 0.0); for k in 60: b.update(0.016, Vector3.ZERO)
+	for q in [["joints", Mats.joints], ["capes", Mats.capes]]: ok(m.get_shader_parameter(q[0]) == q[1] and d.get_shader_parameter(q[0]) == q[1], "%s: the one that is written to" % q[0])
+	ok(d.get_shader_parameter("guise") == Mats.guise, "and the colours"); ok(Mats.slot("cloth", 0, true) == m, "with the materials of before"); b.free()
+## From behind the garden is as thick around you as through your own eyes, and to look from one to the other plants nothing anew.
+func test_view_behind() -> void:
+	var w := world(false); var p := w.player; await frames(3); p.puppet = false; p.control = true; p.camera_owned = true; p.pos = w.terrain.at(Vector2(60, 90)); p.dist = 12.0; p.first_person = true; p._in = 1.0; await frames(3)
+	var own := w.middle(); ok(own.distance_to(w.cam_pos()) < 0.01, "through your own eyes: where they are"); p.first_person = false; p._in = 0.0; await frames(90)
+	ok(w.cam_pos().distance_to(p.pos) > 5.0, "from behind the camera stands off: %.1f m" % w.cam_pos().distance_to(p.pos)); ok(w.middle().distance_to(own) < 2.5, "and the middle stays with you: %.1f m" % w.middle().distance_to(own))
+	ok(w.figs.close > w.cam_pos().distance_to(p.pos), "your own body is drawn in full"); p.camera_owned = false; ok(w.middle() == w.cam_pos(), "a film looks for itself"); leave(w)
 ## Hopping: straight on you win nothing, with the view turning you do, and as much at 30 pictures a second as at 240.
 func test_hop() -> void:
 	var fly := func(fps: float, sec: float, turn: float) -> float:   # turn: radians a second, with A held

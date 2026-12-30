@@ -105,6 +105,10 @@ beat={
 "type": "float",
 "value": 0.0
 }
+middle={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 rumble={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

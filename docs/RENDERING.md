@@ -6,6 +6,14 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 `shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. Whatever hides behind a stroke need not be drawn finely.
 
+**The paint lies on the world, not on the screen.** `Daubs` (`scripts/client/daubs.gd`, `shaders/daubs.glsl`) remembers for every dab the place in the world it was set down on, and says each picture where that is seen now. So strokes stay on the ground, a wall or a passing harvester while you walk, and near ones go by faster than far ones.
+
+- Dabs keep their size on the screen. Where they drift apart a new one grows in between, where two share a tile the younger shrinks away
+- What moves by itself takes its dabs along, by the motion the engine notes for upscaling. The sky only turns
+- A dab whose place is hidden by now lets go. Depth is compared with everything around the place, or waving grass would shake them all off
+- It runs right after the world is drawn, before `post.gdshader`, on whatever camera is looked through (`World.drift` puts it there). Without it (the mirror) dabs lie on a grid that turns with the view
+- Nothing else in the painter may be fixed to the screen: specks belong to a dab (`grit`), only the rim and the finest noise are the lens
+
 ## Ground
 
 `shaders/sand.gdshader`. Meadow colours, manna tint and depletion from a 256 x 256 map. Footprints, tracks and craters come from `NativeSand`: a wrapping height window around the camera. Red is depth, green is loose ground that catches light. Prints fill in with wind, faster in storms.
@@ -13,6 +21,8 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 ## Plants, leaves, water
 
 See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The processor only moves loose leaves and the water near the viewer. For that see "Moving water" there: a shallow water simulation in Rust, 320 x 320 cells of 12.5 cm, read by the shaders as one small texture.
+
+**Thick grass, flowers and full trees stand around `World.middle()`**, not around the camera: from behind that is you. The shaders read it as the global `middle`. A change from your own eyes to the view from behind therefore plants nothing anew. `Player._away` lets the camera go 60 m off, `Garden.BACK` allows for that.
 
 ## Surfaces
 

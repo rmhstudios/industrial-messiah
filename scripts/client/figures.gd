@@ -13,8 +13,10 @@ const NEAR := 4.5; const MID := 15.0   ## metres up to which the first two are d
 var nat := NativeFigures.new(); var rids: Array[RID] = []; var img: Image; var arc := MeshInstance3D.new()
 
 func _ready() -> void:
-	nat.setup(ROWS); img = Image.create_empty(WIDTH, ROWS, false, Image.FORMAT_RGBAF); Mats.joints = ImageTexture.create_from_image(img); Mats.capes = ImageTexture.create_from_image(Image.create_empty(357, 25, false, Image.FORMAT_RGBAF))
-	_paint = Image.create_empty(16, LOOKS, false, Image.FORMAT_RGBAH); _row(0, Look.plain()); Mats.guise = ImageTexture.create_from_image(_paint)
+	nat.setup(ROWS); img = Image.create_empty(WIDTH, ROWS, false, Image.FORMAT_RGBAF)
+	if Mats.joints == null: Mats.joints = ImageTexture.create_from_image(img); Mats.capes = ImageTexture.create_from_image(Image.create_empty(357, 25, false, Image.FORMAT_RGBAF))   # once for as long as the game runs: every material keeps the one it was made with, and a second world or the mirror in the menu shares the materials
+	_paint = Image.create_empty(16, LOOKS, false, Image.FORMAT_RGBAH); _row(0, Look.plain())
+	if Mats.guise == null: Mats.guise = ImageTexture.create_from_image(_paint)
 	_model("worker", 1); _model("trooper"); _model("champion")
 	nat.usual(_parts(Look.plain(), PackedInt32Array(), true)); _part(Look.ROBE, LEAVES, true); for i: int in [Look.ROBE, Look.CROWN]: _part(i, LINEN[i], true)
 	var am := ShaderMaterial.new(); am.shader = load("res://shaders/arc.gdshader"); am.set_shader_parameter("noise_t", Mats.tex("noise")); arc.mesh = ArrayMesh.new(); arc.material_override = am; arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arc.extra_cull_margin = 4.0; add_child(arc)
@@ -109,14 +111,17 @@ func shine(key: Variant, v: float) -> void:
 static func lens(c: Camera3D) -> Vector2:
 	if c == null: return Vector2(1.0, 1.0)
 	var h := tan(deg_to_rad(c.fov) * 0.5); var v := c.get_viewport().get_visible_rect().size; return Vector2(h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, float(Settings.v.lod) * 0.7 / h)
+static var _drawn_by := 0
+var close := 0.0   ## up to here everybody is drawn in full, whatever NEAR says: your own body from behind
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
 func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
 	if _coming: _arrive()
+	if _drawn_by != get_instance_id(): _drawn_by = get_instance_id(); Mats.guise.update(_paint)   # another stage has painted its own people since
 	Probe.go(); nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.get("twos", true) else 0.0)
 	nat.blow(Vector3(0.86, 0.0, 0.51) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()
-	if c: var l := lens(c); nat.watch(-c.global_basis.z, l.x, NEAR * l.y, MID * l.y)
+	if c: var l := lens(c); var full := maxf(NEAR * l.y, minf(close, 14.0)); nat.watch(-c.global_basis.z, l.x, full, maxf(MID * l.y, full))
 	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS); Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
 	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))
 	Probe.lap("f capes"); var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()

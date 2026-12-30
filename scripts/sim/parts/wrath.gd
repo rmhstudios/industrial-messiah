@@ -167,7 +167,7 @@ func muster(kind: String, house: int, at: Vector2, budget: float, opts := {}) ->
 	var left := budget; var comp: Dictionary = {opts.only: 1} if opts.has("only") else Data.HOUSES[house].comp; var far: float = opts.get("spread", 22.0)
 	while left > 0.4 and room > 0:
 		# champions wait for rank 5, and nobody brings a shield to your first raid: that would ask for the slow blade before anything has taught it
-		var no := func(k: String) -> bool: return k == "champion" and (s.level < 5 or left < 6.0) or s.raids_won == 0 and Data.ENEMIES[k].shield
+		var no := func(k: String) -> bool: return not opts.get("sure", false) and (k == "champion" and (s.level < 5 or left < 6.0) or s.raids_won == 0 and Data.ENEMIES[k].shield)
 		var sum := 0; for k in comp: sum += 0 if no.call(k) else comp[k]
 		var x := s.rng.randi_range(1, maxi(1, sum)); var pick := "raider"
 		for k in comp: x -= 0 if no.call(k) else comp[k]; if x <= 0 and not no.call(k): pick = k; break

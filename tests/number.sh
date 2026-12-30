@@ -38,7 +38,7 @@ length, = struct.unpack(">Q", k[32:40]); at, size = struct.unpack(">QQ", k[216:2
 m = plistlib.loads(f[at:at + size])["resource-fork"]["blkx"][0]["Data"]; n, = struct.unpack(">I", m[200:204]); out, kinds = b"", set(); assert len(m) == 204 + 40 * n
 for i in range(n):
     kind, _, first, many, where, long = struct.unpack(">IIQQQQ", m[204 + 40 * i:244 + 40 * i]); kinds.add(kind); assert first * 512 == len(out)
-    out += {dmg.ZERO: lambda: bytes(many * 512), dmg.RAW: lambda: f[where:where + long], dmg.DEFLATED: lambda: zlib.decompress(f[where:where + long]), dmg.END: lambda: b""}[kind]()
+    out += {dmg.DEFLATED: lambda: zlib.decompress(f[where:where + long]), dmg.END: lambda: b""}[kind]()
 assert out == raw and len(kinds) == 4 and struct.unpack(">Q", k[492:500])[0] * 512 == len(raw) and struct.unpack(">I", m[72:76])[0] == zlib.crc32(raw)
 P
 

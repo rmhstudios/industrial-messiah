@@ -4,20 +4,23 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["0.5.3", [
+	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],
 		["Dash and slide", "Alt dashes, also in the air, for one of three breaths. Ctrl slides once you are fast, faster downhill."],
 		["Along walls, up ledges, down cliffs", "Leap at a wall and run along it, then jump off. Jump at a ledge to climb it. Steep slopes carry you if you lean into them."],
 		["Scarlet cords", "Posts tie themselves to each other. Jump at a cord to ride it, let go with the speed you have."],
 		["Swimming", "In lakes and rivers. Ctrl dives, Space rises, and at the top it leaps out. Serpents do not hear you there."],
 		["Holding jump no longer hops for you", "Press it anew for every hop. The option in Settings is gone."],
+	]],
+	["0.5.3", [
 		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],
-		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen."],
+		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen, or has taken its load."],
 		["Merchants camp in the garden", "From rank 2 on. Bring them 20 of one thing you make, and its price rises."],
 		["Buildings are solid where you see them", "Walk under arches and between pillars, and stand on ledges and roofs."],
 		["A steadier view in first person", ""],
 		["The health gauge is filled again above 60", ""],
 		["The rank bar is no longer black at its right end", ""],
+		["A server that saves nothing starts again after an update", ""],
 	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],

@@ -1,6 +1,6 @@
 # 21. Swimming
 
-Part of 0.5.3, asked for by the owner. Lakes and rivers are up to 7 m deep and 3 % of the land lies under more than 1.25 m. One walked along the bottom. Now the water carries you, by the same rule as in the flood: from `FLOOD.swim` metres on, until you can stand (`FLOOD.stand`). What stood already: the pose `SWIM` lies the body along its way (diving, rising, gliding, leaping out), `ents.gd` tells figures how deep the water is, and one may take hold of a scarlet cord from the water.
+Part of 0.5.4, asked for by the owner. Lakes and rivers are up to 7 m deep and 3 % of the land lies under more than 1.25 m. One walked along the bottom. Now the water carries you, by the same rule as in the flood: from `FLOOD.swim` metres on, until you can stand (`FLOOD.stand`). What stood already: the pose `SWIM` lies the body along its way (diving, rising, gliding, leaping out), `ents.gd` tells figures how deep the water is, and one may take hold of a scarlet cord from the water.
 
 All open water, the flood too, stands at one height: `w.garden.level`. Streams on belts are never deep enough.
 

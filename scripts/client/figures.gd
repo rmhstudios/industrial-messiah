@@ -41,22 +41,24 @@ static func arm_mesh(n: String) -> Mesh:
 	var mesh: Mesh = Mats.model("arms/" + n)[0].mesh
 	for i in mesh.get_surface_count():
 		var m := mesh.surface_get_material(i) as ShaderMaterial
-		if m and m.shader.resource_path.ends_with("surf.gdshader"): mesh.surface_set_material(i, _armed(m))
+		if m and m.shader.resource_path.ends_with("leaf.gdshader"): m = Mats.slot("lilac")   # the fang towards its point: milk that grows clear, not a leaf
+		if m and m.shader.resource_path.ends_with("surf.gdshader"): mesh.surface_set_material(i, _armed(m, n.trim_suffix("_far")))
 	return mesh
+const HALF := {sword = 0.045, gideon = 0.052, abishai = 0.046, breaker = 0.055, fang = 0.022}   ## metres from the middle of a blade to its edge
 static var _arm_shader: Shader; static var _arm_mats := {}
 ## The surface of everything else, with three things changed: a corner whose tiers (UV2) do not hold this one folds away, the alpha of a corner says where it cuts and
-## is not the radius of a cable, and a coal in the blade makes the edge burn. Made from the one source, so it stays painted like the rest.
-static func _armed(of: ShaderMaterial) -> ShaderMaterial:
-	if _arm_mats.has(of): return _arm_mats[of]
+## is not the radius of a cable, and what is set into the blade is seen in it, see shaders/imbued.gdshaderinc. Made from the one source, so it stays painted like the rest.
+static func _armed(of: ShaderMaterial, n: String) -> ShaderMaterial:
+	var key := [of, HALF[n]]; if _arm_mats.has(key): return _arm_mats[key]
 	if _arm_shader == null:
 		var code: String = (load("res://shaders/surf.gdshaderinc") as ShaderInclude).code
 		for q: Array in [["!own && c.z > 0.5", "false"], ["COLOR.a < 0.99 && !IN_SHADOW_PASS", "false"],
-			["VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL;", "VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; arm_hot = smoothstep(0.1, 1.0, COLOR.a) * c.z * step(0.5, 1.5 - abs(mod(c.y, 16.0) - 1.0));\n\tif (c.x < UV2.x - 0.5 || c.x > UV2.y + 0.5) { VERTEX = vec3(0.0); }"],
-			["moon * dark * (0.7 + 0.3 * wn.y);", "moon * dark * (0.7 + 0.3 * wn.y);\n\tEMISSION += vec3(2.4, 0.62, 0.08) * arm_hot;"]]:
+			["VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL;", "VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; imb = ivec2(int(mod(c.y, 16.0)), int(c.y / 16.0)); arm_cut = COLOR.a;\n\tif (c.x < UV2.x - 0.5 || c.x > UV2.y + 0.5) { VERTEX = vec3(0.0); }"],
+			["moon * dark * (0.7 + 0.3 * wn.y);", "moon * dark * (0.7 + 0.3 * wn.y);\n\tif (imb.x > 0) { vec3 a = ALBEDO, e = EMISSION; float r = ROUGHNESS, m = METALLIC; imbued(op, n, UV, arm_cut, a, e, r, m); ALBEDO = a; EMISSION = e; ROUGHNESS = r; METALLIC = m; }"]]:
 			assert(code.contains(q[0]), "surf.gdshaderinc changed under the weapons: " + q[0]); code = code.replace(q[0], q[1])
-		_arm_shader = Shader.new(); _arm_shader.code = "shader_type spatial;\nrender_mode cull_back, diffuse_burley, specular_schlick_ggx;\nvarying float arm_hot;\n" + code
+		_arm_shader = Shader.new(); _arm_shader.code = "shader_type spatial;\nrender_mode cull_back, diffuse_burley, specular_schlick_ggx;\nvarying float arm_cut;\n" + code.replace("void vertex()", (load("res://shaders/imbued.gdshaderinc") as ShaderInclude).code + "\nvoid vertex()")
 	var m := of.duplicate() as ShaderMaterial; m.shader = _arm_shader; for k: String in ["dust", "settle", "anim"]: m.set_shader_parameter(k, 0 if k == "anim" else 0.0)
-	_arm_mats[of] = m; return m
+	m.set_shader_parameter("half_wide", HALF[n]); m.set_shader_parameter("block", n == "breaker"); _arm_mats[key] = m; return m
 
 # ---- what they wear. Every part is a model of its own that is loaded when somebody first puts it on
 const LOOKS := 64   ## rows of colours: 0 the pilgrim as modelled, then one for each who chose

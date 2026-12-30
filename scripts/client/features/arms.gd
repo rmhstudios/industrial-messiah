@@ -30,7 +30,7 @@ func byte(id: int, place: int) -> int: var n := held(id, place); n = n if n else
 func bear(fig: int, id: int, arm: int, only: int) -> void:
 	var b := arm if arm else byte(id, 0); var n := Arms.named(b & 31)
 	w.figs.nat.bear(fig, b & 31, b >> 5); w.figs.nat.only(fig, only if arm else 0)
-	var acts := imbues(id, n) if n != "" else []; var burns := "coal" in acts; fx.hold(id, fig, acts if arm else []); w.figs.nat.imbue(fig, 1 if burns else 0, 0, 1.0 if burns else 0.0)
+	var acts := imbues(id, n) if n != "" else []; var set_ := fx.pair(acts); fx.hold(id, fig, acts if arm else []); w.figs.nat.imbue(fig, set_.x, set_.y, 1.0)
 ## The key of the weapon, see Pad.EXTRA.
 func command(a: String) -> bool:
 	if a != "only": return false

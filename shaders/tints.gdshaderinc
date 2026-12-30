@@ -1,0 +1,2 @@
+// The light of every imbuement by its number in Data.IMBUE, then venom and the broken halo: of the glow, of the wisps and of the stroke a blade leaves in the air.
+const vec3 TINT[15] = vec3[15](vec3(1.0), vec3(1.0, 0.36, 0.05), vec3(0.42, 0.82, 1.0), vec3(1.0, 0.80, 0.16), vec3(0.05, 0.66, 0.78), vec3(1.0, 0.60, 0.05), vec3(1.0, 0.45, 0.60), vec3(0.55, 0.18, 0.92), vec3(1.0, 0.88, 0.50), vec3(0.40, 0.50, 0.92), vec3(1.0, 0.22, 0.32), vec3(1.0, 0.76, 0.14), vec3(1.0, 0.30, 0.04), vec3(0.45, 0.80, 0.08), vec3(1.0, 0.80, 0.25));

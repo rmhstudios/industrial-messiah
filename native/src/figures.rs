@@ -730,13 +730,13 @@ impl NativeFigures {
     /// Is this frame a new drawing? `rate`: drawings a second, 0 for as many as there are frames. Takes real time, so poses change as
     /// often when the world is slowed down.
     #[func] fn draw(&mut self, real: f32, rate: f32) { self.clock += real; if rate <= 0.0 { self.drawn = true; return; } self.drawn = self.clock * rate >= 1.0; if self.drawn { self.clock = (self.clock - 1.0 / rate).clamp(0.0, 1.0 / rate); } }
-    /// What the blades leave in the air: points, uv (x: age, y: from the guard to the tip), colour (r: 1 for a house's knight, b: 1 for a flaming sword) and
+    /// What the blades leave in the air: points, uv (x: age, y: from the guard to the tip), colour (r: 1 for a house's knight, b: what is set into the weapon, a fifteenth for each number of Data.IMBUE) and
     /// triangles. Empty when nobody cuts.
     #[func]
     fn arcs(&self) -> VarArray {
         let (mut p, mut u, mut c, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for f in &self.f {
-            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, (f.cols[0].fract() > 0.1 || f.now[0] > 0 && f.glow[0] == 1 && f.heat > 0.0) as i32 as f32, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
+            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, (if f.now[0] > 0 && f.heat > 0.0 && f.glow[0] > 0 { if f.glow[1] > 0 { f.glow[1] } else { f.glow[0] } } else { (f.cols[0].fract() > 0.1) as u8 }) as f32 / 15.0, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
             let first = p.len() as i32; let mut rows = 0; let cr = |a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: f32| (b * 2.0 + (c - a) * t + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (t * t) + (b * 3.0 - a - c * 3.0 + d) * (t * t * t)) * 0.5;
             for i in 0..n as i32 - 1 { let (e0, e1, e2, e3) = (at(i - 1), at(i), at(i + 1), at(i + 2)); let last = i == n as i32 - 2; for k in 0..if last { 7 } else { 6 } { let t = k as f32 / 6.0; let (a, b) = (cr(e0.a, e1.a, e2.a, e3.a, t), cr(e0.b, e1.b, e2.b, e3.b, t)); let age = mix(e1.age, e2.age, t) / ARC; p.push(a); p.push(b); u.push(Vector2::new(age, 0.0)); u.push(Vector2::new(age, 1.0)); c.push(col); c.push(col); rows += 1; } }
             for r in 0..rows - 1 { let i = first + r * 2; idx.extend_from_slice(&[i, i + 1, i + 2, i + 1, i + 3, i + 2]); }
@@ -772,6 +772,12 @@ impl NativeFigures {
     #[func] fn lead(&mut self, i: i64, stage: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.next = stage as i32; } }
     /// Where the edge of their weapon begins and ends in the world, as it is drawn. Empty without one.
     #[func] fn edge(&self, i: i64) -> PackedVector3Array { let mut o = PackedVector3Array::new(); if let Some(f) = self.f.get(i as usize) { if f.now[0] > 0 { let [a, b] = ARMS[f.now[0] as usize - 1].edge; let w = f.drawn(1.0); o.push(w * Vector3::new(0.0, 0.0, -a)); o.push(w * Vector3::new(0.0, 0.0, -b)); } } o }
+    /// The light round a blade: guard, tip, and half its width as an arrow. A hammer's is the face that strikes.
+    #[func] fn blade(&self, i: i64) -> PackedVector3Array {
+        let mut o = PackedVector3Array::new(); let Some(f) = self.f.get(i as usize) else { return o }; if f.now[0] == 0 { return o; }
+        let k = f.now[0] as usize - 1; let ([a, b], (x0, x1, half)) = (ARMS[k].edge, [(0.0, 0.0, 0.042), (0.0, 0.0, 0.050), (0.0, 0.0, 0.044), (0.165, 0.165, 0.055), (-0.004, 0.066, 0.020)][k]); let w = f.drawn(1.0);
+        o.push(w * Vector3::new(x0, 0.0, -a)); o.push(w * Vector3::new(x1, 0.0, -b)); o.push(w.basis * Vector3::new(half, 0.0, 0.0)); o
+    }
     /// How far the left palm is from the haft in metres, and how far the right and the left wrist are bent. For tests.
     #[func] fn grips(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::ZERO, |f| Vector3::new(f.check[0], f.check[1], f.check[2])) }
     #[func] fn walk_on(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }

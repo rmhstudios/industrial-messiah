@@ -33,7 +33,8 @@ class Stone:
         s.bm.faces.new(R[-1]); under and s.bm.faces.new(R[0][::-1]); return s
     def flags(s, Q, z0=None, w=.07, d=.026, under=False):
         """Paving: stones (x0, x1, y0, y1, z) edge to edge, with shallow grooves between them. Nothing in them is steep: chamfers of 45 degrees and open joints
-        turn from everywhere far off into a dot of ink here and there, and a whole floor of those is a rash. z0: how far down its sides go."""
+        turn from everywhere far off into a dot of ink here and there, and a whole floor of those is a rash.
+        Stones of one piece lie equally high: how light one looks comes from how deep its grooves are, and one that is darker than the others is a dot again. z0: how far down its sides go."""
         v = s.bm.verts.new; low = min(q[4] for q in Q)-d   # all grooves are equally deep, or one sees the grass between two pieces
         for x0, x1, y0, y1, z in Q:
             a, b = [(x0,y0),(x1,y0),(x1,y1),(x0,y1)], [(x0+w,y0+w),(x1-w,y0+w),(x1-w,y1-w),(x0+w,y1-w)]; R = ([[v((x,y,z0)) for x, y in a]] if z0 is not None else [])+[[v((x,y,low)) for x, y in a], [v((x,y,z)) for x, y in b]]
@@ -143,7 +144,7 @@ def roof(M):
     """One slab of the ceiling, 5.25 to 6.12. Farther from the walls it lies .7 higher each time, so its edge is seen from both sides."""
     M.fine = 9; M.floor = .55; S = Stone(M, 'dusk', 5)
     if FAR(): S.box((0,0,5.25), 1.0, 1.0, .87, cham=.03)
-    else: S.flags(((-1,.08,-1,1,6.10),(.08,1,-1,.1,6.09),(.08,1,.1,1,6.10)), 5.29); ceiling(S, 5.25)
+    else: S.flags(((-1,.08,-1,1,6.10),(.08,1,-1,.1,6.10),(.08,1,.1,1,6.10)), 5.29, d=.036); ceiling(S, 5.25)
     S.done()
 @piece()
 def roof_gap(M):
@@ -169,7 +170,7 @@ FLOOR = 'dusk'
 @piece()
 def floor_a(M):
     """Three great flags. Their top lies .06 over the ground."""
-    M.fine = 9; M.floor = .75; S = Stone(M, FLOOR, 2); S.flags(((-1,.2,-.28,1,.06),(-1,.2,-1,-.28,.055),(.2,1,-1,1,.058))); S.done()
+    M.fine = 9; M.floor = .75; S = Stone(M, FLOOR, 2); S.flags(((-1,.2,-.28,1,.06),(-1,.2,-1,-.28,.06),(.2,1,-1,1,.06)), d=.036); S.done()
 @piece()
 def floor_b(M):
     """Broken ones, with grass between them: Eden takes it back."""

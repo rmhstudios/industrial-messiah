@@ -20,6 +20,9 @@ def antler(M, p, s, k=1., lean=0., yaw=0., m='tooth', seg=6, tines=5):
     Q = Matrix.Translation(p) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(lean, 4, 'X'); f = lambda t: Q @ V(s*k*(1.55*sin(t*2.0)), k*(.25*sin(t*3)), k*(2.05*t**1.15+.10)); n = 8 if seg > 4 else 4; M.tube(m, [f(i/n) for i in range(n+1)], .115*k, seg, .025*k)
     for i in range(tines):
         t = .16+.68*i/(tines-1); o = f(t); l = k*(.80-.32*abs(t-.4)); d = V(-s*.55+s*.9*t, .35*(1 if i % 2 else -.3), .85); d = (Q.to_3x3() @ d).normalized(); e = (Q.to_3x3() @ V(s*.9,.2,.1)); M.tube(m, [o, o+e*l*.38+d*l*.35, o+e*l*.42+d*l], .070*k, max(4, seg-1), .010*k)
+def sill(M):
+    """The beam at the foot of a wall. It reaches out over the edge of the tile: the boards stand back, and between them and the floor one saw the grass."""
+    plane(M, 'iris', [[V(1,1.03,-.3),V(-1,1.03,-.3),V(-1,1.03,.15),V(1,1.03,.15)],[V(1,1.03,.15),V(-1,1.03,.15),V(-1,.6,.19),V(1,.6,.19)]])
 @piece(True)
 def nimrod_wall_a(M):
     """Four trunks side by side, bound twice."""
@@ -27,11 +30,11 @@ def nimrod_wall_a(M):
     for i in range(n):   # only the half that is seen
         x = -1+(2*i+1)*r; o = .025*((i*3) % 4)/3; R = [[bm.verts.new((x+cos(k/q*pi)*r*1.02, .66+o+sin(k/q*pi)*r*1.05, z)) for k in range(q+1)] for z in (-.4, 3.0+.4*(i % 2), 6.4)]; [bm.faces.new((u[k], u[k+1], w[k+1], w[k])) for u, w in zip(R, R[1:]) for k in range(q)]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); bm.faces.ensure_lookup_table(); [f.normal_flip() for f in bm.faces if f.normal.y < 0]; put(M, 'iris', bm); plane(M, 'iris', [[V(1,.64,-.4),V(-1,.64,-.4),V(-1,.64,6.4),V(1,.64,6.4)]])
-    if not FAR(): [B(M, 'iris', (0,.94,z), (2.0,.10,.20), bevel=0) for z in (1.5,4.4)]
+    if not FAR(): sill(M); [B(M, 'iris', (0,.94,z), (2.0,.10,.20), bevel=0) for z in (1.5,4.4)]
 @piece()
 def nimrod_wall_b(M):
     """Boards that lie, behind two posts."""
-    M.fine = 9; M.floor = .5; S = Stone(M, 'leather', 2); z = -.35
+    M.fine = 9; M.floor = .5; sill(M); S = Stone(M, 'leather', 2); z = -.35
     for i in range(9): h = (.78,.70,.82,.74,.76,.80,.72,.78,.72)[i]; S.face(-1, 1, z, min(z+h,6.4), .76+.05*(i % 2), .035, .12, .008, 0, 0); z += h-.005
     S.done(); [log(M, (x,.86,-.4), (x,.86,6.4), .15, 'iris', 7, x+3, None, None) for x in (-.72,)]; log(M, (.72,.90,.2), (-.70,.90,5.9), .11, 'iris', 6, 2, None, None)
 def pelt(M, m, c, w, h, y, seed=1, th=.03):
@@ -44,7 +47,7 @@ def pelt(M, m, c, w, h, y, seed=1, th=.03):
 @piece()
 def nimrod_wall_c(M):
     """The same with a hide drying on it."""
-    M.fine = 9; M.floor = .5; S = Stone(M, 'leather', 7); z = -.35
+    M.fine = 9; M.floor = .5; sill(M); S = Stone(M, 'leather', 7); z = -.35
     for i in range(9): h = (.78,.70,.82,.74,.76,.80,.72,.78,.72)[i]; S.face(-1, 1, z, min(z+h,6.4), .76+.05*(i % 2), .035, .12, .008, 0, 0); z += h-.005
     S.done(); O = pelt(M, 'fawn', (0,2.75), .78, 1.25, .92); pelt(M, 'russet', (0,2.75), .30, .55, .955)
     F = [(-.92,1.25),(.92,1.25),(.92,4.3),(-.92,4.3)]; [log(M, (a,.95,b), (c,.95,d), .055, 'iris', 5, 1, None, None) for (a,b),(c,d) in zip(F, F[1:]+F[:1])]
@@ -52,7 +55,7 @@ def nimrod_wall_c(M):
 @piece()
 def nimrod_wall_d(M):
     """What he shot, by its crown: antlers on a board of wood."""
-    M.fine = 9; M.floor = .5; S = Stone(M, 'leather', 7); z = -.35
+    M.fine = 9; M.floor = .5; sill(M); S = Stone(M, 'leather', 7); z = -.35
     for i in range(9): h = (.78,.70,.82,.74,.76,.80,.72,.78,.72)[i]; S.face(-1, 1, z, min(z+h,6.4), .76+.05*(i % 2), .035, .12, .008, 0, 0); z += h-.005
     S.done(); trophy(M, V(0,.86,2.7), .52)
 def trophy(M, p, k): M.lathe('iris', p, [(.001,.10),(.62*k,.08),(.70*k,.02),(.70*k,-.02)], 9, rot=(-90,0,0)); hew(M, 'tooth', [(p+V(0,.10,.45*k),V(.26*k,0,0),V(0,.16*k,0)),(p+V(0,.36*k,.10*k),V(.22*k,0,0),V(0,.20*k,0)),(p+V(0,.62*k,-.50*k),V(.10*k,0,0),V(0,.09*k,0))], 1, .02, .07); [M.ball('dusk', p+V(s*.20*k,.42*k,.20*k), .085*k, (1,1,1), 6) for s in (-1,1)]; [antler(M, p+V(s*.14*k,.16,.50*k), s, k*1.05, -.25, seg=5, tines=4) for s in (-1, 1)]

@@ -37,7 +37,7 @@ agag = {
 	southeast = [[21.6, 1.75, 12.8], [29.5, 2.2, 25], 0.40, 76.0, [[27.6, 20.4, 170, 1]]],
 	south = [[16.4, 1.75, 19.8], [-6, 2.6, 18.6], 0.40, 72.0, [[7.4, 18.6, -90, 1]]],
 	keeper2 = [[-12.6, 1.75, 26.4], [6, 3.0, 30.4], 0.40, 76.0, [[4.6, 29, -90, 2]]],
-	bonds = [[14.5, 1.75, -30.0], [20.5, 2.3, -30.0], 0.40, 70.0, []],
+	bonds = [[10.6, 1.75, -30.6], [17.0, 2.3, -29.8], 0.40, 66.0, []],
 	court = [[-7.6, 1.75, 4.0], [12, 3.6, -0.4], 0.40, 76.0, [[4, 0, 90, 2]]],
 	couch = [[8.4, 1.75, 4.6], [15.6, 2.6, 0.0], 0.40, 68.0, []],
 	night = [[-54, 1.75, 6.5], [-30, 6.2, 0], 0.90, 62.0, [[-40, -3.0, 90, 1], [-39.5, 3.2, 80, 1]]],
@@ -57,10 +57,10 @@ nimrod = {
 	south = [[12.4, 1.75, 19.0], [-14, 2.8, 23.2], 0.40, 74.0, [[5, 24.8, 0, 1], [-1.4, 19.0, -90, 1], [-11, 24.8, 0, 1]]],
 	keeper2 = [[18.0, 1.75, 20.4], [28, 3.4, 29], 0.40, 78.0, [[25, 25.6, -30, 2]]],
 	bonds = [[18.6, 1.75, -30.0], [11.0, 2.3, -30.0], 0.40, 72.0, []],
-	court = [[-6.8, 1.75, 6.6], [8, 3.0, -2.4], 0.40, 78.0, [[2, 0, 90, 2]]],
+	court = [[-4.6, 1.75, 6.2], [9, 3.0, -2.0], 0.40, 78.0, [[2, 0, 90, 2]]],
 	stair = [[-23.4, 1.75, -18.4], [-17.0, 2.4, -25], 0.40, 72.0, []],
 	night = [[-56, 1.75, 6.5], [-30, 6.0, 0], 0.90, 62.0, [[-41, -3.0, 90, 1], [-40.5, 3.2, 80, 1]]],
-	courtnight = [[-6.8, 1.75, 6.6], [8, 3.0, -2.4], 0.90, 78.0, [[2, 0, 90, 2]]],
+	courtnight = [[-4.6, 1.75, 6.2], [9, 3.0, -2.0], 0.90, 78.0, [[2, 0, 90, 2]]],
 }, tubal = {
 	above = [[-46, 62, 34], [-2, 0, 1], 0.40, 50.0, []],
 	plan = [[-6, 78, 34], [0.0, 0, 1.5], 0.40, 50.0, []],
@@ -227,7 +227,9 @@ func _ready() -> void:
 	get_tree().quit()
 static func _opened(L: Dictionary) -> void:
 	L["keeps/bonds_broken"] = L["keeps/bonds"]; for n in ["keeps/bonds", "keeps/bar"]: L.erase(n)
-	for i in L["keeps/leaf"].size(): L["keeps/leaf"][i].origin.y = -4.65
+	for n: String in L:
+		if n.ends_with("leaf"):
+			for i in L[n].size(): L[n][i].origin.y = -5.55 if "agag" in n else -4.65
 	for i in L["keeps/grate"].size(): L["keeps/grate"][i].basis = L["keeps/grate"][i].basis * Basis(Vector3.UP, deg_to_rad(-96.0 if i % 2 == 0 else 96.0))
 ## Under a roof the sky gives almost nothing. SkyView knows only the open air and the closed hold of the ark, so this is what the keep still asks of it.
 func _shade(sky: SkyView, q: Dictionary) -> void:

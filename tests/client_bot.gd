@@ -100,9 +100,9 @@ func until(f: Callable, limit: float) -> bool:
 		await get_tree().process_frame
 	return false
 func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
-	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0; var turn := 1.2; var most := 1.0
+	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0; var turn := 1.2; var most := 1.0; var back := 0.0
 	while t < e and p.p2().distance_to(to) > near:
-		var d := to - p.p2(); side = maxf(0.0, side - 0.033); p.yaw = atan2(-d.x, -d.y) + (turn if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: side = most; most += 0.7; turn = -turn if most > 3.0 else turn; stuck = 0.0   # further to the side each time, then the other way
+		var d := to - p.p2(); side = maxf(0.0, side - 0.033); back = maxf(0.0, back - 0.033); p.yaw = atan2(-d.x, -d.y) + (PI if back > 0.0 else turn if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: back = 0.4; side = most + back; most += 0.7; turn = -turn if most > 3.0 else turn; stuck = 0.0   # a step back, out from between the pillars, then further to the side each time, then the other way
 		await get_tree().process_frame
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:

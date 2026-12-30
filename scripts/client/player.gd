@@ -1,7 +1,7 @@
 class_name Player
 extends Node3D
 ## Local player: camera, movement, building, driving and fighting. Collision is done straight against the
-## heightmap and the tile grid, so there is no physics engine cost at all.
+## heightmap, the walls on the tile grid and the shapes of buildings (`Solid`), so there is no physics engine cost at all.
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
@@ -279,14 +279,16 @@ func tile_at(p: Vector3) -> Vector2i:
 	if build != "" and Data.BUILDINGS[build].get("layer", 0) == 2: return _wall_at(p)[0]
 	var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
 
-func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by building]
+## [height of the floor, the building of that tile or null], and a third entry where no body can stand: in or too close to something solid.
+func surface(p: Vector3, step := Solid.STEP) -> Array:
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
 	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
-	if b == null or not b.data.has("xf"): return [g, null]
-	if b.kind in Factory.RAILS: return [g, b]   # nobody stumbles over rails
-	if Factory.beltlike(b) and b.kind != "splitter" and b.kind != "sorter" and b.kind != "tunnel": var o: Vector3 = b.data.xf.origin; return [maxf(g, o.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40)), b]   # you wade in a stream and step up on its banks
-	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
-	return [g, b, true]
+	if b and not b.data.has("xf"): b = null
+	if b and b.kind == "belt": g = maxf(g, b.data.xf.origin.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40))   # you wade in a stream and step up on its banks
+	var s: Vector2 = solid.ground(p, step); g = maxf(g, s.x); return [g, b, true] if s.y > 0.0 else [g, b]
+
+## Height of the ground or of a mosaic floor there, whatever stands on it.
+func _low_at(p: Vector3) -> float: var k: float = w.fac.deck(p); return maxf(w.terrain.height(p.x, p.z), -INF if is_nan(k) else k)
 
 ## How fast you go at most.
 func _best(sneak: bool) -> float:
@@ -303,7 +305,7 @@ func _physics(dt: float) -> void:
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
 	elif wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(wade, 1.0) * 0.6   # a river takes you along
 	var free := _slide((Vector3(vel.x, 0, vel.z) + push) * dt); if ground_speed > RUN and free != Vector3.ONE: vel = Vector3(clampf(vel.x, -RUN, RUN) if free.x < 1.0 else vel.x, vel.y, clampf(vel.z, -RUN, RUN) if free.z < 1.0 else vel.z)   # a wall ends a long run of hops
-	pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink
+	var step := _rise(vel.y * dt); var f: float = surface(pos, step)[0] - sink
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0): _touch(Vector3(pos.x, f, pos.z)); pos.y = f
 	else: grounded = false
 	_face(dt, wd); _pose(dt, sneak, wd.length() > 0.1, sand, pos.y - f)
@@ -315,7 +317,7 @@ func _swim(dt: float, wd: Vector3, low: float) -> bool:
 		set_build(""); drop_work(); act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); vel.y = maxf(vel.y, -6.0)
 		if launched: launched = false; Net.send("landed", [Vector2(pos.x - air_from.x, pos.z - air_from.z).length()])
 	var hv := Vector3(vel.x, 0, vel.z).lerp(wd * F.stroke * pace * w.mod("pace"), 1.0 - exp(-dt * 3.0)); var k: float = 2.0 / F.bob; var up: float = vel.y + ((y - F.eyes - pos.y) * k * k - vel.y * 2.0 * k) * dt
-	vel = Vector3(hv.x, up, hv.z); push = Vector3.ZERO; _slide(hv * dt); pos.y = maxf(pos.y + up * dt, surface(pos)[0]); grounded = true; ground_speed = Vector2(hv.x, hv.z).length(); _strokes += dt
+	vel = Vector3(hv.x, up, hv.z); push = Vector3.ZERO; _slide(hv * dt); var step := _rise(up * dt); pos.y = maxf(pos.y, surface(pos, step)[0]); grounded = true; ground_speed = Vector2(hv.x, hv.z).length(); _strokes += dt
 	var face := wd if wd.length() > 0.1 else fwd(); body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * (6.0 if wd.length() > 0.1 or seeing() else 0.0))); anim = manner if manner else Figures.SWIM
 	if ground_speed > 1.0 and fmod(_strokes, 1.45) < dt: Sfx.play("splash", pos, 0.16)
 	return true
@@ -373,17 +375,29 @@ func _face(dt: float, wd: Vector3) -> void:
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 
 var push := Vector3.ZERO   ## what the water underfoot adds, m/s
-## Along the ground, one way at a time, so that a wall is slid along. Says which ways were free, as 1 or 0.
-func _slide(mv: Vector3) -> Vector3: var r := slid(pos, mv); pos = r[0]; return r[1]
-## The same for a body at `from`, whoever it belongs to: [where it comes to, which ways were free].
-func slid(from: Vector3, mv: Vector3) -> Array:
-	var at := from; var caught: bool = surface(at).size() > 2; var free := Vector3.ONE   # inside something solid: nothing may hold you there
-	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
-		var n: Vector3 = at + ax; var probe: Vector3 = n + ax.normalized() * 0.32
-		if caught or surface(probe).size() < 3 and w.fac.wall(at, probe) == null: at = n
-		elif ax.x: free.x = 0.0
-		else: free.z = 0.0
-	var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
+var solid := NativeSolid.new()   ## where buildings are in the way, see World.solid
+var feet: Solid: get = _get_feet   ## what they walk on, see Solid.go
+func _get_feet() -> Solid:
+	if feet == null: feet = Solid.new(solid, w.fac, func(a: Vector3, b: Vector3) -> bool: return w.fac.wall(a, b) != null or _mouth(a, b))
+	return feet
+## A stream presses whoever is in it against the machine it runs into, and not onto the narrow ledge at its foot.
+func _mouth(a: Vector3, b: Vector3) -> bool:
+	var t := Factory.tile(a); var s: Factory.B = w.fac.at(t); if s == null or s.kind != "belt" or Factory.tile(b) != t + Factory.DIRS[s.rot]: return false
+	var d := BuildView.dirv(s.rot) * 0.6
+	var m: Factory.B = w.fac.at(Factory.tile(b)); return m != null and m.data.get("firm", false) and a.y < s.data.xf.origin.y + 1.0 and solid.ground(b + d, Solid.STEP).y > 0.0
+## Up or down by so much, and up no further than what is over the head. -> how high above the feet the floor may be now:
+## as high as it was for the way along the ground before. Else an edge one just came over is a wall after a fall of a few centimetres, and one is in it.
+func _rise(by: float) -> float:
+	if by > 0.0 and feet.loose == 0:
+		var most := maxf(solid.head(pos) - Solid.TALL - pos.y, 0.0); if by > most: by = most; vel.y = 0.0
+	pos.y += by; return Solid.STEP + maxf(0.0, -by)
+## Along the ground, sliding along whatever is in the way. Says which ways were free, as 1 or 0.
+func _slide(mv: Vector3) -> Vector3: var r := _past(feet.go(pos, mv, _low_at(pos), w.ents.now)); pos = r[0]; return r[1]
+## The same for a body at `from`, whoever it belongs to: [where it comes to, which ways were free]. Caught in something solid nothing holds it.
+func slid(from: Vector3, mv: Vector3) -> Array: return _past(feet.by(from, mv, 2 if solid.caught(from, Solid.STEP) else 0))
+## Round what grows and stands about.
+func _past(r: Array) -> Array:
+	var at: Vector3 = r[0]; var free: Vector3 = r[1]; var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
 	return [Vector3(clampf(past.x, -1000, 1000), at.y, clampf(past.y, -1000, 1000)), free]
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
@@ -393,7 +407,7 @@ func fling(v: Vector3, from := Vector3.INF) -> void:
 	if from.is_finite(): hop(from)
 	vel = v; grounded = false; launched = false; tumbling = true; bound = true; manner = Figures.TUMBLE; target = {}
 func _tumble(dt: float) -> void:
-	vel.y -= G * dt; var free := _slide(Vector3(vel.x, 0, vel.z) * dt); vel *= free; pos.y += vel.y * dt; var f: float = maxf(surface(pos)[0] - sink, w.fac.water - Data.FLOOD.eyes); ground_speed = Vector2(vel.x, vel.z).length()
+	vel.y -= G * dt; var free := _slide(Vector3(vel.x, 0, vel.z) * dt); vel *= free; var step := _rise(vel.y * dt); var f: float = maxf(surface(pos, step)[0] - sink, w.fac.water - Data.FLOOD.eyes); ground_speed = Vector2(vel.x, vel.z).length()
 	_roll_on(dt); if pos.y <= f: pos.y = f; _alight()
 func _roll_on(dt: float) -> void: anim = manner; if ground_speed > 0.5: body_yaw = lerp_angle(body_yaw, atan2(-vel.x, -vel.z), 1.0 - exp(-dt * 8.0))
 ## The end of a flight, on the ground or on the deck.
@@ -628,7 +642,8 @@ func _camera(dt: float) -> void:
 func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water)
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
-	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
+	var far: float = solid.reach(from, back, step * 12.0 + 0.3) - 0.29
+	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2

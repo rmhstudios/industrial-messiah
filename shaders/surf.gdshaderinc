@@ -352,7 +352,7 @@ void fragment() {
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
 #endif
 #ifdef FIGURE
-	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < 0.14) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture
+	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand
 #endif
 	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);

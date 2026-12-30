@@ -116,7 +116,7 @@ func _off_deck() -> void: if w.player.decked(): w.feature("village")._leave()
 func _lift() -> void: var p := w.player; _off_deck(); p.unbind(); p.swims = false; p.launched = false; p.vel = Vector3.ZERO; p.grounded = false; p.guide = _fly; _on = true
 func _fly(dt: float) -> void:
 	var p := w.player; var l := p.wish().rotated(Vector3.UP, -p.yaw); var way := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * l
-	way.y += float(p.key(KEY_SPACE) or p.control and Pad.held("jump")) - float(p.held("sneak")); p.vel = p.vel.lerp(way.limit_length(1.0) * (QUICK if p.held("run") else PACE), 1.0 - exp(-dt * 12.0))
+	way.y += float(p.key("jump") or p.control and Pad.held("jump")) - float(p.held("sneak")); p.vel = p.vel.lerp(way.limit_length(1.0) * (QUICK if p.held("run") else PACE), 1.0 - exp(-dt * 12.0))
 	var to := (p.pos + p.vel * dt).clamp(Vector3(-EDGE, -EDGE, -EDGE), Vector3(EDGE, EDGE, EDGE)); to.y = maxf(to.y, w.terrain.height(to.x, to.z) - DEEP); p.pos = to; p.grounded = false; p.ground_speed = 0.0; p.body_yaw = lerp_angle(p.body_yaw, p.yaw, 1.0 - exp(-dt * 10.0))
 func _land() -> void:
 	var p := w.player; _on = false; if p.guide == _fly: p.unbind()

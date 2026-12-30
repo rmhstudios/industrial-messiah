@@ -141,8 +141,13 @@ const KEYS := {"space": KEY_SPACE, "tab": KEY_TAB, "enter": KEY_ENTER, "escape":
 const BUTTONS := {mouse1 = MOUSE_BUTTON_LEFT, mouse2 = MOUSE_BUTTON_RIGHT, mouse3 = MOUSE_BUTTON_MIDDLE, mouse4 = MOUSE_BUTTON_XBUTTON1, mouse5 = MOUSE_BUTTON_XBUTTON2, mwheelup = MOUSE_BUTTON_WHEEL_UP, mwheeldown = MOUSE_BUTTON_WHEEL_DOWN}
 const ALSO := {"kp_0": "kp_ins", "kp_1": "kp_end", "kp_2": "kp_downarrow", "kp_3": "kp_pgdn", "kp_4": "kp_leftarrow", "kp_6": "kp_rightarrow", "kp_7": "kp_home", "kp_8": "kp_uparrow", "kp_9": "kp_pgup", "kp_.": "kp_del", "~": "`", ";": "semicolon", "lshift": "shift", "lctrl": "ctrl", "lalt": "alt", "return": "enter", "delete": "del", "insert": "ins", "esc": "escape"}
 const NEVER := ["`", "escape"]         ## the console itself and the way out of everything
-## The game's own key for each pair, a mouse button below 16. 0: a view of its own.
-const PAIRS := {forward = KEY_W, back = KEY_S, moveleft = KEY_A, moveright = KEY_D, jump = KEY_SPACE, duck = KEY_CTRL, speed = KEY_SHIFT, use = KEY_E, attack = MOUSE_BUTTON_LEFT, attack2 = MOUSE_BUTTON_RIGHT, voicerecord = KEY_N, showscores = 0}
+## The game's own action for each pair, whose key of the moment is pressed, or a mouse button. 0: a view of its own.
+const PAIRS := {forward = "forward", back = "back", moveleft = "left", moveright = "right", jump = "jump", duck = "sneak", speed = "run", use = "use", attack = MOUSE_BUTTON_LEFT, attack2 = MOUSE_BUTTON_RIGHT, voicerecord = "talk", showscores = 0}
+const SEATED := {forward = "throttle", back = "rein", jump = "climb", duck = "descend"}   ## what they are at a wheel, on a mount or in a chariot
+static func _code_of(n: String) -> int:
+	if PAIRS[n] is int: return PAIRS[n]
+	var p: Player = world().player; var sits: bool = p.vehicle != 0 or p.worm != 0 or p.on > 0 and world().ents.view.get(p.on, {}).get("kind", "") == "chariot"
+	return Binds.code(SEATED[n] if sits and SEATED.has(n) else PAIRS[n])
 static var binds := {}                 ## key -> line
 static var _names := {}                ## physical code -> key, buttons as negative numbers
 static var _held := {}                 ## bound keys that are down -> [the line they ran, the pairs it began at once]
@@ -230,13 +235,14 @@ static func _sync() -> void:
 	if not now: _real.clear(); _mute.clear(); _owed.clear()   # what is let go meanwhile is not heard here
 	_played = now; var t := Engine.get_process_frames()
 	for n in PAIRS:
-		var x: bool = now and _want.has(n); var code: int = PAIRS[n]
+		var x: bool = now and _want.has(n); if not x and not _out.has(n): continue
+		var code: int = _out[n][1] if _out.has(n) else _code_of(n)   # let go is what was pressed, whatever has happened since
 		if x != _out.has(n):
 			if x and _down(code): _real[code] = true
-			if x: _out[n] = t
+			if x: _out[n] = [t, code]
 			else: _out.erase(n)
 			if code and (x or not _real.erase(code)): _press(code, x)   # whoever holds the game's own key as well goes on
-		elif x and code and t > _out[n] + 1 and not _down(code):   # that key was held as well and is up now, and the engine knows only one of the two
+		elif x and code and t > _out[n][0] + 1 and not _down(code):   # that key was held as well and is up now, and the engine knows only one of the two
 			_real.erase(code); if code >= 16: _mute[code] = _mute.get(code, 0) + 1
 			_press(code, true)
 static func _down(code: int) -> bool: return code > 0 and (Input.is_mouse_button_pressed(code) if code < 16 else Input.is_physical_key_pressed(code))

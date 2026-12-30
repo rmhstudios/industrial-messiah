@@ -2,7 +2,7 @@
 
 **Goal.** The last and hardest fight of the garden. The crooked serpent cannot be overcome by anybody who has not been through most of the keeps, and it is not killed: who overcomes it rides. "In that day the Lord with his sore and great and strong sword shall punish leviathan the piercing serpent, even leviathan that crooked serpent." (Isaiah 27:1)
 
-**Status.** Asked for: it can be fought, only to be tamed; riding comes from that; very hard, and impossible until most of the dungeons are done. How it is made impossible, section 2, and the rest are a proposal.
+**Status.** Agreed: it can be fought, only to be tamed; it is very hard, and impossible until most of the keeps are done; **nobody rides before that**. The numbers are a beginning.
 
 ## What it is today
 
@@ -33,7 +33,7 @@ No lock and no message that says no. It can be called at any time, and it will w
 
 ## 3. The fight
 
-In the deep, a place of 160 m, open to all sides. 8 to 12 minutes with four guards broken and weapons of tier 5. Its health counts everybody within 100 m, 1 + 0.7 for each further one.
+In the deep, a place of 120 m (`Data.DEEP_R`), open to all sides. 8 to 12 minutes with four guards broken and weapons of tier 5. Its health counts everybody within 100 m, 1 + 0.7 for each further one.
 
 1. **It circles.** Rears and strikes down (roll, the head lies there for 1.5 s), sweeps with the body (jump, or stand at the head), swallows whoever stands still, if a friend can get them out.
 2. **From 65 % it goes under.** The furrow runs at one of you, then at two. It comes up in a ring of teeth 8 m wide.

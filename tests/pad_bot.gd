@@ -385,13 +385,15 @@ func _find_(name: String) -> bool:
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
 	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}
-	for type in ["study", "garage", "workshop", "airfield"]:
+	s.techs.dove = true; s.techs.eagle = true; for k in Data.BIRDS.dove.cost: s.storage[k] = 900
+	for type in ["study", "garage", "workshop", "airfield", "nest"]:
 		var b := raise(type); if b == null: check("place for " + type, false); continue
 		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
 		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
 		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
 		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1); await wait(1.8); check("the gate is open: %.2f" % w.fac.at(b.pos).data.get("life", 0.0), w.fac.at(b.pos).data.get("life", 0.0) > 0.9)
+		if type == "nest": await offer(); await press("a"); await wait(0.6); check("A buys a dove", s.count_ents("dove") == 1)
 		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
 	# away from everything a card sets the goal instead, and the shack has a hand press

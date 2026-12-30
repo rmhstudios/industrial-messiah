@@ -77,6 +77,8 @@ static func bar(kind: int, house: int, at: Vector2) -> Array: return [at, H.buil
 # ---------------------------------------------------------------- asked by others
 ## How many strongholds of that house are broken now, and still held by the crew. Squatters are nobody's.
 func held_from(house: int) -> int: return list.filter(func(h: Camp): return h.q.kind != SQUATTERS and h.q.house == house and h.broken and h.free == 0).size()
+## Does a house hold the rock beside that field (number in Data.ERGS)? `fertile` asks it once a second.
+func holds(field: int) -> bool: return _on and list.any(func(h: Camp): return h.q.kind != SQUATTERS and h.q.field == field and not h.broken)
 ## Was this place ever taken by hand? What one learns there is learnt once.
 func won(id: int) -> bool: return list.any(func(h: Camp): return h.q.id == id and h.ever)
 ## Does a banner stand within so many metres?
@@ -171,7 +173,7 @@ func second() -> void:
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
 	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
-	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock beside the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.happen("retaken", "", [h.q.house])
+	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock beside the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built? What was found last is asked first.
 func _stands(h: Camp) -> bool:
 	var b: Factory.B = s.fac.all.get(h.by); var c: Vector2 = h.q.at; if b and b.center().distance_to(c) < H.build: return true

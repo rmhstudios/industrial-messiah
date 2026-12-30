@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -14,13 +14,18 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E on a machine, *Rotate* |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
+| Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | Stop | Right mouse |
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
 
-**Taking down** also brings back the goods inside. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+**Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Tiers
+
+Many buildings can be made better where they stand, see [Tiers](tiers.md). The tables on this page show the first tier.
 
 ## Where things may stand
 
@@ -95,6 +100,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
 
 <!-- /data -->
 
@@ -153,7 +159,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 
 <!-- /data -->
 
-A spire takes manna from about 20 m around it, so several side by side share the same ground. Deep drilling makes it three times as fast.
+A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling is its second [tier](tiers.md#the-whole-fleet) and makes it three times as fast.
 
 ## Power
 

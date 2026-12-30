@@ -6,6 +6,7 @@ extends RefCounted
 const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
+const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it
@@ -179,6 +180,17 @@ static func appear(c: Control, from := Vector2(0, 14), t := 0.28) -> void:
 	c.modulate.a = 0.0; var p := c.position; c.position = p + from; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t); w.tween_property(c, "position", p, t)
 
 ## Item glyph drawn from primitives: heap, bar, drum or crystal in the item's own colour.
+## The tiers of a thing: how high it stands, of how high it goes.
+static func pips(have: int, of: int) -> Pips: var p := Pips.new(); p.of = of; p.have = have; p.custom_minimum_size = Vector2(14.0 * of, 14); p.size = p.custom_minimum_size; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p
+class Pips extends Control:
+	var have := 1; var of := 3
+	func put(x: int) -> void: if x != have: have = x; queue_redraw()
+	func _draw() -> void:
+		for i in of:
+			var c := Vector2(7.0 + 14.0 * i, size.y * 0.5)
+			if i < have: draw_circle(c, 5.2, UI.SPICE, true, -1, true); draw_circle(c, 5.2, UI.BONE, false, 1.4, true)
+			else: draw_circle(c, 4.4, UI.INK, true, -1, true); draw_circle(c, 4.4, UI.DIM, false, 1.4, true)
+
 class Chip extends Control:
 	var item := ""
 	static func make(i: String, s := 22.0) -> Chip: var c := Chip.new(); c.item = i; c.custom_minimum_size = Vector2(s, s); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
@@ -226,7 +238,7 @@ class Ring extends Control:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := int(size.x * 0.27); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 ## An instrument of the main view, see shaders/gauge.gdshader. It is only touched when its value moves.
 class Gauge extends Control:
-	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME}
+	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME, FEATHER}
 	var value := 1.0; var shown := 1.0; var color := UI.BONE: set = _tint; var text := "": set = _say; var face := ColorRect.new(); var m := ShaderMaterial.new(); var l: Label
 	func _init(kind: int, s: Vector2, c: Color, fs := 0, ink := UI.BONE, o := {}) -> void:
 		custom_minimum_size = s; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.shader = load("res://shaders/gauge.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("kind", kind); m.set_shader_parameter("size", s); m.set_shader_parameter("value", 1.0); face.material = m; face.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(face); color = c; m.set_shader_parameter("color", c); for k in o: m.set_shader_parameter(k, o[k])

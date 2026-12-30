@@ -24,7 +24,7 @@ The two nearest iron veins and the nearest copper vein are free. So are the rock
 2. **Fell them all.** They follow no further than 45 m from the banner. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
 3. **Cut the banner.** Hold E beside it for 3 seconds, on foot. Whoever falls or steps away begins anew.
 
-Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
+Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
 | The first time you find | |
 |---|---|

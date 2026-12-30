@@ -50,27 +50,27 @@ A friend who lies in a stream can be sold here as well, see [Pranks and rescue](
 
 ## Contracts
 
-![The market, page Contracts: two contracts above, your standing with the four houses below](img/contracts.jpg)
+![The market, page Contracts: two contracts above. Below, for each of the four houses, a bar that shows how it thinks of you, its rival, what changed that last and the price of a gift](img/contracts.jpg)
 
 From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
 
 1. **Accept** within 10 minutes. An offer that you let pass costs nothing.
 2. **Deliver** within 20 minutes. All of it has to lie in your stores at once, and you can deliver from anywhere.
 
-- A contract pays 1.6 times the full price of the goods and does not lower the market price. For a flooded good that is much more than the market gives.
+- A contract pays 1.6 times the full price of the goods, 15 % more from a friend and 30 % more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Houses ask for what they want and you have already made, more of it the more you have made. If you have made none of that, they ask for plates or gearsets.
-- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8.
+- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8.
 
-## Gifts and standing
+## Gifts
 
-*Send gift* under *Contracts* raises your standing with one house by 15. It costs 200 talents at the start and 2.1 times as much with every rank up to rank 12:
+*Send gift* under *Contracts* raises you by 15 with one house and lowers you by 5 with its rival. The first costs 200 talents at the start and 2.1 times as much with every rank up to rank 12:
 
 | Rank | 0 | 3 | 6 | 9 | 12 and later |
 |---|--:|--:|--:|--:|--:|
 | Solo, talents | 200 | 1,850 | 17,150 | 158,860 | 1,471,170 |
 
-A Group pays twice that. An early gift is the cheap one, and standing does not fade by itself.
+A Group pays twice that. Each further gift to the same house costs twice the last, and the price falls back by one step in every hour of play. The button shows what the next one costs. A gift also calms a house that has been stirred up, so that its next party or raid is further off.
 
-Standing goes from -40 to 100. From 40 on a house is angered only half as easily by what you do on its fields, below 0 more easily. A gift also takes away 19 % of the wrath that brings a raid, and a filled contract angers the rival of that house by 8 %. *Contracts* shows the wrath of each. What angers them and whom they send: [Houses and raids](houses-and-raids.md).
+What a house does at each level: [Houses and raids](houses-and-raids.md#how-they-think-of-you).
 
 [All pages](README.md) · [Items and recipes](items-and-recipes.md) · [Manna and ranks](manna-and-ranks.md) · [Houses and raids](houses-and-raids.md)

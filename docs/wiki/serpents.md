@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs scripts/sim/parts/fertile.gd Data.FERTILE Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
 # Serpents
 
 Serpents swim under the grass and hunt by noise. One can kill you, wreck a harvester or carry you across the garden, depending on how you treat it.
@@ -19,7 +19,9 @@ Everything loud on open ground fills the serpent gauge. At 100 % one comes. When
 | Wearing a [halo](combat.md#halo), even standing still | 2.5 minutes |
 | Ram's horn | 1.5 minutes |
 
-Noises add up, but the gauge never fills faster than in about 1.5 minutes. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself.
+These times are for Stony and Lean ground. Noise made on [fertile ground](manna-and-ranks.md#fertile-ground) counts for more: the gauge fills up to 1.4 times as fast on Good ground and about 1.6 times as fast on Rich. There a digging harvester needs 2.5 minutes instead of 4, and a ram's horn under a minute instead of 1.5.
+
+Noises add up, but the gauge never fills faster than in about 1.5 minutes, or a little under 1 minute on Rich ground. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself.
 
 The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12.
 

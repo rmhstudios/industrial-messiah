@@ -85,6 +85,8 @@ func _balms() -> PackedFloat32Array:
 	var l := s.fac.of("repair"); if l == _had: return _by
 	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
 	return _by
+## A balm reaches further than it did, see Trowel.
+func forget_balms() -> void: _had = []
 ## Streams that thorns may grow over: all of them, or one part of a round.
 func _streams(part := 0, of := 1) -> PackedInt32Array: return s.fac.nat.dry_streams(nat, D.dry, part, of)
 func _thorn(id: int) -> void: thorns[id] = true; s.fac.hinder(id, "thorn", D.thorn.pace)

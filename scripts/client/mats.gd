@@ -11,6 +11,7 @@ const SLOTS := {
 	band = ["cloth", Color("fff6e6"), 1.6, 0.8, 0.9, 0.0, 0.95, 0.3, 0.0], cape = ["cloth", Color("fff6e6"), 1.6, 0.8, 0.9, 0.0, 0.95, 0.4, 0.0],
 	lip = ["leather", Color("cc806a"), 1.5, 0.2, 0.2, 0.0, 0.5, 0.0, 0.0], hairlight = ["cloth", Color("bd7a54"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], stem = ["leather", Color("5dbb7a"), 1.0, 0.3, 0.3, 0.0, 0.75, 0.0, 0.0], wool = ["cloth", Color("f7c496"), 1.0, 0.9, 1.1, 0.0, 0.92, 0.0, 0.0], stubble = ["leather", Color("c08463"), 1.5, 0.25, 0.3, 0.0, 0.7, 0.0, 0.0], hair = ["cloth", Color("ab6a46"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], halo = ["metal", Color("ffe6a0"), 0.5, 0.0, 0.0, 0.0, 0.6, 0.0, 0.0],
 	hull = ["metal", Color("ffd27d"), 0.30, 1.1, 1.3, 0.3, 0.58, 0.6, 1.35], hull2 = ["metal", Color("9d86d6"), 0.30, 0.9, 1.2, 0.3, 0.58, 0.8, 0.9], dark = ["metal", Color("5d4a86"), 0.4, 0.9, 1.0, 0.5, 0.5, 0.55, 0.0],
+	bronze = ["metal", Color("a2500f"), 0.6, 0.35, 0.3, 0.55, 0.3, 0.0, 0.0], gilt = ["metal", Color("ffab0a"), 0.6, 0.25, 0.25, 0.7, 0.28, 0.0, 0.0], rose = ["leather", Color("ff2f72"), 1.0, 0.1, 0.1, 0.0, 0.7, 0.0, 0.0], thorn = ["leather", Color("7e1f14"), 1.0, 0.2, 0.2, 0.0, 0.5, 0.0, 0.0], ember = ["metal", Color("2a0c04"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],   # the trims of the tiers
 	steel = ["rust", Color("cfd6ea"), 0.4, 0.6, 0.8, 0.85, 0.38, 0.35, 0.0], concrete = ["concrete", Color("f6d3b0"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.55, 2.4], concrete2 = ["concrete", Color("ec9f8c"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.7, 0.0],
 	copper = ["rust", Color("f39d86"), 0.5, 0.5, 0.7, 0.8, 0.42, 0.35, 0.0], gold = ["metal", Color("ffcb5c"), 0.6, 0.4, 0.4, 1.0, 0.28, 0.12, 0.0], rubber = ["leather", Color("655a80"), 0.5, 0.8, 1.5, 0.0, 0.85, 0.95, 0.0],
 	glass = ["metal", Color("9be4ee"), 0.5, 0.2, 0.1, 0.4, 0.10, 0.28, 0.0], cloth = ["cloth", Color("fff6e6"), 1.6, 0.8, 0.9, 0.0, 0.95, 0.55, 0.0], cloth2 = ["cloth", Color("a4b6ee"), 1.8, 0.8, 0.9, 0.0, 0.92, 0.45, 0.0],
@@ -53,7 +54,7 @@ const LEAF := {sun = [Color("ffc93c"), Color("ffe680"), 0.5, 0.6, 1.0, 0, 0.0], 
 	petal = [Color("ff5c8a"), Color("ffd0dc"), 0.5, 1.0, 1.0, 3, 0.0], petalwhite = [Color("ffffff"), Color("fff0f6"), 0.5, 1.0, 1.0, 0, 0.0], fruit = [Color("ff7f7a"), Color("ff9a86"), 0.3, 0.3, 0.97, 0, 0.0], feather = [Color("ffffff"), Color("fff1f4"), 0.35, 0.0, 0.8, 0, 0.0], featherdark = [Color("c3b2f6"), Color("e4d8ff"), 0.3, 0.0, 0.8, 0, 0.0],
 	bloom = [Color("ff6f9a"), Color("ffe3ec"), 0.5, 0.6, 1.0, 3, 0.0], bark = [Color("8a5f6e"), Color("c79aa0"), 0.0, 0.0, 0.8, 4, 0.0],
 	bough = [Color("4fb98a"), Color("9fe0a0"), 0.35, 0.6, 0.97, 0, 0.0], boughrose = [Color("ff7fa8"), Color("ffc0d2"), 0.4, 0.6, 0.97, 0, 0.0]}   ## trees that grow on a giant: those of the wood fold up before one
-const SAME := {rind = "skin", pulp = "skin", sepal = "skin", laurel = "skin", laurel2 = "skin", twig = "leather", drupe = "skin", bloom1 = "skin", bloom2 = "skin", bloom3 = "skin", band = "cloth", cape = "cloth", pearl = "skin", cloud = "skin", dawn = "skin", paint2 = "paint", armour_b = "armour_a", pit = "skin", stone = "concrete", hollow = "skin", iris = "skin", pupil = "skin", sclera = "skin", lip = "skin", hairlight = "leather", stem = "leather", sea = "leather", wool = "cloth", fawn = "cloth", russet = "cloth", dusk = "cloth", tawny = "cloth", ash = "cloth", stubble = "skin", halo = "glow", holy = "glow", gleam = "glow", paneblue = "glow", panepink = "glow", panegold = "glow", hair = "leather", sash = "cloth", barkwhite = "worm", marble = "concrete", gild = "glass", feather = "skin", peach = "skin", lilac = "skin", featherdark = "skin", scale = "glass", blood = "skin", eye = "skin", stained = "skin", steed = "glow", wick = "glow", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", gut = "skin", gutrose = "skin", water = "skin", spice = "skin"}
+const SAME := {bronze = "skin", gilt = "skin", rose = "skin", thorn = "skin", ember = "glow", rind = "skin", pulp = "skin", sepal = "skin", laurel = "skin", laurel2 = "skin", twig = "leather", drupe = "skin", bloom1 = "skin", bloom2 = "skin", bloom3 = "skin", band = "cloth", cape = "cloth", pearl = "skin", cloud = "skin", dawn = "skin", paint2 = "paint", armour_b = "armour_a", pit = "skin", stone = "concrete", hollow = "skin", iris = "skin", pupil = "skin", sclera = "skin", lip = "skin", hairlight = "leather", stem = "leather", sea = "leather", wool = "cloth", fawn = "cloth", russet = "cloth", dusk = "cloth", tawny = "cloth", ash = "cloth", stubble = "skin", halo = "glow", holy = "glow", gleam = "glow", paneblue = "glow", panepink = "glow", panegold = "glow", hair = "leather", sash = "cloth", barkwhite = "worm", marble = "concrete", gild = "glass", feather = "skin", peach = "skin", lilac = "skin", featherdark = "skin", scale = "glass", blood = "skin", eye = "skin", stained = "skin", steed = "glow", wick = "glow", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", gut = "skin", gutrose = "skin", water = "skin", spice = "skin"}
 ## what each part does, see clockwork() in surf.gdshaderinc. 9: the body has small moving parts of its own, made with M.rig in models.py
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 12, "miner/drill": 11, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "assembler/body": 9, "thumper/ram": 3, "thumper/call": 26, "hub/dish": 5, "repair/arm": 16, "turret/head": 13, "harpoon/head": 18, "solar/panel": 14, "seller/pod": 15, "seller/cloud": 33, "catapult/arm": 17, "door/leaf": 19, "harvester/tread": 10,
 	"smelter/body": 9, "refinery/body": 9, "generator/body": 9, "reactor/body": 9, "windtrap/body": 9, "splitter/body": 9,
@@ -111,6 +112,7 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	elif n == "holy": m.set_shader_parameter("glow", Color(1.0, 0.985, 0.95)); m.set_shader_parameter("glow_power", 1.1 if figure else 2.6)   # the open eyes of whoever is holy. A face stays gentle: by night all that glows is three times as bright
 	elif n.begins_with("pane") and n != "pane": m.set_shader_parameter("glow", {paneblue = Color(0.42, 0.55, 1.0), panepink = Color(1.0, 0.42, 0.52), panegold = Color(1.0, 0.72, 0.30)}[n]); m.set_shader_parameter("glow_power", 0.45)   # stained glass
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
+	elif n == "ember": m.set_shader_parameter("glow", Color(1.0, 0.09, 0.02)); m.set_shader_parameter("glow_power", 2.2)
 	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") or n.begins_with("armour_") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
 	if n == "steed": m.set_shader_parameter("leg", anim == 29)
 	elif n == "wick": m.set_shader_parameter("lamp", true)
@@ -136,10 +138,11 @@ static func dyed(n: String, part: int, hang := 0.0) -> ShaderMaterial:
 static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 	if _model.has(n): return _model[n]
 	var r := []; var root: Node = (load("res://assets/models/%s.glb" % n) as PackedScene).instantiate()
+	var of := n.substr(5, n.rfind("_") - 5) if n.begins_with("trim_") else n   # what the trim of a tier is laid over moves like the building, part for part
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform; var q := mi.get_parent()
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
-		var a: int = ANIM.get(n + "/" + mi.name, 0)
+		var a: int = ANIM.get(of + "/" + mi.name, 34 if mi.name == "lamp" and of != n else 35 if mi.name == "light" and of != n else 0)
 		for i in mi.mesh.get_surface_count():
 			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else dyed(om.resource_name, part, hang) if part else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
 		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
@@ -150,6 +153,7 @@ static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
 	if n == "thopter": Flyer.pose(r, 0.0, 0.0, 0.0, 0.0, 0.0)
+	if n in Flyer.BIRDS: Flyer.wings(r, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, Vector2.ZERO)
 	if n == "harvester": EntView.treads(r)
 	if n in Lifter.KIT: Lifter.dress(r)
 	return r

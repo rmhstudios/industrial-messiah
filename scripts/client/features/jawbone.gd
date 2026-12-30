@@ -44,7 +44,7 @@ func _smite() -> void:
 	for e: Dictionary in w.ents.view.values():
 		var there := w.terrain.at(e.pos); if e.kind != "enemy" or not _meets(o, f, there, Data.VILLAGE.below if p.on else HIGH): continue
 		ids.append(e.id); at = there; w.fx.sparks(at + Vector3.UP * 1.2, 8); if w.ents.wound(e, J.harm): continue
-		w.ents.toss(e, Jawbone.path(w.terrain, w.fac, e.pos, Jawbone._way(o, f, e.pos), J.heavy if e.sub == "champion" else J.throw)[0])
+		w.ents.toss(e, Jawbone.path(w.terrain, w.fac, e.pos, Jawbone._way(o, f, e.pos), J.heavy if Sim.steadfast(e.sub) else J.throw)[0])
 	Net.send("smite", [p.yaw, peers, ids]); if not at.is_finite(): return
 	Sfx.play("smite", at + Vector3.UP); Pad.buzz(0.8, 0.8, 0.15); w.tempo.strike(2); w.shake(0.12)
 func _meets(o: Vector2, f: Vector2, at: Vector3, high := HIGH) -> bool: var q := Vector2(at.x, at.z); return absf(at.y - w.player.pos.y) < high and o.distance_to(q) <= J.reach and f.dot(Jawbone._way(o, f, q)) >= J.arc

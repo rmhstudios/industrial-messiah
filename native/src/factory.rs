@@ -245,6 +245,12 @@ impl NativeFactory {
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
     }
+    /// Another tier of what stands there. Speed, power, rate and room change, what is in it, on it and set stays.
+    #[func]
+    fn refit(&mut self, id: i64, nums: PackedFloat32Array) {
+        let n = nums.as_slice(); let Some(&s) = self.slot_of.get(&id) else { return }; if n.len() < 5 { return; } self.b[s as usize].speed = n[1]; let k = self.b[s as usize].kind;
+        if let Some(m) = self.mach(id) { let m = &mut self.m[m]; m.power = n[2]; m.rate = n[3]; if !matches!(k, Kind::Port | Kind::Seller) { m.cap = n[4] as i32; } }
+    }
     #[func]
     fn remove(&mut self, id: i64) {
         let Some(s) = self.slot_of.remove(&id) else { return }; let i = s as usize; self.live[i] = false; self.b[i].item = 0; self.free.push(s); let mi = self.mach_of[i];
@@ -355,7 +361,7 @@ impl NativeFactory {
         for mi in 0..self.m.len() {
             let slot = self.m[mi].slot as usize; if self.m[mi].stands() { continue; }
             match self.b[slot].kind {
-                Kind::Crafter => self.craft(mi, dt * k * self.m[mi].go()),
+                Kind::Crafter => { let m = &self.m[mi]; let quick = if m.rate > 0.0 { m.rate } else { 1.0 }; self.craft(mi, dt * k * m.go() * quick) } // the first tier has no rate
                 Kind::Miner => {
                     let p = self.m[mi].product; let m = &mut self.m[mi]; m.active = !m.outs.is_empty() && m.out[p as usize] < 5;
                     if m.active { m.acc += m.rate / 60.0 * dt * k * m.go(); }
@@ -364,13 +370,13 @@ impl NativeFactory {
                 }
                 Kind::Derrick => {
                     let (x, y) = ((self.b[slot].x as f32 + 1.0) * 2.0, (self.b[slot].y as f32 + 1.0) * 2.0); let m = &mut self.m[mi]; m.active = m.out[raw] < 8 && !m.outs.is_empty();
-                    if m.active { if let Some(sp) = &spice { let got = sp.clone().bind_mut().take_at(x, y, m.rate / 60.0 * dt * k * drill * m.hinder, 20.0); m.acc += got; m.active = got > 0.0; } while m.acc >= 1.0 { m.acc -= 1.0; m.out[raw] += 1; } }
+                    if m.active { if let Some(sp) = &spice { let mut sp = sp.clone(); let mut sp = sp.bind_mut(); let want = m.rate / 60.0 * dt * k * drill * m.hinder * sp.yield_at(x, y); let got = sp.take_at(x, y, want, 20.0); m.acc += got; m.active = got > 0.0; } while m.acc >= 1.0 { m.acc -= 1.0; m.out[raw] += 1; } }
                     self.flush(mi, raw as u8);
                 }
                 Kind::Pad => for _ in 0..self.m[mi].outs.len() { if self.m[mi].out[raw] > 0 && self.emit(mi, raw as u8) { self.m[mi].out[raw] -= 1; } else { break; } },
                 Kind::Crate => if self.m[mi].total > 0 { for it in 1..self.items { if self.m[mi].inv[it] > 0 && self.emit(mi, it as u8) { self.m[mi].inv[it] -= 1; self.m[mi].total -= 1; break; } } },
-                Kind::Stop => { // 5 items a second in and as many out, so that chariots pay over distance and not next door
-                    let m = &mut self.m[mi]; m.acc = (m.acc + dt * 5.0).min(2.0); m.timer = (m.timer + dt * 5.0).min(2.0);
+                Kind::Stop => { // 5 items a second in and as many out, so that chariots pay over distance and not next door. A higher tier has its rate
+                    let m = &mut self.m[mi]; let q = if m.rate > 0.0 { m.rate } else { 5.0 }; m.acc = (m.acc + dt * q).min(2.0); m.timer = (m.timer + dt * q).min(2.0);
                     while self.m[mi].timer >= 1.0 { let Some(it) = (1..self.items).find(|&i| self.m[mi].inv[i] > 0) else { break }; if !self.emit(mi, it as u8) { break; } let m = &mut self.m[mi]; m.inv[it] -= 1; m.total -= 1; m.timer -= 1.0; }
                 }
                 Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > self.m[mi].cap && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }

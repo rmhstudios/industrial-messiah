@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.5.2"
+const VERSION := "0.6.0"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -47,7 +47,7 @@ const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight"
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 ## The host's side of the console, see Dev. slow, quick: how the world may go. mod: how much of anything in MODS. each: things in one command, most: of a kind in the world at a time. pieces: buildings and
 ## pieces of rooms. goods, talents: what the stores take. small, large: of a raid. tries, wait: wrong words for rcon, and seconds until the next. words, letters, line: what one command may hold. name: letters of a world's name. lines: rows of a list.
-const DEV := {slow = 0.1, quick = 10.0, mod = 10.0, each = 16, most = {harvester = 24, thopter = 8, worm = 6, enemy = 64, beast = 48}, pieces = 30000, goods = 1000000, talents = 1e12, small = 0.1, large = 5.0,
+const DEV := {slow = 0.1, quick = 10.0, mod = 10.0, each = 16, most = {harvester = 24, thopter = 8, dove = 8, eagle = 4, worm = 6, enemy = 64, beast = 48}, pieces = 30000, goods = 1000000, talents = 1e12, small = 0.1, large = 5.0,
 	tries = 5, wait = 60.0, words = 16, letters = 160, line = 512, name = 40, lines = 60}
 
 ## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
@@ -76,7 +76,7 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "pad"]
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "pad"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -156,7 +156,7 @@ static func herd_nums() -> PackedFloat32Array:
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
 ## `never`: pairs that would only undo each other. `hulls`: half the width and length of what may be parked where it would grow.
 const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
-	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), airlifter = AIRLIFTER.half},
+	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), dove = Vector2(2.5, 3.5), eagle = Vector2(3.5, 5.5), airlifter = AIRLIFTER.half},
 	gifts = {
 		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.03},
 		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.02},
@@ -227,7 +227,7 @@ const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "l
 ## Metres up there: reach, arm: to what one builds or takes down, as their own machine and as the host sees it, touch, hand: the same to a bed, a chest, shelves or the mast.
 ## Metres the host allows: slack, climb: more than near and flank on a slow line, stairs, lag: from where they get onto the deck, on a good line and a slow one, leap: from its side where they get off.
 ## late: seconds after they got off in which a place on the deck does not count as getting on.
-const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
+const VILLAGE := {seats = {harvester = 3, thopter = 2, eagle = 1, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
 	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
@@ -311,6 +311,7 @@ const BUILDINGS := {
 	garage = {name = "Ark", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the ark", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
 	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "hooks", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
 	airfield = {name = "Landing flower", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the landing flower", desc = "Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it."},
+	nest = {name = "Nest", cat = "Base", size = 5, hp = 700, power = 0, kind = "station", use = 5.0, safe = true, place = "solid", cost = {plate = 80, steel = 20}, tech = "dove", also = ["eagle"], prompt = "Open the nest", desc = "Buy silver doves and great eagles here. A dove left alone flies back to it."},
 	belt1 = {name = "Stream", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
 	belt2 = {name = "Fast stream", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute."},
 	belt3 = {name = "Rushing stream", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute."},
@@ -386,6 +387,13 @@ const ERGS := [
 	{name = "Land of Nod", ang = 100, dist = 790, r = 180, share = 0.22, level = 13, charter = 1400000},
 ]
 
+## How fertile the ground is: how many times as fast manna is dug in a place. It changes neither how much lies there nor how fast it
+## grows back. base and noise: the land at large. meadow: the First Meadow all over. rich: by the stronghold rock beside every other
+## field, in full up to full * the field's radius into the field, gone at none * the radius. held: the most a field yields while a
+## house holds the stronghold beside it. ear: how much more serpents hear where the ground gives more. grades: name and lower bound.
+const FERTILE := {base = 0.7, noise = 0.15, meadow = 1.07, meadow_noise = 0.07, rich = 1.5, rich_noise = 0.05, full = 0.35, none = 1.15,
+	held = 0.85, ear = 1.2, grades = [{name = "Stony", from = 0.0}, {name = "Lean", from = 0.75}, {name = "Good", from = 1.0}, {name = "Rich", from = 1.35}]}
+
 ## Research. level = prophecy rank needed, cost in Solars, items from company storage.
 const TECHS := {
 	harvester = {name = "Manna harvester", level = 1, cost = 150, items = {plate = 20, gear = 5}, desc = "Build an ark to buy one, then a pad to unload it."},
@@ -409,6 +417,7 @@ const TECHS := {
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},
 	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
 	catapult = {name = "Palm catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
+	dove = {name = "Silver dove", level = 5, cost = 22000, items = {steel = 120, wire = 300}, desc = "Oh that I had wings. Build a nest to buy one."},
 	hooks = {name = "Shepherd's crook", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "A serpent that trusts you carries you."},
 	worm_pens = {name = "Serpent baskets", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},
 	derricks = {name = "Manna spires", level = 6, cost = 45000, items = {steel = 300, motor = 50}, desc = "Fixed drills that never stop."},
@@ -425,6 +434,7 @@ const TECHS := {
 	express_belts = {name = "Rushing streams", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
 	blade3 = {name = "Flaming sword", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "It turns every way. Double damage. Made at a carpenter's shop."},
 	worm_teeth = {name = "Shed scales", level = 9, cost = 270000, items = {bile = 600, frame = 100}, desc = "Gather scales from serpents in the basket. Gently."},
+	eagle = {name = "Great eagle", level = 9, cost = 190000, items = {motor = 200, frame = 60}, desc = "It seizes raiders, and friends. Buy one at a nest."},
 	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
 	harvester3 = {name = "Mighty harvesters", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "They dig twice as fast again. Enormous hoppers."},
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks shall never thirst. Mostly they see rushing streams."},
@@ -432,6 +442,17 @@ const TECHS := {
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
+	veins2 = {name = "Deeper veins", level = 5, cost = 18000, items = {steel = 120, gear = 150}, desc = "Miners, whelk pumps and dew lilies can be raised to II."},
+	works2 = {name = "Wrought works", level = 6, cost = 26000, items = {steel = 250, circuit = 60}, desc = "Fires, halls and refineries can be raised to II."},
+	grow2 = {name = "Grafted boughs", level = 7, cost = 34000, items = {glass = 400, gear = 200}, desc = "Wind flowers and sunflowers can be raised to II."},
+	watch2 = {name = "Set a watch", level = 8, cost = 50000, items = {frame = 30, circuit = 200}, desc = "Eyes, bows, balms and watchmen can be raised to II."},
+	veins3 = {name = "Deepest veins", level = 9, cost = 90000, items = {motor = 200, frame = 120}, desc = "Miners, whelk pumps and dew lilies can be raised to III."},
+	fire2 = {name = "Not consumed", level = 9, cost = 95000, items = {frame = 100, circuit = 500}, desc = "Bushes and pillars of fire can be raised to II."},
+	works3 = {name = "Skilful works", level = 10, cost = 140000, items = {motor = 300, frame = 200}, desc = "Fires, halls and refineries can be raised to III, serpent baskets to II."},
+	grow3 = {name = "Boughs over the wall", level = 11, cost = 230000, items = {core = 40, motor = 400}, desc = "Wind flowers and sunflowers can be raised to III."},
+	watch3 = {name = "Watch in the night", level = 11, cost = 250000, items = {core = 60, frame = 250}, desc = "The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce."},
+	fire3 = {name = "Light of the camp", level = 13, cost = 440000, items = {core = 200, essence = 300}, desc = "Bushes and pillars of fire can be raised to III."},
+	works4 = {name = "Perfect works", level = 13, cost = 500000, items = {core = 250, essence = 400}, desc = "Fires, halls and refineries can be raised to IV, serpent baskets to III."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -455,6 +476,8 @@ const HARVESTER_COST := {plate = 35, gear = 20}
 const GEAR := {
 	blade2 = {name = "Tempered blade", tech = "blade2", cost = {plate = 20, gear = 5}, say = "Your sword does 50 % more damage", sword = 1.5},
 	bag = {name = "Water skin", tech = "windtraps", cost = {glass = 10, wire = 10}, say = "Your water lasts half as long again", water = 1.5},
+	bag2 = {name = "Large water skin", tech = "veins2", after = "bag", cost = {glass = 20, steel = 5}, say = "Your water lasts twice as long", water = 2.0},
+	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
 	hooks = {name = "Shepherd's crook", tech = "hooks", cost = {steel = 10, gear = 5}, say = "It lets you climb on while it circles"},
 	blade3 = {name = "Flaming sword", tech = "blade3", cost = {steel = 30, bile = 20}, say = "Your sword does double damage", sword = 2.0},
@@ -469,7 +492,26 @@ const PRESS := {plate = {ore_fe = 15}, wire = {ore_cu = 10}, gear = {plate = 15}
 const PRESS_MAKES := 5
 const PRESS_TIME := 10.0
 const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
-const SOLD_AT := {harvester = "garage", thopter = "airfield", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
+## The two made birds, see docs/superpowers/specs/2026-12-30-26-wings-design.md. What Rust flies by is `Data.wings`, in this order: glide, stoop: m/s at which it sinks slowest and with folded
+## wings. slow: m/s below which the wings no longer carry it. sink: m/s it loses at `glide` in still air. push: m/s² of a full beat, climb: m/s it goes up by it. breath: seconds of full beats,
+## rest: seconds of gliding until all of it is back. turn: rad/s at most. walk: m/s on the ground.
+const BIRDS := {
+	dove = {name = "Silver dove", say = "Left alone, it flies home", cost = {steel = 20, wire = 40}, price = 600.0, most = 8, hp = 120.0, half = Vector2(2.5, 3.5),
+		glide = 22.0, stoop = 40.0, slow = 8.0, sink = 1.6, push = 9.0, climb = 7.0, breath = 16.0, rest = 22.0, turn = 1.5, walk = 2.5},
+	eagle = {name = "Great eagle", say = "One friend rides on its back. Its claws seize raiders and friends, but no champion", cost = {motor = 10, frame = 4}, price = 15000.0, most = 4, hp = 260.0, half = Vector2(3.5, 5.5),
+		glide = 34.0, stoop = 75.0, slow = 12.0, sink = 1.8, push = 12.0, climb = 9.0, breath = 20.0, rest = 26.0, turn = 1.1, walk = 3.0},
+}
+const WINGS := ["glide", "stoop", "slow", "sink", "push", "climb", "breath", "rest", "turn", "walk"]
+static func wings(kind: String) -> PackedFloat32Array: return PackedFloat32Array(WINGS.map(func(k): return BIRDS[kind][k]))
+## home: seconds a dove waits while nobody is within `near` metres.
+const DOVE := {home = 90.0, near = 60.0}
+## reach: metres from the claws. soft: metres anybody falls unhurt, harm: health for each one more. seat: what a friend in the claws sits on, no place `along` ever gives away.
+## grip: metres from where the bird stands up to what its claws hold somebody by, hang: from there down to their feet, fall: m/s² at which a raider falls, as people do.
+const CLAWS := {reach = 7.0, soft = 3.0, harm = 5.0, seat = 1, grip = 0.22, hang = 1.35, fall = 19.0}
+## Air that rises. wind: where it blows to, as the leaves have it. slope: how much of the wind a hillside turns upwards, most: m/s of that, over: metres above the ground where it ends.
+## fires: m/s over what burns while it works, wide: metres round it, high: metres up. rest: how many times as fast breath comes back in it.
+const UPDRAFT := {wind = Vector2(0.86, 0.34), slope = 14.0, most = 6.0, over = 70.0, fires = {smelter = 2.5, refinery = 3.0, generator = 4.5, reactor = 7.0}, wide = 24.0, high = 120.0, rest = 2.0}
+const SOLD_AT := {harvester = "garage", thopter = "airfield", dove = "nest", eagle = "nest", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
@@ -491,7 +533,8 @@ const GIANTS := {
 }
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
-const FLIES := ["thopter", "airlifter"]   ## vehicles whose height the pilot decides
+const FLIES := ["thopter", "airlifter", "dove", "eagle"]   ## vehicles whose height the pilot decides
+const DRIVEN := ["harvester", "thopter", "airlifter", "dove", "eagle"]   ## all that has a driver's seat, serpents and chariots aside
 const FLEET_NOISE := 5.0   ## all vehicles together call worms no faster than one digging harvester, or a fleet would only feed them
 ## Seconds without feed until a pen warns and until its worm is out. empty: nobody has moved in yet.
 const PEN := {warn = 180.0, out = 420.0, empty = 1e5}
@@ -542,13 +585,18 @@ const HOUSES := [
 	{name = "House of Pison", color = Color("c9a227"), motto = "The gold of that land is good.", wants = ["canned", "essence", "elixir"], comp = {raider = 3, gunner = 5}},
 	{name = "House of Euphrates", color = Color("3d7a3a"), motto = "The roots break the stone.", wants = ["water", "bile", "motor"], comp = {raider = 3, saboteur = 5, duelist = 1}},
 ]
-## shield: fast attacks bounce off, slow heavy attacks get through.
+## shield: fast attacks bounce off, slow heavy attacks get through. lead: leads a raid of the house with that number. thing: nobody, it is only in the way, see `Raids`.
 const ENEMIES := {
 	raider = {name = "Raider", hp = 60.0, dmg = 11.0, speed = 4.6, range = 2.4, wind = 0.55, cd = 1.5, shield = false, cost = 1.0},
 	duelist = {name = "Shrouded duelist", hp = 85.0, dmg = 16.0, speed = 4.2, range = 2.6, wind = 0.6, cd = 1.7, shield = true, cost = 2.0},
 	gunner = {name = "Dart gunner", hp = 45.0, dmg = 8.0, speed = 4.0, range = 22.0, wind = 0.8, cd = 2.2, shield = false, cost = 1.6},
 	saboteur = {name = "Saboteur", hp = 50.0, dmg = 20.0, burn = 90.0, speed = 6.0, range = 2.6, wind = 1.6, cd = 3.0, shield = false, cost = 1.8},
-	champion = {name = "Champion of wrath", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
+	champion = {name = "Champion of wrath", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0, firm = true},
+	chief0 = {name = "Breaker of gates", hp = 540.0, dmg = 24.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 8.0, lead = true},
+	chief1 = {name = "Thief in the night", hp = 440.0, dmg = 22.0, speed = 4.6, range = 2.8, wind = 0.7, cd = 1.5, shield = true, cost = 8.0, lead = true},
+	chief2 = {name = "Master of the bow", hp = 480.0, dmg = 12.0, speed = 4.0, range = 22.0, wind = 0.7, cd = 1.8, shield = false, cost = 6.0, lead = true},
+	chief3 = {name = "Layer of snares", hp = 480.0, dmg = 24.0, burn = 80.0, speed = 5.4, range = 2.8, wind = 1.3, cd = 2.6, shield = false, cost = 6.0, lead = true},
+	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
 }
 const PLAYER_HP := 100.0
 ## Steps climbed after the last rank.
@@ -574,6 +622,23 @@ const WRATH := {dig = 16.0, giant = 25.0, load = 0.5, loads = 60.0, charter = 30
 	step = 16.0, rest = 300.0, least = 2.0, size = 0.35, crew = 0.55, near = 150.0, delay = Vector2(20, 40), off = 120.0, lie = 30.0, cast = 3.5, hold = 180.0, linger = 30.0, stay = 240.0, away = 40.0, flee = 40.0, pay = 0.2,
 	raid = 130.0, more = 0.35, raid_rest = 1800.0, first = 240.0, warn = 60.0, wave = 40.0, wave_size = 0.35, home = 120.0, fair = 3600.0, awake = 40, never = 1e6,
 	say = {dig = "The %s saw thy %s dig", load = "The %s hath numbered thy loads", charter = "The %s hath heard of thy charter", wreck = "The %s lieth in wait for what thou drawest", stronghold = "The %s cometh for its own"}}
+## What a house thinks of the crew, -100 to 100, `Sim.rep`. levels: from which number on each begins. gift: what one adds, dearer: how much more the next one to that house costs,
+## cool: seconds until that falls back by a step. rival: what is good for one takes this from its rival. calm: seconds without a deed against them that heal by `heal`, never above 0.
+## pays: contracts of a friend and of an ally, of the usual. sworn: how full the measure has to be for a sworn enemy, rest: seconds between two of their raids, large: how much larger they are.
+## truce: seconds of peace after a captain has fallen. held: how much smaller a raid is for each stronghold taken from them. A share of these is spent in `Wrath`.
+const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, friend = 20.0, ally = 60.0}, names = {sworn = "Sworn enemy", hostile = "Hostile", neutral = "Neutral", friend = "Friend", ally = "Ally"},
+	dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
+	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2}
+## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
+## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
+## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.
+const FIGHT := {firm = 4.0, guard = 2, up = 1.1, open = 0.9, aside = 2.4, again = 5.0, ring = 2, round = 4.5}
+## How each house attacks, by its number: way: see `Raids.WAYS`. Leaders come from rank `lead` on. toll: seconds to pay, price: of what a gift costs. ally: seconds until those who help are there, and how many.
+## warn: seconds from the horn to the raiders. front: share of a siege that walks ahead with halos. behind: archers for each shield on wheels, covers: how many of those at most.
+## Ambush: near: seconds from setting out to the blow, no horn tells of them, low: the last of these, in which lamps within `dim` metres burn low. night: hours between which they set out,
+## dawn: when they flee, wait: seconds they wait for a night at most. off: metres from whom they hunt to where they rise. few: how large they are if nobody is at home, ambush: if somebody is.
+const RAIDS := {lead = 5, way = ["wall", "hunt", "shoot", "sap"], toll = 60.0, price = 1.5, ally = 20.0, allies = Vector2i(2, 4), warn = 45.0, front = 0.4, behind = 4, covers = 4,
+	near = 60.0, low = 12.0, dim = 32.0, night = Vector2(0.78, 0.10), dawn = 0.25, wait = 1200.0, off = 38.0, few = 0.6, ambush = 0.75, leave = 20.0}
 ## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
 ## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.
@@ -614,6 +679,8 @@ const ACHIEVEMENTS := {
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
 	thopter = {name = "Wheel Within a Wheel", desc = "Fly a wheel of eyes."},
+	dove = {name = "And Be at Rest", desc = "Glide 500 metres without one beat of the wings."},
+	eagle = {name = "On Eagles' Wings", desc = "Seize somebody with the great eagle."},
 	self_sold = {name = "For One Morsel of Meat", desc = "Lie down in a stream and be sold."},
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},

@@ -67,6 +67,8 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
 | X | take down: left mouse removes what you point at, X again to stop |
+| Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
+| Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
 
 ### Vehicles and mounts
 
@@ -74,6 +76,7 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 |---|---|---|
 | Harvester | W S A D | left mouse digging on or off, F autopilot, L cherub for giants, E get out |
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
+| Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
 | Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
@@ -126,6 +129,7 @@ Tapped alone, View opens the map.
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | hide everything on screen |
+| Menu | the [trowel](tiers.md) | | |
 
 ### Building
 
@@ -134,6 +138,8 @@ Tapped alone, View opens the map.
 | A or RT | place. Hold and look for a line |
 | X, Y | turn, turn back |
 | B or LT | done |
+
+With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
 With a tablet in hand, LT mirrors it and only B ends it.
 
@@ -145,6 +151,7 @@ When taking down, A or RT removes and B or LT ends.
 |---|---|---|
 | Harvester | left stick, or RT forward and LT back | A digging, Y autopilot, D-pad left cherub, X get out |
 | Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
+| Silver dove, great eagle | right stick steers, RT beats the wings, LT stoops. Left stick: ahead beats lightly, back slows down, sideways turns harder | A seizes and lets go (eagle), X get off |
 | Serpent | either stick steers. Pull the left one back to hold it back | X leap off, RB + left stick press make it cough |
 | Chariot | left stick | Y orders, X get out |
 

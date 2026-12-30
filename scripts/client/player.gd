@@ -87,7 +87,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1: _take(1)
 			KEY_2: _take(2)
 			KEY_3: _take(0)
-			KEY_X: command("remove")
+			KEY_X: command("trowel" if e.shift_pressed else "remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
 			KEY_G: command("shield")
@@ -99,12 +99,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
-const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
 func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
+		"trowel": w.command(a)
+		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
 		"use": _use()
@@ -140,10 +142,11 @@ func _guard(down: bool) -> void:
 # ---------------------------------------------------------------- controller
 const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
 func pad_mode() -> String:
-	if vehicle: return "drive" if w.ents.view.get(vehicle, {}).get("kind", "") == "harvester" else "fly"
+	if vehicle: return {harvester = "drive", dove = "soar", eagle = "soar"}.get(w.ents.view.get(vehicle, {}).get("kind", ""), "fly")
 	if worm: return "ride"
 	var f: Feature = w.busy() if build == "" and not removing else null; if f and f.pad_mode(): return f.pad_mode()
-	return "place" if build != "" else ("remove" if removing else "foot")
+	if build != "": return "plan" if w.feature("trowel").choosable(build) else "place"
+	return "remove" if removing else "foot"
 func pad_do(a: String, press: bool, b := "") -> void:
 	if press and CODE.has(b): _secret(CODE[b])
 	if not control: return
@@ -159,7 +162,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## Something comes into your hands: what they did so far ends.
-func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false
+func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false; _lay_down()
+func _lay_down() -> void: var t = w.feature("trowel"); if t: t.away()
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
@@ -186,6 +190,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
+	_lay_down()
 	if decked() and not t in Data.DECK_MAY: t = ""
 	build = t if stands() and not bound and not swims and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
@@ -203,8 +208,8 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if decked(): w.feature("village").lay()
-			elif path.size() > 1: w.guess.act("line", [build, path])
-			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
+			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("trowel").more(build))
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("trowel").more(build))
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
@@ -216,7 +221,7 @@ func attack(heavy: bool) -> void:
 
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits, w.ents.turned]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
 	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
@@ -439,6 +444,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
 	if weapon == 2 and not mining and on == 0: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
+	if a == Figures.WIND and anim & 31 != a: w.ents.drawn(yaw)
 	anim = manner if manner else a | (tool() << 5); if lmb: lmb_t += dt
 	mine_t = mine_t + dt if mining else 0.0
 	if mining and fmod(mine_t + 0.17, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos); w.blow(pos, fwd())
@@ -486,7 +492,7 @@ var _rel := Vector3.INF   ## the seat, from the feet of whoever carries you. INF
 ## Where you stand after getting off: beside a vehicle, in the air at the height of the seat. From anything else you drop as you are.
 func _off() -> Vector3:
 	var e: Dictionary = w.ents.view.get(on, {}); if e.get("kind", "") == "chariot": return w.feature("chariots").beside(on, seat)
-	if e.is_empty() or e.kind not in EntView.DRIVEN: return pos
+	if e.is_empty() or e.kind not in Data.DRIVEN: return pos
 	vpos = e.pos; vyaw = e.yaw; var at := _beside(_half(on) + 2.0); at.y = _shore(at); if e.kind in Data.FLIES or w.ents.high(e) > 1.0: at.y = maxf(at.y, pos.y)
 	return at
 
@@ -536,6 +542,7 @@ func _drive(dt: float) -> void:
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
+	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); vy = r[4]
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
@@ -611,6 +618,7 @@ func _camera(dt: float) -> void:
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.58 if on >= 0 else 0.6); var d := dist; var side := 0.55; var py := pitch; var yw := yaw
 		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
+		if vehicle and Data.BIRDS.has(w.ents.view.get(vehicle, {}).get("kind", "")): var c: Vector2 = Flyer.BIRDS[w.ents.view[vehicle].kind].view; foc.y += c.y - 2.6; d *= c.x
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
 			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
@@ -642,7 +650,7 @@ func _camera(dt: float) -> void:
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
 	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; rest = 0.0; return
-	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * (0.0 if want else 1.2) + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * (0.0 if want else 1.2) + (minf(absf(vspd), 62.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## No eye is under the ground, or under the flood.
 func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water)
@@ -670,15 +678,16 @@ func _aim() -> void:
 	if not stands():
 		if w.feature("flood").sits(): target = w.aim(o, d)
 		return
+	var trowel = w.feature("trowel"); if trowel and trowel.out: trowel.look(o, d); return
 	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
 	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0
 	if w.playing(): target = late; return   # no doors, wheels or boards in a game
 	for e in w.ents.view.values():
 		if e.sub in Data.LENT: continue
-		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
+		if e.kind in Data.DRIVEN and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
-			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = EntView.offer(e)}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
@@ -691,7 +700,7 @@ func _aim() -> void:
 	var shell: Factory.B = w.fac.look(o, d, 14.0); if removing and shell and (b == null or shell.def.layer): b = shell
 	elif b == null and shell and shell.hp < shell.maxhp * 0.98: b = shell
 	if b:
-		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
+		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + w.feature("trowel").numeral(b) + ("   " + bad if bad else "")}
 		if not bad: for f: Feature in w.features.values(): var s := f.word(b); if s: target.text += "   " + s
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
@@ -796,7 +805,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(w.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
 	_tint()
 	if rails: return
 	for i in _ghosts.size():

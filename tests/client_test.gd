@@ -281,7 +281,7 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
@@ -337,6 +337,22 @@ func test_buildings_seen() -> void:
 func test_land_on_map() -> void:
 	var w := world(); await frames(2); var h = w.hud; h.open("map"); await frames(2); var said: Array = h.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Alive" in said and "Withered" in said, "the map says which is which")
 	var a := UI.GROWN.get_luminance(); var b := UI.STRAW.get_luminance(); ok(absf(a - b) > 0.25, "light and dark, too: %.2f, %.2f" % [a, b]); ok(absf(UI.STRAW.h - UI.BAD.h) > 0.08, "and nobody takes it for a raider"); h.close(); leave(w)
+## The map grades the fields by name and by light and dark, one layer at a time, and follows who holds them. A spire says its grade.
+func test_fertile_on_map() -> void:
+	var w := world(); await frames(2); var h = w.hud; var f = w.feature("fertile"); h.open("map"); await frames(2)
+	var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+	ok("Fertility" in shown.call() and not "Rich" in shown.call(), "off at first, names and all"); f.light(true); await frames(2)
+	for g in Data.FERTILE.grades: ok(g.name in shown.call(), "named: %s" % g.name)
+	for i in UI.SOILS.size() - 1: var d: float = UI.SOILS[i + 1].get_luminance() - UI.SOILS[i].get_luminance(); ok(d > 0.15, "each step lighter than the one before: %.2f" % d)
+	w.feature("land").light(true); ok(not f._lit and not "Rich" in shown.call(), "the land's layer puts it out"); f.light(true); ok(not w.feature("land")._lit, "and this one the land's")
+	var rich := Vector2.INF
+	for k in 65536: var c := SpiceField.center(k); if w.spice.erg_at(c) == 1 and w.spice.rich_soil(c) > 1.4: rich = c; break
+	var px := func() -> Color: f._map = null; f._picture(); return f._map.get_image().get_pixelv(Vector2i((rich + Vector2(1024, 1024)) / 8.0))
+	ok(px.call().is_equal_approx(UI.SOILS[3]), "rich ground is drawn so"); ok(f._map.get_image().get_pixel(0, 0).a == 0.0, "nothing where no field is")
+	var at := Vector2i((rich / Data.TILE).floor()) - Vector2i.ONE; var b: Factory.B = Factory.B.new(); b.pos = at; b.type = "derrick"; b.size = 2; b.def = Data.BUILDINGS.derrick
+	ok(f.word(b) == "Rich ground", "a spire says it: %s" % f.word(b)); ok(f.ghost_word("derrick", rich) == "Rich ground" and f.ghost_word("derrick", Vector2.ZERO) == "" and f.ghost_word("smelter", rich) == "", "and so does its ghost, on a field")
+	f.state({held = [1]}); ok(w.spice.fat_at(rich) <= float(Data.FERTILE.held) + 0.0001 and f.word(b) == "Lean ground", "held: %s" % f.word(b)); ok(px.call().is_equal_approx(UI.SOILS[1]), "and drawn so")
+	f.state({}); ok(w.spice.fat_at(rich) > 1.4 and px.call().is_equal_approx(UI.SOILS[3]), "freed"); f.light(false); h.close(); leave(w)
 ## Land in a staged picture is as it would be after a long time with all that stands there.
 func test_staged_land() -> void:
 	var w := world(); var s: Sim = Net.sim; var film = load("res://tools/trailer/shots.gd").new()
@@ -725,6 +741,53 @@ func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
+
+# ---------------------------------------------------------------- wings
+func bird_(w: World, kind: String, at: Vector2) -> Sim.Ent:
+	var s: Sim = Net.sim; var e := s.spawn(kind, at); e.maxhp = 200.0; e.hp = 200.0; e.y = s.terrain.at(at).y; e.state = "idle"; for i in 120: if not w.ents.view.has(e.id): await frames(1)
+	return e
+## The silver dove by its keys: up by beating, on by gliding, breath out and in, down again, and off it in the air.
+func test_wings_flown() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); p.pos = s.terrain.at(c); var cab: bool = Settings.v.cab; Settings.v.cab = false; var e: Sim.Ent = await bird_(w, "dove", c + Vector2(4, 0))
+	var high := func() -> float: return p.vy - s.terrain.height(p.vpos.x, p.vpos.y)
+	await seconds(0.3); ok(p.target.get("text", "") == "Fly silver dove", "offered: %s" % p.target); ok(not f.gauge.visible, "no breath on foot"); p.command("use"); await frames(2); ok(p.vehicle == e.id and e.driver == 1, "on it"); ok(f.gauge.visible and p.pad_mode() == "soar" and f.hint().contains("{beat}") and not f.hint().contains("seize"), "a gauge and its keys: %s" % f.hint())
+	var node: Node3D = w.ents.view[e.id].node; ok(node.get_node("handR").transform.origin.distance_to(node.get_node("armR").transform.origin) > 0.3 and w.ents.view[e.id].rest > 0.9, "it stands with its wings let down"); p.yaw = 0.7; p.pitch = 0.1; key_(KEY_SPACE, true); await seconds(5.0); key_(KEY_SPACE, false)
+	ok(high.call() > 8.0, "five seconds of beating: %.1f m up" % high.call()); var had: float = f.gauge.value; ok(had < 0.95, "which costs breath: %.2f" % had); ok(w.ents.view[e.id].rest < 0.05 and w.ents.view[e.id].gear < 0.3, "wings out, feet in"); var me: Dictionary = w.ents.people[1]; ok(me.act == Figures.SIT and me.at.distance_to(node.transform * (Flyer.BIRDS.dove.pilot as Transform3D).origin) < 0.02, "and you are seen on its back: %d" % me.act)
+	p.pitch = 0.0; var y := p.vy; await seconds(2.0); ok(f.gauge.value > had, "gliding brings it back: %.2f" % f.gauge.value); ok(y - p.vy < 9.0, "%.1f m lost in two seconds" % (y - p.vy)); ok(p.p2().distance_to(e.pos) < 2.0 and e.y > 1.0, "the host has it there too")
+	key_(KEY_S, true); for i in 1500: if not w.ents.view[e.id].stands: await frames(1)
+	key_(KEY_S, false); ok(w.ents.view[e.id].stands and high.call() < 0.2, "spread wings bring it down: %.2f m" % high.call()); var hp: float = w.my_stat()[2]; p.command("use"); await frames(2); ok(p.vehicle == 0 and not f.gauge.visible and w.my_stat()[2] == hp, "off, unhurt")
+	await seconds(0.5); p.pos = s.terrain.at(e.pos + Vector2(3, 0)); await seconds(0.3); p.command("use"); await frames(2); ok(p.vehicle == e.id, "on again: %s" % p.target); key_(KEY_SPACE, true); await seconds(5.0); key_(KEY_SPACE, false); var up: float = high.call(); p.command("use"); await frames(1); ok(p.vehicle == 0 and up > 5.0 and p.pos.y - s.terrain.height(p.pos.x, p.pos.z) > up - 3.0, "off in the air: %.1f m" % up)
+	for i in 900: if e.state != "idle" or not p.grounded: await frames(1)
+	ok(p.grounded and e.state == "idle" and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.3, "and both come down"); Settings.v.cab = cab; leave(w)
+## The same through a controller: the trigger beats, the button that hits seizes.
+func test_wings_pad() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); p.pos = s.terrain.at(c); var e: Sim.Ent = await bird_(w, "eagle", c + Vector2(5, 0)); await seconds(0.3); p.command("use"); await frames(2)
+	var axis := func(a: JoyAxis, v: float) -> void: var ev := InputEventJoypadMotion.new(); ev.device = 0; ev.axis = a; ev.axis_value = v; Input.parse_input_event(ev); Input.flush_buffered_events()
+	var push := func(b: JoyButton, down: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
+	axis.call(JOY_AXIS_TRIGGER_RIGHT, 1.0); await seconds(2.0); ok(Pad.on and p.helm.z > 0.9 and p.vy - s.terrain.height(p.vpos.x, p.vpos.y) > 3.0, "the right trigger beats: %s, %.1f m" % [p.helm, p.vy - s.terrain.height(p.vpos.x, p.vpos.y)]); axis.call(JOY_AXIS_TRIGGER_RIGHT, 0.0); axis.call(JOY_AXIS_TRIGGER_LEFT, 1.0); await frames(3); ok(p.helm.z < -0.9 and w.ents.view[e.id].folds > 0.8, "the left one folds: %s" % p.helm); axis.call(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	axis.call(JOY_AXIS_LEFT_Y, 1.0); await frames(3); ok(w.ents.view[e.id].flares > 0.8, "the stick back spreads: %s" % p.helm); axis.call(JOY_AXIS_LEFT_Y, 0.0); push.call(JOY_BUTTON_A, true); await frames(2); ok(f._holds, "A reaches out"); push.call(JOY_BUTTON_A, false); await frames(2); ok(not f._holds, "until it is let go"); Input.joy_connection_changed.emit(0, false); await frames(2); Pad.on = false; leave(w)
+## The claws: a raider and a friend, seized at once and let go at once, taken back when the host will not have it. Then you hang there.
+func test_claws_seen() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); b.pos = s.terrain.at(c + Vector2(60, 0)); p.pos = s.terrain.at(c)
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var till := now() + int(most * 1000.0); while not k.call() and now() < till: b.stamp = s.time; await get_tree().process_frame
+		return k.call()
+	var over := func(at: Vector2, up: float) -> void: p.vpos = at; p.vyaw = 0.0; p.vspd = 0.0; p.yaw = 0.0; p.pitch = 0.0; p.vy = s.terrain.at(at).y + up; w.ents.ride.take(at, 0.0, p.vy); b.stamp = s.time; await frames(2)
+	var e: Sim.Ent = await bird_(w, "eagle", c + Vector2(5, 0)); await until.call(func(): return p.target.get("use", "") == "enter"); ok(p.target.get("text", "") == "Fly great eagle", "offered: %s" % p.target); p.command("use"); await frames(2)
+	var foe := s.spawn("enemy", c + Vector2(20, 0), "raider"); foe.maxhp = 60.0; foe.hp = 60.0; foe.cd = 1e9; var big := s.spawn("enemy", c + Vector2(-30, 0), "champion"); big.maxhp = 1e6; big.hp = 1e6; big.cd = 1e9; await until.call(func(): return w.ents.view.has(foe.id) and w.ents.view.has(big.id))
+	await over.call(big.pos, 6.0); ok(f.near() == 0, "a champion is too heavy"); await over.call(foe.pos, 25.0); ok(f.near() == 0, "too far down"); await over.call(foe.pos, 6.0); ok(f.near() == foe.id and p.target.get("text", "").contains("{hit}"), "within reach: %s" % p.target)
+	p._press(); var x: Dictionary = w.ents.view[foe.id]; ok(f.mine == foe.id and x.state == "seized", "seized in the same frame"); p._release(); ok(foe.state == "seized", "the host agrees"); await until.call(func(): return not x.has("from"), 1.0); await frames(2); var g := Flyer.grip(w.ents.view[e.id]).origin; ok(f.hung(x, 0.0)[0].distance_to(g) < 0.01 and f.hung(x, 0.0)[2] == Figures.CARRIED, "hangs in the claws"); ok(f.hint().contains("let go"), "and the keys say so: %s" % f.hint())
+	await over.call(c + Vector2(0, 20), 9.0); p._press(); p._release(); ok(f.mine == 0 and f._fell.has(foe.id), "let go at once"); await until.call(func(): return not f._fell.has(foe.id) and x.state != "seized", 4.0); ok(foe.state != "seized" and foe.hp < 60.0 and foe.hp > 0.0, "9 m down it hurts: %.0f of 60" % foe.hp); ok(f.hung(x, 0.0).is_empty(), "and then they walk again")
+	# the host says no
+	foe.hp = 60.0; foe.state = "idle"; await until.call(func(): return x.state != "seized"); var part = s.parts.wings; await over.call(foe.pos, 6.0); s.parts.erase("wings"); p._press(); p._release(); ok(f.mine == foe.id, "shown"); await until.call(func(): return f.mine == 0, 3.0); ok(f.mine == 0 and x.state != "seized", "and taken back"); s.parts.wings = part
+	# a friend
+	s.ents.erase(foe.id); s.ents.erase(big.id); b.pos = s.terrain.at(c + Vector2(0, -20)); await until.call(func(): return w.ents.people.has(2) and w.ents.people[2].get("at", Vector3.ZERO).distance_to(b.pos) < 1.0); await seconds(0.3); await over.call(Vector2(b.pos.x, b.pos.z), 5.0); ok(f.near() == -2 and p.target.get("text", "").contains("Benjamin"), "a friend: %s" % p.target)
+	p._press(); p._release(); var q: Dictionary = w.ents.people[2]; ok(q.on == e.id and q.seat == Data.CLAWS.seat, "at once"); await frames(3); ok(b.on == e.id and q.act == Figures.CARRIED and q.at.distance_to(Flyer.grip(w.ents.view[e.id]).origin) < 0.6, "hangs there: %d, %.2f m" % [q.act, q.at.distance_to(Flyer.grip(w.ents.view[e.id]).origin)]); await until.call(func(): return false, 1.0); ok(f.mine == -2, "and stays")
+	p._press(); p._release(); ok(q.on == 0 and f.mine == 0 and w.ents.over.has(2), "and falls when you let go"); await frames(2); ok(b.on == 0, "the host agrees"); await until.call(func(): return not w.ents.over.has(2), 5.0); p.command("use"); await until.call(func(): return p.vehicle == 0 and p.grounded, 6.0)
+	# the other way round
+	await until.call(func(): return e.state == "idle" and e.driver == 0, 15.0); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); b.pos = s.terrain.at(e.pos); s.request(2, "enter", [e.id]); ok(e.driver == 2, "he flies it"); var y: float = e.y + 6.0; e.y = y; b.steer = Vector3(e.pos.x, y, e.pos.y); p.pos = s.terrain.at(e.pos); s.players[1].pos = p.pos; await until.call(func(): return w.ents.view[e.id].driver == 2 and w.ents.people[2].vehicle == e.id)
+	await frames(3); q = w.ents.people[2]; ok(q.act == Figures.SIT and q.at.distance_to(w.ents.view[e.id].node.transform * (Flyer.BIRDS.eagle.pilot as Transform3D).origin) < 0.05, "seen on its back: %d" % q.act); s.request(2, "seize", [-1]); await frames(3); ok(p.on == e.id and p.seat == Data.CLAWS.seat and p.bound and not p.hands() and w.ents.people[1].act == Figures.CARRIED, "seized: %s" % [[p.on, p.seat, p.bound, w.ents.people[1].act]]); ok(w.busy() == f and f.hint() == "{use} let go", "one way out: %s" % f.hint())
+	p.command("use"); await frames(2); ok(p.on == 0 and not p.bound and s.players[1].on == 0, "taken"); var hp: float = w.my_stat()[2]; await until.call(func(): return p.grounded and not p.tumbling, 5.0); ok(p.grounded and w.my_stat()[2] == hp, "down, unhurt: %s" % [[p.grounded, p.tumbling, p.pos, p.vel, p.vehicle, p.on, p.dead, p.bound, p.surface(p.pos), w.my_stat()[2], hp]]); leave(w)
 
 # ---------------------------------------------------------------- riding along
 ## Benjamin drives, you ride along: offered, seated at once, carried without a tremble, and off with the speed of what carried you.
@@ -1303,14 +1366,25 @@ func test_chained_driver() -> void:
 func test_wrath_maps() -> void:
 	var w := world(true); await frames(2); var f = w.feature("wrath"); var s: Sim = Net.sim; Net.set_process(false); s.ents.clear(); var at := Vector2(300, 120)
 	var lost := s.spawn("wreck", at); lost.hopper = 0.0; var h := s.spawn("harvester", at + Vector2(60, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "dig"; var foe := s.spawn("enemy", at + Vector2(-40, 0), "raider"); foe.house = 2; foe.maxhp = 50.0; foe.hp = 50.0; var other := s.spawn("enemy", at + Vector2(-40, 4), "raider"); other.house = 1; other.maxhp = 50.0; other.hp = 50.0
-	w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({w = [0, 0, 65, 0], full = 130, bands = b, chains = chains}); f.step(0.1)
+	w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({bands = b, chains = chains}); f.step(0.1)
 	var see := func(id: int) -> bool: return f.hides(w.ents.view[id])
 	tell.call([[5, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); ok(f.lies(f.bands[0]) and see.call(foe.id) and not see.call(other.id) and not see.call(h.id), "they lie, and only they are hidden")
 	tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]) and not see.call(foe.id), "one fell, so they are found out"); tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]), "and stay so")
 	tell.call([[6, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); tell.call([[6, "party", 2, at.x - 30.0, at.y, 2, lost.id]]); ok(not see.call(foe.id), "they are up"); tell.call([[7, "party", 2, at.x - 40.0, at.y, 2, h.id]]); ok(not f.lies(f.bands[0]), "who comes for a harvester does not lie in wait")
 	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
-	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); var texts: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Wrath 50 %" in texts, "the market knows how angry they are: %s" % [texts.filter(func(x): return "Wrath" in x)]); w.hud.close()
+	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); w.hud.close()
 	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
+## The market shows how each house thinks of the crew, and the gift on the button costs what the host takes for it.
+func test_wrath_market() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var wr: Wrath = s.parts.wrath; s.level = 6; s.fac.add("mast", Vector2i(60, 60), 0); s.contracts = []; s.rep = [64.0, -30.0, 10.0, 0.0]; wr.last[1] = ["dig", -3]; wr.captain(3); var one := s.gift_cost(); s.credits = one * 3.0; Net.set_process(false)
+	var tell := func() -> void: w.st = s.slow_state(); w.feature("wrath").state(w.st.parts.get("wrath", {})); w.hud._state(); await frames(40)
+	var texts := func(kind: String) -> Array: return w.hud.win.find_children("*", kind, true, false).filter(func(l): return l.is_visible_in_tree() and not l.is_queued_for_deletion()).map(func(l): return l.text)
+	var gifts := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(l): return l.text.begins_with("Send gift") and not l.is_queued_for_deletion())
+	await tell.call(); w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild(); await tell.call(); var l: Array = texts.call("Label")
+	ok(["Ally", "Hostile", "Neutral"].all(func(x): return x in l) and "a load dug by hand  -3" in l and "Truce 3h 00m" in l and l.count("Rival: Pison") == 1, "how it stands: %s" % [l]); var b: Array = gifts.call(); ok(b.size() == 4 and b.all(func(x): return x.text == "Send gift  ◎ " + UI.short(one) and not x.disabled), "%s" % [b.map(func(x): return x.text)])
+	b[1].pressed.emit(); s.request(1, "gift", [1]); if s.credits == one * 3.0 or s.credits < one * 2.0: Net._process(0.05)
+	ok(s.credits in [0.0, one * 2.0] and s.rep[1] >= -15.0, "sent: %s, %s left" % [s.rep, s.credits / one]); wr.dear.fill(0.0); wr.dear[1] = 3600.0; s.credits = one * 1.5; await tell.call(); b = gifts.call()
+	ok(b.size() == 4 and b[1].text == "Send gift  ◎ " + UI.short(wr.price(1)) and wr.price(1) == one * 2.0 and b[1].disabled and not b[0].disabled, "the next one is dearer: %s" % [b.map(func(x): return [x.text, x.disabled])]); ok("Neutral" in texts.call("Label") and "a gift  +15" in texts.call("Label"), "without opening it again"); w.hud.close(); Net.set_process(true); leave(w)
 ## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
 func test_chariot_reins_rest() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame
@@ -1927,3 +2001,67 @@ func test_con_names() -> void:
 	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
+
+# ---------------------------------------------------------------- the trowel
+## You stand on open ground with full stores, eyes on what you are told to.
+func masons_() -> Array:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; for k in Data.ITEMS: s.storage[k] = 500
+	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.first_person = true; await seconds(0.7)
+	var look := func(b: Factory.B) -> void:
+		for i in 12: var d := w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) else 0.8) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
+	var put := func(type: String, at: Vector2i, rot := 0) -> Factory.B: s.request(1, "build", [type, at, rot]); await frames(1); return w.fac.at(at)
+	return [w, s, p, w.feature("trowel"), look, put]
+func test_trowel_raise() -> void:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
+	var smelter: Factory.B = await put.call("smelter", Vector2i(43, 39)); ok(smelter != null, "a fire stands")
+	p.command("trowel"); ok(f.out and f.busy() and p.extra == Figures.LAMP and p.pad_mode() == "trowel", "in hand"); ok(Pad.MAP.more.start == "trowel", "View and Menu"); p.pad_do("trowel", true); ok(not f.out, "the same button puts it away"); p.pad_do("trowel", true); await look.call(smelter); ok(f.here == smelter and p.target.is_empty(), "what you look at: %s" % [f.here])
+	var c: Dictionary = f.card(); ok(c.name == Data.BUILDINGS.smelter.name and c.tier == 2 and c.says == Tiers.says("smelter", 2) and c.pay == {steel = 4, gear = 4}, "the card: %s" % [c]); ok(f.hint().contains("{swap}"), "and the line below")
+	# nothing waits for the line
+	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release()
+	ok(smelter.tier == 2 and w.st.storage.steel == had.steel - 4 and w.st.storage.gear == had.gear - 4, "raised and paid at once: %d, %d of %d" % [smelter.tier, w.st.storage.steel, had.steel])
+	w._on("raised", [[[smelter.id, 2]], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage.steel == had.steel - 4, "the host says the same")
+	s.fac.refit(s.fac.all[smelter.id], 2); w.guess.caught_up(Net.sent)
+	# refused: all of it is back
+	await look.call(smelter); had = w.st.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3, "the next one: %d" % smelter.tier); w._on("raised", [[], w.my_id, Net.sent]); ok(smelter.tier == 2 and w.st.storage == had and w.guess._spent.is_empty(), "taken back: %d" % smelter.tier)
+	p._press(); p._release(); w.guess.caught_up(Net.sent); ok(smelter.tier == 2 and f._asked.is_empty(), "never answered: taken back as well"); Net.sim = sim
+	# with the host here it is paid once
+	await seconds(0.7); await look.call(smelter); had = s.storage.duplicate(); p._press(); p._release(); ok(smelter.tier == 3 and s.fac.all[smelter.id].tier == 3 and had.motor - s.storage.motor == 2, "once: %d" % (had.motor - s.storage.motor))
+	p.command("remove"); ok(not f.out and p.removing and p.extra == 0, "taking down puts it away"); p.command("trowel"); ok(f.out and not p.removing, "and back"); p._guard(true); ok(not f.out and not p.rmb, "the other button too"); leave(w)
+func test_trowel_draw() -> void:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
+	var row := []; for i in 5: row.append(await put.call("belt1", Vector2i(38 + i, 43), 1))
+	var other: Factory.B = await put.call("smelter", Vector2i(44, 39))
+	p.command("trowel"); await look.call(row[0]); ok(f.here == row[0], "a stream: %s" % [f.here]); await seconds(0.3)
+	var had: Dictionary = w.st.storage.duplicate(); var step := Tiers.step("belt1", 1, 2); var sim: Sim = Net.sim; Net.sim = null; p._press(); await look.call(row[4]); await look.call(other)
+	ok(f.marked.size() == 5 and f.card().note == "5 marked", "all that was drawn over, and no fire among them: %s" % [f.marked.size()]); for k in step: ok(f.card().pay[k] == step[k] * 5, "the price of all: %s" % [f.card().pay])
+	var k0: String = step.keys()[0]; w.st.storage[k0] = step[k0] * 3; ok(f.card().note == "3 of 5 can be paid for", "%s" % f.card().note); w.st.storage[k0] = had[k0]
+	p._release(); ok(row.all(func(b): return b.type == "belt2"), "raised: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 5, "paid: %d of %s" % [had[k] - w.st.storage[k], k])
+	w._on("raised", [[[row[0].id, 2], [row[1].id, 2]], w.my_id, Net.sent]); ok(row.map(func(b): return b.type) == ["belt2", "belt2", "belt1", "belt1", "belt1"], "the host did two: %s" % [row.map(func(b): return b.type)]); for k in step: ok(had[k] - w.st.storage[k] == step[k] * 2, "two are paid: %d" % (had[k] - w.st.storage[k]))
+	Net.sim = sim; leave(w)
+func test_trowel_cycle() -> void:
+	var h: Array = await masons_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]; var put: Callable = h[5]
+	var eye: Factory.B = await put.call("turret", Vector2i(42, 40)); p.command("trowel"); await look.call(eye); ok(f.here == eye and f.card().tier == 2, "the next step first")
+	ok(f.options("turret", 1) == [2, 3, 4] and f.options("turret", 2) == [3, 4, 1] and f.options("turret", 3) == [0, 1, 2, 4], "%s %s %s" % [f.options("turret", 1), f.options("turret", 2), f.options("turret", 3)])
+	var seen := []; for i in 3: p.command("swap"); seen.append(f.card().tier)
+	ok(seen == [3, 4, 2] and f.to == 0 and p.weapon == 0, "Q goes through all and round: %s" % [seen])
+	w.st.techs = w.st.techs.filter(func(t): return String(t) != "watch2"); ok(f.options("turret", 1) == [2], "only what is known, and the next one: %s" % [f.options("turret", 1)]); var had: Dictionary = w.st.storage.duplicate(); p._press(); p._release(); ok(eye.tier == 1 and w.st.storage == had and f.card().note != "", "nothing not learned: %s" % f.card().note); leave(w)
+func test_trowel_build() -> void:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var look: Callable = h[4]
+	f.chosen.clear(); p.set_build("smelter"); ok(p.pad_mode() == "plan" and f.build_tier("smelter") == 1 and f.build_cost("smelter") == w.build_cost("smelter"), "the first one, unless you ask")
+	p.command("swap"); ok(f.build_tier("smelter") == 2 and f.build_cost("smelter") == Tiers.price("smelter", 2), "Q: %d" % f.build_tier("smelter")); p.set_build("belt1"); ok(p.pad_mode() == "place" and f.more("belt1").is_empty(), "streams are three things"); p.set_build("smelter"); ok(f.build_tier("smelter") == 2 and f.card().tier == 2, "remembered")
+	var at := Vector2i(43, 39); for i in 12: var d := w.terrain.at((Vector2(at) + Vector2.ONE) * 2.0) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
+	ok(p.why == "" and p.path.size() == 1, "a plan: %s %s" % [p.why, p.path]); at = p.path[0][0]
+	var had: Dictionary = w.st.storage.duplicate(); var sim: Sim = Net.sim; Net.sim = null; p._press(); p._release(); var b: Factory.B = w.fac.at(at)
+	ok(b != null and b.tier == 2, "at once, and higher"); for k in Tiers.price("smelter", 2): ok(had[k] - w.st.storage[k] == Tiers.price("smelter", 2)[k], "at its price: %d of %s" % [had[k] - w.st.storage[k], k])
+	w.guess.caught_up(Net.sent); ok(w.fac.at(at) == null and w.guess._spent.is_empty(), "refused: gone again"); Net.sim = sim; await frames(3)
+	had = s.storage.duplicate(); p._press(); p._release(); b = s.fac.at(at); ok(b != null and b.tier == 2 and w.fac.at(at).tier == 2, "the host builds it"); for k in Tiers.price("smelter", 2): ok(had[k] - s.storage[k] == Tiers.price("smelter", 2)[k], "for the same: %d of %s" % [had[k] - s.storage[k], k])
+	had = s.storage.duplicate(); for bad in [99, "2", 0, -1, 2.0]: s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, bad])
+	s.request(1, "build", ["belt1", at + Vector2i(0, 4), 0, 2]); s.gifts.smelter = 1; s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.gifts.erase("smelter"); s.techs.erase("works2"); s.request(1, "build", ["smelter", at + Vector2i(0, 4), 0, 2]); s.techs.works2 = true; ok(s.fac.at(at + Vector2i(0, 4)) == null and s.storage == had, "nothing that may not be")
+	s.request(1, "line", ["wall", [[at + Vector2i(0, 6), 0], [at + Vector2i(1, 6), 0]], 3]); ok(s.fac.at(at + Vector2i(1, 6)).tier == 3 and had.frame - s.storage.frame == 2 * Tiers.price("wall", 3).frame, "a line of them")
+	# the window of a machine
+	p.set_build(""); await frames(2); b = w.fac.at(at); w.hud.open_machine(b); await frames(3); var press := func(t: String) -> bool:
+		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and not q.disabled: q.pressed.emit(); return true
+		return false
+	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
+	# one water skin after the other
+	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)

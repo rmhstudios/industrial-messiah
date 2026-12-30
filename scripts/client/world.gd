@@ -8,7 +8,35 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var solid: NativeSolid; var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", caravan = "res://scripts/client/features/caravan.gd", wrath = "res://scripts/client/features/wrath.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
+	votes = "res://scripts/client/features/votes.gd",
+	scapegoat = "res://scripts/client/features/scapegoat.gd",
+	chronicles = "res://scripts/client/features/chronicles.gd",
+	fruit = "res://scripts/client/features/fruit.gd",
+	jawbone = "res://scripts/client/features/jawbone.gd",
+	plagues = "res://scripts/client/features/plagues.gd",
+	bells = "res://scripts/client/features/bells.gd",
+	chariots = "res://scripts/client/features/chariots.gd",
+	lazarus = "res://scripts/client/features/lazarus.gd",
+	carry = "res://scripts/client/features/carry.gd",
+	tablets = "res://scripts/client/features/tablets.gd",
+	dye = "res://scripts/client/features/dye.gd",
+	jonah = "res://scripts/client/features/jonah.gd",
+	land = "res://scripts/client/features/land.gd",
+	beasts = "res://scripts/client/features/beasts.gd",
+	sabbath = "res://scripts/client/features/sabbath.gd",
+	games = "res://scripts/client/features/games.gd",
+	village = "res://scripts/client/features/village.gd",
+	multitude = "res://scripts/client/features/multitude.gd",
+	flood = "res://scripts/client/features/flood.gd",
+	caravan = "res://scripts/client/features/caravan.gd",
+	wrath = "res://scripts/client/features/wrath.gd",
+	dev = "res://scripts/client/features/dev.gd",
+	trowel = "res://scripts/client/features/trowel.gd",
+	fertile = "res://scripts/client/features/fertile.gd",
+	wings = "res://scripts/client/features/wings.gd",
+	raids = "res://scripts/client/features/raids.gd",
+}
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -121,6 +149,12 @@ func blow(at: Vector3, way: Vector3, most := 1) -> void:
 func of_machine(b: Factory.B) -> Control:
 	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
 	return null
+## What the features say of the place where you are about to build, see `Feature.ghost_word`.
+func ghost_word() -> String:
+	var t := ""; if player.path.is_empty(): return t
+	var n: int = Data.BUILDINGS[player.build].size; var at: Vector2 = (Vector2(player.path.back()[0]) + Vector2(n, n) * 0.5) * Data.TILE
+	for f: Feature in features.values(): var s := f.ghost_word(player.build, at); if s: t += "   " + s
+	return t
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:

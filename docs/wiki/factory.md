@@ -16,7 +16,8 @@ Streams carry goods from machine to machine and into your stores. Everything you
 | Rushing stream | 600 | 10 |
 
 - A tile holds one item. There are no lanes: whatever joins a stream shares the same 120, 300 or 600.
-- A burrow passes 300 a minute, also on a rushing stream.
+- A burrow passes 300 a minute, also on a rushing stream. Its second [tier](tiers.md) passes 600.
+- The trowel makes a stream the next faster one and keeps what is on it.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side.
 - Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
@@ -56,6 +57,10 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 Refining makes one residue with every refined manna, and both leave on the same streams. When the residue has nowhere to go, the refinery stops at four pieces of it. Lead both into your cottage at first. Once the stores are full of residue the line stops, so use it up in fireforged steel, manna fuel or serpent feed, or lead it into a [Tower of Babel](trade.md#tower-of-babel).
 
+## Making machines better
+
+Miners, fires, halls, refineries, stores, flowers and more have higher [tiers](tiers.md). More of the first tier is cheaper in goods and power. A higher tier saves ground, streams, fuel and steps.
+
 ## Stores
 
 Your stores are one, wherever you are. The limit counts for each item by itself.
@@ -67,6 +72,8 @@ Your stores are one, wherever you are. The limit counts for each item by itself.
 | Shelves | +300 |
 | Granary | +1,500 |
 
+Shelves, granaries, chests and harvester pads grow with their [tier](tiers.md).
+
 A Group has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
 
 - **Streams** put goods into your stores only at the cottage. A granary only adds room.
@@ -75,7 +82,7 @@ A Group has twice that room. The gift of Increase adds to it, see [Forbidden fru
 - **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit is lost. A harvester keeps it in its hold.
 - What you take down comes back in full, also above the limit.
 
-**Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
+All these numbers are for the first tier. **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
 **Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
 
@@ -111,7 +118,7 @@ Living land gives no speed. There, up to 6 % of all pieces come out double. Fast
 
 ## Ratios
 
-At normal speed and with enough power:
+At normal speed, with enough power and in the first [tier](tiers.md):
 
 | To make, a minute | Machines | Fed by |
 |---|---|---|

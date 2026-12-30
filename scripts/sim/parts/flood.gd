@@ -150,7 +150,7 @@ func _obstacles() -> Array:
 	var l := []; var add := func(c: Vector2, half: float, k: float) -> void: l.append([Rect2(c / Data.TILE - Vector2.ONE * half / Data.TILE, Vector2.ONE * half), k])
 	for k in s.fac.keep_out: if k.size() < 4: add.call(k[0], k[1], NEVER)   # whoever holds ground is gone before the water comes
 	for p: Sim.P in s.players.values(): add.call(p.p2(), 1.5, 3.0)
-	for e: Sim.Ent in s.ents.values(): if e.kind in ["harvester", "thopter", "airlifter", "wreck"]: for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
+	for e: Sim.Ent in s.ents.values(): if e.kind in Data.DRIVEN or e.kind == "wreck": for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
 	for q: Vector2 in s.terrain.landmarks.values(): add.call(q, 8.0, 20.0)
 	return l
 func _load(g: Rect2i, no: Array) -> float:
@@ -180,7 +180,7 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
 	else: s.refund(Factory.price(b, s.covenant))
 	var on := b.item if Factory.beltlike(b) else ""; if on != "": s.refund({on: 1})
 	if not Factory.beltlike(b) and b.kind != "shell" and not b.kind in Factory.RAILS: s.refund(b.inv); s.refund(b.out)

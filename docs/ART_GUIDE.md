@@ -52,6 +52,9 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15). A deck in the garden, a stair down over its tail, and from its last step a ladder of marble rungs between two vines where the ground falls away (`ladder`, one rung) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
+| `dove` | a silver dove of linen over ribs of pale wood, every flight feather edged in gold, a leaf of olive in its beak (Psalm 68:13, Genesis 8:11). One saddle | Silver dove |
+| `eagle` | layers of feathers in five pastels over gilt spars, white head, hooked beak kept shut, claws that close round a person (Ezekiel 17:3). Two saddles | Great eagle |
+| `nest` | a bowl of woven boughs in a ring of marble full of small windows, a tower for the doves (Isaiah 60:8) | Nest |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
@@ -65,7 +68,23 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.
 - Large bodies wear plain pastels (`sail`, `white`, `peach`, `sea`, `stem`) with thin `gild` rims. `hull` and `armour` carry rivets, so keep them for small parts.
 - Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does. On a giant itself use `bough` or `boughrose`: every other tree folds up before one, also those on its own back.
+- The two birds are built with their wings spread. Hinges: `armL/R` at the shoulder, `handL/R` at the wrist, `head`, `tail`, `legs`. An arm first swings back in the plane of the wing, then turns up or down about the body: the other way round a folded wing goes through the rider. All feathers are `quill` in `eden.py`, closed and a little thick, so none vanishes edge on. After moving a hinge look at `stand` and `dive` in `tools/look.sh`.
+- Twigs, straw and the like need a smooth body of their own colour behind them. Alone they sparkle from afar.
 - Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
+
+### Tiers
+
+A building of a higher tier keeps its body, its room and its shape to walk against. What it gains is a model of its own drawn over it, `trim_<key>_<tier>.glb`, and it has to tell the tier from 30 m.
+
+| Tier | What it wears |
+|---|---|
+| II | bands of polished bronze (`bronze`) and a small white lamp |
+| III | gold at the edges (`gilt`) and blossoms (`rose`, `bloom2`, `bloom3`) |
+| IV | gold, blossoms, four lamps and a ring of light over it that slowly swells and fades |
+| Watching eye and great bow that see far | a long white sighting tube, plumes, lamps of white-blue (`glowblue`) |
+| Watching eye and great bow that are fierce | thorns (`thorn`), spikes of gold, lamps of ember (`ember`) |
+
+`tools/blender/trims.py [key ...]` builds them from the building's own model, so that bands lie on its body. A part named `lamp` shines and a part named `light` breathes, a part named like a moving part of the building moves with it. These materials are painted without edge wear, which washes thin bands out. `tools/shot.sh OUT 1600x900 tiers` lines all of them up.
 
 ### The beasts of the field
 

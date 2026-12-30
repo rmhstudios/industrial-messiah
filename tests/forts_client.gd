@@ -7,7 +7,8 @@ const WAYS := {1: [[-13.0, 13.0], [95.0, 153.0]], 2: [[-13.0, 13.0], [158.0, 180
 
 ## A world with the strongholds standing and nobody moving in them.
 func _held() -> Dictionary:
-	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; s.parts.dev.still = true; s.raid_t = 0.0; var part: Strongholds = s.parts.strongholds; part._look(); r.go.call(0.3); r.part = part; r.f = w.feature("forts"); return r
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; s.parts.dev.still = true; s.raid_t = 0.0; var part: Strongholds = s.parts.strongholds; part._look(); for n: int in Data.HELD.fields: w.feature("forts")._build(n)
+	r.go.call(0.3); r.part = part; r.f = w.feature("forts"); return r
 ## Where a point of a fortress's own frame is in the world, on the ground there.
 func _at(w: World, field: int, q: Vector2) -> Vector3:
 	var c: Vector2 = w.terrain.outposts[field]; var way := Data.erg_center(field) - c; return w.terrain.at(c + q.rotated(-atan2(-way.x, -way.y)))

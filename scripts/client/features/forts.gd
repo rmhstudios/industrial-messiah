@@ -7,6 +7,7 @@ const NEAR := 110.0      ## metres from the middle: nearer, the whole shapes, fu
 const HIDE := 4.0        ## further than this through the fog, in thicknesses of it, nothing is seen
 const FALL := 4.0        ## seconds in which a fortress comes down
 const TOLD := 220.0      ## from nearer than this one sees it come down. Who comes later finds bare ground
+const SOON := 90.0      ## metres from which one is made where there is no screen
 const BLOCK := 8         ## tiles along one shape of the solid, see `_solid`
 const LAMPS := 6         ## lights at most, on the lamps nearest to you
 const LOOSE := ["banner", "flags", "creeper", "reeds", "shrub", "lines"]   ## pieces nobody bumps into
@@ -18,7 +19,7 @@ var _lights: Array[OmniLight3D] = []; var _near: Array = []; var _look := 0.0; v
 var _dyed := {}   ## house -> the cloth of its pieces
 
 func _ready() -> void:
-	if World.warms(): for field: int in Data.HELD.fields: _build(field)   # without a screen, as tests run it, only once one stands
+	if World.warms(): for field: int in Data.HELD.fields: _build(field)   # without a screen, as tests run it, only once somebody comes near
 	for i in LAMPS:
 		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.62, 0.30); l.omni_range = 10.0; l.omni_attenuation = 1.2; l.light_specular = 0.3; l.visible = false; add_child(l); _lights.append(l)
 
@@ -115,7 +116,7 @@ func _watch() -> void:
 	for q: Array in rows.values():
 		if q[4] != Strongholds.HOLD: continue
 		var p := Strongholds.place(w.terrain, q[0]); if not p.is_empty(): here[p.field] = not bool(q[6])
-	for field: int in here: if here[field] and not forts.has(field): _build(field)
+	for field: int in here: if here[field] and not forts.has(field) and Vector2(w.player.pos.x, w.player.pos.z).distance_to(w.terrain.outposts[field]) < SOON: _build(field)
 	for f: Dictionary in forts.values():
 		var up: bool = here.get(f.field, false); if up == f.up: continue
 		f.up = up

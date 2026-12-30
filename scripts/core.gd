@@ -154,4 +154,4 @@ func _ready() -> void:
 	for i in 20:
 		if nat == null or not DirAccess.dir_exists_absolute(here.beside + "/old") or FileAccess.file_exists(here.beside + "/ready"): return
 		if nat.clear(here.beside + "/old"): DirAccess.remove_absolute(here.beside); return   # the folder only if nothing else is in it
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.0, true, false, true).timeout   # by the clock on the wall, whatever `host_timescale` says

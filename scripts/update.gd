@@ -78,11 +78,11 @@ func _over(now: int) -> void:
 		if not _waits: _waits = true; print("UPDATE %s waits: another game runs from this folder" % version)
 		return
 	print("SERVER goes over to ", version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
-	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), Net.save_name)); printerr("ERROR: ", e); get_tree().quit(1)
+	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), "" if Settings.temp else Net.save_name)); printerr("ERROR: ", e); get_tree().quit(1)
 
-## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has.
+## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has. "" is one that is not saved, and there is nothing to go on with.
 static func onward(a: PackedStringArray, world: String) -> PackedStringArray:
-	var i := a.find("--fresh"); if i < 0 or i < a.find("--"): return a
+	var i := a.find("--fresh"); if world == "" or i < 0 or i < a.find("--"): return a
 	a.remove_at(i); if i < a.size() and not a[i].begins_with("--"): a.remove_at(i)
 	return a + PackedStringArray(["--load", world])
 

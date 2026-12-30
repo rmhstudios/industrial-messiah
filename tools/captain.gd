@@ -18,7 +18,8 @@ const POSES := {
 	agag_stand = {torso = [0.05, 0.12, 0.03], head = [-0.04, -0.22, -0.06], feet = [[-0.045, 0.10, 0.06, 0, 0], [0.05, -0.08, -0.2, 0, 0]], hilt = Vector3(0.34, 0.98, -0.18), point = Vector3(0.35, -0.75, -0.45), hilt2 = Vector3(-0.40, 1.15, -0.22), point2 = Vector3(-0.25, 0.90, -0.30)},
 	nimrod_stand = {torso = [-0.03, 0.22, 0], head = [0.02, -0.24, 0], feet = [[-0.17, 0.10, 0.30, 0, 0], [0.16, -0.10, -0.45, 0, 0]], hilt2 = Vector3(-0.44, 1.12, -0.24), point2 = Vector3(0.06, 1.0, -0.06), hilt = Vector3(0.32, 0.92, -0.18), point = Vector3(0, 0, -1), held = ""},
 	nimrod_aim = {own = false, body = [0, -1.15, 0], torso = [-0.06, -0.20, 0.05], head = [0.04, 1.25, 0], feet = [[-0.10, 0.34, 0.10, 0, 0], [0.12, -0.30, -1.30, 0, 0]], off = Vector3(0, -0.07, 0), hilt2 = Vector3(-0.05, 1.50, -0.62), point2 = Vector3(0.10, 1, 0), hilt = Vector3(0.10, 1.52, 0.10), point = Vector3(0, 0.2, -1), poleR = Vector3(0.9, 0.1, 0.4), held = "", drawn = true},
-	tubal_stand = {torso = [-0.20, 0.05, 0], head = [0.14, -0.05, 0], cape = [0.1, 0, 0], off = Vector3(0, -0.05, 0.03), feet = [[-0.21, 0.08, 0.35, 0, 0], [0.20, -0.06, -0.35, 0, 0]], own = false, hilt = Vector3(0.08, 1.08, -0.42), point = Vector3(0.0, -1.0, -0.10), hilt2 = Vector3(0.05, 1.20, -0.40), point2 = Vector3(0, 0, -1), hot = 0.0},
+	tubal_lean = {torso = [-0.20, 0.05, 0], head = [0.14, -0.05, 0], cape = [0.1, 0, 0], off = Vector3(0, -0.05, 0.03), feet = [[-0.21, 0.08, 0.35, 0, 0], [0.20, -0.06, -0.35, 0, 0]], own = false, hilt = Vector3(0.08, 1.08, -0.42), point = Vector3(0.0, -1.0, -0.10), hilt2 = Vector3(0.05, 1.20, -0.40), point2 = Vector3(0, 0, -1), hot = 0.0},
+	tubal_stand = {torso = [-0.16, 0.10, 0], head = [0.10, -0.10, 0], off = Vector3(0, -0.04, 0.03), feet = [[-0.21, 0.10, 0.35, 0, 0], [0.20, -0.08, -0.35, 0, 0]], hilt = Vector3(0.46, 1.06, -0.30), point = Vector3(0.10, 0.92, 0.42), hilt2 = Vector3(-0.44, 0.84, -0.14), point2 = Vector3(0.1, 0, -1)},
 	tubal_blow = {torso = [0.22, 0.45, 0], head = [-0.16, -0.40, 0], off = Vector3(0, -0.06, 0.02), feet = [[-0.22, 0.22, 0.25, 0, 0], [0.22, -0.20, -0.5, 0, 0]], hilt = Vector3(0.38, 1.50, 0.0), point = Vector3(0.40, 0.80, 0.45), grab = -0.45, hot = 1.0},
 	og_blow = {torso = [0.30, 0.10, 0], head = [-0.22, -0.05, 0], cape = [0.25, 0, 0], off = Vector3(0, -0.03, 0.02), feet = [[-0.20, 0.20, 0.3, 0, 0], [0.19, -0.18, -0.4, 0, 0]], hilt = Vector3(0.40, 1.60, -0.02), point = Vector3(0.42, 0.85, 0.30), grab = -0.75},
 	og_sit = {torso = [-0.30, 0, 0], head = [0.06, 0, 0], off = Vector3(0, -0.40, 0.12), feet = [[-0.24, 0.34, 0.25, 0, 0], [0.22, 0.28, -0.3, 0, 0]], own = false, hilt = Vector3(0.44, 0.98, -0.50), point = Vector3(0.10, 0.95, -0.12), hilt2 = Vector3(-0.30, 0.70, -0.42), point2 = Vector3(0.3, 0, -1)},
@@ -29,23 +30,22 @@ const POSES := {
 	sword_bound = {torso = [-0.10, 0, 0], head = [-0.06, 0, 0], own = false, hilt = Vector3(0.55, 1.22, -0.22), point = Vector3(0, 0, -1), hilt2 = Vector3(-0.55, 1.22, -0.22), point2 = Vector3(0, 0, -1), worn = [["angel_sword_shut", [0, 1.36, 0.10], [0, 0, 0]]], things = [["keeps/bonds", [0, -0.10, 0], [0, 0, 0]], ["angel_blade", [0, 1.96, -0.95], [-1.45, 0, 0]]]},
 	sword_free = {torso = [0.03, 0, 0], own = false, hilt = Vector3(0.05, 1.20, -0.30), point = Vector3(0, 1, -0.06), hilt2 = Vector3(-0.05, 1.10, -0.28), point2 = Vector3(0, 0, -1), held = "angel_blade", worn = [["angel_sword_wings", [0, 1.36, 0.10], [0, 0, 0]], ["angel_rays", [0, 1.62, 0.10], [0, 0, 0], 1.0, "head"]]},
 	camp_bound = {torso = [-0.18, 0, 0], head = [-0.12, 0, 0], own = false, hilt = Vector3(0.55, 1.22, -0.22), point = Vector3(0, 0, -1), hilt2 = Vector3(-0.55, 1.22, -0.22), point2 = Vector3(0, 0, -1), worn = [["angel_camp_shut", [0, 1.36, 0.10], [0, 0, 0]]], things = [["keeps/bonds", [0, -0.10, 0], [0, 0, 0]], ["angel_pillar", [0, 0, 0], [0, 0, 0], [0.8, 0.62, 0.8]]]},
-	camp_free = {torso = [-0.10, 0.10, 0], head = [0.08, -0.05, 0], off = Vector3(0, 0.10, 0), own = false, hilt = Vector3(0.24, 1.60, -0.56), point = Vector3(0.2, 0.9, -0.3), hilt2 = Vector3(-0.42, 1.10, -0.10), point2 = Vector3(0, 0, -1), worn = [["angel_camp_wings", [0, 1.36, 0.10], [0, 0, 0]]], things = [["angel_pillar", [0, 0, 0], [0, 0, 0], 1.0]]},
+	camp_free = {torso = [-0.10, 0.10, 0], head = [0.08, -0.05, 0], off = Vector3(0, 0.10, 0), own = false, hilt = Vector3(0.66, 1.62, -0.24), point = Vector3(0.1, 0.9, -0.2), hilt2 = Vector3(-0.42, 1.10, -0.10), point2 = Vector3(0, 0, -1), worn = [["angel_camp_wings", [0, 1.36, 0.10], [0, 0, 0]]], things = [["angel_pillar", [0, 0, 0], [0, 0, 0], 1.0]]},
 	altar_bound = {torso = [-0.26, 0, 0], head = [-0.20, 0, 0], own = false, hilt = Vector3(0.55, 1.22, -0.22), point = Vector3(0, 0, -1), hilt2 = Vector3(-0.55, 1.22, -0.22), point2 = Vector3(0, 0, -1), worn = [["angel_altar_shut", [0, 1.36, 0.10], [0, 0, 0]]], things = [["keeps/bonds", [0, -0.10, 0], [0, 0, 0]], ["angel_flame", [0, 0, 0], [0, 0, 0], [0.75, 0.30, 0.75]]]},
 	altar_free = {torso = [0.14, 0, 0], head = [0.22, 0, 0], off = Vector3(0, 0.30, 0), own = false, hilt = Vector3(0.34, 2.20, -0.10), point = Vector3(0, 0, -1), hilt2 = Vector3(-0.34, 2.20, -0.10), point2 = Vector3(0, 0, -1), poleL = Vector3(-1, 0, 0), poleR = Vector3(1, 0, 0), worn = [["angel_altar_wings", [0, 1.36, 0.10], [0, 0, 0]]], things = [["angel_flame", [0, 0, 0], [0, 0, 0], 1.0]]},
 }
 var SHOTS := {
-	og_a = {"who": [["og", "og_blow", -0.9, -1.58, -50, 0], ["man", "block", -0.96, -4.9, 75, 0]], "cam": [60, 5, 13.5, 2.7, 32, -1.2, -2.1], "bg": "court", "clock": 0.95},
-	agag_a = {"who": [["agag", "agag_dance", -1.2, -2.1, -60, 0], ["agag_shade", "agag_stand", -1.44, 0.7, -75, 0], ["agag_shade", "agag_dance", -3.97, -3.29, -45, 0], ["man", "block", -0.76, -4.55, 80, 0]], "cam": [60, 5, 10.5, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.95},
-	nimrod_a = {"who": [["nimrod", "nimrod_aim", -1.0, -1.75, -85, 0], ["man", "block", -2.33, -4.46, 30, 0]], "cam": [60, 5, 9.5, 1.75, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
-	tubal_a = {"who": [["tubal", "tubal_blow", -1.1, -1.93, -50, 0], ["man", "block", -1.11, -4.35, 75, 0]], "cam": [60, 5, 10, 2.0, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[-1.4, 3.6, -1.2000000000000002, "ff8a3a", 2.4, 7]]},
-	og_b = {"who": [["og", "og_low", -0.6, -1.06, -125, 0], ["man", "block", -1.98, -4.66, 60, 0]], "cam": [60, 5, 12, 1.9, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
+	og_a = {"who": [["og", "og_blow", -0.45, -0.79, -50, 0], ["man", "block", -0.48, -3.66, 75, 0]], "cam": [60, 5, 13, 2.75, 32, -0.6, -1.05], "bg": "court", "clock": 0.95},
+	agag_a = {"who": [["agag", "agag_dance", -0.6, -1.05, -60, 0], ["agag_shade", "agag_stand", -0.84, 1.75, -75, 0], ["agag_shade", "agag_dance", -3.47, -2.41, -45, 0], ["man", "block", -0.38, -3.49, 80, 0]], "cam": [60, 5, 10.5, 1.6, 32, -0.6, -1.05], "bg": "court", "clock": 0.95},
+	nimrod_a = {"who": [["nimrod", "nimrod_aim", -0.25, -0.44, 30, 0], ["man", "block", -2.3, -3.2, -150, 0]], "cam": [60, 5, 10, 1.8, 32, -0.6, -1.05], "bg": "court", "clock": 0.95},
+	tubal_a = {"who": [["tubal", "tubal_blow", -0.5, -0.88, -50, 0], ["man", "block", -0.68, -3.2, 75, 0]], "cam": [60, 5, 10, 2.0, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[-0.8, 3.6, -0.15000000000000002, "ff8a3a", 2.4, 7]]},
+	og_b = {"who": [["og", "og_low", -0.15, -0.27, -125, 0], ["man", "block", -1.33, -3.52, 60, 0]], "cam": [60, 5, 12, 1.9, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
 	agag_b = {"who": [["agag", "agag_stand", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
-	nimrod_b = {"who": [["nimrod", "nimrod_stand", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8, 1.75, 32, -1.2, -2.1], "bg": "court", "clock": 0.95},
-	tubal_b = {"who": [["tubal", "tubal_stand", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8.5, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.95},
-	og_c = {"who": [["og", "og_sit", -1.2, -2.1, -60, 0], ["man", "idle", -1.91, -4.35, 60, 0]], "cam": [60, 5, 12, 2.0, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
+	nimrod_b = {"who": [["nimrod", "nimrod_stand", -0.6, -1.05, -60, 0]], "cam": [60, 5, 8, 1.75, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
+	tubal_b = {"who": [["tubal", "tubal_lean", -0.6, -1.05, -60, 0]], "cam": [60, 5, 8.5, 1.6, 32, -0.6, -1.05], "bg": "court", "clock": 0.95},
+	og_c = {"who": [["og", "og_sit", -0.6, -1.05, -60, 0], ["man", "idle", -1.27, -3.21, 60, 0]], "cam": [60, 5, 12, 2.0, 32, -0.6, -1.05], "bg": "court", "clock": 0.4},
 	tubal_c = {"who": [["tubal", "act:walk:0.4", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8.5, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
-	four = {"who": [["og", "og_stand", 1.1, 1.9, -60, 0], ["man", "idle", 0.55, -0.27, -60, 0], ["agag", "agag_stand", -0.75, -1.32, -60, 0], ["nimrod", "nimrod_stand", -2.1, -3.67, -60, 0], ["tubal", "tubal_stand", -3.5, -6.1, -60, 0]], "cam": [60, 5, 15, 2.1, 36, -1.2, -2.1], "bg": "court", "clock": 0.4},
-	four_night = {"who": [["og", "og_stand", 1.1, 1.9, -60, 0], ["man", "idle", 0.55, -0.27, -60, 0], ["agag", "agag_stand", -0.75, -1.32, -60, 0], ["nimrod", "nimrod_stand", -2.1, -3.67, -60, 0], ["tubal", "tubal_stand", -3.5, -6.1, -60, 0]], "cam": [60, 5, 15, 2.1, 36, -1.2, -2.1], "bg": "court", "clock": 0.95},
+	four = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "field"},
 	og_turn = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "field"},
 	og_mask = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "mask"},
 	og_face = {"who": [["og", "og_stand", 0, 0, 0]], "cam": [20, 0, 6, 3.75, 26], "bg": "field"},
@@ -58,16 +58,17 @@ var SHOTS := {
 	tubal_turn = {"who": [["tubal", "tubal_stand", -3.4, 0, 0], ["tubal", "tubal_stand", 0, 0, 90], ["tubal", "tubal_stand", 3.4, 0, 180], ["man", "idle", 5.508, 0, 0]], "cam": [0, 4, 16.66, 1.6, 30, 1.02, 0], "bg": "field"},
 	tubal_mask = {"who": [["tubal", "tubal_stand", -3.4, 0, 0], ["tubal", "tubal_stand", 0, 0, 90], ["tubal", "tubal_stand", 3.4, 0, 180], ["man", "idle", 5.508, 0, 0]], "cam": [0, 4, 16.66, 1.6, 30, 1.02, 0], "bg": "mask"},
 	tubal_face = {"who": [["tubal", "tubal_stand", 0, 0, 0]], "cam": [-20, 0, 4.4, 2.35, 26], "bg": "field"},
-	angel_mill_bound = {"who": [["angel_mill", "mill_bound", -1.2, -2.1, -60, 0.1], ["man", "idle", -2.71, -4.12, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "fff0d0", 0.5, 6]]},
-	angel_mill_free = {"who": [["angel_mill", "mill_free", -1.2, -2.1, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "fff0d0", 2.2, 6]]},
-	angel_sword_bound = {"who": [["angel_sword", "sword_bound", -1.2, -2.1, -60, 0.1], ["man", "idle", -2.71, -4.12, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "cfd8ff", 0.5, 6]]},
-	angel_sword_free = {"who": [["angel_sword", "sword_free", -1.2, -2.1, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "cfd8ff", 2.2, 6]]},
-	angel_camp_bound = {"who": [["angel_camp", "camp_bound", -1.2, -2.1, -60, 0.1], ["man", "idle", -2.71, -4.12, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "ffd0a0", 0.5, 6]]},
-	angel_camp_free = {"who": [["angel_camp", "camp_free", -1.2, -2.1, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "ffd0a0", 2.2, 6]]},
-	angel_altar_bound = {"who": [["angel_altar", "altar_bound", -1.2, -2.1, -60, 0.1], ["man", "idle", -2.71, -4.12, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "ffb060", 0.5, 6]]},
-	angel_altar_free = {"who": [["angel_altar", "altar_free", -1.2, -2.1, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -1.2, -2.1], "bg": "court", "clock": 0.95, "lights": [[0.07899999999999996, 2.4, -3.298, "ffb060", 2.2, 6]]},
+	angel_mill_bound = {"who": [["angel_mill", "mill_bound", -0.6, -1.05, -60, 0.1], ["man", "idle", -1.0, -3.36, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "fff0d0", 0.5, 6]]},
+	angel_mill_free = {"who": [["angel_mill", "mill_free", -0.6, -1.05, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "fff0d0", 2.2, 6]]},
+	angel_sword_bound = {"who": [["angel_sword", "sword_bound", -0.6, -1.05, -60, 0.1], ["man", "idle", -1.0, -3.36, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "cfd8ff", 0.5, 6]]},
+	angel_sword_free = {"who": [["angel_sword", "sword_free", -0.6, -1.05, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "cfd8ff", 2.2, 6]]},
+	angel_camp_bound = {"who": [["angel_camp", "camp_bound", -0.6, -1.05, -60, 0.1], ["man", "idle", -1.0, -3.36, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "ffd0a0", 0.5, 6]]},
+	angel_camp_free = {"who": [["angel_camp", "camp_free", -0.6, -1.05, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "ffd0a0", 2.2, 6]]},
+	angel_altar_bound = {"who": [["angel_altar", "altar_bound", -0.6, -1.05, -60, 0.1], ["man", "idle", -1.0, -3.36, -60, 0]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "ffb060", 0.5, 6]]},
+	angel_altar_free = {"who": [["angel_altar", "altar_free", -0.6, -1.05, -60, 0.1]], "cam": [60, 5, 12, 2.35, 32, -0.6, -1.05], "bg": "court", "clock": 0.95, "lights": [[0.68, 2.4, -2.25, "ffb060", 2.2, 6]]},
 	angel_face = {"who": [["angel_mill", "mill_free", 0, 0, 180]], "cam": [165, 0, 3.0, 2.2, 24], "bg": "field"},
 	far40 = {"who": [["og", "og_stand", 8, 0, 0, 0, true], ["agag", "agag_stand", 3.4, 0, 0, 0, true], ["nimrod", "nimrod_stand", -1.6, 0, 0, 0, true], ["tubal", "tubal_stand", -6.4, 0, 0, 0, true], ["man", "idle", -9, 0, 0]], "cam": [0, 3, 40, 2, 28], "bg": "field"},
+	four_mask = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "mask"},
 }
 
 var tex: ImageTexture; var img: Image; var stuff := {}; var build: Dictionary
@@ -194,7 +195,7 @@ func _ready() -> void:
 	gm.set_shader_parameter("rough", 1.0); g.material_override = gm; add_child(g)
 	var ly := CanvasLayer.new(); ly.layer = 0; add_child(ly); var post := ColorRect.new(); var ps := ShaderMaterial.new(); ps.shader = load("res://shaders/post.gdshader"); ps.set_shader_parameter("noise_t", Mats.tex("noise")); post.material = ps; post.set_anchors_preset(Control.PRESET_FULL_RECT); ly.add_child(post)
 	var qm := QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); im.set_shader_parameter("noise_t", Mats.tex("noise")); im.render_priority = -128; qm.material = im; var ink := MeshInstance3D.new(); ink.mesh = qm; ink.extra_cull_margin = 16384.0; ink.position.z = -1.0; cam.add_child(ink)
-	var lamps := []; var court := []; var black := StandardMaterial3D.new(); black.albedo_color = Color("3a2349"); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var last := -1.0; var lamps := []; var court := []; var black := StandardMaterial3D.new(); black.albedo_color = Color("3a2349"); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for v: String in want:
 		var s: Dictionary = SHOTS[v]; for n in nodes: n.free()
 		nodes.clear(); row = 0; var men := []; var bg: String = s.get("bg", "field")
@@ -216,7 +217,8 @@ func _ready() -> void:
 			for b in figs.get_children(): if bg == "mask" and b is GeometryInstance3D: b.visible = true
 		else: cam.environment = null
 		RenderingServer.global_shader_parameter_set("dark", 0.0) if bg in ["mask", "paper"] else null
-		for k in s.get("frames", 7):
+		var still := absf(sky.clock - last) < 0.01; last = sky.clock
+		for k in s.get("frames", 7 if still else 18):   # the light and the eye need a while after a change of the hour
 			for f in men: figs.nat.put(f[0], f[1], f[2], f[2], f[3], 0.0, 0.0, 1, 0.0, 0.0)
 			figs.update(0.05, cam.position); sky.env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; sky.env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; sky._last = -1.0; sky.update(); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_window().get_texture().get_image().save_png("%s%s.png" % [out, v]); print("LOOK ", v); for f in men: figs.nat.release(f[0])

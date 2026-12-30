@@ -354,11 +354,15 @@ def box_(c, s, rot=(0,0,0), taper=1.):
     bm.transform(Matrix.Translation(c) @ Matrix.Rotation(rot[2], 4, 'Z') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[0], 4, 'X')); return bm
 
 # ---------------------------------------------------------------- the four that are bound
+def icon(P, c, s):
+    """The face of an angel: an egg, a long thin nose out of two high brows, and nothing where a mouth would be."""
+    q = [(p-o)/s for p, o in zip(P, c)]; m = (np.abs(q[0]), q[1], q[2]); d = smin(ball(q, (0,-.006,.034), (.074,.092,.094)), ball(q, (0,.024,-.045), (.045,.064,.088)), .05); d = smax(d, -ball(m, (.034,.108,.000), (.026,.026,.022)), .012)
+    d = smin(d, curve(m, [(.004,.094,-.004),(.014,.094,.028),(.036,.084,.038),(.058,.062,.024)], [.0060,.0065,.0060,.0040]), .006); return smin(d, rod(q, (0,.088,.020), (0,.112,-.046), .0065, .0100), .006)*s
 def angel_(P, robe, over, cut=.0, wide=1., girdle='gild', hair_='band', curl=0, sleeves=.13):
     """Brass where there is flesh, eyes that are only light and never shut, no mouth. A robe to the ground of which every fold falls straight."""
     B = P.B; H = (0,.018,B['head'][2]+.088); s = .98; brass = 'gild'; T = [(.98,.120*wide,.098,.0),(1.06,.112*wide,.092,.0),(1.18,.130*wide,.104,.004),(1.32,.168*wide,.116,.004),(1.42,.172*wide,.104,-.004),(1.49,.110*wide,.080,-.004),(1.54,.055,.058,.004)]
-    P.carve(brass, lambda Q: smin(skull(Q, H, s, 1.35, 1.0, .85, 1.15, False), rod(Q, (0,.0,1.46), (0,.006,H[2]-.05), .050, .046), .03), (-.10,-.10,1.44), (.10,.16,H[2]+.14), lod(.0056,.010), 2000, lambda c: two('torso', 'head', smooth(1.48, 1.55, c.z)), 0)
-    for k in (-1, 1): bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0315*s, H[1]+.084*s, H[2]-.002)) @ Matrix.Diagonal((.0210,.012,.0125,1))); P.add('holy', bm, 'head', 0., solid=True); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0325*s, H[1]+.0815*s, H[2]-.001)) @ Matrix.Diagonal((.0300,.011,.0195,1))); P.add('pit', bm, 'head', 0., solid=True)
+    P.carve(brass, lambda Q: smin(icon(Q, H, s), rod(Q, (0,-.012,1.46), (0,-.014,H[2]-.04), .043, .036), .014), (-.10,-.10,1.44), (.10,.16,H[2]+.14), lod(.0056,.010), 2000, lambda c: two('torso', 'head', smooth(1.48, 1.55, c.z)), 0)
+    for k in (-1, 1): bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0335*s, H[1]+.0800*s, H[2]+.001)) @ Matrix.Rotation(k*.38, 4, 'Z').inverted() @ Matrix.Diagonal((.0190,.010,.0125,1))); P.add('holy', bm, 'head', 0., solid=True); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=lod(12, 6), v_segments=lod(8, 4), radius=1.); bm.transform(Matrix.Translation(V(k*.0345*s, H[1]+.0765*s, H[2]+.001)) @ Matrix.Rotation(k*.38, 4, 'Z').inverted() @ Matrix.Diagonal((.0270,.0100,.0185,1))); P.add('pit', bm, 'head', 0., solid=True)
     n = 15; g = lambda Q: round_(Q, [(-.02,.215*wide,.200,-.01),(.25,.190*wide,.176,-.006),(.60,.158*wide,.142,.0),(.90,.134*wide,.114,.0)]+[(z,a+.012,b+.012,m) for z, a, b, m in T[1:-1]])-pleats(Q, n, 1.02, .0, .036, .0, .3)+.0022*np.cos(np.arctan2(Q[0], Q[1])*n)*step(1.02, 1.20, Q[2])
     P.carve(robe, lambda Q: smax(smax(g(Q), -(g(Q)+.03), .01), cut+.018*np.sin(np.arctan2(Q[0], Q[1])*n)-Q[2], .008), (-.32*wide,-.30,-.03), (.32*wide,.28,1.52), lod(.0105,.017), 2900, skirt(.16), .1)
     for sd, d in SIDES:

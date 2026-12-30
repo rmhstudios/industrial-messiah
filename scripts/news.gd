@@ -11,6 +11,7 @@ const ALL := [
 		["Buildings are solid where you see them", "Walk under arches and between pillars, and stand on ledges and roofs."],
 		["A steadier view in first person", ""],
 		["The health gauge is filled again above 60", ""],
+		["The rank bar is no longer black at its right end", ""],
 	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],

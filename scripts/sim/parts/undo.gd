@@ -188,7 +188,7 @@ func summary(peer: int) -> Array:
 	var r := []
 	for d: Dictionary in deeds.get(peer, []):
 		if d.kind == "tablet":
-			var j: Dictionary = d.job; if s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
+			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
 		elif _places(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
 	return r
 func _tell(p: Sim.P, gone: Variant = null) -> void:

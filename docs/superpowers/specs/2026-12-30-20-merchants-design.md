@@ -10,16 +10,22 @@
 
 **The camp.** From rank 2 on there is always exactly one, on flat solid ground away from home, so serpents do not reach whoever stands in it. It is on the map and the radar by name, and marked in the picture from near by. Nothing can be built on it.
 
-**The sample.** 20 of one item out of the pack. On foot, within reach, use: "Give 20 refined manna". The pack may hold several things that would do. Then it is the one whose price has the most to gain, and the prompt names it before you press. Without enough of anything the prompt says what they want, and of the thing they had last it says that they still have it.
+**The sample.** 20 of one item out of the pack. On foot, within reach, use: "Give 20 refined manna  ◎ 4.10 → 10.08". The pack may hold several things that would do. Then it is the one whose price has the most to gain, and the prompt names it before you press. Without enough of anything the prompt says what they want, and of the thing they had last it says that they still have it.
 
-**What it does.** That item sells at 125 % of its value. If it sells for more already it stays there. From then on it is a price like any other: it goes back to 100 % with `MARKET_RECOVERY`, and selling brings it down sooner. Solo that is some 245 pots of manna.
+**What it does.** That item's price goes up as if so many fewer had been sold, never above 125 % of its value. If it sells for more already it stays there. Alone a price of 37 % becomes 91 %, and one of 50 % becomes 123 %. The more of you there are the less one sample does, because more of you can go: `lift` is divided by the root of how many are here. The prompt says what the price is and what it will be, since nobody could guess that. From then on it is a price like any other: it goes back to 100 % with `MARKET_RECOVERY`, and selling brings it down sooner.
+
+**Why not always 125 %.** It was tried in `tests/balance_sim.gd`. With a trip every ten minutes that makes no difference to one or two players, but crews of four and eight were through in 25.5 h, and 30 is the least. They have hands to spare, and talents are what they wait for.
+
+| `lift` of the solo depth, a trip every 10 min | 1.25 whole | 0.5 | 0.4 | 0.3 |
+|---|---|---|---|---|
+| Shortest campaign of eight, dressed, with fruit (1816 min without merchants) | 1551 | 1777 | 1791 | 1807 |
 
 **They move on.** At once to another place, well away from the last. Nobody waits for them. What you see of the old camp stays until you are out of sight of it, so nothing vanishes before your eyes.
 
 **What everybody hears.** Who brought what. The first time they come, what they are for. The chronicle has a row for it.
 
 ## Numbers
-In `Data.CARAVAN`: level 2, sample 20, high 1.25, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
+In `Data.CARAVAN`: level 2, sample 20, high 1.25, lift 0.9, reach 7.0, near 220.0, far 600.0, apart 250.0, room 7.0, flat 1.6.
 
 ## Who decides
 The host: where they are, whether the sample counts, the price. The client shows at once that the 20 are out of the pack and the camp has had its sample. Two who give in the same moment: the first counts, and the other keeps theirs, because the host moves the camp before it hears the second.
@@ -32,6 +38,6 @@ The host: where they are, whether the sample counts, the price. The client shows
 - An old save without them: they come with the next second.
 
 ## Tests
-Price from fallen to 125 %, from there down again by time and by selling, never lowered by a sample. Refused: too few, too far, dead, the same twice, nonsense from a client. The camp: solid ground, distances, the same after a save, away from the old one. The client: prompt in each state, the pack at once, the gauge in the market above full. The campaign stays within 30 to 75 h with somebody who goes every ten minutes.
+Price lifted, but never above 125 %, less with more people, from there down again by time and by selling, never lowered by a sample. Refused: too few, too far, dead, the same twice, nonsense from a client. The camp: solid ground, distances, the same after a save, away from the old one. The client: prompt in each state, the pack at once, the gauge in the market above full. The campaign stays within 30 to 75 h with somebody who goes every ten minutes.
 
 **Not here.** Trading other things with them, escorting them, robbing them.

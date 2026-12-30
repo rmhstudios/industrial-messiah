@@ -110,7 +110,7 @@ None of them is needed, and none makes a crew much faster: with an ass for every
 
 No clock sends anybody. Every decision has its weight in wrath (`Data.WRATH`), and the house that is angry the most answers. Whoever builds, plans or trades at home is left alone.
 
-- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two.
+- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how angry each of them is.
 - **A raid** comes for the base when a house has had enough, from rank 3 on and at most once in half an hour. The first follows four minutes after rank 3. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
 
 At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.

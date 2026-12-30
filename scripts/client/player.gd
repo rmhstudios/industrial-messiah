@@ -515,6 +515,7 @@ func _drive(dt: float) -> void:
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
+		var ch = w.feature("wrath"); if ch.holds(vehicle): _chained(e, ch.place(e), dt); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big)
@@ -524,6 +525,12 @@ func _drive(dt: float) -> void:
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
+
+## In chains: it is drawn the last step back to where the host holds it, and then stands like a rock. Its engine may pull as it likes.
+func _chained(e: Dictionary, to: Array, dt: float) -> void:
+	w.feature("wrath").tug = absf(helm.y); dig = false; vy = 0.0; vspd = 0.0; var k := 1.0 - exp(-dt * 9.0)
+	vpos = vpos.lerp(to[0], k) if vpos.distance_to(to[0]) > 0.02 else to[0]; vyaw = lerp_angle(vyaw, to[1], k) if absf(angle_difference(vyaw, to[1])) > 0.002 else to[1]
+	w.ents.ride.take(vpos, vyaw, 0.0); e.pos = vpos; e.yaw = vyaw; pos = w.terrain.at(vpos)
 
 ## Where feet are there: on the ground, or in the flood.
 func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water - Data.FLOOD.eyes)

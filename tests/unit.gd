@@ -3114,6 +3114,12 @@ func test_wrath_escape() -> void:
 	# an autopilot runs for the rock
 	q = calm_(); s = q[0]; w = s.parts.wrath; h = s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(0), []))); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "seek"; w.muster("party", 0, h.pos + Vector2(30, 0), 2.0, {only = "raider"}); w.bands[w.bands.keys()[0]].merge({state = "go", t = 0.0, after = h.id, from = h.pos + Vector2(30, 0), lie = false, idle = 0.0}, true)
 	run(s, 1.0); ok(h.state == "away", "runs: " + h.state); run(s, 30.0); ok(h.chain == 0, "and is not caught")
+## An autopilot leaves the pad with a crumb that found no room, and the load counts all the same. Nobody looks for a player whom `notarget` hides.
+func test_wrath_crumb() -> void:
+	for left in [0.0, 0.7, 30.0]:
+		var s: Sim = calm_()[0]; var w: Wrath = s.parts.wrath; var h := s.spawn("harvester", Vector2(0, 24)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.dug = Data.erg_center(2); h.state = "unload"; h.cd = 8.0; h.hopper = left; s._harvester(h, Data.TICK); var n: float = w.full_of[2]
+		ok((h.state == "seek") == (left <= 1.0), "%.1f: %s" % [left, h.state]); ok((n > 0.0) == (left == 0.7), "%.1f: %.2f" % [left, n])
+	var t: Sim = calm_()[0]; var at := Data.erg_center(1); t.players[1].pos = t.terrain.at(at); ok(t.parts.wrath._crew(at) == t.players[1], "seen"); t.parts.dev.unseen[1] = true; ok(t.parts.wrath._crew(at) == null, "not seen")
 ## A lost harvester is ambushed on its way, not where it lies.
 func test_wrath_wreck() -> void:
 	var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var said: Array = q[1]; run(s, 2.0); var lost: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "wreck" and e.home == 0)[0]; var from := lost.pos

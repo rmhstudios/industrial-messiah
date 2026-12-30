@@ -79,7 +79,7 @@ func _fall(kinds: Dictionary, house: int, at: Vector3, nodes: Array) -> Array:
 		for i in kinds[n].size():
 			var x: Transform3D = kinds[n][i]; var mid := x * box.get_center(); var d := Vector2(mid.x, mid.z).length()
 			var small := maxf(box.size.x, box.size.z) < 14.0
-			r.append({x = x, top = box.end.y, mid = Vector3(mid.x, 0, mid.z), delay = clampf(d / Forts.R, 0.0, 1.0) * 2.1 + fmod(r.size() * 0.618, 1.0) * 0.3, lean = (0.45 if small else 0.0) * (0.6 + fmod(r.size() * 0.317, 0.8)), mms = mms, i = i, dust = false})
+			r.append({x = x, top = box.end.y, mid = Vector3(mid.x, 0, mid.z), delay = clampf(d / Forts.R, 0.0, 1.0) * 1.9 + fmod(r.size() * 0.618, 1.0) * 0.3, lean = (0.45 if small else 0.0) * (0.6 + fmod(r.size() * 0.317, 0.8)), mms = mms, i = i, dust = false})
 	return r
 ## The shapes that stop a body: all pieces in the fortress's place, cut into squares of BLOCK tiles, since a piece may be turned by any angle and wider
 ## than the biggest shape there is. Nothing of them is put anywhere yet, see `_stand`.

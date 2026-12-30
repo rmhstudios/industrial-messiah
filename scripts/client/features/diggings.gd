@@ -4,6 +4,7 @@ extends Feature
 
 const FAR := 90.0    ## metres from which the plain shapes show
 const TURN := 0.35   ## radians a second the wheel goes round
+const FOOT := Vector2(14.6, 11.6); const SINK := 0.4   ## metres of the stone footing under a works, and how far it goes into the lowest ground there
 var at := {}         ## field -> [broken, percent of its health], of those that stand or lie broken
 var works := {}      ## field -> {q, root, whole, broken, smoke, wheel: [node, its place, the middle it turns about, the axle]}
 var _dyed := {}      ## house -> material of its cloth
@@ -11,13 +12,32 @@ var _a := 0.0
 
 func _ready() -> void:
 	for q: Dictionary in Diggings.places(w.terrain):
-		var root := Node3D.new(); root.position = w.terrain.at(q.at); root.rotation.y = q.yaw; root.visible = false; add_child(root)
-		var e := {q = q, root = root, whole = _both("works", q.house), broken = _both("works_broken", q.house), wheel = []}
+		var lie := _lie(q); var root := Node3D.new(); root.position = Vector3(q.at.x, lie.x, q.at.y); root.rotation.y = q.yaw; root.visible = false; add_child(root)
+		var e := {q = q, root = root, whole = _both("works", q.house), broken = _both("works_broken", q.house), wheel = [], foot = lie.x - lie.y}
+		if e.foot > 0.05: _footing(e)
 		for n: Node3D in [_both("works_%d" % q.house, q.house), e.whole, e.broken]: root.add_child(n)
 		var m: MeshInstance3D = e.whole.find_child("wheel", true, false)
 		if m: var box := m.mesh.get_aabb(); var thin := box.size.min_axis_index(); e.wheel = [m, m.transform, box.get_center(), Vector3(float(thin == 0), float(thin == 1), float(thin == 2))]
 		e.smoke = w.fx.emitter("smoke", 24, w.fx.proc(3.6, 0.9, Vector2(0.8, 2.2), Vector3.UP, 20.0, Vector3(3.5, 0.2, 2.5), Vector3(0.5, 0.6, 0.2), 2.8, 0.7), 3.6); e.smoke.position = root.position + Vector3.UP; e.smoke.emitting = false; add_child(e.smoke)
 		works[q.field] = e
+## On uneven rock it stands level with the highest ground under it: [its height, the lowest ground there].
+func _lie(q: Dictionary) -> Vector2:
+	var hi := -1e9; var lo := 1e9
+	for i in range(-7, 8):
+		for j in range(-6, 7): var o := (q.at as Vector2) + Vector2(i * FOOT.x / 14.0, j * FOOT.y / 12.0).rotated(-q.yaw); var y := w.terrain.height(o.x, o.y); hi = maxf(hi, y); lo = minf(lo, y)
+	return Vector2(hi, lo)
+## Stone under it down to the lowest ground, with a step around where that is deep, so that nothing floats. Bodies meet it.
+func _footing(e: Dictionary) -> void:
+	var deep: float = e.foot + SINK; var steps := [[FOOT, 0.0]]; if deep > 1.4: steps.append([FOOT + Vector2.ONE * 1.6, deep * 0.5])   # [size, how far its top lies under the works]
+	var st := SurfaceTool.new()
+	for q: Array in steps:
+		var box := BoxMesh.new(); box.size = Vector3(q[0].x, deep - q[1], q[0].y); st.append_from(box, 0, Transform3D(Basis(), Vector3(0, -(deep + q[1]) * 0.5, 0)))
+	var mesh := st.commit(); mesh.surface_set_material(0, Mats.slot("ash")); var node := MeshInstance3D.new(); node.mesh = mesh; e.root.add_child(node)
+	var tris := Transform3D(Basis(Vector3.UP, e.q.yaw), Vector3.ZERO) * mesh.get_faces(); var at: Vector3 = e.root.position
+	var tile := Vector2i(floori(at.x / Data.TILE), floori(at.z / Data.TILE)) - Vector2i.ONE * 6; var mid := Vector2(tile * 2) + Vector2.ONE * 12.0
+	for i in tris.size(): tris[i] += Vector3(at.x - mid.x, deep, at.z - mid.y)
+	var shape := "footing/%d" % e.q.field; w.solid.shape(shape, 12, tris)
+	e.solid = [-(90000 + e.q.field), shape, tile, Transform3D(Basis(), Vector3(mid.x, at.y - deep, mid.y))]
 ## A model and its plain shape for the distance, the cloth of both in the colour of the house.
 func _both(n: String, house: int) -> Node3D:
 	var r := Node3D.new(); r.name = n
@@ -38,6 +58,13 @@ func state(d: Dictionary) -> void:
 	for f: int in works:
 		var e: Dictionary = works[f]; var here := at.has(f); var down: bool = here and at[f][0]; e.root.visible = here; e.whole.visible = not down; e.broken.visible = down
 		if e.smoke.emitting != down: e.smoke.emitting = down
+		if here != e.get("here", false):
+			e.here = here
+			if here: w.garden.root(e.q.at, 0.0, 9)   # nothing grows through it
+			else: w.garden.unroot(e.q.at)
+			if e.has("solid"):
+				if here: w.solid.lay(e.solid[0], e.solid[1], e.solid[2], 12, e.solid[3])
+				else: w.solid.drop_it(e.solid[0])
 func step(dt: float) -> void:
 	_a = fposmod(_a + dt * TURN, TAU); var cam := w.cam_pos()
 	for f: int in at:

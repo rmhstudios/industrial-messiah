@@ -5,6 +5,8 @@
 # subdue take over 12 % longer than the other.
 # all: every order of fruit for every crew and way, with and without the rest, some 20 minutes on 4 cores. Prints the shortest of each, to be
 # written into the lists below.
+# It also plays the major update for the shortest order of each crew: tiers, writings, gifts of captains and weapons (strife=1), and reckons whether
+# their numbers are fair by themselves (rules=1). `all strife=1` and `covenants strife=1` play the others with it.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
 # up to 5 %. Each has to land between 30 and 90 hours, and on average none may be over 15 % away from the first garden, which is as it was.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
@@ -15,7 +17,8 @@ SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow gi
 [ $# -gt 0 ] || [ "$VOW" ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done
 	C+=("0 fruit=1 land=dress" "0 fruit=2 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=9 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=45 land=dress" "1 players=8 fruit=14 land=subdue"
 		"0 fruit=8 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=2 land=dress sabbath=1" "1 players=2 fruit=2 land=subdue sabbath=1" "1 players=4 fruit=18 land=dress sabbath=1" "1 players=4 fruit=21 land=subdue sabbath=1" "1 players=8 fruit=48 land=dress sabbath=1" "1 players=8 fruit=13 land=subdue sabbath=1"
-		"1 players=8 land=mixed" "1 players=8 fruit=38 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=36 land=mixed sabbath=1"); }
+		"1 players=8 land=mixed" "1 players=8 fruit=38 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=36 land=mixed sabbath=1")
+	C+=("0 rules=1" "0 fruit=8 land=dress strife=1" "1 players=2 fruit=7 land=subdue strife=1" "1 players=4 fruit=13 land=subdue strife=1" "1 players=8 fruit=38 strife=1"); }
 ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.

@@ -21,7 +21,8 @@ func go(sec: float, fps := 60.0, each := Callable()) -> float:
 	return t
 func hv() -> float: return Vector2(p.vel.x, p.vel.z).length()
 func dry() -> Vector3: return w.terrain.at(FLAT)
-func box(type: String, t: Vector2i, rot := 0) -> Factory.B: var b: Factory.B = w.fac.add(type, t, rot); b.data.xf = Transform3D(Basis.IDENTITY, w.terrain.at(b.center())); return b
+## A building with its shape. up: metres it stands over the ground.
+func box(type: String, t: Vector2i, rot := 0, up := 0.0) -> Factory.B: var b: Factory.B = w.fac.add(type, t, rot); b.data.xf = Transform3D(Basis.IDENTITY, w.terrain.at(b.center()) + Vector3.UP * up); w._firm(b, true); return b
 
 func test_gait_ground() -> void:
 	open(); var at := dry(); ok(w.terrain.is_rock(at.x, at.z) and absf(w.terrain.height(at.x, at.z - 20) - at.y) < 0.1 and w.fac.at(Factory.tile(at)) == null, "a level place")
@@ -138,6 +139,14 @@ func test_gait_wall() -> void:
 	for fps: float in [30.0, 60.0, 144.0, 240.0]:
 		put(Vector3(t.x * 2.0 + 0.8, at.y + 1.6, at.z), 0.0, Vector3(0, 3, -8.2), false); keys([KEY_W, KEY_SHIFT]); var long := go(3.0, fps, func(s): return s > 0.1 and p.gait.mode() != NativeGait.WALL); ok(absf(long - 1.75) < 0.12, "along a wall for %.2f s at %d" % [long, fps]); ok(absf(hv() - 9.5) < 0.1 and p.pos.y - at.y < 2.5, "at %.1f m/s, %.1f m up" % [hv(), p.pos.y - at.y]); var lost := go(1.0, fps, func(_t): return p.gait.mode() == NativeGait.WALL or p.grounded); ok(p.grounded, "and not once more: %.2f" % lost)
 	put(Vector3(t.x * 2.0 + 0.8, at.y, at.z)); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.5); ok(p.gait.mode() == NativeGait.WALL and p.anim & 31 == Figures.WALL_L and p._bank.x < -0.08, "the picture leans away: %.2f" % p._bank.x); p.command("jump"); ok(p.vel.x > 4.5 and p.vel.y > 6.0 and p.vel.z < -8.5 and not p.grounded, "a jump off it, outwards and up: %s" % p.vel); go(0.2); ok(p.gait.mode() == NativeGait.AIR, "away")
+	# along buildings, where they stand and not where their tiles end
+	t += Vector2i(8, 0); for i in 14: box("wall", Vector2i(t.x, t.y - i))
+	var skin := 9.0; for i in 40: if w.solid.ground(Vector3(t.x * 2.0 + 3.0 - i * 0.05, at.y + 1.0, at.z - 5.0), 0.0).y > 0.0: skin = t.x * 2.0 + 3.0 - i * 0.05 - 0.28; break   # where it begins
+	for fps: float in [30.0, 60.0, 240.0]:
+		put(Vector3(skin + 0.7, at.y + 0.8, at.z), 0.0, Vector3(0, 1, -8.2), false); keys([KEY_W, KEY_SHIFT]); var x := {gap = 0.0, jolt = 0.0, last = [p.pos, p.pos]}
+		var long := go(3.0, fps, func(s): x.gap = maxf(x.gap, absf(p.pos.x - skin - 0.45)) if s > 0.4 else 0.0; x.jolt = maxf(x.jolt, ((p.pos - x.last[0]) - (x.last[0] - x.last[1])).length() * fps) if s > 0.1 and not p.grounded else x.jolt; x.last = [p.pos, x.last[0]]; return s > 0.1 and p.gait.mode() != NativeGait.WALL)
+		ok(long > 1.2 and x.gap < 0.15 and x.jolt < 1.5, "along a rampart for %.2f s at %d, %.2f m off, %.2f m/s in one picture" % [long, fps, x.gap, x.jolt])
+	t -= Vector2i(8, 0)
 	# jumped off without a run, three times
 	put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0), 0.0, Vector3.ZERO, false); keys([]); var off := 0; for i in 5: p.pos = Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0); p.vel = Vector3.DOWN; p.command("jump"); off += int(p.vel.x > 4.0)
 	ok(off == 3, "off a wall within reach three times: %d" % off); close()
@@ -147,11 +156,11 @@ func test_gait_vault() -> void:
 	for fps: float in [30.0, 60.0, 240.0]:
 		put(mid + Vector3(0, 0, 5)); keys([KEY_W, KEY_SHIFT]); go(0.35, fps); p.command("jump"); var poses := {}; var took := go(2.0, fps, func(_t): poses[p.anim & 31] = 1; return p.grounded and p.pos.y > top - 0.05); ok(took < 1.0 and poses.has(Figures.VAULT), "onto a crate at %d: %.2f s, %.2f of %.2f" % [fps, took, p.pos.y, top]); ok(hv() > 7.0, "and on at %.1f m/s" % hv())
 	put(mid + Vector3(0, 0, 0.6)); keys([KEY_W]); p.command("jump"); go(0.5); ok(p.pos.y > top - 0.05 or p.pos.z < t.y * 2.0, "from a stand before it: %s" % p.pos)
-	put(mid + Vector3(0, 0, 0.6)); keys([KEY_W]); go(1.0); ok(p.grounded and p.pos.y < at.y + 0.1 and p.pos.z > mid.z, "only walking one stays below"); keys([KEY_W, KEY_SPACE]); go(0.6); ok(p.pos.y > top - 0.1 or p.pos.z < t.y * 2.0, "the held key climbs")
+	put(mid + Vector3(0, 0, 0.6)); keys([KEY_W]); go(1.0); ok(p.grounded and p.pos.y < at.y + 0.3 and p.pos.z > mid.z - 0.5 and p.surface(p.pos).size() < 3, "only walking one stays below: %s" % (p.pos - mid)); keys([KEY_W, KEY_SPACE]); go(0.6); ok(p.pos.y > top - 0.1 or p.pos.z < t.y * 2.0, "the held key climbs")
 	# a hall: no way up from inside, from outside only off its wall
 	var r := t + Vector2i(8, 0); for y in 3: for x in 3: w.fac.add("floor", r + Vector2i(x, y), 0); w.fac.add("roof", r + Vector2i(x, y), 0)
 	for i in 3: w.fac.add("panel", r + Vector2i(0, i), 0); w.fac.add("panel", r + Vector2i(3, i), 0); w.fac.add("panel", r + Vector2i(i, 0), 1); w.fac.add("panel", r + Vector2i(i, 3), 1)
-	var level: float = w.fac.level_at(r); var high := [0.0]; var hall := Vector3(r.x * 2.0 + 3.0, level, r.y * 2.0 + 3.0); box("crate", r + Vector2i(0, 1)).data.xf.origin.y = level
+	var level: float = w.fac.level_at(r); var high := [0.0]; var hall := Vector3(r.x * 2.0 + 3.0, level, r.y * 2.0 + 3.0); box("crate", r + Vector2i(0, 1), 0, level - w.terrain.at((Vector2(r) + Vector2(0.5, 1.5)) * 2.0).y)
 	put(hall); p.yaw = PI * 0.5; keys([KEY_W, KEY_SHIFT, KEY_SPACE]); go(6.0, 60.0, func(s):
 		high[0] = maxf(high[0], p.pos.y); if fmod(s, 0.15) < 0.017: p.command("jump")
 		if fmod(s, 1.5) < 0.017: p.yaw += PI * 0.5)
@@ -176,6 +185,18 @@ func test_gait_fast() -> void:
 		put(Vector3(at.x, at.y + up, t.y * 2.0 + 4.0), 0.0, Vector3(3, 0, -60), up == 0.0); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); ok(p.pos.z > t.y * 2.0 and absf(p.vel.z) < 1.0, "a wall at %d: %s %s" % [fps, p.pos, p.vel])
 		put(Vector3(m.center().x, at.y + up, m.center().y + m.size + 4.0), 0.0, Vector3(0, 0, -60), up == 0.0); go(0.5, fps, func(_t): return p._over.size() > 0); ok(p.pos.z > m.center().y, "a machine at %d: %s" % [fps, p.pos])
 		put(Vector3(foot.x, w.terrain.height(foot.x, foot.z) + up, foot.z), atan2(out.x, out.z), out * -60.0, up == 0.0); var y := [p.pos.y, 0.0, 0.0]; go(0.4, fps, func(_t): y[1] = maxf(y[1], (p.pos.y - y[0]) * fps); y[2] = maxf(y[2], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y); y[0] = p.pos.y); ok(y[1] < 62.0, "a cliff lifts nobody: %.0f m/s up at %d" % [y[1], fps]); ok(y[2] < 0.05, "and nobody is in it: %.2f" % y[2])
+	# every building, met by the whole body in the air and on the ground, from all sides and at once from very near: nobody gets into it
+	var bad := []; var hits := 0; var dice := RandomNumberGenerator.new(); dice.seed = 6; keys([KEY_W, KEY_SHIFT]); var site := t + Vector2i(8, 0)
+	for k: String in Solid.kinds():
+		var b := box(k, site, dice.randi() % 4); var mid := w.terrain.at(b.center())
+		for i in 12:
+			var d := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU); var q := mid - d * (b.size + 3.0) + d.cross(Vector3.UP) * dice.randf_range(-0.8, 0.8) * b.size; p.feet.loose = 0; put(w.terrain.at(Vector2(q.x, q.z)) + Vector3.UP * (i % 3), atan2(-d.x, -d.z), d * 60.0, i % 3 == 0)
+			if w.solid.caught(p.pos, Solid.STEP): continue
+			go(0.3, 30.0 if i % 2 else 60.0, func(_t):
+				if p.pos.distance_to(mid) < 15.0 and not p._over and w.solid.caught(p.pos, Solid.STEP) and not (p.feet.loose and w.solid.pent(p.pos, p._low_at(p.pos), Solid.HOP)): bad.append([k, i, p.pos - mid, p.vel])
+				return hv() < 40.0); hits += int(hv() < 40.0 or p._over.size() > 0)
+		w.solid.drop_it(b.id); w.fac.remove(b)
+	ok(bad.is_empty() and hits > 150, "60 m/s into every building: %d stopped, %d in it: %s" % [hits, bad.size(), bad.slice(0, 8)])
 	put(Vector3(960, w.terrain.height(999, 40) + 30.0, 40), -PI * 0.5, Vector3(60, 0, 0), false); keys([KEY_W, KEY_SHIFT]); go(1.5); ok(p.pos.x > Player.EDGE - 1.0 and p.pos.x <= Player.EDGE and absf(p.vel.x) < 1.0 and p.pos.is_finite(), "the end of the world: %s %s" % [p.pos, p.vel])
 	# over crests and through hollows, wherever it leads
 	var r := RandomNumberGenerator.new(); r.seed = 4; var deep := [0.0]; var rise := [0.0]; for i in 40:
@@ -196,6 +217,51 @@ func test_gait_climb() -> void:
 	put(dry()); keys([]); var b := box("catapult", Factory.tile(dry()) + Vector2i(12, 0)); p.launch(b); var from := p.pos; var v := p.vel; go(1.0); ok(p.launched and p.pos.distance_to(from + v + Vector3.DOWN * 9.5) < 0.2, "thrown: %s" % (p.pos - from - v)); go(8.0); ok(p.grounded and not p.launched, "and down again")
 	close()
 
+## Whoever jumps at a cliff comes down it, and is not set down at its foot in one picture. Over its lip one climbs on the rock and not through it.
+func test_gait_lips() -> void:
+	open(); var worst := [0.0, 0.0]; var over := 0; var tries := 0; var held_ := [0]
+	for lo: Array in [[0.14, 0.32], [0.20, 0.38], [0.40, 0.66]]: for skip in 8:
+		var c := cliff(lo[0], lo[1], 10.0, false, skip); if c.is_empty(): continue
+		var out := Vector3(-c[1].z, 0, c[1].x); var yaw := atan2(out.x, out.z)
+		for far: float in [6.0, 7.5, 9.0]: for fps: float in [60.0, 144.0]:
+			var foot: Vector3 = c[0] + out * far; foot.y = w.terrain.height(foot.x, foot.z); put(foot, yaw); keys([KEY_W, KEY_SHIFT]); go(0.4, fps); var y := [p.pos.y, p.vel.y]; tries += 1
+			for k in 3: p.command("jump"); go(0.9, fps, func(_t): worst[0] = maxf(worst[0], y[0] - p.pos.y - maxf(-y[1], 9.0) / fps); y[0] = p.pos.y; y[1] = p.vel.y)
+	# where a face ends within reach of the arms, all over the garden
+	var dice := RandomNumberGenerator.new(); dice.seed = 8; var nat := w.terrain.nat; for i in 40000:
+		var at := Vector2(dice.randf_range(-700, 700), dice.randf_range(-700, 700)); var f: Vector4 = nat.face(at.x, at.y); if f.y > 0.36: continue
+		var out := Vector3(f.x, 0, f.z).normalized(); if (nat.face(at.x - out.x * 1.1, at.y - out.z * 1.1) as Vector4).y < 0.72: continue
+		put(Vector3(at.x, w.terrain.height(at.x, at.y) + 0.3, at.y), atan2(out.x, out.z), out * -2.0, false); keys([KEY_W, KEY_SPACE]); held_[0] = 0
+		go(0.6, 144.0, func(_t): if p._over: held_[0] += 1; worst[1] = maxf(worst[1], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)); over += int(held_[0] > 0); if over > 60: break
+	print("  %d jumps at cliffs: at most %.2f m at once; %d over the lip: %.2f m in the rock" % [tries, worst[0], over, worst[1]]); ok(tries > 60 and worst[0] < 0.46, "no jump at a cliff ends at its foot at once: %.2f m of %d" % [worst[0], tries]); ok(over > 8 and worst[1] < 0.01, "over the lip and never in it: %.2f m of %d" % [worst[1], over]); close()
+
+## Whatever takes the body ends what it was doing: nobody rides unhurt because of a dash before it, nor plants a horn after it.
+func test_gait_ends() -> void:
+	open(); put(dry()); keys([KEY_W]); p.command("roll"); ok(p.dodge_t > 0.3, "unhurt in a dash"); p._stake = Vector2i(3, 3); p.kneel_t = 0.9; p._due = 0.2; p.do_t = 0.5; p.act = Figures.HEAVY
+	p.unbind(); ok(p.dodge_t == 0.0 and p._stake.x == 9999 and p.kneel_t == 0.0 and p._due < 0.0 and p.do_t == 0.0 and p.act == 0, "and nothing of it afterwards: %s" % [[p.dodge_t, p._stake, p.kneel_t, p._due, p.do_t, p.act]])
+	close()
+
+## Whoever stands on a machine when somebody builds a roof into them gets away, on foot and by a jump, and nobody gets into one from the machine beside it.
+func test_gait_roof() -> void:
+	open(); var stuck := []; var tried := 0; var site := Factory.tile(dry()) - Vector2i(0, 8)
+	for k: String in Solid.kinds():
+		var s: int = Data.BUILDINGS[k].size; if s > 4: continue
+		var b := box(k, site); var mid := w.terrain.at(b.center())
+		for i in 9:
+			var at := mid + Vector3((i % 3 - 1) * s * 0.6, 0, (i / 3 - 1) * s * 0.6); var g: float = w.solid.ground(at + Vector3.UP * 20.0, 0.0).x; if g < mid.y + 1.4 or g > mid.y + 3.8: continue
+			var roofs := []; for y in s: for x in s: roofs.append(w.fac.add("roof", site + Vector2i(x, y), 0))
+			var level: float = roofs[0].level + Data.ROOM_H; if g + Player.TALL <= level or g > level - 0.3: for r in roofs: w.fac.remove(r)
+			if not w.fac.all.has(roofs[0].id): continue
+			tried += 1; p.feet.loose = 0; put(Vector3(at.x, g, at.z), i * 0.7); p._built = true; keys([KEY_W, KEY_SHIFT]); var from := p.pos; go(1.5)
+			for q in 8: if Vector2(p.pos.x - from.x, p.pos.z - from.z).length() < 0.8: p.yaw += PI * 0.25; p.command("jump" if q % 2 else "roll"); go(0.7)
+			if Vector2(p.pos.x - from.x, p.pos.z - from.z).length() < 0.8: stuck.append([k, i, p.pos - from, g - mid.y])
+			for r in roofs: w.fac.remove(r)
+		w.solid.drop_it(b.id); w.fac.remove(b)
+	ok(tried > 20 and stuck.is_empty(), "nobody is held under a roof: %d of %d, %s" % [stuck.size(), tried, stuck.slice(0, 8)])
+	# a step up under it: only where there is room for the head
+	var t := site + Vector2i(8, 0); var level: float = w.fac.add("roof", t, 0).level; w.fac.add("roof", t + Vector2i(0, 1), 0).level = level; w.solid.shape("step", 1, PackedVector3Array([Vector3(-1, 2.5, -1), Vector3(1, 2.5, -1), Vector3(1, 2.5, 1), Vector3(-1, 2.5, -1), Vector3(1, 2.5, 1), Vector3(-1, 2.5, 1)])); w.solid.shape("low", 1, PackedVector3Array([Vector3(-1, 2.1, -1), Vector3(1, 2.1, -1), Vector3(1, 2.1, 1), Vector3(-1, 2.1, -1), Vector3(1, 2.1, 1), Vector3(-1, 2.1, 1)]))
+	var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; w.solid.put(-1, "step", t, 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y))); w.solid.put(-2, "low", t + Vector2i(0, 1), 1, Transform3D(Basis.IDENTITY, Vector3(c.x, level, c.y + 2.0))); put(Vector3(c.x, level + 2.1, c.y + 2.0)); p._built = true; keys([KEY_W]); go(1.0)
+	ok(p.pos.z > c.y + 1.0 and p.pos.y < level + 2.2, "no step into a roof: %s" % (p.pos - Vector3(c.x, level, c.y))); keys([KEY_S]); go(1.0); ok(p.pos.z > c.y + 3.0, "and back"); close()
+
 ## What the rules do beside the ordinary: blows, belts, stone in the way of a blow, breath in a saddle, and the numbers the tests in Rust go by.
 func test_gait_rest() -> void:
 	open(); var own := {}; var text := FileAccess.get_file_as_string("res://native/src/gait.rs"); var row := text.substr(text.find("fn rules() -> Rules")); row = row.substr(0, row.find("} }")); var re := RegEx.create_from_string("([a-z_]+): (-?[0-9.]+)"); for m in re.search_all(row): own[m.get_string(1)] = float(m.get_string(2))
@@ -213,6 +279,7 @@ func test_gait_deck() -> void:
 		w._process(1.0 / 60.0); if each: each.call()
 	Net.sim.hold(h[4], e.id, 255); f.put(e.id, Vector3(4, Deck.Y, 9)); play.call(0.5); p.gait.spend(-9.0); var hull := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
 	p.yaw = hull.call(); keys([KEY_W]); play.call(0.1); var from: Vector3 = f.q; p.command("roll"); play.call(0.42, func(): modes[p.gait.mode()] = 1); var way: Vector3 = f.q - from; ok(absf(-way.z - 5.1) < 0.5 and absf(way.x) < 0.4 and p.gait.breaths() < 2.2, "a dash along the deck: %s" % way); keys([]); play.call(0.6); ok(hv() < 0.01, "then one stands: %.2f" % hv())
+	p._over = [p.pos, p.pos + Vector3(0, 1, -1), 0.0, 0.3, Vector3.ZERO, p.pos]; p.tread(e.id, "deck_on", [e.id, f.q]); ok(p._over.is_empty(), "who gets on in the middle of climbing over something has done with it")
 	from = f.q; p.command("jump"); play.call(0.2); ok(not p.grounded, "a jump"); play.call(0.8); ok(p.grounded and f.q.distance_to(from) < 0.05, "straight down again: %s" % (f.q - from))
 	p.yaw = hull.call() + PI; keys([KEY_W, KEY_SHIFT]); play.call(0.4); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); play.call(0.2, func(): modes[p.gait.mode()] = 1); ok(p.gait.mode() == NativeGait.SLIDE and hv() > 8.0, "a slide: %.1f" % hv()); p.command("jump"); play.call(0.1); ok(not p.grounded and hv() > 8.0, "a jump out of it: %.1f" % hv()); keys([]); play.call(2.0)
 	ok(not modes.has(NativeGait.WALL) and not modes.has(NativeGait.SURF), "no walls up there: %s" % [modes]); keys([]); Net.set_process(true); c.leave(w); c.queue_free()

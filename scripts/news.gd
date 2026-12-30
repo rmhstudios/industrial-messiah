@@ -4,21 +4,26 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["0.5.2", [
-		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
-		["The Tower of Babel reaches unto heaven", "Its top stands in a cloud no one can fly up to. What you sell climbs it in baskets of light."],
+	["0.5.3", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],
 		["Dash and slide", "Alt dashes, also in the air, for one of three breaths. Ctrl slides once you are fast, faster downhill."],
 		["Along walls, up ledges, down cliffs", "Leap at a wall and run along it, then jump off. Jump at a ledge to climb it. Steep slopes carry you if you lean into them."],
 		["Scarlet cords", "Posts tie themselves to each other. Jump at a cord to ride it, let go with the speed you have."],
-		["The paint lies on the world", "Strokes stay on the ground, the walls and the machines while you walk past them."],
-		["Paint texture can be switched off", "Settings, World. Colours and outlines stay."],
+	]],
+	["0.5.2", [
+		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
+		["The Tower of Babel reaches unto heaven", "Its top stands in a cloud no one can fly up to. What you sell climbs it in baskets of light."],
+		["Hopping", "Hold jump and you land without losing speed. Turn the view to the side you are stepping to and you gain more. Can be turned off in Settings, Game."],
+		["The paint lies on the world", "Ground, walls and creatures have brush strokes of their own."],
+		["Paint texture can be Off, Screen or World", "Settings, World. Colours and outlines stay."],
 		["The sword stays in sight", "In first person it left the picture in the middle of a blow."],
 		["Everybody moves and holds their tools again", "After a look at Your likeness, or in the second game of an evening, people stood still with empty hands."],
 		["The garden grows around you in third person", "Grass, trees and water were thinned out around the camera."],
 		["The autopilot unloads at the cottage", "When there is no harvester pad, or every pad is full. A marker over the harvester says why it stands still."],
+		["Tablets can be mirrored", "Z before you lay it, LT on a controller."],
 		["Softer footsteps, and a quieter game", "Music and effects are half as loud at the same setting. Voices stay as they were."],
 		["Mute in background", "Settings, Sound."],
+		["The game keeps itself up to date", "It loads the next version while you play. Can be turned off in Settings, Game."],
 		["Discord shows your friends what you are doing", "Can be turned off in Settings, Game."],
 		["A developer console", "The key left of 1. find and cvarlist show what there is. Cheats need sv_cheats 1 from the host, and a world in which one was used gives no more deeds."],
 		["The Windows game has its own icon", ""],

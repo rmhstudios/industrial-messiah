@@ -1,5 +1,8 @@
 extends CrewScene
 ## The host's game stands still for a while. The guest is told that nobody answers, goes on walking, and the sign goes as soon as the host is back.
+## On the clock of the wall, for it is ENet that must not give up: by itself it would after 5 s.
+
+const REAL := true
 
 func host(b) -> void:
 	await b.wait_mark("ready"); await b.wait(0.5); OS.delay_msec(6000); b.ok(b.sim.players.size() == 2, "nobody was lost"); await b.wait_mark("back")

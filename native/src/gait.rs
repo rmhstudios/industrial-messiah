@@ -63,9 +63,10 @@ impl Gait {
         let r = self.r; if self.off > 0.05 || self.leapt { self.landed = 0.0; self.stood = Vector3::UP; } self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0;
         if a.low && !a.heavy && n.y >= r.floor && flat(v).length() > r.slide_from { flat(clip(v, n)) } else { flat(v) }
     }
-    /// Steep land is met: a ramp is glided along, a wall leads along itself, and whoever has hardly any speed left stands there as one always could.
-    fn meet(&mut self, v: Vector3, n: Vector3) -> Vector3 {
-        let r = self.r; let c = clip(v, n); if c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
+    /// Steep land is met: a ramp is glided along, a wall leads along itself, and whoever has hardly any speed left stands there as one always could,
+    /// if the land is near under the feet.
+    fn meet(&mut self, v: Vector3, n: Vector3, near: bool) -> Vector3 {
+        let r = self.r; let c = clip(v, n); if near && c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
         if n.y >= r.ramp { self.fresh(); if self.mode != SURF { self.mode = SURF; self.leapt = false; } self.off = 9.0; } else if self.mode != WALL { self.mode = AIR; self.off = self.off.max(r.edge); } c
     }
 
@@ -96,7 +97,9 @@ impl Gait {
         let l2 = if l > stop { l * (-r.friction * h).exp() } else { (l - stop * r.friction * h).max(0.0) }; v = sized(v, l2); Self::push(v, a.wish, a.top * w, r.accel * a.top * w * h)
     }
     fn on_ramp(&mut self, h: f32, v: Vector3, a: &Ask) -> Vector3 {
-        let r = self.r; let mut v = v - Vector3::UP * (r.fall * h); self.dash = (self.dash - h).max(0.0); if a.heavy { v *= (-r.friction * h).exp(); } else { v = Self::push(v, a.wish, r.sway, r.surf_push * a.wish.length().min(1.0) * h); }
+        let r = self.r; let mut v = v - Vector3::UP * (r.fall * h);
+        if self.dash > 0.0 { self.dash -= h; let l = v.length(); if self.dash < r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); } }
+        if a.heavy { v *= (-r.friction * h).exp(); } else { v = Self::push(v, a.wish, r.sway, r.surf_push * a.wish.length().min(1.0) * h); }
         v = clip(v, a.floor); if v.length() < r.surf_least * 0.8 && self.dash <= 0.0 { self.mode = GROUND; self.stood = Vector3::ZERO; return flat(v); } v
     }
     fn in_air(&mut self, h: f32, v: Vector3, a: &Ask) -> Vector3 {
@@ -179,7 +182,7 @@ impl NativeGait {
     /// The feet come down on a floor with the way out `n`.
     #[func] fn touch(&mut self, v: Vector3, n: Vector3, ask: i64) -> Vector3 { self.g.touch(v, n, &Ask { low: ask & LOW != 0, heavy: ask & HEAVY != 0, ..Default::default() }) }
     /// The body meets land too steep to stand on. The mode says what becomes of it: SURF, AIR along a wall, GROUND when it is so slow that it stays.
-    #[func] fn meet(&mut self, v: Vector3, n: Vector3) -> Vector3 { self.g.meet(v, n) }
+    #[func] fn meet(&mut self, v: Vector3, n: Vector3, near: bool) -> Vector3 { self.g.meet(v, n, near) }
 }
 
 #[cfg(test)]
@@ -233,11 +236,19 @@ mod tests {
         let mut g = Gait::new(rules()); let v = g.start(FWD * 8.2, FWD, true); let j = g.leap(v, 0.0, 8.2); assert!((flat(j).length() - 13.0 * 0.85).abs() < 1e-3 && (g.breaths - 1.0).abs() < 1e-3, "a jump out of it costs one more");
     }
     #[test] fn ramps() {
-        let n = Vector3::new(0.0, 0.5, 0.866); let mut g = Gait::new(rules()); let mut v = g.meet(Vector3::new(8.0, -4.0, 0.0), n); assert_eq!(g.mode, SURF); let from = v.length(); let mut a = ask(Vector3::ZERO); a.floor = n; let mut y = 0.0; for _ in 0..60 { let (w, way) = g.step(1.0 / 60.0, v, a, 0.0); v = w; y += way.y; assert!(v.dot(n).abs() < 1e-3); } // nothing is lost but height
+        let n = Vector3::new(0.0, 0.5, 0.866); let mut g = Gait::new(rules()); let mut v = g.meet(Vector3::new(8.0, -4.0, 0.0), n, true); assert_eq!(g.mode, SURF); let from = v.length(); let mut a = ask(Vector3::ZERO); a.floor = n; let mut y = 0.0; for _ in 0..60 { let (w, way) = g.step(1.0 / 60.0, v, a, 0.0); v = w; y += way.y; assert!(v.dot(n).abs() < 1e-3); } // nothing is lost but height
         let want = (from * from - 2.0 * 19.0 * y).sqrt(); assert!((v.length() - want).abs() < 0.1, "{} of {want}", v.length());
         // the key towards the ramp holds one up on it
-        let hold = |wish: Vector3| { let mut g = Gait::new(rules()); let mut v = g.meet(Vector3::new(15.0, 0.0, 0.0), n); let mut a = ask(wish); a.floor = n; let mut y = 0.0; for _ in 0..90 { let (w, way) = g.step(1.0 / 60.0, v, a, 0.0); v = w; y += way.y; } y }; assert!(hold(FWD) > -1.0 && hold(FWD) < 4.0 && hold(Vector3::ZERO) < -12.0, "{} and {}", hold(FWD), hold(Vector3::ZERO));
-        let mut g = Gait::new(rules()); g.meet(Vector3::new(1.0, -1.0, 0.0), n); assert_eq!(g.mode, GROUND, "slow feet stand");
+        let hold = |wish: Vector3| { let mut g = Gait::new(rules()); let mut v = g.meet(Vector3::new(15.0, 0.0, 0.0), n, true); let mut a = ask(wish); a.floor = n; let mut y = 0.0; for _ in 0..90 { let (w, way) = g.step(1.0 / 60.0, v, a, 0.0); v = w; y += way.y; } y }; assert!(hold(FWD) > -1.0 && hold(FWD) < 4.0 && hold(Vector3::ZERO) < -12.0, "{} and {}", hold(FWD), hold(Vector3::ZERO));
+        let mut g = Gait::new(rules()); g.meet(Vector3::new(1.0, -1.0, 0.0), n, true); assert_eq!(g.mode, GROUND, "slow feet stand");
+    }
+    /// A dash onto a ramp runs out as gently there as on level ground, and to the same speed.
+    #[test] fn a_dash_on_a_ramp() {
+        let n = Vector3::new(0.8, 0.6, 0.0); let mut ends = vec![]; for fps in [30.0f32, 60.0, 240.0] {
+            let mut g = Gait::new(rules()); let mut v = g.start(Vector3::ZERO, FWD, false); v = g.meet(v, n, true); assert_eq!(g.mode, SURF); let mut a = ask(Vector3::ZERO); a.floor = n; let mut last = v.length(); let mut t = 0.0;
+            while t < 0.42 { v = g.step(1.0 / fps, v, a, 0.0).0; t += 1.0 / fps; assert!(last - v.length() < 60.0 / fps, "at once {last} to {}", v.length()); last = v.length(); } ends.push(v.dot(FWD));
+        }
+        println!("ends {ends:?}"); assert!(ends.iter().all(|e| (6.0..9.2).contains(e)), "{ends:?}");
     }
     #[test] fn walls() {
         let n = Vector3::RIGHT; let mut a = ask(FWD); a.floor = Vector3::ZERO; a.wall = n; let run = |v: Vector3, fps: f32, a: Ask, g: &mut Gait| { let (mut v, mut t, mut y) = (v, 0.0, 0.0); loop { let (w, way) = g.step(1.0 / fps, v, a, 0.0); if g.mode != WALL { return (v, t, y); } v = w; y += way.y; t += 1.0 / fps; } };

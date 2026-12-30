@@ -1,6 +1,6 @@
 extends Node
 ## Unit tests of what the player sees and touches, by the real classes in a real world without a screen. Run by tests/client.gd.
-var fails := 0; var n := 0
+var fails := 0; var n := 0; var update: Update   ## a menu asks the node it hangs under, as main has it
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 ## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
@@ -74,6 +74,68 @@ func test_hints() -> void:
 	for mode in [[false, false], [true, false], [true, true]]: Pad.on = mode[0]; Pad.sony = mode[1]; for o in Data.OBJECTIVES: ok(not Pad.say(o.text).contains("{"), "%s for %s: %s" % [o.id, mode, Pad.say(o.text)])
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
+# ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_update_newer() -> void:
+	for q in [["0.5.10", "0.5.9"], ["0.10.0", "0.9.9"], ["1", "0.99"], ["0.5.2.1", "0.5.2"]]: ok(Core.newer(q[0], q[1]) and not Core.newer(q[1], q[0]), "%s is newer than %s" % q)
+	for q in [["0.5.2", "0.5.2"], ["0.5", "0.5.0"], ["latest", "0.5.2"], ["", "0.5.2"], ["1.0.0-beta", "0.5.2"], ["1.0.0\n", "0.5.2"], ["9999999999999999999", "1"], ["1..2", "1"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+	var row := ["0.5.2", "0.5.2.1", "0.5.3", "0.5.10"]; for i in 4: for k in 4: ok(Core.newer(row[i], row[k]) == (i > k), "%s and %s" % [row[i], row[k]])
+	for q in [["0.5.2", "0.5.2.0"], ["0.5.2.0", "0.5.2"], ["v0.5.3", "0.5.2"], ["0.5.3a", "0.5.2"], [".5.3", "0.5.2"], ["0.5.3.", "0.5.2"], ["0.5. 3", "0.5.2"], ["-1.0.0", "0.5.2"], ["+9.0.0", "0.5.2"], ["9,0,0", "0.5.2"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+func test_update_file() -> void:
+	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
+	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
+	ok(ci.contains("out/%s" % Update.called("$1", "${f#pack/}")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
+	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
+func test_update_pick() -> void:
+	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
+	var n := "linux.tar.gz"; var url := Update.RELEASES + "download/v9.0.0/" + Update.called("v9.0.0", n); var sha := "ab".repeat(32)
+	var say := func(tag: Variant, a: Dictionary, more := {}) -> Dictionary: return Update.pick(JSON.parse_string(JSON.stringify({tag_name = tag, draft = false, prerelease = false, assets = [{name = "other"}, {name = Update.called(str(tag), n), browser_download_url = url, size = 300, digest = "sha256:" + sha}.merged(a, true)]}.merged(more, true))), n, "0.5.2")
+	ok(say.call("v9.0.0", {}) == {tag = "v9.0.0", version = "9.0.0", url = url, sha = sha, size = 300}, "a newer one")
+	for t in ["v0.5.2.1", "0.5.2.1", "v0.5.3", "v0.5.10"]: ok(say.call(t, {}).get("version") == t.trim_prefix("v"), "tag " + t)
+	for t in ["v0.5.2", "v0.5.2.0", "v0.5.1", "v0.5.1.9", "latest", "", "v", "vv9.0.0", "V9.0.0", "v9.0.0-rc1", "v9.0.0 ", "release-9.0.0", null, 9]: ok(say.call(t, {}).is_empty(), "not %s" % [t])
+	for a in [{digest = null}, {digest = ""}, {digest = "sha256:12"}, {digest = "md5:" + sha}, {digest = "sha256:" + "x".repeat(64)}, {size = 0}, {size = -5}, {size = 1e12}, {size = "300"}, {name = "else"}, {name = "IndustrialMessiah-linux.tar.gz"}, {name = "IndustrialMessiah-latest-linux.tar.gz"}, {name = "IndustrialMessiah-v9.0.0-windows.zip"}]: ok(say.call("v9.0.0", a).is_empty(), "not with %s" % [a])
+	for m in [{draft = true}, {prerelease = true}, {assets = null}, {assets = ["x", null]}]: ok(say.call("v9.0.0", {}, m).is_empty(), "not with %s" % [m])
+	for x in [null, [], "v9.0.0", {}]: ok(Update.pick(x, n, "0.5.2").is_empty(), "not %s" % [x])
+	for bad: String in ["http" + url.trim_prefix("https"), url.replace("github.com", "github.com.evil.org"), url.replace("rmhstudios", "someone"), url.replace("v9.0.0/", "../../../x/"), url.replace("v9.0.0/", "../"), Update.RELEASES + "download/v9.0.0/../" + n, url + "?a", url + "#a", "https://a@github.com", "file:///etc/passwd", "http://127.0.0.1:80/" + n, ""]: ok(say.call("v9.0.0", {browser_download_url = bad}).is_empty(), "not from " + bad)
+	ok(Update.ours("http://127.0.0.1:81/x", "http://127.0.0.1:81/latest") and not Update.ours("http://127.0.0.1:82/x", "http://127.0.0.1:81/latest"), "a test may name its own place, and only that")
+	ok(Update.address("https://a.b/c?d=e%2F") == {tls = true, host = "a.b", port = 443, path = "/c?d=e%2F"}, "an address"); for bad in ["http://a.b/", "https://u@a.b/", "https://a.b/\r\nx", "ftp://a.b/", "a.b", ""]: ok(Update.address(bad).is_empty(), "no address: " + bad)
+func test_update_names() -> void:
+	ok(Update.names(["IndustrialMessiah.pck", "libmessiah_native.so", "IndustrialMessiah.x86_64"], "My Garden.x86_64", false, "Linux") == [["IndustrialMessiah.x86_64", "My Garden.x86_64"], ["libmessiah_native.so", "libmessiah_native.so"], ["IndustrialMessiah.pck", "My Garden.pck"]], "under the player's name, the .pck last")
+	ok(Update.names(["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "messiah", false, "Linux")[1][1] == "messiah.pck", "a name without an ending")
+	ok(Update.names(["IndustrialMessiah-windows.exe"], "game (1).exe", true, "Windows") == [["IndustrialMessiah-windows.exe", "game (1).exe"]], "the single exe"); var mac := Core.place("/Applications/Garden.app/Contents/MacOS/Industrial Messiah", "macOS")
+	ok(mac == {dir = "/Applications", app = "/Applications/Garden.app", own = "Garden.app/Contents/MacOS/Industrial Messiah", beside = "/Applications/IndustrialMessiah-update"} and Update.names(["Industrial Messiah.app"], mac.own, false, "macOS") == [["Industrial Messiah.app", "Garden.app"]], "the app: %s" % mac)
+	for q in [[["IndustrialMessiah.pck"], "Linux"], [["IndustrialMessiah.x86_64", "x"], "Linux"], [[], "macOS"], [["a", "b.app"], "macOS"], [["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "Windows"]]: ok(Update.names(q[0], "a.x86_64", false, q[1]).is_empty(), "no game: %s" % [q])
+	for f in ["../x", "a/b", "", "..", 3, null, "a\\b"]: ok(not Core._flat(f), "no name: %s" % [f])
+## A folder with an old game, and beside it a new one that waits. The new one has a file more.
+func _waiting(at: String) -> Array:
+	Update.wipe(at); var b := at + "/" + Core.BESIDE; DirAccess.make_dir_recursive_absolute(b + "/new"); var r := []
+	for q in [["IndustrialMessiah.x86_64", "g.x86_64", "old program"], ["core.so", "core.so", "old core"], ["more.txt", "more.txt", ""], ["IndustrialMessiah.pck", "g.pck", "old rules"]]:
+		_put(b + "/new/" + q[0], "new " + q[1]); r.append([q[0], q[1], Core.weight(b + "/new/" + q[0])]); if q[2]: _put(at + "/" + q[1], q[2])
+	return r
+func _put(f: String, t: String) -> void: var o := FileAccess.open(f, FileAccess.WRITE); o.store_string(t); o.close()
+func _all(at: String, new: bool) -> bool:
+	for q in [["g.x86_64", "old program"], ["core.so", "old core"], ["g.pck", "old rules"]]: if FileAccess.get_file_as_string(at + "/" + q[0]) != ("new " + q[0] if new else q[1]): return false
+	return FileAccess.file_exists(at + "/more.txt") == new
+func test_update_swap() -> void:
+	var n = ClassDB.instantiate("NativeInstall"); var at := OS.get_cache_dir().path_join("messiah-swap-%d" % OS.get_process_id()); var b: String = at + "/" + Core.BESIDE; var f := _waiting(at)
+	ok(Core.swap(n, b, at, f) == "" and _all(at, true), "all of it goes over"); ok(FileAccess.get_file_as_string(b + "/old/g.pck") == "old rules", "the old one is kept"); ok(Core.swap(n, b, at, f) == "" and _all(at, true), "a second time changes nothing")
+	ok(Core.undo(n, b, at, f) and _all(at, false), "and back")
+	for i in 5:   # cut off after so many files
+		f = _waiting(at); DirAccess.make_dir_absolute(b + "/old"); for k in i: if k < f.size(): n.trade(b + "/new/" + f[k][0], at + "/" + f[k][1], b + "/old/" + f[k][1])
+		ok(Core.swap(n, b, at, f) == "" and _all(at, true), "goes on after %d files" % i)
+	for k in 4:   # a virus scanner took one of the new files away, or left half of it
+		f = _waiting(at); DirAccess.remove_absolute(b + "/new/" + f[k][0]); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "%s is gone: nothing changes" % f[k][0])
+		f = _waiting(at); _put(b + "/new/" + f[k][0], "ne"); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "half of %s: nothing changes" % f[k][0])
+	f = _waiting(at); DirAccess.make_dir_recursive_absolute(b + "/old/g.pck.none/x"); DirAccess.remove_absolute(at + "/g.pck"); DirAccess.make_dir_absolute(at + "/g.pck"); _put(at + "/g.pck/in", "way"); f[3][2] = 99; ok(Core.swap(n, b, at, f) != "" and FileAccess.get_file_as_string(at + "/core.so") == "old core", "what does not fit is not begun")
+	ok(Update.wipe(at) and not DirAccess.dir_exists_absolute(at), "nothing is left")
+func test_update_staged() -> void:
+	var at := OS.get_cache_dir().path_join("messiah-ready-%d" % OS.get_process_id()); var h := Core.place(at + "/g.x86_64", "Linux"); DirAccess.make_dir_recursive_absolute(h.beside); var good := {version = "9.0.0", tag = "v9.0.0", by = "0.5.2", own = "g.x86_64", files = [["a", "b", 3]]}
+	ok(Core.staged(h).is_empty(), "nothing waits"); _put(h.beside + "/ready", JSON.stringify(good)); ok(Core.staged(h).get("version") == "9.0.0", "it waits")
+	for bad in [{own = "other"}, {files = [["a", "../b", 3]]}, {files = [["a", "b"]]}, {files = 3}, {by = null}, {tag = 3}]: _put(h.beside + "/ready", JSON.stringify(good.merged(bad, true))); ok(Core.staged(h).is_empty(), "not with %s" % [bad])
+	_put(h.beside + "/ready", "{"); ok(Core.staged(h).is_empty(), "not half of it"); var z := ZIPPacker.new(); var zip := at + "/z.zip"; var out: String = h.beside + "/new"; DirAccess.make_dir_absolute(out)
+	for q in [["a.txt", ""], ["../a.txt", "a strange name in it: ../"], ["in/a.txt", "a strange name in it: in/"]]: z.open(zip); z.start_file(q[0]); z.write_file("hello".to_utf8_buffer()); z.close_file(); z.close(); var said := Update.unzip(zip, out, func() -> bool: return false); ok(said == q[1], "unpacks %s: %s" % [q[0], said])
+	ok(FileAccess.get_file_as_string(out + "/a.txt") == "hello" and not FileAccess.file_exists(h.beside + "/a.txt"), "only where it belongs"); Update.wipe(at)
+	var me := "/nowhere/%d" % OS.get_process_id(); Core.note(me, "v1", "installed"); Core.note(me, "v2", "failed"); ok(Core.noted(me).tags == {v1 = "installed", v2 = "failed"} and Core.noted("/else").tags.is_empty(), "it remembers what became of them"); DirAccess.remove_absolute(Core.NOTES + me.md5_text() + ".txt")
+
 # ---------------------------------------------------------------- settings and small helpers
 func test_settings() -> void:
 	var kept := Settings.v.duplicate(); var was: int = Settings.preset
@@ -94,12 +156,33 @@ func test_hush() -> void:
 	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
 	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
-## Settings of older versions: the paint used to be one option.
+## Settings of older versions: the paint used to be one option, then a switch.
 func test_old_paint() -> void:
-	var S = Settings.get_script()
-	for t in [[{brush = 0}, false, false], [{brush = 1}, true, false], [{brush = 2}, true, true], [{brush = 0, canvas = true, fine = false}, true, false], [{}, "none", "none"]]:
+	var S = Settings.get_script(); var P := Settings.Paint
+	var olds := [[{brush = 0}, P.OFF, false], [{brush = 1}, P.WORLD, false], [{brush = 2}, P.WORLD, true], [{canvas = false, fine = true}, P.OFF, true], [{canvas = true, fine = false}, P.WORLD, false], [{brush = 0, canvas = true, fine = false}, P.WORLD, false], [{}, "none", "none"]]
+	for i: int in P.values(): olds.append([{canvas = i, fine = true}, i, true]); olds.append([{brush = 2, canvas = i, fine = false}, i, false])
+	for t in olds:
 		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
-		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+		S._carry(c); var x = c.get_value("options", "canvas", "none"); ok(typeof(x) == typeof(t[1]) and x == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+## Paint texture, back and forth while playing: only `Screen` has the pass and its dabs, only `World` the strokes on things.
+func test_paint() -> void:
+	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.canvas = P.OFF; Settings.apply(); await frames(3)
+	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
+		Settings.v.canvas = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
+		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
+		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
+	for i: int in P.values(): Settings.v.canvas = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	Settings.v = kept; Settings.apply(); leave(w)
+## Speed and blows widen the view for a moment. Strokes on things keep the size the view at rest asks for, and the sky has the same lens as the ground.
+func test_paint_lens() -> void:
+	var w := world(); await frames(3); var p := w.player; var c := p.cam; var t := func(deg: float) -> float: return tan(deg_to_rad(deg) * 0.5)
+	p.rest = 70.0; c.fov = 70.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(70.0)), "at rest dabs are as the camera says: %s" % w._calm)
+	c.fov = 86.0; w._lens(); ok(is_equal_approx(w._calm, t.call(70.0) / t.call(86.0)) and is_equal_approx(w.sky.lens, t.call(70.0)), "a wider view for a moment leaves them alone: %s" % w._calm)
+	ok(is_equal_approx(w.sky.mat.get_shader_parameter("lens"), t.call(70.0)), "the sky knows the lens")
+	p.rest = 0.0; c.fov = 40.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(40.0)), "a mirror or a long lens is a view of its own: %s" % w._calm)
+	p.rest = 70.0; p.camera_owned = false; c.fov = 55.0; w._lens(); ok(is_equal_approx(w._calm, 1.0) and is_equal_approx(w.sky.lens, t.call(55.0)), "so is a camera somebody else holds: %s" % w._calm)
+	p.camera_owned = true; leave(w)
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 ## The Tower of Babel ends in its cloud, higher than anybody flies, and that cloud never comes down to earth.
 func test_babel() -> void:
@@ -159,7 +242,7 @@ func test_menu_pages() -> void:
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
 func test_news() -> void:
-	ok(News.ALL[0][0] == Data.VERSION, "scripts/news.gd says what %s brought" % Data.VERSION); for q in News.ALL: ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	ok(Data.VERSION in [News.ALL[0][0], News.ALL[1][0]], "scripts/news.gd says what %s brought, and at most the next one stands above it" % Data.VERSION); for q in News.ALL: ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
 	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
 	for t in [[true, "", "news"], [true, "0.0.1", "news"], [true, Data.VERSION, "home"], [false, "", "home"]]:
 		S._known = t[0]; S.profile.seen = t[1]; var m = Menu_.new(); add_child(m); ok(m.page == t[2], "%s opens %s, not %s" % [t, t[2], m.page]); ok(S.profile.seen == Data.VERSION and not S.updated(), "and only once"); m.free()
@@ -284,6 +367,38 @@ func test_guess_tablet() -> void:
 	seen.clear(); had = s.storage.plate; many = lay.call(1, Vector2i(40, -60)); ok(many > 100 and w.st.storage.plate == had - many, "again"); s.storage.plate = 10; hear.call(1, Vector2i(40, -60)); s.storage.plate = 10; run.call(6); ok(seen.back() == 10 and f._asked.is_empty() and w.guess._spent.is_empty(), "too dear: %s" % [seen])
 	s.storage.plate = had; clear.call(); many = lay.call(1, Vector2i(40, -60)); clear.call(); ok(w.st.storage.plate == had - many, "on its way"); f._let_go(f._asked[0]); ok(w.st.storage.plate == had and w.guess._spent.is_empty(), "nobody has answered: %d of %d" % [w.st.storage.plate, had])
 	f.unhang(); s.emit = func(_m, _d, _p = 0): pass; leave(w)
+## Mirrored as you see it, from wherever you look, and what hangs is what will stand: turned pieces, none of them a mirror image itself.
+func test_tablet_mirrored_light() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("tablets"); var p := w.player; var part = s.parts.tablets; for k in Data.ITEMS: s.storage[k] = 9000
+	part._add(Pattern.sound({name = "Mill", size = Vector2i(6, 4), rows = [["port", 0, 0, 0, "0", ""], ["belt1", 1, 0, 0, "", ""], ["belt1", 2, 0, 1, "", ""], ["belt1", 2, 1, 0, "", ""], ["smelter", 3, 0, 0, "plate", ""], ["floor", 0, 3, 0, "", ""], ["panel", 0, 3, 0, "", ""], ["window", 0, 3, 1, "", ""]]})[0], "A")
+	var id: int = part.list[-1].id; f.bodies[id] = Pattern.unpack(part._raw(part.list[-1]))[0]; var n: int = f.bodies[id].rows.size(); ok(n == 8, "%d pieces" % n)
+	ok(not f.command("mirror") and w.command("mirror") == null and f.turns == 0, "nothing hangs, nothing is mirrored")
+	var ask := func() -> void: for i in 20: f._ask()
+	for q: Vector2i in [Vector2i(40, 34), Vector2i(40, 60), Vector2i(40, -60), Vector2i(60, 20), Vector2i(-50, 40)]:   # room for it both as it was carved and on its side
+		var st := PackedByteArray(); Pattern.check(w.fac, s.techs, Pattern.order(Pattern.way(f.bodies[id], 5).rows), q, st, 0, n)
+		f.unhang(); p.pos = w.terrain.at(Vector2(q) * 2.0); s.players[1].pos = p.pos; f.hang(id); f.at = q; ask.call(); if st.count(Pattern.FREE) == n and f._states.count(Pattern.FREE) == n: break
+	ok(f.mode == f.HANG and f._states.count(Pattern.FREE) == n, "room for it: %s" % [f._states]); ok(f.hint().contains("{mirror} mirror") and f.pad_mode() == "hang", "it says how"); var plain = f._g; plain.visible = true
+	p.yaw = 0.0; ok(w.command("mirror") == f and f.turns == 4 and f._g != plain and f._g.visible and not plain.visible, "left for right, in a light of its own: %d" % f.turns); p.yaw = PI; f.command("mirror"); ok(f.turns == 0 and f._g == plain and plain.visible, "from behind it is the same, so it is back: %d" % f.turns)
+	p.yaw = PI * 0.5; f.command("mirror"); ok(f.turns == 6, "from the side the other two change places: %d" % f.turns); f.command("turn"); ok(f.turns == 7, "turned: %d" % f.turns); f.command("turn"); f.command("turn_back"); ok(f.turns == 7, "and back: %d" % f.turns)
+	f._wants = true; f.command("mirror"); ok(f.turns == 7, "not what is being laid"); f._wants = false; f.command("turn"); f.command("turn"); ok(f.turns == 5, "a quarter, mirrored: %d" % f.turns); ask.call(); ok(f._states.count(Pattern.FREE) == n, "it has room this way, too: %s" % [f._states])
+	# what each piece looks like while it hangs
+	var rows: Array = f._way(f.turns).rows; var to: Vector2i = f.at; var hung := []; var stand: Transform3D = f._stand(to, f.turns)
+	for r in rows:
+		var l = f._g.leaves[r[0]][0]; var k: int = f._g.slot[r[6]] * 16; var b: PackedFloat32Array = l.buf
+		hung.append([stand * Transform3D(Vector3(b[k], b[k + 4], b[k + 8]), Vector3(b[k + 1], b[k + 5], b[k + 9]), Vector3(b[k + 2], b[k + 6], b[k + 10]), Vector3(b[k + 3], 0, b[k + 11])), l.xf])
+	ok(hung.all(func(h): return signf(h[0].basis.determinant()) == signf(h[1].basis.determinant())), "none is a mirror image")
+	var post := []; s.emit = func(m, d, for_ = 0): if for_ in [0, 1]: post.append([m, d])
+	f._wants = true; f._lay(); ok(f._asked.size() == 1 and f._asked[0].where == [to, 5], "laid: %d on their way" % f._asked.size()); f.unhang(); ok(f._sides == [null, null] and f._g == null, "both lights are gone")
+	for i in 5: s.tick()
+	for m in post: w._on(m[0], m[1])
+	ok(f._asked.is_empty(), "and the host is through with it"); s.emit = func(_m, _d, _p = 0): pass
+	for fac: Factory in [s.fac, w.fac]: var st := PackedByteArray(); Pattern.check(fac, s.techs, rows, to, st, 0, n); ok(st.count(Pattern.SAME) == n, "%s has all of it: %s" % ["the host" if fac == s.fac else "your side", st])
+	var flat := func(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
+	for i in n:
+		var r: Array = rows[i]; if Pattern.layer(r[0]) >= 0: continue
+		var b: Factory.B = w.fac.at(to + Vector2i(r[1], r[2])); if b == null: continue
+		var is_: Transform3D = w.builds.transform_of(b) * hung[i][1]; var was: Transform3D = hung[i][0]; ok(flat.call(is_.origin).distance_to(flat.call(was.origin)) < 0.01 and range(3).all(func(j): return flat.call(is_.basis[j]).distance_to(flat.call(was.basis[j])) < 0.01), "%s stands as it hung: %s, %s" % [r[0], was, is_])
+	leave(w)
 ## A lamp takes the place of a tile of track, and leaves it there again: both at once, and back as it was if the host will not have it.
 func test_guess_lamp() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; var at := Vector2i(40, 40); var n := 0; for x in range(36, 45): n += 1; w.placed([4700 + n, "track", Vector2i(x, 40), 0, 60.0, "", ""], true)
@@ -309,6 +424,47 @@ func test_market_covenant() -> void:
 			var k: Variant = Data.ITEMS.find_key(Data.ITEMS.values().filter(func(d): return d.name == l.text).pop_back()); if k == null: continue
 			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
+## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
+func test_merchants() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); if not part.at.is_finite(): part._look()
+	var p := w.player; p.control = true; p.dead = false; ok(part.at.is_finite(), "there is a camp"); var at: Vector2 = part.at; part.last = ""; f.state(part.state()); ok(f.stands == at and f._camp.visible, "and it stands there"); ok(f._camp.position.distance_to(w.terrain.at(at)) < 1.2, "on the ground")
+	ok(w.statics.any(func(q): return q[0] == "merchants") and w.fac.kept(at), "rays see it, and nothing can be built on it")
+	var front := func(q: Vector2, d: float) -> void: var o: Vector3 = f._camp.transform * Vector3(0, 0, -d); p.pos = w.terrain.at(Vector2(o.x, o.z)); ok(absf(p.p2().distance_to(q) - d) < 0.6, "before it")
+	var look := func() -> Dictionary: var o := p.pos + Vector3.UP * 1.65; return f.aim(o, (f._camp.transform * Vector3(0, 1.1, 0) - o).normalized())
+	var pack := func(x: Dictionary) -> void: w.my_stat()[3] = x; s.players[1].pack = x.duplicate()
+	front.call(at, 4.0); s.players[1].pos = p.pos; pack.call({}); w.st.price = {}; ok(look.call() == {use = "", text = "Bring 20 of one thing"}, "nothing in the pack: %s" % look.call())
+	pack.call({refined = 19}); ok(look.call().get("text", "") == "Bring 20 of one thing", "19 are too few")
+	s.glut.refined = s.depth("refined"); w.st = s.slow_state(); pack.call({refined = 25, plate = 30}); var t: Dictionary = look.call(); var now := s.price("refined"); var to: float = Caravan.lifted(now, s.value("refined"), s.cost_mul(), 1)
+	ok(t.get("use", "") == "sample" and t.get("item", "") == "refined" and t.text == "Give 20 refined manna  ◎ %.2f → %.2f" % [now, to] and to > now, "the one with the most to gain: %s" % t)
+	ok(f.aim(p.pos + Vector3.UP * 1.65, Vector3.UP).is_empty(), "not while you look away"); f.last = "refined"; pack.call({refined = 25}); ok(look.call() == {use = "", text = "They still have refined manna. Bring something else"}, "the same again: %s" % look.call()); f.last = ""
+	w.st.price.refined = s.value("refined") * Data.CARAVAN.high; ok(look.call().get("text", "") == "What you carry cannot sell for more", "at its best: %s" % look.call()); w.st = s.slow_state(); pack.call({refined = 25})
+	front.call(at, 8.0); ok(look.call().is_empty(), "too far"); front.call(at, 4.0)
+	# as a guest: at once, and only once
+	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; t = look.call(); f.use(t); ok(w.my_stat()[3] == {refined = 5}, "out of the pack at once: %s" % [w.my_stat()[3]]); ok(look.call().is_empty(), "they have had it"); w.my_stat()[3] = {refined = 45}; f.use(t); ok(w.my_stat()[3] == {refined = 45}, "a second press does nothing")
+	f.step(f.WAIT + 0.1); ok(look.call().get("use", "") == "sample", "the host never heard of it: they would take it still"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	# the host has it: they have moved on, what you see stays
+	pack.call({refined = 25}); s.request(1, "sample", ["refined"]); ok(is_equal_approx(s.price("refined"), to), "the price is what was said: %.2f, %.2f" % [s.price("refined"), to]); var next: Vector2 = part.at; ok(next != at and s.players[1].pack == {refined = 5}, "they moved on"); f.state(part.state())
+	ok(f.at == next and f.stands == at and f._camp.visible and look.call().is_empty(), "the old camp is still there and offers nothing"); ok(w.fac.kept(next) and not w.fac.kept(at), "only the new place is kept free"); ok(f.marks().is_empty(), "no mark on the old one")
+	p.pos = w.terrain.at(at + Vector2(80, 0)); f.step(0.1); ok(f.stands == at, "80 m away it still stands"); p.pos = w.terrain.at(at + Vector2(100, 0)); f.step(0.1); ok(f.stands == next and w.statics.filter(func(q): return q[0] == "merchants").size() == 1, "out of sight it is at the new place, once")
+	p.pos = w.terrain.at(next + Vector2(100, 0)); ok(f.marks().size() == 1 and f.marks()[0][1] == "Merchants", "a mark from 100 m"); p.pos = w.terrain.at(next + Vector2(0, 300)); ok(f.marks().is_empty(), "none from 300 m")
+	# you walk around what stands there, and to the table
+	for i in 24: var q: Vector2 = next + Vector2.from_angle(i * TAU / 24.0) * 3.0; var r: Vector2 = f.round(q, 0.3); ok(r.is_finite() and r.distance_to(q) < 1.6, "%d: moved %.2f m" % [i, r.distance_to(q)])
+	var ass: Vector3 = f._camp.transform * Vector3(3.35, 0, 0.35); ok(f.round(Vector2(ass.x, ass.z), 0.3).distance_to(Vector2(ass.x, ass.z)) > 0.4, "not through an ass"); var rug: Vector3 = f._camp.transform * Vector3(0, 0, -1.2); ok(f.round(Vector2(rug.x, rug.z), 0.3).is_equal_approx(Vector2(rug.x, rug.z)), "the rug is free")
+	# on the map
+	w.hud.open("map"); await frames(3); ok(w.hud.win != null, "the map with them on it"); w.hud.close()
+	var dots := [0]; f.map(w.hud.radar, func(_q): dots[0] += 1; return Vector2.INF); ok(dots[0] == 1, "one dot")
+	f.state({}); ok(not f._camp.visible and not f.stands.is_finite() and f.marks().is_empty() and not w.fac.kept(next) and not w.statics.any(func(q): return q[0] == "merchants"), "gone with the garden"); f.on_map(null, Callable(), 1.0); f.map(null, Callable()); ok(f.round(next, 0.3) == next, "nothing in the way")
+	leave(w)
+## Above its value a price has a longer bar, and never one that is drawn beyond its end.
+func test_market_above_full() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.glut.refined = -s.depth("refined") * log(Data.CARAVAN.high); w.st = s.slow_state(); w.hud.open("market"); await frames(40); ok(w.hud.win != null, "the market")
+	var seen := 0; var plain := 0.0; if w.hud.win: for l: Label in w.hud.win.find_children("*", "Label", true, false):
+		if l.text not in [Data.ITEMS.refined.name, Data.ITEMS.plate.name]: continue
+		var row := l.get_parent(); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge):
+			seen += 1; ok(g.value <= 1.0, "%s: %.2f" % [l.text, g.value]); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "%s fits: %.0f of %.0f" % [l.text, row.get_combined_minimum_size().x, row.size.x])
+			if l.text == Data.ITEMS.plate.name: plain = g.size.x
+			else: ok(is_equal_approx(g.size.x, 225.0) and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
+	ok(seen == 2 and is_equal_approx(plain, 180.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
 ## The day is as long in the sky as with the host.
 func test_day_covenant() -> void:
 	for k: float in [1.0, 3.0]:
@@ -930,7 +1086,7 @@ func test_deck_ladder_ride() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
 	var place: Array = []; for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 5.0 and f._gap() < 9.0: place = to; break
 	ok(not place.is_empty(), "a tail in the air"); await until.call(never, 1.0); behind_(h, 4.0); await frames(1); ok(f.rungs.visible and f.rungs.multimesh.visible_instance_count >= 12, "it hangs there: %d" % f.rungs.multimesh.visible_instance_count)
-	key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 1.5, 6.0), "on it: %s" % f._down); ok(p.anim & 31 == Figures.CLIMB and p.hands() and me.on == e.id and Deck.hangs(me.deck), "hand over hand: %d %s" % [p.anim, me.deck]); key_(KEY_W, false); await until.call(never, 0.4)
+	key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 1.5, 6.0), "on it: %s" % f._down); ok(p.anim & 31 == Figures.CLIMB and p.hands() and me.on == e.id and Deck.hangs(me.deck), "hand over hand: %d %s" % [p.anim, me.deck]); p.gait.spend(-9.0); p.vel = p.gait.dash(Vector3.ZERO, p.fwd(), true); f._hold_on(f._down); ok(p.gait.may_dash(true), "no dash goes on there"); key_(KEY_W, false); await until.call(never, 0.4)
 	var at: float = f._down; var off := [0.0]; var side := [0.0]; var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt
 	var watch := func() -> bool:
 		go.call(); var t: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := t.affine_inverse() * p.pos; side[0] = maxf(side[0], Vector2(o.x, o.z - f.BACK).length()); off[0] = maxf(off[0], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y); return p.on == 0
@@ -1109,6 +1265,46 @@ func test_chariot_whirl_ends() -> void:
 	ok(n < 1200, "no track, so it came down"); n = 0; while n < 400 and not (fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0): Net._process(0.05); n += 1; await get_tree().process_frame
 	Net.set_process(true)
 	ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
+## A house holds the harvester you drive: your own machine stands still as well, whether you are the host or a guest who hears and is heard three ticks later,
+## and drives on once they are felled or have what they came for.
+func test_chained_driver() -> void:
+	for guest: bool in [false, true]: for end in ["felled", "robbed"]:
+		var who := "%s, %s" % ["guest" if guest else "host", end]; var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("wrath"); var p: Player = w.player; var wr: Wrath = s.parts.wrath; var me: Sim.P = s.players[1]; s.worm_cd = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9
+		var h := s.spawn("harvester", Data.erg_center(1)); h.maxhp = 1e9; h.hp = 1e9; h.hopper = 50.0; h.driver = 1; me.vehicle = h.id; me.pos = s.terrain.at(h.pos); await frames(8); var line := [[]]; var own := s.emit; var steers := []
+		if guest: Net.sim = null; s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: line[-1].append([Net.message, m, d])
+		var go := func(k: int) -> void:
+			for i in k:
+				me.hp = 100.0; w.me()["hp"] = 100.0
+				if guest and i % 6 == 0:
+					steers.append([p.pos, p.yaw, 0.0, 0, 0, p.vpos, 0.0, p.vyaw, p.dig, s.time + 0.05, h.id, p.yaw, 0]); if steers.size() > 3: Net.sim = s; Net._apply_state(1, steers.pop_front()); Net.sim = null
+					s.tick(); line[-1].append([Net.ents, s.time, s.ent_snapshot()]); line[-1].append([Net.message, "state", s.slow_state()]); line.append([])
+					if line.size() > 4: for m: Array in line.pop_front(): if m[0] == Net.ents: Net.ents.emit(m[1], m[2], 1, 1) else: Net.message.emit(m[1], m[2])
+				await get_tree().process_frame
+		var key := func(down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = down; Input.parse_input_event(e)
+		p.control = true; p.enter(h.id, h.pos, 0.0); key.call(true); await go.call(90); ok(p.vspd > 3.0 and h.chain == 0, "%s: drives %.1f m/s" % [who, p.vspd])
+		wr.parties = 1; wr._ask[1] = {what = "dig", id = h.id}; wr._set_out(1); var id: int = wr.bands.keys().back(); wr.bands[id].t = 0.0; wr._come(id, wr.bands[id]); for i in 100:
+			if h.chain: break
+			if i % 20 == 0: for e in wr.of_band(id): e.pos = h.pos + Vector2(e.id % 3 * 2.0 - 2.0, -26.0).rotated(-h.yaw)   # ahead of it, once more if it got past them
+			await go.call(6)
+		await go.call(100); ok(h.chain == id and f.holds(h.id), "%s: they hold it" % who); if h.chain == 0: key.call(false); Net.sim = s; s.emit = own; leave(w); continue
+		var at: Vector2 = wr.bands[id].hold.at; p.dig = true; var far := [0.0]; for i in 20: await go.call(6); far[0] = maxf(far[0], maxf(p.vpos.distance_to(at), h.pos.distance_to(at)))
+		ok(far[0] < 0.03 and not p.dig and absf(p.vspd) < 0.01, "%s: at full throttle %.2f m from there, digs %s" % [who, far[0], p.dig]); ok("Chains 2:" in w.hud.hint.text and not "{dig}" in w.hud.hint.text, "%s: %s" % [who, w.hud.hint.text]); ok(f._mm.multimesh.visible_instance_count > 20, "%s: %d links are seen" % [who, f._mm.multimesh.visible_instance_count])
+		for e in wr.of_band(id) if end == "felled" else []: s.hurt_enemy(e, 1e9, 1)
+		if end == "robbed": wr.bands[id].hold.left = 0.1
+		await go.call(150); ok(h.chain == 0 and not f.holds(h.id) and f.chained.is_empty() and p.vpos.distance_to(at) > 8.0, "%s: free, %.0f m on" % [who, p.vpos.distance_to(at)]); ok(h.pos.distance_to(p.vpos) < 6.0, "%s: for the host as well: %.1f m" % [who, h.pos.distance_to(p.vpos)]); ok(f._mm.multimesh.visible_instance_count == 0, "%s: nothing is left lying" % who); ok((h.hopper == 0.0) == (end == "robbed"), "%s: %.0f in it" % [who, h.hopper])
+		key.call(false); await frames(1); Net.sim = s; s.emit = own; leave(w)
+## Whoever lies in wait beside the way home is on no map until they get up. A band that is on its way is, and what stands in chains says for how long.
+func test_wrath_maps() -> void:
+	var w := world(true); await frames(2); var f = w.feature("wrath"); var s: Sim = Net.sim; Net.set_process(false); s.ents.clear(); var at := Vector2(300, 120)
+	var lost := s.spawn("wreck", at); lost.hopper = 0.0; var h := s.spawn("harvester", at + Vector2(60, 0)); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "dig"; var foe := s.spawn("enemy", at + Vector2(-40, 0), "raider"); foe.house = 2; foe.maxhp = 50.0; foe.hp = 50.0; var other := s.spawn("enemy", at + Vector2(-40, 4), "raider"); other.house = 1; other.maxhp = 50.0; other.hp = 50.0
+	w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1); var tell := func(b: Array, chains := []) -> void: f.state({w = [0, 0, 65, 0], full = 130, bands = b, chains = chains}); f.step(0.1)
+	var see := func(id: int) -> bool: return f.hides(w.ents.view[id])
+	tell.call([[5, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); ok(f.lies(f.bands[0]) and see.call(foe.id) and not see.call(other.id) and not see.call(h.id), "they lie, and only they are hidden")
+	tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]) and not see.call(foe.id), "one fell, so they are found out"); tell.call([[5, "party", 2, at.x - 40.0, at.y, 1, lost.id]]); ok(not f.lies(f.bands[0]), "and stay so")
+	tell.call([[6, "party", 2, at.x - 40.0, at.y, 2, lost.id]]); tell.call([[6, "party", 2, at.x - 30.0, at.y, 2, lost.id]]); ok(not see.call(foe.id), "they are up"); tell.call([[7, "party", 2, at.x - 40.0, at.y, 2, h.id]]); ok(not f.lies(f.bands[0]), "who comes for a harvester does not lie in wait")
+	tell.call([[7, "party", 2, at.x + 50.0, at.y, 2, h.id]], [[h.id, 95]]); foe.pos = at + Vector2(52, 0); w.ents.snapshot(s.time + 0.1, s.ent_snapshot(), 1, 1); await frames(30); var said: Array = w.hud._marks().filter(func(m): return Vector2(m[0].x, m[0].z).distance_to(h.pos) < 8.0); ok(said.size() == 1 and String(said[0][1]).begins_with("Chains 1:3"), "one mark, not two: %s" % [said])
+	s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); w.hud.market_tab = 2; w.hud._rebuild(); await frames(40); tell.call([]); await frames(20); var texts: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Wrath 50 %" in texts, "the market knows how angry they are: %s" % [texts.filter(func(x): return "Wrath" in x)]); w.hud.close()
+	ok(f.chained.is_empty() and f._mm.multimesh.visible_instance_count == 0, "gone"); Net.set_process(true); leave(w)
 ## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
 func test_chariot_reins_rest() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame
@@ -1275,13 +1471,13 @@ func test_cord_ends() -> void:
 	# full hands
 	under_(w, p, LINE[0], LINE[1], 0.5); go.call(0.05); ok(p.target.get("use", "") == "cord_hold", "with empty hands"); p.armful = 7; f.hold(k, 0.5); ok(not p.bound and f.aim(p.cam.global_position, p.fwd()).is_empty(), "not with full ones"); p.armful = 0; p.extra = 3; ok(f.aim(p.cam.global_position, p.fwd()).is_empty(), "nor with a load"); p.extra = 0
 	# from the water
-	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); p.swims = false; go.call(0.3); ok(p.bound, "and you ride"); p.command("use"); ok(not p.bound, "the use key lets go as well")
+	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); go.call(0.3); ok(p.bound, "and you ride"); p.command("use"); ok(not p.bound, "the use key lets go as well"); ok(not p.swims, "and out of the water nobody swims")
 	# a machine in the way: over a low one with the legs drawn up, before a high one one drops
 	var low := Vector2i(28, 24); w.placed([900001, "port", low, 0, 80.0, "", ""], false); up.call(); var clear := true; var over := false
 	for i in 90: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if Factory.tile(p.pos) == low: over = true; clear = clear and p.pos.y >= w.fac.at(low).data.xf.origin.y + Data.TOP.port
 	ok(over and clear and p.bound, "over a wellhouse: %s %s %s" % [over, clear, p.bound]); f.let_go(false); w.gone(900001, false, true); w.placed([900002, "silo", Vector2i(27, 23), 0, 500.0, "", ""], false); up.call(); var inside := false
-	for i in 120: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); var b: Factory.B = w.fac.at(Factory.tile(p.pos)); inside = inside or b != null and b.type == "silo" and p.pos.y < b.data.xf.origin.y + 5.5
-	ok(not p.bound and not inside and p.pos.x < 54.0, "a granary stops you, and you are not in it: %s" % p.pos); under_(w, p, LINE[0], LINE[1], 0.52); p.grounded = false; ok(f.near(p.pos + Vector3.UP * 1.2).is_empty() or f.near(p.pos + Vector3.UP * 1.2)[1] < 0.42, "nor can one take hold there"); Net.set_process(true); leave(w)
+	for i in 120: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); var b: Factory.B = w.fac.at(Factory.tile(p.pos)); inside = inside or b != null and b.type == "silo" and p.pos.y < b.data.xf.origin.y + 5.5 and w.solid.caught(p.pos, Solid.STEP)
+	ok(not p.bound and not inside and p.pos.x < 54.6, "a granary stops you, and you are not in it: %s" % p.pos); under_(w, p, LINE[0], LINE[1], 0.52); p.grounded = false; ok(f.near(p.pos + Vector3.UP * 1.2).is_empty() or f.near(p.pos + Vector3.UP * 1.2)[1] < 0.42, "nor can one take hold there"); Net.set_process(true); leave(w)
 ## The same ride however many pictures there are, and however fast one comes.
 func test_cord_smooth() -> void:
 	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[0], LINE[1]); var got := []
@@ -1294,6 +1490,29 @@ func test_cord_smooth() -> void:
 	# 60 m/s over a post
 	under_(w, p, LINE[0], LINE[1], 0.1); p.vel = Vector3(60, 0, 0); f.hold(k, 0.1); p.yaw = PI; for i in 40: f._glide(1.0 / 30.0); if not p.bound: break
 	ok(not p.bound and p.vel.length() > 45.0 and p.vel.z > 45.0, "60 m/s, round a corner and off its end: %s" % p.vel); Net.set_process(true); leave(w)
+## With the key ahead held, and the one for jumping: off the end of a ride, letting go anywhere near a post and falling past one, nobody climbs onto the thin air above it.
+func test_cord_posts() -> void:
+	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[1], LINE[2]); var end := Vector2(LINE[2]) * 2.0 + Vector2.ONE; var over := []; key_(KEY_W, true); key_(KEY_SPACE, true); Input.flush_buffered_events(); ok(p.wish().length() > 0.9, "the keys are down")
+	for i in 12:
+		under_(w, p, LINE[1], LINE[2], 0.6); f.hold(k, 0.6 if LINE[1] < LINE[2] else 0.4)
+		for j in 260:
+			p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if p._over: over.append(["ride", i, p.pos]); break
+			if p.bound and i and p.pos.z > end.y - i * 0.4: f.let_go(i % 2 == 0)
+			if not p.bound and p.pos.z > end.y + 3.0: break
+	for i in 60:   # past it, falling
+		var d := Vector2.from_angle(i * 0.7); under_(w, p, LINE[1], LINE[2], 0.6); var c := end - d * (0.6 + i % 3 * 0.3); p.pos = Vector3(c.x, w.terrain.height(end.x, end.y) + 1.6 + i % 10 * 0.25, c.y); p.vel = Vector3(d.x * 3.0, -2.0, d.y * 3.0); p.grounded = false; p.yaw = atan2(-d.x, -d.y)
+		for j in 30: p.tick(1.0 / 60.0); if p._over: over.append(["fall", i, p.pos]); break
+	key_(KEY_W, false); key_(KEY_SPACE, false); ok(over.is_empty(), "there is nothing to stand on: %d, %s" % [over.size(), over.slice(0, 5)]); Net.set_process(true); leave(w)
+## At 60 m/s and few pictures a second a wall across the cord stops whoever hangs on it as at 14. A horn that was about to be planted is forgotten.
+func test_cord_wall() -> void:
+	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[0], LINE[1]); var t := LINE[0] + Vector2i(12, 0); w.fac.add("panel", t, 0); w.fac.add("floor", t, 0); var through := []
+	for fast: float in [14.0, 33.0, 60.0]: for fps: float in [12.0, 20.0, 30.0, 60.0]: for i in 6:
+		under_(w, p, LINE[0], LINE[1], 0.1); p.vel = Vector3(fast, 0, 0); f.hold(k, 0.1 + i * 0.004)
+		for j in 200: f._glide(1.0 / fps); if not p.bound or p.pos.x > t.x * 2.0 + 4.0: break
+		if p.pos.x > t.x * 2.0: through.append([fast, fps, i, p.pos.x - t.x * 2.0])
+		f.let_go(false)
+	ok(through.is_empty(), "nobody through a wall: %d, %s" % [through.size(), through.slice(0, 6)])
+	under_(w, p, LINE[0], LINE[1], 0.1); p._stake = Vector2i(20, 25); p.kneel_t = 0.9; p._due = 0.3; p.do_t = 0.4; p.dodge_t = 0.3; f.hold(k, 0.1); ok(p._stake.x == 9999 and p.kneel_t == 0.0 and p._due < 0.0 and p.do_t == 0.0 and p.dodge_t == 0.0, "the hands are full"); f.let_go(false); Net.set_process(true); leave(w)
 ## Up and down a slope.
 func test_cord_slope() -> void:
 	var w := world(true); await frames(2); var t := w.terrain; var pair := []
@@ -1322,6 +1541,174 @@ func test_cord_tie() -> void:
 	f._wish.clear(); p.pos = w.terrain.at(Vector2(57, 74)); p.build = "cord"; p.why = ""; p.path = [[Vector2i(28, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 1, "a ghost cord"); p.path = [[Vector2i(-200, 34), 0]]; f._dreams(); ok(f._dream.multimesh.visible_instance_count == 0, "none where there is nobody to tie to"); p.build = ""
 	# nobody walks through it
 	var c := Vector2(LINE[0]) * 2.0 + Vector2.ONE; ok(f.round(c + Vector2(0.1, 0), 0.3).distance_to(c) > 0.45 and f.round(c + Vector2(0.9, 0), 0.3) == c + Vector2(0.9, 0), "round the stem"); Net.set_process(true); leave(w)
+# ---------------------------------------------------------------- buildings are solid where their models are
+## A world for bodies alone.
+func shapes_() -> World: var w := world(true); w.player.control = false; await frames(1); return w
+## A level or a sloping place for a building of so many tiles, with nothing near.
+func site_(w: World, n: int, steep := false) -> Vector2i:
+	for r in range(20, 90): for a in 24:
+		var t := Vector2i(Vector2.from_angle(a * TAU / 24.0) * r * 1.5); var h := []; var clear := true
+		for y in range(-3, n + 4, 2): for x in range(-3, n + 4, 2): var q := (Vector2(t) + Vector2(x, y)) * 2.0; h.append(w.terrain.height(q.x, q.y)); clear = clear and w.garden.nat.round(q, 0.9) == q and w.fac.at(t + Vector2i(x, y)) == null
+		var by: float = h.max() - h.min(); if clear and (by > 1.5 and by < 4.0 if steep else by < 0.5): return t
+	ok(false, "no place %d wide, steep: %s" % [n, steep]); return Vector2i.ZERO
+var _id := 1 << 21
+func stand_(w: World, type: String, at: Vector2i, rot := 0) -> Factory.B: _id += 1; w.placed([_id, type, at, rot, 1.0, "", ""], false); return w.fac.all[_id]
+## One picture of a body on foot that wants to go that way, as Player._physics has it. -> does it stand?
+func pace_(w: World, way: Vector3, jump := false, dt := 0.05) -> bool:
+	var p := w.player; w.ents.now += dt; if p.grounded and jump: p.vel.y = 6.8; p.grounded = false
+	p.vel = Vector3(way.x, p.vel.y - Player.G * dt, way.z); p._slide(way * dt); var step := p._rise(p.vel.y * dt); var f: float = p.surface(p.pos, step)[0]
+	p.grounded = p.pos.y <= f or p.grounded and p.pos.y - f < 0.45 and p.vel.y <= 0.0; if p.grounded: p.pos.y = f; p.vel.y = 0.0
+	return p.grounded
+func put_(w: World, at: Vector3) -> void: var p := w.player; p.pos = at; p.vel = Vector3.ZERO; p.grounded = false; p.feet.loose = 0; p.feet._ask = -1e9
+func free_(w: World) -> bool: return w.fac.at(Factory.tile(w.player.pos)) == null
+## Somebody who wants away from a place, and tries another way where they get no further. -> how many pictures it took, -1: they are stuck
+func away_(w: World, mid: Vector3, rng: RandomNumberGenerator, most := 600) -> int:
+	var p := w.player; var d := (p.pos - mid) * Vector3(1, 0, 1); d = d.normalized() if d.length() > 0.1 else Vector3.RIGHT; var was := p.pos; var left := 8
+	for i in most:
+		if free_(w): return i
+		pace_(w, d * Player.WALK, left == 3); left -= 1; if left > 0: continue
+		if Vector2(p.pos.x - was.x, p.pos.z - was.z).length() < 0.5: d = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+		was = p.pos; left = 8
+	return -1
+
+func test_solid_shapes() -> void:
+	var w := await shapes_(); var none := []; var site := site_(w, 6)
+	for k: String in Solid.kinds():
+		for r in 4:
+			var b := stand_(w, k, site, r); var top := 0.0; for i in 36: top = maxf(top, w.solid.ground(Vector3(site.x * 2.0 + b.size * (i % 6 + 0.5) / 3.0, 90, site.y * 2.0 + b.size * (i / 6 + 0.5) / 3.0), 0.0).x)
+			if not b.data.get("firm", false) or top < b.data.xf.origin.y + 0.2: none.append([k, r, top])
+			w.gone(b.id, false)
+	ok(none.is_empty(), "every kind has a shape, and it stands where it is seen: %s" % [none]); var p := w.terrain.at(Vector2(site) * 2.0 + Vector2.ONE * 6.0)
+	ok(w.solid.ground(p, 0.55) == Vector2(-INF, 0.0), "gone with the building"); leave(w)
+## Whoever runs or hops against a building from anywhere is stopped by it. Nothing lets them into something solid, and nothing lets go of them but a place without a way out.
+func test_solid_fast() -> void:
+	var w := await shapes_(); var bad := []; var p := w.player; var hits := 0; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for steep in [false, true]:
+		var site := site_(w, 6, steep)
+		for k: String in Solid.kinds(): for fast: float in [Player.RUN, 22.0, 60.0]:
+			var b := stand_(w, k, site, rng.randi() % 4); var mid := w.terrain.at(b.center())
+			for i in 24:
+				var d := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU); var at := mid - d * (b.size + 4.0) + d.cross(Vector3.UP) * rng.randf_range(-0.9, 0.9) * b.size; put_(w, w.terrain.at(Vector2(at.x, at.z))); var hit := false
+				for j in 24:
+					var was := p.pos; var shut: bool = w.solid.pent(was, p._low_at(was), Solid.HOP); pace_(w, d * fast, j % 8 == 7); hit = hit or Vector2(p.pos.x - was.x, p.pos.z - was.z).length() < fast * 0.025
+					if w.solid.caught(p.pos, Solid.STEP) and p.feet.loose == 0 or p.feet.loose and not shut: bad.append([k, steep, fast, was - mid, p.pos - mid])
+					if p.feet.loose or not bad.is_empty() and bad[-1][4] == p.pos - mid: break
+				hits += int(hit)
+			w.gone(b.id, false)
+	ok(bad.is_empty(), "never into something solid: %d, %s" % [bad.size(), bad.slice(0, 10)]); ok(hits > 1000, "and most of them were in the way: %d" % hits); leave(w)
+## Whoever comes down anywhere on or in a building gets away from it on foot.
+func test_solid_free() -> void:
+	var w := await shapes_(); var stuck := []; var rng := RandomNumberGenerator.new(); rng.seed = 7; var n := 0; var slow := [0, ""]
+	for steep in [false, true]:
+		var site := site_(w, 6, steep)
+		for k: String in Solid.kinds(): for r in 4:
+			var b := stand_(w, k, site, r); var s: int = b.size; var m := mini(s * 2, 5); var mid := w.terrain.at(b.center())
+			for i in m * m:
+				var at := Vector2(site) * 2.0 + Vector2(i % m + rng.randf(), i / m + rng.randf()) * 2.0 * s / m; put_(w, w.terrain.at(at) + Vector3.UP * (40.0 if i & 1 else 0.0)); var from := w.player.pos; n += 1; var t := away_(w, mid, rng)
+				if t < 0: stuck.append([k, r, steep, from - mid, w.player.pos - mid])
+				elif t > slow[0]: slow = [t, k]
+			w.gone(b.id, false)
+	ok(stuck.is_empty(), "nobody is stuck: %d of %d, %s" % [stuck.size(), n, stuck.slice(0, 12)]); ok(slow[0] < 200, "and nobody searches for long: %s" % [slow]); leave(w)
+## A machine that somebody builds where you stand lets you go, whichever way you walk, and also among others.
+func test_solid_onto() -> void:
+	var w := await shapes_(); var bad := []; var site := site_(w, 6); var p := w.player; var caught := 0; var rng := RandomNumberGenerator.new(); rng.seed = 9
+	for k: String in Solid.kinds():
+		for i in 8:
+			var s: int = Data.BUILDINGS[k].size; var at := Vector2(site) * 2.0 + Vector2.ONE * s; put_(w, w.terrain.at(at)); for j in 3: pace_(w, Vector3.ZERO)
+			var b := stand_(w, k, site); var in_: bool = w.solid.caught(p.pos, 0.55); caught += int(in_); var way := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Player.WALK; var n := 0; while not free_(w) and n < 120: pace_(w, way, n % 12 == 11); n += 1
+			if n == 120 and (in_ or away_(w, w.terrain.at(at), rng) < 0): bad.append([k, i, p.pos - w.terrain.at(at)])   # who stands under it may meet a column, but finds a way
+			w.gone(b.id, false)
+	ok(bad.is_empty() and caught > 150, "out on every side: %s, %d in something solid" % [bad.slice(0, 12), caught]); var l := []; for i in 9: l.append(stand_(w, "crate", site + Vector2i(i % 3, i / 3) * 2))
+	for i in 8:
+		put_(w, w.terrain.at(Vector2(site) * 2.0 + Vector2.ONE * 6.0)); var n := 0; while not free_(w) and n < 120: pace_(w, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0) * Player.WALK); n += 1
+		ok(n < 120, "out of the middle of nine crates, %d" % i)
+	ok(p.feet.loose == 1, "still loose on the last step"); pace_(w, Vector3.ZERO); ok(p.feet.loose == 0, "and solid again on free ground"); leave(w)
+## Between round buildings, where nothing is solid and nothing leads out.
+func test_solid_pockets() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var rng := RandomNumberGenerator.new(); rng.seed = 3; var mid := w.terrain.at(Vector2(site) * 2.0 + Vector2.ONE * 6.0)
+	for k: String in ["silo", "barracks", "refinery", "assembler", "shack"]:
+		var l := []; for i in 4: l.append(stand_(w, k, site + Vector2i(i % 2, i / 2) * 3, i))
+		put_(w, mid); ok(not w.solid.caught(mid, 0.55), "there is room between four of %s" % k); var t := away_(w, mid + Vector3(0.3, 0, 0.1), rng); ok(t >= 0 and t < 200, "%s: out after %d" % [k, t]); for b: Factory.B in l: w.gone(b.id, false)
+	var pen := stand_(w, "worm_pen", site)
+	for i in 6: put_(w, mid + Vector3(3, 0, 0).rotated(Vector3.UP, i)); var t := away_(w, mid, rng); ok(t >= 0 and t < 200, "out of the basket after %d" % t)
+	put_(w, mid + Vector3(9, 0, 0)); for i in 60: pace_(w, Vector3.LEFT * Player.WALK)
+	ok(w.player.pos.x > mid.x + 4.5 and w.player.feet.loose == 0, "but not into it: %.1f" % (w.player.pos.x - mid.x)); w.gone(pen.id, false); leave(w)
+## From high up onto the roof, never through it, in pictures however long.
+func test_solid_falls() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var bad := []; var p := w.player
+	for k: String in Solid.kinds():
+		var b := stand_(w, k, site); var s: int = b.size
+		for i in 9: for dt: float in [0.016, 0.1]:
+			var at := Vector2(site) * 2.0 + Vector2(0.5 + i % 3, 0.5 + i / 3) * 2.0 * s / 3.0; var low := w.terrain.at(at); var top: float = maxf(w.solid.ground(low + Vector3.UP * 90.0, 0.0).x, low.y); put_(w, low + Vector3.UP * 60.0); p.vel.y = -30.0
+			var n := 0; while not pace_(w, Vector3.ZERO, false, dt) and n < 400: n += 1
+			var least := top; for j in 8: least = minf(least, maxf(w.solid.ground(low + Vector3(0.4, 90, 0).rotated(Vector3.UP, j * TAU / 8.0), 0.0).x, low.y))   # beside an edge one slips off
+			if p.pos.y < least - 0.02 - absf(w.terrain.height(p.pos.x, p.pos.z) - low.y) or p.pos.y > top + 0.02: bad.append([k, i, dt, p.pos.y - low.y, top - low.y])
+		w.gone(b.id, false)
+	ok(bad.is_empty(), "%d fell through or stayed in the air: %s" % [bad.size(), bad.slice(0, 12)]); leave(w)
+## Wherever one can stand under something, one also gets out again, and a jump ends at what is over the head.
+func test_solid_under() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var under := {}; var bad := []; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for k: String in Solid.kinds():
+		var b := stand_(w, k, site); var s: int = b.size; var mid := w.terrain.at(b.center())
+		for z in s * 4: for x in s * 4:
+			var at := w.terrain.at(Vector2(site) * 2.0 + Vector2(x + 0.5, z + 0.5) * 0.5); var g: Array = p.surface(at); if g.size() > 2: continue
+			at.y = g[0]; var h: float = w.solid.head(at); if h == INF or w.solid.pent(at, at.y, 1.05): continue
+			if h - at.y < Player.G * 0.17: under[k] = under.get(k, 0) + 1
+			put_(w, at); pace_(w, Vector3.ZERO); var hit := 9.0; for i in 30: pace_(w, Vector3.ZERO, i == 0); hit = minf(hit, w.solid.head(p.pos) - p.pos.y - Solid.TALL)
+			if hit < -0.01: bad.append([k, hit, h - at.y])
+			if p.feet.loose == 0 and away_(w, mid, rng) < 0: bad.append([k, "in there", at - mid])
+		w.gone(b.id, false)
+	ok(bad.is_empty(), "heads and ways out: %s" % [bad.slice(0, 12)]); ok(under.has_all(["stop", "pad", "assembler"]), "one walks in under these: %s" % under); leave(w)
+## Furniture stands along the walls of a room, and what is round pushes: never through the wall.
+func test_solid_rooms() -> void:
+	var w := await shapes_(); var site := site_(w, 6) + Vector2i.ONE; var p := w.player; var rng := RandomNumberGenerator.new(); rng.seed = 11; var bad := []; var area := Rect2(Vector2(site) * 2.0, Vector2.ONE * 8.0)
+	for i in 4: stand_(w, "panel", site + Vector2i(0, i), 0); stand_(w, "panel", site + Vector2i(4, i), 0); stand_(w, "panel", site + Vector2i(i, 0), 1); stand_(w, "panel", site + Vector2i(i, 4), 1)
+	for k: String in Solid.kinds():
+		var s: int = Data.BUILDINGS[k].size; if s > 3: continue
+		for r in 4:
+			var b := stand_(w, k, site + Vector2i(r % 2, r / 2) * (4 - s), r); var from := site + Vector2i(3 - 3 * (r % 2), 3 - 3 * (r / 2)); put_(w, w.terrain.at((Vector2(from) + Vector2.ONE * 0.5) * 2.0)); var d := Vector3.ZERO
+			for i in 400:
+				if i % 10 == 0: d = (w.terrain.at(b.center()) - p.pos).normalized().rotated(Vector3.UP, rng.randf_range(-1.6, 1.6)) * Player.RUN
+				pace_(w, d, i % 30 == 5); if not area.grow(-0.2).has_point(Vector2(p.pos.x, p.pos.z)): bad.append([k, r, i, p.pos - w.terrain.at(area.get_center())]); break
+			w.gone(b.id, false)
+	ok(bad.is_empty(), "nobody through the wall: %s" % [bad.slice(0, 12)])
+	# nothing but furniture between four walls, and no door
+	var t := site + Vector2i(1, 1); for l in [[t, 0], [t + Vector2i(1, 0), 0], [t, 1], [t + Vector2i(0, 1), 1]]: stand_(w, "panel", l[0], l[1])
+	var bed := stand_(w, "crate" if Data.BUILDINGS.crate.size == 1 else "port", t); put_(w, w.terrain.at(bed.center())); var n := 0; while Factory.tile(p.pos) == t and n < 200: pace_(w, Vector3(Player.WALK, 0, 0.3)); n += 1
+	ok(n < 200, "walled in with it: out after %d" % n); leave(w)
+## What the eye sees is what stops you: the Tower of Babel from its four sides, and close by the trade mast.
+func test_solid_true() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var b := stand_(w, "seller", site); var mid := w.terrain.at(b.center())
+	for i in 4:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); put_(w, mid + d * 8.0); var least := 9.0; for j in 80: pace_(w, d * -Player.RUN, j % 20 == 10); least = minf(least, Vector2(p.pos.x - mid.x, p.pos.z - mid.z).length())
+		ok(least > 2.6 and least < 4.3, "outside the tower and close to it: %.2f" % least)
+	w.gone(b.id, false); b = stand_(w, "mast", site); mid = w.terrain.at(b.center())
+	for i in 4:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5); var side := d.cross(Vector3.UP); put_(w, mid - d * 3.0 + side * 0.8); var off := 0.0; for j in 40: pace_(w, d * Player.WALK, false, 0.033); off = maxf(off, absf((p.pos - mid).dot(side) - 0.8))
+		ok(off < 0.05 and (p.pos - mid).dot(d) > 2.5, "past the mast, %.2f aside, %.1f on" % [off, (p.pos - mid).dot(d)])
+	put_(w, mid + Vector3(3, 0, 0)); for j in 60: pace_(w, Vector3.LEFT * Player.WALK)
+	ok(p.pos.x > mid.x + 0.3, "not through its pole: %.2f" % (p.pos.x - mid.x)); w.gone(b.id, false)
+	# the camera
+	b = stand_(w, "silo", site); mid = w.terrain.at(b.center()); var eye := mid + Vector3(6, 1.6, 0); ok(p._room(eye, Vector3.LEFT, 0.4) < 9 and p._room(eye, Vector3.LEFT, 0.4) > 3, "the camera stops at a granary: %d" % p._room(eye, Vector3.LEFT, 0.4)); ok(p._room(eye + Vector3.UP * 9.0, Vector3.LEFT, 0.4) == 12, "and goes over it"); leave(w)
+## Whatever puts somebody down beside or in a building lets them go on: the palm catapult, a seat, a friend's place in bed.
+func test_solid_out() -> void:
+	var w := await shapes_(); var site := site_(w, 6); var p := w.player; var rng := RandomNumberGenerator.new(); rng.seed = 2
+	for r in 4:
+		var b := stand_(w, "catapult", site, r); var mid := w.terrain.at(b.center()); p.launch(b); var v := p.vel; for i in 20: pace_(w, Vector3(v.x, 0, v.z), false, 0.02)
+		ok((p.pos - mid).dot(BuildView.dirv(r)) > 14.0 and p.pos.y > mid.y + 7.0, "off the catapult, turned %d: %s" % [r, p.pos - mid]); w.gone(b.id, false)
+	var bed := stand_(w, "bed", site); put_(w, w.terrain.at(bed.center())); ok(away_(w, p.pos, rng) >= 0, "up from the bed"); w.gone(bed.id, false)
+	var l := [stand_(w, "garage", site), stand_(w, "hub", site + Vector2i(6, 0))]; var mid := w.terrain.at(l[0].center()); p.vehicle = 0
+	for i in 8:
+		p.vpos = l[0].center() + Vector2.from_angle(i * TAU / 8.0) * 7.0; p.vyaw = i * 0.7; var at := p._beside(); ok(p.surface(at).size() < 3, "beside a machine, never in it"); put_(w, at); ok(away_(w, mid, rng) >= 0, "and on from there, %d" % i)
+	leave(w)
+## The same on the back of the Behemoth.
+func test_deck_solid() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 0)); await frames(2); s.storage.plate = 900; w.st.storage.plate = 900; var tile := Vector2i(3, 3); s.request(1, "deck_build", ["mast", tile, 0]); await frames(2); var b: Factory.B = f.deck.of("mast")[0]; var mid := Deck.place(b); ok(b.data.firm, "it has a shape")
+	f.q = Vector3(mid.x + 0.8, Deck.Y, mid.z + 2.5); p.vel = Vector3.ZERO; p.yaw = turn.call(); key_(KEY_W, true); ok(await until.call(func(): return f.q.z < mid.z - 1.5, 3.0) and absf(f.q.x - mid.x - 0.8) < 0.1, "past the pole within its tile: %s" % (f.q - mid))
+	f.q = Vector3(mid.x, Deck.Y, mid.z + 2.5); p.vel = Vector3.ZERO; var least := [9.0]; await until.call(func(): least[0] = minf(least[0], Vector2(f.q.x - mid.x, f.q.z - mid.z).length()); return false, 1.2); key_(KEY_W, false); ok(least[0] > 0.25 and least[0] < 1.2, "and not through it: %.2f" % least[0])
+	s.request(1, "deck_remove", [b.id]); await frames(2); ok(f.deck.solid.ground(mid - Deck.AT + Vector3.UP * 20.0, 0.0).x == -INF, "gone with it"); leave(w)
+
 # ---------------------------------------------------------------- the console
 ## One key, down and up, as the window hears it. `letter`: what it writes.
 func tap_(k: Key, letter := "", shift := false) -> void:

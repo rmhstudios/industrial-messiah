@@ -1,0 +1,96 @@
+<!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
+# Manna and ranks
+
+All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing.
+
+![A harvester gathers manna](../../media/harvester.jpg)
+
+## Ways to gather
+
+| | Manna a minute | |
+|---|--:|---|
+| By hand | 90 | Hold the left mouse with the tool in hand. Your pack holds 120 |
+| Manna spire | 36 | Works by itself, on a field you have the charter for |
+| [Harvester](harvesters.md) | 192 and more | Autopilot comes with research |
+| [Behemoth and Leviathan](giants-and-flight.md) | 4,800 and 3,600 | From rank 11 and 14 |
+
+The load of a lost harvester that you tow home counts as well. Harvesters, spires and your own steps on open ground draw [serpents](serpents.md).
+
+## Fields
+
+![The map: the eight fields, each ringed in the colour of its house, and the deep grass as light blue circles](img/map.jpg)
+
+There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*. It needs the rank and the talents, nothing else, so you may leave one out. Without its charter nobody can take manna from a field. The house whose land it is [does not like it](houses-and-raids.md#what-angers-them).
+
+<!-- data:fields -->
+
+| Field | Rank | Charter, talents | Metres from home | Share of the manna |
+|---|--:|--:|--:|--:|
+| **First Meadow** | 0 | yours | 235 | 3 % |
+| **Valley of Achor** | 3 | 8,000 | 285 | 5 % |
+| **Singing Hills** | 5 | 30,000 | 330 | 8 % |
+| **Sea of Glass** | 7 | 70,000 | 480 | 11 % |
+| **Vale of Siddim** | 8 | 180,000 | 560 | 15 % |
+| **Valley of Dry Bones** | 10 | 420,000 | 620 | 17 % |
+| **Field of Blood** | 11 | 800,000 | 740 | 19 % |
+| **Land of Nod** | 13 | 1,400,000 | 790 | 22 % |
+
+<!-- /data -->
+
+The share says how much of the garden's manna lies in a field. For Solo a garden holds 9,000,000, for a Group twice that. A Group also pays twice the talents for a charter. After a [flood](flood.md) the next garden holds 1.7 times the manna of the one before.
+
+**Running dry.** A field is richest near its middle and thins out towards the edge. Digging is as fast as ever as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for the best place near them and pass by what is nearly bare. The ring under *Charters* shows how much a field has left, in per cent.
+
+**Growing back.** Every spot fills up again, from empty to full in 8 hours of play, and never beyond what it held at the start.
+
+- In a storm it grows 5 times as fast. With the usual storms 8 hours become about 6.
+- On [living land](land.md) it grows 25 % faster, and the gift of [Husbandry](forbidden-fruit.md) adds 15 %.
+- It grows on fields without a charter, too.
+- Manna that has grown back counts for your rank like any other.
+
+A bare spot grows no faster than one that is nearly full, so several fields in use give more than one.
+
+## Ranks
+
+Ranks go by share of what the garden held when you landed, so larger crews need more. The columns say how much manna a rank takes in the first garden.
+
+<!-- data:ranks -->
+
+| Rank | Title | Solo | Group | Opens |
+|--:|---|--:|--:|---|
+| 0 | **Dust of the Ground** | 0 | 0 |  |
+| 1 | **Gleaner** | 108 | 216 | manna harvester |
+| 2 | **Husbandman** | 1,260 | 2,520 | refining, ram's horns, tower of babel, tempered blade, granaries |
+| 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot |
+| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, electronics, olive groves |
+| 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, motors, manna fuel, halo, great sunflowers, palm catapult |
+| 6 | **Serpent Keeper** | 57,600 | 115,200 | shepherd's crook, serpent baskets, manna spires, stronger harvesters, chariots of fire, Psalm of Labour |
+| 7 | **Baron of Streams** | 133,200 | 266,400 | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, Psalm of Harvest, Psalm of Shelter |
+| 8 | **Firstfruits** | 250,200 | 500,400 | charter for the Vale of Siddim, seraph, great bows, Psalm of Plenty |
+| 9 | **Voice in the Wilderness** | 427,500 | 855,000 | pilgrim shrines, rushing streams, flaming sword, shed scales |
+| 10 | **Prophet of Throughput** | 676,800 | 1,353,600 | charter for the Valley of Dry Bones, logic cores, mighty harvesters |
+| 11 | **Divider of Waters** | 1,089,000 | 2,178,000 | charter for the Field of Blood, living water, behemoth |
+| 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | pillar of fire |
+| 13 | **The Awaited** | 2,610,000 | 5,220,000 | charter for the Land of Nod, deep drilling |
+| 14 | **Shadow of the Messiah** | 3,960,000 | 7,920,000 | leviathan, the colossus |
+| 15 | **The Last Harvest** | 6,120,000 | 12,240,000 |  |
+| 16 | **Keeper of Eden** | 9,000,000 | 18,000,000 |  |
+
+<!-- /data -->
+
+With rank come other things:
+
+| Rank | |
+|---|---|
+| 1 and each one after | A fruit ripens on the [forbidden tree](forbidden-fruit.md) |
+| 2 | Houses send [contracts](trade.md#contracts), and [merchants](trade.md#merchants) camp in the garden |
+| 3 | The first [raid](houses-and-raids.md#when-raids-come) comes 4 minutes later. Raids grow with every rank |
+| 4 | [Plagues](plagues.md) may come, and rogue [serpents](serpents.md) come for your base now and then |
+| 15 | A rogue serpent rises at once, and a raid more than twice as large sets out |
+| 16 | The [stone table](flood.md) appears. The garden goes on for as long as you like |
+
+## After the last rank
+
+Every further 5 % of the garden's first manna is a step: 450,000 for Solo, 900,000 for a Group. Your title gets a number, and with each step the [market](trade.md#prices) takes 3 % more before prices fall. There is no last step.
+
+[All pages](README.md) · [Harvesters](harvesters.md) · [Research](research.md) · [Trade](trade.md) · [Living and withered land](land.md)

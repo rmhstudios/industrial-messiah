@@ -2,8 +2,10 @@
 
 1. Read `CLAUDE.md`, then the document for your area.
 2. Make the change. Keep functions short and lines dense, as in the code around you. Comments say why.
-3. Run `tools/check.sh` and `tests/run.sh`. Then, by area: numbers, `tests/balance.sh`. Client, `tests/opening.sh`. Messages, `tests/net.sh`. What players do to each other, `tests/crew.sh`. Saves, `tests/saves.sh`. Visuals, `tools/shot.sh` and look at the picture.
-4. Open a pull request. CI runs most tests side by side and builds for three systems. Which ones is in `.github/workflows/build.yml`: run `ui`, `title`, `raid`, `leviathan`, `server`, `password` and `blink` yourself when you touch what they look at. It does not start the builds: what can be checked without a screen belongs into a unit test. If `main` has not moved since, merging builds nothing again: the release takes the builds of the pull request (`tools/ci/built.sh`).
+3. Bring `docs/wiki` in line with what you changed and run `tools/wiki.sh`, see "The wiki" in `CLAUDE.md`.
+4. Run `tools/check.sh` and `tests/run.sh`. Then, by area: numbers, `tests/balance.sh`. Client, `tests/opening.sh`. Messages, `tests/net.sh`. What players do to each other, `tests/crew.sh`. Saves, `tests/saves.sh`. How the game updates itself, `tests/update.sh BUILD`. Visuals, `tools/shot.sh` and look at the picture.
+5. Merge `main` into your branch, commit, push, open a pull request and run `tests/all.sh`: every test that needs neither Windows nor a Mac. CI meanwhile builds for three systems and tries the builds on Windows. The script writes how they went into the last line of the pull request. Merge when they have passed and CI is green. Merged before that, `main` waits for them, and tests by itself what nobody has tested, before it publishes anything (`tools/ci/tested.sh`). If `main` has not moved since, merging builds nothing again either: the release takes the builds of the pull request (`tools/ci/built.sh`). A new suite gets a row in `tests/all.sh`. What can be checked without a screen belongs into a unit test. Run `blink` yourself when you touch what it looks at.
+6. A merge that raises `Data.VERSION` goes to every player by itself, see "Updates" in `docs/ARCHITECTURE.md`. A mistake in it is mended only by a higher version. If the updater itself is broken, nobody gets that one either: try it with `tests/update.sh` first.
 
 ## Trailer and store artwork
 
@@ -36,7 +38,7 @@ python tools/trailer/verse_cut.py /tmp/film /tmp/score.wav trailer.mp4
 `tools/trailer/still.gd` is the seat under the old tree as a small world of its own, for artwork only. `--at` takes pictures at these seconds. `--view` places the camera: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
 ```
 
 | Picture | Size | View |
@@ -51,11 +53,11 @@ VIEW=-7.2,11.0,5.0,0,4.85,2.55,40,70,3.4
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
 ```
 
 ```bash

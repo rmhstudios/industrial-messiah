@@ -1,19 +1,21 @@
 extends "res://tests/client_bot.gd"
-## One of the two players of a scene in tests/crew/, started by tests/crew.sh with `--bot crew --scene NAME --part host|guest`.
+## One of the two players of a scene in tests/crew/. tests/crew_pair.gd makes a new one for each scene, in both games.
 ## Everything that waits is a coroutine: `await` it. What takes too long ends the scene on both sides, so nobody waits for the rest of it.
 ##   b.w, b.sim              the World, and on the host the Sim. Both start side by side at STAND. No raid, storm or serpent comes by itself
 ##   b.wait(sec)             b.until(callable, sec, what)   what: the words after "waited 5 s for"
 ##   b.ok(cond, what)        notes it and goes on
 ##   b.key(code, down)       b.press(code)   b.click(button)   b.click_on(text, beside)   b.click_at(place on the screen)   b.hold_at(place, down)   b.look_at(pos)   b.walk_to(pos, near, sec)
 ##   b.friend()              peer id of the other, 0 while they are away
+##   b.now()                 seconds by a clock that is the same for both
 ##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark.
 ##                           Names that begin with _ are the bot's own
 ##   b.keep(name, value)     b.kept(name): what a scene measured on one side, for the other to compare. Both run on one machine
 
 const STAND := {host = Vector2(-2, 13), guest = Vector2(2, 13)}
-const LIMIT := 100.0   ## seconds for a game, from its start. tests/crew.sh ends it by force at 120
+const LIMIT := 100.0   ## seconds for a scene. tests/crew.sh ends by force who does not even get that far
 signal never   ## what a scene waits for that is over
-var part := "host"; var scene := ""; var good := true; var over := false; var _doing := "the game to start"; var _marks := {}
+signal ended(well: bool)
+var pair: Node; var part := "host"; var scene := ""; var good := true; var over := false; var _doing := "the game to start"; var _marks := {}
 var sim: Sim:
 	get: return Net.sim
 
@@ -45,7 +47,7 @@ func finish() -> void:
 	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE, KEY_CTRL]: key(k, false)
 	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("_done" if good else "_gave_up")
 	if good: await super.until(func(): return heard("_done") or friend() == 0, LIMIT)
-	await wait(1.0); get_tree().quit(0 if good else 1)
+	await wait(1.0); ended.emit(good)
 
 func press(k: Key) -> void: await tap(k)
 func click(b := MOUSE_BUTTON_LEFT) -> void:
@@ -69,6 +71,8 @@ func look_at(pos: Vector3) -> void: await look(pos)
 func walk_to(pos: Variant, near := 1.2, limit := 30.0) -> bool:
 	var to: Vector2 = pos if pos is Vector2 else Vector2(pos.x, pos.z); _wait_for("the way to %s" % to); if await walk(to, near, limit): return true
 	fail("did not get to %s within %s s, stands at %s" % [to, limit, w.player.p2()]); finish(); await never; return false
+## The same in both games at the same moment: the one they take turns by, or that of the machine.
+func now() -> float: return Net.ms() / 1000.0 if pair.a.has("turns") and not pair.real else Time.get_unix_time_from_system()
 func friend() -> int:
 	if w: for q in w.st.get("players", []): if q[0] != w.my_id: return q[0]
 	return 0
@@ -82,4 +86,4 @@ func wait_mark(name: String, limit := 30.0) -> void: await until(heard.bind(name
 func _hear(m: String, d: Variant) -> void:
 	if m != "chat" or not String(d[1]).begins_with("crew:") or String(d[1]).get_slice(":", 1) == part: return
 	var name := String(d[1]).get_slice(":", 2); _marks[name] = _marks.get(name, 0) + 1
-	if name == "_gave_up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); get_tree().quit(1)
+	if name == "_gave_up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); ended.emit(false)

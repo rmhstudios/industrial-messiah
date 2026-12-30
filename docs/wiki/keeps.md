@@ -3,6 +3,8 @@
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
 
+While it stands, the house takes its share of what is dug on that field, as from a [stronghold](held-ground.md). When a keep rises, whatever you left parked there with nobody in it is put before its gate, and merchants camped there move on. Nothing grows within its walls.
+
 | Keep | On the rock beside | Whose | Its captain | Garrison, for one person |
 |---|---|---|---|---|
 | The king's bedchamber | Vale of Siddim | House of Hiddekel | Og of Bashan | 16 |

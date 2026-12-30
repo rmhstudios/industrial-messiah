@@ -27,11 +27,27 @@ Measured on three seeds: 6 to 7 % of the land stands at 45 to 70 degrees, 2.5 % 
 - **Vault.** Wishing into something whose top is 0.55 to 2.4 m above the feet, in the air or with jump pressed, and with room up there: up in 0.25 to 0.45 s, and the speed goes on. Walls of a room (4 m) need a wall jump first.
 - **Cord.** See below.
 
-**Where it ends.** `heavy`: `bound`, `pace` below 1, `mod("run")` 0, too thirsty to run, both hands full. Then there is only walking, jumping and vaulting, and speed above the wish wears off as on the ground. Water deeper than 0.25 m brakes. `swims`, `guide`, `tumbling`, seats, vehicles and serpents end every move, and so does falling (dying).
+**Where it ends.** `heavy`: `bound`, `pace` below 1, `mod("run")` 0, too thirsty to run, both hands full. Then there is only walking, jumping and vaulting, and speed above the wish wears off as on the ground. Water deeper than 0.25 m brakes who wades. `guide`, `tumbling`, seats, vehicles and serpents end every move, and so does falling (dying).
 
 **What hears it.** Serpents: whoever is faster than 5 m/s on open ground counts as running, whatever the legs do, so hops are no way round them. On a wall, a ramp or a cord nobody is on the grass.
 
 **No cap.** Nothing limits speed, so nothing may break at 60 m/s: the way is done in pieces of at most 0.3 m, no wall is passed through, land is hit as a face and never lifts somebody up a cliff, and at the edge of the world speed ends. The result is the same within 5 % at 30, 60, 144 and 240 pictures a second.
+
+## Swimming
+
+Asked for by the owner. Lakes and rivers are up to 7 m deep and 3 % of the land lies under more than 1.25 m. One walked along the bottom. Now the water carries you, by the same rule as in the flood: from `FLOOD.swim` metres on, until you can stand (`FLOOD.stand`).
+
+- **On top.** 3.6 m/s, 5.0 with Shift. Speed you bring along is kept and wears off (drag about 1 a second), so a dash, a slide or a cord carries far out. A river takes you along.
+- **Down.** Ctrl dives, Space rises. Under water you swim where you look. Without either you drift up slowly. There is no drowning and no gauge.
+- **Out.** Space at the surface leaps out like a fish and keeps the speed along: faster from below, up to what clears a low bank. At a bank you vault as on land.
+- **Dash** works in the water, for a breath. No slide, no hop, no wallrun.
+- **Hands are busy**, as in the flood. Whoever carries a friend keeps them, and stays on top.
+- **Who falls** in deep water floats, so that friends find them.
+- **Under water** the eye sees blue-green haze that closes at some 20 m, light from above, and hears everything dull. The eye never stands exactly in the surface.
+- **In the flood** nobody dives: the garden down there is gone.
+- Serpents do not hear who swims.
+
+The pose stays `SWIM` 26. `figures.rs` lies the body along its way, so diving and rising show without a new number.
 
 ## The scarlet cord (Joshua 2:18)
 
@@ -59,4 +75,4 @@ Godot's physics engine (none is running, thousands of bodies for nothing). All o
 
 ## Tests
 
-Counter-strafe stops within 0.12 s. A strafing hop gains, a straight one does not, a late one loses. Same result at every frame rate. Slide downhill gains, uphill ends. Three breaths and their return. Dash is unhurt. Surf on a real cliff gains speed and never sinks in or jitters. Wallrun on a real cliff and along a room, its end, its jump. Vault onto crates, not through roofs. 60 m/s into a wall, a cliff, a machine and the edge. Heavy means heavy. Cord: tie, untie, save, load, lose a post, ride, change over, let go. The deck of the Behemoth as before.
+Counter-strafe stops within 0.12 s. A strafing hop gains, a straight one does not, a late one loses. Same result at every frame rate. Slide downhill gains, uphill ends. Three breaths and their return. Dash is unhurt. Surf on a real cliff gains speed and never sinks in or jitters. Wallrun on a real cliff and along a room, its end, its jump. Vault onto crates, not through roofs. 60 m/s into a wall, a cliff, a machine and the edge. Heavy means heavy. Swimming: into a lake at speed, dive, rise, leap out, climb out, in the flood as before. Cord: tie, untie, save, load, lose a post, ride, change over, let go. The deck of the Behemoth as before.

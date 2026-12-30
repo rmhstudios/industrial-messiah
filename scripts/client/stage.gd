@@ -190,6 +190,7 @@ static func village(s: Sim, at: Vector2, yaw := 0.7, full := false) -> Sim.Ent:
 	for y in 3: for x in 3: l.append(["roof", 2 + x, 1 + y, 0])
 	l.append_array(VILLAGE); if full: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
 	for q in l: if d.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": d.put(q[0], Vector2i(q[1], q[2]), q[3])
+	for q in [["crate", 3], ["turret", 2], ["wall", 2]]: for b: Factory.B in d.of(q[0]): d.fac.refit(b, q[1])   # as the trowel leaves them
 	var who := crew(s, 7 if full else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
 	return e
 static func city(s: Sim) -> void:

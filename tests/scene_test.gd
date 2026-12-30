@@ -84,3 +84,5 @@ func test_scene_cut_short() -> void:
 		w.st.erase("raid"); w.player.dead = false; w.player.worm = 0; Settings.v.scenes = true; w.ents.people.erase(2); w.ents.view.erase(5); w.hurt = 0.0; await _stand_at(_gate() * Vector3(0, 0, 8.0))
 	# another machine runs the world: the old one goes, with a scene in it
 	var done := [false]; c.ended.connect(func(): done[0] = true); ok(_play("og_gate"), "begins"); Net.stop(false); w.free(); ok(done[0] and not Scene.running(), "gone with its world")
+func test_scene_warm() -> void:
+	await _world(); var stand_ := Node3D.new(); w.add_child(stand_); w.cine.warm(stand_); ok(stand_.get_child_count() == 4, "a title for each gate: %d" % stand_.get_child_count()); await frames(2); Net.stop(false); w.free()

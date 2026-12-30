@@ -192,9 +192,18 @@ func _screen() -> void:
 	_ring = UI.Ring.new(54.0); var key := UI.Keys.make("{use}", 16, 0.5); key.set_anchors_preset(Control.PRESET_FULL_RECT); key.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(key); _ring.color = UI.SPICE; _ring.visible = false; _ui.add_child(_ring)
 	_ring.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 36)
 	_title = null; if data.title.is_empty(): return
-	var v := UI.v(2); _title = v; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ui.add_child(v); v.modulate.a = 0.0
-	var names: Array = Data.KEEPS.names
-	for l: Label in [UI.title(names[Keeps.IDS.find(data.keep)], 44, UI.INK), UI.label(data.title[2], 30, UI.INK, "body", 700)]:   # light letters rimmed dark: they stand on a bright floor as on a dark hall
+	var v := _titles(Data.KEEPS.names[Keeps.IDS.find(data.keep)], data.title[2]); _title = v; _ui.add_child(v); v.modulate.a = 0.0
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+static func _titles(name_: String, line: String) -> Control:
+	var v := UI.v(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for l: Label in [UI.title(name_, 44, UI.INK), UI.label(line, 30, UI.INK, "body", 700)]:   # light letters rimmed dark: they stand on a bright floor as on a dark hall
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_constant_override("outline_size", 14); l.add_theme_color_override("font_outline_color", UI.BONE)
 		l.add_theme_color_override("font_shadow_color", Color(UI.BONE, 0.5)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 3); l.add_theme_constant_override("shadow_outline_size", 26); v.add_child(l)
-	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 110); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return v
+## Behind the loading cover: the letters of every title in their size, and the rows of every scene read. Called by the feature `captains`, as this is none.
+var _read := []
+func warm(stand: Node3D) -> void:
+	for keep: String in Keeps.IDS:
+		for part: String in ["_gate", "_wake"]:
+			var d := read(keep + part); _read.append(d)
+			if d.get("title", []): var v := _titles(Data.KEEPS.names[Keeps.IDS.find(keep)], d.title[2]); v.theme = w.hud.root.theme; stand.add_child(v)

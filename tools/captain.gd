@@ -48,6 +48,8 @@ var SHOTS := {
 	tubal_c = {"who": [["tubal", "act:walk:0.4", -1.2, -2.1, -60, 0]], "cam": [60, 5, 8.5, 1.6, 32, -1.2, -2.1], "bg": "court", "clock": 0.4},
 	four = {"who": [["og", "og_stand", 5.0, 0, 0], ["man", "idle", 2.6, -0.3, 0], ["agag", "agag_stand", 0.9, 0, 0], ["nimrod", "nimrod_stand", -2.0, 0, 0], ["tubal", "tubal_stand", -5.2, 0, 0]], "cam": [0, 4, 21, 2.1, 30], "bg": "field"},
 	og_acts = {"who": [], "cam": [0, 0, 80, 1.9, 20], "bg": "paper", "raw": true, "sheet": "og"},
+	agag_acts = {"who": [], "cam": [0, 0, 80, 1.9, 20], "bg": "paper", "raw": true, "sheet": "agag"},
+	nimrod_acts = {"who": [], "cam": [0, 0, 80, 1.9, 20], "bg": "paper", "raw": true, "sheet": "nimrod"},
 	tubal_acts = {"who": [], "cam": [0, 0, 80, 1.9, 20], "bg": "paper", "raw": true, "sheet": "tubal"},
 	og_turn = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "field"},
 	og_mask = {"who": [["og", "og_stand", -4.6, 0, 0], ["og", "og_stand", 0, 0, 90], ["og", "og_stand", 4.6, 0, 180], ["man", "idle", 7.452, 0, 0]], "cam": [0, 4, 22.54, 2.2, 30, 1.38, 0], "bg": "mask"},
@@ -87,13 +89,20 @@ const SEEN_TUBAL := [["sit", 0.5], ["rise", 2.4], ["rise", 5.0 * 0.36], ["walk",
 ## Every moment of SEEN in a grid, each run from its act's beginning. The times of the blows are those of the test's stand-in while Data has none.
 func sheet(cam: Camera3D, who: String) -> void:
 	var view: Script = load("res://scripts/client/captain_view.gd"); var rows: Dictionary = (load("res://scripts/data.gd") as Script).get_script_constant_map().get("CAPTAINS", {})
-	var acts: Dictionary = rows[who].acts; var seen: Array = SEEN if who == "og" else SEEN_TUBAL
+	var acts: Dictionary = rows[who].acts; var seen: Array = SEEN; var fit: float = 1.0 if who == "og" else view.build(who).scale / 2.3 * 1.25
+	if who == "tubal": seen = SEEN_TUBAL
+	elif who != "og":   # anybody else: each blow as it is wound up and as it lands, everything else half way through
+		seen = []
+		for n: String in acts:
+			var a: Dictionary = acts[n]; if n == "shade": continue
+			if a.has("hit"): seen.append([n, a.hit[0] - 0.25]); seen.append([n, a.hit[0]])
+			else: seen.append([n, maxf(a.len, 0.8) * 0.5])
 	for i in seen.size():
-		var q: Array = seen[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new(who); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0)
+		var q: Array = seen[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new(who); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0) * fit
 		var far: float = q[1] if q[0] == "walk" else 0.0; var t: float = q[1]
 		for k in int(t * 30.0) + 1: v.put(at, deg_to_rad(-55.0), q[0], minf(k / 30.0, t), a.len, PackedFloat32Array(a.get("hit", [])), far * 2.3, 1.0 if q[0] == "walk" else 0.0, 1.0 / 30.0, k == 0)
-		var l := Label3D.new(); l.text = "%s %.2f" % [q[0], t]; l.font_size = 72; l.pixel_size = 0.011; l.modulate = Color("3a2349"); l.outline_size = 0; l.position = at + Vector3(0, -0.75, -2.0); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(l); nodes.append(l)
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 29.0; cam.position = Vector3(0, 1.9, -80); cam.look_at(Vector3(0, 1.9, 0))
+		var l := Label3D.new(); l.text = "%s %.2f" % [q[0], t]; l.font_size = 72; l.pixel_size = 0.011; l.modulate = Color("3a2349"); l.outline_size = 0; l.position = at + Vector3(0, -0.75, -2.0) * fit; l.scale = Vector3.ONE * fit; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(l); nodes.append(l)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 29.0 * fit; cam.position = Vector3(0, 1.9, -80); cam.look_at(Vector3(0, 1.9, 0))
 
 var tex: ImageTexture; var img: Image; var stuff := {}; var build: Dictionary
 ## Joints of a common body -> those of another build: the same turns, each about where the joint of this one is.
@@ -221,7 +230,7 @@ func _ready() -> void:
 	var qm := QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); im.set_shader_parameter("noise_t", Mats.tex("noise")); im.render_priority = -128; qm.material = im; var ink := MeshInstance3D.new(); ink.mesh = qm; ink.extra_cull_margin = 16384.0; ink.position.z = -1.0; cam.add_child(ink)
 	var last := -1.0; var lamps := []; var court := []; var black := StandardMaterial3D.new(); black.albedo_color = Color("3a2349"); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for v: String in want:
-		var s: Dictionary = SHOTS[v]; for n in nodes: n.free()
+		var s: Dictionary = SHOTS[v] if SHOTS.has(v) else SHOTS.og_acts; for n in nodes: n.free()   # ID_acts of any captain
 		nodes.clear(); row = 0; var men := []; var bg: String = s.get("bg", "field")
 		if bg == "court" and court.is_empty(): var k := keep(s.get("keep", "og")); court = k[0]; lamps = k[1]
 		for n in court: n.visible = bg == "court"

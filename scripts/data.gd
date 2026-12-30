@@ -696,6 +696,8 @@ const ENEMIES := {
 	chief3 = {name = "Layer of snares", hp = 480.0, dmg = 24.0, burn = 80.0, speed = 5.4, range = 2.8, wind = 1.3, cd = 2.6, shield = false, cost = 6.0, lead = true},
 	cover = {name = "Shield on wheels", hp = 140.0, dmg = 0.0, speed = 4.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 1.0, firm = true, thing = true},
 	## a captain is an enemy to every weapon, the rest of him is in CAPTAINS. His health here is out of reach, so that nobody's own machine decides that he falls
+	agag = {name = "Agag", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
+	agag_shade = {name = "Shrouded one", hp = 10.0, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 0.0, firm = true, captain = true},
 	og = {name = "Og of Bashan", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 	tubal = {name = "Tubal-cain", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
 	nimrod = {name = "Nimrod", hp = 1e6, dmg = 0.0, speed = 0.0, range = 0.0, wind = 1.0, cd = 9.0, shield = false, cost = 20.0, firm = true, captain = true},
@@ -1027,4 +1029,17 @@ const CAPTAINS := {
 			leap = {len = 0.9}, sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 2.0}, free = {len = 0.6}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
 		rows = [[3.0, 0.0, 5.0, ["staff1", "staff2", "push"]], [4.0, 4.0, 32.0, ["mark", "arrow1", "arrow2", "arrow3"]], [2.0, 7.0, 32.0, ["long"]]],
 		raged = {arrow1 = ["arrow1", "arrow2", "arrow1"]}},
+	## answer: what a quick blow (`quick` harm at most) gets while his left blade is ready, which takes `turned` of it, and `lowered` seconds after it nothing is ready. shade: a shrouded one's blow
+	agag = {hp = 4200.0, crew = 0.75, step = 2.4, turn = 2.6, size = 0.55, rage = 0.5, weak = 1.5, resist = 4.0, rest = 1.6, stop = 2.4, near = 4.0, quick = 27.0, turned = 0.25, lowered = 4.0, up = 20.0,
+		behind = "three", behind_after = 2.0, grab = "thrust", guard_after = 3.0,
+		acts = {
+			one = {len = 0.85, hit = [0.6], shape = ["arc", 3.0, 1.4], high = "all", guard = true, parry = false, dmg = 18.0, next = 0.85},
+			two = {len = 1.5, hit = [0.45], shape = ["arc", 3.0, 1.4], high = "all", guard = true, parry = false, dmg = 18.0, next = 1.5},
+			three = {len = 1.2, hit = [0.8], shape = ["arc", 3.0, 3.15], high = "all", guard = false, parry = true, dmg = 34.0, next = 1.2, stuck = true},
+			thrust = {len = 2.0, hit = [1.3], shape = ["line", 6.5, 0.7], high = "all", guard = false, parry = false, dmg = 45.0, next = 2.0, aim = 1.0},
+			answer = {len = 1.1, hit = [0.5], shape = ["arc", 3.2, 1.0], high = "all", guard = true, parry = true, dmg = 16.0, next = 1.1},
+			shade = {len = 1.2, hit = [0.7], shape = ["arc", 3.0, 0.9], high = "all", guard = true, parry = true, dmg = 8.0, next = 1.2},
+			sit = {len = 5.0}, rise = {len = 3.0}, walk = {len = 0.0}, stuck = {len = 1.6}, free = {len = 0.4}, rage = {len = 2.0}, stagger = {len = 2.2}, fall = {len = 4.0}},
+		rows = [[3.0, 0.0, 3.6, ["one", "two", "three"]], [1.0, 0.0, 3.6, ["one", "two", "thrust"]], [2.0, 2.8, 8.0, ["thrust"]]],
+		raged = {}},
 }

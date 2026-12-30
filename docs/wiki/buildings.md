@@ -209,10 +209,10 @@ See [Serpents](serpents.md).
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/wall.png" width="48" alt=""> | **Bulwark** | 1×1 | 8 iron plate |  | 500 |  |  |
-| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. |
-| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. |
+| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. Fed glass, it sees further. |
+| <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too. |
 | <img src="../../assets/icons/repair.png" width="48" alt=""> | **Balm of Gilead** | 1×1 | 10 fireforged steel, 6 circuit, 2 motor | -8 | 200 | [Balm of Gilead](research.md), 7 | Reaches 24 m. Mends harvesters too. |
-| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. |
+| <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. Fed pots of manna, they strike harder. |
 | <img src="../../assets/icons/lampstand.png" width="48" alt=""> | **Lampstand** | 1×1 | 12 iron plate, 6 copper wire | -6 | 120 |  |  |
 
 <!-- /data -->

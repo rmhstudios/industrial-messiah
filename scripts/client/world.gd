@@ -15,6 +15,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	fruit = "res://scripts/client/features/fruit.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
+	writings = "res://scripts/client/features/writings.gd",
 	plagues = "res://scripts/client/features/plagues.gd",
 	bells = "res://scripts/client/features/bells.gd",
 	chariots = "res://scripts/client/features/chariots.gd",
@@ -186,7 +187,7 @@ func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scale
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
-func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", [])
+func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
 ## What a whole line costs. The first of them are gifts, as long as there are any.
 func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)

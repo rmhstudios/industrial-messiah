@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS scripts/tiers.gd -->
+<!-- from: scripts/sim/parts/raids.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/factory.rs native/src/foes.rs docs/BALANCE.md Data.BUILDINGS Data.SUPPLY scripts/tiers.gd scripts/sim/parts/writings.gd scripts/sim/parts/watchmen.gd Data.WATCH -->
 # Defence
 
 Defences protect your base while you are out in the fields. Raiders and serpents each need their own answer, because no building can hurt both.
@@ -13,6 +13,21 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
 
 The table shows the first [tier](tiers.md). Higher tiers see further, strike harder or reach wider. For eyes and great bows the third tier is a [choice](tiers.md#eyes-and-great-bows) of far or fierce. A watchmen's tower gets more watchmen and a bulwark more health. What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+
+## Supplying them
+
+Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above.
+
+| Building | Takes | While it has some |
+|---|---|---|
+| Watching eye | Glass | Sees 6 m further, 32 m at the first tier |
+| Great bow | Fireforged steel | Strikes half as hard again, and strikes raiders in the open as well as serpents |
+| Watchmen's tower | Pots of manna | Its watchmen strike half as hard again, and one who fell stands again after 5 seconds, not 20 |
+
+- Each holds 20 and uses 6 a minute, only while an enemy is within reach. So a line fills up and rests, and one [parting of waters](factory.md) along the wall feeds them all.
+- A column over the building shows how much it has: green and full, amber and low, red and empty. It shows once a stream lies beside the building or it holds something.
+- Raiders in a [camp](held-ground.md) are left alone, and so are those under a roof.
+- Eyes on the back of the [Behemoth](behemoth-village.md) take nothing.
 
 ## Watching eyes
 
@@ -42,7 +57,7 @@ A leader falls to eyes and watchmen as well as to you, and then the others stop 
 
 ## Great bows
 
-A great bow shoots only [serpents](serpents.md). It shoots a rogue serpent whenever one is in range, and any other while it circles. It spares a serpent that passes by and one that somebody rides.
+Without steel a great bow shoots only [serpents](serpents.md). It shoots a rogue serpent whenever one is in range, and any other while it circles. It spares a serpent that passes by and one that somebody rides.
 
 ## Bulwarks
 

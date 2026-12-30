@@ -329,7 +329,24 @@ const RECIPES := {
 	cunning = {machine = "assembler", time = 180, input = {goldwork = 2, core = 1, essence = 1}, output = {cunning = 1}, tech = "logic"},
 	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
 	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
+	# Writings: another way to what is made already, never a better one. `of`: the usual recipe. `writ`: its own name, under which it is kept in `techs`
+	# once it is found. `field`: whose stronghold holds it, or whose rank asks for it at the scriptorium. keep: a captain's keep holds it. See the part `writings`.
+	cast_gear = {machine = "smelter", time = 5.0, input = {steel = 1}, output = {gear = 2}, writ = "cast_gear", of = "gear", field = 1, name = "Cast gearsets"},
+	iron_wire = {machine = "smelter", time = 3.0, input = {ore_fe = 2}, output = {wire = 1}, writ = "iron_wire", of = "wire", field = 2, name = "Iron wire"},
+	ore_steel = {machine = "smelter", time = 6.0, input = {ore_fe = 5, fuel = 1}, output = {steel = 2}, writ = "ore_steel", of = "steel", field = 3, name = "Steel from the ore"},
+	mind_motor = {machine = "assembler", time = 5.0, input = {circuit = 1, steel = 1, gear = 1}, output = {motor = 1}, writ = "mind_motor", of = "motor", field = 4, keep = true, name = "Motors with a mind"},
+	veiled_circuit = {machine = "assembler", time = 5.0, input = {glass = 2, plate = 1}, output = {circuit = 1}, writ = "veiled_circuit", of = "circuit", field = 5, keep = true, name = "Veiled circuits"},
+	hunt_feed = {machine = "refinery", time = 3.0, input = {canned = 1}, output = {feed = 12}, writ = "hunt_feed", of = "feed", field = 6, keep = true, name = "Feed of the hunt"},
+	forged_frame = {machine = "smelter", time = 12.0, input = {steel = 6, fuel = 2}, output = {frame = 1}, writ = "forged_frame", of = "frame", field = 7, keep = true, name = "Forged frames"},
+	fire_core = {machine = "assembler", time = 10.0, input = {circuit = 3, essence = 1}, output = {core = 1}, writ = "fire_core", of = "core", field = 7, keep = true, name = "Cores of fire"},
 }
+## What a writing costs where it is learned at the scriptorium, by its field: talents and goods, scaled to the crew as research is.
+const WRITING_PRICES := [{}, {cost = 9000, items = {plate = 200}}, {cost = 20000, items = {gear = 100}}, {cost = 42000, items = {steel = 150}}, {cost = 64000, items = {circuit = 150}},
+	{cost = 90000, items = {circuit = 300}}, {cost = 130000, items = {motor = 150}}, {cost = 180000, items = {motor = 250, circuit = 300}}]
+## Defence that is led a stream does more while it has some and an enemy is within reach. The item and what it burns a minute stand with the building.
+## more: metres a watching eye sees further. harm: how much harder a great bow and a tower's watchmen strike. again: seconds until one of them stands again.
+## full: from so many it is shown as full.
+const SUPPLY := {more = 6.0, harm = 1.5, again = 5, full = 10, high = {turret = 3.3, harpoon = 4.6, barracks = 7.4}}   ## high: metres above its foot at which the mark stands
 
 ## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
 const BUILDINGS := {
@@ -381,10 +398,10 @@ const BUILDINGS := {
 	worm_pen = {name = "Serpent basket", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
-	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
-	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
+	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, burn = "glass", burn_rate = 6.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage. Fed glass, it sees further."},
+	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, burn = "steel", burn_rate = 6.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent. Fed steel, it strikes raiders too."},
 	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
-	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
+	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, burn = "canned", burn_rate = 6.0, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards. Fed pots of manna, they strike harder."},
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
@@ -862,7 +879,7 @@ static func harvester_price(owned: int, crew: int) -> float:
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
 ## Whether the crew may build or make this. "also" names other research that will do.
-static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
+static func knows(d: Dictionary, techs: Variant) -> bool: return techs.has(d.writ) if d.has("writ") else not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 ## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
 static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
 ## What one costs under this covenant, before anything that passes makes it dearer.

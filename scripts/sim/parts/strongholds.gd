@@ -209,7 +209,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _break(h: Camp, p: Sim.P) -> void:
 	_sleep(h); h.broken = true; h.empty = 0.0; h.by = 0; _near.clear(); _fence(h); var got := {}
 	if not h.ever: var g: Dictionary = H.gives[h.q.field]; for k in g: got[k] = roundi(g[k] * float(s.crew_def().reserve))
-	h.ever = true; s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
+	h.ever = true; s.parts.writings.field(h.q.field); s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
 	s.toast("%s drove out %s%s" % [p.name, who, ": " + ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(h.q.at), h.q.id)
 	if h.q.kind == SQUATTERS: s.happen("squatters", p.name)
 	else: s.happen("stronghold", p.name, [h.q.house]); s.parts.wrath.stronghold(h.q.house, h.q.at)

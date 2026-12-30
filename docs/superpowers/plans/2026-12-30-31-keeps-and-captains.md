@@ -47,3 +47,15 @@ Belongs to `2026-12-30-30-major-update.md`, parts 4, 5 and 7. Designs: `specs/â€
 ## How builders work
 
 Own worktree and branch, English comments in the style of the file beside, `tools/check.sh` after each edit, tests for each rule, wiki pages with each rule a player meets. No campaign simulations. Commit often, small. No `Data.VERSION`, `Sim.FORMAT`, `Net.WIRE`.
+
+## Second wave: Og. What rules, picture and scenes agree on
+
+**`Data.CAPTAINS`** (rules own it), one row for each captain: `{hp, step (m/s), turn (rad/s), size (m), acts = {NAME: {...}}, rows = [[weight, near, far, [NAME, ...]], ...], rage = 0.5}`. An act: `{len, hit = [seconds after its beginning, ...], shape = ["arc", metres, half angle] | ["line", metres, half width] | ["ring", metres, m/s] | ["spot", metres], high = "low" | "breast" | "ground" | "all", guard = bool, parry = bool, dmg, next (seconds to the following one of the row)}`. Og's acts: `sweep1` (low), `sweep2` (breast), `great` (line, no guard), `stamp` (ring along the ground), `hand` (grabs who guards), `great3` (rage), and those that hurt nobody: `sit`, `rise`, `walk`, `stuck`, `free` (tears the post out), `rage`, `stagger`, `fall`.
+
+**One message for all he does.** `emit("captain", [id of the Ent, act, x, z, yaw, seconds it has been going on, whom])`, for every act that begins. The client shows it from there and judges by itself whether it hits its own player. His place also comes with the snapshots as that of every enemy, whose `sub` is his id. Who joins gets the running act in `state()`.
+
+**`Captains.meets(id, act, since, from, yaw, at: Vector3, how: Dictionary) -> bool`** is static and pure: does the blow meet somebody there at that moment, `how` with `air` (metres over the floor), `guard`, `dash`. Host and client ask it. What follows (`hurt`, guard broken, parried) goes the way of raiders' blows.
+
+**`w.feature("captains")`** (picture owns it): `act(id, name, at, yaw, since)`, `at(id) -> Transform3D`, `joint(id, n) -> Transform3D`, `pose(id, name, since)` for scenes, `hold(id, on)`: a scene moves him, not the messages. Bar: top middle, at most 420 x 44, name and one bar, `crowns()` true while it shows.
+
+**Scenes.** `Scene` asks the features `keep` (`props(id)`) and `captains` (`pose`, `hold`) and nothing else about them. `sim.parts.captains.wake(id)` waits `Data.KEEPS.waking` seconds, so a scene never delays the host.

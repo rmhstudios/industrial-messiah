@@ -1,6 +1,6 @@
 extends Node
 ## Unit tests of what the player sees and touches, by the real classes in a real world without a screen. Run by tests/client.gd.
-var fails := 0; var n := 0
+var fails := 0; var n := 0; var update: Update   ## a menu asks the node it hangs under, as main has it
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 ## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
@@ -55,6 +55,66 @@ func test_hints() -> void:
 	for t: String in all: for m in x.search_all(t): var a := m.get_string(1); ok(Pad.KEYS.has(a) or Pad.EXTRA.has(a) or Pad.find(a).size() > 0, "%s: {%s} in \"%s\" is no key" % [all[t], a, t.left(60)])
 	for mode in [[false, false], [true, false], [true, true]]: Pad.on = mode[0]; Pad.sony = mode[1]; for o in Data.OBJECTIVES: ok(not Pad.say(o.text).contains("{"), "%s for %s: %s" % [o.id, mode, Pad.say(o.text)])
 	Pad.on = kept[0]; Pad.sony = kept[1]
+
+# ---------------------------------------------------------------- the game keeps itself up to date. With real files and a real build: tests/update.sh
+func test_update_newer() -> void:
+	for q in [["0.5.10", "0.5.9"], ["0.10.0", "0.9.9"], ["1", "0.99"], ["0.5.2.1", "0.5.2"]]: ok(Core.newer(q[0], q[1]) and not Core.newer(q[1], q[0]), "%s is newer than %s" % q)
+	for q in [["0.5.2", "0.5.2"], ["0.5", "0.5.0"], ["latest", "0.5.2"], ["", "0.5.2"], ["1.0.0-beta", "0.5.2"], ["1.0.0\n", "0.5.2"], ["9999999999999999999", "1"], ["1..2", "1"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+	var row := ["0.5.2", "0.5.2.1", "0.5.3", "0.5.10"]; for i in 4: for k in 4: ok(Core.newer(row[i], row[k]) == (i > k), "%s and %s" % [row[i], row[k]])
+	for q in [["0.5.2", "0.5.2.0"], ["0.5.2.0", "0.5.2"], ["v0.5.3", "0.5.2"], ["0.5.3a", "0.5.2"], [".5.3", "0.5.2"], ["0.5.3.", "0.5.2"], ["0.5. 3", "0.5.2"], ["-1.0.0", "0.5.2"], ["+9.0.0", "0.5.2"], ["9,0,0", "0.5.2"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
+func test_update_file() -> void:
+	ok(Update.file("Windows", "x86_64", true) == "IndustrialMessiah-windows.exe" and Update.file("Windows", "x86_64", false) == "IndustrialMessiah-windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
+	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
+	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
+func test_update_pick() -> void:
+	var n := "IndustrialMessiah-linux.tar.gz"; var url := Update.RELEASES + "download/v9.0.0/" + n; var sha := "ab".repeat(32)
+	var say := func(tag: Variant, a: Dictionary, more := {}) -> Dictionary: return Update.pick(JSON.parse_string(JSON.stringify({tag_name = tag, draft = false, prerelease = false, assets = [{name = "other"}, {name = n, browser_download_url = url, size = 300, digest = "sha256:" + sha}.merged(a, true)]}.merged(more, true))), n, "0.5.2")
+	ok(say.call("v9.0.0", {}) == {tag = "v9.0.0", version = "9.0.0", url = url, sha = sha, size = 300}, "a newer one")
+	for t in ["v0.5.2.1", "0.5.2.1", "v0.5.3", "v0.5.10"]: ok(say.call(t, {}).get("version") == t.trim_prefix("v"), "tag " + t)
+	for t in ["v0.5.2", "v0.5.2.0", "v0.5.1", "v0.5.1.9", "latest", "", "v", "vv9.0.0", "V9.0.0", "v9.0.0-rc1", "v9.0.0 ", "release-9.0.0", null, 9]: ok(say.call(t, {}).is_empty(), "not %s" % [t])
+	for a in [{digest = null}, {digest = ""}, {digest = "sha256:12"}, {digest = "md5:" + sha}, {digest = "sha256:" + "x".repeat(64)}, {size = 0}, {size = -5}, {size = 1e12}, {size = "300"}, {name = "else"}]: ok(say.call("v9.0.0", a).is_empty(), "not with %s" % [a])
+	for m in [{draft = true}, {prerelease = true}, {assets = null}, {assets = ["x", null]}]: ok(say.call("v9.0.0", {}, m).is_empty(), "not with %s" % [m])
+	for x in [null, [], "v9.0.0", {}]: ok(Update.pick(x, n, "0.5.2").is_empty(), "not %s" % [x])
+	for bad: String in ["http" + url.trim_prefix("https"), url.replace("github.com", "github.com.evil.org"), url.replace("rmhstudios", "someone"), url.replace("v9.0.0/", "../../../x/"), url.replace("v9.0.0/", "../"), Update.RELEASES + "download/v9.0.0/../" + n, url + "?a", url + "#a", "https://a@github.com", "file:///etc/passwd", "http://127.0.0.1:80/" + n, ""]: ok(say.call("v9.0.0", {browser_download_url = bad}).is_empty(), "not from " + bad)
+	ok(Update.ours("http://127.0.0.1:81/x", "http://127.0.0.1:81/latest") and not Update.ours("http://127.0.0.1:82/x", "http://127.0.0.1:81/latest"), "a test may name its own place, and only that")
+	ok(Update.address("https://a.b/c?d=e%2F") == {tls = true, host = "a.b", port = 443, path = "/c?d=e%2F"}, "an address"); for bad in ["http://a.b/", "https://u@a.b/", "https://a.b/\r\nx", "ftp://a.b/", "a.b", ""]: ok(Update.address(bad).is_empty(), "no address: " + bad)
+func test_update_names() -> void:
+	ok(Update.names(["IndustrialMessiah.pck", "libmessiah_native.so", "IndustrialMessiah.x86_64"], "My Garden.x86_64", false, "Linux") == [["IndustrialMessiah.x86_64", "My Garden.x86_64"], ["libmessiah_native.so", "libmessiah_native.so"], ["IndustrialMessiah.pck", "My Garden.pck"]], "under the player's name, the .pck last")
+	ok(Update.names(["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "messiah", false, "Linux")[1][1] == "messiah.pck", "a name without an ending")
+	ok(Update.names(["IndustrialMessiah-windows.exe"], "game (1).exe", true, "Windows") == [["IndustrialMessiah-windows.exe", "game (1).exe"]], "the single exe"); var mac := Core.place("/Applications/Garden.app/Contents/MacOS/Industrial Messiah", "macOS")
+	ok(mac == {dir = "/Applications", app = "/Applications/Garden.app", own = "Garden.app/Contents/MacOS/Industrial Messiah", beside = "/Applications/IndustrialMessiah-update"} and Update.names(["Industrial Messiah.app"], mac.own, false, "macOS") == [["Industrial Messiah.app", "Garden.app"]], "the app: %s" % mac)
+	for q in [[["IndustrialMessiah.pck"], "Linux"], [["IndustrialMessiah.x86_64", "x"], "Linux"], [[], "macOS"], [["a", "b.app"], "macOS"], [["IndustrialMessiah.x86_64", "IndustrialMessiah.pck"], "Windows"]]: ok(Update.names(q[0], "a.x86_64", false, q[1]).is_empty(), "no game: %s" % [q])
+	for f in ["../x", "a/b", "", "..", 3, null, "a\\b"]: ok(not Core._flat(f), "no name: %s" % [f])
+## A folder with an old game, and beside it a new one that waits. The new one has a file more.
+func _waiting(at: String) -> Array:
+	Update.wipe(at); var b := at + "/" + Core.BESIDE; DirAccess.make_dir_recursive_absolute(b + "/new"); var r := []
+	for q in [["IndustrialMessiah.x86_64", "g.x86_64", "old program"], ["core.so", "core.so", "old core"], ["more.txt", "more.txt", ""], ["IndustrialMessiah.pck", "g.pck", "old rules"]]:
+		_put(b + "/new/" + q[0], "new " + q[1]); r.append([q[0], q[1], Core.weight(b + "/new/" + q[0])]); if q[2]: _put(at + "/" + q[1], q[2])
+	return r
+func _put(f: String, t: String) -> void: var o := FileAccess.open(f, FileAccess.WRITE); o.store_string(t); o.close()
+func _all(at: String, new: bool) -> bool:
+	for q in [["g.x86_64", "old program"], ["core.so", "old core"], ["g.pck", "old rules"]]: if FileAccess.get_file_as_string(at + "/" + q[0]) != ("new " + q[0] if new else q[1]): return false
+	return FileAccess.file_exists(at + "/more.txt") == new
+func test_update_swap() -> void:
+	var n = ClassDB.instantiate("NativeInstall"); var at := OS.get_cache_dir().path_join("messiah-swap-%d" % OS.get_process_id()); var b: String = at + "/" + Core.BESIDE; var f := _waiting(at)
+	ok(Core.swap(n, b, at, f) == "" and _all(at, true), "all of it goes over"); ok(FileAccess.get_file_as_string(b + "/old/g.pck") == "old rules", "the old one is kept"); ok(Core.swap(n, b, at, f) == "" and _all(at, true), "a second time changes nothing")
+	ok(Core.undo(n, b, at, f) and _all(at, false), "and back")
+	for i in 5:   # cut off after so many files
+		f = _waiting(at); DirAccess.make_dir_absolute(b + "/old"); for k in i: if k < f.size(): n.trade(b + "/new/" + f[k][0], at + "/" + f[k][1], b + "/old/" + f[k][1])
+		ok(Core.swap(n, b, at, f) == "" and _all(at, true), "goes on after %d files" % i)
+	for k in 4:   # a virus scanner took one of the new files away, or left half of it
+		f = _waiting(at); DirAccess.remove_absolute(b + "/new/" + f[k][0]); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "%s is gone: nothing changes" % f[k][0])
+		f = _waiting(at); _put(b + "/new/" + f[k][0], "ne"); ok(Core.swap(n, b, at, f) != "" and _all(at, false), "half of %s: nothing changes" % f[k][0])
+	f = _waiting(at); DirAccess.make_dir_recursive_absolute(b + "/old/g.pck.none/x"); DirAccess.remove_absolute(at + "/g.pck"); DirAccess.make_dir_absolute(at + "/g.pck"); _put(at + "/g.pck/in", "way"); f[3][2] = 99; ok(Core.swap(n, b, at, f) != "" and FileAccess.get_file_as_string(at + "/core.so") == "old core", "what does not fit is not begun")
+	ok(Update.wipe(at) and not DirAccess.dir_exists_absolute(at), "nothing is left")
+func test_update_staged() -> void:
+	var at := OS.get_cache_dir().path_join("messiah-ready-%d" % OS.get_process_id()); var h := Core.place(at + "/g.x86_64", "Linux"); DirAccess.make_dir_recursive_absolute(h.beside); var good := {version = "9.0.0", tag = "v9.0.0", by = "0.5.2", own = "g.x86_64", files = [["a", "b", 3]]}
+	ok(Core.staged(h).is_empty(), "nothing waits"); _put(h.beside + "/ready", JSON.stringify(good)); ok(Core.staged(h).get("version") == "9.0.0", "it waits")
+	for bad in [{own = "other"}, {files = [["a", "../b", 3]]}, {files = [["a", "b"]]}, {files = 3}, {by = null}, {tag = 3}]: _put(h.beside + "/ready", JSON.stringify(good.merged(bad, true))); ok(Core.staged(h).is_empty(), "not with %s" % [bad])
+	_put(h.beside + "/ready", "{"); ok(Core.staged(h).is_empty(), "not half of it"); var z := ZIPPacker.new(); var zip := at + "/z.zip"; var out: String = h.beside + "/new"; DirAccess.make_dir_absolute(out)
+	for q in [["a.txt", ""], ["../a.txt", "a strange name in it: ../"], ["in/a.txt", "a strange name in it: in/"]]: z.open(zip); z.start_file(q[0]); z.write_file("hello".to_utf8_buffer()); z.close_file(); z.close(); var said := Update.unzip(zip, out, func() -> bool: return false); ok(said == q[1], "unpacks %s: %s" % [q[0], said])
+	ok(FileAccess.get_file_as_string(out + "/a.txt") == "hello" and not FileAccess.file_exists(h.beside + "/a.txt"), "only where it belongs"); Update.wipe(at)
+	var me := "/nowhere/%d" % OS.get_process_id(); Core.note(me, "v1", "installed"); Core.note(me, "v2", "failed"); ok(Core.noted(me).tags == {v1 = "installed", v2 = "failed"} and Core.noted("/else").tags.is_empty(), "it remembers what became of them"); DirAccess.remove_absolute(Core.NOTES + me.md5_text() + ".txt")
 
 # ---------------------------------------------------------------- settings and small helpers
 func test_settings() -> void:

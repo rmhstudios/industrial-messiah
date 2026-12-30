@@ -44,7 +44,15 @@ Worlds are in `~/.local/share/godot/app_userdata/Industrial Messiah/saves` of th
 
 ## A new version
 
-Stop the server, put the new build over the old one, start it again. It goes on with the same world. The players need the new version too: whoever has another one is told which the server runs.
+With `--update x` the server sees to it by itself: add it at the end of `ExecStart`. It asks GitHub every hour for a newer numbered version and loads it beside the game. As soon as it is there and nobody has been on the server for ten seconds, it saves, changes over and goes on with the same world. While somebody plays it waits, for days if need be. Each step is one line in the log.
+
+- The folder has to belong to the user the server runs as, or it can only tell you that there is a newer one: `sudo chown -R messiah /opt/messiah`.
+- On Linux the process stays the same, with its PID, so systemd notices nothing. On Windows another one goes on in its place.
+- If a second game or server runs from the same folder, neither changes over, and the log says that it waits. Give each its own.
+
+By hand: stop the server, put the new build over the old one, start it again.
+
+The players need the new version too, and their games fetch it by themselves. Whoever has another one is told which the server runs.
 
 An older version refuses a world that a newer one has saved, and leaves it as it is. To go back, stop the server and put the last save from before the change in its place. It is the newest one with `-keep` in its name:
 

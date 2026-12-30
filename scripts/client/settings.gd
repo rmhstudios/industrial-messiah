@@ -59,6 +59,7 @@ const DEFS := {
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
 	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
+	update = ["Automatic updates", "Game", "bool", true, [], [], "About 300 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
 	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],

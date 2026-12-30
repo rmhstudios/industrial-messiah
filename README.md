@@ -27,6 +27,10 @@ Download a build from [Releases](../../releases). Numbered versions are the ones
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
 
+**It keeps itself up to date.** If yours has no *Automatic updates* in its settings, it is older than that: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, about 300 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
+
+The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have moved the app out of the folder it was unpacked in, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
+
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
 | Key | | Key | |
@@ -155,4 +159,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes. **That now reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

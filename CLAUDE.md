@@ -18,7 +18,7 @@ tests/opening.sh [seed]        # a bot plays the opening through the real client
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
 tests/ui.sh                    # opens every window without a screen, in seven sizes: nothing cut off, no letters over each other
-tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, into a game and back
+tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, a newer version, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
@@ -33,6 +33,7 @@ tests/frames.sh                # finds hitches: slowest frames over a huge base 
 tests/blink.sh OUT hub faces    # finds spots that blink dark or break, see docs/RENDERING.md
 tests/dye.sh                   # the dye reads exactly the pixels in the middle of the window, at every size. Needs a screen or xvfb
 tests/one.sh GAME.exe          # the Windows build as one single file starts with nothing beside it. On Linux with RUN=wine
+tests/update.sh BUILD          # an exported build updates itself from a stand-in for GitHub: line cut, wrong file, second game, folder that cannot be written
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
@@ -52,12 +53,13 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
+| `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
-| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, rays on a Mac |
+| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, `install` (locks and names while an update takes over), rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
@@ -108,7 +110,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
-13. **A release is a decision, not a side effect.** The first merge to `main` with a new `Data.VERSION` publishes it for every player, and everyone in a crew has to update. So leave the version alone in a pull request for a feature or a fix, and raise it only when the maintainer asks for a release. One version collects several finished changes. Only a published version that is broken for players is worth one of its own: suggest it, do not do it. Until then every merge is in the pre-release `latest`. For a release raise `Data.VERSION` and `config/version` in `project.godot` together.
+13. **A release is a decision, not a side effect.** The first merge to `main` with a new `Data.VERSION` publishes it for every player: their games go over to it by themselves, see "Updates" in `docs/ARCHITECTURE.md`. So leave the version alone in a pull request for a feature or a fix, and raise it only when the maintainer asks for a release. One version collects several finished changes. Only a published version that is broken for players is worth one of its own: suggest it, do not do it. Until then every merge is in the pre-release `latest`. For a release raise `Data.VERSION` and `config/version` in `project.godot` together.
 
 ## Who does the work
 

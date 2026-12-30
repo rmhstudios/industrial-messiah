@@ -47,6 +47,7 @@ _exp
 _exp2
 _expf
 _fcntl
+_fdopendir
 _flock
 _fmod
 _fmodf
@@ -61,6 +62,7 @@ _log
 _log10
 _log10f
 _log2f
+_lstat
 _malloc
 _memcmp
 _memcpy
@@ -81,6 +83,7 @@ _objc_retain
 _objc_retainAutoreleasedReturnValue
 _object_getClass
 _open
+_openat
 _opendir
 _pause
 _posix_memalign
@@ -112,6 +115,7 @@ _readdir_r
 _realloc
 _recv
 _rename
+_renamex_np
 _sched_yield
 _sel_getName
 _sel_registerName
@@ -129,6 +133,7 @@ _sysconf
 _tanf
 _tanhf
 _unlink
+_unlinkat
 _unsetenv
 _write
 _writev

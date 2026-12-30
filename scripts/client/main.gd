@@ -1,9 +1,10 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --update x to keep itself up to date --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd] [--update coming|ready|byhand], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
+var update: Update   ## null where the game does not keep itself up to date
 var scene: World   ## only for `--at`
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func _ready() -> void:
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
 		if e == "" and args.has("full"): Stage.full(self, Net.sim)
 		if args.has("mic"): Voice.trial()
+		if e == "": update = Update.make(args); if update: add_child(update)
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
@@ -59,6 +61,7 @@ func _ready() -> void:
 	if args.has("menushot"): get_tree().quit()
 
 func _menu() -> void:
+	if update == null: update = Update.make(args); if update: add_child(update)
 	Settings.calm = true; ahead = Ahead.new(); add_child(ahead)
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu)
 ## The world of tools/trailer/still.gd. Players never get here: the menu is a painting, so that it is there at once.

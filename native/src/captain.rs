@@ -124,6 +124,16 @@ fn edge(hand: Vector3, elbow: Vector3, point: Vector3) -> Basis { let z = -point
 /// How a weapon lies in the fist: a quarter turn, edge down.
 fn fist() -> Basis { Basis::from_cols(Vector3::UP, Vector3::LEFT, Vector3::BACK) }
 
+/// Og's mantle reaches the floor where he stands. When he sits, kneels or bows it is laid back from his shoulders until its hem is clear of the ground:
+/// `lift` is its turn as the pose has it, and it is turned further only as far as the hem needs.
+fn trail(torso: Transform3D, at: Vector3, lift: f32) -> Transform3D {
+    let turned = |a: f32| torso * pin(turn(Vector3::new(a, 0.0, 0.0)), at, at); let hem = Vector3::new(at.x, 0.0, at.z + 0.43);
+    let low = |a: f32| (turned(a) * hem).y < 0.04;
+    if !low(lift) { return turned(lift); }
+    let (mut a, mut b) = (lift, lift - 1.9); for _ in 0..10 { let m = (a + b) * 0.5; if low(m) { a = m } else { b = m } }
+    turned(b)
+}
+
 struct Body { m: [Transform3D; J], p: [Vector3; J] }
 impl Body {
     /// The arm reaches for a place with the hand turned as `hand`. s: 0 left, 1 right. What the hand is moved by.
@@ -188,10 +198,10 @@ impl NativeCaptain {
         let mut q = own.unwrap_or_else(|| act(&n, t, len, hits.as_slice(), far, going));
         self.since += dt.max(0.0); if let Some(from) = &self.from { if self.since < 0.3 { q = mix(from, &q, smooth(self.since / 0.3)); } }
         self.last = Some(q); let lefty = self.who.to_string() == "nimrod";   // his bow is in the left hand
-        let (body, hands, weapon, second) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; self.weapon = weapon; self.second = second;
+        let (body, hands, weapon, second) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; if self.who.to_string() == "og" { self.m[CAPE] = trail(self.m[TORSO], self.p[CAPE], q[12]); } self.weapon = weapon; self.second = second;
         let palm = self.p[W1] + PALM; self.fists = [hands[0] * palm, hands[1] * (palm * Vector3::new(-1.0, 1.0, 1.0))];
         let mut tex = vec![0f32; TEXELS * 4];
-        for (at, x) in body.m.iter().enumerate().map(|(j, x)| (j * 3, *x)).chain([(49, hands[0]), (52, hands[1])]) {
+        for (at, x) in self.m.iter().enumerate().map(|(j, x)| (j * 3, *x)).chain([(49, hands[0]), (52, hands[1])]) {
             for a in 0..3 { let r = x.basis.rows[a]; tex[(at + a) * 4..(at + a) * 4 + 4].copy_from_slice(&[r.x, r.y, r.z, [x.origin.x, x.origin.y, x.origin.z][a]]); }
         }
         PackedByteArray::from(tex.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>())

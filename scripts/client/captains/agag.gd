@@ -54,6 +54,7 @@ func step(c: Dictionary, t0: float, dt: float) -> void:
 		var was: Vector3 = o.at
 		if not striking and not e.is_empty(): o.fixed = false; o.at = Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y); o.yaw = float(e.yaw)
 		var moved := Vector2(o.at.x - was.x, o.at.z - was.z).length(); o.far += moved if moved < 2.0 else 0.0
+		o.view.visible = o.at != Vector3.ZERO   # the message is here before the snapshot
 		o.view.put(o.at, o.yaw, "shade" if striking and o.t >= 0.0 else "walk", maxf(o.t, 0.0) if striking else 0.0, a.len, PackedFloat32Array(a.hit), o.far, 1.0 if moved > 0.004 else 0.0, dt)
 		if striking and not o.met and o.t >= a.hit[0]: o.met = true; _meets(c, o)
 	for q: Array in _fallen.duplicate():

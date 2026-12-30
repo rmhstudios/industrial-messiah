@@ -82,7 +82,7 @@ const SEEN := [["sit", 0.0], ["rise", 1.2], ["walk", 0.2], ["walk", 0.7], ["swee
 ## Every moment of SEEN in a grid, each run from its act's beginning. The times of the blows are those of the test's stand-in while Data has none.
 func sheet(cam: Camera3D, who: String) -> void:
 	var view: Script = load("res://scripts/client/captain_view.gd"); var rows: Dictionary = (load("res://scripts/data.gd") as Script).get_script_constant_map().get("CAPTAINS", {})
-	var acts: Dictionary = rows[who].acts; var seen: Array = SEEN; var k: float = 1.0 if who == "og" else view.build(who).scale / 2.3 * 1.25
+	var acts: Dictionary = rows[who].acts; var seen: Array = SEEN; var fit: float = 1.0 if who == "og" else view.build(who).scale / 2.3 * 1.25
 	if who != "og":   # anybody else: each blow as it is wound up and as it lands, everything else half way through
 		seen = []
 		for n: String in acts:
@@ -90,11 +90,11 @@ func sheet(cam: Camera3D, who: String) -> void:
 			if a.has("hit"): seen.append([n, a.hit[0] - 0.25]); seen.append([n, a.hit[0]])
 			else: seen.append([n, maxf(a.len, 0.8) * 0.5])
 	for i in seen.size():
-		var q: Array = seen[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new(who); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0) * k
+		var q: Array = seen[i]; var a: Dictionary = acts[q[0]]; var v: Node3D = view.new(who); add_child(v); nodes.append(v); var at := Vector3((2.5 - i % 6) * 8.6, (1.5 - i / 6) * 7.0, 0) * fit
 		var far: float = q[1] if q[0] == "walk" else 0.0; var t: float = q[1]
 		for k in int(t * 30.0) + 1: v.put(at, deg_to_rad(-55.0), q[0], minf(k / 30.0, t), a.len, PackedFloat32Array(a.get("hit", [])), far * 2.3, 1.0 if q[0] == "walk" else 0.0, 1.0 / 30.0, k == 0)
-		var l := Label3D.new(); l.text = "%s %.2f" % [q[0], t]; l.font_size = 72; l.pixel_size = 0.011; l.modulate = Color("3a2349"); l.outline_size = 0; l.position = at + Vector3(0, -0.75, -2.0) * k; l.scale = Vector3.ONE * k; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(l); nodes.append(l)
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 29.0 * k; cam.position = Vector3(0, 1.9, -80); cam.look_at(Vector3(0, 1.9, 0))
+		var l := Label3D.new(); l.text = "%s %.2f" % [q[0], t]; l.font_size = 72; l.pixel_size = 0.011; l.modulate = Color("3a2349"); l.outline_size = 0; l.position = at + Vector3(0, -0.75, -2.0) * fit; l.scale = Vector3.ONE * fit; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; add_child(l); nodes.append(l)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 29.0 * fit; cam.position = Vector3(0, 1.9, -80); cam.look_at(Vector3(0, 1.9, 0))
 
 var tex: ImageTexture; var img: Image; var stuff := {}; var build: Dictionary
 ## Joints of a common body -> those of another build: the same turns, each about where the joint of this one is.

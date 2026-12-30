@@ -403,13 +403,16 @@ func _steep(was: Vector3, to: Vector3, o: Vector4, f: float, h: float) -> void:
 	else: grounded = false
 var _best_ := WALK           ## how fast the legs go now
 
+## Metres from there to the face of the wall of a room at the edge of the tile that way, INF for none.
+const PANE := 0.15           ## metres from the edge of its tile to the face of such a wall
+func panel(at: Vector3, d: Vector3) -> float: var x := at.x if d.x else at.z; var gap := absf((floorf(x * 0.5) + (1.0 if d.x + d.z > 0.0 else 0.0)) * 2.0 - x); return maxf(gap - PANE, 0.0) if w.fac.wall(at + Vector3.UP, at + Vector3.UP + d * (gap + 0.05), false) else INF
 ## The way out of the nearest wall within reach of a body in the air, or ZERO: rooms as squarely as they stand, buildings as they look, cliffs rounded.
 ## aside: only what one could run along.
 func _beside_wall(aside := false) -> Vector3:
 	var far: float = Data.GAIT.reach; var best := Vector3.ZERO; _gap = far; var hv := Vector3(vel.x, 0, vel.z).normalized(); if feet.loose: return best
 	if not w.fac.shell.is_empty(): for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		if aside and absf(hv.dot(d)) > 0.8: continue
-		var x := pos.x if d.x else pos.z; var edge := (floorf(x * 0.5) + (1.0 if d.x + d.z > 0.0 else 0.0)) * 2.0; var gap := absf(edge - x); if gap < _gap and w.fac.wall(pos + Vector3.UP, pos + Vector3.UP + d * (gap + 0.05), false): best = -d; _gap = gap
+		var gap := panel(pos, d); if gap < _gap: best = -d; _gap = gap
 	var s: Vector3 = solid.beside(pos, _gap); var n := Vector3(s.x, 0, s.z); if s and not (aside and absf(hv.dot(n)) > 0.8): best = n; _gap = s.y
 	var o: Vector4 = w.terrain.nat.wall(pos, far, Data.GAIT.ramp); if o.w > 0.0 and o.y < _gap: best = Vector3(o.x, 0, o.z); _gap = o.y
 	return best

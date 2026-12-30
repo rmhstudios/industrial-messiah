@@ -151,6 +151,32 @@ func test_gait_wall() -> void:
 	put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0), 0.0, Vector3.ZERO, false); keys([]); var off := 0; for i in 5: p.pos = Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0); p.vel = Vector3.DOWN; p.command("jump"); off += int(p.vel.x > 4.0)
 	ok(off == 3, "off a wall within reach three times: %d" % off); close()
 
+## The feet of whoever runs along a wall meet it, the hand brushes along, and for a friend it is as far away as for yourself.
+func test_gait_feet() -> void:
+	open(); p.first_person = false; var me := {fig = w.figs.nat.spawn(0, 1.0), pos = p.pos, yaw = 0.0, look = 0.0, shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0, frame = 0, anim = 0, vehicle = 0, worm = 0, dead = false, sh = false, pitch = 0.0}; w.ents.people[w.my_id] = me
+	var at := dry(); var t := Factory.tile(at); for i in 20: w.fac.add("panel", Vector2i(t.x, t.y - i), 0)
+	for right in [false, true]: for skip in [-1, 0, 1]:
+		var c := cliff(0.14, 0.32, 30.0, right, skip) if skip >= 0 else []; var sg := -1.0 if right else 1.0; var x := {feet = [9.0, 9.0], hand = 9.0, off = 0.0, on = 0}; if skip >= 0 and c.is_empty(): continue
+		if skip < 0: put(Vector3(t.x * 2.0 + 0.8 * sg, at.y + 1.6, at.z), 0.0, Vector3(0, 3, -8.2), false)
+		else: var out := Vector3(-c[1].z, 0, c[1].x) * sg; put(c[0] + out * 0.9, atan2(-c[1].x, -c[1].z), c[1] * 8.0 - out + Vector3.UP * 3.0, false)
+		keys([KEY_W, KEY_SHIFT]); go(1.4, 60.0, func(s):
+			if skip >= 0: p.yaw = along(right)
+			w.ents._up_person(w.my_id, me, 1.0 / 60.0); w.figs.nat.update(1.0 / 60.0, p.pos, 100.0, [], 1); if p.gait.mode() != NativeGait.WALL or s < 0.4: return
+			x.on += 1; x.off = maxf(x.off, absf(p._gap - w.ents._wall_by(p.pos, p.body_yaw, not right))); var l: PackedFloat32Array = w.figs.nat.limbs(p.pos, 3.0)
+			for k in l.size() / 5:   # ankles 0 and 1, the hands 6 and 7
+				var j: int = (int(l[k * 5]) & 4095) - me.fig * 16; var q := Vector3(l[k * 5 + 1], l[k * 5 + 2], l[k * 5 + 3]); var d: float = sg * (q.x - t.x * 2.0) - Player.PANE if skip < 0 else (q.y - w.terrain.height(q.x, q.z)) * (w.terrain.nat.face(q.x, q.z) as Vector4).y
+				if j in [0, 1]: x.feet[j] = minf(x.feet[j], d)
+				elif j == (7 if right else 6): x.hand = minf(x.hand, d))
+		if x.on < 20: continue
+		var tight := 0.04 if skip < 0 else 0.11; ok(x.feet.all(func(d): return absf(d - 0.1) < tight) and absf(x.hand - 0.02) < tight, "an ankle's height and a hand off the wall, no more and no less: %s %.2f, %d" % [x.feet, x.hand, skip]); ok(x.off < 0.06, "a friend's feet, too: %.2f" % x.off)
+	# down into a slide and a dash from any step of a run: no foot through the ground on the way
+	var deep := 9.0; var q := at; for act: int in [Figures.SLIDE, Figures.DODGE]: for phase in 12:
+		for i in 60 + phase * 3 + 24:
+			var on: bool = i >= 60 + phase * 3; q = at + Vector3(0, 0, -i * 8.2 / 60.0); q.y = w.terrain.height(q.x, q.z); w.figs.nat.put(me.fig, q, 0.0, 0.0, act if on else Figures.IDLE, 8.2, 0.0, 0, 0.0, 0.0); w.figs.nat.update(1.0 / 60.0, q, 100.0, [], 1); if not on: continue
+			var l: PackedFloat32Array = w.figs.nat.limbs(q, 3.0); for k in l.size() / 5: if (int(l[k * 5]) & 4095) - me.fig * 16 in [0, 1]: deep = minf(deep, l[k * 5 + 2] - w.terrain.height(l[k * 5 + 1], l[k * 5 + 3]))
+	ok(deep > 0.03, "an ankle never lower than a lying foot is wide: %.3f" % deep)
+	w.ents.people.erase(w.my_id); close()
+
 func test_gait_vault() -> void:
 	open(); var at := dry(); var t := Factory.tile(at) - Vector2i(0, 4); var b := box("crate", t); var top: float = b.data.xf.origin.y + Data.TOP.crate; var mid := Vector3(b.center().x, at.y, b.center().y + b.size)
 	for fps: float in [30.0, 60.0, 240.0]:

@@ -150,9 +150,10 @@ def value_noise():
     Image.fromarray(np.stack([one(1, 4), one(2, 4), one(3, 16), one(4, 32)], 2), 'RGBA').save(f'{OUT}/noise.png', optimize=True); print('noise')
 def strokes():
     """The painter's hand, laid on whatever the world is made of (shaders/strokes.gdshaderinc): 24 broad dabs a side, small ones here and there, each on top of
-    what was there. They follow a slow swirl, bend a little and run dry at the far end. R: how light this dab is and the marks of its bristles, 0.5 on average.
+    what was there. They follow a swirl, bend a little and run dry at the far end. The swirl turns at least twice across the picture: one great whorl is known again
+    wherever the picture comes round, two or three times across a cliff. R: how light this dab is and the marks of its bristles, 0.5 on average.
     G: which load of paint, 0 cool to 1 warm. B, A: slope of the paint. Four channels, so it is the one map graphics memory gets as it is, 5.6 MB: one read has to do."""
-    N = 24; g = np.random.default_rng(140); turn = noise(141, 1, 4, 1.2)*1.2; C = [np.full((S, S), v, np.float32) for v in (0, .5, 0)]; hair = noise(142, 40, 700, .35); hair = np.clip(hair*.19+.5, 0, 1)
+    N = 24; g = np.random.default_rng(140); turn = noise(141, 2, 6, 1.2)*1.2; C = [np.full((S, S), v, np.float32) for v in (0, .5, 0)]; hair = noise(142, 40, 700, .35); hair = np.clip(hair*.19+.5, 0, 1)
     def layer(n, share, lift):
         s = S/n; at = [(i, j) for i in range(n) for j in range(n) if g.random() < share]
         for k in g.permutation(len(at)):

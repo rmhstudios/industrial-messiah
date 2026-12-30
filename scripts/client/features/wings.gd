@@ -65,7 +65,7 @@ func near() -> int:
 	var e := bird(); if e.is_empty() or e.kind != "eagle" or mine or e.get("stands", true): return 0
 	var at := Flyer.grip(e).origin; var best := 0; var d: float = C.reach
 	for x: Dictionary in w.ents.view.values():
-		if x.kind != "enemy" or x.sub == "champion" or x.state in ["seized", "thrown"] or _fell.has(x.id): continue
+		if x.kind != "enemy" or Sim.steadfast(x.sub) or x.state in ["seized", "thrown"] or _fell.has(x.id): continue
 		var far := at.distance_to(Vector3(x.pos.x, w.ents.ground(x.pos) + 1.0, x.pos.y)); if far < d: d = far; best = x.id
 	for q: int in w.ents.people:
 		var a: Dictionary = w.ents.people[q]; if q == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(q): continue

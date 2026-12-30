@@ -114,6 +114,12 @@ func _v(key: String) -> float: return float(vow.get("mods", {}).get(key, 1.0))
 const HUNTED := 0.98   ## of their time is left where old serpents roam
 const RAIDS := 0.14; const SALVAGE := 0.5   ## share of their time that raids and parties take from rank 3 on: 2 to 3 minutes of 30 at the walls, some four parties an hour out in the fields, and the way there and back. And what they leave of the income beside the market, the rest are contracts
 func _peace() -> bool: return _v("raids") == 0.0
+## houses=1: they fill contracts for two houses that are no rivals until both are allies, and the other two are neutral: no raids and half of the parties, nothing of
+## what raids leave, and contracts pay what allies pay. No gift is in it, for contracts are enough: that makes it the shortest way. houses=-1: all four are sworn
+## enemies: raids sooner and larger, and they leave more, but in no hour more than their size. WALLS: what raids take of RAIDS, the rest are parties.
+var houses := 0; const WALLS := 0.09; const B := Data.BONDS
+func _fights() -> float: return 0.0 if _peace() else (RAIDS - WALLS) * 0.5 if houses > 0 else RAIDS - WALLS + WALLS * Data.WRATH.raid_rest / B.rest * B.large if houses < 0 else RAIDS
+func _beside() -> float: return 1.0 - SALVAGE if _peace() else (1.0 - SALVAGE) * (1.0 + B.pays.ally) * 0.5 if houses > 0 else 1.0 + SALVAGE * (B.large - 1.0) if houses < 0 else 1.0
 ## Half of the first day is light. Sunflowers follow it, and the whirlwinds, if they are played: how much they blow, and what they do to fields, wind flowers and sunflowers.
 func _sun() -> float: var k := _v("day"); return 2.0 * k / (1.0 + k) * (1.0 - 0.7 * _storms())
 var storms := false; func _storms() -> float: return 130.0 / 1430.0 * _v("storm") if storms else 0.0
@@ -175,7 +181,7 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while level + 1 < Data.PROPHECIES.size() and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
@@ -274,7 +280,7 @@ func _minute() -> void:
 	for e in left.size(): left[e] = minf(reserve * share[e], left[e] + reserve * share[e] * 60.0 / Data.REGROW * f_("regrow") * (1.0 + (Data.STORM_GROW - 1.0) * _storms()))
 	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
 	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); if not rests: _work(room)
-	if plagued == "": labour = minf(labour + n * pow(n, -0.15) * (FOCUS + (RAIDS if _peace() and level >= 3 else 0.0)) * (HUNTED if vow.has("roam") else 1.0) * (1.0 + 0.25 * (f_("pace") - 1.0)) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
+	if plagued == "": labour = minf(labour + n * pow(n, -0.15) * (FOCUS + (RAIDS - _fights() if level >= 3 else 0.0)) * (HUNTED if vow.has("roam") else 1.0) * (1.0 + 0.25 * (f_("pace") - 1.0)) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
 	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
 	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	if racks >= 9 and keep.values().any(func(v): return v > cap() * 0.7): trowel("rack")
@@ -285,7 +291,7 @@ func _minute() -> void:
 		if _owed().is_empty(): manna_wait += 1
 		elif f >= Data.PROPHECIES[level + 1].pct: goods_wait += 1; stall[level + 1] = stall.get(level + 1, 0) + 1
 	# contracts and raid salvage
-	if t % 25 == 0 and level >= 3 and not rests: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5) * (1.0 - SALVAGE if _peace() else 1.0); credits += b; earned += b
+	if t % 25 == 0 and level >= 3 and not rests: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5) * _beside(); credits += b; earned += b
 ## What digs and makes for a minute. room: for manna that still fits.
 func _work(room: float) -> void:
 	var got := extract(rate(), maxf(room, 0.0)); st["raw_spice"] = st.get("raw_spice", 0.0) + got

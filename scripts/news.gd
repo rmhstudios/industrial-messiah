@@ -5,16 +5,24 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["0.6.0", [
+		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand."],
+		["Tablets remember how high the machines were raised", ""],
 		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
 		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
 		["Some land is richer", "Rich ground gives up its manna faster, and it lies beside the rocks of the outer fields. Switch on Fertility on the map to see it. Serpents hear you sooner there."],
+		["Each house is a friend or an enemy", "Gifts and filled contracts win it over, digging in its fields angers it. What one house gains, its rival takes from you."],
+		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],
+		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
+	]],
+	["0.5.3", [
 		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],
-		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen."],
+		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen, or has taken its load."],
 		["Merchants camp in the garden", "From rank 2 on. Bring them 20 of one thing you make, and its price rises."],
 		["Buildings are solid where you see them", "Walk under arches and between pillars, and stand on ledges and roofs."],
 		["A steadier view in first person", ""],
 		["The health gauge is filled again above 60", ""],
 		["The rank bar is no longer black at its right end", ""],
+		["A server that saves nothing starts again after an update", ""],
 	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],

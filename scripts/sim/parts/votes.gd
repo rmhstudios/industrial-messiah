@@ -9,10 +9,10 @@ var _news := []                    ## of the open one: [void options, voters] as
 var _open := false                 ## the first of them has been asked
 var _still := 0.0                  ## seconds in which the last result is read, before the next is asked
 
-## False: this very question is open or waiting. `done.call(result, vote)` comes once, unless it is dropped. `silent`, `firm`: see Vote.
-func ask(key: String, question: String, options: Array, voters: Array, seconds: float, done: Callable, silent := -1, firm := -1) -> bool:
+## False: this very question is open or waiting. `done.call(result, vote)` comes once, unless it is dropped. The rest: see Vote.
+func ask(key: String, question: String, options: Array, voters: Array, seconds: float, done: Callable, silent := -1, firm := -1, first := -1, take_ := Callable()) -> bool:
 	if options.size() < 2 or options.size() > 9 or _line.any(func(q): return q[0] == key): return false
-	var v := Vote.open(question, options, voters, seconds, silent, firm); for p in voters: if s.players.has(p): v.names[p] = s.players[p].name
+	var v := Vote.open(question, options, voters, seconds, silent, firm); v.first = first; v.take = take_; for p in voters: if s.players.has(p): v.names[p] = s.players[p].name
 	_line.append([key, v, done]); _next(); return true
 ## Takes a question back, and nobody hears a result.
 func drop(key: String) -> void:

@@ -531,7 +531,7 @@ func _key() -> String:
 		"deeds": return "%d" % Settings.achievements.size()
 		"market":
 			if market_tab == 1: return _fleet_key()
-			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
+			if market_tab == 2: return "%d%s" % [s.level, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
 ## Somebody else changed what this window shows. It is made anew once your button is up: a click or a pull under way would be lost with what it was on.
@@ -683,12 +683,22 @@ func _market(c: Control) -> void:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
 			for i in s.contracts.size():
 				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
-			v.add_child(UI.caps("Standing", 15)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := UI.card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 14, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("angered half as easily" if s.rep[i] >= 40 else "", 13, UI.GOOD)); r.add_child(UI.gap()); var wr := UI.label("", 14, UI.BAD); r.add_child(wr); live.append(func(): var f: Feature = w.feature("wrath"); var k: float = 100.0 * f.wroth[i] / f.full; wr.text = "Wrath %d %%" % k if k >= 1.0 else ""); live.back().call(); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 13)); v.add_child(p)
+			for i in 4: v.add_child(_house(i))
 		3:
 			_rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): var d: Dictionary = Data.ERGS[i]; var p := UI.card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s manna, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 14, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
 		4:
 			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := UI.card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
+## How one house thinks of you, what changed that last, and what a gift to it costs now. Neutral is in the middle of the bar.
+const BOND := {sworn = UI.BAD, hostile = UI.BAD, neutral = UI.AMBER, friend = UI.GOOD, ally = UI.GOOD}
+func _house(i: int) -> Control:
+	var p := UI.card(12); var r := UI.h(18); p.add_child(r); var f: Feature = w.feature("wrath"); var a := UI.v(1); a.custom_minimum_size.x = 170; r.add_child(a); a.add_child(UI.label(Data.HOUSES[i].name, 15)); a.add_child(UI.label("Rival: " + Data.HOUSES[Wrath.rival(i)].name.trim_prefix("House of "), 13, UI.DIM))
+	var b := UI.v(5); b.custom_minimum_size.x = 340; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(340, 12), UI.AMBER); b.add_child(g); var t := UI.h(8); b.add_child(t); var k := UI.label("", 14, UI.BONE, "body", 600); t.add_child(k); t.add_child(UI.gap()); var y := UI.label("", 13, UI.DIM); t.add_child(y)
+	r.add_child(UI.gap()); var u := UI.label("", 14, UI.GOOD); r.add_child(u); var o := UI.button("", func(): Net.send("gift", [i]), false, 13); r.add_child(o)
+	live.append(func():
+		var x: float = w.st.rep[i]; var n := Wrath.bond(x); var q: Array = f.why[i] if f.why else []; var c: float = f.gift_price(i); g.value = (x + 100.0) / 200.0; g.color = BOND[n]; k.text = Data.BONDS.names[n]
+		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0)
+	live.back().call(); return p
 func _stores(c: Control) -> void:
 	_head(c, "Stores", _count("Capacity %s of each" % UI.short(w.st.cap))); _press(c); var g := UI.grid(3, 10); _scroll(c, g, Vector2(796, 400))
 	_rows(Data.ITEMS.keys(), func(k): var p := UI.card(12); p.custom_minimum_size = Vector2(252, 60); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var l := UI.label("", 13, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 13); r.add_child(b); live.append(func(): l.text = "%s   made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.fac.store_near(w.player.p2()) != null and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p))
@@ -709,7 +719,7 @@ func _machine(c: Control) -> void:
 			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
 			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
-			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
+			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0) * (Data.psalm(w.st.psalms, "skill") if b.tier > 1 else 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))

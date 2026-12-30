@@ -48,7 +48,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Streams, refiner's fires, refineries, craftsmen's halls, Tower of Babel |
 | The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one cherub in time. The leviathan dies of one strike, the behemoth limps home |
-| People want what you have | Four houses with their own raid mix, two fields each. What you do on their land angers them, and they answer there. A good standing halves that, a gift takes some of it away, and a contract angers the rival of whoever is glad of it |
+| People want what you have | Four houses with their own raid mix, two fields each. Each thinks of the crew somewhere between sworn enemy and ally, and that decides what it sends. Digging on its land lowers it, contracts and gifts raise it and cost its rival, so nobody has more than two allies |
 | A low price is an errand, not a wait | From rank 2 on merchants are camped somewhere in the garden. Bring them 20 of one thing and its price rises at once, up to 125 % of its value. Then they move on, and never take the same thing twice in a row, so nobody lives off one product. Waiting works as well, and nobody has to go |
 | Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
 | Nobody has to walk behind | Whatever one of you drives or flies takes friends along, with their hands free: they fight, look and leap off when they like, and keep its speed. On a serpent it is a game: hold it back so that they can climb on, turn hard for long and the last one flies off |
@@ -118,12 +118,14 @@ None of them is needed, and none makes a crew much faster: with an ass for every
 
 ## Raids
 
-No clock sends anybody. Every decision has its weight in wrath (`Data.WRATH`), and the house that is angry the most answers. Whoever builds, plans or trades at home is left alone.
+No clock sends anybody. Every house has one relationship with the crew, `Sim.rep` from -100 to 100, and each decision moves it once (`Data.BONDS`). Friends and allies send nobody, neutral houses parties, hostile ones raids as well, and a sworn enemy raids sooner and with more. **How it stands says what may come, a second number says when:** whatever lowers the relationship also stirs that house up (`Data.WRATH`), and only when that is full does it come. Players are not shown it. Whoever builds, plans or trades at home is left alone, even by a sworn enemy.
 
-- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how angry each of them is.
-- **A raid** comes for the base when a house has had enough, from rank 3 on and at most once in half an hour. The first follows four minutes after rank 3. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
+Two pairs of rivals keep it at two allies: next to a friend its rival is neutral at most, in whatever order things happen (`Wrath.move`). Gifts double for each further one to the same house and fall back a step an hour, so talents alone do not buy peace for good.
 
-At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
+- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how each of them stands with you.
+- **A raid** comes for the base when a hostile house has had enough, from rank 3 on and at most once in half an hour, 20 minutes for a sworn enemy. The first follows four minutes after rank 3, from whoever likes the crew least, though nobody may be hostile: it is the lesson. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
+
+At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends two fighters who are alone with an up-to-date sword: one only runs up and swings, wins the first raid and loses most from rank 5 on. The other guards and parries, and wins four of five.
 
 ## The chronicle and the goat
 

@@ -10,7 +10,7 @@ const CMDS := {
 	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
-	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
 	ent_remove = ["Removes what you look at, or the one with that number.", C, [""], "[number]"], ent_remove_all = ["Removes all of a kind.", C, ["thing"], "<kind>"],
@@ -271,6 +271,10 @@ func _do_raid(q: Ask) -> void:
 	var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), D.small, D.large, 1.0); if k == "" and q.word(0) != "" or is_nan(n): _usage(q, "raid"); return
 	if s.raid or s.calm(): _no(q, "A raid is under way" if s.raid else _calm()); return
 	s.start_raid(int(k) if k != "" else -1, n); _did(q)
+func _do_relation(q: Ask) -> void:
+	var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), -100.0, 100.0, NAN); if k == "" and q.word(0) != "all" or is_nan(n): _usage(q, "relation"); return
+	for h in [int(k)] if k != "" else range(4): s.parts.wrath.move(h, n, "told")
+	_did(q, ", ".join(range(4).map(func(h): return "%s %d" % [Data.HOUSES[h].name.trim_prefix("House of "), s.rep[h]])))
 func _do_plague(q: Ask) -> void:
 	var g: Plagues = s.parts.plagues
 	if q.word(0) in ["end", "0"]:

@@ -88,6 +88,16 @@ Late stores are always full, so digging more is worth nothing by itself. That is
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. A bot that starves one line of another can stand for hours where a person would look and lay a stream: when a row jumps, read its `--verbose` log before changing a number. Treat the first real playtests as more important than these tables.
 
+`houses=1` plays a crew with two allies and two neutral houses: no raids, half of the parties, nothing of what raids leave, and contracts at what allies pay. Four houses offer in turn, so that is 15 % more on average. No gift is in it, because contracts alone get there. `houses=-1` plays four sworn enemies: a raid in 20 minutes, a quarter larger. Shortest of the rows of `balance.sh`, in minutes, 1800 is the limit:
+
+| | Shortest |
+|---|--:|
+| As ever | 1815 |
+| Two allies (`houses=1`) | 1862 |
+| Four sworn enemies (`houses=-1`) | 1809 |
+
+Peace is no short cut: the time it saves is worth less than what raids leave. Whoever raises `BONDS.pays` or `BONDS.large` plays both again.
+
 ## Defence
 
 Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody is at: 40 smelters and 12 turbines, with its defences around them. `all` prints this table. Buildings lost, on average over four raids, by rank and by what defends:
@@ -128,6 +138,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

@@ -33,6 +33,7 @@ const ROWS := {
 	joined = [14, ["And there came one out of the east whose name was {who}, and asked where the water was.", "And {who} was added unto them.", "And {who} came into the garden, and touched all things.", "And there was one more in the garden, and the same was hungry."]],
 	horn = [10, ["And {who} blew the horn, that the serpent might know the hour.", "And the horn was sounded of {who}, and it was not music.", "And {who} lifted up the horn {n} times.", "And the horn was heard in all the garden, and under it."]],
 	lost = [9, ["And there was smoke where {what} had been.", "And they counted what was left, and it was soon done.", "And, lo, the smoke of the country went up as the smoke of a furnace."]],   # Gen 19:28
+	toll = [30, ["And {who} gave {what} that which they asked, and they went, and spake well of {who}.", "A gift in secret pacifieth anger: and this was not in secret, neither was it a gift.", "And {what} went home heavier than they came, and smote no man."]],   # Prov 21:14
 	raid = [7, ["And {what} stood afar off, and sharpened that which they had.", "And a noise was heard, and {what} were behind it.", "And {what} came uninvited, as is their way."]],
 	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
 	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
@@ -81,7 +82,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key == "robbed" else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "toll"] else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -89,7 +90,7 @@ static func what(key: String, data: Array) -> String:
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
-		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"sold":
 			if not (x is float or x is int): return str(x)
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")

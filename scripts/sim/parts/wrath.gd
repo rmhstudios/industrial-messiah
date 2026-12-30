@@ -1,13 +1,25 @@
 class_name Wrath extends Part
-## What the crew decides angers the house whose land it touches, and that house answers there: with a party whenever its wrath has grown by a step,
-## with a raid on the base when it is full. No clock sends anybody: whoever decides nothing is left alone. The numbers are in Data.WRATH.
+## What each house thinks of the crew, and what comes of it. Everything the crew does moves one relationship per house, `Sim.rep`, from sworn enemy to ally: see Data.BONDS.
+## Whatever lowers it also stirs that house up, in points that nobody is shown: see Data.WRATH. How it stands with you says what it may send, and how stirred up it is says when:
+## a party each time that has grown by a step, a raid on the base when the measure is full. No clock sends anybody: whoever does nothing is left alone.
 ## It also knows every band of raiders there is, so that whatever counts them or sends them home means those of one band.
 
-const W := Data.WRATH
-var full_of := [0.0, 0.0, 0.0, 0.0]   ## the wrath of each house. At `full()` it raids
+const W := Data.WRATH; const B := Data.BONDS
+const OLD := 0.3                      ## what a point of wrath in a world from before takes from the relationship
+## What moved a relationship, in words for players.
+const WHY := {dig = "a load dug by hand", giant = "a giant on its land", load = "loads of the autopilot", charter = "a charter on its land", wreck = "a lost harvester taken", stronghold = "a stronghold broken", failed = "a contract failed",
+	filled = "a contract filled", gift = "a gift", rival = "a favour to its rival", heal = "left in peace", captain = "its captain fell", told = "somebody said so"}
+var last := [[], [], [], []]          ## what moved each relationship last, and by how much: [key of WHY, change]
+var dear := [0.0, 0.0, 0.0, 0.0]      ## seconds until a gift to that house costs what the first did
+var truce := [0.0, 0.0, 0.0, 0.0]     ## seconds of peace that are left after its captain fell
+var quiet := [0.0, 0.0, 0.0, 0.0]     ## seconds since the last deed against it
+var held := [0, 0, 0, 0]              ## how many of its strongholds are broken
+var eased := 0.0                      ## seconds until loads of the autopilot count again
+var full_of := [0.0, 0.0, 0.0, 0.0]   ## how stirred up each house is. At `need()` it raids, if it is hostile
 var grown := [0.0, 0.0, 0.0, 0.0]     ## by how much since its last party. Below 0: a gift is worth more than what was done
 var party_t := 0.0                    ## seconds until another party may come
 var coming := -1                      ## the house whose raid is only waiting for `Sim.raid_t`
+var lesson := false                   ## it is the first of all, which comes however that house thinks of you
 var parties := 0                      ## how many have come. The first is a small one
 var towed := []                       ## numbers in Data.WRECKS that somebody has hooked on before
 ## id -> {kind: "party", "raid" or "hold", house, at, from: where they came from, t: seconds of `state`, after: what they want, or 0, ...}. A party's state is
@@ -15,7 +27,64 @@ var towed := []                       ## numbers in Data.WRECKS that somebody ha
 var bands := {}
 var _ids := 1; var _ask := [{}, {}, {}, {}]; var _fleet := 1.0; var _came := -1e9   ## _ask: the last decision against each house that has a place: {what, id or at, sure}. _fleet: points that autopilots may still bring. _came: when the last raid was sent
 
-# ---------------------------------------------------------------- what angers whom
+# ---------------------------------------------------------------- how it stands with whom
+## "sworn", "hostile", "neutral", "friend" or "ally".
+static func bond(x: float) -> String:
+	var r := "sworn"; for k: String in B.levels: if x >= B.levels[k]: r = k
+	return r
+static func rival(house: int) -> int: return (house + 2) % 4
+func friendly(house: int) -> bool: return s.rep[house] >= B.levels.friend
+## Nobody of theirs sets out against you.
+func at_peace(house: int) -> bool: return truce[house] > 0.0 or friendly(house)
+## Do they raid at all?
+func hostile(house: int) -> bool: return truce[house] <= 0.0 and s.rep[house] < B.levels.neutral
+## The one place where a relationship changes. In a truce it stays neutral at least, and next to a friend its rival is neutral at most.
+func move(house: int, to: float, why: String, loud := true) -> void:
+	var was: float = s.rep[house]; to = clampf(to, B.levels.neutral if truce[house] > 0.0 else -100.0, B.levels.friend - 1.0 if friendly(rival(house)) else 100.0); if to == was: return
+	s.rep[house] = to; last[house] = [why, roundi(to - was)]; var k := bond(to)
+	if loud and k != bond(was): s.toast("%s is now %s: %s" % [Data.HOUSES[house].name, {sworn = "a sworn enemy", friend = "a friend", ally = "an ally"}.get(k, k), WHY[why]], "good" if to > was else "bad")
+## Something done to a house, or for it. What is good for one is first of all bad for its rival.
+func deed(house: int, what: String) -> void:
+	var n: float = B[what]; if n < 0.0: quiet[house] = 0.0
+	else: move(rival(house), s.rep[rival(house)] + B.rival, "rival"); anger(rival(house), W.filled)
+	move(house, s.rep[house] + n, what)
+## What a gift costs whoever has that rank and size of crew. `step`: how many of the last ones that house still remembers.
+static func price_at(rank: int, mul: float, step: int) -> float: return snappedf(200.0 * pow(2.1, minf(rank, 12)) * mul, 10.0) * pow(B.dearer, step)
+func step_of(house: int) -> int: return ceili(dear[house] / B.cool)
+func price(house: int) -> float: return price_at(s.level, s.cost_mul(), step_of(house))
+func gift(p: Sim.P, house: int) -> void:
+	var c := price(house); if s.rep[house] >= 100.0: return
+	if s.credits < c: s.toast("A gift to them costs %s talents" % Data.fmt(c), "bad", p.peer); return
+	s.credits -= c; dear[house] = minf(dear[house] + B.cool, B.cool * 20.0); deed(house, "gift"); soothe(house)
+func filled(house: int) -> void: deed(house, "filled")
+func failed(house: int) -> void: deed(house, "failed"); anger(house, W.failed)
+## `Raids` and the keeps tell when they break one. As long as you hold it their raids are smaller.
+func stronghold(house: int, at: Vector2) -> void: held[house] += 1; deed(house, "stronghold"); anger(house, W.stronghold, {what = "stronghold", at = at})
+func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
+## The captain in the keep of that house has fallen. Whoever calls him back and fells him again while they keep the peace changes nothing about it.
+func captain(house: int) -> void:
+	if truce[house] > 0.0: return
+	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keepeth the peace for %d hours: its captain fell" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
+## What a contract with that house pays, of the usual.
+func pays(house: int) -> float: return B.pays.get(bond(s.rep[house]), 1.0)
+## Another house is at the walls: who sends fighters to help, or -1. The best friend of those who are allies.
+func ally_for(foe: int) -> int:
+	var best := -1; for h in 4: if h != foe and s.rep[h] >= B.levels.ally and (best < 0 or s.rep[h] > s.rep[best]): best = h
+	return best
+## How large a raid of that house is, of the usual.
+func might(house: int) -> float: return (B.large if bond(s.rep[house]) == "sworn" else 1.0) * maxf(0.2, 1.0 - B.held * held[house])
+## In a world from before two rivals may both be friends.
+func _pairs() -> void: for h in 4: if friendly(h) and s.rep[rival(h)] >= s.rep[h]: s.rep[h] = B.levels.friend - 1.0
+## Once a second, whatever day it is.
+func _bonds_second() -> void:
+	_pairs(); eased = maxf(0.0, eased - 1.0)
+	for h in 4:
+		dear[h] = maxf(0.0, dear[h] - 1.0); quiet[h] += 1.0
+		if truce[h] > 0.0: truce[h] -= 1.0; if truce[h] <= 0.0: truce[h] = 0.0; s.toast("The truce with the %s is over" % Data.HOUSES[h].name, "bad")
+		if quiet[h] < B.calm: continue
+		quiet[h] = 0.0; if s.rep[h] < 0.0: move(h, minf(0.0, s.rep[h] + B.heal), "heal")
+
+# ---------------------------------------------------------------- what stirs up whom
 ## The house of the field there, or of the nearest.
 func house_at(q: Vector2) -> int:
 	var i := s.spice.erg_at(q); var bd := INF; if i >= 0: return i % 4
@@ -23,52 +92,54 @@ func house_at(q: Vector2) -> int:
 	return i % 4
 ## What a full measure is for as many as are here.
 func full() -> float: return W.raid * (1.0 + W.more * (maxi(1, s.players.size()) - 1))
-## How much of it a house feels: 1 if it does not know you, half from a standing of 40 on, more if you have offended it.
-func grudge(house: int) -> float: return maxf(W.friend, 1.0 - s.rep[house] / 80.0)
-## Before rank 3 nobody raids, so it stops just short of that. Parties go on.
+## And for that house: a sworn enemy does not wait for all of it.
+func need(house: int) -> float: return full() * (B.sworn if bond(s.rep[house]) == "sworn" else 1.0)
+## A friend is not stirred up by anything, nor is a house that keeps the peace. Before rank 3 nobody raids, so it stops just short of that. Parties go on.
 func anger(house: int, n: float, ask := {}) -> void:
-	n *= grudge(house) * s.mod("raids"); if n <= 0.0: return
+	n *= s.mod("raids"); if n <= 0.0 or at_peace(house): return
 	full_of[house] += n; grown[house] += n; if s.level < 3: full_of[house] = minf(full_of[house], full() - 1.0)
 	if ask: _ask[house] = ask
-func dug(e: Sim.Ent) -> void: e.wroth = true; anger(house_at(e.pos), W.giant if Data.GIANTS.has(e.sub) else W.dig, {what = "dig", id = e.id})
+func dug(e: Sim.Ent) -> void: var k := "giant" if Data.GIANTS.has(e.sub) else "dig"; var h := house_at(e.pos); e.wroth = true; deed(h, k); anger(h, W[k], {what = "dig", id = e.id})
 ## An autopilot has unloaded. What it still carries of a load that a house saw dug by hand counts no second time.
 func brought(e: Sim.Ent) -> void:
 	if e.wroth: e.wroth = false; return
-	var n := minf(W.load, _fleet); if n > 0.0 and e.dug.is_finite(): _fleet -= n; anger(house_at(e.dug), n, {what = "load", id = e.id})
-func chartered(field: int) -> void: anger(field % 4, W.charter, {what = "charter", at = Data.erg_center(field)})
+	if not e.dug.is_finite(): return
+	var h := house_at(e.dug); var n := minf(W.load, _fleet); if n > 0.0: _fleet -= n; anger(h, n, {what = "load", id = e.id})
+	quiet[h] = 0.0; if eased <= 0.0: eased = B.loads; deed(h, "load")
+func chartered(field: int) -> void: deed(field % 4, "charter"); anger(field % 4, W.charter, {what = "charter", at = Data.erg_center(field)})
 ## They lie in wait for it, whatever else was done to them.
-func hooked(e: Sim.Ent) -> void: if not e.home in towed: towed.append(e.home); anger(house_at(e.pos), W.wreck, {what = "wreck", id = e.id, sure = true})
-func stronghold(house: int, at: Vector2) -> void: anger(house, W.stronghold, {what = "stronghold", at = at})
-## A bargain has no place: it counts, and whoever is angry comes after the next decision that has one. Hiddekel and Pison are rivals, Gihon and Euphrates.
-func filled(house: int) -> void: anger((house + 2) % 4, W.filled)
-func failed(house: int) -> void: anger(house, W.failed)
+func hooked(e: Sim.Ent) -> void: if not e.home in towed: towed.append(e.home); deed(house_at(e.pos), "wreck"); anger(house_at(e.pos), W.wreck, {what = "wreck", id = e.id, sure = true})
 ## However many are sent at once, they buy no more than one gift's worth of quiet beforehand.
 func soothe(house: int) -> void: full_of[house] = maxf(0.0, full_of[house] - W.gift); grown[house] = maxf(-W.gift, grown[house] - W.gift)
-## Whoever is angry the most. Where nobody is angry yet any of them, a friend next to never.
+## The house that likes you least. Of several the one that is stirred up the most, or any of them. One that keeps the peace only if they all do.
 func angriest() -> int:
-	if full_of.max() > 0.0: return full_of.find(full_of.max())
-	var l := range(4).map(func(h): return maxf(0.05, 1.0 - s.rep[h] / 80.0)); var x: float = s.rng.randf() * (l[0] + l[1] + l[2] + l[3])
-	for h in 4: x -= l[h]; if x <= 0.0: return h
-	return 3
+	var l := range(4).filter(func(h): return truce[h] <= 0.0); if l.is_empty(): l = range(4)
+	var least: float = l.map(func(h): return s.rep[h]).min(); l = l.filter(func(h): return s.rep[h] == least); var most: float = l.map(func(h): return full_of[h]).max()
+	l = l.filter(func(h): return full_of[h] == most); return l[s.rng.randi() % l.size()]
 ## Rank 3 is a decision, too: the first raid is on its way, whatever was done until now.
-func grown_up() -> void: if s.raid_t < W.never: coming = angriest(); s.raid_t = W.first
+func grown_up() -> void: if s.raid_t < W.never: coming = angriest(); lesson = true; s.raid_t = W.first
 
 # ---------------------------------------------------------------- who comes when
 ## Asked every second: the house that raids now, or -1. A minute goes by between the last drop and the horn, and the raid waits until a party is gone.
 func due() -> int:
 	if s.level < 3 or s.mod("raids") <= 0.0: return -1
-	if coming < 0 and s.raid_t <= W.warn and full_of.max() >= full(): coming = angriest(); s.raid_t = W.warn
+	if coming >= 0 and not lesson and not hostile(coming): coming = -1   # they think better of you by now
+	if coming < 0:
+		for h in 4: if _raids(h) and (coming < 0 or full_of[h] / need(h) > full_of[coming] / need(coming)): coming = h
+		if coming >= 0: s.raid_t = W.warn
 	if coming >= 0 and fighting(): s.raid_t = maxf(s.raid_t, W.warn)
 	return coming if s.raid_t <= 0.0 else -1
+## Enough was done to it, and enough time has gone by since the last raid. A sworn enemy rests less.
+func _raids(h: int) -> bool: return hostile(h) and full_of[h] >= need(h) and s.raid_t <= W.warn + (W.raid_rest - B.rest if bond(s.rep[h]) == "sworn" else 0.0)
 ## A raid was sent. What share of the usual salvage it will leave.
 func sent(house: int, great := false) -> float:
-	var share := clampf((s.time - _came) / W.fair, 0.0, 1.0); full_of[house] = 0.0; grown[house] = 0.0; coming = -1; _came = s.time
+	var share := clampf((s.time - _came) / W.fair, 0.0, 1.0); full_of[house] = 0.0; grown[house] = 0.0; coming = -1; lesson = false; _came = s.time
 	s.raid_t = maxf(s.raid_t, W.raid_rest); party_t = maxf(party_t, W.rest); return 1.0 if great else share
 func fighting() -> bool: return bands.values().any(func(b): return b.kind == "party")
 func second() -> void:
-	var k := s.mod("raids"); _fleet = minf(1.0, _fleet + 1.0 / W.loads); party_t = maxf(0.0, party_t - k)
+	_bonds_second(); var k := s.mod("raids"); _fleet = minf(1.0, _fleet + 1.0 / W.loads); party_t = maxf(0.0, party_t - k)
 	if k <= 0.0 or party_t > 0.0 or coming >= 0 or not s.raid.is_empty() or s.raid_t > W.never: return
-	var best := -1; for h in 4: if (grown[h] >= W.step or _ask[h].has("sure")) and (best < 0 or grown[h] > grown[best]) and _there(h): best = h
+	var best := -1; for h in 4: if not at_peace(h) and (grown[h] >= W.step or _ask[h].has("sure")) and (best < 0 or grown[h] > grown[best]) and _there(h): best = h
 	if best >= 0: _set_out(best)
 ## Can the last thing that angered them still be found where it was done? Somebody digs there, tows it, or is about in the new field.
 func _there(h: int) -> bool:
@@ -101,7 +172,8 @@ func muster(kind: String, house: int, at: Vector2, budget: float, opts := {}) ->
 		var x := s.rng.randi_range(1, maxi(1, sum)); var pick := "raider"
 		for k in comp: x -= 0 if no.call(k) else comp[k]; if x <= 0 and not no.call(k): pick = k; break
 		var e := s.spawn("enemy", at + Vector2(s.rng.randf_range(-far, far), s.rng.randf_range(-far, far)), pick); e.house = house; e.maxhp = Data.ENEMIES[pick].hp * (1.0 + s.level * 0.07) * s.difficulty; e.hp = e.maxhp; e.state = "walk"
-		e.band = id; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); left -= Data.ENEMIES[pick].cost; room -= 1
+		e.band = id; e.pay = opts.get("pay", 1.0); e.post = e.pos; e.leash = opts.get("leash", 0.0); if kind == "party" and Data.RAIDS.way[house] == "shoot" and Data.ENEMIES[pick].range > 6.0: e.way = Raids.WAYS.find("shoot")   # her archers keep away here too
+		left -= Data.ENEMIES[pick].cost; room -= 1
 	return id
 ## All of them are gone, and nothing is said about it.
 func drop(id: int) -> void:
@@ -160,7 +232,8 @@ func tick(dt: float) -> void:
 func _party(id: int, b: Dictionary, dt: float) -> void:
 	if s.calm(): drop(id); return
 	if b.state == "gather":
-		b.t -= dt; if b.t <= 0.0: _come(id, b)
+		b.t -= dt; if at_peace(b.house): bands.erase(id)
+		elif b.t <= 0.0: _come(id, b)
 		return
 	var L := of_band(id); if L.is_empty(): _free(b, true); bands.erase(id); s.happen("party_won", "", [b.house]); return
 	var on := L.filter(Sim.on_foot); if on: b.at = on.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / on.size()   # not where an eagle bears one of them
@@ -204,31 +277,47 @@ func _free(b: Dictionary, say := false) -> void:
 
 # ---------------------------------------------------------------- told and kept
 ## bands: [id, kind, house, x, z, how many live, id of what they are after]. Nobody lives as long as they gather. chains: [harvester, seconds until its load is gone].
+## why: `last`. gift: how many gifts each house still remembers. truce: seconds, in whole minutes. The relationships are in the state of the world.
 func state() -> Dictionary:
-	var l := []; var held := []
+	var l := []; var fast := []
 	for id: int in bands:
 		var b: Dictionary = bands[id]; if b.kind == "hold": continue
-		var L := of_band(id); var at: Vector2 = b.at if L.is_empty() else L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size(); l.append([id, b.kind, b.house, roundi(at.x), roundi(at.y), L.size(), b.after]); if b.hold: held.append([b.hold.id, ceili(b.hold.left)])
-	if l.is_empty() and full_of.max() <= 0.0: return {}
-	var d := {w = full_of.map(func(x): return floori(x)), full = ceili(full()), bands = l}; if held: d.chains = held
+		var L := of_band(id); var at: Vector2 = b.at if L.is_empty() else L.reduce(func(sum, e): return sum + e.pos, Vector2.ZERO) / L.size(); l.append([id, b.kind, b.house, roundi(at.x), roundi(at.y), L.size(), b.after]); if b.hold: fast.append([b.hold.id, ceili(b.hold.left)])
+	var d := {}; if l: d.bands = l
+	if fast: d.chains = fast
+	if last.any(func(q): return q): d.why = last
+	if dear.max() > 0.0: d.gift = range(4).map(step_of)
+	if truce.max() > 0.0: d.truce = truce.map(func(x): return ceili(x / 60.0) * 60)
 	return d
-## No more of a fight is saved than of a raid: whoever is out there has gone when the world is opened again.
+## No more of a fight is saved than of a raid: whoever is out there has gone when the world is opened again. `bonds` says that `Sim.rep` is the one relationship:
+## before that there was wrath beside it, and nothing said so.
 func keep() -> Dictionary:
 	var d := {}
 	if full_of.max() > 0.0: d.w = full_of.duplicate()
 	if grown.any(func(x): return x != 0.0): d.grown = grown.duplicate()
 	if party_t > 0.0: d.rest = party_t
-	if coming >= 0: d.coming = coming
+	if coming >= 0: d.coming = coming; d.lesson = lesson
 	if parties: d.parties = parties
 	if towed: d.towed = towed.duplicate()
 	if _came > 0.0: d.came = _came
+	if last.any(func(q): return q): d.why = last.duplicate(true)
+	if dear.max() > 0.0: d.dear = dear.duplicate()
+	if truce.max() > 0.0: d.truce = truce.duplicate()
+	if held.max() > 0: d.held = held.duplicate()
+	if s.rep.any(func(x): return x < 0.0): d.quiet = quiet.duplicate()
+	if eased > 0.0: d.eased = eased
+	if d or s.rep.any(func(x): return x != 0.0): d.bonds = 1
 	return d
 static func _num(x: Variant, lo: float, hi: float, other: float) -> float: return clampf(x, lo, hi) if (x is float or x is int) and is_finite(x) else other
+static func _four(x: Variant, lo: float, hi: float) -> Array: return range(4).map(func(i): return _num(x[i], lo, hi, 0.0)) if x is Array and x.size() == 4 else [0.0, 0.0, 0.0, 0.0]
 func take(d: Dictionary) -> void:
 	for id: int in bands.keys(): drop(id)
 	_ask = [{}, {}, {}, {}]; _fleet = 1.0
-	for i in 4:
-		full_of[i] = _num(d.w[i], 0.0, 1e6, 0.0) if d.get("w") is Array and d.w.size() == 4 else 0.0
-		grown[i] = _num(d.grown[i], -W.gift, 1e6, 0.0) if d.get("grown") is Array and d.grown.size() == 4 else 0.0
+	full_of = _four(d.get("w"), 0.0, 1e6); grown = _four(d.get("grown"), -W.gift, 1e6); dear = _four(d.get("dear"), 0.0, B.cool * 20.0); truce = _four(d.get("truce"), 0.0, B.truce); quiet = _four(d.get("quiet"), 0.0, B.calm)
+	held = _four(d.get("held"), 0.0, 4.0).map(func(x): return int(x)); eased = _num(d.get("eased"), 0.0, B.loads, 0.0); lesson = d.get("lesson") is bool and d.lesson
+	last = range(4).map(func(i): return [d.why[i][0], roundi(_num(d.why[i][1], -200.0, 200.0, 0.0))] if d.get("why") is Array and d.why.size() == 4 and d.why[i] is Array and d.why[i].size() == 2 and d.why[i][0] is String and WHY.has(d.why[i][0]) else [])
+	var rep := _four(s.rep, -100.0, 100.0)
 	party_t = _num(d.get("rest"), 0.0, W.rest, 0.0); coming = int(_num(d.get("coming"), -1.0, 3.0, -1.0)); parties = int(_num(d.get("parties"), 0.0, 1e6, 0.0)); _came = _num(d.get("came"), -1e9, s.time, -1e9)
-	towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []
+	if not d.has("bonds"):   # a world from before: what wrath there was is in the relationship, and nobody wakes up to a sworn enemy or to a raid that was due
+		rep = range(4).map(func(i): return maxf(B.levels.neutral - 1.0, roundf(rep[i] - OLD * full_of[i]))); full_of = _four(null, 0.0, 0.0); grown = _four(null, 0.0, 0.0); lesson = coming >= 0 and s.raids_won == 0; if not lesson: coming = -1
+	s.rep = rep; _pairs(); towed = d.towed.filter(func(i): return i is int and i >= 0 and i < Data.WRECKS.size()) if d.get("towed") is Array else []

@@ -8,7 +8,7 @@ class P:
 	var peer := 1; var name := "Worker"; var pos := Vector3.ZERO; var yaw := 0.0; var pitch := 0.0; var anim := 0
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
-	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
+	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var heavy := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	var place := 0             ## which of the places round the shack is theirs when they come or rise. Nobody else here has it
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
@@ -30,7 +30,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
-	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var chain := 0; var wroth := false; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
+	var call := 0.0; var span := 1.0; var veer := 0.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0; var by := ""; var band := 0; var pay := 1.0; var post := Vector2.ZERO; var leash := 0.0; var goal := Vector2.ZERO; var reach := 0.0; var chain := 0; var wroth := false; var way := 0; var heart := 1.0; var again := 0.0; var owes := false; var turn := 0.0; var firm := -1e9; var row := 0; var row_t := -1e9; var dug := Vector2.INF   ## by: name of the last player who struck a worm. Giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it. Raiders: band: which they came with, see Wrath, pay: what one is worth of the usual, way: how they fight, one of Raids.WAYS, heart: 0 once their leader has fallen, then they guard no more, firm: until when no blow staggers them, row, row_t: quick blows since they last guarded, and when the last was, auto: would step aside from a slow blow now, the rest as in a row of native/src/foes.rs. Harvesters: the band whose chains hold it, whether a house has seen this load, where it dug last
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -79,6 +79,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
 	offering = "res://scripts/sim/parts/offering.gd",
+	raids = "res://scripts/sim/parts/raids.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -391,7 +392,7 @@ func slow_state() -> Dictionary:
 	var md := {}
 	for k in Data.MODS: var m := mod(k); if m != 1.0: md[k] = m
 	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
-		threat = threat, raid = raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, brought = brought, gear = gear, pin = pin, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
+		threat = threat, raid = parts.raids.told() if parts.has("raids") else raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, brought = brought, gear = gear, pin = pin, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
 		players = ps, stat = stats, won = raids_won, done = finished, parts = ex, rules = rules, mods = md}
 
 func request(peer: int, act: String, a: Array) -> void:
@@ -475,7 +476,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				if e.driver == peer: _exit(p)
 				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
 				if e.auto: ach("autopilot"); stats.autos = 1
-		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [])
+		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [], a[3] if a.size() > 3 and a[3] is Array else null)
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
@@ -493,8 +494,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"accept": if a[0] < contracts.size() and not contracts[a[0]].on: contracts[a[0]].on = true; contracts[a[0]].left = 1200.0
 		"deliver": _deliver(p, a[0])
 		"gift":
-			var h: int = a[0]; var c: float = gift_cost()
-			if credits >= c: credits -= c; rep[h] = minf(100.0, rep[h] + 15.0); toast("%s accepts your gift." % Data.HOUSES[h].name, "good"); parts.wrath.soothe(h)
+			if a.size() == 1 and a[0] is int and a[0] >= 0 and a[0] < 4: parts.wrath.gift(p, a[0])
 		"shield":
 			if a[0] and mod("halo") <= 0.0: toast("No halo works now", "bad", peer); return
 			p.shield = a[0] and has_gear(p, "shield"); if a[0] and not p.shield and techs.has("shield"): toast("Make a halo at a carpenter's shop first", "bad", peer)
@@ -690,7 +690,8 @@ func _buy_giant(p: P, sub: String) -> void:
 	e.to = to; e.from = to + (to - home()).normalized() * 420.0; e.pos = e.from; e.span = 16.0; e.lift = 0.8; toast("The %s is coming in by air" % sub, "good"); if crane() == null: spawn("airlifter", e.from).state = "away"
 
 func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
-	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; return e
+	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; if raids_won == 0: e.heart = 0.0   # nobody guards or steps aside before you have won your first raid: that is for the blade alone
+	return e
 
 func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
@@ -785,7 +786,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
 			fx_others("parry", p.pos, 0, p.peer)
-			for e: Ent in ents.values(): if on_foot(e) and e.pos.distance_to(from) < 1.0: e.cd = 2.5; e.state = "stagger"; e.t = 0.0
+			for e: Ent in ents.values(): if on_foot(e) and e.pos.distance_to(from) < 1.0: reel(e, true, time)
 			happen("parry", p.name); return
 		n *= 0.25; fx_others("block", p.pos, 0, p.peer)
 	if p.shield and p.shield_hp > 0.0 and (not melee or n < 25.0):
@@ -821,7 +822,34 @@ func _craft(p: P, id: String) -> void:
 	if not can_afford(d.cost): toast("Not enough materials in company storage", "bad", p.peer); return
 	pay(d.cost); if not gear.has(p.name): gear[p.name] = []
 	gear[p.name].append(id); toast("%s is yours" % d.name, "good", p.peer); fx("gear", p.pos, id)
-func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
+## Such a one only a parry staggers: champions, leaders, and whoever has `firm` in `Data.ENEMIES`.
+static func steadfast(sub: String) -> bool: return sub == "champion" or Data.ENEMIES[sub].get("firm", false) or Data.ENEMIES[sub].get("lead", false)
+## Those raise a guard against a row of quick blows. A halo needs none.
+static func guards(sub: String) -> bool: return fences(sub) and not Data.ENEMIES[sub].shield
+## They fight hand to hand with whoever stands before them: they wait for their turn, and those who are not steadfast step aside.
+static func fences(sub: String) -> bool: return sub != "saboteur" and Data.ENEMIES[sub].range > 0.0 and Data.ENEMIES[sub].range < 6.0
+## The one rule for whatever staggers a raider, host and client alike: `e` is an Ent or what the client keeps of it, `now` their clock. A parry always does. A blow does not
+## while they stand firm: `Data.FIGHT.firm` seconds from the last stagger on.
+static func reel(e: Variant, parry: bool, now: float) -> bool:
+	if not parry and (steadfast(e.sub) or now < e.firm): return false
+	e.state = "stagger"; e.t = 0.0; e.cd = maxf(e.cd, 2.5 if parry else 0.9); e.firm = now + Data.FIGHT.firm; e.row = 0; e.owes = false; return true
+const ROW_GAP := 1.5   ## seconds after which the next quick blow begins a new row
+## What a blow with a blade does to them besides the harm, by the same rule for both. up: was their guard up, as whoever struck saw it.
+## -> what turned it: "halo", "guard", or "" and it went through.
+static func struck(e: Variant, heavy: bool, up: bool, now: float) -> String:
+	if heavy:
+		if not reel(e, false, now) and e.state == "guard": e.state = "open"; e.t = 0.0; e.owes = false
+		return ""
+	if Data.ENEMIES[e.sub].shield: return "halo"
+	if up:
+		if e.state == "guard": e.owes = true
+		return "guard"
+	if e.heart <= 0.0 or not guards(e.sub) or not e.state in ["walk", "wind", "aside"]: return ""
+	e.row = (e.row if now - e.row_t < ROW_GAP else 0) + 1; e.row_t = now
+	if e.row >= Data.FIGHT.guard and e.state == "walk": e.state = "guard"; e.t = 0.0; e.row = 0; e.owes = false
+	return ""
+## turned: whose guard was up, as they saw it.
+func _player_attack(p: P, heavy: bool, yaw: float, hits: Array, turned: Variant = null) -> void:
 	if p.vehicle or in_belly(p) or (p.cd > 0.0 and not trust): return
 	p.cd = 0.62 if heavy else 0.26
 	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)) * float(parts.scapegoat.might(p)); var any := false
@@ -830,9 +858,9 @@ func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
 			var d := e.pos - o
 			if (d.length() < 14.0 and hits.has(e.id)) if trust else (d.length() < (3.6 if heavy else 3.2) and (d.length() < 1.0 or f.dot(d.normalized()) > 0.35)):
 				any = true
-				if Data.ENEMIES[e.sub].shield and not heavy: fx_others("shield", terrain.at(e.pos) + Vector3.UP * 1.2, 0, p.peer); continue
+				var by := struck(e, heavy, e.id in turned if trust and turned != null else e.state == "guard", time); if by: fx_others("shield" if by == "halo" else "block", terrain.at(e.pos) + Vector3.UP * (1.2 if by == "halo" else 0.0), 0, p.peer); continue
 				if Data.ENEMIES[e.sub].shield: ach("slow_blade", p.peer)
-				hurt_enemy(e, dmg, p.peer); if heavy: e.state = "stagger"; e.t = 0.0; e.cd = maxf(e.cd, 0.9)
+				hurt_enemy(e, dmg, p.peer)
 		elif e.kind == "worm" and e.state in ["circle", "emerge"] and (e.pos.distance_to(o) < 30.0 and hits.has(e.id) if trust else e.pos.distance_to(o) < 13.0): any = true; hurt_worm(e, dmg * 0.8, p.name)
 	parts.plagues.blow(p); fx("swing_hit" if any else "swing", p.pos + Vector3.UP * 1.3, p.peer)
 ## A raider whom a blow can reach. All of them are aimed by x and z alone, so nobody but the ground touches one whom an eagle has seized.
@@ -840,7 +868,8 @@ static func on_foot(e: Ent) -> bool: return e.kind == "enemy" and e.state != "se
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
-		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
+		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
+		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
 		happen("felled", players[peer].name if players.has(peer) else "", [e.sub])
 func hurt_worm(e: Ent, n: float, by := "") -> void:
@@ -1376,62 +1405,48 @@ func _bite(e: Ent) -> void:
 	_seats()   # whoever was on what it cast down stands on the ground now, after the blow
 
 # ---------------------------------------------------------------- raids
-func start_raid(house := -1, scale := 1.0) -> void:
-	if not raid.is_empty(): return
-	if house < 0: house = parts.wrath.angriest()
-	var ang := rng.randf() * TAU
-	raid = {house = house, state = "warn", t = 45.0, ang = ang, budget = raid_budget() * scale, lost = 0, n = 0, band = 0, share = parts.wrath.sent(house, scale > 1.0)}
-	toast("%s approaches. \"%s\"" % [Data.HOUSES[house].name, Data.HOUSES[house].motto], "raid"); fx("horn", Vector3.ZERO); happen("raid", "", [house])
-func raid_budget() -> float: return Data.raid_size(level) * float(crew_def().raid) * difficulty * (0.7 + 0.3 * maxi(1, players.size()) / float(crew_def().players))
-func _raid_second() -> void:
-	var w: Wrath = parts.wrath; raid_t = maxf(0.0, raid_t - mod("raids"))
-	if raid.is_empty():
-		if great and mod("raids") > 0.0: great = false; start_raid(rng.randi_range(0, 3), 2.2); return
-		var h := w.due(); if h >= 0: start_raid(h)
-		return
-	raid.t -= 1.0; raid.n = w.of_band(raid.get("band", 0)).size() if raid.get("band", 0) else 0
-	if raid.state == "warn" and raid.t <= 0.0:
-		raid.band = w.muster("raid", raid.house, Vector2.from_angle(raid.ang) * 215.0, raid.budget); if raid.band == 0: raid.t = 1.0; return   # as many as can be are awake already
-		raid.state = "fight"; raid.t = 420.0; raid.more = true
-	elif raid.state == "fight":
-		if raid.get("more", false) and (raid.n == 0 or raid.t <= 420.0 - Data.WRATH.wave): raid.more = false; raid.n += w.wave()
-		if raid.n == 0: _end_raid(true)
-		elif raid.t <= 0.0: _end_raid(false)
-func _end_raid(won: bool) -> void:
-	if raid.is_empty(): return
-	if won:
-		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5) * raid.get("share", 1.0); credits += g; toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Watching eyes hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
-		if raid.lost == 0: ach("raid_clean")
-		if raids_won >= 25: ach("raids_25")
-	parts.wrath.drop(raid.get("band", 0)); raid = {}; happen("raid_won" if won else "raid_lost")
+## How a raid goes is in the part `raids`. `raid`, `raid_t` and `raids_won` stay here, because everybody asks for them.
+func start_raid(house := -1, scale := 1.0) -> void: parts.raids.start(house, scale)
+func raid_budget() -> float: return parts.raids.size()
+func _raid_second() -> void: parts.raids.pace()
+func _end_raid(won: bool) -> void: parts.raids.end(won)
 
 func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
 ## Raiders think in Rust, all of them at once, see native/src/foes.rs. Their blows are judged here.
 ## Whoever is thrown thinks nothing: the part `jawbone` flies them. They go along as a sort Rust does not know, so it leaves them as they are and the others
 ## still keep out of their way. Whoever hangs in the claws of an eagle, or falls from there, is not among them at all, see the part `wings`.
-const FOE := ["walk", "wind", "stagger"]; const SORTS := ["raider", "duelist", "gunner", "saboteur", "champion"]; const ROW := 19   ## numbers in a row there
-var _wits: NativeFoes
+const FOE := ["walk", "wind", "stagger", "", "", "guard", "open", "aside"]; static var SORTS: Array = Data.ENEMIES.keys(); const ROW := 25   ## numbers in a row there
+var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
-	var L := []; var hold := PackedVector2Array()
+	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
 		if on_foot(e): L.append(e)
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
-	if _wits == null:
-		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
-		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2())
-	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach])
-	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Vector2(bait.x, bait.y) in folk: bait.z = -1.0
-	a = _wits.step(dt, a, folk, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
+	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other
+	if _wits == null or alone != _alone:
+		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 0.0 if d.get("thing", false) else 6.0 if k in ["saboteur", "chief3"] else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
+		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
+	var folk := PackedVector3Array(); var draws := PackedByteArray(); for p: P in players.values():
+		if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
+	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), e.turn, 0.0])
+	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Array(folk).any(func(q): return q.x == bait.x and q.y == bait.y): bait.z = -1.0
+	_aims(L); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
-		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; i += ROW
-		if n == 3: n = 0; blows.append(e)
+		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
+		if n == 3: n = 6 if e.owes else 0; e.owes = false; blows.append(e)
 		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]
 	for e: Ent in blows: if ents.has(e.id): _enemy_strike(e, Data.ENEMIES[e.sub])
 
+## What a wall of raiders and saboteurs go for, looked up once a second while there are such: bulwarks, eyes and bows, and what works.
+var _aim := [PackedVector3Array(), PackedVector3Array()]; var _aim_t := [-1e9, -1e9]
+func _aims(L: Array) -> void:
+	for k in 2:
+		if absf(time - _aim_t[k]) < 1.0 or not L.any(func(e): return e.way == [1, 4][k]): continue
+		_aim_t[k] = time; var v := PackedVector3Array(); for b: Factory.B in fac.machines: if b.kind in ["wall", "turret", "harpoon"] if k == 0 else b.def.cat in ["Production", "Manna", "Power"]: var c := b.center(); v.append(Vector3(c.x, c.y, b.id))
+		_aim[k] = v
 func _enemy_strike(e: Ent, d: Dictionary) -> void:
 	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty
 	if d.range > 6.0: fx("dart", terrain.at(e.pos) + Vector3.UP * 1.4, terrain.at(e.target) + Vector3.UP * 1.1)
@@ -1444,11 +1459,12 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
-		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if e.sub != "gunner" else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
+		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if d.range < 6.0 else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
 ## Whoever flies so high above it that no blow of that reach gets there.
 func _over(p: P, reach: float) -> bool: var e: Ent = ents.get(p.vehicle); return e != null and e.kind in Data.FLIES and e.y - terrain.height(e.pos.x, e.pos.y) > reach + 2.0
 func _guard(e: Ent, dt: float) -> void:
-	e.t += dt; e.cd = maxf(0.0, e.cd - dt); var home: Factory.B = fac.all.get(e.home)
+	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
+	var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
 	var foe: Ent = null; var bd := 70.0
 	for o: Ent in ents.values(): if on_foot(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
@@ -1561,7 +1577,7 @@ func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
 func _contracts_second() -> void:
 	for c in contracts.duplicate():
 		c.left -= mod("contracts")
-		if c.left <= 0.0: contracts.erase(c); if c.on: rep[c.house] = maxf(-40.0, rep[c.house] - 8.0); toast("%s is offended: contract failed" % Data.HOUSES[c.house].name, "bad"); parts.wrath.failed(c.house)
+		if c.left <= 0.0: contracts.erase(c); if c.on: toast("%s is offended: contract failed" % Data.HOUSES[c.house].name, "bad"); parts.wrath.failed(c.house)
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
 		contract_t = rng.randf_range(300.0, 540.0); if contracts.size() >= 3: return
@@ -1570,12 +1586,12 @@ func _contracts_second() -> void:
 		if fac.made.get("plate", 0) > 100 and opts.is_empty(): opts = ["plate", "gear"] if fac.made.get("gear", 0) > 30 else ["plate"]
 		if opts.is_empty(): return
 		var it: String = opts[rng.randi() % opts.size()]; var n := int(clampf(fac.made[it] * 0.06 + 20.0, 20.0, float(Data.ITEMS[it].depth) * 0.5)); 
-		contracts.append({house = h, item = it, n = n, pay = snappedf(n * float(Data.ITEMS[it].value) * 1.6, 1.0), left = 600.0, on = false}); toast("%s offers a contract" % Data.HOUSES[h].name)
+		contracts.append({house = h, item = it, n = n, pay = snappedf(n * float(Data.ITEMS[it].value) * 1.6 * parts.wrath.pays(h), 1.0), left = 600.0, on = false}); toast("%s offers a contract" % Data.HOUSES[h].name)
 func _deliver(p: P, i: int) -> void:
 	if i >= contracts.size(): return
 	var c: Dictionary = contracts[i]
 	if not c.on or storage.get(c.item, 0) < c.n: toast("Not enough %s in storage" % Data.ITEMS[c.item].name.to_lower(), "bad", p.peer); return
-	storage[c.item] -= c.n; credits += c.pay; rep[c.house] = minf(100.0, rep[c.house] + 10.0); contracts.remove_at(i); toast("Contract filled: +%s talents" % Data.fmt(c.pay), "good"); parts.wrath.filled(c.house)
+	storage[c.item] -= c.n; credits += c.pay; contracts.remove_at(i); toast("Contract filled: +%s talents" % Data.fmt(c.pay), "good"); parts.wrath.filled(c.house)
 
 ## `loud` off: for all but the last of many at once.
 func rank_up(loud := true) -> void:
@@ -1609,7 +1625,7 @@ func _progress() -> void:
 func ent_snapshot() -> Array:
 	var r := []
 	for e: Ent in ents.values():
-		r.append([e.id, e.kind, e.sub, snappedf(e.pos.x, 0.01), snappedf(e.pos.y, 0.01), snappedf(e.yaw, 0.001), e.state, snappedf(e.t, 0.01), snappedf(e.hp / e.maxhp, 0.01), e.driver, e.hopper, (3.0 if e.queue > 0.0 else (1.0 + e.call / Data.AIRLIFTER.wait if e.call > 0.0 else e.lift)) if e.kind == "harvester" else e.y, e.dig and e.t > 0.0 if e.kind == "harvester" else e.rogue, e.house, e.auto])
+		r.append([e.id, e.kind, e.sub, snappedf(e.pos.x, 0.01), snappedf(e.pos.y, 0.01), snappedf(e.yaw, 0.001), e.state, snappedf(e.t, 0.01), snappedf(e.hp / e.maxhp, 0.01), e.driver, e.hopper, (3.0 if e.queue > 0.0 else (1.0 + e.call / Data.AIRLIFTER.wait if e.call > 0.0 else e.lift)) if e.kind == "harvester" else e.y, e.dig and e.t > 0.0 if e.kind == "harvester" else e.heart <= 0.0 if e.kind == "enemy" else e.rogue, e.house, e.auto])
 	return r
 func player_snapshot() -> Array:
 	var r := []

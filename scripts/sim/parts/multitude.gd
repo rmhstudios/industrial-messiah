@@ -53,7 +53,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	match what:
 		"felled":
 			if who != "": _tally[who] = _tally.get(who, 0) + 1
-			if data == ["champion"]: praise(who, M.points.felled)
+			if data and (data[0] == "champion" or Data.ENEMIES.get(data[0], {}).get("lead", false)): praise(who, M.points.felled)
 		"raid": _tally.clear()
 		"raid_lost": _tally.clear()
 		"raid_won":   # all of them won it, so it is theirs who did most, or nobody would ever lead

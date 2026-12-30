@@ -24,6 +24,10 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 - A new port keeps back goods that buildings are made of (`Data.port_keep`), so nobody ships away the parts for the next step by accident.
 - `tests/play.sh` plays all of it with real keys. It should take 30 to 35 minutes.
 
+## Getting better
+
+Whatever does work of its own has higher tiers, raised where it stands with the trowel (`scripts/tiers.gd`, design 31 in `docs/superpowers/specs`). Goods have none. Each kind grows in what it is short of: miners give more out of the same vein, works run quicker for much more power, stores hold more, flowers and fires give more power, eyes and bows choose at the third tier between far and fierce. More of the first tier stays the cheaper way, and a higher one saves ground, room, streams and fuel.
+
 ## Fertile land
 
 Ground differs in how fast manna is dug from it (`Data.FERTILE`, grades Stony, Lean, Good, Rich), not in how much it holds or how fast it grows back. The First Meadow is Good all over. The other fields are poor, but Rich beside the rock on their near side, so where a spire stands matters and a field has a place worth holding. Fertile ground is also louder to serpents.
@@ -52,7 +56,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Wings are a skill | The silver dove from rank 5 and the great eagle from rank 9 do not hang in the air as the wheel of eyes does. Beating costs breath, gliding gives it back, a stoop buys speed with height, and air rises over windward slopes and over the crew's own fires: a factory that smokes carries its people into the sky. Slow or careless flying costs height and nothing else |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
-| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere, turned or mirrored, for the price of its pieces. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
+| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere, turned or mirrored, for the price of its pieces, with their tiers, lower where they are not learned or cannot be paid. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
 | A stone can break, a pattern cannot | The list belongs to the crew, and anyone can lay from it without the stone. Whoever carries the stone holds the pattern in their hands and can give it to a friend |
 | Clumsy is funny, not costly | A blow or a hard landing breaks the stone in your hands, and all read by whom. Five seconds on your knees carve it again |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |

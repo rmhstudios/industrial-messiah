@@ -27,7 +27,7 @@ You have 100 water and lose it in the sun on open ground.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
 - You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power. A full drink takes 7 seconds.
-- A water skin from the carpenter's shop makes water last one and a half times as long.
+- A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times.
 
 Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count.
 

@@ -87,7 +87,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1: _take(1)
 			KEY_2: _take(2)
 			KEY_3: _take(0)
-			KEY_X: command("remove")
+			KEY_X: command("trowel" if e.shift_pressed else "remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
 			KEY_G: command("shield")
@@ -99,12 +99,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
-const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel"]
 func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
+		"trowel": w.command(a)
+		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
 		"use": _use()
@@ -143,7 +145,8 @@ func pad_mode() -> String:
 	if vehicle: return {harvester = "drive", dove = "soar", eagle = "soar"}.get(w.ents.view.get(vehicle, {}).get("kind", ""), "fly")
 	if worm: return "ride"
 	var f: Feature = w.busy() if build == "" and not removing else null; if f and f.pad_mode(): return f.pad_mode()
-	return "place" if build != "" else ("remove" if removing else "foot")
+	if build != "": return "plan" if w.feature("trowel").choosable(build) else "place"
+	return "remove" if removing else "foot"
 func pad_do(a: String, press: bool, b := "") -> void:
 	if press and CODE.has(b): _secret(CODE[b])
 	if not control: return
@@ -159,7 +162,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## Something comes into your hands: what they did so far ends.
-func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false
+func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false; _lay_down()
+func _lay_down() -> void: var t = w.feature("trowel"); if t: t.away()
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
@@ -186,6 +190,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
+	_lay_down()
 	if decked() and not t in Data.DECK_MAY: t = ""
 	build = t if stands() and not bound and not swims and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
@@ -203,8 +208,8 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if decked(): w.feature("village").lay()
-			elif path.size() > 1: w.guess.act("line", [build, path])
-			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
+			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("trowel").more(build))
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("trowel").more(build))
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
@@ -673,6 +678,7 @@ func _aim() -> void:
 	if not stands():
 		if w.feature("flood").sits(): target = w.aim(o, d)
 		return
+	var trowel = w.feature("trowel"); if trowel and trowel.out: trowel.look(o, d); return
 	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
 	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0
@@ -694,7 +700,7 @@ func _aim() -> void:
 	var shell: Factory.B = w.fac.look(o, d, 14.0); if removing and shell and (b == null or shell.def.layer): b = shell
 	elif b == null and shell and shell.hp < shell.maxhp * 0.98: b = shell
 	if b:
-		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
+		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + w.feature("trowel").numeral(b) + ("   " + bad if bad else "")}
 		if not bad: for f: Feature in w.features.values(): var s := f.word(b); if s: target.text += "   " + s
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
@@ -799,7 +805,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(w.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
 	_tint()
 	if rails: return
 	for i in _ghosts.size():

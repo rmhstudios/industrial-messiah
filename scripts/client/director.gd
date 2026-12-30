@@ -39,6 +39,7 @@ static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 
 static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys() + FRUIT.keys())
+	if n == "tiers": tiered = Stage.tiers(s)
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
@@ -107,6 +108,7 @@ func start() -> void:
 	if a.shot in MERCHANTS: _merchants(); return
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "works": _works(); return
+	if a.shot == "tiers": _tiers(); return
 	if a.shot == "sold": _sold(); return
 	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
@@ -434,6 +436,29 @@ func _beast() -> void:
 		get_viewport().disable_3d = false; if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	print("SHOT beast"); get_tree().quit()
 ## `--shot works`: every kind of machine in two rows, `--count` pictures `--step` seconds of clockwork apart. `--near miner,seller:1.5` goes close to one after the other, `--idle x` leaves them unfed, `--guns x` lets them fire, `--hurt x` has them half broken, `--grow x` shows them being built, `--wait 90` lets smoke rise first.
+static var tiered := {}   ## see Stage.tiers
+## `--shot tiers`: every building that has tiers, tier I in front, group by group: from near and from 30 m, by day and by night. `--only works,guard/far`,
+## `--only day` or `night`, takes just those. Pictures end in _group_near_day.png and so on.
+func _tiers() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var only := Array(String(a.get("only", "")).split(",", false)); var ids := PackedInt32Array()
+	for i in 3: await get_tree().process_frame
+	for b: Factory.B in w.fac.all.values(): ids.append(b.id)
+	var groups := tiered.keys(); var named := only.filter(func(q): return q.get_slice("/", 0) in groups); var dists := only.filter(func(q): return q.get_slice("/", q.get_slice_count("/") - 1) in ["near", "far"]); var times := only.filter(func(q): return q in ["day", "night"])
+	for time: Array in [["day", 0.36], ["night", 0.93]]:
+		if times and not time[0] in times: continue
+		w.sky.clock = time[1]; w.st.clock = time[1]; Net.sim.clock = time[1]; w.sky._last = -1.0
+		for g: String in groups:
+			if named and not named.any(func(q): return q.get_slice("/", 0) == g): continue
+			for far in ["near", "far"]:
+				if dists and not dists.any(func(q): return q.ends_with(far)): continue
+				var q: Array = tiered[g]; var at := w.terrain.at(q[0]) + Vector3.UP * 1.0; var dist: float = 30.0 if far == "far" else clampf(maxf(q[1] * 0.6, q[2] * 1.05), 15.0, 30.0)
+				var dir := Vector3(0.22, 0.6 if far == "far" else 0.72, 1.0).normalized(); cam.fov = 55.0; cam.look_at_from_position(at + dir * dist, at); p.pos = at + dir * (dist + 8.0); w.builds.clock += 3.0
+				var end := t + 1.5
+				RenderingServer.render_loop_enabled = false   # only the last frames are seen. There are no GPU particles here that would need the others
+				while t < end: w.builds.set_active(ids); await get_tree().process_frame
+				RenderingServer.render_loop_enabled = true; for i in 4: w.builds.set_active(ids); await get_tree().process_frame
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%s_%s.png" % [out, g, far, time[0]]); print("SHOT tiers %s_%s_%s at %d ms" % [g, far, time[0], Time.get_ticks_msec()])
+	print("SHOT tiers draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
 func _works() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var ids := PackedInt32Array(); var n := int(a.get("count", "2")); var step := float(a.get("step", "0.8")); var out := String(a.out).trim_suffix(".png")
 	for i in 3: await get_tree().process_frame
@@ -1188,7 +1213,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

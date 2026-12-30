@@ -28,6 +28,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | `land_heal`, `land_wither`, `manna_regrow` | |
 | `ent_create KIND`, `npc_create KIND`, `ent_remove`, `ent_remove_all KIND`, `ent_teleport NUMBER`, `ent_fire WHAT INPUT`, `ent_info`, `ent_list` | where you look, or what you look at. `!picker` is that too |
 | `build NAME`, `build_remove`, `build_repair all` | |
+| `build_raise TIER` | the [tier](tiers.md) of what you look at, also a lower one, for nothing |
 
 | Variable | |
 |---|---|

@@ -81,6 +81,9 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	wings = "res://scripts/sim/parts/wings.gd",
 	offering = "res://scripts/sim/parts/offering.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
+	undo = "res://scripts/sim/parts/undo.gd",
+	beckon = "res://scripts/sim/parts/beckon.gd",
+	ledger = "res://scripts/sim/parts/ledger.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
 }
 var parts := {}                    ## name -> Part
@@ -408,23 +411,21 @@ func request(peer: int, act: String, a: Array) -> void:
 	match act:
 		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
-		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1)
+		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1, a.slice(4))
 		"line":
 			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
 			if no: toast(no, "bad", peer)   # once, not for every tile
-			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
+			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3)): break
 		"remove":
-			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
+			var b: Factory.B = fac.all.get(a[0]); var no: String = parts.undo.dismantle(p, b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
 		"recipe":
-			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
-			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and can_make(a[1]):
-				for k in b.inv: deposit(k, b.inv[k])
-				fac.set_recipe(b, a[1]); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); var had: Dictionary = b.inv if b and b.kind != "port" else {}
+			if b and fac.ask_recipe(b, a[1], can_make):
+				for k in had: deposit(k, had[k])
+				_upd(b, p)
 		"filter":
-			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]:
-				if b.kind == "port" and b.filter != a[1] and Factory.keeps(b) == Data.port_keep(b.filter if b.filter else "plate"): fac.set_recipe(b, str(Data.port_keep(a[1])))
-				fac.set_filter(b, a[1]); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); if b and fac.ask_filter(b, a[1]): _upd(b, p)
 		"rotate":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.type not in ["hub", "hatch"]: fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])
@@ -531,7 +532,7 @@ func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * c
 func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)
 
 ## `piece`: part of a room, which is paid for and told of as one.
-func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece := false, tier: Variant = 1) -> bool:
+func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece := false, tier: Variant = 1, set_up: Array = []) -> bool:
 	if not Data.BUILDINGS.has(type) or type in ["hub", "hatch"]: return false   # neither is built by anybody
 	if type == "room": return _build_room(p, pos, rot)
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -539,7 +540,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	var c: Vector2 = (Vector2(pos) + Vector2.ONE * def.size * 0.5) * Data.TILE
 	if c.distance_to(p.p2()) > (170.0 if quiet else 60.0): return false
 	var there := fac.at(pos); if there and there.type == type and there.kind == "belt":   # drawn over again: it turns, for nothing
-		if there.rot != posmod(rot, 4): fac.set_rot(there, posmod(rot, 4)); _upd(there, p)
+		if there.rot != posmod(rot, 4): var was := there.rot; fac.set_rot(there, posmod(rot, 4)); _upd(there, p); parts.undo.turned(p, there, was, quiet)
 		return true
 	if quiet and type == "track" and there and there.kind == "track": return true   # a line goes on over what lies there, that is how tracks cross
 	var why := fac.can_place(type, pos, rot)
@@ -549,9 +550,10 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	var cost := {} if piece else Data.tile_cost(type, pos, cost_of(type), covenant) if tier == 1 else Data.scaled(Tiers.price(type, tier, covenant), mod("build_cost")); if not can_afford(cost): toast("Not enough materials in company storage", "bad", p.peer); return false
 	pay(cost); var b := fac.add(type, pos, posmod(rot, 4)); if gifts.has(type):
 		fac.present(b); gifts[type] -= 1; if gifts[type] < 1: gifts.erase(type)
+	fac.set_up(b, set_up, can_make)
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	if b.kind == "bed": beds[p.name] = b.id
-	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); if not piece: happen("built", p.name, [type])
+	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); parts.undo.built(p, b, cost, quiet, there if b.kind == "belt" or type == "beacon" else null); if not piece: happen("built", p.name, [type])
 	if b.kind == "thumper" and calm(): toast(HUSH, "info", p.peer)
 	return true
 ## Every piece that is not there yet, paid for as one.
@@ -564,6 +566,7 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	var gone := fac.kit_cost(pos, rot); for k in gone: stands[k] -= gone[k]
 	var due := Data.scaled(stands, mod("build_cost")); for k in due: cost[k] -= due[k]
 	refund(cost)   # what was charged for the pieces that failed
+	parts.undo.room(p, due)
 	happen("built", p.name, ["room"]); return true
 
 ## Gives back what it cost and what lay in it. Why it has to stay, or "". Nobody takes down the hub or a hatch.
@@ -1031,10 +1034,10 @@ func _harvester(e: Ent, dt: float) -> void:
 		for b: Factory.B in fac.of("pad"):
 			if b.center().distance_to(e.pos) < 7.0:
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
-				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n
+				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); parts.ledger.got("raw_spice", w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if fac.home() and e.pos.distance_to(home()) < 16.0:
 			var n := clampf(minf(e.hopper, dt * 60.0), 0.0, maxf(0.0, floorf(_cap) - storage.get("raw_spice", 0) - e.dist)); e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
-			e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
+			e.dist += n; var w := int(e.dist); e.dist -= w; parts.ledger.got("raw_spice", deposit("raw_spice", w))
 		if e.hopper < 0.01:
 			e.hopper = 0.0; if e.auto: parts.wrath.brought(e)
 			e.wroth = false
@@ -1220,7 +1223,7 @@ func _giant(e: Ent, dt: float) -> void:
 		if e.quiet <= 0.0: e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
 		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var all := minf(e.hopper, d.unload * dt); var n := clampf(all, 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); if fac.count.get("mast", 0): _bulk(e, all - n, d.bulk)
-		e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit(k, w); if d.refines: deposit("residue", w)
+		e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; parts.ledger.got(k, deposit(k, w)); if d.refines: parts.ledger.got("residue", deposit("residue", w))
 		if e.hopper < 0.01: e.wroth = false
 
 ## Full stores do not stop a giant: the airlifter takes the rest off-planet at a fixed price, which the market does not feel.

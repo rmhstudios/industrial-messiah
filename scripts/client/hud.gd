@@ -13,7 +13,7 @@ var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BON
 var r_threat := UI.Gauge.new(UI.Gauge.PAPER, Vector2(232, 34), UI.BAD, 0, UI.BONE, {from = 0.56}); var r_power := UI.Gauge.new(UI.Gauge.BAR, Vector2(112, 12), UI.GOOD); var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(436, 14), UI.SPICE, 0, UI.BONE, {parts = 20.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(276, 12), UI.SPICE)
 var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var under: Control
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
-var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
+var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var stores_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
 
 func _ready() -> void:
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -265,6 +265,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and p.on == 0 and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
 		t = "     ".join(k)
+	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
@@ -277,7 +278,7 @@ func _frame(dt: float) -> void:
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
-	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -420,24 +421,17 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
+	var deed := Binds.action(e)
+	match deed:
+		"build", "research", "market", "map", "stores", "deeds", "tongue", "chat", "bare", "picture": command(deed)
+		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	match e.physical_keycode:
-		KEY_B: command("build")
-		KEY_T: command("research")
-		KEY_P: command("market")
-		KEY_M: command("map")
-		KEY_I: command("stores")
-		KEY_J: command("deeds")
-		KEY_K: command("tongue")
-		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if lift(): return
 			if win: close()
 			elif w.player.build != "" or w.player.removing or w.feature("trowel").out: w.player.set_build("")
 			else: open("pause")
-		KEY_F1: command("bare")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
-		KEY_F12: command("picture")
-		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
 func command(a: String) -> bool:
 	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
 	match a:
@@ -527,7 +521,7 @@ func on_build(_t: String) -> void: pass
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield", "nest", "workshop"]; const FILL_US := 2000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
-func _slot() -> String: return "deck" if _on_deck() else "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+func _slot() -> String: return "deck" if _on_deck() else "%s%d" % [tab, {market = market_tab, stores = stores_tab, build = cat}.get(tab, 0)]
 ## On the back of the Behemoth the build menu is one page of what may stand there.
 func _on_deck() -> bool: return tab == "build" and (w.player.decked() or up_there)
 var up_there := false   ## while loading: as if you stood there
@@ -537,9 +531,9 @@ func _key() -> String:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
 		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
 		"map": return "%s%d" % [s.claims, s.level]
-		"stores": return "%d" % s.cap
+		"stores": return w.feature("ledger").key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
-		"workshop": return "%s%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size()]
+		"workshop": return "%s%d,%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size(), Binds.version]
 		"deeds": return "%d" % Settings.achievements.size()
 		"market":
 			if market_tab == 1: return _fleet_key()
@@ -560,7 +554,7 @@ func _rebuild(anim := false) -> void:
 		"research": _research(c)
 		"market": _market(c)
 		"map": sz = Vector2(1192, 726); _map(c)
-		"stores": sz = Vector2(876, 604); _stores(c)
+		"stores": sz = Vector2(1040 if stores_tab else 876, 604); _stores(c)
 		"deeds": _deeds(c)
 		"garage": sz = Vector2(940, 590); _garage(c)
 		"airfield": sz = Vector2(940, 630); _airfield(c)
@@ -630,7 +624,7 @@ func _build(c: Control) -> void:
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k)); _price(co, k)
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
-		if ok: b.pressed.connect(func(): close(); w.player.set_build(k))
+		if ok: b.pressed.connect(func(): close(); w.player.set_build(k); w.feature("copy").chose())
 		r.add_child(b))
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
@@ -712,7 +706,10 @@ func _house(i: int) -> Control:
 		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0)
 	live.back().call(); return p
 func _stores(c: Control) -> void:
-	_head(c, "Stores", _count("Capacity %s of each" % UI.short(w.st.cap))); _press(c); var g := UI.grid(3, 10); _scroll(c, g, Vector2(796, 400))
+	_head(c, "Stores", UI.tabs(["Stores", "Ledger"], stores_tab, func(i): stores_tab = i; _rebuild()))
+	if stores_tab == 0: var cap := _count("Capacity %s of each" % UI.short(w.st.cap)); var head_ := c.get_child(0); head_.add_child(cap); head_.move_child(cap, 3)
+	if stores_tab: w.feature("ledger").sheet(c); return
+	_press(c); var g := UI.grid(3, 10); _scroll(c, g, Vector2(796, 400))
 	_rows(Data.ITEMS.keys(), func(k): var p := UI.card(12); p.custom_minimum_size = Vector2(252, 60); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var l := UI.label("", 13, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 13); r.add_child(b); live.append(func(): l.text = "%s   made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.fac.store_near(w.player.p2()) != null and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p))
 func _deeds(c: Control) -> void:
 	var far := UI.h(16); far.add_child(_count("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()])); far.add_child(UI.button("Beasts", open.bind("beasts"))); _head(c, "Deeds", far); var g := UI.grid(3, 10); _scroll(c, g, Vector2(976, 520))
@@ -812,9 +809,10 @@ func _preset(i: int, host) -> void:
 	elif i < 6: Settings.use_preset(i - 1); host.redo_settings()
 ## Shared by the main menu. Every graphics feature is separately adjustable.
 func settings_page(c: Control, host, back: Callable) -> void:
-	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
+	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound", "Keys"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(["Automatic"] + Settings.PRESETS + ["Custom"], 0 if Settings.auto else Settings.preset + 1 if Settings.preset >= 0 else 6, _preset.bind(host)))
 	var v := UI.v(4)
+	if groups[set_tab] == "Keys": v.add_child(KeysPage.new())
 	for k in Settings.DEFS:
 		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "" or k == "pranked" and not Data.RULES.has("pranks") or k == "swift" and not Settings.swift_card() or k == "update" and not Update.able(): continue
 		var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.custom_minimum_size.x = 520; t.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_child(t); t.add_child(UI.label(d[0], 15)); var help: String = d[6]; if k == "rt" and not RT.supported(): help = "Not available: " + RT.why()
@@ -855,7 +853,7 @@ func off(type: String) -> float:
 	var d := Factory.gap(b, w.player.p2()); return 0.0 if d <= Factory.use(b) else d
 ## Shows the way there, or puts it in your hand if nobody has built it yet.
 func go_to(type: String) -> void:
-	close(); if off(type) < 0.0: w.player.set_build(type)
+	close(); if off(type) < 0.0: w.player.set_build(type); w.feature("copy").chose()
 	elif off(type) > 0.0: way = type
 func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build a%s %s" % ["n" if n[0] == "A" else "", n.to_lower()]
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.

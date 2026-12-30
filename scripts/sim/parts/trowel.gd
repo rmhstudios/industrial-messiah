@@ -39,7 +39,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Raises those of `l`, which stand in `fac`, in this order, as far as there are goods, and says what stood in the way. -> [[id, tier], ...]
 func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
-	var done := []; var no := ""; var short := false
+	var done := []; var deed := []; var no := ""; var short := false
 	for b: Factory.B in l:
 		var to := tier
 		if to == 0:
@@ -47,7 +47,8 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
 		var c := bill(b, to, s.covenant, s.mod("build_cost")); if not s.can_afford(c[0]): short = true; continue
-		s.pay(c[0]); s.refund(c[1]); fac.refit(b, to); done.append([b.id, to])
+		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
+	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
 	if short: s.toast("Not enough materials in company storage", "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return done

@@ -137,7 +137,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Who does the work
 
 - **Opus plans and orchestrates.** It reads the code, writes the plan, splits the work, checks what comes back and commits.
-- **Subagents implement.** Those that work at the same time never share a file.
+- **Subagents on Sonnet 5.6 implement.** Say so when starting one (`model: sonnet`), else it runs on the model of whoever starts it. Those that work at the same time never share a file.
 - **Fable 5.2 helps with hard edge cases** and with problems that the others struggle to solve.
 
 ## Traps that have bitten us

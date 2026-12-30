@@ -34,6 +34,7 @@ flowchart LR
 |---|---|
 | [Manna and ranks](manna-and-ranks.md) | Fields, charters, all ranks and what they open |
 | [Factory](factory.md) | Streams, machines, stores, power, ratios |
+| [Tiers](tiers.md) | Making what stands better, step by step |
 | [Items and recipes](items-and-recipes.md) | Every item, its price, what it is made of |
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |

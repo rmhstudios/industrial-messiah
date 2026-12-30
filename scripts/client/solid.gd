@@ -56,7 +56,7 @@ func go(at: Vector3, mv: Vector3, low: float, now: float) -> Array:
 	if loose and not _built(Factory.tile(at)): loose = 0
 	if loose == 0 and nat.caught(at, STEP): _let(at)
 	var r := by(at, mv, loose); if loose or r[1] == Vector3.ONE or absf(now - _ask) < 0.5 or not _built(Factory.tile(at)): return r
-	_ask = now; if nat.pent(at, low, HOP) or _walled(at, low): _let(at); return by(at, mv, loose)
+	_ask = now; if nat.pent(at, low, minf(HOP, _over(at))) or _walled(at, low): _let(at); return by(at, mv, loose)
 	return r
 ## The same for anybody, by how loose they are.
 func by(at: Vector3, mv: Vector3, free := 0) -> Array:
@@ -72,6 +72,8 @@ func _kept(at: Vector3, d: Vector3) -> Vector3:
 	if d.x and stops.call(at, at + Vector3(d.x + signf(d.x) * NEAR, 0, 0)): d.x = 0.0
 	at.x += d.x; if d.z and stops.call(at, at + Vector3(0, 0, d.z + signf(d.z) * NEAR)): d.z = 0.0
 	return d
+## Metres to the roof of a room over the head: nobody hops out of a hollow into it.
+func _over(at: Vector3) -> float: var r := fac.piece(Factory.tile(at), 1); return maxf(r.level + Data.ROOM_H - TALL - at.y, 0.0) if r and at.y + STEP < r.level + Data.ROOM_H else INF
 func _built(t: Vector2i) -> bool: var b := fac.at(t); return b != null and b.data.get("firm", false)
 func _let(at: Vector3) -> void:
 	var q: Array[Vector2i] = [Factory.tile(at)]; var seen := {q[0]: true}; var i := 0; loose = 2

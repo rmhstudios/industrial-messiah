@@ -1068,7 +1068,7 @@ func test_deck_ladder_ride() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
 	var place: Array = []; for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 5.0 and f._gap() < 9.0: place = to; break
 	ok(not place.is_empty(), "a tail in the air"); await until.call(never, 1.0); behind_(h, 4.0); await frames(1); ok(f.rungs.visible and f.rungs.multimesh.visible_instance_count >= 12, "it hangs there: %d" % f.rungs.multimesh.visible_instance_count)
-	key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 1.5, 6.0), "on it: %s" % f._down); ok(p.anim & 31 == Figures.CLIMB and p.hands() and me.on == e.id and Deck.hangs(me.deck), "hand over hand: %d %s" % [p.anim, me.deck]); key_(KEY_W, false); await until.call(never, 0.4)
+	key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 1.5, 6.0), "on it: %s" % f._down); ok(p.anim & 31 == Figures.CLIMB and p.hands() and me.on == e.id and Deck.hangs(me.deck), "hand over hand: %d %s" % [p.anim, me.deck]); p.gait.spend(-9.0); p.vel = p.gait.dash(Vector3.ZERO, p.fwd(), true); f._hold_on(f._down); ok(p.gait.may_dash(true), "no dash goes on there"); key_(KEY_W, false); await until.call(never, 0.4)
 	var at: float = f._down; var off := [0.0]; var side := [0.0]; var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt
 	var watch := func() -> bool:
 		go.call(); var t: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := t.affine_inverse() * p.pos; side[0] = maxf(side[0], Vector2(o.x, o.z - f.BACK).length()); off[0] = maxf(off[0], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y); return p.on == 0
@@ -1453,7 +1453,7 @@ func test_cord_ends() -> void:
 	# full hands
 	under_(w, p, LINE[0], LINE[1], 0.5); go.call(0.05); ok(p.target.get("use", "") == "cord_hold", "with empty hands"); p.armful = 7; f.hold(k, 0.5); ok(not p.bound and f.aim(p.cam.global_position, p.fwd()).is_empty(), "not with full ones"); p.armful = 0; p.extra = 3; ok(f.aim(p.cam.global_position, p.fwd()).is_empty(), "nor with a load"); p.extra = 0
 	# from the water
-	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); p.swims = false; go.call(0.3); ok(p.bound, "and you ride"); p.command("use"); ok(not p.bound, "the use key lets go as well")
+	p.swims = true; ok(f.aim(p.cam.global_position, p.fwd()).get("use", "") == "cord_hold", "but out of the water"); f.hold(k, 0.5); ok(p.bound, "it takes you"); go.call(0.3); ok(p.bound, "and you ride"); p.command("use"); ok(not p.bound, "the use key lets go as well"); ok(not p.swims, "and out of the water nobody swims")
 	# a machine in the way: over a low one with the legs drawn up, before a high one one drops
 	var low := Vector2i(28, 24); w.placed([900001, "port", low, 0, 80.0, "", ""], false); up.call(); var clear := true; var over := false
 	for i in 90: p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if Factory.tile(p.pos) == low: over = true; clear = clear and p.pos.y >= w.fac.at(low).data.xf.origin.y + Data.TOP.port
@@ -1472,6 +1472,29 @@ func test_cord_smooth() -> void:
 	# 60 m/s over a post
 	under_(w, p, LINE[0], LINE[1], 0.1); p.vel = Vector3(60, 0, 0); f.hold(k, 0.1); p.yaw = PI; for i in 40: f._glide(1.0 / 30.0); if not p.bound: break
 	ok(not p.bound and p.vel.length() > 45.0 and p.vel.z > 45.0, "60 m/s, round a corner and off its end: %s" % p.vel); Net.set_process(true); leave(w)
+## With the key ahead held, and the one for jumping: off the end of a ride, letting go anywhere near a post and falling past one, nobody climbs onto the thin air above it.
+func test_cord_posts() -> void:
+	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[1], LINE[2]); var end := Vector2(LINE[2]) * 2.0 + Vector2.ONE; var over := []; key_(KEY_W, true); key_(KEY_SPACE, true)
+	for i in 12:
+		under_(w, p, LINE[1], LINE[2], 0.6); f.hold(k, 0.6 if LINE[1] < LINE[2] else 0.4)
+		for j in 260:
+			p.tick(1.0 / 60.0); f.step(1.0 / 60.0); if p._over: over.append(["ride", i, p.pos]); break
+			if p.bound and i and p.pos.z > end.y - i * 0.4: f.let_go(i % 2 == 0)
+			if not p.bound and p.pos.z > end.y + 3.0: break
+	for i in 60:   # past it, falling
+		var d := Vector2.from_angle(i * 0.7); under_(w, p, LINE[1], LINE[2], 0.6); var c := end - d * (0.6 + i % 3 * 0.3); p.pos = Vector3(c.x, w.terrain.height(end.x, end.y) + 1.6 + i % 10 * 0.25, c.y); p.vel = Vector3(d.x * 3.0, -2.0, d.y * 3.0); p.grounded = false; p.yaw = atan2(-d.x, -d.y)
+		for j in 30: p.tick(1.0 / 60.0); if p._over: over.append(["fall", i, p.pos]); break
+	key_(KEY_W, false); key_(KEY_SPACE, false); ok(over.is_empty(), "there is nothing to stand on: %d, %s" % [over.size(), over.slice(0, 5)]); Net.set_process(true); leave(w)
+## At 60 m/s and few pictures a second a wall across the cord stops whoever hangs on it as at 14. A horn that was about to be planted is forgotten.
+func test_cord_wall() -> void:
+	var h: Array = await cords_(LINE); var w: World = h[0]; var p: Player = h[1]; var f = h[2]; var k := Cords.key(LINE[0], LINE[1]); var t := LINE[0] + Vector2i(12, 0); w.fac.add("panel", t, 0); w.fac.add("floor", t, 0); var through := []
+	for fast: float in [14.0, 33.0, 60.0]: for fps: float in [12.0, 20.0, 30.0, 60.0]: for i in 6:
+		under_(w, p, LINE[0], LINE[1], 0.1); p.vel = Vector3(fast, 0, 0); f.hold(k, 0.1 + i * 0.004)
+		for j in 200: f._glide(1.0 / fps); if not p.bound or p.pos.x > t.x * 2.0 + 4.0: break
+		if p.pos.x > t.x * 2.0: through.append([fast, fps, i, p.pos.x - t.x * 2.0])
+		f.let_go(false)
+	ok(through.is_empty(), "nobody through a wall: %d, %s" % [through.size(), through.slice(0, 6)])
+	under_(w, p, LINE[0], LINE[1], 0.1); p._stake = Vector2i(20, 25); p.kneel_t = 0.9; p._due = 0.3; p.do_t = 0.4; p.dodge_t = 0.3; f.hold(k, 0.1); ok(p._stake.x == 9999 and p.kneel_t == 0.0 and p._due < 0.0 and p.do_t == 0.0 and p.dodge_t == 0.0, "the hands are full"); f.let_go(false); Net.set_process(true); leave(w)
 ## Up and down a slope.
 func test_cord_slope() -> void:
 	var w := world(true); await frames(2); var t := w.terrain; var pair := []

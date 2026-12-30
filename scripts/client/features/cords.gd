@@ -142,8 +142,9 @@ func _legs_at(at: Vector3) -> float: var y: float = at.y - D.hang; var up := _un
 func _under(p: Vector3) -> float:
 	var g: float = maxf(w.terrain.height(p.x, p.z), w.terrain.level); var k: float = w.fac.deck(p, D.lift); if not is_nan(k): g = maxf(g, k)
 	var s: Vector2 = w.solid.ground(p, D.lift); return INF if s.y > 0.0 else maxf(g, s.x)
-## A wall, a roof or a machine between two places.
-func _shut(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); var far := a.distance_to(b); return w.solid.reach(a, b - a, far) < far - 0.05 or w.fac.wall(a, b) != null or r != null and minf(a.y, b.y) < r.level + Data.ROOM_H and maxf(a.y, b.y) > r.level + Data.ROOM_H
+## A wall, a roof or a machine between two places. Walls are asked for from tile to tile.
+func _shut(a: Vector3, b: Vector3) -> bool: var n := maxi(1, ceili(a.distance_to(b) / 1.5)); return range(n).any(func(i): return _bar(a.lerp(b, float(i) / n), a.lerp(b, (i + 1.0) / n)))
+func _bar(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); var far := a.distance_to(b); return w.solid.reach(a, b - a, far) < far - 0.05 or w.fac.wall(a, b) != null or r != null and minf(a.y, b.y) < r.level + Data.ROOM_H and maxf(a.y, b.y) > r.level + Data.ROOM_H
 func hold(k: Vector4i, u: float) -> void:
 	var p := _me(); var q := lines.filter(func(l): return l[0] == k); if q.is_empty() or not _may(): return
 	var came := p.vel; var a: Vector3 = q[0][1]; var b: Vector3 = q[0][2]; var l := a.distance_to(b); var d := Cords.way(a, b, u); var flat := Vector3(d.x, 0, d.z).normalized(); var ahead := p.fwd().dot(flat); if absf(ahead) < 0.15 and absf(came.dot(d)) > 1.0: ahead = came.dot(d)
@@ -151,11 +152,12 @@ func hold(k: Vector4i, u: float) -> void:
 	if (l * (1.0 - u) if there else l * u) < 3.0 and _next(e[1] if there else e[0], k, flat if there else -flat).is_empty(): there = not there   # who takes hold at the last post looking out goes back along it, or would fall off at once
 	_from = NONE; _key = k; _to = e[1] if there else e[0]; _a = a if there else b; _b = b if there else a; _s = l * (u if there else 1.0 - u); if not there: d = -d
 	_pace = maxf(D.speed, came.dot(d)); _v = maxf(D.slow, came.dot(d)); _t = 0.0; _side = Vector3.ZERO; _legs = _legs_at(Cords.along(_a, _b, _s / l)); if _legs == INF: _legs = 0.0
-	p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; p.dodge_t = 0.0; p.launched = false; p.grounded = false; p.bound = true; p.manner = Figures.HANG; p.guide = _glide
+	p.unbind(); p.set_build(""); p.pad_let_go(); p.launched = false; p.swims = false; p.grounded = false; p.bound = true; p.manner = Figures.HANG; p.guide = _glide
 	_off = p.pos - _body(); _ease = lerpf(EASE.x, EASE.y, clampf(_off.length() / D.grab, 0.0, 1.0)); Sfx.play("cord_take", p.pos); Pad.buzz(0.3, 0.2, 0.10)
 ## Where your feet are when you hang there.
 func _body() -> Vector3: return Cords.along(_a, _b, _s / _a.distance_to(_b)) + Vector3.UP * (_legs - D.hang) + _side
-func _glide(dt: float) -> void:
+func _glide(dt: float) -> void: var n := maxi(1, ceili(_v * dt / Player.PIECE)); for i in n: if _key != Vector4i.ZERO: _piece(dt / n)
+func _piece(dt: float) -> void:
 	var p := _me(); if p.dead: return
 	if not tied(_key): let_go(false); return
 	_t += dt; var l := _a.distance_to(_b); var way := Cords.way(_a, _b, _s / l); var flat := Vector3(way.x, 0, way.z).normalized(); var wd := p.wish()

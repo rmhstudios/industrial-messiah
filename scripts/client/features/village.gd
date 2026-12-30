@@ -236,9 +236,9 @@ static func _piece(i: int) -> Transform3D: return Transform3D(Basis(Vector3.UP, 
 func _lies() -> bool: return w.ents.high(w.ents.view[_hull]) < 0.4
 ## Where a body hangs. At the upper end it leans in until it stands on the step.
 func _rung() -> Vector3: return _is.affine_inverse() * (_tie() * Vector3(0, -_down, lerpf(-0.07, BACK, smoothstep(0.0, 1.0, _down))))
-func _hold_on(down: float) -> void: _down = maxf(down, 0.0); _slack = q - _rung(); w.player.grounded = true; w.player.vel = Vector3.ZERO
+func _hold_on(down: float) -> void: _down = maxf(down, 0.0); _slack = q - _rung(); w.player.gait.still(); w.player.grounded = true; w.player.vel = Vector3.ZERO
 func _climb(dt: float) -> void:
-	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.kneel_t = 0.0; p.ground_speed = 0.0
+	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.kneel_t = 0.0; p.ground_speed = 0.0; p.gait.rest(dt)
 	if p.tumbling: _down = -1.0; _leave(); return   # struck: off it, and through the air as from anywhere else
 	if not p.grounded: _down = -1.0; p.vel = t.basis.z * 2.0; _leave(); _shy = 0.4; return   # a jump lets go
 	var wd := p.wish(); var by := -wd.dot(t.basis.z) * CLIMB * (1.5 if p.held("run") else 1.0) * p.pace; var was := _down; var far := _gap()

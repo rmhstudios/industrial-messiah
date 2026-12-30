@@ -25,7 +25,8 @@ var swims := false          ## no ground under the feet, see `_swim`
 var _low := 0.0            ## 1: you lie there as a body, seen from above, below the words in the middle
 var within := false          ## in a closed room under the ground: seen through your own eyes whatever the options say
 signal came_down            ## the end of a fling, before it is seen or heard. A listener may take over with `guide`
-func unbind() -> void: _over = []; gait.still(); pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
+## Everything the body was doing ends, too, and so does being unhurt: a horn would be planted wherever the ride goes.
+func unbind() -> void: _over = []; gait.still(); drop_deeds(); pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
 
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab)   # helm: steering, throttle, lift as they are held now
@@ -39,7 +40,6 @@ func held(a: String) -> bool:
 		"sneak": return key(KEY_CTRL) or control and Pad.held("sneak")
 		"kneel": return key(KEY_C) or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key(KEY_E) or control and Pad.held("use")
-		"jump": return key(KEY_SPACE) or control and Pad.held("jump")
 	return Pad.EXTRA.has(a) and (key(Pad.EXTRA[a][0]) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
@@ -58,6 +58,7 @@ var shut := false            ## the door of the ark has fallen to: until the new
 ## Fallen, in a belly or behind that door: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
+func drop_deeds() -> void: act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
@@ -308,7 +309,7 @@ func _physics(dt: float) -> void:
 	push = Vector3.ZERO
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
 	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
-	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / 0.3)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
+	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	for i in n: _piece(dt / n, wd.rotated(Vector3.UP, -turn * (n - 1 - i) / n), turn / n, sp, up)
 	_face(whole, wd); _pose(whole, sneak, wd.length() > 0.1, sand, pos.y - _low_)
 	if gait.mode() in [NativeGait.SLIDE, NativeGait.SURF]: _scrape(dt, sand)
@@ -316,7 +317,7 @@ func _physics(dt: float) -> void:
 # ---------------------------------------------------------------- momentum
 ## The velocity is made by NativeGait, which knows no world. Here is what the body touches and where it may go: in pieces of 0.3 m at most, so
 ## nothing is passed through however fast one is.
-const TALL := Solid.TALL; const STICK := 27.0   ## metres from feet to crown, m/s at which land may fall away under feet that stay on it
+const PIECE := 0.3; const TALL := Solid.TALL; const STICK := 27.0   ## the longest step in one go, metres from feet to crown, m/s at which land may fall away under feet that stay on it
 var gait := _new_gait()      ## breaths(), most(): how many dashes are left, 2.4 while the third comes back
 var _yaw := 0.0; var _heavy := false; var _wade := 0.0; var _low_ := 0.0; var _wall := Vector3.ZERO; var _gap := 0.0   ## where you looked a frame ago; see `heavy`; water over the feet; height of the floor below; way out of the wall beside you, metres to it
 var _over := []              ## [from, to, seconds of it, how long, velocity after it, where you are] while you climb over something
@@ -359,13 +360,16 @@ func _go(mv: Vector3, h: float) -> void:
 	var was := pos; var level := Vector3(mv.x, 0, mv.z); var to: Vector3 = _past(feet.go(pos, level, _low_at(pos), w.ents.now))[0]; vel = turned(vel, to - was - level, h)
 	if mv.y > 0.0 and feet.loose == 0: var most := maxf(solid.head(to) - TALL - was.y, 0.0); if mv.y > most: mv.y = most; vel.y = minf(vel.y, 0.0)   # a beam
 	to.y += mv.y; var top := _ceiling(to)
-	if to.y + TALL > top:
+	const HAIR := 0.005; var free := was.y + TALL > _ceiling(was) + HAIR
+	if free: vel.y = minf(vel.y, 0.0); to.y = minf(to.y, was.y)   # a roof somebody built into you lets you go wherever that is not up
+	elif to.y + TALL > top + HAIR:
 		if vel.y <= 0.0 or was.y + TALL > top + 0.01 or _ceiling(was) > top: to = Vector3(was.x, to.y, was.z); vel.x = 0.0; vel.z = 0.0; top = _ceiling(to)   # the edge of a roof
 		if to.y + TALL > top: to.y = maxf(top - TALL, minf(was.y, to.y)); vel.y = minf(vel.y, 0.0)
 	var f: float = surface(to, Solid.STEP + maxf(was.y - to.y, 0.0))[0]; var land: bool = f <= w.terrain.height(to.x, to.z) + 0.001; var surfs := not grounded and gait.mode() == NativeGait.SURF
 	if land:
 		var o: Vector4 = w.terrain.nat.face(to.x, to.z)
 		if o.y < Data.GAIT.floor + (0.03 if surfs else 0.0): _built = false; _steep(was, to, o, f, h); return
+	if not free and f > was.y + 0.01 and f - sink + TALL > _ceiling(to) + 0.01: to = Vector3(was.x, minf(was.y, to.y), was.z); vel.x = 0.0; vel.z = 0.0; f = surface(to)[0]; land = f <= w.terrain.height(to.x, to.z) + 0.001   # no step up into a roof
 	_low_ = f - sink; var drop := to.y - _low_
 	if drop <= 0.0 or grounded and vel.y <= 0.0 and drop < 0.45 and (not land or drop < STICK * h): _built = not land; pos = Vector3(to.x, _low_, to.z); _touch(pos)
 	else: pos = to; grounded = false
@@ -394,8 +398,8 @@ func _steep(was: Vector3, to: Vector3, o: Vector4, f: float, h: float) -> void:
 		else: pos = to; grounded = false; return
 	if y - to.y > 0.4: to = Vector3(was.x, maxf(was.y, surface(was)[0]), was.z)   # a corner: no further
 	else: to.y = maxf(to.y, y)
-	pos = to; vel = gait.meet(vel, n); if launched: _ended(pos)
-	if gait.mode() == NativeGait.GROUND: _low_ = surface(pos)[0] - sink; pos.y = _low_; _touch(pos)
+	pos = to; f = surface(pos)[0] - sink; var near := pos.y - f < 0.45; vel = gait.meet(vel, n, near); if launched: _ended(pos)
+	if near and gait.mode() == NativeGait.GROUND: _low_ = f; pos.y = f; _touch(pos)
 	else: grounded = false
 var _best_ := WALK           ## how fast the legs go now
 
@@ -434,7 +438,7 @@ func _climbs(wd: Vector3, pressed := false) -> bool:
 ## A part of the way over it. -> the seconds that took.
 func _vault(dt: float) -> float:
 	var o := _over; if pos.distance_to(o[5]) > 0.5: _over = []; return 0.0   # something else took you elsewhere
-	var by := minf(dt, o[3] - o[2]); o[2] += by; var k: float = o[2] / o[3]; var a: Vector3 = o[0]; var b: Vector3 = o[1]; pos = a.lerp(b, k * sqrt(k)); pos.y = lerpf(a.y, b.y, sin(k * PI * 0.5)); o[5] = pos; vel = o[4]; grounded = false; dodge_t = maxf(0.0, dodge_t - by); _low_ = pos.y
+	var by := minf(dt, o[3] - o[2]); o[2] += by; var k: float = o[2] / o[3]; var a: Vector3 = o[0]; var b: Vector3 = o[1]; pos = a.lerp(b, k * sqrt(k)); pos.y = maxf(lerpf(a.y, b.y, sin(k * PI * 0.5)), w.terrain.height(pos.x, pos.z)); o[5] = pos; vel = o[4]; grounded = false; dodge_t = maxf(0.0, dodge_t - by); _low_ = pos.y
 	if k >= 1.0: _over = []; pos = b; var f: float = surface(pos)[0]; grounded = pos.y - f < 0.05; _low_ = f; _built = true; vel = gait.touch(vel, Vector3.UP, _ask()) if grounded else vel; Sfx.play("step_rock", pos, 0.5)
 	return by
 var _dust := 0.0             ## metres since the last cloud
@@ -447,10 +451,11 @@ func _swim(dt: float, wd: Vector3, low: float) -> bool:
 	var F := Data.FLOOD; var y: float = w.fac.water; var was := swims; swims = Flood.swims(y - low, was) and (was or pos.y < y - F.stand)
 	if not swims: return false
 	if not was:
-		set_build(""); drop_work(); act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); vel.y = maxf(vel.y, -6.0)
+		set_build(""); drop_work(); drop_deeds(); vel.y = maxf(vel.y, -6.0)
 		if launched: launched = false; Net.send("landed", [Vector2(pos.x - air_from.x, pos.z - air_from.z).length()])
 	var hv := Vector3(vel.x, 0, vel.z).lerp(wd * F.stroke * pace * w.mod("pace"), 1.0 - exp(-dt * 3.0)); var k: float = 2.0 / F.bob; var up: float = vel.y + ((y - F.eyes - pos.y) * k * k - vel.y * 2.0 * k) * dt
-	vel = Vector3(hv.x, up, hv.z); push = Vector3.ZERO; _slide(hv * dt); var step := _rise(up * dt); pos.y = maxf(pos.y, surface(pos, step)[0]); grounded = true; ground_speed = Vector2(hv.x, hv.z).length(); _strokes += dt
+	vel = Vector3(hv.x, up, hv.z); push = Vector3.ZERO; var n := maxi(1, ceili(hv.length() * dt / PIECE)); for i in n: _slide(hv * dt / n)
+	var step := _rise(up * dt); pos.y = maxf(pos.y, surface(pos, step)[0]); grounded = true; ground_speed = Vector2(hv.x, hv.z).length(); _strokes += dt
 	var face := wd if wd.length() > 0.1 else fwd(); body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * (6.0 if wd.length() > 0.1 or seeing() else 0.0))); anim = manner if manner else Figures.SWIM
 	if ground_speed > 1.0 and fmod(_strokes, 1.45) < dt: Sfx.play("splash", pos, 0.16)
 	return true
@@ -513,11 +518,10 @@ func _past(r: Array) -> Array:
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
 	unbind(); if from.is_finite() or not decked(): on = 0; seat = 0   # struck on the deck you fly over the deck
-	set_build(""); pad_let_go(); act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
-	if from.is_finite(): hop(from)
+	set_build(""); pad_let_go(); if from.is_finite(): hop(from)
 	vel = v; grounded = false; launched = false; tumbling = true; bound = true; manner = Figures.TUMBLE; target = {}
 func _tumble(dt: float) -> void:
-	vel.y -= G * dt; var n := maxi(1, ceili(vel.length() * dt / 0.3)); var h := dt / n; var f := -INF
+	vel.y -= G * dt; var n := maxi(1, ceili(vel.length() * dt / PIECE)); var h := dt / n; var f := -INF
 	for i in n:
 		vel *= _slide(Vector3(vel.x, 0, vel.z) * h); f = maxf(surface(pos, _rise(vel.y * h))[0] - sink, w.fac.water - Data.FLOOD.eyes); if pos.y > f: continue
 		var o: Vector4 = w.terrain.nat.face(pos.x, pos.z); var out := Vector3(o.x, o.y, o.z); if f - pos.y < 0.3 or o.y > Data.GAIT.ramp or vel.length() < 3.0: break
@@ -570,7 +574,7 @@ func be_held(what: int, place: int, at: Vector3) -> void:
 	if vehicle: enter(0, vpos, vyaw)
 	if worm: ride(0)
 	set_build(""); pad_let_go(); on = what; seat = place; target = {}; swims = false
-	act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); launched = false
+	launched = false
 ## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
 ## need not say so. `sat`: it has agreed. `at` is where you stand afterwards when getting off.
 func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void:
@@ -578,7 +582,7 @@ func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void
 	be_held(what, place, at); _say(act, args)
 func _say(act: String, args: Array) -> void: sat = sat and on == 0; _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
 ## Onto the deck and off it on your own feet, see Village.walk. Nothing you are doing ends by that, so it is no climbing.
-func tread(what: int, act: String, args: Array) -> void: on = what; seat = Sim.WALKS if what else 0; sat = false; _rel = Vector3.INF; _say(act, args)
+func tread(what: int, act: String, args: Array) -> void: _over = []; on = what; seat = Sim.WALKS if what else 0; sat = false; _rel = Vector3.INF; _say(act, args)
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
 func told(d: Array) -> void:
 	if d.size() > 4: _put(d[2]); return

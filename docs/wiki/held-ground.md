@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/strongholds.gd scripts/sim/forts.gd native/src/fort.rs scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
+<!-- from: scripts/client/features/forts.gd scripts/sim/parts/strongholds.gd scripts/sim/forts.gd native/src/fort.rs scripts/sim/parts/diggings.gd scripts/client/features/diggings.gd Data.HELD Data.SPOILS Data.DIGGINGS -->
 # Held ground
 
 Some veins and rocks have owners already. Drive them out and the ground is yours to build on.
@@ -24,7 +24,13 @@ The two nearest iron veins and the nearest copper vein are free. On the rocks be
 
 ## The fortresses
 
-Walls stop raiders as they stop you. They walk round them and through the gates to reach you, see nobody behind a wall, and no blow or dart of theirs goes through one.
+The banner stands in the middle, and the main gate faces the field.
+
+![The fortress of Gihon from the ground before its gate: walls and towers with blue cloth, guards in the way](img/fortress.jpg)
+
+- Walls stop you, your harvester and your camera. Neither a run, a hop nor a dash takes you over: go in by a gate.
+- They stop raiders, too. Those walk round them and through the gates to reach you, see nobody behind a wall, and no blow or dart of theirs goes through one.
+- Once you cut the banner, the whole fortress comes down in a few seconds. It stands again when the house takes the rock back.
 
 | Fortress | What it is like | Ways in |
 |---|---|---|

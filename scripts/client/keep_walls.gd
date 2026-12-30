@@ -5,6 +5,7 @@ class_name KeepWalls extends RefCounted
 ## Blocks that are switched with `block(id, on)`: a prop of `Keeps.PROPS[id]` by its place in that list (veils and shields on wheels among them), and these.
 ## INNER the inner gate (on), GATE the outer one (off), CELL the bars before the angel (on), ALTAR, CASKET - n the n-th casket, FIRE - n a fire that stands free.
 const INNER := -1; const GATE := -2; const CELL := -3; const ALTAR := -4; const CASKET := -10; const FIRE := -100
+const STEP := 0.55   ## as `Solid.STEP`. Nothing here may lean on the client: the rules ask it too
 const R := 0.3; const EYE := 1.5; const CEILING := 14.0   ## a body, the eyes of whoever walks, metres above the floor below which nothing flies over a keep
 ## How high each prop with a `Keeps.SIZE` is, and the veils, which hide but hold nobody until `block` says so: whoever cuts them does that.
 const HIGH := {bed = 1.0, table = 1.7, stool = 0.9, agag_couch = 1.2, agag_screen = 2.4, agag_tower = 9.0, nimrod_mantlet = 2.2, nimrod_cage = 2.2, nimrod_hides = 3.0,
@@ -72,8 +73,8 @@ func local(p: Vector3) -> Vector3: var q := _from * Vector2(p.x, p.z); return Ve
 func world(p: Vector3) -> Vector3: var q := _to * Vector2(p.x, p.z); return Vector3(q.x, p.y + y, q.y)
 func _way(v: Vector3) -> Vector3: var q := _from.basis_xform(Vector2(v.x, v.z)); return Vector3(q.x, v.y, q.y)
 ## Where a body comes to that wants to go from `from` by `mv`: swept, so that no speed takes it through, and sliding along. step: what it steps up on.
-func slide(from: Vector3, mv: Vector3, r := R, step := Solid.STEP) -> Vector3: return world(nat.slide(local(from), _way(mv), r, step))
-func floor_y(p: Vector3, step := Solid.STEP) -> float: return y + nat.floor_under(local(p), step)
+func slide(from: Vector3, mv: Vector3, r := R, step := STEP) -> Vector3: return world(nat.slide(local(from), _way(mv), r, step))
+func floor_y(p: Vector3, step := STEP) -> float: return y + nat.floor_under(local(p), step)
 ## The height of the lowest thing over the head, INF for none.
 func head(p: Vector3) -> float: return y + nat.head(local(p))
 func reach(from: Vector3, way: Vector3, far: float) -> float: return nat.reach(local(from), _way(way), far)
@@ -86,13 +87,14 @@ func block(i: int, on: bool) -> void: nat.set_block(i, on)
 func move(i: int, at_: Vector2, turns: int) -> void: nat.move_block(i, at_.x, at_.y, turns)
 
 # ---------------------------------------------------------------- the hooks: each is one line where it is called, and does nothing far from a keep
+static func _made(way_: float, wish: float) -> float: return 0.0 if wish and way_ * signf(wish) < absf(wish) / 3.0 else 1.0
 ## A step of a body from `from`, after buildings have had their say: [where it comes to, which ways were free, as 1 or 0], as `Solid.go` gives it.
 static func body(ter: Terrain, from: Vector3, r: Array) -> Array:
 	var to: Vector3 = r[0]; var k := at(ter, from); if k == null: k = at(ter, to)
 	if k == null: return r
 	var mv := to - from; var q := k.slide(from, mv); var free: Vector3 = r[1]; var way_ := q - from
 	to.y = maxf(to.y, q.y); to.x = q.x; to.z = q.z   # up a stair even at a run
-	return [to, free * Vector3(Solid._made(way_.x, mv.x), 1.0, Solid._made(way_.z, mv.z))]
+	return [to, free * Vector3(_made(way_.x, mv.x), 1.0, _made(way_.z, mv.z))]
 ## The floor, ledge, stair, roof or wall top under feet at p, or `g` where that is higher.
 static func floor_at(ter: Terrain, p: Vector3, step: float, g: float) -> float: var k := at(ter, p); return g if k == null else maxf(g, k.floor_y(p, step))
 static func head_at(ter: Terrain, p: Vector3, h: float) -> float: var k := at(ter, p); return h if k == null else minf(h, k.head(p))
@@ -102,11 +104,13 @@ static func eye(ter: Terrain, head_: Vector3, eye_: Vector3) -> Vector3:
 	var k := at(ter, head_, 40.0); if k == null: return eye_
 	var d := eye_ - head_; var l := d.length(); if l < 0.01: return eye_
 	var r := k.reach(head_, d / l, l); return eye_ if r >= l else head_ + d / l * maxf(r - 0.25, 0.0)
-## Is there no wall between somebody whose feet are at `from` and whoever stands at `to`? For blows.
-static func clear(ter: Terrain, from: Vector3, to: Vector2) -> bool:
-	var k := at(ter, from); if k == null: k = at(ter, to)
-	if k == null: return true
-	var m := k._from * to; return k.sees(from + Vector3.UP * 1.2, Vector3(to.x, k.y + k.nat.height(m) + 1.2, to.y))
+## Where the feet of somebody are who is only known by their place: on the floor, the ledge or the stair there.
+static func feet(ter: Terrain, p: Vector2) -> Vector3: var k := at(ter, p); return ter.at(p) if k == null else Vector3(p.x, k.y + k.nat.height(k._from * p), p.y)
+## Is there no wall between two who stand with their feet there? For blows and darts.
+static func between(ter: Terrain, a: Vector3, b: Vector3) -> bool:
+	var k := at(ter, a); if k == null: k = at(ter, b)
+	return k == null or k.sees(a + Vector3.UP * 1.2, b + Vector3.UP * 1.2)
+static func clear(ter: Terrain, from: Vector3, to: Vector2) -> bool: return ter.walls.is_empty() or between(ter, from, feet(ter, to))
 ## Whoever flies comes to p with the velocity v: where they are let be. Lower than `CEILING` over a standing keep nobody flies: at its edge one is
 ## turned aside, and whoever comes down on it from above is held at that height. For the wheel of eyes, the cherub and birds.
 static func flier(ter: Terrain, p: Vector3, v: Vector3, dt: float) -> Vector3:

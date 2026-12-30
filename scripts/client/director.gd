@@ -42,7 +42,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
@@ -106,6 +106,7 @@ func start() -> void:
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
+	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if String(a.shot).begins_with("along"): _along(); return
 	if a.shot in VILLAGE: _village(); return
@@ -405,6 +406,21 @@ func _works() -> void:
 				w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [out, name.get_slice(":", 0), k])
 	print("SHOT works draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
+## `--shot tower`: the Tower of Babel from its foot, from across the garden, from as high as anybody flies, by night, and while it is built and taken down. `--only foot,far` takes just those.
+const TOWER := {foot = [0.36, Vector3(-15, 1.7, 14), Vector3(0, 13, 0), 75, 1.0], up = [0.36, Vector3(-9, 1.7, 9), Vector3(0, 60, 0), 75, 1.0], far = [0.33, Vector3(-330, 40, 260), Vector3(0, 150, 0), 60, 1.0], high = [0.40, Vector3(70, 215, 90), Vector3(0, 268, 0), 70, 1.0],
+	night = [0.95, Vector3(-60, 6, 80), Vector3(0, 100, 0), 80, 1.0], rise = [0.36, Vector3(-120, 20, 150), Vector3(0, 130, 0), 85, 0.35], fall = [0.36, Vector3(-120, 20, 150), Vector3(0, 130, 0), 85, -0.5]}
+func _tower() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var b: Factory.B = w.fac.all.values().filter(func(x): return x.type == "seller")[0]; var foot: Vector3 = b.data.xf.origin; p.pos = foot + Vector3(-20, 0, 24)
+	for n: String in TOWER:
+		if a.has("only") and not n in String(a.only).split(","): continue
+		var q: Array = TOWER[n]; w.sky.clock = q[0]; w.st.clock = q[0]; Net.sim.clock = q[0]; w.sky._last = -1.0; cam.fov = q[3]; cam.look_at_from_position(foot + q[1], foot + q[2]); w.builds.young.erase(b.id); w.builds.sinking.erase(b.id); var end := t + 2.5
+		while t < end:
+			RenderingServer.render_loop_enabled = t > end - 0.2; w.builds.set_active(PackedInt32Array([b.id]))   # nobody looks until the last moment. Needs --fixed-fps
+			if q[4] > 0.0 and q[4] < 1.0: w.builds.young[b.id] = q[4]
+			elif q[4] < 0.0: w.builds.sinking[b.id] = [b, -q[4]]
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n); print("SHOT tower ", n, ", triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	get_tree().quit()
 ## `--shot stream`: goods afloat on all three streams and round their bends. `--count` pictures `--step` seconds apart, `--eye x,y,z,lx,ly,lz` from the first bend. `--walk x,z,x2,z2,seconds` sends somebody there and back, `--river x` goes to a river instead. `--self x` sees it through their eyes, `--cut x` lets them strike.
 var _root := Vector2(36, 78)
 ## Where a river near the middle is about knee deep over a few metres.
@@ -1082,7 +1098,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

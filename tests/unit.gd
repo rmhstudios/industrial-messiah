@@ -4124,6 +4124,21 @@ func test_multitude_goods() -> void:
 	# full stores, and stores with room for five
 	begin.call(50); got.clear(); s.storage.plate = int(s._cap) - 5; s.storage.wire = int(s._cap) + 40; a.pack = {plate = 23, wire = 9}; run(s, 6.1); ok(a.pack == {plate = 18, wire = 9} and s.storage.plate == int(s._cap) and s.storage.wire == int(s._cap) + 40 and got == [["plate", 5, hub.center()]], "five go and nothing is lost: %s %s" % [a.pack, got])
 	s.storage.plate = 0; s.storage.wire = 0; got.clear(); begin.call(0); m.best = ""; m.love.clear(); run(s, 4.0); ok(a.pack == {plate = 18, wire = 9} and got.is_empty(), "nobody, nothing"); begin.call(50); stand.call(81.0); run(s, 4.0); ok(a.load() == 27 and m.lead == 1, "too far from the stores"); stand.call(10.0); s.parts.sabbath.begin(); run(s, 4.0); ok(a.load() == 27 and m.lead == 1, "nor on the day of rest"); s.parts.sabbath._end(false); run(s, 2.1); ok(a.pack.is_empty() and s.storage.plate == 18, "then they do")
+## By hand as much goes into the stores as fits. The rest stays in the pack.
+func test_unload_full() -> void:
+	var got := []; var s := quiet_sim(["A"]); shrines(s, 1); s.emit = func(kind: String, d, _peer): if kind == "toast": got.append(d)
+	var a: Sim.P = s.players[1]; var hub := s.fac.home(); a.pos = s.terrain.at(hub.center() + Vector2(0, -float(hub.def.reach) + 2.0)); var cap := int(s._cap)
+	s.storage.plate = cap - 5; s.storage.wire = 0; s.storage.gear = cap + 40; a.pack = {plate = 20, wire = 9, gear = 3}; s.request(1, "deposit", [])
+	ok(a.pack == {plate = 15, gear = 3} and s.storage.plate == cap and s.storage.wire == 9 and s.storage.gear == cap + 40, "nothing is lost: %s" % a.pack); ok(got == [["Unloaded 14 items. No room for 18", "good"]], "and told: %s" % [got])
+	got.clear(); s.request(1, "deposit", []); ok(a.pack == {plate = 15, gear = 3} and got == [["Your stores are full of what you carry", "bad"]], "nothing fits: %s %s" % [a.pack, got])
+	got.clear(); s.storage.plate = 0; s.storage.gear = 0; s.request(1, "deposit", []); ok(a.pack.is_empty() and s.storage.plate == 15 and s.storage.gear == 3 and got == [["Unloaded 18 items", "good"]], "with room again all of it goes: %s %s" % [a.pack, got])
+## What the menu says of a whole room is what one costs that stands alone.
+func test_room_price() -> void: var s := Sim.new(5); ok(Data.BUILDINGS.room.cost == s.fac.kit_cost(Vector2i(4, 1), 1), "%s, not %s" % [s.fac.kit_cost(Vector2i(4, 1), 1), Data.BUILDINGS.room.cost])
+## The scenes that are staged for pictures go on as in play.
+func test_staged_plagues() -> void:
+	for kind: String in ["frogs", "locusts", "darkness", "blood"]:
+		var s := Sim.new(3, 1); s.join(1, "A"); Stage.rich(s); Stage.plague(s, kind); if kind == "locusts": ok(s.parts.plagues.now.cloud.has("back"), "a swarm as `_fly` makes it: %s" % s.parts.plagues.now.cloud)
+		run(s, 3.0); ok(s.parts.plagues.now.get("kind", "") == kind, "%s are still there" % kind)
 ## What somebody took out of a store stays with them, what they gathered goes, also when it is the same thing.
 func test_multitude_own() -> void:
 	var s := quiet_sim(["A", "B"]); shrines(s, 6); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var hub := s.fac.home(); a.pos = s.terrain.at(hub.center() + Vector2(0, -float(hub.def.reach) + 2.0)); s.players[2].pos = a.pos

@@ -579,7 +579,7 @@ func test_carry_words() -> void:
 func test_along_yields() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var b := s.join(2, "Benjamin"); p.first_person = true; p._in = 1.0
 	var works: Factory.B = r.put.call("smelter", Vector2i(60, 70)); var home: Factory.B = r.put.call("shack", Vector2i(60, 40)); var hurt: Factory.B = r.put.call("turret", Vector2i(60, 60)); var h := s.spawn("harvester", Vector2.ZERO); h.driver = 2; b.vehicle = h.id
-	var holy: Factory.B = r.put.call("shrine", Vector2i(60, 50))
+	var holy: Factory.B = r.put.call("shrine", Vector2i(60, 50)); s.storage.plate = 0   # room for what is in the pack
 	for q in [["a machine", works, 4.2, 0, "panel"], ["a store with a full pack", home, 5.4, 5, "deposit"], ["a store", home, 5.4, 0, "stores"], ["something broken", hurt, 3.2, 0, "mend"], ["a shrine", holy, 3.2, 0, "feed"], ["nothing", null, 0.0, 0, ""]]:
 		var at: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); w.my_stat()[3] = {plate = q[3]} if q[3] else {}; for x: Factory.B in [hurt, w.fac.at(hurt.pos)]: x.hp = x.maxhp * 0.4
 		p.pos = s.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2

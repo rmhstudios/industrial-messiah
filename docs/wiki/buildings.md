@@ -16,7 +16,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Stop | Right mouse |
 
-A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red line is still built where it can be, without the tiles that are blocked.
+A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red stream is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
 **Taking down** also brings back the goods inside. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
@@ -203,7 +203,7 @@ See [Serpents](serpents.md).
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/wall.png" width="48" alt=""> | **Bulwark** | 1×1 | 8 iron plate |  | 500 |  |  |
-| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Shields stop half the damage. |
+| <img src="../../assets/icons/turret.png" width="48" alt=""> | **Watching eye** | 1×1 | 20 iron plate, 8 gearset, 10 copper wire | -5 | 250 | [Watching eyes](research.md), 3 | Halos stop half the damage. |
 | <img src="../../assets/icons/harpoon.png" width="48" alt=""> | **Great bow** | 2×2 | 30 fireforged steel, 6 motor, 4 heavy frame | -15 | 500 | [Great bows](research.md), 8 | The only defence that hurts a full grown serpent. |
 | <img src="../../assets/icons/repair.png" width="48" alt=""> | **Balm of Gilead** | 1×1 | 10 fireforged steel, 6 circuit, 2 motor | -8 | 200 | [Balm of Gilead](research.md), 7 | Reaches 24 m. Mends harvesters too. |
 | <img src="../../assets/icons/barracks.png" width="48" alt=""> | **Watchmen's tower** | 3×3 | 80 iron plate, 20 fireforged steel, 20 pot of manna | -5 | 600 | [Watchmen](research.md), 7 | Three guards. |

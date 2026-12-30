@@ -173,6 +173,8 @@ func pack_load() -> int:
 	var n := 0; var k: Dictionary = my_stat()[3]
 	for i in k: n += k[i]
 	return n
+## Whether the stores have room for any of it.
+func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
 	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]

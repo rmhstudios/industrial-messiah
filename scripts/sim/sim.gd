@@ -413,9 +413,10 @@ func request(peer: int, act: String, a: Array) -> void:
 			else: toast("Cannot buy that much", "bad", peer)
 		"deposit":
 			if fac.store_near(p.p2()) and p.load() > 0:
-				var n := 0
-				for k in p.pack: n += deposit(k, p.pack[k])
-				p.pack = {}; parts.multitude.put(p); toast("Unloaded %d items" % n, "good", peer); _obj("deposit", 1)
+				var n := 0; var left := {}
+				for k in p.pack: var took := deposit(k, p.pack[k]); n += took; if p.pack[k] > took: left[k] = p.pack[k] - took
+				p.pack = left; if n == 0: toast("Your stores are full of what you carry", "bad", peer); return
+				parts.multitude.put(p); toast("Unloaded %d items" % n + ("" if left.is_empty() else ". No room for %d" % p.load()), "good", peer); _obj("deposit", 1)
 		"withdraw":
 			if fac.store_near(p.p2()):
 				var n := mini(a[1], mini(storage.get(a[0], 0), pack_max(p) - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n; parts.multitude.took(p, a[0], n)
@@ -1468,7 +1469,7 @@ func _second() -> void:
 func _beasts() -> void:
 	for b: Factory.B in fac.of("thumper").duplicate(): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
 	for b: Factory.B in fac.of("worm_pen").duplicate():
-		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its pit", "worm"); _kill_building(b)
+		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its basket", "worm"); _kill_building(b)
 		elif b.idle > Data.PEN.warn and b.idle <= Data.PEN.warn + 1.0: toast("A serpent basket has no feed. One breaks out in %d minutes" % roundi((Data.PEN.out - Data.PEN.warn) / 60.0), "worm")
 
 ## Nobody can fly any more: whoever is up there gets time to come down. Then the wheel lands by itself, the cherub finds its own way.

@@ -4,6 +4,10 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.5.5", [
+		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
+		["A stream in red is not laid", "It used to turn or replace the streams it crossed."],
+	]],
 	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],
 		["Dash and slide", "Alt dashes, also in the air, for one of three breaths. Ctrl slides once you are fast, faster downhill."],

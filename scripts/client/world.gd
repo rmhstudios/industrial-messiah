@@ -211,8 +211,9 @@ func _air(c: Vector3) -> void:
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
-	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, 0.25 if soft else 0.5); return
-	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, 0.25 if soft else (0.45 if spd < 3.0 else 0.8))
+	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
+	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, v); return
+	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
 func _on(m: String, d: Variant) -> void:
 	match m:

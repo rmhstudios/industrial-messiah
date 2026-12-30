@@ -243,7 +243,7 @@ func _climb(dt: float) -> void:
 	if _down <= 0.0 and by >= 0.0: _down = -1.0; q = Vector3(clampf(q.x, Deck.STAIR_X.x, Deck.STAIR_X.y), 0, minf(q.z, Deck.STAIR[0].x - 0.05)); q.y = Deck.stair_y(q); p.vel = wd * CLIMB; p.pos = _is * q; return
 	_down = maxf(_down, 0.0); _slack = _slack.move_toward(Vector3.ZERO, GRASP * dt); q = _rung() + _slack; p.pos = _is * q; p.vel = Vector3.ZERO
 	p.body_yaw = lerp_angle(p.body_yaw, t.basis.get_euler().y, 1.0 - exp(-dt * 14.0)); p._pose(dt, false, false, false, 0.0); if p.act == 0: p.anim = Figures.CLIMB
-	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.25)
+	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.05)
 	if by < -0.1 and _lies() and far - _down < 0.1: _down = -1.0; p.vel = wd * CLIMB; _leave()
 ## It is let down and rolled up in time, never through the ground, and stays as long as anybody on it needs.
 func _let_down(e: Dictionary, dt: float) -> void:

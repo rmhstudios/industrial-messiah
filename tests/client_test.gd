@@ -65,6 +65,17 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
+## In the background the game falls silent for whoever wants that, the crew does not. 100 % is half as loud to the ear as the files are.
+func test_hush() -> void:
+	var kept := Settings.v.duplicate(); var was: bool = Settings.away; var bus := func(b: String) -> Array: var i := AudioServer.get_bus_index(b); return [AudioServer.get_bus_volume_db(i), AudioServer.is_bus_mute(i)]
+	var master: Array = bus.call("Master"); for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)   # without a screen there are none
+	Settings.sound.connect(Sfx._vol); Settings.v.merge({master = 0.7, music = 1.0, sfx = 1.0, hush = true}, true); var look := func(x: int) -> Dictionary: Settings.notification(x); return {Music = bus.call("Music"), Effects = bus.call("Effects"), Master = bus.call("Master"), Voice = bus.call("Voice")}
+	var here: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN); var gone: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = false; var off: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); Settings.v.hush = true; look.call(NOTIFICATION_APPLICATION_FOCUS_OUT); var back: Dictionary = look.call(NOTIFICATION_APPLICATION_FOCUS_IN)
+	for b in ["Music", "Effects"]: ok(absf(here[b][0] + 10.0) < 0.5 and not here[b][1], "%s at 100 %%: %s" % [b, here[b]]); ok(gone[b][1], b + " is silent in the background"); ok(off[b] == here[b], b + " goes on without the option"); ok(back[b] == here[b], b + " is back as before")
+	ok(absf(here.Master[0] - linear_to_db(0.7)) < 0.01, "the master volume is what was set: %s" % [here.Master]); for b in ["Master", "Voice"]: ok(gone[b] == here[b] and not gone[b][1], b + " stays as it is")
+	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
+	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
+	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
 ## Settings of older versions: the paint used to be one option.
 func test_old_paint() -> void:
 	var S = Settings.get_script()
@@ -186,6 +197,12 @@ func _windows(late: bool) -> void:
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
+## Whoever drives is offered the autopilot once it is known, and one on autopilot that stands still says why above itself.
+func test_autopilot_told() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var h := s.spawn("harvester", Vector2(30, 60)); h.maxhp = 600.0; h.hp = 600.0; s.techs.erase("autopilot"); w._on("state", s.slow_state())
+	var marks := func(state: String) -> Array: h.state = state; w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); return w.hud._marks().map(func(m): return m[1])
+	marks.call("idle"); w.player.vehicle = h.id; w.hud._hint(); ok(not w.hud.hint.text.contains("autopilot"), "not before it is researched"); s.techs.autopilot = true; w._on("state", s.slow_state()); w.hud._hint(); ok(w.hud.hint.text.contains("{auto} autopilot"), "then it is: %s" % w.hud.hint.text); w.player.vehicle = 0
+	h.auto = true; ok("No manna left on your fields" in marks.call("idle"), "nothing to dig"); ok("Needs a harvester pad" in marks.call("wait"), "nowhere to go"); w.fac.add("pad", Vector2i(-6, 34), 0); ok("No room to unload" in marks.call("wait"), "all is full"); ok(marks.call("dig") == marks.call("home"), "and nothing while it works"); leave(w)
 ## Every message a host may send, to the world and what stands on the screen.
 func test_messages() -> void:
 	var w := world(true); await frames(2); var h = w.hud; var p: Vector3 = w.player.pos

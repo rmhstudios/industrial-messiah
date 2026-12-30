@@ -3,7 +3,7 @@ extends Node
 ## Views listen to `changed` and read values with Settings.v.<key>.
 
 signal changed
-signal sound   ## only volumes changed
+signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
@@ -68,6 +68,7 @@ const DEFS := {
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
 	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],
+	hush = ["Mute in background", "Sound", "bool", false, [], [], "You still hear the voices of your crew."],
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
 	mic = ["Microphone", "Sound", "mic", "Default", [], [], ""],
@@ -192,8 +193,8 @@ func spent() -> float:
 	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()); return g if scene == null else g + world_ms / shown
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; cap()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap(); sound.emit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; cap(); sound.emit()
 ## Pictures a second. Nobody needs more than 60 of the title, and few in a window they are not looking at.
 var away := false; var calm := false: set = _calmer
 func _calmer(x: bool) -> void: calm = x; cap()

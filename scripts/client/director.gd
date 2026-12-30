@@ -1521,7 +1521,7 @@ class KeepStands extends Part:
 	var told := {}
 	func state() -> Dictionary: return told
 static func _keep_stage(s: Sim, k: String, flags := 1) -> void:
-	s.ents.clear(); s.raid_t = 1e9
+	s.ents.clear(); s.raid_t = Data.WRATH.never   # no raid, and not above it: a world to which nobody ever comes has no keeps
 	var camps := Strongholds.places(s.terrain); for i in range(camps.size() - 1, -1, -1): if camps[i].field >= 4: camps.remove_at(i)   # the house gave up its camp for the keep
 	var held: Array = s.parts.strongholds.list; for i in range(held.size() - 1, -1, -1): if held[i].q.field >= 4: held.remove_at(i)
 	if s.parts.has("keep"): return

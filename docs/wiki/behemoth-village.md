@@ -58,6 +58,7 @@ Look at something a friend drives and press **E** within 5 m of it. Your hands s
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Great eagle | 1 |
 | Cherub | 3 |
 | Serpent | 4 |
 | Behemoth, Leviathan | 6, and on the Behemoth everybody on its deck |

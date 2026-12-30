@@ -4,10 +4,10 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 33.1 h | 50 min | 27 min | +118 % |
-| Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
-| Group of 4 | 32.1 h | 51 min | 27 min | +107 % |
-| Group of 8 | 31.2 h | 56 min | 34 min | +107 % |
+| Solo | 34.0 h | 50 min | 29 min | +121 % |
+| Group of 2 | 33.9 h | 52 min | 29 min | +106 % |
+| Group of 4 | 32.6 h | 53 min | 27 min | +106 % |
+| Group of 8 | 32.1 h | 53 min | 31 min | +107 % |
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
@@ -20,14 +20,16 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 Four and eight people are closest to the limit, so more orders were played for them. The shortest of 24 for four is order 6 with 31.1 h, of 64 for eight order 20 with 30.3 h.
 
-`balance.sh` plays the shortest of each crew:
+**The dove and the eagle** are in the hours of what `balance.sh` plays, not in the tables over all orders, which are older. The bot learns both and flies neither, so they only cost.
+
+`balance.sh` plays the shortest order of each crew from those tables:
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 32.2 h | 47 min | 28 min | +127 % |
-| Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
-| Group of 4 | 31.5 h | 50 min | 26 min | +109 % |
-| Group of 8 | 30.7 h | 50 min | 33 min | +109 % |
+| Solo | 32.8 h | 51 min | 29 min | +128 % |
+| Group of 2 | 33.9 h | 50 min | 26 min | +109 % |
+| Group of 4 | 31.4 h | 50 min | 26 min | +109 % |
+| Group of 8 | 31.4 h | 53 min | 32 min | +107 % |
 
 The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
 
@@ -35,10 +37,10 @@ The gains are as large as 30 hours in all of them allow. Discernment weighs most
 
 | Crew, resting every seventh day | Land left out | Dress | Subdue | With fruit (order) | Dress, fruit | Subdue, fruit | Mixed, fruit |
 |---|---|---|---|---|---|---|---|
-| Solo | 32.5 | 33.0 | 32.6 | 32.2 (8) | 31.8 (8) | 31.6 (8) | 31.9 (8) |
-| Group of 2 | 34.2 | 34.7 | 34.5 | 32.9 (8) | 33.1 (2) | 32.8 (2) | 33.0 (2) |
-| Group of 4 | 32.5 | 32.8 | 32.7 | 31.5 (13) | 31.7 (18) | 31.6 (21) | 31.6 (23) |
-| Group of 8 | 34.5 | 32.0 | 32.3 | 30.8 (34) | 30.8 (48) | 30.6 (13) | 31.0 (36) |
+| Solo | 33.8 | 33.2 | 33.6 | 32.5 (8) | 32.9 (8) | 32.8 (8) | 33.6 (8) |
+| Group of 2 | 34.3 | 35.6 | 34.3 | 33.5 (8) | 33.9 (2) | 33.2 (2) | 32.6 (2) |
+| Group of 4 | 32.9 | 33.8 | 33.4 | 32.2 (13) | 32.1 (18) | 32.1 (21) | 32.2 (23) |
+| Group of 8 | 32.8 | 32.3 | 32.4 | 31.5 (34) | 31.1 (48) | 31.2 (13) | 31.4 (36) |
 
 So the shortest way of every crew is one without the rest, by 6 to 26 minutes, and the Sabbath brings nobody nearer to the limit. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages. Over orders 1 to 8 and with land left out, dressed and subdued:
 
@@ -57,10 +59,10 @@ The rest costs 3 % of the time. The blessing makes up for most of it, everybody 
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Solo | 32.9 | 32.6 | 32.4 | 31.4 (order 1) | 31.8 (2) |
-| Group of 2 | 33.8 | 34.0 | 33.8 | 32.8 (2) | 32.5 (6) |
-| Group of 4 | 32.1 | 32.3 | 32.1 | 31.2 (9) | 31.1 (19) |
-| Group of 8 | 32.1 | 31.5 | 31.6 | 30.3 (45) | 30.4 (14) |
+| Solo | 34.0 | 33.5 | 33.0 | 30.8 (order 1) | 32.2 (2) |
+| Group of 2 | 33.9 | 35.4 | 34.4 | 34.5 (2) | 31.7 (6) |
+| Group of 4 | 32.6 | 32.6 | 32.5 | 31.7 (9) | 31.6 (19) |
+| Group of 8 | 32.1 | 31.9 | 32.0 | 30.8 (45) | 32.1 (14) |
 
 With fruit it is the shortest of the orders above: 8 for one or two people, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, with the rest and without, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is hardly any room left below for eight people (order 38 of the mixed way takes 1813 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
 

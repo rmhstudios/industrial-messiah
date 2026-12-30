@@ -46,6 +46,7 @@ flowchart LR
 |---|---|
 | [Harvesters](harvesters.md) | Buying, driving, autopilot, towing wrecks |
 | [Giants and flight](giants-and-flight.md) | Behemoth, Leviathan, cherub, wheel of eyes |
+| [Silver dove and great eagle](birds.md) | Flying by beating wings, breath, rising air, claws |
 | [Behemoth village](behemoth-village.md) | Living on the back of the Behemoth |
 | [Chariots](chariots.md) | Golden tracks, stops, orders, signal lamps |
 

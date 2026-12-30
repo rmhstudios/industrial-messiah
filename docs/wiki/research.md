@@ -54,6 +54,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
+| 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
@@ -72,6 +73,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | Flaming sword. It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
+| 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
 | 9 | **Shed scales** | 270,000 | 600 serpent gall, 100 heavy frame | Serpent scale. Gather scales from serpents in the basket. Gently. |
 | 10 | **Logic cores** | 270,000 | 1,500 circuit, 400 motor | Logic core. A machine that thinks. Tell no one. |

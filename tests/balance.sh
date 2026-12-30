@@ -9,7 +9,7 @@
 # up to 5 %. Each has to land between 30 and 90 hours, and on average none may be over 15 % away from the first garden, which is as it was.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
-C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=8" "1 players=2 fruit=6" "1 players=4 fruit=3" "1 players=8 fruit=48"
+C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=2" "1 players=2 fruit=7" "1 players=4 fruit=6" "1 players=8 fruit=20"
 	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=8 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1")
 SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow giants ear swords vine tongues); PLAYS=("" " fruit=1" " fruit=2" " fruit=3" " fruit=4"); VOW=; [ "${1:-}" = covenants ] && { VOW=1; shift; }
 [ $# -gt 0 ] || [ "$VOW" ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done

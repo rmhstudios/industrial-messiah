@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE -->
 # Giants and flight
 
-The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
+The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).
 
 ![The Leviathan, larger than the trees beside it](img/leviathan.jpg)
 
@@ -90,6 +90,7 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Great eagle | 1, see [Birds](birds.md) |
 | Cherub | 3 |
 | Leviathan | 6 |
 | Serpent | 4, see [Serpents](serpents.md#friends-on-its-back) |
@@ -97,4 +98,4 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 
 They keep their hands free and can get off with E at any time.
 
-[All pages](README.md) · [Harvesters](harvesters.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)
+[All pages](README.md) · [Harvesters](harvesters.md) · [Silver dove and great eagle](birds.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)

@@ -23,7 +23,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 static func _flown(sim: Sim, p: Sim.P) -> Sim.Ent: var e: Sim.Ent = sim.ents.get(p.vehicle); return e if e and e.kind == "eagle" and e.driver == p.peer else null
 
 # ---------------------------------------------------------------- the claws
-static func grip(e: Sim.Ent) -> Vector3: return Vector3(e.pos.x, e.y + 0.3, e.pos.y)
+static func grip(e: Sim.Ent) -> Vector3: return Vector3(e.pos.x, e.y + C.grip, e.pos.y)
 ## Where the feet are of who hangs there. Never under the ground, also while the eagle stands.
 func hangs(e: Sim.Ent) -> Vector3: var g := grip(e); return Vector3(g.x, maxf(g.y - C.hang, s.terrain.height(g.x, g.z)), g.z)
 ## Can their eagle seize this raider, or this friend by minus their peer? One at a time, and only who stands on their own feet: neither who flies

@@ -96,7 +96,7 @@ func go(p: String, anim := true) -> void:
 					c.add_child(UI.scroll(l, Vector2(680, 460)))
 					_fill(l)
 			"news":
-				sz = Vector2(760, 640); _top(c, "What's new"); var l := UI.v(10); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var all := News.told()
+				sz = Vector2(760, 640); _top(c, "What's new"); var l := UI.v(10); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var all := News.ALL.slice(0, News.SHOWN)
 				c.add_child(UI.tabs(all.map(func(q): return q[0]), told, func(i): told = i; go("news", false))); c.add_child(UI.scroll(l, Vector2(680, 460)))
 				for q in all[told][1]:
 					var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); l.add_child(d)

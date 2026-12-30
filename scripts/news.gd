@@ -1,13 +1,17 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What is finished for the next version already waits above it, and nobody is told before it is out.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["0.5.3", [
-		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
-		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
+	["0.6.0", [
+		["Raids come from what you do", "Harvesting a house's field, buying its charter or missing a contract angers it. The market shows how angry each house is. At 100 % it raids."],
+		["Raiders can chain a harvester", "It stands still until whoever holds it has fallen."],
+		["Merchants camp in the garden", "From rank 2 on. Bring them 20 of one thing you make, and its price rises."],
+		["Buildings are solid where you see them", "Walk under arches and between pillars, and stand on ledges and roofs."],
+		["A steadier view in first person", ""],
+		["The health gauge is filled again above 60", ""],
+		["The rank bar is no longer black at its right end", ""],
 	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
@@ -47,5 +51,3 @@ const ALL := [
 		["The jawbone and the bells", ""],
 	]],
 ]
-
-static func told() -> Array: return ALL.slice(maxi(0, ALL.find_custom(func(q): return q[0] == Data.VERSION))).slice(0, SHOWN)

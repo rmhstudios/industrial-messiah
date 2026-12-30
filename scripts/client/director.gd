@@ -867,7 +867,10 @@ func _birds() -> void:
 	var till := t + long; var asked := false
 	while t < till:
 		var dt := get_process_delta_time(); e.pos.y -= v.x * dt; e.y = maxf(e.y + v.y * dt, s.terrain.height(e.pos.x, e.pos.y)); by.steer = Vector3(e.pos.x, e.y, e.pos.y); by.steer_yaw = 0.0
-		if who and not asked: asked = true; e.y -= 9.0; s.request(2, "seize", [who]); e.y += 9.0; print("SHOT claws ", s.parts.wings.state())
+		if who and not asked:   # wherever they went while everybody was dressed, for a moment the bird is right over them
+			asked = true; var y := e.y; var x: Sim.Ent = s.ents.get(who); if x: x.pos = e.pos; x.state = "walk"
+			else: s.players[5].pos = s.terrain.at(e.pos); s.players[5].on = 0
+			e.y = s.terrain.height(e.pos.x, e.pos.y) + 3.0; s.request(2, "seize", [who]); e.y = y; print("SHOT claws ", s.parts.wings.state())
 		await _friends(0.0, t > till - 0.2); if not w.ents.view.has(e.id): continue
 		var o: Vector3 = w.ents.view[e.id].node.position; cam.fov = 50.0; cam.look_at_from_position(o + look[0], o + look[1])
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.shot, " ", how); get_tree().quit()

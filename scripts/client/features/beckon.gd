@@ -148,7 +148,7 @@ func words(what: int, id_: int) -> String:
 		PART.THING:
 			var e: Dictionary = w.ents.view.get(id_, {}); if e.is_empty(): return "Here"
 			if e.kind == "enemy": return Data.ENEMIES[e.sub].name
-			if e.kind == "worm": return "The old serpent" if e.sub == "old" else "Serpent"
+			if e.kind == "worm": return "The old serpent" if e.sub == "old" else "The crooked serpent" if e.sub == "crooked" else "Serpent of the brood" if e.sub == "brood" else "Serpent"
 			if Data.GIANTS.has(e.sub): return Data.GIANTS[e.sub].name
 			if Data.BIRDS.has(e.kind): return Data.BIRDS[e.kind].name
 			return {harvester = "Harvester", thopter = "Wheel of eyes", airlifter = "Cherub", guard = "Watchman", wreck = "Lost harvester", chariot = "Chariot", ark = "Gopher ark"}.get(e.kind, "Here")

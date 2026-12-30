@@ -306,7 +306,7 @@ const ITEMS := {
 	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
 	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
 	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
-	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is slain, for Rahab's Fang
+	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is put to flight, for Rahab's Fang
 }
 
 ## time in seconds for one craft at speed 1.
@@ -365,7 +365,7 @@ const BUILDINGS := {
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Scriptorium", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
 	garage = {name = "Ark", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the ark", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
-	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "hooks", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
+	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
 	airfield = {name = "Landing flower", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the landing flower", desc = "Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it."},
 	nest = {name = "Nest", cat = "Base", size = 5, hp = 700, power = 0, kind = "station", use = 5.0, safe = true, place = "solid", cost = {plate = 80, steel = 20}, tech = "dove", also = ["eagle"], prompt = "Open the nest", desc = "Buy silver doves and great eagles here. A dove left alone flies back to it."},
 	belt1 = {name = "Stream", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
@@ -475,7 +475,6 @@ const TECHS := {
 	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
 	catapult = {name = "Palm catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
 	dove = {name = "Silver dove", level = 5, cost = 22000, items = {steel = 120, wire = 300}, desc = "Oh that I had wings. Build a nest to buy one."},
-	hooks = {name = "Shepherd's crook", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "A serpent that trusts you carries you."},
 	worm_pens = {name = "Serpent baskets", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},
 	derricks = {name = "Manna spires", level = 6, cost = 45000, items = {steel = 300, motor = 50}, desc = "Fixed drills that never stop."},
 	harvester2 = {name = "Stronger harvesters", level = 6, cost = 40000, items = {motor = 60, steel = 200}, desc = "All harvesters dig 60 % faster and hold twice as much."},
@@ -536,7 +535,7 @@ const GEAR := {
 	bag2 = {name = "Large water skin", tech = "veins2", after = "bag", cost = {glass = 20, steel = 5}, say = "Your water lasts twice as long", water = 2.0},
 	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
-	hooks = {name = "Shepherd's crook", tech = "hooks", cost = {steel = 10, gear = 5}, say = "It lets you climb on while it circles"},
+	hooks = {name = "Shepherd's crook", say = "A serpent of the brood lets you climb on"},   # nobody researches it, see Brood
 	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
 ## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
@@ -776,7 +775,7 @@ const ACHIEVEMENTS := {
 	worm_seen = {name = "More Subtil", desc = "See a serpent surface. Survive."},
 	worm_ride = {name = "Public Transit", desc = "Ride a serpent."},
 	worm_ride_far = {name = "Frequent Rider", desc = "Ride a serpent for 2 kilometres."},
-	worm_kill = {name = "Bruise Thy Head", desc = "Bring down a rogue serpent."},
+	worm_kill = {name = "Bruise Thy Head", desc = "Overcome the crooked serpent."},
 	worm_pen = {name = "Domesticated, Sort Of", desc = "Raise serpents in a pit."},
 	worm_escape = {name = "Free-Range", desc = "Let a hungry serpent break out."},
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
@@ -841,7 +840,7 @@ const OBJECTIVES := [
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks refineries.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "house", rank = 3, text = "Break the hold of a house", why = "Nobody builds while a banner stands there.", goal = 1, mark = "hold"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand.", goal = 40, mark = "", pick = "electronics"},
-	{id = "ride", text = "Make a shepherd's crook, call a serpent and ride it", why = "At a carpenter's shop. Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
+	{id = "serpent", text = "Wake the crooked serpent and overcome it", why = "", goal = 1, mark = ""},
 	{id = "messiah", text = "Take all the manna this garden first held", why = "", goal = 1, mark = ""},
 ]
 ## The first rank at which one of these fields can be had by charter.
@@ -993,6 +992,7 @@ const SERPENT := {big = 2.2, ring = 62.0, near = 100.0, empty = 20.0, hp = 14000
 ## Serpents that carry you. near: metres from a horn. come: seconds until one is there. waits: seconds it circles for its rider. again: seconds until one that dived hurt comes back.
 ## seats: places on the crooked one. keeps: seconds in which serpents of the grass stay away from a field it swam round, wide: metres beyond that field that still count.
 const BROOD := {near = 60.0, come = 8.0, waits = 60.0, again = 300.0, seats = 8, keeps = 3600.0, wide = 70.0, hp = 6.0,
+	ring = 18.0, skin = 120.0, old = 200.0,   # ring: metres round its rider for one of the usual size. skin: seconds a shed one lies. old: so near the ridden crooked one no old serpent comes
 	names = ["Rahab", "Tannin", "Nehushtan", "Ophir", "Shiloah", "Bezer", "Zohar", "Jachin"]}
 ## What the captains and the crooked serpent leave for the home: building -> which of `Keep.trophies()` or "skin" brings it.
 const TROPHIES := {trophy_bed = "bed", trophy_veils = "veils", trophy_antlers = "antlers", trophy_anvil = "anvil", trophy_skin = "skin"}

@@ -178,7 +178,8 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"dove", "eagle": e.node = Mats.node(e.kind); add_child(e.node); e.dust = w.fx.emitter("soft", 40, w.fx.proc(1.6, 1.1, Vector2(2, 7), Vector3(0, 0.1, 0), 88.0, Vector3(1.6, 0.1, 1.6), Vector3.ZERO, 2.4), 1.6); add_child(e.dust); e.dust.emitting = false
 		"worm":
-			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+			e.node = Node3D.new() if e.sub == "crooked" else Mats.node("serpent_head"); add_child(e.node); if e.sub == "crooked": worms.apart(e.id)   # the feature `brood` draws it over the same bones
+			e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot", "ark": pass   # their features draw them
@@ -188,7 +189,7 @@ func _make(a: Array) -> Dictionary:
 			if e.kind == "enemy" and Data.ENEMIES[e.sub].shield: e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 ## How large a serpent of that kind is.
-static func girth(sub: String) -> float: return Data.OLD_WORM.size if sub == "old" else (Data.GAMES.race.size if sub == "young" else 1.0)
+static func girth(sub: String) -> float: return Brood.girth(sub)
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
 func _harvester(e: Dictionary) -> void:
@@ -261,7 +262,7 @@ func _giant(e: Dictionary) -> void:
 	for x in [-1.0, 1.0]: var l := SpotLight3D.new(); l.position = d.lamp * Vector3(x, 1, 1); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
 	_tracks(e)
 func _drop(e: Dictionary) -> void:
-	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "leave" if e.sub == "young" else "die"; e.t = 0.0   # what was lent for a game goes back into the ground
+	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "leave"; e.t = 0.0   # no serpent dies: it goes back into the ground
 	if e.has("gone") and e.gone == 0.0: _going.append(e); return
 	if e.sub == "lent" and e.node: w.fx.burst("land", e.node.position); w.fx.burst("petals", e.node.position + Vector3.UP * 2.0)
 	if _taken(e): e.node = null
@@ -507,6 +508,7 @@ func _jaws(e: Dictionary, dt: float) -> void:
 		"die": o = 0.12 + 0.55 * smoothstep(0.8, 2.6, t); fast = 3.0
 	var L: Array = e.get("jaws", [o, o, o, o]); e.jaws = L; e.jaw = o
 	for i in 4: L[i] = lerpf(L[i], o, 1.0 - exp(-dt * fast * (1.0 + 0.16 * sin(i * 2.4 + 0.7))))
+	if e.sub == "crooked": return   # its head has no wings, see the feature `brood`
 	lids(e.node, L[0], now + e.id * 1.7)
 	var open := 0.0; var beat := 0.0
 	match e.state:
@@ -727,4 +729,4 @@ func _hold(e: Dictionary) -> Vector3:
 	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at
 	var up := worms.climb(e.id, e.grip, k); up.y = maxf(up.y, w.terrain.height(up.x, up.z)); return up   # on hooks up the flank, always on the hide
 ## Somebody climbs on from where they stand.
-func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 else 1.0; worms.grab(e.id, from); if e.perch < 1.0: e.hand = from
+func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 * girth(e.sub) else 1.0; worms.grab(e.id, from); if e.perch < 1.0: e.hand = from

@@ -96,7 +96,7 @@ func _join(p: Sim.P) -> void:
 	from = PackedInt32Array(_with.map(func(id): return _ids.find(id)))
 ## Raiders, and serpents that are up. Neither whom somebody rides, nor those of a game.
 func _foes() -> PackedVector2Array:
-	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT and not Strongholds.idle(e): l.append(e.pos)
+	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT and not Strongholds.idle(e): l.append(e.pos)
 	return l
 ## Up on the deck of a giant. They wait for them on the ground, where that one went up.
 func _above(p: Sim.P) -> bool: return p.peer == lead and Village.up(p)

@@ -18,13 +18,13 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
 		var far := _far(e); if far < least and not _drowned(e) and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along", late = true, aside = true}   # a seat within reach, wherever you look: whatever you do look at goes first
 	return best
-static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
+static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else Data.BROOD.seats - 1 if e.sub == "crooked" else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## Metres to where one gets on, or INF.
 func _far(e: Dictionary) -> float:
 	var at := w.player.p2()
 	if e.kind == "worm":
 		if e.state != "ride" or e.spd > V.slow or not w.ents.worms.known(e.id): return INF
-		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank else INF
+		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank * EntView.girth(e.sub) else INF
 	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < V.high and not w.ents.aloft(e) else INF
 ## Do its seats lie under water? As Sim.swamped sees it.
 func _drowned(e: Dictionary) -> bool: return w.fac.water > -INF and e.kind != "worm" and (e.x if e.kind in Data.FLIES else w.ents.ground(e.pos)) + 1.5 < w.fac.water

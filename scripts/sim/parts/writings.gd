@@ -50,7 +50,7 @@ func bows() -> void:
 	for b: Factory.B in s.fac.of("harpoon"):
 		var c := b.center(); var far: float = b.def.range * s.mod("sight"); var more := fed(b)
 		var dps: float = b.def.dps * s.fac.sat * Data.psalm(s.psalms, "shelter") * s.mod("strike") * (Data.SUPPLY.harm if more else 1.0); var mark: Sim.Ent = null
-		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(c) < far: mark = e; break
+		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and not Brood.ours(e.sub) and e.hp > 0.0 and (e.rogue or e.state == "circle") and e.pos.distance_to(c) < far: mark = e; break
 		if mark == null and more:
 			var bd := far
 			for e: Sim.Ent in s.ents.values(): if Sim.on_foot(e) and not Strongholds.home(e) and e.pos.distance_to(c) < bd and not s.fac.indoors(Vector2i((e.pos / Data.TILE).floor())): bd = e.pos.distance_to(c); mark = e

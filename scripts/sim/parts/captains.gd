@@ -4,12 +4,13 @@ class_name Captains extends Part
 ## Whether a blow hits is judged by each player's own machine with `meets`. Without `trust` the host judges by the same. The keep says when, see KeepRules.
 
 const C := Data.CAPTAINS
+const WAYS := {og = "res://scripts/sim/parts/captains/way.gd", agag = "res://scripts/sim/parts/captains/agag.gd", nimrod = "res://scripts/sim/parts/captains/nimrod.gd", tubal = "res://scripts/sim/parts/captains/tubal.gd"}
 const WINDOW := 0.15     ## seconds round the moment of a blow in which `meets` answers yes
 const BAND := 0.45       ## half the width of a ring that runs along the ground
 
 class Fight:
 	var id := ""; var e: Sim.Ent; var act := ""; var t := 0.0; var whom := 0; var queue: Array = []; var done := {}   ## done: which moment has met whom
-	var prey := 0; var striker := 0; var rest := 0.0; var raged := false; var folk := 1; var resist := 0.0; var behind := 0.0; var guarded := {}   ## guarded: peer -> seconds behind their guard near him
+	var prey := 0; var striker := 0; var rest := 0.0; var raged := false; var folk := 1; var resist := 0.0; var behind := 0.0; var way: CaptainWay; var guarded := {}   ## way: what he alone can do. guarded: peer -> seconds behind their guard near him
 var fights := {}         ## id of the captain -> Fight
 var fallen := {}         ## id -> he fell at the last waking
 var _carried := {}       ## id -> [share of his health, has raged, until when]: from a world that passed to another machine in mid fight
@@ -48,11 +49,11 @@ func wake(id: String) -> void:
 	var f := Fight.new(); f.id = id; fallen.erase(id)
 	var e := s.spawn("enemy", _seat(id), id); e.house = Keeps.IDS.find(id); e.maxhp = C[id].hp * s.difficulty; e.hp = e.maxhp; e.heart = 0.0
 	var gate: Vector2 = Keeps.frame(s.terrain, id) * (Keeps.pairs(id, "I")[0][0] as Vector2); e.yaw = _yaw(gate - e.pos)
-	f.e = e; fights[id] = f; _begin(f, "sit")
+	f.e = e; f.way = load(WAYS[id]).new(self, f); fights[id] = f; _begin(f, "sit")
 ## All are dead or gone: he sits again, whole.
 func sleep(id: String) -> void:
 	var f: Fight = fights.get(id); if f == null: return
-	_begin(f, "sit"); s.ents.erase(f.e.id); fights.erase(id)
+	f.way.over(); _begin(f, "sit"); s.ents.erase(f.e.id); fights.erase(id)
 func done(id: String) -> bool: return fallen.has(id)
 
 # ---------------------------------------------------------------- where
@@ -76,7 +77,7 @@ func _turn(f: Fight, at: Vector2, by: float) -> void: f.e.yaw = rotate_toward(f.
 func _begin(f: Fight, act: String, whom := 0) -> void:
 	f.act = act; f.t = 0.0; f.whom = whom; f.done.clear(); var e := f.e
 	e.state = "walk" if act == "walk" else "stagger" if act == "stagger" else "open" if act == "stuck" else "wind" if C[f.id].acts[act].has("shape") else "idle"; e.t = 0.0
-	s.emit.call("captain", [e.id, act, e.pos.x, e.pos.y, e.yaw, 0.0, whom], 0)
+	s.emit.call("captain", [e.id, act, e.pos.x, e.pos.y, e.yaw, 0.0, whom], 0); f.way.begun(act)
 ## The next blow of a row. He turns to its target only so far, and before some he takes a step.
 func _blow(f: Fight, act: String, p: Sim.P) -> void:
 	var a: Dictionary = C[f.id].acts[act]
@@ -101,7 +102,7 @@ func _choose(f: Fight, folk: Array, dt: float) -> void:
 	if far > c.stop:
 		var w := KeepWalls.of(s.terrain, f.id); var goal: Vector2 = p.p2() if w == null or w.sees(_up(e.pos), _up(p.p2())) else w.way(e.pos, p.p2())
 		_go(f, (goal - e.pos).limit_length(c.step * s.parts.arms.pace(e) * dt))
-	f.rest -= dt; if f.rest > 0.0: return
+	f.rest -= dt; if f.rest > 0.0 or f.way.choose(folk, dt): return
 	if f.behind >= c.behind_after: f.behind = 0.0; _start(f, [c.behind], p); return
 	for q: Sim.P in folk:
 		if f.guarded.get(q.peer, 0.0) >= c.guard_after: f.guarded.erase(q.peer); _turn(f, q.p2(), PI); _start(f, [c.grab], q); return
@@ -127,7 +128,7 @@ func hurt(e: Sim.Ent, n: float, peer: int) -> float:
 	var f: Fight = fights.get(e.sub); if f == null or f.e != e: return n
 	if f.act in ["sit", "rise"]: return 0.0
 	if peer: f.striker = peer
-	return n * C[f.id].weak if f.act == "stuck" else n
+	return f.way.hurt(n * C[f.id].weak if f.act == "stuck" else n, peer)
 func tick(dt: float) -> void:
 	for id: String in fights.keys():
 		var f: Fight = fights[id]; var c: Dictionary = C[id]; var e := f.e
@@ -140,9 +141,9 @@ func tick(dt: float) -> void:
 			if f.act == "sit" and f.t >= Data.KEEPS.waking - c.acts.rise.len: _begin(f, "rise")
 			elif f.act == "rise" and f.t >= a.len: _risen(f, folk)
 			continue
-		_scale(f, folk.size()); _watch(f, folk, dt)
+		_scale(f, folk.size()); _watch(f, folk, dt); f.way.tick(folk, dt); if fights.get(id) != f: continue
 		if e.state == "stagger" and f.act != "stagger":   # a parry has reached him, see `Sim.reel`
-			if s.time >= f.resist: f.resist = s.time + c.acts.stagger.len + c.resist; f.queue = []; _begin(f, "stagger"); continue
+			if s.time >= f.resist: f.resist = s.time + c.acts.stagger.len + c.resist; f.queue = []; f.way.staggered(); _begin(f, "stagger"); continue
 			e.state = "walk" if f.act == "walk" else "wind"
 		if not s.trust and a.has("shape"): _judge(f, folk)
 		if f.act == "walk":
@@ -152,9 +153,10 @@ func _risen(f: Fight, folk: Array) -> void:
 	_scale(f, folk.size())
 	var had: Array = _carried.get(f.id, []); _carried.erase(f.id)
 	if had and s.time < had[2]: f.e.hp = f.e.maxhp * had[0]; f.raged = had[1]
-	f.rest = C[f.id].rest; _begin(f, "walk")
+	f.rest = C[f.id].rest; f.way.risen(); _begin(f, "walk")
 ## What follows an act: the post sticks, the next blow of the row, or a breath.
 func _after(f: Fight, folk: Array) -> void:
+	if f.way.after(folk): return
 	var a: Dictionary = C[f.id].acts[f.act]
 	if a.get("stuck", false) and (f.queue.is_empty() or f.queue[0] != f.act): f.queue = []; _begin(f, "stuck")
 	elif f.act == "stuck": _begin(f, "free")
@@ -174,7 +176,7 @@ func _judge(f: Fight, folk: Array) -> void:
 			var up: bool = p.block and absf(angle_difference(p.yaw, _yaw(e.pos - p.p2()))) < 1.3
 			s.take_hit(p, C[f.id].acts[f.act].dmg * s.parts.arms.dulled(e), e.pos, true, answer(f.id, f.act, "" if not up else "parry" if p.block_t < 0.28 else "block"))
 func _fall(f: Fight) -> void:
-	fights.erase(f.id); fallen[f.id] = true; f.e.hp = 0.0; _begin(f, "fall")
+	f.way.over(); fights.erase(f.id); fallen[f.id] = true; f.e.hp = 0.0; _begin(f, "fall")
 	var folk := _folk(f).map(func(p: Sim.P): return p.peer)
 	if f.striker in folk: folk.erase(f.striker); folk.push_front(f.striker)
 	elif s.players.has(f.striker): folk.push_front(f.striker)
@@ -183,14 +185,18 @@ func _fall(f: Fight) -> void:
 # ---------------------------------------------------------------- told and kept
 ## Nothing of a fight is saved: a world that is opened again finds him asleep and whole.
 func take(_d: Dictionary) -> void:
-	for f: Fight in fights.values(): s.ents.erase(f.e.id)
+	for f: Fight in fights.values(): f.way.over(); s.ents.erase(f.e.id)
 	fights.clear(); fallen.clear()
-## c: [id, id of the Ent, act, x, z, yaw, seconds it has been going on, whom, has raged] for each who is awake.
+## x: what each of them tells of his own, see `CaptainWay.state`. c: [id, id of the Ent, act, x, z, yaw, seconds it has been going on, whom, has raged] for each who is awake.
 func state() -> Dictionary:
 	var l := []
 	for id: String in fights:
 		var f: Fight = fights[id]; l.append([id, f.e.id, f.act, snappedf(f.e.pos.x, 0.01), snappedf(f.e.pos.y, 0.01), snappedf(f.e.yaw, 0.001), snappedf(f.t, 0.1), f.whom, f.raged])
-	return {c = l} if l else {}
+	var x := {}; for id: String in fights: var own: Dictionary = fights[id].way.state(); if own: x[id] = own
+	return {c = l, x = x} if l else {}
+func request(p: Sim.P, act: String, a: Array) -> bool:
+	if act == "captain" and a and a[0] is String and fights.has(a[0]) and p.dead <= 0.0 and p in _folk(fights[a[0]]): fights[a[0]].way.request(p, a.slice(1))
+	return act == "captain"
 func hello(_p: Sim.P) -> Dictionary: return state()
 func luggage(p: Sim.P) -> Dictionary:
 	var d := {}

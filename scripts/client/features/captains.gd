@@ -9,11 +9,14 @@ const SHOWN := 60.0   ## metres within which the bar is up
 const LIES := 90.0    ## seconds a fallen one is left lying once the host has taken him away
 
 var rows: Dictionary = Data.CAPTAINS
+const SHOWS := {og = "res://scripts/client/captain_show.gd", agag = "res://scripts/client/captains/agag.gd", nimrod = "res://scripts/client/captains/nimrod.gd", tubal = "res://scripts/client/captains/tubal.gd"}
+var shows := {}        ## id of the captain -> CaptainShow
 var list := {}         ## id of his Ent -> what is known of him, see `_new`
 var _bar: Control; var _name: Label; var _life: Control; var _shows := false; var _stand: Node3D
 var _ring: MeshInstance3D; var _mark: StandardMaterial3D
 
 func _ready() -> void:
+	for id: String in SHOWS: var x: CaptainShow = load(SHOWS[id]).new(); x.name = id; x.w = w; x.f = self; add_child(x); shows[id] = x
 	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.70, 0.80, 0.93, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
 	var t := GradientTexture2D.new(); t.gradient = g; t.width = 256; t.height = 256; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5)
 	_mark = StandardMaterial3D.new(); _mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _mark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _mark.albedo_texture = t
@@ -23,7 +26,9 @@ func hello(d: Dictionary) -> void: state(d)
 ## Who joins gets what each of them is doing, see `Captains.state`.
 func state(d: Dictionary) -> void:
 	for q: Array in d.get("c", []): if not list.has(q[1]): _new(q[1], q[0], Vector3(q[3], _floor(q[3], q[4]), q[4]), q[5]); _begin(q.slice(1))
+	for id: String in d.get("x", {}): shows[id].state(d.x[id])
 func on(m: String, d: Variant) -> bool:
+	if m == "captain_x": shows[d[0]].on(d.slice(1)); return true
 	if m != "captain": return false
 	_begin(d); return true
 func crowns() -> bool: return _shows
@@ -45,7 +50,7 @@ func _begin(d: Array) -> void:
 func _next(c: Dictionary, since: float) -> void: var q: Array = c.next; c.next = []; _set_act(c, q[0], since); c.aim = q[1]; c.whom = q[2]
 func _set_act(c: Dictionary, name_: String, since: float) -> void:
 	var a: Dictionary = rows.get(c.who, {}).get("acts", {}).get(name_, {})
-	c.act = name_; c.t = since; c.len = float(a.get("len", 2.0)); c.hits = PackedFloat32Array(a.get("hit", [])); c.again = true; c.met = {}; c.gone = 0.0
+	c.act = name_; c.t = since; c.len = float(a.get("len", 2.0)); c.hits = PackedFloat32Array(a.get("hit", [])); c.again = true; c.met = {}; c.gone = 0.0; shows[c.who].begun(c, since)
 	if since < 0.3 and name_ in ["sweep1", "sweep2", "great", "great3", "hand", "stamp"]:
 		if name_ == "stamp" and w: for i in 5: w.fx.burst("land", c.at + Vector3(cos(i * 2.4) * 3.0, 4.0, sin(i * 2.4) * 3.0))   # dust comes down from overhead
 		_sound("cloth" if name_ == "stamp" else "swing", c.at + Vector3.UP * 3.0, 0.45)
@@ -77,7 +82,7 @@ func step(dt: float) -> void:
 		if c.next and not c.hold: c.wait -= dt; if c.wait <= 0.0: _next(c, -c.wait)
 		if not e.is_empty(): c.seen = true; c.gone = 0.0
 		elif c.seen and not c.hold: c.gone += dt
-		if c.gone > (LIES if c.act == "fall" else 1.0): c.view.queue_free(); list.erase(id); continue
+		if c.gone > (LIES if c.act == "fall" else 1.0): shows[c.who].gone(c); c.view.queue_free(); list.erase(id); continue
 		var was: Vector3 = c.at
 		if not c.hold and not e.is_empty() and c.act != "fall": c.at = Vector3(e.pos.x, _floor(e.pos.x, e.pos.y), e.pos.y)
 		var moved := Vector2(c.at.x - was.x, c.at.z - was.z).length(); if moved > 3.0: moved = 0.0
@@ -89,7 +94,7 @@ func step(dt: float) -> void:
 		if far != c.view._far: c.view.show_far(far)
 		var t0: float = c.t - dt
 		c.view.put(c.at, c.yaw, "walk" if over else c.act, c.t, c.len, c.hits, c.far, c.going, dt, c.again); c.again = false
-		_effects(c, t0); _judge(c); _ground(c)
+		_effects(c, t0); shows[c.who].step(c, t0, dt); _judge(c); _ground(c)
 		var d: float = w.player.pos.distance_to(c.at)
 		if d < SHOWN and not c.act in ["sit", "fall"] and (near.is_empty() or d < near.d): near = {d = d, c = c, hp = clampf(e.get("hp", 1.0), 0.0, 1.0)}
 	_shows = not near.is_empty(); _show_bar(near)
@@ -148,5 +153,6 @@ func _show_bar(near: Dictionary) -> void:
 # ---------------------------------------------------------------- made behind the loading cover
 func warm(stand: Node3D) -> void:
 	for who: String in rows: var v: Node3D = View.new(who); stand.add_child(v); v.scale = Vector3.ONE * 0.02; v.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016); v.show_far(false)
+	for x: CaptainShow in shows.values(): x.warm(stand)
 	_ring.visible = true; _ring.scale = Vector3.ONE * 0.01; var r := _ring.duplicate() as MeshInstance3D; stand.add_child(r)
 	if _bar == null and w.hud: _make_bar(); _bar.visible = false

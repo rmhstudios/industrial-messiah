@@ -21,7 +21,7 @@ static func build(who: String) -> Dictionary:
 	return _build.get(who, {})
 
 func _init(who := "og") -> void:
-	var kit: Array = WHO[who]; c = build(who).get("scale", 1.0); nat.setup(pivots(who), c)
+	var kit: Array = WHO[who]; c = build(who).get("scale", 1.0); nat.setup(who, pivots(who), c)
 	img = Image.create_empty(55, 1, false, Image.FORMAT_RGBAF); tex = ImageTexture.create_from_image(img)
 	for tail: String in ["", "_far"]:
 		var me: Mesh = Mats.model("captains/" + who + tail, true)[0].mesh.duplicate()

@@ -3,6 +3,7 @@
 //! x right, y up, -z ahead. A pose is a row of numbers, so that any two of them mix.
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
+mod agag; mod nimrod; mod tubal;
 
 const J: usize = 16;
 const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
@@ -163,18 +164,20 @@ impl Body {
 /// One captain. `pose` once a frame, then where his joints and his weapon are, in his own measure and about his own feet.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeCaptain { p: [Vector3; J], c: f32, name: GString, from: Option<Pose>, last: Option<Pose>, since: f32, m: [Transform3D; J], weapon: Transform3D, base: Base<RefCounted> }
+pub struct NativeCaptain { p: [Vector3; J], c: f32, who: GString, name: GString, from: Option<Pose>, last: Option<Pose>, since: f32, m: [Transform3D; J], weapon: Transform3D, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeCaptain {
-    /// pivots: where the sixteen joints of his build sit. c: how many times a man he is.
-    #[func] fn setup(&mut self, pivots: PackedVector3Array, c: f32) { for (j, p) in self.p.iter_mut().enumerate() { *p = pivots.get(j).unwrap_or(Vector3::new(PIVOT[j][0], PIVOT[j][1], PIVOT[j][2])); } self.c = c.max(0.1); self.last = None; }
+    /// who: whose movements, those of Og for a name without any. pivots: where the sixteen joints of his build sit. c: how many times a man he is.
+    #[func] fn setup(&mut self, who: GString, pivots: PackedVector3Array, c: f32) { self.who = who; for (j, p) in self.p.iter_mut().enumerate() { *p = pivots.get(j).unwrap_or(Vector3::new(PIVOT[j][0], PIVOT[j][1], PIVOT[j][2])); } self.c = c.max(0.1); self.last = None; }
     /// The act `name` at `t` seconds. `again`: it has begun anew, so what he did before is led over into it. far: metres he has gone, going: 0 standing to 1 walking.
     /// Returns the texels of his joints and his two hands, one row, as figures.rs lays them out.
     #[func]
     fn pose(&mut self, name: GString, t: f32, len: f32, hits: PackedFloat32Array, far: f32, going: f32, dt: f32, again: bool) -> PackedByteArray {
         if again || name != self.name { self.from = self.last; self.since = 0.0; self.name = name.clone(); }
-        let mut q = act(&name.to_string(), t.max(0.0), len, hits.as_slice(), far / self.c, going.clamp(0.0, 1.0));
+        let (n, t, far, going) = (name.to_string(), t.max(0.0), far / self.c, going.clamp(0.0, 1.0));
+        let own = match self.who.to_string().as_str() { "agag" => agag::act(&n, t, len, hits.as_slice(), far, going), "nimrod" => nimrod::act(&n, t, len, hits.as_slice(), far, going), "tubal" => tubal::act(&n, t, len, hits.as_slice(), far, going), _ => None };
+        let mut q = own.unwrap_or_else(|| act(&n, t, len, hits.as_slice(), far, going));
         self.since += dt.max(0.0); if let Some(from) = &self.from { if self.since < 0.3 { q = mix(from, &q, smooth(self.since / 0.3)); } }
         self.last = Some(q); let (body, hands, weapon) = Body::solve(self.p, &q, self.c); self.m = body.m; self.weapon = weapon;
         let mut tex = vec![0f32; TEXELS * 4];

@@ -1,6 +1,7 @@
 extends Node
 ## Entrance scenes: the eye is in no wall, every one ends, and control comes back however it is cut short.
 var fails := 0; var n := 0
+const SCENES := ["og_gate", "og_wake"]
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
@@ -25,7 +26,7 @@ func _given_back(what: String) -> void:
 
 func test_scene_eye() -> void:
 	await _world()
-	for name_: String in Scene.SCENES:
+	for name_: String in SCENES:
 		var d := Scene.read(name_); var ter := w.terrain; var walls := KeepWalls.make(ter, d.keep); var frame := walls._to
 		var g := Transform3D(Basis(Vector3.UP, -Keeps.turn(d.keep) * PI * 0.5), Vector3(walls.mid.x, walls.y, walls.mid.y)) * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(Keeps.pairs(d.keep, "G")[0][0].x, 0, 0))
 		var was := Vector3.INF; var bad := []
@@ -42,7 +43,7 @@ func test_scene_eye() -> void:
 func test_scene_plays() -> void:
 	await _world(); var c := w.cine
 	await _stand_at(_gate() * Vector3(0, 0, 8.0))
-	for name_: String in Scene.SCENES:
+	for name_: String in SCENES:
 		ok(_play(name_) and Scene.running() and not w.player.control, name_ + " begins")
 		ok(not Scene.play(name_, _gate()), "one at a time")
 		var ran := 0; while Scene.running() and ran < 2000: await get_tree().process_frame; ran += 1

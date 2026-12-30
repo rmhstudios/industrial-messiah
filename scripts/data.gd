@@ -946,7 +946,10 @@ static func fmt(n: float) -> String:
 ## leaves: what each kind of enemy drops. share: how many of them do, a champion always. lie: until it is gone, pick: how near one walks to take it, most: at once. watch: how far from their tower watchmen go.
 const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [1, 2, 3], build = 45.0, wake = [65.0, 110.0, 250.0], near = [45.0, 60.0, 60.0], size = 0.8, crew = 0.55,
 	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
-	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
+	## A house's stronghold is a fortress, see `Forts`. garrison: its guards for one person, never more than `most` (the posts). leash: how far from the banner they follow once
+	## one has seen somebody. build: nobody builds nearer. wake: how near somebody must be for them to stand there, near: those so near are counted.
+	fort = {garrison = 10, most = 14, leash = 45.0, build = 40.0, wake = 130.0, near = 100.0},
+	gives = [{plate = 30, gear = 10}, {steel = 90, circuit = 45}, {steel = 220, circuit = 120, motor = 30}, {steel = 300, circuit = 180, motor = 75}],
 	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
 ## Watchmen who come along, see the part `watchmen`. reach: from the tower one takes them, slack: what the line adds. fight: how far from their friend they go for somebody, close: for one who sits and has seen nobody.
 ## jump: from so far behind they are set down `behind` metres after their friend, and on the way home where nobody is within `unseen`. hurry: m/s when they have fallen behind. again: seconds until a fallen one stands at the tower.

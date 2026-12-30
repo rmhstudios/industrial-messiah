@@ -5,7 +5,7 @@
 # What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
 go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
-unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/duel_test.gd"; client="tests/cockpit_test.gd tests/armoury_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/diggings_client.gd"   # duel_test.gd extends works_test.gd, that diggings.gd, that raids.gd, that fights.gd, that unit.gd: it runs them all
+unit="tests/unit.gd tests/fights.gd tests/raids.gd tests/diggings.gd tests/works_test.gd tests/forts_test.gd tests/duel_test.gd"; client="tests/cockpit_test.gd tests/armoury_test.gd tests/client_test.gd tests/gait_test.gd tests/depths_test.gd tests/fights_client.gd tests/raids_client.gd tests/diggings_client.gd"   # duel_test.gd extends forts_test.gd, that works_test.gd, that diggings.gd, that raids.gd, that fights.gd, that unit.gd: it runs them all
 PART=${PART:-unit client}; HALF=${HALF:-}
 [[ $HALF == "" || $HALF == [12] ]] || { echo "HALF is 1 or 2"; echo "TESTS FAILED"; exit 1; }
 every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }

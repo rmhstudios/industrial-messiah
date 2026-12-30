@@ -6525,16 +6525,17 @@ func test_held_places() -> void:
 		for f in range(4, 8): ok(l.all(func(q): return q.at.distance_to(t.outposts[f]) > 60.0), "%d: rock %d is free" % [sd, f])
 		for q in l:
 			var c := Strongholds.camp(t, q.id); ok(c == Strongholds.camp(t, q.id) and c[0][0] == "banner" and c[0][1] == q.at, "the same camp each time"); ok(q.kind == 0 or q.at == t.outposts[q.field] and q.house == q.field % 4, "%s" % [q])
+			if q.kind == 1: ok(c.size() == 1 and Strongholds.posts(t, q.id).size() == Data.HELD.fort.most, "%d: a banner and the posts of a fortress, see tests/forts_test.gd" % sd); continue
 			for i in c.size():
 				var m: Array = c[i]; var y := t.height(m[1].x, m[1].y); ok(ResourceLoader.exists("res://assets/models/camps/%s.glb" % m[0]) and is_finite(m[2]) and t.is_rock(m[1].x, m[1].y) and absf(y - t.height(q.at.x, q.at.y)) < 1.5, "%d: %s on flat rock" % [sd, m[0]])
 				for k in i: ok(c[k][1].distance_to(m[1]) >= Strongholds.ROOM[m[0]] + Strongholds.ROOM[c[k][0]] - 0.01, "%s stands in %s" % [m[0], c[k][0]])
 				ok(m[1].distance_to(q.at) < 20.0, "near its banner"); if fails: return
 			var n := func(what: String) -> int: return c.filter(func(m): return m[0].begins_with(what)).size()
-			ok(n.call("tent") >= (1 if q.kind == 0 else 3) and n.call("campfire") == 1 and (q.kind == 0 or n.call("stakes") >= 9 and n.call("rack") == 1), "%d %d: %s" % [sd, q.id, c.map(func(m): return m[0])])
-			var p := Strongholds.posts(t, q.id); ok(p.size() >= (5 if q.kind == 0 else 15), "%d posts" % p.size()); for i in p.size(): for k in i: ok(p[i].distance_to(p[k]) > 2.0, "each has a post of their own")
+			ok(n.call("tent") >= 1 and n.call("campfire") == 1, "%d %d: %s" % [sd, q.id, c.map(func(m): return m[0])])
+			var p := Strongholds.posts(t, q.id); ok(p.size() >= 5, "%d posts" % p.size()); for i in p.size(): for k in i: ok(p[i].distance_to(p[k]) > 2.0, "each has a post of their own")
 ## Every way to put something down asks the same question.
 func test_held_ground() -> void:
-	var q := held_(2); var s: Sim = q[0]; var said: Array = q[1]; var h: Strongholds = q[2]; var no := "The House of Gihon holds this ground"; var at: Vector2 = h.list[4].q.at; var t := Vector2i((at / Data.TILE).floor()) - Vector2i(12, 6); var B := Data.HELD.build
+	var q := held_(2); var s: Sim = q[0]; var said: Array = q[1]; var h: Strongholds = q[2]; var no := "The House of Gihon holds this ground"; var at: Vector2 = h.list[4].q.at; var t := Vector2i((at / Data.TILE).floor()) - Vector2i(12, 6); var B: float = Data.HELD.fort.build
 	s.parts.dev.unseen[1] = true; to_(s, at - Vector2(24, 12)); var had := s.fac.all.size(); var asked := func(act: String, a: Array, why: String) -> void: said.clear(); s.request(1, act, a); ok(told_(said, "toast").filter(func(o): return o[1][0] == why).size() == 1 and s.fac.all.size() == had, "%s %s: %s" % [act, a[0], told_(said, "toast")])
 	asked.call("build", ["miner", t, 0], no); asked.call("build", ["track", t, 0], no); asked.call("build", ["crate", t, 0], no)
 	for k in ["belt1", "track"]: asked.call("line", [k, range(6).map(func(i): return [t - Vector2i(i, 0), 0])], no)
@@ -6552,15 +6553,16 @@ func test_held_garrison() -> void:
 	var H := Data.HELD; var q := held_(2); var s: Sim = q[0]; var h: Strongholds = q[2]; var c := h.list[4]; var at: Vector2 = c.q.at; var w: Wrath = s.parts.wrath
 	ok(s.count_ents("enemy") == 0 and h.state().at.map(func(r): return r[5]).slice(0, 4) == H.squat and h.state().at[4] == [4, roundi(at.x), roundi(at.y), 1, 1, h._crowd(c, 1).size(), 0], "numbers as long as nobody comes: %s" % [h.state()])
 	for k in 7: ok(h._crowd(h.list[k], 1) == h._crowd(h.list[k], 1) and h._crowd(h.list[k], 4).size() > h._crowd(h.list[k], 1).size(), "%d: more for more" % k)
-	to_(s, at + Vector2(-H.wake[1] + 5.0, 0)); run(s, 1.1); var l := w.of_band(c.band); ok(l.size() == h._crowd(c, 1).size() and l.size() >= 2 and w.bands[c.band].kind == "hold" and w.bands[c.band].house == 1, "they stand there: %d" % l.size())
-	ok(w.state().get("bands", []).is_empty() and l.all(func(e): return Strongholds.idle(e) and e.pos.distance_to(at) < 12.5 and e.house == 1 and e.pay == H.pay), "and it is no party"); var was := l.map(func(e): return e.pos); run(s, 5); ok(l.map(func(e): return e.pos) == was, "at their posts")
-	to_(s, at + Vector2(-H.wake[1] - 30.0, 0)); run(s, 1.1); ok(s.count_ents("enemy") == 0 and c.band == 0, "gone with whoever saw them")
-	# seen late on tiptoe, then all of them come, as far as the leash
-	var edge: Vector2 = was[0] + (was[0] - at).normalized() * 18.0; to_(s, edge); s.players[1].sneak = true; run(s, 1.5); ok(c.band and not c.alert, "crept up on"); s.players[1].sneak = false; run(s, 0.2); ok(c.alert and w.of_band(c.band).all(func(e): return not Strongholds.idle(e)), "one calls all"); run(s, 4); ok(w.of_band(c.band).any(func(e): return e.pos.distance_to(edge) < 5.0), "they come")
-	to_(s, at + Vector2(0, 60)); run(s, 25); ok(not c.alert and w.of_band(c.band).all(func(e): return e.pos.distance_to(e.post) < 3.1), "nobody follows further, and they go back")
-	l = w.of_band(c.band); var one: Sim.Ent = l[0]; one.hp = 5.0; run(s, H.whole - 3.0); ok(one.hp == 5.0 or c.calm >= H.whole, "not at once"); run(s, 5); ok(one.hp == one.maxhp, "whole again")
+	var F: Dictionary = H.fort; to_(s, at + Vector2(-F.wake + 5.0, 0)); run(s, 1.1); var l := w.of_band(c.band); ok(l.size() == h._crowd(c, 1).size() and l.size() >= 2 and w.bands[c.band].kind == "hold" and w.bands[c.band].house == 1, "they stand there: %d" % l.size())
+	ok(w.state().get("bands", []).is_empty() and l.all(func(e): return Strongholds.idle(e) and e.pos.distance_to(at) < Forts.R and e.house == 1 and e.pay == H.pay), "and it is no party"); var was := l.map(func(e): return e.pos); run(s, 5); ok(l.map(func(e): return e.pos) == was, "at their posts")
+	to_(s, at + Vector2(-F.wake - 30.0, 0)); run(s, 1.1); ok(s.count_ents("enemy") == 0 and c.band == 0, "gone with whoever saw them")
+	# seen late on tiptoe, then all of them come, as far as the leash. Outside the walls, before the main gate
+	var way := (Data.erg_center(1) - at).normalized(); var edge: Vector2 = at + way * (Forts.R + 3.0); to_(s, at + way * 80.0); run(s, 1.5); l = w.of_band(c.band); var one: Sim.Ent = l[0]
+	one.pos = at + way * 31.0; one.post = one.pos; run(s, 0.2); to_(s, at + way * 44.0); s.players[1].sneak = true; run(s, 1.5); ok(c.band and not c.alert, "crept up on"); s.players[1].sneak = false; run(s, 0.2); ok(c.alert and w.of_band(c.band).all(func(e): return not Strongholds.idle(e)), "one calls all"); run(s, 4); ok(w.of_band(c.band).any(func(e): return e.pos.distance_to(s.players[1].p2()) < 6.0), "they come")
+	to_(s, at + way * 70.0); run(s, 25); ok(not c.alert and w.of_band(c.band).all(func(e): return e.pos.distance_to(e.post) < 3.1), "nobody follows further, and they go back: %s" % [w.of_band(c.band).map(func(e): return snappedf(e.pos.distance_to(e.post), 0.1))])
+	l = w.of_band(c.band); one.hp = 5.0; run(s, H.whole - 3.0); ok(one.hp == 5.0 or c.calm >= H.whole, "not at once"); run(s, 5); ok(one.hp == one.maxhp, "whole again")
 	# a shot from afar wakes them, too
-	to_(s, was[0] + (was[0] - at).normalized() * 31.0); run(s, 1.0); ok(not c.alert, "out of sight"); s.hurt_enemy(one, 3.0, 1); run(s, 0.2); ok(c.alert, "but not of a dart")
+	var left_ := Forts.out(s.terrain, 1, Vector2(-41, 0)); to_(s, left_); run(s, 1.0); ok(not c.alert, "behind the wall"); s.hurt_enemy(one, 3.0, 1); run(s, 0.2); ok(c.alert, "but not of a dart")
 	# who has fallen stays away, until everybody has been gone for long
 	var n := l.size(); s.hurt_enemy(one, 1e9, 1); run(s, 0.2); ok(h.state().at[4][5] == n - 1, "one less"); to_(s, Vector2(2, 24)); run(s, 3); ok(c.band == 0 and c.left.size() == n - 1, "remembered"); c.gone = H.refill - 1.5; run(s, 3); ok(h.state().at[4][5] == n and c.left == null, "and replaced")
 	# a friend brings more of them out of the tents
@@ -6568,13 +6570,14 @@ func test_held_garrison() -> void:
 	# no more awake than there may be. The others wait inside
 	h._sleep(c); c.left = null; var full: int = w.muster("raid", 0, Vector2(400, 400), 1000.0, {only = "raider"}); s.raid = {band = full, house = 0, n = 9, ang = 0.0, budget = 1.0, t = 0.0} if s.raid.is_empty() else s.raid
 	var L := w.of_band(full); for i in 3: s.ents.erase(L[i].id)
-	h._wake(c); ok(s.count_ents("enemy") == Data.WRATH.awake and h._living(c) == h._crowd(c, 2).size() and c.inside.size() == h._crowd(c, 2).size() - 3, "%d of %d wait, %d awake" % [c.inside.size(), h._living(c), s.count_ents("enemy")]); for i in range(3, 12): s.ents.erase(L[i].id)
+	h._wake(c); ok(s.count_ents("enemy") == Data.WRATH.awake and h._living(c) == h._crowd(c, 2).size() and c.inside.size() == h._crowd(c, 2).size() - 3, "%d of %d wait, %d awake" % [c.inside.size(), h._living(c), s.count_ents("enemy")]); for i in range(3, 20): s.ents.erase(L[i].id)
 	h._rise(c, true); ok(c.inside.is_empty() and w.of_band(c.band).size() == h._crowd(c, 2).size(), "and come when there is room")
 	# with the bands gone they are numbers again, not beaten
 	n = h._living(c); w.take({}); s.raid = {}; to_(s, Vector2(2, 24)); to_(s, Vector2(4, 24), 2); run(s, 0.2); ok(c.band == 0 and h._living(c) == n and not c.broken, "nobody beat them")
 ## On the day of rest they sit by their fire, and defend it only against whoever steps into it.
 func test_held_rest() -> void:
-	var q := held_(); var s: Sim = q[0]; var c: Strongholds.Camp = q[2].list[4]; s.parts.sabbath.begin(); var out := Vector2.from_angle(1.0); to_(s, c.q.at + out * 25.0); run(s, 1.5); ok(s.resting() and c.band and not c.alert, "they let one pass"); to_(s, Strongholds.posts(s.terrain, 4)[0] + Vector2(3, 0)); run(s, 0.3); ok(c.alert, "not into their camp")
+	var q := held_(); var s: Sim = q[0]; var c: Strongholds.Camp = q[2].list[4]; s.parts.sabbath.begin(); var out := Vector2.from_angle(1.0); to_(s, c.q.at + out * (Forts.R + 25.0)); run(s, 1.5); ok(s.resting() and c.band and not c.alert, "they let one pass"); var one: Sim.Ent = s.parts.wrath.of_band(c.band)[0]; var at := one.pos; for d: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]: if not q[2].fort.shut(at + d) and q[2].sees(at, at + d): to_(s, at + d); break
+	run(s, 0.3); ok(c.alert, "not into their camp")
 func test_held_banner() -> void:
 	var H := Data.HELD; var q := held_(2); var s: Sim = q[0]; var said: Array = q[1]; var h: Strongholds = q[2]; var c := h.list[4]; var at: Vector2 = c.q.at; var w: Wrath = s.parts.wrath; var p: Sim.P = s.players[1]; var heard := Probe_.new(); s.add_part("probe", heard)
 	to_(s, at); run(s, 1.2); s.request(1, "banner", [4]); ok(not c.broken and told_(said, "toast").any(func(o): return o[1][0] == "Fell them all first"), "not while one of them lives"); fell_(s, c.band); run(s, 1.0); s.request(1, "banner", [4]); ok(not c.broken, "nor at once")
@@ -6596,7 +6599,7 @@ func test_held_saves() -> void:
 	var q := held_(); var s: Sim = q[0]; var h: Strongholds = q[2]; ok(h.keep() == {} and not s.to_save().parts.has("strongholds"), "nothing to keep"); break_(s, 4); h.list[5].left = ["raider"]; h.list[4].empty = 77.0; h.spoils[9] = [4, Vector2(3, 90), 200.0]
 	var t := again_(s); t.join(1, "A"); var u: Strongholds = t.parts.strongholds; ok(u.list[4].broken and u.list[4].ever and u.list[4].empty >= 77.0 and u.list[5].left == ["raider"] and u.list[6].left == null and u.held_from(1) == 1, "as it was"); ok(u.state().at == h.state().at and u.spoils.size() == h.spoils.size() and t.fac.holder(h.list[4].q.at) == "" and t.fac.holder(h.list[5].q.at) != "", "%s" % [u.state()])
 	for bad in [{p = 3, spoils = 4}, {p = {4: 1, 5: [], 6: [true, 1e300, "x", 3, NAN, INF, "y"]}, spoils = [1, [], ["gear", Vector2.ZERO, 9.0], ["seal", Vector2(NAN, 1), 9.0], ["seal", 3, 4]]}, {p = {4: [true, NAN, true, ["dragon", 5, "raider"], -5, NAN, INF], "x": 5, 99: [true, 0, true, null, 0, 0.0, 0.0]}, spoils = [["seal", Vector2(1e9, 0), 1e30]]}]:
-		u.take(bad); ok(u.list.size() == 7 and u.state().at.size() == 7 and t.fac.keep_out.filter(func(k): return k.size() > 3 and k[1] == Data.HELD.build).size() == u.list.filter(func(c): return not c.broken).size() and u.spoils.values().all(func(o): return o[2] <= Data.HELD.lie), "%s" % [u.state()]); run(t, 2)
+		u.take(bad); ok(u.list.size() == 7 and u.state().at.size() == 7 and t.fac.keep_out.filter(func(k): return k.size() > 3 and k[1] in [Data.HELD.build, Data.HELD.fort.build]).size() == u.list.filter(func(c): return not c.broken).size() and u.spoils.values().all(func(o): return o[2] <= Data.HELD.lie), "%s" % [u.state()]); run(t, 2)
 	# a world from before: what has something on it, or a charter beside it, is nobody else's
 	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = 4; d.parts.erase("strongholds")
 	t = Sim.from_save(d); t.raid_t = 0.0; t.join(1, "A"); run(t, 9); u = t.parts.strongholds; ok(range(7).map(func(i): return u.list[i].broken) == [false, true, false, false, true, true, false], "%s" % [range(7).map(func(i): return u.list[i].broken)]); ok(u.state().at.map(func(r): return r[0]) == [0, 2, 3, 6] and range(4).all(func(i): return u.held_from(i) == 0) and not u.won(4), "and it is as if nobody had ever been there")

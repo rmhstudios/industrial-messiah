@@ -120,7 +120,7 @@ const MID: f32 = 3.5;        // units from the joint of the head to its middle
 #[derive(Clone, Copy)]
 pub struct Times { ring: f32, wake: f32, strike: f32, down: [f32; 2], sweep: [f32; 2], reach: f32, half: f32, breathe: [f32; 2], turn: f32, burst: f32, lies: [f32; 2], caught: [f32; 2], swim: f32, coil: f32, shut_to: f32, gap: f32, aim: f32, over: f32, pace: f32 }
 impl Default for Times {
-    fn default() -> Times { Times { ring: 62.0, wake: 6.0, strike: 1.4, down: [1.4, 2.9], sweep: [1.2, 2.2], reach: 56.0, half: 1.2, breathe: [1.3, 3.3], turn: 0.45, burst: 1.3, lies: [2.0, 4.0], caught: [0.5, 4.5], swim: 2.5, coil: 9.0, shut_to: 24.0, gap: 1.0, aim: 0.8, over: 8.0, pace: 13.0 } }
+    fn default() -> Times { Times { ring: 62.0, wake: 6.0, strike: 1.8, down: [1.8, 3.3], sweep: [1.2, 2.2], reach: 56.0, half: 1.2, breathe: [1.3, 3.3], turn: 0.45, burst: 1.8, lies: [2.5, 4.5], caught: [0.5, 4.5], swim: 2.5, coil: 9.0, shut_to: 24.0, gap: 1.0, aim: 0.7, over: 8.0, pace: 13.0 } }
 }
 
 /// What one moment of an act asks for: the middle of its head, where it looks, and the line from the head back.
@@ -497,7 +497,7 @@ mod tests {
     #[test]
     fn no_jumps_and_it_hits() {
         let tm = Times::default(); let mut f = Fight::default(); let dt = 1.0 / 60.0; let mut gone = 0.0; let mut old: Option<Shape> = None;
-        let lens = [("wake", 6.0), ("circle", 5.0), ("strike", 4.4), ("circle", 2.0), ("sweep", 3.4), ("swim", 2.5), ("swim", 2.5), ("swim", 2.5), ("burst", 5.0), ("strike", 4.4), ("swim", 2.5), ("caught", 5.0), ("breathe", 5.0), ("coil", 10.0), ("circle", 5.0), ("strike", 4.4), ("lay", 5.0)];
+        let lens = [("wake", 6.0), ("circle", 5.0), ("strike", 4.8), ("circle", 2.0), ("sweep", 3.4), ("swim", 2.5), ("swim", 2.5), ("swim", 2.5), ("burst", 5.5), ("strike", 4.8), ("swim", 2.5), ("caught", 5.0), ("breathe", 5.0), ("coil", 10.0), ("circle", 5.0), ("strike", 4.8), ("lay", 5.0)];
         for (i, &(what, len)) in lens.iter().enumerate() {
             let to = if what == "coil" { MID_ } else { target(i) }; let mut t = 0.0f32;
             while t < len {
@@ -509,7 +509,7 @@ mod tests {
                     if shows(&o.head, 1.0) && shows(&q.head, 1.0) { let d = o.head.origin.distance_to(q.head.origin); assert!(d <= 2.0, "{what} {t}: the head jumps {d}"); }
                 }
                 if i > 0 { whole(&q, what, t, 0.08, 1.9); }
-                let hit = match what { "strike" => Some(1.4), "burst" => Some(2.2), "caught" => Some(1.0), _ => None };
+                let hit = match what { "strike" => Some(1.8), "burst" => Some(2.7), "caught" => Some(1.0), _ => None };
                 if let Some(h) = hit { if t >= h && t < h + dt { let b = brow(&q); let base = on_ring(MID_, tm.ring, gone); let aim = if what == "strike" { to + (to - base).normalized() * tm.over } else { to }; let d = Vector2::new(b.x, b.z).distance_to(aim); assert!(d < 6.0 && b.y < 16.0, "{what}: the head is {d} off and {} up", b.y); } }
                 old = Some(q); t += dt;
             }

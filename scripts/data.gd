@@ -1020,10 +1020,10 @@ const SERPENT := {big = 2.2, ring = 62.0, near = 100.0, empty = 20.0, hp = 14000
 	acts = {
 		wake = {len = 6.0},                                                                                       # it comes up all round them. Nothing hurts yet
 		circle = {len = 5.0, pace = 14.0},
-		strike = {len = 4.4, aim = 0.8, hit = [1.4], lies = [1.4, 2.9], shape = ["line", 0.0, 6.0], over = 8.0, dmg = 65.0},     # its head comes down upon somebody and lies there
+		strike = {len = 4.8, aim = 0.7, hit = [1.8], lies = [1.8, 3.3], shape = ["line", 0.0, 6.0], over = 8.0, dmg = 65.0},     # its head comes down upon somebody and lies there
 		sweep = {len = 3.4, aim = 0.5, hit = [1.2, 2.2], shape = ["arc", 56.0, 1.2], safe = 16.0, high = 0.9, dmg = 45.0},     # along the ground from one side to the other. Jump, or stand by its neck
 		swim = {len = 2.5, legs = 4, pace = 13.0, half = 3.0, dmg = 20.0},                                                # under the ground after somebody, a new way each leg
-		burst = {len = 5.0, aim = 0.2, hit = [1.3], lies = [2.0, 4.0], shape = ["spot", 8.0], dmg = 70.0},                  # up in a ring of teeth
+		burst = {len = 5.5, aim = 0.2, hit = [1.8], lies = [2.5, 4.5], shape = ["spot", 7.0], dmg = 70.0},                  # up in a ring of teeth
 		caught = {len = 5.0, lies = [0.5, 4.5]},                                                                   # driven up by a blow where it swam
 		breathe = {len = 5.0, aim = 0.6, hit = [1.3, 3.3], shape = ["line", 60.0, 3.5], turn = 0.45, dmg = 12.0, every = 0.25},   # a flame that goes from side to side
 		coil = {len = 10.0, hit = [9.0], ring = 24.0, gap = 1.0, dmg = 75.0},                                         # it closes round them. Out by the gap before it draws tight

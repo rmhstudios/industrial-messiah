@@ -41,7 +41,7 @@ The guards stand until the deed is done, also when you have the gift. With two o
 | Strikes | Its head comes down on one of you, then lies for 1.5 s. Strike it then | Dash aside as it comes down |
 | Sweeps | Its head runs along the ground from one side to the other | Jump, or stand within 16 m of where its neck leaves the ring |
 | Dives (below 65 %) | A furrow runs at one of you, four times. Below half it changes whom it is after | Step aside |
-| Bursts up | A ring of teeth 8 m wide | Dash out of it |
+| Bursts up | Earth heaves and a ring of teeth 14 m wide comes up | Run or dash out of it |
 | Breathes (below 30 %) | A flame goes from side to side and leaves two or three lines of coals | Get out of its path. Keep off the coals |
 | Coils (below 30 %) | It closes round part of the field | Get out through the gap before it draws tight, after 9 s |
 

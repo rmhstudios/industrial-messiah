@@ -54,8 +54,8 @@ static func meets(mid: Vector2, act_: String, gone_: float, to_: Vector2, ring_:
 	var a: Dictionary = D.acts.get(act_, {}); var from := base(mid, gone_); var dir := from.direction_to(to_)
 	var now := func(t: float) -> bool: return t > since_a and t <= since_b
 	match act_:
-		"strike": return now.call(a.hit[0]) and _off(at, from, to_ + dir * a.over) < a.shape[2] * 0.5
-		"burst": return now.call(a.hit[0]) and at.distance_to(to_) < a.shape[1] * 0.5
+		"strike": return now.call(a.hit[0]) and _off(at, from, to_ + dir * a.over) < a.shape[2]
+		"burst": return now.call(a.hit[0]) and at.distance_to(to_) < a.shape[1]
 		"coil": return now.call(a.hit[0]) and at.distance_to(to_) < ring_
 		"sweep":
 			var d := at - from; var r := d.length(); if r < a.safe or r > a.shape[1] or air >= a.high: return false
@@ -252,7 +252,7 @@ func request(p: Sim.P, what: String, a: Array) -> bool:
 		_: return false
 	return true
 func state() -> Dictionary:
-	if not awake(): return {}
+	if not awake(): return {tamed = true} if tamed else {}
 	return {a = _message(), hp = share, open = open_t > 0.0, pinned = pinned_t > 0.0, missing = lacks, coals = coals}
 func hello(_p: Sim.P) -> Dictionary: return state()
 ## A fight is not saved, only that the seal is owed: so a save or another host gives it back.

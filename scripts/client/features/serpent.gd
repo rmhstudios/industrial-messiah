@@ -10,10 +10,10 @@ const UNIT := 1.75                 ## metres of one of the models at the size of
 ## What is heard and felt: act -> [seconds into it, sound, volume, pitch, shake].
 const HEARD := {
 	wake = [[0.0, "rumble", 1.6, 0.6, 0.3], [1.5, "rumble", 2.0, 0.5, 0.4], [3.9, "worm_roar", 2.0, 0.6, 0.6]],
-	strike = [[0.1, "wormsign", 1.4, 0.7, 0.0], [1.4, "land", 2.0, 0.5, 0.6], [1.4, "explode", 1.0, 0.6, 0.0]],
+	strike = [[0.1, "wormsign", 1.4, 0.7, 0.0], [1.8, "land", 2.0, 0.5, 0.6], [1.8, "explode", 1.0, 0.6, 0.0]],
 	sweep = [[0.0, "rumble", 1.4, 0.8, 0.2], [1.1, "swing_heavy", 2.0, 0.4, 0.45]],
 	swim = [[0.0, "rumble", 1.4, 0.7, 0.2]],
-	burst = [[0.2, "rumble", 2.0, 0.9, 0.3], [1.0, "explode", 1.6, 0.5, 0.8], [1.3, "worm_roar", 1.8, 0.75, 0.0]],
+	burst = [[0.2, "rumble", 2.0, 0.9, 0.3], [1.5, "explode", 1.6, 0.5, 0.8], [1.8, "worm_roar", 1.8, 0.75, 0.0]],
 	caught = [[0.0, "worm_roar", 1.6, 1.1, 0.4], [0.5, "land", 1.6, 0.6, 0.4]],
 	breathe = [[0.1, "worm_roar", 1.2, 1.25, 0.0], [1.3, "kindle", 2.0, 0.5, 0.2], [2.3, "kindle", 2.0, 0.6, 0.15]],
 	coil = [[0.0, "rumble", 1.6, 0.8, 0.25], [4.0, "rumble", 1.6, 0.9, 0.2], [9.0, "land", 2.0, 0.45, 0.7]],
@@ -22,6 +22,7 @@ const HEARD := {
 var nat := NativeCrooked.new()
 var mid := Vector2.ZERO            ## the middle of its place
 var act := ""; var since := 0.0; var gone := 0.0; var to := Vector2.ZERO; var ring := D.ring; var whom := 0   ## as the host says, see Serpent._message
+var tamed := false                 ## it is overcome in this garden, and nothing wakes it again
 var share := 1.0; var open := false; var pinned := false; var coals: Array = []
 var shown := {}                    ## model -> instances drawn this frame
 var bar: VBoxContainer
@@ -82,7 +83,8 @@ func _begin(a: Array) -> void:
 	if act == "": _sleep()
 	elif was == "": _fresh = true; share = 1.0; open = false; pinned = false; coals = []
 func state(d: Dictionary) -> void:
-	if d.is_empty():
+	tamed = d.get("tamed", false)
+	if not d.has("a"):
 		if act != "": act = ""; _sleep()
 		return
 	var a: Array = d.a
@@ -183,7 +185,7 @@ func _sounds(a: float, b: float) -> void:
 # ---------------------------------------------------------------- its blows on you
 ## Judged here, for your own player alone. A dash makes safe as it does against raiders, a guard or a parry does nothing against this.
 func _hurt(a: float, b: float) -> void:
-	var p := w.player; if not fighting() or w.ward == 2 or p.idle() or p.below() or p.dodge_t > 0.0 or w.playing(): return
+	var p := w.player; if not fighting() or w.ward == 2 or p.idle() or p.below() or p.dodge_t > 0.0 or w.playing() or Scene.running(): return
 	var me := p.p2(); var air := p.pos.y - w.terrain.height(p.pos.x, p.pos.z)
 	if not Serpent.meets(mid, act, gone, to, ring, a, b, me, air): return
 	var n: float = D.acts[act].dmg; var row := w.my_stat()
@@ -221,7 +223,7 @@ func _sounding() -> Factory.B:
 func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.on or p.vehicle or p.worm or p.dead or w.playing(): return {}
 	if act == "":
-		var b := _sounding(); if b == null or not _facing(dir, b.center()): return {}
+		var b := _sounding() if not tamed else null; if b == null or not _facing(dir, b.center()): return {}
 		if w.st.storage.get("seal", 0) < 1: return {use = "", text = "It wants a seal of wrath"}
 		return {use = "serpent_wake", horn = b.id, text = "Hold to wake it"}
 	if act == "lay" and p.p2().distance_to(to) <= D.reach and _facing(dir, to):

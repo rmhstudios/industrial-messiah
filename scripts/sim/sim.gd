@@ -404,20 +404,18 @@ func request(peer: int, act: String, a: Array) -> void:
 	match act:
 		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
-		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1)
-		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
+		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1, a.slice(4))
+		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1, a.slice(3)): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
 		"recipe":
-			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
-			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and can_make(a[1]):
-				for k in b.inv: deposit(k, b.inv[k])
-				fac.set_recipe(b, a[1]); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); var had: Dictionary = b.inv if b and b.kind != "port" else {}
+			if b and fac.ask_recipe(b, a[1], can_make):
+				for k in had: deposit(k, had[k])
+				_upd(b, p)
 		"filter":
-			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]:
-				if b.kind == "port" and b.filter != a[1] and Factory.keeps(b) == Data.port_keep(b.filter if b.filter else "plate"): fac.set_recipe(b, str(Data.port_keep(a[1])))
-				fac.set_filter(b, a[1]); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); if b and fac.ask_filter(b, a[1]): _upd(b, p)
 		"rotate":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.type not in ["hub", "hatch"]: fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])
@@ -524,7 +522,7 @@ func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * c
 func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)
 
 ## `piece`: part of a room, which is paid for and told of as one.
-func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece := false, tier: Variant = 1) -> bool:
+func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece := false, tier: Variant = 1, set_up: Array = []) -> bool:
 	if not Data.BUILDINGS.has(type) or type in ["hub", "hatch"]: return false   # neither is built by anybody
 	if type == "room": return _build_room(p, pos, rot)
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -542,6 +540,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	var cost := {} if piece else Data.tile_cost(type, pos, cost_of(type), covenant) if tier == 1 else Data.scaled(Tiers.price(type, tier, covenant), mod("build_cost")); if not can_afford(cost): toast("Not enough materials in company storage", "bad", p.peer); return false
 	pay(cost); var b := fac.add(type, pos, posmod(rot, 4)); if gifts.has(type):
 		fac.present(b); gifts[type] -= 1; if gifts[type] < 1: gifts.erase(type)
+	fac.set_up(b, set_up, can_make)
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	if b.kind == "bed": beds[p.name] = b.id
 	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); if not piece: happen("built", p.name, [type])

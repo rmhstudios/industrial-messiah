@@ -2064,3 +2064,56 @@ func test_trowel_build() -> void:
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
 	# one water skin after the other
 	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)
+
+# ---------------------------------------------------------------- take one like it
+## `masons_` with everything that stands put straight into the client's world, so that no place is too picky for it.
+func copiers_() -> Array:
+	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; s.gifts.clear(); w.st.gifts = {}; var f = w.feature("copy")
+	var aim := func(at: Vector3) -> void:
+		for i in 12: var d := at - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await frames(1)
+	return [w, s, w.player, f, aim]
+## Where to look at it from the open ground south of it.
+func spot_(w: World, b: Factory.B) -> Vector3:
+	if b.kind != "shell": return w.terrain.at(b.center()) + Vector3.UP * (0.15 if Factory.beltlike(b) or b.type == "track" else 0.8)
+	var at := w.terrain.at(b.center()); at.y = b.level + [0.02, Data.ROOM_H, 2.0][b.def.layer]; return at
+func test_copy_every() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var t = w.feature("trowel"); var id := 5000; var seen := 0
+	for type: String in Data.BUILDINGS:
+		var d: Dictionary = Data.BUILDINGS[type]; if d.kind == "kit" or type in ["hub", "hatch"]: continue
+		for tier in range(1, (Tiers.count(type) if Tiers.OF.has(type) else 1) + 1):
+			id += 1; var rot := id % 2 if d.get("layer", 0) == 2 else id % 4; var at := Vector2i(41, 37)
+			w.placed([id, type, at, rot, float(d.hp), "", ""], false); var b: Factory.B = w.fac.all[id]; if tier > 1: t._fit(id, tier, false)
+			p.set_build(""); t.chosen.clear(); await aim.call(spot_(w, b)); p.command("copy"); seen += 1
+			ok(p.build == type and p.rot == b.rot and t.build_tier(type) == tier, "%s %d turned %d: %s %d %d" % [type, tier, b.rot, p.build, p.rot, t.build_tier(type)])
+			p.set_build(""); w.gone(id, false, true); await frames(1)
+	ok(seen > 40, "all of them: %d" % seen); leave(w)
+func test_copy_last() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var ground := w.terrain.at(Vector2(75, 74))
+	await aim.call(ground); p.command("copy"); ok(p.build == "", "nothing was in hand yet")
+	w.placed([6001, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6001]))
+	var had: Dictionary = w.st.storage.duplicate(); p.command("trowel"); p.command("copy"); ok(p.build == "assembler" and not w.feature("trowel").out and w.st.storage == had, "in hand, the trowel is put away, and nothing is paid")
+	ok(f.more("assembler") == [1, "frame", ""] and f.ghost_word("assembler", Vector2.ZERO) == Data.ITEMS.frame.name, "it comes along: %s %s" % [f.more("assembler"), f.ghost_word("assembler", Vector2.ZERO)])
+	await frames(2); p.set_build("belt1"); await frames(2); ok(f.along.is_empty(), "something else in hand")
+	p.set_build(""); await aim.call(ground); p.command("copy"); ok(p.build == "belt1", "the last one: %s" % p.build)
+	p.set_build(""); w.gone(6001, false, true); w.placed([6002, "assembler", Vector2i(41, 37), 1, 100.0, "frame", ""], false); await aim.call(spot_(w, w.fac.all[6002])); p.command("copy")
+	p.set_build(""); await aim.call(ground); w.gone(6002, false, true); await frames(1); p.command("copy"); ok(p.build == "assembler" and p.rot == 1 and f.more("assembler") == [1, "frame", ""], "with its settings: %s %d %s" % [p.build, p.rot, f.more("assembler")])
+	p.command("remove"); p.command("copy"); ok(p.build == "assembler" and not p.removing, "also while taking down")
+	f.chose(); p.set_build("assembler"); ok(f.more("assembler").is_empty(), "chosen in the menu: a fresh one")
+	# what cannot be taken
+	p.set_build(""); w.st.techs = w.st.techs.filter(func(q): return String(q) != Data.BUILDINGS.smelter.get("tech", "")); w.placed([6003, "turret", Vector2i(41, 37), 0, 100.0, "", ""], false); w.st.techs = []
+	await aim.call(spot_(w, w.fac.all[6003])); p.command("copy"); ok(p.build == "", "not learned"); w.gone(6003, false, true)
+	w.placed([6004, "hub", Vector2i(39, 33), 0, 100.0, "", ""], false); await aim.call(spot_(w, w.fac.all[6004])); p.command("copy"); ok(p.build == "", "nobody builds a temple"); leave(w)
+func test_copy_settings() -> void:
+	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var f = h[3]; var aim: Callable = h[4]; var at := Vector2i(41, 37)
+	for q in [["assembler", "frame", "", "frame", ""], ["sorter", "", "glass", "", "glass"]]:
+		w.placed([7001, q[0], at, 0, 100.0, q[1], q[2]], false); var b: Factory.B = w.fac.all[7001]; await aim.call(spot_(w, b)); p.command("copy"); w.gone(7001, false, true)
+		var sim: Sim = Net.sim; await aim.call(w.terrain.at(b.center())); ok(p.why == "" and p.path.size() == 1, "a plan: %s %s" % [p.why, p.path]); var spot: Vector2i = p.path[0][0]
+		Net.sim = null; p._press(); p._release(); var mine: Factory.B = w.fac.at(spot); ok(mine != null and mine.recipe == q[3] and mine.filter == q[4], "%s at once on a guest: %s %s" % [q[0], mine.recipe if mine else "-", mine.filter if mine else "-"])
+		w.guess.caught_up(Net.sent); Net.sim = sim; await frames(2); p._press(); p._release(); var theirs: Factory.B = s.fac.at(spot)
+		ok(theirs != null and theirs.recipe == q[3] and theirs.filter == q[4] and w.fac.at(spot).recipe == q[3], "%s on the host: %s %s" % [q[0], theirs.recipe if theirs else "-", theirs.filter if theirs else "-"])
+		p.set_build(""); if theirs: s.request(1, "remove", [theirs.id]); await frames(2)
+	# a port keeps both its item and how many of it stay
+	var n := str(Data.PORT_KEEP[3]); s.request(1, "build", ["port", at, 0, 1, n, "glass"]); var port: Factory.B = s.fac.at(at); ok(port != null and port.filter == "glass" and Factory.keeps(port) == Data.PORT_KEEP[3], "a port: %s %s" % [port.recipe if port else "-", port.filter if port else "-"]); s.request(1, "remove", [port.id])
+	for bad in [["sword", "nothing"], [99, 99], [{}, []], ["plate", ""], ["", ""]]:
+		s.request(1, "build", ["assembler", at, 0, 1] + bad); var b: Factory.B = s.fac.at(at); ok(b != null and b.recipe == Data.recipes_for("assembler")[0] and b.filter == "", "ignored: %s" % [bad]); if b: s.request(1, "remove", [b.id])
+	s.techs.erase(Data.RECIPES.motor.get("tech", "")); ok(not s.can_make("motor"), "a lesson forgotten"); s.request(1, "build", ["assembler", at, 0, 1, "motor", ""]); var c: Factory.B = s.fac.at(at); ok(c != null and c.recipe != "motor", "a recipe nobody learned is ignored"); leave(w)

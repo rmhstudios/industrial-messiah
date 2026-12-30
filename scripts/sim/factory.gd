@@ -457,6 +457,22 @@ func set_recipe(b: B, r: String) -> void:
 	b.recipe = r
 	nat.set_recipe(b.id, RECIPE_IDS.find(r))
 func set_filter(b: B, item: String) -> void: b.filter = item
+## The rules of the requests "recipe" and "filter", for the host and for a guess alike. False: it may not be, and nothing changed.
+func ask_recipe(b: B, r: Variant, can: Callable) -> bool:
+	if not r is String: return false
+	if b.kind == "port":
+		if not (r.is_valid_int() and int(r) in Data.PORT_KEEP): return false
+		r = str(int(r))
+	elif not Data.RECIPES.has(r) or Data.RECIPES[r].machine != b.type or not can.call(r): return false
+	set_recipe(b, r); return true
+func ask_filter(b: B, item: Variant) -> bool:
+	if not item is String or not Data.ITEMS.has(item) or not b.kind in ["sorter", "port"]: return false
+	if b.kind == "port" and b.filter != item and keeps(b) == Data.port_keep(b.filter if b.filter else "plate"): set_recipe(b, str(Data.port_keep(item)))
+	set_filter(b, item); return true
+## What a new building is asked to be at once, [recipe, filter]. The filter first: it brings its own number to keep, which the recipe of a port then sets.
+func set_up(b: B, more: Array, can: Callable) -> void:
+	if more.size() > 1: ask_filter(b, more[1])
+	if more: ask_recipe(b, more[0], can)
 
 var _asks := 1.0   ## how much more power everything asks for
 func tick(dt: float) -> void:

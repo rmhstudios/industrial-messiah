@@ -66,6 +66,7 @@ Jump again the moment you land and you lose no speed. Holding Space does that fo
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
+| Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
 | X | take down: left mouse removes what you point at, X again to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
@@ -143,7 +144,7 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 
 With a tablet in hand, LT mirrors it and only B ends it.
 
-When taking down, A or RT removes and B or LT ends.
+When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
 ### Vehicles and mounts
 

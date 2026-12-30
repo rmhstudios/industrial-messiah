@@ -602,7 +602,7 @@ func _build(c: Control) -> void:
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k)); _price(co, k)
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok and not deck else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
-		if ok: b.pressed.connect(func(): close(); w.player.set_build(k))
+		if ok: b.pressed.connect(func(): close(); w.player.set_build(k); w.feature("copy").chose())
 		r.add_child(b))
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
@@ -825,7 +825,7 @@ func off(type: String) -> float:
 	var d := Factory.gap(b, w.player.p2()); return 0.0 if d <= Factory.use(b) else d
 ## Shows the way there, or puts it in your hand if nobody has built it yet.
 func go_to(type: String) -> void:
-	close(); if off(type) < 0.0: w.player.set_build(type)
+	close(); if off(type) < 0.0: w.player.set_build(type); w.feature("copy").chose()
 	elif off(type) > 0.0: way = type
 func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build a%s %s" % ["n" if n[0] == "A" else "", n.to_lower()]
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.

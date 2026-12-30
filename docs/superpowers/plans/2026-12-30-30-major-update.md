@@ -1,6 +1,6 @@
 # The major update: strife, arms and the crooked serpent
 
-One plan over the five designs `specs/2026-12-30-21` to `25`. It says what is done, what has changed since they were written, what comes in which order, and when a part is finished. Where it differs from a design or from `2026-12-30-21-strife-and-armoury.md`, this one holds. "What the tasks agree on" in that older plan still holds, but for what is named in section 3.
+One plan over the seven designs `specs/2026-12-30-21` to `27`. Agreed on 30 December, with tiers and entrances added. It says what is done, what has changed since they were written, what comes in which order, and when a part is finished. Where it differs from a design or from `2026-12-30-21-strife-and-armoury.md`, this one holds. "What the tasks agree on" in that older plan still holds, but for what is named in section 3.
 
 **In one sentence:** the garden is full of ground worth having that somebody else holds, and what you take there makes your works better, as your works make you strong enough to take it.
 
@@ -19,7 +19,7 @@ One plan over the five designs `specs/2026-12-30-21` to `25`. It says what is do
 
 ## 2. What is in it, and what is not
 
-**In 0.6.0:** held ground, spoils, four weapons with five tiers, eight imbuements that are made and four that are won, eight writings, supplied defence, four keeps with captains and angels, the crooked serpent and riding as its prize, the duel between friends.
+**In 0.6.0:** held ground, spoils, four weapons with five tiers, eight imbuements that are made and four that are won, eight writings, supplied defence, four keeps with captains and angels, the crooked serpent and riding as its prize, the duel between friends, **tiers for whatever has a better one of itself, and the trowel that raises them** (`26`), **entrance scenes for each keep and captain** (`27`).
 
 **After it:** the other fourteen weapons (slings and bows first), the banner and the contest of houses, champions that bear imbuements. The armoury is built so that a weapon more is a model, a set of strokes and a row.
 
@@ -49,7 +49,7 @@ Each ends in something that can be played, and is not begun before the one it ne
 | | Piece | Finished when |
 |---|---|---|
 | 0.1 | Swift feet is in `main`, merged here | `tests/all.sh` green |
-| 0.2 | The sums: all writings, gifts and costs of tiers go into `balance_sim.gd` as numbers, before anything is built | No crew under 30 h or over 75 h, with and without writings less than a tenth apart. Numbers in design 24 changed until it holds |
+| 0.2 | The sums: all writings, gifts, costs of weapons **and tiers of buildings** go into `balance_sim.gd` as numbers, before anything is built | No crew under 30 h or over 75 h, with and without writings less than a tenth apart. Numbers in design 24 changed until it holds |
 | 0.3 | **Look:** Og's keep | Liked, or changed |
 
 ### Part 1. Held ground
@@ -79,6 +79,14 @@ Each ends in something that can be played, and is not begun before the one it ne
 | 3.2 | Supplied defence: glass, steel and manna by stream into eyes, bows, towers | Nothing is used in peace, nothing is weaker without |
 | 3.3 | On screen: the choice in the machine's window, the mark on a defence | **Look** |
 
+### Part 3b. Tiers and the trowel
+| | Piece | Finished when |
+|---|---|---|
+| 3.4 | Rules: `Data.TIERS`, rows made from the first, `raise`, tablets, saves, covenants, two lessons. After 1.1, before 3.1 | Every building at every tier goes through all that asks for an id. Tier I is 0.5.2 to the number |
+| 3.5 | Looks: bands and lamps for II, gold and blossoms for III, on every building that has them | **Look** |
+| 3.6 | The trowel, the tier in the build menu, pips | Drawn over a hundred machines without a hitch, on the pad as well |
+| 3.7 | Sums again with what was really built | `balance.sh all` |
+
 ### Part 4. The first keep
 | | Piece | Finished when |
 |---|---|---|
@@ -86,10 +94,11 @@ Each ends in something that can be played, and is not begun before the one it ne
 | 4.2 | Who is in it: the way through doors, chambers that wake, keepers, two bars, caskets, filling again | A bot clears it to the inner gate, alone and with four |
 | 4.3 | **Look:** the four captains and the four angels, as models and in words, before any fight is built | Liked |
 | 4.4 | Og: his fight, the iron bed, the angel with the millstone | One person with the right weapons wins in 10 to 15 minutes in all, one with a rough sword does not |
+| 4.6 | The entrance and Og's waking, and the player of scenes that the others use | **Look:** a strip of each. Skipped at any moment nothing is wrong |
 | 4.5 | **Played by the owner** | It is fun. If it is not, it is changed here, before three more are built |
 
 ### Part 5. Three more keeps
-Agag and the house of veils, Nimrod and the hunter's lodge, Tubal-cain and the first forge. For each: the model (**look**), its own danger, captain, gift, angel, and what it leaves for the works. One after the other, two pieces each.
+Agag and the house of veils, Nimrod and the hunter's lodge, Tubal-cain and the first forge. For each: the model (**look**), its own danger, captain, gift, angel, and what it leaves for the works. One after the other, two pieces each, and its two scenes.
 
 ### Part 6. The garden joins in
 | | Piece | Finished when |
@@ -110,10 +119,10 @@ All orders of balance, frames over a huge base in a keep with 8 people, a bad li
 
 ## 5. How it is worked on
 
-- **One builder at a time**, two only where neither waits for the other and no file is shared. Four at once was quicker and used up the allowance.
-- About 29 pieces. The rules of wrath took one builder 55 minutes, a round of models the same, so some 25 to 30 hours of a builder at work, and my checks on top. It is a guess from two pieces, part 4 is the least certain.
+- **Several builders side by side**, as asked for on 30 December, four at most: the machine has four cores. Never two in one file. `scripts/data.gd` and `scripts/sim/sim.gd` are in nearly everything, so **one builder of rules at a time**, and beside it models, sums, screens.
+- Waves: **1.** held ground (1.1, 1.2), the sums (0.2), captains and angels (4.3), three more keeps (5). **2.** tiers (3.4), screens of part 1 (1.3), looks of tiers (3.5), keep as a place (4.1). **3.** arms (2.1), strokes (2.2, needs swift feet), trowel (3.6), writings (3.1). **4.** specials and imbuements, garrisons of keeps, supplied defence. **5.** captains and scenes. **6.** the garden, the duel, the serpent. **7.** release.
 - Every piece: read, build, test, look, wiki, my review, commit, `main` merged in. It is pushed at its end, so a pause costs nothing.
-- After each part I say what can be played and what it took, and the next one waits for a yes.
+- After each part I say what can be played and what it took. Work goes on meanwhile, but for what is marked **Look** and hangs on it, and for the release.
 - Hard ones, for which Fable is asked: the way through a keep (4.2), two hands on a shaft during a wallrun (2.2), the serpent's body in a fight (7.2).
 
 ## 6. What can go wrong
@@ -125,4 +134,5 @@ All orders of balance, frames over a huge base in a keep with 8 people, a bad li
 | Fighting swallows the building game | At most 13 % of the time. Whoever provokes nobody is left alone, all products can be made without a fight |
 | The branch drifts from `main` | Merged after every piece. Movement first (0.1) |
 | Keeps cost too many frames | Measured in 4.1 with nobody in it, before anything else is built on it |
+| Tiers make machines so good that nobody places a second one | More of the lower one is always cheaper in goods and power, tested for every row |
 | It grows | New wishes go into "After it", unless something else goes out |

@@ -91,7 +91,7 @@ func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int) -> void:
 	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
-	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j); s.parts.undo.laying(p, j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
 func _ask(j: Dictionary, us: int) -> void:

@@ -417,7 +417,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if no: toast(no, "bad", peer)   # once, not for every tile
 			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
 		"remove":
-			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
+			var b: Factory.B = fac.all.get(a[0]); var no: String = parts.undo.dismantle(p, b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
 		"recipe":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
@@ -542,7 +542,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	var c: Vector2 = (Vector2(pos) + Vector2.ONE * def.size * 0.5) * Data.TILE
 	if c.distance_to(p.p2()) > (170.0 if quiet else 60.0): return false
 	var there := fac.at(pos); if there and there.type == type and there.kind == "belt":   # drawn over again: it turns, for nothing
-		if there.rot != posmod(rot, 4): fac.set_rot(there, posmod(rot, 4)); _upd(there, p)
+		if there.rot != posmod(rot, 4): var was := there.rot; fac.set_rot(there, posmod(rot, 4)); _upd(there, p); parts.undo.turned(p, there, was, quiet)
 		return true
 	if quiet and type == "track" and there and there.kind == "track": return true   # a line goes on over what lies there, that is how tracks cross
 	var why := fac.can_place(type, pos, rot)
@@ -554,7 +554,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 		fac.present(b); gifts[type] -= 1; if gifts[type] < 1: gifts.erase(type)
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	if b.kind == "bed": beds[p.name] = b.id
-	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); if not piece: happen("built", p.name, [type])
+	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); parts.undo.built(p, b, cost, quiet, there if b.kind == "belt" or type == "beacon" else null); if not piece: happen("built", p.name, [type])
 	if b.kind == "thumper" and calm(): toast(HUSH, "info", p.peer)
 	return true
 ## Every piece that is not there yet, paid for as one.
@@ -567,6 +567,7 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	var gone := fac.kit_cost(pos, rot); for k in gone: stands[k] -= gone[k]
 	var due := Data.scaled(stands, mod("build_cost")); for k in due: cost[k] -= due[k]
 	refund(cost)   # what was charged for the pieces that failed
+	parts.undo.room(p, due)
 	happen("built", p.name, ["room"]); return true
 
 ## Gives back what it cost and what lay in it. Why it has to stay, or "". Nobody takes down the hub or a hatch.

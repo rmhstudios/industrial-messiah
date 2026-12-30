@@ -63,6 +63,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | X | take down: left mouse removes what you point at, X again to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
+| Ctrl + Z | [take back](buildings.md#taking-back) your last deed |
 
 ### Vehicles and mounts
 
@@ -138,6 +139,8 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 With a tablet in hand, LT mirrors it and only B ends it.
 
 When taking down, A or RT removes and B or LT ends.
+
+While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 
 ### Vehicles and mounts
 

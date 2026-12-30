@@ -68,7 +68,7 @@ var daubs := Daubs.new()
 func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
-	var on: bool = Settings.v.post > 0.0 and Settings.v.brush > 0; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = mini(Settings.v.brush, 2); if on and c.compositor == null: c.compositor = Compositor.new()
+	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
 	if c.compositor and on != c.compositor.compositor_effects.has(daubs):
 		var l := c.compositor.compositor_effects
 		if on: l.append(daubs)
@@ -77,7 +77,7 @@ func drift() -> void:
 	var laid := on and daubs.ready(); if laid != (_pm.get_shader_parameter("held") == true):   # without a picture behind it a texture must not reach the shader
 		_pm.set_shader_parameter("held", laid); for i in 2: _pm.set_shader_parameter(["seeds_a", "seeds_b"][i], daubs.tex[i] if laid else null)
 func _opts() -> void:
-	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post); _pm.set_shader_parameter("paint", 1.0 if Settings.v.brush > 0 else 0.0); _pm.set_shader_parameter("small", Settings.v.brush > 1)
+	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
 func feature(id: String) -> Feature: return features.get(id)

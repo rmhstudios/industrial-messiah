@@ -13,7 +13,7 @@ func _ready() -> void:
 	var q := QuadMesh.new(); _im.shader = load("res://shaders/ink.gdshader"); _im.set_shader_parameter("noise_t", Mats.tex("noise")); _im.render_priority = -128; q.material = _im; ink.mesh = q; ink.extra_cull_margin = 16384.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ink.position.z = -1.0; cam.add_child(ink)
 	var d := sky.sun_dir(); _yaw = atan2(d.x, d.z) + 0.75; Settings.changed.connect(_opts); _opts(); _process(0.0)
 func _opts() -> void:
-	var v: Dictionary = Settings.v; ink.visible = v.post > 0.0; post.visible = v.post > 0.0; _im.set_shader_parameter("amount", v.post); _pm.set_shader_parameter("strength", v.post); _pm.set_shader_parameter("paint", 1.0 if v.brush > 0 else 0.0); _pm.set_shader_parameter("small", v.brush > 1)
+	var v: Dictionary = Settings.v; ink.visible = v.post > 0.0; post.visible = v.post > 0.0; _im.set_shader_parameter("amount", v.post); Settings.paint(_pm)
 	sky.sun.shadow_enabled = v.shadow > 0; sky.sun.directional_shadow_max_distance = 12.0
 func wear(look: PackedByteArray) -> void: Settings.profile.look = Look.to_text(look); Settings.save(); figs.wear(_fig, look, "me")
 func _process(dt: float) -> void:

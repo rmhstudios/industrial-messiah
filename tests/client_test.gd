@@ -76,6 +76,12 @@ func test_hush() -> void:
 	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
 	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
+## Settings of older versions: the paint used to be one option.
+func test_old_paint() -> void:
+	var S = Settings.get_script()
+	for t in [[{brush = 0}, false, false], [{brush = 1}, true, false], [{brush = 2}, true, true], [{brush = 0, canvas = true, fine = false}, true, false], [{}, "none", "none"]]:
+		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
+		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 func test_climb() -> void:
 	var S = Settings.get_script(); for want in [16.67, 8.33]: for power in [0.3, 1.0, 3.0, 9.0, 30.0]: for start in 5:

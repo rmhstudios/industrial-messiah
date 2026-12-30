@@ -1627,14 +1627,14 @@ func _ui() -> void:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
 			elif q == "refiner":   # the usual recipe and the written one side by side
-				for id in ["hunt_feed"]: s.techs[id] = true; w.st.techs[id] = true
+				s.techs.hunt_feed = true; if not "hunt_feed" in w.st.techs: w.st.techs.append("hunt_feed")
 				for b in w.fac.machines: if b.type == "refinery": h.machine = b
 				h.open("machine")
 			elif q == "writings":   # what the scriptorium teaches under Swords into plowshares, the last of them not yet for this rank
 				w.feature("writings").study = Writings.ids().filter(func(id): return not w.st.techs.has(id)); var was: int = w.st.level; w.st.level = 5; h.open("research")
 				for frame in 30: await get_tree().process_frame
 				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings".to_upper() or l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
-				w.st.level = was
+				w.st.level = was; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
 			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)
@@ -1764,7 +1764,10 @@ func _ringside() -> void:
 	var c := Vector2(30, 60); var q: Sim.P = s.join(2, "Boaz"); q.guise = Look.any(5); w.looks[2] = q.guise; var me: Sim.P = s.players[w.my_id]
 	var stand := func(at: Vector2, to: Vector2) -> void: p.pos = w.terrain.at(at); p.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); p.body_yaw = p.yaw; p.weapon = 1; me.pos = p.pos; me.yaw = p.yaw; me.arm = Arms.byte("sword", 1)
 	var friend := func(at: Vector2, to: Vector2, anim: int) -> void: q.pos = w.terrain.at(at); q.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); q.look = q.yaw; q.anim = anim; q.arm = Arms.byte("sword", 1); q.block = anim == Figures.BLOCK; q.stamp = s.time
+	var only := String(a.get("only", "")).split(",", false)
 	var shoot := func(n: String, eye: Vector3, to: Vector3, frames: int) -> void:
+		if only and not n in only: return
+		while not w.figs.dressed(): await get_tree().process_frame   # what they wear is still being read: limbs without bodies
 		w.sky.clock = 0.4; w.st.clock = 0.4; w.sky._last = -1.0; if eye.is_finite(): w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true)
 		for i in frames: q.stamp = s.time; me.pos = p.pos; if eye.is_finite(): cam.fov = 62.0; cam.look_at_from_position(eye, to); RenderingServer.render_loop_enabled = i >= frames - 3; await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT friends ", n)
@@ -1773,6 +1776,9 @@ func _ringside() -> void:
 	var at := func(v: Vector2, up: float) -> Vector3: return w.terrain.at(v) + Vector3.UP * up
 	p.first_person = false; await shoot.call("ring", at.call(c + Vector2(8.5, 3.0), 4.2), at.call(c, 0.8), 30)
 	p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pitch = -0.12; w.hud.visible = true; await shoot.call("eyes", Vector3.INF, Vector3.ZERO, 24)
+	# asked, and then the one who has to yield
+	duel.duels = []; w.feature("duel").state({o = {w.my_id: [2, 5.0]}}); await shoot.call("offer", Vector3.INF, Vector3.ZERO, 12)
+	duel.duels = [{a = w.my_id, b = 2, c = c, hp = [0.0, 31.0], won = [0, 2], of = 3, phase = "kneel", t = 3.0, lost = w.my_id}]; w.feature("duel").state(duel.state()); p.first_person = false; p.control = false; p.camera_owned = false; friend.call(c + Vector2(0, -0.6), c + Vector2(0, 1.4), Figures.LIGHT); await shoot.call("yield", at.call(c + Vector2(3.6, 2.2), 1.9), at.call(c + Vector2(0, 0.6), 0.9), 30)
 	# the watchmen: a tower, its three, and the camp on the rock beside the second field
 	p.control = false; p.camera_owned = false; p.first_person = false; w.hud.visible = false; duel.duels = []; w.feature("duel").state({}); s.leave(2)
 	var part: Strongholds = s.parts.strongholds; s.raid_t = 0.0; part._look(); w.feature("strongholds").state(part.state()); var held: Array = Strongholds.places(w.terrain); var camp: Vector2 = held[4].at

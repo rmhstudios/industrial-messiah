@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/nimrod.gd scripts/client/scenes/nimrod.gd Data.KEEPS Data.CAPTAINS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -16,7 +16,7 @@ For each further person inside, about a third more come.
 
 ## Entrances
 
-The king's bedchamber shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
+The king's bedchamber and the hunter's lodge show you who lives there: a scene when you first come to the gate, and another when its captain wakes while you are in his court.
 
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
@@ -53,6 +53,20 @@ The king in his bedchamber fights with the post of his bed. He is slow and does 
 - **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
 - **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
 - If all of you in the court fall or leave, he sits down again, whole.
+
+## Nimrod
+
+The hunter keeps 12 to 18 m from you and leaps back when you come near, at most once in 6 seconds. He rises, waits and falls as [Og](#og-of-bashan) does.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
+| Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
+| The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it |
+| The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push |
+
+- **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows count half as much again.
+- **At half his health** he cuts the lamps down. He shoots quicker, and with more of you the mark goes from one to another with every arrow.
 
 ## When the captain has fallen
 

@@ -42,7 +42,7 @@ class Angels_ extends Part:
 const M := "og"
 func kept_(n := 1, trust := false) -> Array:
 	var q := calm_(n); var s: Sim = q[0]; s.trust = trust; s.add_part("captains", Captains_.new()); s.add_part("arms", Arms_.new()); s.add_part("angels", Angels_.new())
-	run(s, 0.1); for p: Sim.P in s.players.values(): p.hp = 1e9
+	run(s, 0.1); for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true
 	q[1].clear(); return [s, q[1], s.parts.keep]
 func k_(s: Sim, id := M) -> KeepRules.Held: return s.parts.keep.list[Keeps.IDS.find(id)]
 func spot_(s: Sim, t: Vector2i, id := M) -> Vector2: return KeepRules.spot(s.terrain, id, t)
@@ -58,7 +58,7 @@ func foes_(s: Sim, id := M, c := -1) -> Array:
 func clear_(s: Sim, c: int, id := M, peer := 1) -> void:
 	var k := k_(s, id)
 	for i in 40:
-		if KeepRules.new().cleared(k, c): return
+		if KeepRules.cleared(k, c): return
 		stand_(s, c, peer, id); run(s, 0.3); for e: Sim.Ent in foes_(s, id, c): s.hurt_enemy(e, 1e9, peer)
 		run(s, 0.2)
 func keepers_(s: Sim, id := M) -> void: for q: Array in KeepRules.plan(id).keepers: clear_(s, q[0], id)
@@ -283,3 +283,48 @@ func test_keep_strange_save() -> void:
 	for bad in [{}, {og = 3}, {og = {}}, {og = {never = "x", stands = 4, bars = "a", living = 5, caskets = NAN, met = -3, away = "no", trophy = 7, striker = null}}, {og = {living = {1: 3, "x": ["raider"], 99: ["raider"], 2: ["raider", "ghost", 4]}, bars = 999.0}}, {nonsense = {fallen = true}}]:
 		s.parts.keep.take(bad); run(s, 0.3); ok(s.parts.keep.state().k.size() == 4 and s.parts.keep.state().k[0][1] & KeepRules.STANDS, "%s" % [bad])
 		if bad.get("og") is Dictionary and bad.og.get("living") is Dictionary: ok(k_(s).living == {2: ["raider"]} and k_(s).bars == 3, "%s %d" % [k_(s).living, k_(s).bars])
+
+# ---------------------------------------------------------------- with the walls
+## No enemy is ever in a wall, and they come to whoever stands a chamber off, round the corners and through the door.
+func test_keep_ways() -> void:
+	for id: String in Keeps.IDS:
+		var p := KeepRules.plan(id); var done := 0; var c := 0; var next := 0; var walker: Sim.Ent = null; var there := Vector2.INF; var s: Sim
+		for x: int in p.chambers:
+			for y: int in p.near.get(x, {}):
+				if done or x == y or not y in p.chambers or inside_(id, x).x < 0: continue
+				s = kept_()[0]; stand_(s, x, 1, id); run(s, 0.3)   # somebody who walks, and a place of the next chamber that they can make out from there
+				for e: Sim.Ent in foes_(s, id, x):
+					if e.dug.is_finite(): continue
+					for tile: Vector2i in p.of:
+						var at := spot_(s, tile, id)
+						if p.of[tile] == y and "123456789,.".contains(Keeps.at(id, tile.x, tile.y)) and at.distance_to(e.post) < 20.0 and at.distance_to(e.pos) < 20.0 and is_finite(KeepWalls.of(s.terrain, id).gone(e.pos, at)): walker = e; there = at; c = x; next = y; done = 1
+		ok(done == 1, "%s: a walker and a place next door" % id); if not done: continue
+		to_(s, there); var bad := []; var best := INF
+		for i in 300:
+			run(s, 0.1)
+			for e: Sim.Ent in foes_(s, id, c):
+				var t := Keeps.tile(Keeps.to_map(s.terrain, id, e.pos)); if "#PU".contains(Keeps.at(id, t.x, t.y)): bad.append(t)
+				best = minf(best, e.pos.distance_to(there))
+		ok(bad.is_empty(), "%s: in a wall: %s" % [id, bad.slice(0, 4)]); ok(best < 3.5, "%s: from chamber %d to %d they came within %.1f m" % [id, c, next, best])
+## A bot that only walks by way() and strikes whom it sees clears the whole ring, keepers and all, alone and four abreast.
+func test_keep_bot() -> void:
+	for n in [1, 4]:
+		var q := kept_(n); var s: Sim = q[0]; var p := KeepRules.plan(M); var k := k_(s); var walls := KeepWalls.of(s.terrain, M); var f := Keeps.frame(s.terrain, M)
+		var from: Vector2 = f * ((Keeps.pairs(M, "G")[0][0] as Vector2) + Vector2(-5, 0)); var ticks := 0; var stuck := []
+		for i in range(1, n + 1): to_(s, from + Vector2(i * 0.3, 0), i)
+		for c: int in p.chambers:
+			var goal := spot_(s, inside_(M, c))
+			while ticks < 12000 and not KeepRules.cleared(k, c):
+				ticks += 1
+				for pl: Sim.P in s.players.values():
+					var to := goal; var near := 1e9
+					for e: Sim.Ent in foes_(s): if walls.sees(s.terrain.at(e.pos) + Vector3.UP * 1.5, s.terrain.at(pl.p2()) + Vector3.UP * 1.5) and e.pos.distance_to(pl.p2()) < near: near = e.pos.distance_to(pl.p2()); to = e.pos
+					if near < 3.0:
+						if ticks % 5 == 0: for e: Sim.Ent in foes_(s): if e.pos.distance_to(pl.p2()) < 3.0: s.hurt_enemy(e, 60.0, pl.peer)
+					else:
+						var d: Vector2 = walls.way(pl.p2(), to) - pl.p2(); if d == Vector2.ZERO: d = goal - pl.p2()
+						var at := walls.slide(Vector3(pl.pos.x, walls.y, pl.pos.z), Vector3(d.x, 0, d.y).limit_length(0.5)); pl.pos = s.terrain.at(Vector2(at.x, at.z))
+					pl.hp = 1e9
+				s.tick()
+			if not KeepRules.cleared(k, c): stuck.append(c)
+		ok(stuck.is_empty() and k.bars == 3, "%d: stuck at %s, bars %d, after %d ticks" % [n, stuck, k.bars, ticks])

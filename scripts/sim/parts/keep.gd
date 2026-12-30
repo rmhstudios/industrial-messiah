@@ -161,8 +161,8 @@ func _flags(k: Held) -> int: return (STANDS if k.stands else 0) | (k.bars * BAR1
 ## reads the world calls this anew.
 func _shut(k: Held) -> void:
 	var ter := s.terrain
+	ter.level_keep(k.id)   # a fallen one leaves its ground flat, for whoever built on it since
 	if not k.stands: KeepWalls.fall(ter, k.id); return
-	if ter.has_method("level"): ter.call("level", k.id)
 	var w := KeepWalls.raise(ter, k.id); w.block(KeepWalls.INNER, k.shut or k.bars != 3 and not k.own); w.block(KeepWalls.GATE, false); w.block(KeepWalls.CELL, not k.angel and not k.bars & (1 << plan(k.id).angel))
 func _walls(k: Held) -> KeepWalls: var w := KeepWalls.of(s.terrain, k.id); return w if w else KeepWalls.raise(s.terrain, k.id)
 ## The next corner on the way there, for whoever walks in a keep or near it, in the world. Elsewhere straight on.
@@ -198,7 +198,7 @@ func _crowd(k: Held, c: int, n: int) -> Array:
 		champion = champion or pick == "champion"; l.append(pick)
 	return l.slice(0, want)
 func _living(k: Held, c: int) -> int: return k.living[c].size() if k.living.has(c) else share(k.h, k.id, c, k.met)
-func cleared(k: Held, c: int) -> bool: return k.living.has(c) and k.living[c].is_empty()
+static func cleared(k: Held, c: int) -> bool: return k.living.has(c) and k.living[c].is_empty()
 func _wake(k: Held, c: int) -> void:
 	if not k.living.has(c): k.living[c] = _crowd(k, c, k.met)
 	if k.living[c].is_empty(): return
@@ -226,7 +226,7 @@ func _count(k: Held, c: int) -> void:
 func _bar(k: Held, c: int) -> void:
 	var p := plan(k.id)
 	for i in p.keepers.size():
-		if p.keepers[i][0] == c and not k.bars & (1 << i): k.bars |= 1 << i; s.toast("A keeper is fallen, and a bar of the inner gate with him", "good"); s.fx("banner", s.terrain.at(spot(s.terrain, k.id, p.keepers[i][1])), 100 + k.h); _show(k)
+		if p.keepers[i][0] == c and not k.bars & (1 << i): k.bars |= 1 << i; s.toast("A keeper is fallen, and a bar of the inner gate with him", "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, p.keepers[i][1])), [k.h, "bar", i]); _show(k)
 ## From here on they are numbers again. Those who fell stay away, wounds do not.
 func _sleep(k: Held) -> void:
 	for c: int in k.band.keys():
@@ -353,7 +353,7 @@ func _decided(result: int, vote: Vote, id: String) -> void:
 	k.asking = false; if result == 1: _stand(k)
 	else: _fall(k)
 func _fall(k: Held) -> void:
-	_sleep(k); k.stands = false; k.own = false; k.shut = false; k.empty = 0.0; _show(k); s.toast("The wall falleth down flat", "good"); s.fx("banner", s.terrain.at(Keeps.middle(s.terrain, k.id)), 110 + k.h)
+	_sleep(k); k.stands = false; k.own = false; k.shut = false; k.empty = 0.0; _show(k); s.toast("The wall falleth down flat", "good"); s.fx("keep", s.terrain.at(Keeps.middle(s.terrain, k.id)), [k.h, "fall", 0])
 func _stand(k: Held) -> void:
 	_sleep(k); k.own = true; k.empty = 0.0; _show(k); s.toast("%s stands, and it is yours" % K.names[k.h], "good")
 
@@ -391,7 +391,7 @@ func _casket(p: Sim.P, k: Held, n: int) -> void:
 		# the pattern of a weapon, once the armoury is here to take it. Until then, and if it asks for something else, more spoils
 		if kind == 2 and s.parts.has("arms") and s.parts.arms.has_method("pattern") and s.parts.arms.get_method_argument_count("pattern") == 1: s.parts.arms.pattern(k.id); got = {}
 		for x in got: got[x] = roundi(got[x] * float(s.crew_def().reserve))
-		s.refund(got); s.toast("%s opened a casket%s" % [p.name, ": " + ", ".join(got.keys().map(func(x): return "%s %s" % [Data.fmt(got[x]), Data.ITEMS[x].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(spot(s.terrain, k.id, l[i][1])), 120 + k.h); return
+		s.refund(got); s.toast("%s opened a casket%s" % [p.name, ": " + ", ".join(got.keys().map(func(x): return "%s %s" % [Data.fmt(got[x]), Data.ITEMS[x].name.to_lower()])) if got else ""], "good"); s.fx("keep", s.terrain.at(spot(s.terrain, k.id, l[i][1])), [k.h, "casket", n]); return
 func _altar(p: Sim.P, k: Held, what: String) -> void:
 	if k.asking:
 		var v: Vote = s.parts.votes.of(_key(k)); if v and what in ["fall", "stand"]: v.cast(p.peer, ["fall", "stand"].find(what))

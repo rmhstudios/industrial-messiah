@@ -4,10 +4,10 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 32.9 h | 50 min | 31 min | +121 % |
-| Group of 2 | 33.8 h | 50 min | 29 min | +106 % |
-| Group of 4 | 32.1 h | 64 min | 27 min | +107 % |
-| Group of 8 | 32.1 h | 53 min | 31 min | +107 % |
+| Solo | 33.0 h | 50 min | 27 min | +123 % |
+| Group of 2 | 33.7 h | 54 min | 27 min | +106 % |
+| Group of 4 | 32.5 h | 64 min | 32 min | +107 % |
+| Group of 8 | 31.7 h | 70 min | 36 min | +107 % |
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
@@ -106,16 +106,16 @@ After the flood (see "The flood" in `docs/GAME_DESIGN.md`) a garden holds 1.7 ti
 
 | Garden | Alone | Four |
 |---|---|---|
-| The first garden | 39.1, 38.6, 0 % | 39.9, 39.1, 0 % |
-| Long summer | 38.7, 38.7, 0 % | 39.8, 39.0, 0 % |
-| The narrow way | 39.0, 38.5, 0 % | 39.9, 39.0, 0 % |
-| Giants in the earth | 39.4, 38.9, +1 % | 40.0, 39.3, +1 % |
-| The full ear | 37.3, 37.1, -4 % | 38.9, 38.2, -2 % |
-| Swords into plowshares | 42.9, 42.0, +9 % | 43.1, 42.4, +8 % |
-| Every man under his vine, dressed | 38.9, 38.3, +1 % | 40.0, 39.2, 0 % |
-| Tongues of fire | 38.8, 38.2, -1 % | 39.9, 39.1, 0 % |
-| *Dressed* | 38.7, 38.0, -1 % | 40.2, 39.3, +1 % |
-| *Gold* | 38.4, 37.4, -3 % | 38.8, 38.1, -3 % |
+| The first garden | 39.1, 38.7, 0 % | 40.0, 39.2, 0 % |
+| Long summer | 39.3, 38.7, 0 % | 40.0, 39.1, 0 % |
+| The narrow way | 39.1, 39.0, +1 % | 40.1, 39.3, 0 % |
+| Giants in the earth | 39.3, 38.9, +1 % | 40.1, 39.2, 0 % |
+| The full ear | 36.2, 37.3, -4 % | 39.0, 38.3, -2 % |
+| Swords into plowshares | 43.1, 42.4, +10 % | 44.2, 42.7, +9 % |
+| Every man under his vine, dressed | 38.8, 38.2, 0 % | 40.5, 39.4, 0 % |
+| Tongues of fire | 39.5, 38.7, 0 % | 39.8, 39.1, 0 % |
+| *Dressed* | 39.0, 38.4, -1 % | 41.0, 39.5, +1 % |
+| *Gold* | 38.1, 37.6, -3 % | 39.2, 38.3, -2 % |
 
 The last two rows are no covenants. *Dressed* is the first garden with `land=dress`, which *Every man under his vine* is measured against, since it is played that way. *Gold* is the first garden with 38000 talents in the pocket: two stacks of living water, the dearest goods that fit into one place, sold at the full price. The dearest goods in all eight places are 113000, and with that (`gold=113000`) it is 1 % shorter still.
 

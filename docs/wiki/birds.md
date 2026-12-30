@@ -3,6 +3,8 @@
 
 Two birds you fly by beating their wings. Unlike the [wheel of eyes](giants-and-flight.md#wheel-of-eyes) they cannot stand still in the air: speed holds them up, and beating costs breath.
 
+![A pilgrim on a silver dove, gliding over trees with its wings spread](img/dove.jpg)
+
 | | Silver dove | Great eagle |
 |---|---|---|
 | Rank | 5 | 9 |
@@ -47,6 +49,8 @@ A [Group](multiplayer.md#crew-size) pays twice the talents, but no more parts.
 
 The feather beside your water shows the breath of the bird.
 
+![Seen from the back of the dove: its reins with three dials, the feather at the bottom left, the keys at the bottom right](img/dove_view.jpg)
+
 | | Silver dove | Great eagle |
 |---|---|---|
 | Full beats until it is empty | 16 s | 20 s |
@@ -63,6 +67,8 @@ Rising air lifts you, and in it breath comes back up to twice as fast. Leaves cl
 - **Your own fires while they work**, within 24 m and up to 120 m above them. The pillar of fire lifts most, then the burning bush, the refinery and the smelter. Several side by side lift more than one.
 
 ## The claws of the eagle
+
+![A great eagle in the air with a raider hanging in its claws](img/eagle_claws.jpg)
 
 Fly within 7 m above somebody and press the left mouse button, or hold it until somebody is in reach. Press it again to let go. It holds one at a time, and only while somebody flies it.
 

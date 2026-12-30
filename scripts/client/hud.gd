@@ -278,7 +278,7 @@ func _frame(dt: float) -> void:
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
-	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -421,24 +421,17 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
+	var deed := Binds.action(e)
+	match deed:
+		"build", "research", "market", "map", "stores", "deeds", "tongue", "chat", "bare", "picture": command(deed)
+		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	match e.physical_keycode:
-		KEY_B: command("build")
-		KEY_T: command("research")
-		KEY_P: command("market")
-		KEY_M: command("map")
-		KEY_I: command("stores")
-		KEY_J: command("deeds")
-		KEY_K: command("tongue")
-		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if lift(): return
 			if win: close()
 			elif w.player.build != "" or w.player.removing or w.feature("trowel").out: w.player.set_build("")
 			else: open("pause")
-		KEY_F1: command("bare")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
-		KEY_F12: command("picture")
-		_: var a := Pad.extra(e, true); if a != "": command(a)
 func command(a: String) -> bool:
 	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
 	match a:
@@ -540,7 +533,7 @@ func _key() -> String:
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return w.feature("ledger").key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
-		"workshop": return "%s%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size()]
+		"workshop": return "%s%d,%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size(), Binds.version]
 		"deeds": return "%d" % Settings.achievements.size()
 		"market":
 			if market_tab == 1: return _fleet_key()
@@ -816,9 +809,10 @@ func _preset(i: int, host) -> void:
 	elif i < 6: Settings.use_preset(i - 1); host.redo_settings()
 ## Shared by the main menu. Every graphics feature is separately adjustable.
 func settings_page(c: Control, host, back: Callable) -> void:
-	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
+	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound", "Keys"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(["Automatic"] + Settings.PRESETS + ["Custom"], 0 if Settings.auto else Settings.preset + 1 if Settings.preset >= 0 else 6, _preset.bind(host)))
 	var v := UI.v(4)
+	if groups[set_tab] == "Keys": v.add_child(KeysPage.new())
 	for k in Settings.DEFS:
 		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "" or k == "pranked" and not Data.RULES.has("pranks") or k == "swift" and not Settings.swift_card() or k == "update" and not Update.able(): continue
 		var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.custom_minimum_size.x = 520; t.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_child(t); t.add_child(UI.label(d[0], 15)); var help: String = d[6]; if k == "rt" and not RT.supported(): help = "Not available: " + RT.why()

@@ -70,7 +70,7 @@ func test_hints() -> void:
 	var all := {}; for o in Data.OBJECTIVES: all[o.text] = o.id
 	for t: String in found("\"([^\"\\n]*\\{[a-z]+\\}[^\"\\n]*)\""): all[t] = "script"
 	ok(all.size() > 30, "%d hints" % all.size()); var x := RegEx.create_from_string("\\{([a-z_]+)\\}"); var kept := [Pad.on, Pad.sony]
-	for t: String in all: for m in x.search_all(t): var a := m.get_string(1); ok(Pad.KEYS.has(a) or Pad.EXTRA.has(a) or Pad.find(a).size() > 0, "%s: {%s} in \"%s\" is no key" % [all[t], a, t.left(60)])
+	for t: String in all: for m in x.search_all(t): var a := m.get_string(1); ok(a in Binds.hints() or Pad.find(a).size() > 0, "%s: {%s} in \"%s\" is no key" % [all[t], a, t.left(60)])
 	for mode in [[false, false], [true, false], [true, true]]: Pad.on = mode[0]; Pad.sony = mode[1]; for o in Data.OBJECTIVES: ok(not Pad.say(o.text).contains("{"), "%s for %s: %s" % [o.id, mode, Pad.say(o.text)])
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
@@ -1820,7 +1820,7 @@ func test_console_key() -> void:
 	Con.deaf = true; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "nor without a picture"); Con.deaf = false; Pad.on = true; Con.open(); ok(Con.shown() and not Pad.on, "the keyboard takes over"); Pad._switch(true); ok(not Con.shown(), "a controller closes it"); quiet_()
 func test_console_world() -> void:
 	console_(); var w := world(); Con.w = w; await frames(3); var h = w.hud; var p := w.player; Con.close(); h.close(); var free := func() -> bool: return Pad._free
-	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key(KEY_W), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key(KEY_W) and free.call(), "nothing stays held")
+	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key("forward"), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key("forward") and free.call(), "nothing stays held")
 	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.unicode = 119; e.pressed = true; e.echo = true; Input.parse_input_event(e); await frames(2); ok(Con.view.entry.text == "", "nor does it go on into the line"); key_(KEY_W, false)
 	await words_("bt1"); ok(h.win == null and p.weapon == 0 and Con.view.entry.text == "bt1", "no window opens under it: \"%s\"" % Con.view.entry.text); await tap_(KEY_F1); ok(h.root.visible, "nor F1")
 	Con.view.text.grab_focus(); await tap_(KEY_M, "m"); ok(h.win == null and Con.view.entry.text == "bt1m", "a letter finds its way back to the line"); p.control = true; Pad.mouse(false); await frames(2); ok(not p.control and free.call(), "whoever sets the player free has to wait"); await tap_(KEY_ESCAPE)
@@ -1956,13 +1956,13 @@ func test_con_binds() -> void:
 	c.run("bind k zz; bind KP_PLUS \"+zz; zz\"; bind mouse3 zz; bind w \"+back\"; bind o +forward"); key_(KEY_K, true); await frames(2); ok(log_ == ["zz"] and not Input.is_physical_key_pressed(KEY_K), "runs, and the game does not hear of it: %s" % [log_]); key_(KEY_K, false); await frames(2); ok(log_ == ["zz"], "nothing to end")
 	log_.clear(); key_(KEY_KP_ADD, true); await frames(3); ok(log_ == ["+zz", "zz"], "both: %s" % [log_]); key_(KEY_KP_ADD, false); await frames(2); ok(log_ == ["+zz", "zz", "-zz"], "and its end: %s" % [log_])
 	log_.clear(); var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_MIDDLE; b.pressed = true; Input.parse_input_event(b); await frames(2); ok(log_ == ["zz"], "a button"); b = b.duplicate(); b.pressed = false; Input.parse_input_event(b); await frames(2)
-	key_(KEY_W, true); await frames(3); ok(p.key(KEY_S) and not p.key(KEY_W), "one key is another"); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_S) and ConCommands._out.is_empty() and ConCommands._held.is_empty(), "and lets go")
-	c.run("bind w +forward"); key_(KEY_W, true); await frames(3); ok(p.key(KEY_W), "a key that presses itself"); await frames(5); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_W) and not Input.is_physical_key_pressed(KEY_W), "does not stick")
+	key_(KEY_W, true); await frames(3); ok(p.key("back") and not p.key("forward"), "one key is another"); key_(KEY_W, false); await frames(3); ok(not p.key("back") and ConCommands._out.is_empty() and ConCommands._held.is_empty(), "and lets go")
+	c.run("bind w +forward"); key_(KEY_W, true); await frames(3); ok(p.key("forward"), "a key that presses itself"); await frames(5); key_(KEY_W, false); await frames(3); ok(not p.key("forward") and not Input.is_physical_key_pressed(KEY_W), "does not stick")
 	# whatever takes the keys away lets them go
 	var ways := {"a window": func(on: bool): w.hud.call.callv(["open", "map"] if on else ["close"]), "the focus": func(on: bool): Settings.away = on, "the console": func(on: bool): Con.deaf = not on; Con.call("open" if on else "close")}
 	for q: String in ways:
 		key_(KEY_O, true); await frames(3); ok(Input.is_physical_key_pressed(KEY_W), "walks before " + q); ways[q].call(true); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._held.is_empty(), "stands: " + q); key_(KEY_O, false); await frames(2); ways[q].call(false); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W), "still stands")
-	Con.deaf = false; Con.open(); c.run("+forward"); await frames(2); ok(not Input.is_physical_key_pressed(KEY_W), "not while it is up"); Con.close(); Con.deaf = true; await frames(2); ok(p.key(KEY_W), "typed there it goes on after it"); c.run("-forward"); await frames(2); ok(not p.key(KEY_W), "until its end")
+	Con.deaf = false; Con.open(); c.run("+forward"); await frames(2); ok(not Input.is_physical_key_pressed(KEY_W), "not while it is up"); Con.close(); Con.deaf = true; await frames(2); ok(p.key("forward"), "typed there it goes on after it"); c.run("-forward"); await frames(2); ok(not p.key("forward"), "until its end")
 	said_(); c.run("bind escape zz"); c.run("bind ` zz"); ok(not ConCommands.binds.has("escape") and not ConCommands.binds.has("`") and said_().count("can't be bound") == 2, "not these two"); c.run("bind foo zz"); ok(said_() == "\"foo\" isn't a valid key", "no such key"); c.run("bind k"); ok(said_() == "\"k\" = \"zz\"", "what it does"); c.run("bind p"); ok(said_() == "\"p\" is not bound", "or not"); c.run("key_findbinding forward"); ok(said_() == "\"o\" = \"+forward\"\n\"w\" = \"+forward\"", "found"); c.run("unbind k"); ok(not ConCommands.binds.has("k"), "gone")
 	c.run("bind f7 zz"); log_.clear(); w.hud.open("map"); await frames(1); key_(KEY_F7, true); await frames(2); key_(KEY_F7, false); await frames(2); ok(log_ == ["zz"], "over a window too"); w.hud.close(); c.run("bind g \"bind g zz\""); key_(KEY_G, true); await frames(2); key_(KEY_G, false); await frames(2); ok(ConCommands.binds.g == "zz", "a bind may bind")
 	key_(KEY_O, true); await frames(3); await uncon_(w); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._out.is_empty(), "nor when the world goes"); key_(KEY_O, false); for n in ["+zz", "-zz", "zz"]: c.cmds.erase(n)
@@ -2365,3 +2365,81 @@ func test_beckon_look() -> void:
 	f._said.clear(); f.stood.clear(); await aim.call(ground); for i in 3: await point.call()
 	f.stood.clear(); await point.call(); ok(f.stood.is_empty(), "the fourth waits"); await seconds(Data.BECKON.per); await point.call(); ok(f.stood.has(1), "and goes later"); await seconds(Data.BECKON.life + 0.3); ok(f.stood.is_empty() and not f._lights[0].visible, "eight seconds")
 	leave(w)
+# ---------------------------------------------------------------- keys that can be changed
+## Every action on another key: the game goes by it, every hint says so, and only what was moved is kept.
+func test_keys_moved() -> void:
+	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
+	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): free.append(k)
+	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
+	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
+	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
+	for a: String in Binds.all():
+		var c: int = free.pop_back(); ok(Binds.fits(a, c), "%s may have %s" % [a, Binds.text(c)]); Binds.put(a, c); given[a] = c
+	for a: String in Binds.all(): ok(Binds.code(a) == given[a] and Pad.say("{%s}" % a) == Binds.text(given[a]), "%s: %s" % [a, Pad.say("{%s}" % a)])
+	ok(Pad.say("{walk}") == " ".join(["forward", "left", "back", "right"].map(Binds.name_of)) and Pad.say("{beat}") == Binds.name_of("climb") and Pad.say("{stoop}") == Binds.name_of("descend"), "several in one: " + Pad.say("{walk}"))
+	for a: String in Binds.HELD:
+		key_(given[a], true); await frames(1); ok(Binds.down(a), "%s is held by its new key" % a); key_(given[a], false); await frames(1)
+	key_(given.forward, true); await frames(2); ok(p.wish().length() > 0.5, "walks by it"); key_(given.forward, false); key_(KEY_W, true); await frames(2); ok(p.wish() == Vector3.ZERO, "and no more by W"); key_(KEY_W, false)
+	await tap_(given.build); ok(h.win != null and h.tab == "build", "its window opens"); h.close(); await tap_(KEY_B); ok(h.win == null, "B is a letter like any other")
+	await tap_(given.sword); ok(p.weapon == 1, "the sword"); await tap_(given.hands); ok(p.weapon == 0, "and away")
+	var c := ConfigFile.new(); Binds.write(c); ok(c.get_section_keys("keys").size() == given.size() and not c.has_section("pad"), "what was moved is written: %d" % c.get_section_keys("keys").size())
+	Binds.as_it_was(); c = ConfigFile.new(); Binds.write(c); ok(not c.has_section("keys") and Pad.say("{build}") == "B", "and as it was, nothing"); Pad.on = was; leave(w)
+## Two on one key in one place are told and not allowed, and can change places.
+func test_keys_clash() -> void:
+	var was := Pad.on; Pad.on = false
+	ok(Binds.clash("use", KEY_Q) == "swap" and Binds.clash("forward", KEY_SPACE) == "jump" and Binds.clash("climb", KEY_W) == "throttle", "who has it")
+	ok(Binds.clash("forward", KEY_W) == "" and Binds.clash("throttle", KEY_W) == "" and Binds.clash("climb", KEY_SPACE) == "", "on foot and at a wheel are two places")
+	ok(Binds.can_swap("use", KEY_Q), "they can change places"); Binds.swap("use", KEY_Q); ok(Binds.code("use") == KEY_Q and Binds.code("swap") == KEY_E and Pad.say("{use} {swap}") == "Q E", "and do")
+	Binds.swap("use", KEY_E); ok(Binds.own.is_empty(), "back")
+	ok(Binds.clashes("use", KEY_W) == ["forward", "throttle"], "%s" % [Binds.clashes("use", KEY_W)]); ok( Binds.can_swap("use", KEY_W), "two that never meet take E together"); Binds.swap("use", KEY_W); ok(Binds.code("forward") == KEY_E and Binds.code("throttle") == KEY_E, "both"); Binds.as_it_was()
+	ok(Binds.clash("use", KEY_MASK_SHIFT | KEY_X) == "trowel" and not Binds.fits("use", KEY_MASK_SHIFT | KEY_X), "what is held is one key"); ok(not Binds.can_swap("trowel", KEY_E), "so use cannot take two")
+	for k: int in [KEY_ESCAPE, KEY_QUOTELEFT, KEY_F11, KEY_NONE]: ok(not Binds.fits("use", k), "never %d" % k)
+	Pad.on = was
+## Two keys together go first, then the key alone, whatever else is held to run or sneak.
+func test_keys_chords() -> void:
+	var ev := func(k: int, m := 0) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = true; e.shift_pressed = m & KEY_MASK_SHIFT != 0; e.ctrl_pressed = m & KEY_MASK_CTRL != 0; e.alt_pressed = m & KEY_MASK_ALT != 0; return e
+	ok(Binds.action(ev.call(KEY_Z)) == "mirror" and Binds.action(ev.call(KEY_Z, KEY_MASK_CTRL)) == "undo", "Z and Ctrl+Z")
+	ok(Binds.action(ev.call(KEY_X)) == "remove" and Binds.action(ev.call(KEY_X, KEY_MASK_SHIFT)) == "trowel" and Binds.action(ev.call(KEY_R, KEY_MASK_SHIFT | KEY_MASK_CTRL)) == "turn_back", "Shift")
+	ok(Binds.action(ev.call(KEY_E, KEY_MASK_CTRL)) == "use" and Binds.action(ev.call(KEY_B, KEY_MASK_SHIFT)) == "build" and Binds.action(ev.call(KEY_ALT, KEY_MASK_ALT)) == "roll", "sneaking and running block nothing")
+	var mac: InputEventKey = ev.call(KEY_Z); mac.meta_pressed = true; ok(Binds.action(mac) == "undo", "Command is Ctrl")
+	Binds.put("build", KEY_MASK_SHIFT | KEY_E); ok(Binds.action(ev.call(KEY_E, KEY_MASK_SHIFT)) == "build" and Binds.action(ev.call(KEY_E)) == "use", "a chord of your own"); ok(Binds.text(KEY_MASK_SHIFT | KEY_E) == "SHIFT+E", Binds.text(KEY_MASK_SHIFT | KEY_E)); Binds.as_it_was()
+## A file from before loads as ever, one with nonsense in it keeps what makes sense.
+func test_keys_file() -> void:
+	var c := ConfigFile.new(); c.set_value("options", "fov", 70); c.set_value("me", "name", "Ada"); Binds.read(c); ok(Binds.own.is_empty() and not Binds.pad_changed(), "an old file")
+	c.set_value("keys", "use", KEY_P); c.set_value("keys", "nothing_of_the_kind", KEY_U); c.set_value("keys", "jump", "banana"); c.set_value("keys", "run", KEY_MASK_CTRL | KEY_K); c.set_value("keys", "map", KEY_ESCAPE); c.set_value("keys", "build", 0x40fffff); c.set_value("keys", "undo", KEY_MASK_CTRL | KEY_Y)
+	c.set_value("pad", "foot/a", "b"); c.set_value("pad", "foot/b", "a"); c.set_value("pad", "seat/x", "y"); c.set_value("pad", "more/a", "nonsense"); Binds.read(c)
+	ok(Binds.own == {use = KEY_P, undo = KEY_MASK_CTRL | KEY_Y}, "only sense: %s" % [Binds.own]); ok(Binds.pads == {foot = {a = "b", b = "a"}, seat = {}, more = {}}, "and only whole exchanges: %s" % [Binds.pads])
+	var d := ConfigFile.new(); Binds.write(d); Binds.read(d); ok(Binds.own.use == KEY_P and Binds.pads.foot.a == "b", "and back again"); Binds.read(ConfigFile.new())
+## The controller: two buttons change places, per group, and hints draw the new one.
+func test_keys_pad() -> void:
+	var was := Pad.on; Pad.on = true; var w := world(); await frames(3); var p := w.player
+	var push := func(b: JoyButton, down_: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down_; Input.parse_input_event(ev); Input.flush_buffered_events()
+	Binds.pad_put("foot", "a", "y"); ok(Binds.to("foot", "a") == "y" and Binds.to("foot", "y") == "a" and Binds.from("foot", "y") == "a", "swapped")
+	ok(Pad.find("jump") == ["y"] and Pad.find("swap") == ["a"] and Pad.find("jawbone") == ["a"], "hints: %s %s %s" % [Pad.find("jump"), Pad.find("swap"), Pad.find("jawbone")])
+	var y0 := p.pos.y; push.call(JOY_BUTTON_Y, true); await frames(6); ok(Pad.held("jump") and not p.grounded, "Y jumps"); push.call(JOY_BUTTON_Y, false); await frames(60)
+	Binds.pad_put("more", "x", "lb"); ok(Pad.under("lb") == "dye" and Pad.under("x") == "plant" and Pad.find("dye") == ["back", "lb"] and Pad.find("plant") == ["back", "x"], "under View: %s %s" % [Pad.find("dye"), Pad.find("plant")])
+	Binds.pad_put("seat", "x", "a"); ok(Binds.from("seat", "a") == "x" and Binds.from("foot", "x") == "x", "a wheel has its own"); Binds.pad_put("seat", "a", "lt"); ok(not "lt" in Binds.pads.seat.values(), "its triggers stay")
+	Binds.pad_put("foot", "start", "a"); Binds.pad_put("foot", "a", "start"); ok(Binds.to("foot", "a") == "y", "Menu stays"); Binds.pad_as_it_was(); ok(Pad.find("jump") == ["a"] and not Binds.pad_changed(), "as it was"); Pad.on = was; leave(w)
+## The page itself: press the row, press the key. Nothing else hears it, Escape gives up, and a controller does the same.
+func test_keys_page() -> void:
+	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var h = w.hud; h.set_tab = 6; h.open("settings"); await frames(3)
+	var page: KeysPage = h.win.find_children("*", "KeysPage", true, false)[0]; var key := func(id: String) -> Button: return page.rows[id].key
+	ok(page.rows.size() == Binds.all().size() and key.call("build").text == "B" and not page.rows.build.back.visible and page.all_back.disabled, "every action with its key")
+	key.call("build").pressed.emit(); ok(page.waiting == "build" and key.call("build").text == "Press a key", "waits"); await tap_(KEY_M); ok(h.win != null and h.tab == "settings" and page.waiting == "", "no window opens under it")
+	ok(Binds.code("build") == KEY_B and page.rows.build.note.visible and page.rows.build.swap.visible and page.rows.build.says.text == "M is Map already", "told: " + page.rows.build.says.text)
+	page.rows.build.swap.pressed.emit(); ok(Binds.code("build") == KEY_M and Binds.code("map") == KEY_B and key.call("map").text == "B" and page.rows.build.back.visible and not page.rows.build.note.visible, "swapped")
+	key.call("use").pressed.emit(); await tap_(KEY_ESCAPE); ok(page.waiting == "" and Binds.code("use") == KEY_E and h.win != null, "Escape gives up, and closes nothing")
+	key.call("use").pressed.emit(); await tap_(KEY_QUOTELEFT); ok(page.waiting == "use" and not Con.shown(), "the console's key is not to be had"); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6, "F6")
+	key.call("sneak").pressed.emit(); key_(KEY_ALT, true); await frames(1); ok(page.waiting == "sneak", "a modifier waits to be let go"); key_(KEY_ALT, false); await frames(1); ok(page.rows.sneak.says.text == "ALT is Roll already", "and is a key alone: " + page.rows.sneak.says.text)
+	page.rows.sneak.no.pressed.emit(); ok(not page.rows.sneak.note.visible and Binds.code("sneak") == KEY_CTRL, "kept")
+	key.call("build").pressed.emit(); key_(KEY_CTRL, true); await frames(1); var e := InputEventKey.new(); e.physical_keycode = KEY_G; e.pressed = true; e.ctrl_pressed = true; Input.parse_input_event(e); await frames(2); key_(KEY_CTRL, false); ok(Binds.name_of("build") == "CTRL+G", "two together: " + Binds.name_of("build"))
+	page.rows.build.back.pressed.emit(); ok(page.rows.build.says.text == "B is Map already", "as it was may be taken"); page.rows.build.swap.pressed.emit(); page.all_back.pressed.emit(); ok(Binds.own.is_empty() and key.call("use").text == "E", "all as they were")
+	var push := func(b: JoyButton) -> void: for down_ in [true, false]: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down_; Input.parse_input_event(ev); Input.flush_buffered_events(); await frames(2)
+	await push.call(JOY_BUTTON_DPAD_DOWN); ok(Pad.on and page.pad and page.rows.has("foot/a") and page.rows.has("seat/x") and page.rows.has("more/x") and not page.rows.has("seat/lt") and not page.rows.has("foot/start"), "the buttons now")
+	Pad._focus(key.call("foot/a")); await push.call(JOY_BUTTON_A); ok(page.waiting == "foot/a" and key.call("foot/a").text == "Press a button", "waits"); await push.call(JOY_BUTTON_B)
+	ok(Binds.to("foot", "a") == "b" and h.win != null and page.rows["foot/a"].glyph.text == "{b}" and page.rows["foot/b"].glyph.text == "{a}", "swapped, and B closed nothing"); ok(Pad.at == key.call("foot/a"), "the highlight stays")
+	await push.call(JOY_BUTTON_B); ok(h.tab == "pause", "B is the way back as ever in a window")
+	h.open("settings"); await frames(3); page = h.win.find_children("*", "KeysPage", true, false)[0]; page.rows["foot/x"].key.pressed.emit(); await push.call(JOY_BUTTON_START); ok(page.waiting == "" and h.tab == "settings" and not Binds.pads.foot.has("x"), "Menu gives up")
+	Binds.pad_as_it_was(); h.close(); h.set_tab = 0; Pad.on = false; leave(w)
+	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); m.go("settings", false); m.hud_tools.set_tab = 6; m.redo_settings(); await frames(3)
+	page = m.panel.find_children("*", "KeysPage", true, false)[0]; page.rows.use.key.pressed.emit(); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6 and page.rows.use.key.text == "F6", "and in the title menu"); Binds.as_it_was(); m.hud_tools.set_tab = 0; m.free(); Pad.on = was

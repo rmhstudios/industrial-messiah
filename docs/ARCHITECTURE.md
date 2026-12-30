@@ -231,6 +231,18 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
+## Swift feet
+
+How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
+
+- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same.
+- **`Player._physics`** finds what is touched and where the body may go, in pieces of 0.3 m at most, so nothing is passed through at any speed. `slid` is for what is built, `_steep` for land one cannot stand on, `_beside_wall` for walls, `_climbs` and `_vault` for ledges.
+- **`NativeTerrain.face`, `clear`, `wall`** give the land rounded over a few metres. Its triangles would throw a fast body about.
+
+`_stride` is shared with the deck of the Behemoth, where all of it counts from the hull. Whatever else moves the body (`guide`, `unbind`, a saddle) calls or leads to `gait.still()`, and sets `vel` when it lets go: that speed is kept. A new limit of speed would be a mistake; what holds somebody back is `heavy()`.
+
+A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
+
 ## Scarlet cords
 
 `scripts/sim/parts/cords.gd` owns which posts are tied, by the tiles they stand on, so a tablet, balm or an old save that brings posts needs to know nothing of it: whatever stands untied and is new gets tied. All sums about a cord are static there (`ring`, `along`, `way`, `bars`), and host and clients use the same.

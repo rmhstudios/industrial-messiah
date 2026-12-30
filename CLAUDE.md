@@ -55,6 +55,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
+| `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/ARCHITECTURE.md` before adding a command |
 | `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |

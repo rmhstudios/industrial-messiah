@@ -3,6 +3,8 @@
 
 Some veins and rocks have owners already. Drive them out and the ground is yours to build on.
 
+![A camp of squatters: their banner, the fire before it, two tents, their bales and a row of stakes](img/camp.jpg)
+
 ## Who holds what
 
 | Where | Who | How many, for one person |

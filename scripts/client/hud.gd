@@ -652,7 +652,7 @@ func _market(c: Control) -> void:
 			_rows(Data.ITEMS.keys(), func(k):
 				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
 				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = full; g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 180.0 * maxf(1.0, full); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			_fleet(v, ["harvester", "thopter"] + Data.GIANTS.keys())

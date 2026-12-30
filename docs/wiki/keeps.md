@@ -66,6 +66,7 @@ The king in the house of veils is polite and slow, all but his hands. He carries
 | The shrouded ones, after his row | Pale, without gold, without a sound | Guard or dash. One blow and a veil falls. It stands up after 20 seconds |
 
 - **Strike now:** after his third blow he stands on one foot with his back half turned. Blows count half as much again.
+- **The veils:** who stands behind a hanging veil he does not see. He goes where he saw you last, and his thrust comes through the cloth, which stirs first. A blade cuts a veil and coals on the blade burn it away. It stays gone for the whole fight.
 - **At half his health** he bows, the lights of the court sink, and there are three of him. The true one casts a shadow and his bangles ring. Strike a false one and all of them answer.
 
 ## Nimrod

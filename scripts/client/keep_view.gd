@@ -275,6 +275,14 @@ func veil(i: int, how: String, at_once := false) -> void:
 func _show_veil(i: int, h: int) -> void:
 	var t: Transform3D = pieces.veil[i]; var none := Transform3D(Basis.from_scale(Vector3.ZERO), t.origin)
 	for n in 3: _pose(["veil", "veil_cut", "veil_burnt"][n], i, t if n == h else none)
+var _stirs := {}          ## veil -> seconds it still billows, before a blow through it
+## Something moves behind veil `i`.
+func stir(i: int) -> void: if i >= 0 and i < _veil.size() and _veil[i] == 0: _stirs[i] = 0.9
+## How far veil `i` swings, in radians about its rod.
+func _sway(i: int, t: float, dt: float) -> float:
+	var a := 0.018 * sin(t * 0.9 + i * 1.7) + 0.008 * sin(t * 2.3 + i)
+	if _stirs.has(i): _stirs[i] -= dt; a += 0.3 * sin(clampf(_stirs[i] / 0.9, 0.0, 1.0) * PI); if _stirs[i] <= 0.0: _stirs.erase(i)
+	return a
 func fires(on: bool) -> void:
 	for q: Array in _mm.get("fire", []): for i in q[0].instance_count: q[0].set_instance_transform(i, pieces.fire[i] * q[1].xf if on else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	for i in _far_fire: i.visible = on
@@ -320,7 +328,7 @@ func step(dt: float, t: float, by: float) -> void:
 	for i in pieces.get("bellows_skin", []).size(): var x: Transform3D = pieces.bellows_skin[i]; _pose("bellows_skin", i, x * Transform3D(Basis.from_scale(Vector3(1.0, 0.78 + 0.26 * sin(t * TAU / BEAT.breath + i * 0.7), 1.0)), Vector3.ZERO))
 	for i in pieces.get("wheel", []).size(): _pose("wheel", i, pieces.wheel[i] * Transform3D(Basis(Vector3.BACK, fmod(t * (0.35 if i % 2 else -0.5), TAU)), Vector3.ZERO))
 	for i in pieces.get("veil", []).size():   # they hang from 5.15 and stir
-		if _veil[i] == 0: _pose("veil", i, pieces.veil[i] * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.018 * sin(t * 0.9 + i * 1.7) + 0.008 * sin(t * 2.3 + i)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, -5.15, 0)))
+		if _veil[i] == 0: _pose("veil", i, pieces.veil[i] * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, 0)) * Transform3D(Basis(Vector3.RIGHT, _sway(i, t, dt)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, -5.15, 0)))
 	var b := breath(t)
 	for i in _jets.size(): _pose("jet", i, Transform3D(Basis.from_scale(Vector3(1.5, 2.3 * b * (1.0 + 0.12 * sin(t * 17.0 + i * 3.0)), 0.9) if b > 0.01 else Vector3.ZERO), _jets[i]))
 	_burn(dt)

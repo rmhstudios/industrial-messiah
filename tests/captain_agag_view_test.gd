@@ -41,3 +41,18 @@ func test_agag_seen() -> void:
 	show.state({three = true, others = [203]}); ok(show.others.size() == 1, "one has fallen")
 	w._on("captain_x", ["agag", "over"]); ok(show.others.is_empty() and not show.three, "nothing stands about")
 	Net.set_process(true); Net.stop(false); w.free()
+
+## A real client's blade cuts a veil, through `ask` to the host and back to what is seen.
+func test_agag_veil_from_the_client() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
+	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
+	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.agag; s.parts.captains.wake("agag"); var fight: Captains.Fight = s.parts.captains.fights.agag
+	var q: Array = show.Way.ends(w.terrain, 26); var mid: Vector2 = (q[0] + q[1]) * 0.5; var n_: Vector2 = (q[1] - q[0]).orthogonal().normalized(); var at: Vector2 = mid + n_ * 1.5
+	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(at); w.player.pos = p.pos
+	f._new(fight.e.id, "agag", s.terrain.at(fight.e.pos), 0.0)
+	f.blow(w.player.pos, Vector3(-n_.x, 0.0, -n_.y), 1); ok(fight.way.down.get(26, "") == "cut", "cut on the host: %s" % [fight.way.down])
+	for m: Array in [["captain_x", ["agag", "veil", 26, "cut"]]]: w._on(m[0], m[1])
+	ok(show.down.get(26, "") == "cut" and w.feature("keep").props("agag")._veil[26] == 1, "and seen")
+	w._on("captain_x", ["agag", "stir", 27]); ok(w.feature("keep").props("agag")._stirs.has(27), "cloth stirs")
+	w._on("captain_x", ["agag", "whole"]); ok(show.down.is_empty() and w.feature("keep").props("agag")._veil[26] == 0, "whole again")
+	Net.set_process(true); Net.stop(false); w.free()

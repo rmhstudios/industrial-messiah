@@ -99,6 +99,8 @@ func _pick(f: Fight, folk: Array) -> Sim.P:
 func _choose(f: Fight, folk: Array, dt: float) -> void:
 	var c: Dictionary = C[f.id]; var e := f.e
 	if not f.raged and e.hp <= e.maxhp * c.rage: f.raged = true; _begin(f, "rage"); return
+	var seen: Array = f.way.seen(folk); if seen.is_empty(): f.way.unseen(folk, dt); return
+	folk = seen
 	var p: Sim.P = s.players.get(f.prey); if p == null or not p in folk: p = _pick(f, folk); f.prey = p.peer
 	var d := p.p2() - e.pos; var far := d.length(); _turn(f, p.p2(), c.turn * dt)
 	if far > c.stop:

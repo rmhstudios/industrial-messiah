@@ -817,7 +817,7 @@ func _place(type: String) -> Button:
 	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]
 	live.append(func():
 		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = _off_text(type)
-		if d == 0.0 and win != null and Time.get_ticks_msec() - last_[0] > 2500: last_[0] = Time.get_ticks_msec(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
+		if d == 0.0 and win != null and Net.ms() - last_[0] > 2500: last_[0] = Net.ms(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
 	live.back().call(); return b
 ## At the station a card teaches. Anywhere else, or while something is missing, it sets the goal the crew saves up for.
 func _can_learn(it: Dictionary, co: float) -> bool: return off("study") == 0.0 and w.cant_afford(it) == "" and w.st.credits >= co

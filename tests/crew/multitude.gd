@@ -19,7 +19,7 @@ func host(b) -> void:
 	# where the guest sees each of them, against where they were here in the same moment. The word of it comes later, over a bad line half a second, and they have walked on by then
 	var been := []; var off := {}; var hear := func(what, d): if what == "chat" and String(d[1]).begins_with("crew:guest:at "):
 		var l := String(d[1]).get_slice("at ", 1).split_floats(" "); var then := _then(been, l[0]); for i in range(1, l.size(), 3): off[int(l[i])] = Vector2(l[i + 1], l[i + 2]).distance_to(then[1][int(l[i])])
-	Net.message.connect(hear); b.mark("ready"); await b.until(func(): been.append([Time.get_unix_time_from_system(), range(50).map(func(i): var o := c.place(i); return Vector2(o.x, o.z))]); return off.size() == 50, 12, "the guest to say where it sees all fifty"); Net.message.disconnect(hear)
+	Net.message.connect(hear); b.mark("ready"); await b.until(func(): been.append([b.now(), range(50).map(func(i): var o := c.place(i); return Vector2(o.x, o.z))]); return off.size() == 50, 12, "the guest to say where it sees all fifty"); Net.message.disconnect(hear)
 	b.ok(off.values().max() < 1.0, "each of them within a metre of where they are here: %.2f at worst" % off.values().max())
 	# fed
 	await b.until(func(): return s.storage.canned == 0, 40, "ten pots to be eaten"); await b.until(func(): return m.best == "Guest" and m.lead == g, 3, "them to follow the guest")
@@ -41,7 +41,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	await b.wait_mark("ready", 30); var f: Feature = b.w.feature("multitude"); var c := _crowd(b); var me: int = b.w.my_id; var p: Player = b.w.player; await b.until(func(): return c.count() == 50 and f.shrines.size() == 5, 3, "fifty pilgrims"); await b.wait(1.0); var o := p.p2(); var s: Vector2 = f.shrines[0]
-	for k in 7: b.mark("at %.3f " % Time.get_unix_time_from_system() + " ".join(range(k * 8, mini(50, k * 8 + 8)).map(func(i): return "%d %.1f %.1f" % [i, c.place(i).x, c.place(i).z])))
+	for k in 7: b.mark("at %.3f " % b.now() + " ".join(range(k * 8, mini(50, k * 8 + 8)).map(func(i): return "%d %.1f %.1f" % [i, c.place(i).x, c.place(i).z])))
 	for q in f.shrines: if q.distance_to(o) < s.distance_to(o): s = q
 	await b.walk_to(s + (o - s).normalized() * 5.0, 0.8); await b.look_at(b.w.terrain.at(s) + Vector3.UP * 1.2); await b.until(func(): return p.target.get("use", "") == "feed", 3, "the words \"Feed the pilgrims\""); b.ok(p.target.text == "Feed the pilgrims" and p.target.cost == {canned = 10}, "for ten pots: %s" % p.target); await b.press(KEY_E); b.ok(b.w.st.storage.canned == 0, "gone at once here: %s" % b.w.st.storage.get("canned"))
 	await b.until(func(): return f.lead == me, 5, "them to follow"); var mid := Vector2.ZERO; for q in f.shrines: mid += q / 5.0

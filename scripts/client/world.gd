@@ -153,7 +153,7 @@ static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.lo
 ## You look different now. You wear it at once, the others hear of it at most twice a second, and of the last one always.
 func wear(look: PackedByteArray) -> void: Settings.profile.look = Look.to_text(look); Settings.save(); ents.dress(my_id); _untold = true; _tell_look()
 var _untold := false; var _told := -500
-func _tell_look() -> void: var now := Time.get_ticks_msec(); if _untold and now - _told >= 500: _untold = false; _told = now; Net.send("look", [mine()])
+func _tell_look() -> void: var now := Net.ms(); if _untold and now - _told >= 500: _untold = false; _told = now; Net.send("look", [mine()])
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -173,7 +173,7 @@ func cant_afford(cost: Dictionary, n := 1) -> String:
 ## The nearest good spice in a claimed field, on the side you come from.
 var _spot := Vector2.INF; var _spot_t := -1e9
 func spot_of_spice() -> Vector2:
-	var now := Time.get_ticks_msec() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
+	var now := Net.ms() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
 	_spot_t = now; var c := Data.erg_center(0); var a := player.p2(); if a.distance_to(c) < float(Data.ERGS[0].r): _spot = c; return c
 	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
 	_spot = c; return c

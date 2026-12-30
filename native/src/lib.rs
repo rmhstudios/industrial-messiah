@@ -4,6 +4,7 @@ use godot::prelude::*;
 
 mod belts;
 mod cloth;
+mod crooked;
 mod crowd;
 mod discord;
 mod factory;

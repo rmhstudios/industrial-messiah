@@ -6,6 +6,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
+		["A developer console", "The key left of 1. find and cvarlist show what there is. Cheats need sv_cheats 1 from the host, and a world in which one was used gives no more deeds."],
 		["Hopping", "Hold jump and you land without losing speed. Turn the view to the side you are stepping to and you gain more. Can be turned off in Settings, Game."],
 		["The paint lies on the world", "Strokes stay on the ground, the walls and the machines while you walk past them."],
 		["Paint texture can be switched off", "Settings, World. Colours and outlines stay."],

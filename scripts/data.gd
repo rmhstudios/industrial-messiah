@@ -22,6 +22,25 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 ## Water in your skin, 0 to 100. Only sunlit ground takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
+## What feet can do, in metres and seconds, read by native/src/gait.rs and `Player`. A speed is never capped, only what each move adds.
+const GAIT := {
+	fall = 19.0,                                       ## the pull of the ground, `Player.G`
+	friction = 6.5, stop = 2.0, accel = 11.0,          ## share of its speed a foot loses in a second; below `stop` it loses as much as there. How many times its top speed it gains in one
+	crest = 1.6, crest_from = 10.0,                    ## faster than this one flies over a hill that falls away quicker than so many times the pull of the ground
+	air = 5.0, sway = 0.7,                             ## in the air: how many times the top speed is gained in a second, but never more than `sway` along the wish. So only turning gains
+	stray = 4.6, stray_push = 14.0, thrown = 6.0,      ## slower than `stray` there is more say in the air. How much of one there is after the palm catapult
+	jump = 6.8, early = 0.10, late = 0.06, edge = 0.10, ## up; how long before and after the feet touch a jump costs no friction; how long past an edge there still is one
+	slide_from = 6.0, slide_to = 4.0, slide_push = 2.0, slide_most = 11.0, slide_rest = 1.5,   ## speeds at which a slide begins and ends, what it gives once in so many seconds and up to where
+	slide_rub = 1.0, slide_drag = 0.25, slide_turn = 0.9,   ## what it loses in a second: metres a second, and that share of its speed. Radians a second it can be steered
+	breaths = 3, breath = 4.5,                         ## dashes one has, seconds until another is back
+	dash = 13.0, dash_time = 0.42, dash_ease = 0.12, dash_least = 8.2, dash_keep = 0.85,   ## how fast, how long one is unhurt, the last part of it in which it wears off, the least speed after it, what a jump out of it keeps
+	floor = 0.70, ramp = 0.38,                         ## what of the way out of the ground points up: from here on one stands, from here on one glides, below it is a wall
+	surf_from = 9.0, surf_least = 3.5, surf_push = 48.0,   ## who runs into a ramp faster than this glides up it, who is slower than that stands. The pull of the keys on it
+	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
+	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
+	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
+	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
+}
 ## How tall a building is to someone walking into it.
 const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
 

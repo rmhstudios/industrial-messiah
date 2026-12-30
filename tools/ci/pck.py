@@ -3,6 +3,7 @@ pck.py lacks GAME.pck: of the shaders named line by line on its input, those tha
 pck.py keep SHADERS DIR [KEPT]: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source, a library cut short, or another
 than metal/xcrun has in KEPT for that source: the source goes into DIR/bad/, for metal/xcrun why.
 pck.py one GAME.exe OUT.exe: the Windows build as one file, with GAME.pck and messiah_native.dll from beside it inside. See scripts/core.gd.
+pck.py icon GAME.exe: fails unless Windows shows our icon for it, and not the one of Godot.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b):
@@ -24,9 +25,27 @@ def one(exe, out):
     p += bytes(-len(p) % 16); struct.pack_into('<Q', p, 32, len(p)); p += struct.pack('<I', len(rows))
     for name, x in rows.items(): name += bytes(-len(name) % 4); p += struct.pack('<I', len(name))+name+x
     e += bytes(-len(e) % 512); start = len(e); p += bytes(-(len(p)+12) % 8)
-    pe = struct.unpack_from('<I', e, 60)[0]; s = pe+24+struct.unpack_from('<H', e, pe+20)[0]; s = next(k for k in range(s, s+40*struct.unpack_from('<H', e, pe+6)[0], 40) if e[k:k+8] == b'pck'+bytes(5))
-    struct.pack_into('<2I', e, s+16, len(p), start)   # the program finds its files by this section
+    # The program finds its files by the section "pck". It goes behind all others, as in fixup_embedded_pck in Godot: where it stood, its size covers the resources, and Windows finds no icon.
+    pe = struct.unpack_from('<I', e, 60)[0]; s = pe+24+struct.unpack_from('<H', e, pe+20)[0]; z = s+40*struct.unpack_from('<H', e, pe+6)[0]; k = next(k for k in range(s, z, 40) if e[k:k+8] == b'pck'+bytes(5))
+    page, = struct.unpack_from('<I', e, pe+24+32); size, = struct.unpack_from('<I', e, pe+24+56); struct.pack_into('<I', e, k-32, struct.unpack_from('<I', e, k-32)[0]+page)   # no gap where it stood
+    e[k:z] = e[k+40:z]+struct.pack('<8s6I2HI', b'pck', 8, size, len(p), start, 0, 0, 0, 0, 0x40000000); struct.pack_into('<I', e, pe+24+56, size+page)
     open(out, 'wb').write(e+p+struct.pack('<Q', len(p))+b'GDPC'); print('%s: %d files, %d MB' % (out, len(rows), os.path.getsize(out) >> 20))
+def icons(exe):
+    """The pictures of the icon that Windows shows for a program, the first group in there, by their size in pixels."""
+    b = open(exe, 'rb').read(); pe = struct.unpack_from('<I', b, 60)[0]; root = struct.unpack_from('<I', b, pe+24+112+2*8)[0]; first = pe+24+struct.unpack_from('<H', b, pe+20)[0]
+    def at(rva): return next(raw+rva-va for size, va, n, raw in (struct.unpack_from('<4I', b, first+40*k+8) for k in range(struct.unpack_from('<H', b, pe+6)[0])) if va <= rva < va+n)
+    res = at(root)
+    def rows(o): named, ids = struct.unpack_from('<2H', b, res+o+12); return [struct.unpack_from('<2I', b, res+o+16+8*k) for k in range(named+ids)]
+    def data(o):   # the first language
+        while o >> 31: o = rows(o & 0x7fffffff)[0][1]
+        rva, n = struct.unpack_from('<2I', b, res+o); return b[at(rva):at(rva)+n]
+    kinds = dict(rows(0)); pics = dict(rows(kinds[3] & 0x7fffffff)); g = data(kinds[14])
+    return {g[6+14*k] or 256: data(pics[struct.unpack_from('<H', g, 6+14*k+12)[0]]) for k in range(struct.unpack_from('<H', g, 4)[0])}
+def icon(exe):
+    ico = open(os.path.join(os.path.dirname(__file__), '../../media/steam/icons/shortcut_icon.ico'), 'rb').read(); ours = {}
+    for k in range(struct.unpack_from('<H', ico, 4)[0]): w, n, o = struct.unpack_from('<B7x2I', ico, 6+16*k); ours[w or 256] = ico[o:o+n]
+    if icons(exe) != ours: return exe+' does not have our icon, see application/icon in export_presets.cfg'
+    print('icon of this program: ours, in %d sizes' % len(ours))
 def mac(p):
     with zipfile.ZipFile(p) as z: return index(z.read(next(n for n in z.namelist() if n.endswith('.pck'))))
 def pieces(d, bad=None, kept=None):
@@ -49,6 +68,7 @@ def pieces(d, bad=None, kept=None):
         elif bad is not None: bad.setdefault(k, (b[a-src:a], []))[1].append(name)
 if __name__ == '__main__':
     if sys.argv[1] == 'one': sys.exit(one(sys.argv[2], sys.argv[3]))
+    if sys.argv[1] == 'icon': sys.exit(icon(sys.argv[2]))
     if sys.argv[1] == 'keep':
         o = sys.argv[3]; os.makedirs(o, exist_ok=True); bad = {}; n = 0
         for k, b in dict(pieces(sys.argv[2], bad, sys.argv[4] if len(sys.argv) > 4 else None)).items(): open(os.path.join(o, k), 'wb').write(b); n += 1

@@ -109,7 +109,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. Bump `Data.VERSION` when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases. A new version needs a row in `scripts/news.gd`: what changed, in words for players. The menu shows it once after the update.
+12. Bump `Data.VERSION`, and `config/version` in `project.godot` with it, when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases. A new version needs a row in `scripts/news.gd`: what changed, in words for players. The menu shows it once after the update.
 
 ## Who does the work
 

@@ -12,6 +12,7 @@ const ALL := [
 		["The sword stays in sight", "In first person it left the picture in the middle of a blow."],
 		["Everybody moves and holds their tools again", "After a look at Your likeness, or in the second game of an evening, people stood still with empty hands."],
 		["The garden grows around you in third person", "Grass, trees and water were thinned out around the camera."],
+		["The Windows game has its own icon", ""],
 	]],
 	["0.5.1", [
 		["Windows as one single file", ""],

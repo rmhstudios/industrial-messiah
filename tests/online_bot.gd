@@ -1,0 +1,44 @@
+extends Node
+## A game that does what tests/online.py tells it over a socket: one JSON a line, {id, do, a}, answered by {id, r}. `--bot online --drive PORT`.
+## It also watches how long nobody could play, whenever the world changes hands: `gaps`.
+var s := StreamPeerTCP.new(); var left := ""; var main: Node; var gaps := []; var _off := 0; var _was := false; var menus := 0; var _menu := false
+func _ready() -> void:
+	main = get_parent(); process_mode = Node.PROCESS_MODE_ALWAYS; Settings.profile.port = int(main.args.port); Settings.profile.upnp = false; Settings.v.update = false; s.connect_to_host("127.0.0.1", int(main.args.drive))
+func plays() -> bool: return main.world != null and not Net.hold and main.world.process_mode == PROCESS_MODE_INHERIT and not Crossing.lies() and (Net.sim != null or Net._linked())
+func _process(_dt: float) -> void:
+	var on := plays(); if on and not _was and _off: gaps.append(Time.get_ticks_msec() - _off)
+	if not on and _was: _off = Time.get_ticks_msec()
+	_was = on; if (main.menu != null) != _menu: _menu = main.menu != null; menus += int(_menu)
+	s.poll(); if s.get_status() != StreamPeerTCP.STATUS_CONNECTED: return
+	var n := s.get_available_bytes(); if n > 0: left += s.get_data(n)[1].get_string_from_utf8()
+	while left.contains("\n"): var l := left.get_slice("\n", 0); left = left.substr(l.length() + 1); _do(JSON.parse_string(l))
+func _do(d: Dictionary) -> void:
+	var r: Variant = await _act(d.do, d.a); s.put_data((JSON.stringify({id = d.id, r = r}) + "\n").to_utf8_buffer())
+func _act(what: String, a: Array) -> Variant:
+	var w: World = main.world
+	match what:
+		"sign_in": Account.sign_in(); await Account.until(func(): return Account.state != "asking", 20000); return {state = Account.state, user = Account.user, error = Account.error}
+		"sign_out": await Account.sign_out(); return Account.state
+		"online": return await Online.callv(a[0], a.slice(1))
+		"enter":   # and whatever is said on the way in
+			var said := {}; var note := func() -> void: said[Net.way_in()] = true
+			Account.step.connect(note); var r: Dictionary = await Online.enter(a[0]); Account.step.disconnect(note); r = r.duplicate(); r.said = said.keys(); return r
+		"stands": return await Account.until(plays, int(a[0]))
+		"go": w.player.pos = w.terrain.at(Vector2(a[0], a[1])) + Vector3.UP * 0.1; w.player.yaw = a[2]; w.player.pitch = a[3]; await Account.wait(400); return true
+		"send": return Net.send(a[0], a[1])
+		"give": for p: Sim.P in Net.sim.players.values(): if p.name == a[0]: p.pack[a[1]] = int(a[2])
+		"build": w.guess.act("build", [a[0], Vector2i(a[1], a[2]), 0]); return true
+		"leave": await Online.leave(); Net.failed.emit(""); return true
+		"stop": Net.stop(); Net.failed.emit(""); return true   # as a window does that knows nothing of worlds on the site
+		"quit": get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST); return true
+		"local": var e := Net.host({seed = 5, crew = 0, name = a[0]}, false); await Account.until(plays, 60000); return e
+		"save": Net.save(); return true
+		"saves": return Saves.list().map(func(q): return q.name)
+		"state": return state()
+	return null
+func state() -> Dictionary:
+	var w: World = main.world; var r := {part = Online._part, folk = main.world.st.players.map(func(p): return Online.who(p[0])) if main.world and main.world.st else [], epoch = Online._epoch, world = Online.world, busy = Online.busy, account = Account.state, menu = main.menu != null, menus = menus, plays = plays(), gaps = gaps, party = Net.party, note = main.menu.note.text if main.menu else "", debts = Online._debts(), sent = Net.sent}
+	if w and not w.st.is_empty():
+		var ids := Array(w.fac.nat.belt_ids()); r.merge({me = Array(w.my_stat()).slice(0, 4), names = w.st.players.map(func(p): return p[1]), pos = [w.player.pos.x, w.player.pos.y, w.player.pos.z], yaw = w.player.yaw, pitch = w.player.pitch, buildings = w.fac.all.size(), hash = hash(w.fac.all.keys().map(func(k): return [k, w.fac.all[k].type, w.fac.all[k].pos, w.fac.all[k].rot])), belts = ids.size(), storage = w.st.storage, guesses = w.guess._temps.size() + w.guess._spent.size(), seq = w.my_stat()[7], seed = w.terrain.seed, time = w.st.time})
+	if Net.sim: r.there = {}; for p: Sim.P in Net.sim.players.values(): r.there[p.name] = [p.pos.x, p.pos.y, p.pos.z, p.yaw, p.pack]
+	return r

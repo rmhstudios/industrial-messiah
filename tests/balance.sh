@@ -3,6 +3,7 @@
 # rank, in the order of gifts that came out shortest (docs/BALANCE.md), and all of it once more with a rest every seventh day. Extra args go to
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
 # subdue take over 12 % longer than the other.
+# grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # all: every order of fruit for every crew and way, with and without the rest, some 20 minutes on 4 cores. Prints the shortest of each, to be
 # written into the lists below.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
@@ -10,7 +11,8 @@
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
 C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=2" "1 players=2 fruit=7" "1 players=4 fruit=6" "1 players=8 fruit=20"
-	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=8 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1")
+	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=8 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1"
+	"0 grow=1" "0 grow=10" "0 grow=20" "0 grow=1 with=4" "0 grow=10 with=4" "0 grow=20 with=4" "0 grow=1 with=1" "0 grow=10 with=1")
 SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow giants ear swords vine tongues); PLAYS=("" " fruit=1" " fruit=2" " fruit=3" " fruit=4"); VOW=; [ "${1:-}" = covenants ] && { VOW=1; shift; }
 [ $# -gt 0 ] || [ "$VOW" ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done
 	C+=("0 fruit=1 land=dress" "0 fruit=2 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=9 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=45 land=dress" "1 players=8 fruit=14 land=subdue"

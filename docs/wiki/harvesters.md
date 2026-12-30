@@ -11,7 +11,7 @@ A harvester digs far more manna than you can with your hands. It also calls serp
 2. Build the Ark on solid rock. Leave at least 16 m free in front of its gate, or the harvester is set down somewhere near.
 3. Buy the harvester at the Ark. It costs 35 plates, 20 gearsets and talents.
 
-| | Solo | [Group](multiplayer.md#crew-size) |
+| | Alone | [Together](multiplayer.md#a-world-grows-with-its-crew) |
 |---|---|---|
 | Most you can own | 10 | 26 |
 | Talents for the first | 200 | 400 |
@@ -103,7 +103,7 @@ Five broken harvesters lie out in the grass, marked by smoke. Their manna counts
 
 <!-- /data -->
 
-The numbers are for Solo. A Group finds twice as much.
+The numbers are for a world of one. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) there is twice as much.
 
 ![A harvester in front of a lost one, which smokes](img/tow.jpg)
 

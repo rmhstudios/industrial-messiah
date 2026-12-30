@@ -80,6 +80,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `unload(row)` | Such a row, in the new world, before anybody is in it |
 | `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
+| `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
@@ -123,6 +124,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | What | `data` | When |
 |---|---|---|
 | `joined` | | Somebody came |
+| `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
 | `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
@@ -319,6 +321,8 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+
+**Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 

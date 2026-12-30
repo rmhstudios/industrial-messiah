@@ -27,7 +27,7 @@ Your standing with each house starts at 0 and runs from -40 to 100. You see it i
 | Accept a contract and miss its time | -8 |
 | Ignore an offer | no change |
 
-A gift costs 200 talents at rank 0 and about twice as much with every rank. In a world for a [Group](multiplayer.md#crew-size) it costs double.
+A gift costs 200 talents at rank 0 and about twice as much with every rank. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it costs double.
 
 ## Contracts
 
@@ -90,14 +90,14 @@ Neither raids nor parties come on the [seventh day](seventh-day.md), in thick da
 
 A raid has a size, and each raider uses up a part of it. The table shows how much under "counts as".
 
-| Rank | Solo | Group of four |
+| Rank | Alone | Four together |
 |---|---|---|
 | 3 | 3 | 6 |
 | 5 | 6 | 12 |
 | 8 | 11 | 21 |
 | 12 | 17 | 33 |
 
-- In a Group, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
+- In a world that has grown, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
 - Every garden after the first adds 35 % to the size, and to the health and damage of each raider.
 - There are never more than 48 raiders.
 - Champions come from rank 5. Nobody carries a halo until you have beaten one raid.
@@ -142,7 +142,7 @@ You do not have to kill them all by hand. [Watching eyes and watchmen](defence.m
 
 ## Winning
 
-You are paid talents for every raider that falls, whoever or whatever killed him, and a larger sum when the last one is down. Both grow steeply with rank. For a raid at rank 5 the final sum is about 3,400 talents for Solo, at rank 10 about 30,000. A raid less than an hour after the last leaves less: half of it after 30 minutes. Raiders of a party or a second band are worth a fifth of others. Raiders leave no goods behind.
+You are paid talents for every raider that falls, whoever or whatever killed him, and a larger sum when the last one is down. Both grow steeply with rank. For a raid at rank 5 the final sum is about 3,400 talents in a world of one, at rank 10 about 30,000. A raid less than an hour after the last leaves less: half of it after 30 minutes. Raiders of a party or a second band are worth a fifth of others. Raiders leave no goods behind.
 
 ## Losing
 

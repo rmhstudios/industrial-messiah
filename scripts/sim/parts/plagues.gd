@@ -17,6 +17,8 @@ var _since := {}; var _held := {}; var _dark := false; var _hunger := {}   ## pe
 var _springs := []; var _looked := Vector2.INF
 
 func joined(p: Sim.P) -> void: _since[p.peer] = s.time
+func luggage(p: Sim.P) -> Dictionary: return {here = s.time - _since.get(p.peer, s.time)}
+func unpack(p: Sim.P, d: Dictionary) -> void: _since[p.peer] = s.time - Passing.num(d.get("here"), 0.0, D.here, 0.0)
 func left(p: Sim.P) -> void: _loose(p); _since.erase(p.peer); if heads.erase(p.peer): _told()
 func _is(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
 ## On the ground, and free.

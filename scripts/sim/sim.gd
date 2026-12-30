@@ -1479,7 +1479,7 @@ var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
 	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
-		if on_foot(e) and e.sub != "works" and not Data.CAPTAINS.has(e.sub): L.append(e)   # a captain thinks in the part `captains`
+		if on_foot(e) and e.sub != "works" and not Data.ENEMIES[e.sub].get("captain", false): L.append(e)   # a captain thinks in the part `captains`
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
 	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other

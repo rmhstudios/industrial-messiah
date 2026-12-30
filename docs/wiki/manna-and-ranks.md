@@ -83,7 +83,7 @@ With rank come other things:
 | Rank | |
 |---|---|
 | 1 and each one after | A fruit ripens on the [forbidden tree](forbidden-fruit.md) |
-| 2 | Houses send [contracts](trade.md#contracts) |
+| 2 | Houses send [contracts](trade.md#contracts), and [merchants](trade.md#merchants) camp in the garden |
 | 3 | If you have not beaten a [raid](houses-and-raids.md) yet, one comes within 4 minutes. Raids grow with every rank, faster from here on |
 | 4 | [Plagues](plagues.md) may come, and rogue [serpents](serpents.md) come for your base now and then |
 | 15 | A rogue serpent rises at once, and a raid more than twice as large sets out |

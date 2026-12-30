@@ -50,7 +50,7 @@ Helping the fallen always works. In the games of the [seventh day](seventh-day.m
 
 ## Swallowed
 
-![Inside a serpent](img/belly.jpg)
+![Inside a serpent, together with a friend: ribs all round and the throat ahead](img/belly.jpg)
 
 If another living player is in the world, a serpent swallows you instead of wounding you. This happens at the first bite in a world and at every second one after that. It also happens when it throws you out of a harvester. Roll with **Alt** to escape the bite. Alone you are never swallowed.
 

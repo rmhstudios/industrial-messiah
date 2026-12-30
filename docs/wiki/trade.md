@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one.
@@ -24,6 +24,21 @@ For Solo that most is reached at 156 refined manna a minute, 122 pots of manna, 
 ## Buying
 
 The market sells iron plates, copper wire, gearsets and glass for four times their full price. That price never moves. What you buy has to fit into your stores.
+
+## Merchants
+
+![The camp of the merchants: a striped awning with two of them behind a table, an ass on each side](img/merchants.jpg)
+
+From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 m from home. Bring them a sample and the price of that thing rises at once, for the whole crew.
+
+1. Take at least 20 of one thing into your pack. Pick something whose price has fallen far.
+2. Find the camp on the map (M), a green dot.
+3. Press **E** in front of them. The line shows the price before and after. If you carry several things, they take the one that gains the most.
+
+- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: in a Group with four it is 17 %.
+- Above the full price it sinks back by itself, as fast as a low price recovers.
+- They then move on, at least 250 m away, and do not take the same thing twice in a row.
+- Nothing can be built within 7 m of the camp.
 
 ## Tower of Babel
 

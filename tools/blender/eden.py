@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-from numpy import abs as np_abs, sin as np_sin, minimum as np_min
+from numpy import abs as np_abs, sin as np_sin, minimum as np_min, clip as np_clip, arctan2 as np_atan2
 kit.COL.update(fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
@@ -2013,7 +2013,7 @@ class Beast:
     def neck(s, at, l): s.rig(35, (l,*at)); s.j = Vector((0,*at))+UP_*l; return s.j
     def head(s, at, l): s.rig(39, (l,*at)); return s.neck_end(at, l)
     def neck_end(s, at, l): return Vector((0,*at))+UP_*l
-    def carve(s, m, fun, lo, hi, h, tris): import sculpt; sculpt.carve(s.M, m, fun, lo, hi, h, tris)
+    def carve(s, m, fun, lo, hi, h, tris): import sculpt; sculpt.carve(s.M, m, fun, lo, hi, h, int(tris*getattr(s.M, 'less', 1)))
     def legs(s, m, r, foot, mfoot, thigh, hind=1.25, tris=300, codes=(31,32,33,34)):
         """r: radius at the knee and above the foot. foot: half wide, half long, high. thigh: a flat egg that lies in the flank, so that no hip shows a joint."""
         import sculpt as S; H = s.hip
@@ -2148,6 +2148,66 @@ def beast_ass(M):
     B.head(at, l); c = j+Vector((0,.050,.025)); face = lambda P: S.smin(S.ball(P, c, (.085,.110,.088)), S.rod(P, c+Vector((0,.06,-.025)), c+Vector((0,.215,-.090)), .066, .058), .05); B.carve('ash', face, (-.13,c.y-.14,c.z-.19), (.13,c.y+.30,c.z+.12), .0095, 680); B.carve('band', lambda P: S.smax(face(P)-.004, .185-(P[1]-c.y)*.92+(P[2]-c.z)*.38, .004), (-.10,c.y+.11,c.z-.19), (.10,c.y+.31,c.z+.03), .0075, 260)
     for s in (-1, 1): p, n = on_skin(face, (s*.030,c.y+.6,c.z-.075), (0,-1,0)); M.ball('leather', p, .0085, (.8,.6,1.3), 8); ear(M, 'ash', 'sail', c+Vector((s*.045,-.040,.058)), (s*.32,-.10,1), .260, .088, (s*.45,1,0), .6, .05)
     eyes_(M, face, c.y+.050, c.z+.022, .0175); B.rig(36, (0,-.485,.850)); B.carve('ash', lambda P: S.curve(P, [(0,-.47,.86),(0,-.535,.80),(0,-.555,.62)], [.026,.022,.015]), (-.05,-.60,.56), (.05,-.42,.92), .008, 150); B.carve('dusk', lambda P: S.curve(P, [(0,-.555,.64),(0,-.560,.56),(0,-.555,.46)], [.020,.040,.010]), (-.06,-.62,.42), (.06,-.50,.68), .008, 170); B.legs('ash', (.0355,.0290), (.038,.048,.062), 'dusk', (.075,.110,.140), 1.25, 400)
+def moved(M, at, turn, make, big=1., less=1.):
+    """What `make` builds, somewhere else: turned by so many degrees and put on `at`. It stands still there, whatever moves in it elsewhere. less: the share of its triangles that a beast keeps."""
+    had = M.fine if hasattr(M, 'fine') else None, M.floor, M.grime; k = len(M.cur['bm'].verts); M.rig = lambda *_: M; M._rig = None; M.less = less; make(M); del M.rig, M.less; M._rig = None; bm = M.cur['bm']; bm.verts.ensure_lookup_table()
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Scale(big, 4), verts=bm.verts[k:]); M.fine, M.floor, M.grime = had
+def merchant(M, robe, over, cloth_, sits=False):
+    """Somebody who has come a long way and has all day: a robe like a bell, a coat open in front, a cloth wound round the head, and no more face than a pilgrim has."""
+    import sculpt as S; low = .40 if sits else 0.; Z = lambda z: z-low; O = lambda x, y, z: (x, y, Z(z))
+    rows = [(.0,.40,.46),(.16,.40,.46),(.40,.30,.34),(.62,.215,.19),(.86,.20,.145),(1.02,.17,.115),(1.10,.075,.07)] if sits else [(.02,.30,.27),(.35,.255,.225),(.80,.205,.17),(1.10,.185,.135),(1.33,.205,.13),(1.43,.15,.10),(1.50,.07,.065)]
+    pleats = lambda P: .010*np_sin(9*np_atan2(P[0], P[1]))*S.step(1.0-low, .3, P[2]); body = lambda P: S.smax(S.smin(S.tube(P, rows), S.ball(P, (0,.20,.16), (.38,.28,.15)), .10) if sits else S.tube(P, rows)-pleats(P), P[2]-Z(1.50), .01)
+    L = [((.20,.0,1.37),(.33,.13,1.13),(.20,.40,1.14)), ((-.20,.0,1.37),(-.30,.05,1.10),(-.17,.27,1.02))] if not sits else [((.20,.0,1.37),(.33,.10,1.10),(.27,.36,.98)), ((-.20,.0,1.37),(-.32,.10,1.10),(-.25,.36,.98))]
+    arms = lambda P: S.smin(*[S.smin(S.rod(P, O(*a), O(*b), .072, .080), S.rod(P, O(*b), O(*c), .080, .098), .03) for a, b, c in L], .02)
+    S.carve(M, robe, lambda P: S.smax(body(P), -P[2], .01), (-.50,-.52,-.02), (.50,.56,1.56), .017, 950)
+    front = lambda P: .085+.10*np_clip(1.35-low-P[2], 0, 1)-np_abs(P[0]); coat = lambda P: S.smin(S.smax(S.smax(body(P)-.022, np_min(front(P), P[1]), .012), (.10 if sits else .22)-P[2], .012), arms(P), .05)
+    S.carve(M, over, coat, (-.52,-.54,.0), (.52,.58,1.56), .017, 1250)
+    for a, b, c in L: d = (Vector(c)-Vector(b)).normalized(); M.ball('skin', Vector(O(*c))+d*.055, .052, (.85,1.25,.62), 12)
+    c = Vector(O(0,.015,1.615)); face = lambda P: S.smin(S.ball(P, c, (.098,.108,.128)), S.rod(P, O(0,0,1.42), c, .056, .056), .03); S.carve(M, 'skin', face, tuple(c-Vector((.15,.15,.24))), tuple(c+Vector((.15,.15,.16))), .011, 320)
+    S.carve(M, 'fawn' if not sits else 'white', lambda P: S.smax(S.smin(S.ball(P, c+Vector((0,.030,-.080)), (.082,.088,.075)), S.ball(P, c+Vector((0,.062,-.125)), (.052,.048,.070)), .04), P[2]-c.z+.040+.25*np_abs(P[0]), .01), tuple(c-Vector((.12,.10,.31))), tuple(c+Vector((.12,.17,.02))), .010, 200)
+    for s in (-1, 1): M.ball('pit', c+Vector((s*.040,.100,.012)), .017, (1.1,.6,.95), 8)
+    for k in range(3): r = .118-.010*k; M.tube(cloth_, [c+Vector((cos(a)*r, sin(a)*r*1.06-.012, .070+.040*k+.020*sin(a+k*2.1))) for a in [q/12*tau for q in range(13)]], .036, 6)
+    M.ball(cloth_, c+Vector((0,-.012,.110)), .100, (1,1.05,.75), 14); M.ball('gild', c+Vector((0,.118,.112)), .020, seg=8)
+    S.carve(M, cloth_, lambda P: S.smax(S.rod(P, c+Vector((0,-.095,.06)), c+Vector((.02,-.17,-.30)), .075, .095), np_abs(P[1]-(c.y-.115+(P[2]-c.z)*.20))-.018, .012), tuple(c-Vector((.17,.32,.42))), tuple(c+Vector((.19,.05,.18))), .014, 140)
+def pack_ass(M, a, b):
+    """Laden on both sides, with a rug under it and a bell at its neck."""
+    beast_ass(M); M.fine = 2; n = 7
+    sheet(M, a, lambda u, v: Vector((sin((u-.5)*2.5)*.245, -.30+.52*v, .800+cos((u-.5)*2.5)*.215)), 12, 3, .03)
+    for y in (-.31,.23): M.tube('gild', [(sin((u/10-.5)*2.5)*.262, y, .800+cos((u/10-.5)*2.5)*.232) for u in range(11)], .014, 6)
+    for s in (-1,1): M.ball(b, (s*.385,-.04,.735), .25, (.72,1.22,1.0), 18); M.box('leather', (s*.385,-.04,.50), (.33,.05,.48), bevel=.02); [M.tube('gild', [(s*.385+cos(q)*.183, y, .735+sin(q)*.252) for q in [k/12*tau for k in range(13)]], .013, 5) for y in (-.17,.09)]
+    M.cyl(a, (-.30,-.04,1.09), .115, .60, rot=(0,90,0), seg=16); [M.lathe('gild', (x,-.04,1.09), [(.100,0),(.122,.01),(.122,.05),(.100,.06)], 16, rot=(0,90,0)) for x in (-.24,.18)]
+    M.ball('gild', (0,.47,.80), .045, (1,1,1.1), 10)
+@model
+def merchants(M):
+    """A company that came out of a far country (Genesis 37:25): a striped awning, a rug with what they have to show, scales that hang level, bales, jars, two who can wait, and two asses that would rather sit. In front, +Y, there is room for whoever brings something."""
+    M.fine = .5; M.floor = .55; M.grime = .4
+    # the awning: nine stripes, higher in front, its hem in tongues
+    X, Y0, Y1 = 2.35, -2.75, .35; top = lambda u, v: Vector((-X+2*X*u, Y0+(Y1-Y0)*v, 2.02+.62*v-.30*sin(pi*v)*(.55+.45*sin(pi*u))-.10*sin(pi*u)+.10*(abs(2*u-1)**3))); n = 9
+    for k in range(n): m = 'house' if k % 2 == 0 else 'quilt'; sheet(M, m, lambda u, v: top((k+u)/n, v), 1, 8, .035); sheet(M, m, lambda u, v: top((k+u)/n, 1)+Vector((0,.05*v+.02,-.30*v*(1-.55*abs(2*u-1)**2))), 5, 2, .025)
+    for sx in (0,1): sheet(M, 'house', lambda u, v: top(sx, u)+Vector(((2*sx-1)*.03,0,-.26*v*(.55+.45*abs(cos(u*pi*4))))), 16, 1, .025)
+    for sx, sy in ((0,0),(1,0),(0,1),(1,1)):
+        p = top(sx, sy); f = Vector((p.x*1.02, p.y, 0)); M.tube('leather', [f-Vector((0,0,.2)), Vector((f.x,f.y,p.z*.5)), p+Vector((0,0,.10))], .050, 9); M.ball('gild', p+Vector((0,0,.20)), .085, (1,1,1.15), 12); M.tube('gild', [p+Vector((0,0,.03)), p+Vector((0,0,.10))], .066, 10)
+        e = Vector((f.x+(2*sx-1)*.85, f.y+(2*sy-1)*.55, .02)); M.tube('fawn', [p+Vector((0,0,.05)), e], .016, 5); M.box('leather', e-Vector((0,0,.10)), (.09,.09,.30), rot=(12*(2*sy-1),-14*(2*sx-1),0), bevel=.02)
+    sheet(M, 'quilt', lambda u, v: Vector((-X+2*X*u, Y0-.05*sin(u*pi*9)-.10*(1-v), .03+v*(top(u, 0).z-.03))), 20, 3, .03)   # the wall behind them
+    # the rug, and what lies on it
+    M.box('lilac', (0,-.10,-.10), (3.3,2.9,.135), bevel=.02); M.box('gild', (0,-.10,-.10), (3.06,2.66,.142), bevel=.0); M.box('sail', (0,-.10,-.10), (2.92,2.52,.149), bevel=.0); [M.poly('quilt' if k != 1 else 'sea', [(-.26,0),(0,-.36),(.26,0),(0,.36)], .012, (-.92+.92*k,.62,.047), bevel=0) for k in range(3)]
+    for y in (-1.55,1.35): [M.box('gild', (-1.58+.158*k,y+(.07 if y > 0 else -.07),-.02), (.05,.17,.045), bevel=0) for k in range(21)]
+    M.box('leather', (0,-.55,.04), (1.55,.62,.36), taper=(.96,.94), bevel=.03); M.box('sea', (0,-.55,.40), (1.66,.72,.05), bevel=.02); [sheet(M, 'sea', lambda u, v: Vector((-.83+1.66*u, -.55+e*(.36+.03*v+.012*sin(u*24)), .44-.20*v*(1-.45*abs(cos(u*pi*5))))), 30, 2, .02) for e in (1,-1)]
+    # scales: a post, a beam, two bowls that hang level
+    c = Vector((-.28,-.55,.45)); M.lathe('gild', c, [(.15,0),(.15,.025),(.05,.06),(.026,.10),(.026,.66),(.045,.69),(.02,.74),(.001,.78)], 16); M.tube('gild', [c+Vector((x,0,.66+.05*(1-(x/.36)**2))) for x in (-.36,-.24,-.12,0,.12,.24,.36)], .018, 8)
+    for s in (-1,1): p = c+Vector((s*.36,0,.66)); [M.tube('gild', [p, p+Vector((cos(q)*.13,sin(q)*.13,-.36))], .007, 4) for q in (.5,2.6,4.7)]; M.lathe('gild', p+Vector((0,0,-.41)), [(.001,0),(.08,.008),(.135,.05),(.145,.055),(.125,.05),(.07,.02),(.001,.015)], 18)
+    M.ball('sun', c+Vector((.36,0,.28)), .065, (1,1,.7), 10); [M.ball('gild', c+Vector((-.36+x,y,.275)), .036, seg=8) for x, y in ((-.04,.0),(.04,.03),(.02,-.04))]
+    for x, y, m, r in ((.30,-.50,'peach',.10),(.50,-.62,'lilac',.085),(.62,-.42,'quilt',.075)): M.lathe('leather', (x,y,.45), [(r*.8,0),(r*1.05,r*.55),(r*1.15,r*.62),(r*1.0,r*.62)], 14); M.ball(m, (x,y,.45+r*.55), r*.98, (1,1,.8), 14)
+    # bales, jars and baskets
+    def bale(at, size, m, r, tie='gild'): M.box(m, at, size, rot=(0,0,r), taper=(.95,.95), bevel=min(size)*.16); [M.box(tie, (at[0]+x*size[0]*cos(math.radians(r)),at[1]+x*size[0]*sin(math.radians(r)),at[2]-.004), (.055,size[1]*1.03,size[2]*1.012), rot=(0,0,r), taper=(1,.95), bevel=.01) for x in (-.27,.27)]
+    bale((-1.62,-2.05,.0), (1.0,.72,.56), 'lilac', 6); bale((-1.55,-2.02,.55), (.82,.60,.44), 'sail', -9); bale((-1.78,-1.22,.0), (.66,.70,.46), 'quilt', 88, 'house'); bale((1.70,-2.10,.0), (.92,.70,.60), 'sea', -5); bale((1.75,-2.08,.59), (.70,.54,.36), 'peach', 12, 'house')
+    jar = lambda at, r, m, b='gild': (M.lathe(m, at, [(r*.42,0),(r*.52,r*.10),(r*.95,r*.85),(r,r*1.25),(r*.80,r*1.80),(r*.40,r*2.10),(r*.38,r*2.30),(r*.55,r*2.42),(r*.50,r*2.46),(r*.30,r*2.40)], 14), M.lathe(b, (at[0],at[1],at[2]+r*1.18), [(r*.985,0),(r*1.03,r*.04),(r*1.03,r*.16),(r*.975,r*.20)], 14))
+    jar((1.80,-1.25,0), .27, 'sail'); jar((1.42,-1.45,0), .20, 'white'); jar((2.12,-.72,0), .21, 'sea'); jar((-2.10,-.55,0), .23, 'sea'); jar((-1.95,-.10,0), .16, 'white')
+    for x, y, m in ((1.72,.62,'tawny'),(1.32,.92,'peach')): M.lathe('leather', (x,y,0), [(.17,0),(.21,.08),(.24,.25),(.27,.27),(.25,.30),(.21,.27)], 18); M.ball(m, (x,y,.25), .215, (1,1,.55), 16); [M.ball(m, (x+cos(a)*.10,y+sin(a)*.10,.335), .062, seg=10) for a in (.3,1.8,3.0,4.6)]
+    lamp_ = top(.5, .96); M.tube('gild', [lamp_-Vector((0,0,.02)), lamp_-Vector((0,0,.34))], .010, 5); M.lathe('gild', lamp_-Vector((0,0,.60)), [(.02,-.04),(.07,0),(.10,.04),(.10,.06),(.02,.06)], 12); M.lathe('gild', lamp_-Vector((0,0,.60)), [(.02,.20),(.10,.20),(.10,.23),(.02,.30)], 12); M.lathe('glow', lamp_-Vector((0,0,.60)), [(.06,.055),(.082,.09),(.082,.17),(.06,.205)], 12); [M.tube('gild', [lamp_+Vector((cos(q)*.090,sin(q)*.090,z)) for z in (-.55,-.39)], .008, 4) for q in [k/6*tau for k in range(6)]]
+    # who is there
+    moved(M, (.98,.10,.05), 8, lambda M: merchant(M, 'quilt', 'sea', 'white')); moved(M, (.10,-1.30,.16), 0, lambda M: merchant(M, 'peach', 'lilac', 'house', True)); M.box('house', (.10,-1.32,.02), (.84,.76,.16), bevel=.06)
+    moved(M, (3.35,-.35,0), -28, lambda M: pack_ass(M, 'house', 'quilt'), 1.12, .55); moved(M, (-3.30,-.95,0), 38, lambda M: pack_ass(M, 'sea', 'sail'), 1.12, .55)
 @model
 def beast_lion(M):
     """A face in the middle of a sunflower, and the mane behind it as thick as the neck is long."""

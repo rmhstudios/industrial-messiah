@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/agag.gd scripts/client/scenes/agag.gd Data.KEEPS Data.CAPTAINS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -53,6 +53,20 @@ The king in his bedchamber fights with the post of his bed. He is slow and does 
 - **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
 - **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
 - If all of you in the court fall or leave, he sits down again, whole.
+
+## Agag
+
+The king in the house of veils is polite and slow, all but his hands. He carries a curved blade in each, and two shrouded ones stand by him.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| One, two and three | He rises on one foot, his bangles ring on each beat. The third comes later than you think | Guard the first two. Parry the third or stand off, a guard does not hold it |
+| The answer to a quick blow | Between his rows the left blade lies along his arm, point down | Strike heavy, or wait until he has answered and lowered it. His blade takes most of a quick blow |
+| The thrust, over 6 m | He bows and the plumes point at you | Step aside late. No guard and no parry holds it |
+| The shrouded ones, after his row | Pale, without gold, without a sound | Guard or dash. One blow and a veil falls. It stands up after 20 seconds |
+
+- **Strike now:** after his third blow he stands on one foot with his back half turned. Blows count half as much again.
+- **At half his health** he bows, the lights of the court sink, and there are three of him. The true one casts a shadow and his bangles ring. Strike a false one and all of them answer.
 
 ## When the captain has fallen
 

@@ -702,8 +702,7 @@ func _pause(c: Control) -> float:
 	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
 	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
 	if Net.sim: l.append(["Save now", Net.save.bind(true)])
-	var rows := [[l[0]]]; for i in range(1, l.size(), 2): rows.append(l.slice(i, i + 2))
-	rows.append([["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]])
+	l.append_array([["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]); var rows := [[l[0]]]; for i in range(1, l.size(), 2): rows.append(l.slice(i, i + 2))
 	for row in rows:
 		var r := UI.h(12); c.add_child(r)
 		for q in row: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(0, 44); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)

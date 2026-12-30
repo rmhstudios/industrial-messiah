@@ -192,6 +192,11 @@ func _windows(late: bool) -> void:
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
 		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules" and t != "crew": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
+	var rules := Data.RULES; var ends := []
+	for q in [rules, {}]:   # one button more or less: two in a row, and only the way back and the way out may stand alone
+		Data.RULES = q; h.open("pause"); var rows: Array = h.win.find_children("*", "HBoxContainer", true, false).map(func(r): return r.get_children().filter(func(b): return b is Button and b.text != "✕").map(func(b): return b.text)).filter(func(r): return r); h.close(); await frames(1)
+		ends.append(rows[-1].size()); ok(rows[0] == ["Return"] and rows[-1][-1] == "Quit to desktop" and rows.slice(1, -1).all(func(r): return r.size() == 2), "the menu: %s" % [rows])
+	Data.RULES = rules; ends.sort(); ok(ends == [1, 2], "with an odd number quitting stands alone: %s" % [ends])
 	if late:
 		for i in 4: h.market_tab = i; h.open("market"); h.market_tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)

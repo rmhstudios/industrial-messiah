@@ -2025,7 +2025,10 @@ func test_red_stream() -> void:
 	var draw := func(row: int) -> void: p.build = "belt1"; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); p.path = range(5).map(func(x): return [o + Vector2i(x, row), 0]); p._release()
 	var n := s.fac.all.size(); draw.call(0); await frames(3); ok(across.rot == 1 and s.fac.at(across.pos) == across and s.fac.all.size() == n and w.fac.at(across.pos).rot == 1, "nothing turns and nothing is laid: %d of %d" % [s.fac.all.size(), n])
 	ok(w.hud.toasts.get_child_count() > 0 and p.drag.x == 9999 and p.path.is_empty(), "it says why, and the next one can be drawn")
-	draw.call(4); await frames(3); ok(s.fac.all.size() == n + 5, "where nothing is in the way it lies: %d" % s.fac.all.size()); p.set_build(""); leave(w)
+	draw.call(4); await frames(3); ok(s.fac.all.size() == n + 5, "where nothing is in the way it lies: %d" % s.fac.all.size())
+	# whoever starts on a stream turns that tile: one that ended beside a machine has turned into it, and has to lead on from there
+	p.build = "belt1"; p.path = [[o + Vector2i(2, 0), 0], [o + Vector2i(3, 0), 0]]; p.drag = o; p.cursor = w.terrain.at(Vector2(o) * 2.0); ok(p._blocked() != "" and p._blocked(false) == "", "a warning, no more"); p._release(); await frames(3); ok(across.rot == 0 and s.fac.at(o + Vector2i(3, 0)) != null, "the line leads on from there"); n = s.fac.all.size()
+	p.path = range(4).map(func(y): return [o + Vector2i(3, y - 3), 1]); p.drag = o; p._release(); await frames(3); ok(s.fac.at(o + Vector2i(3, 0)).rot == 0 and s.fac.all.size() == n, "but not into it from the side"); p.set_build(""); leave(w)
 ## With full stores a loaded pack does not keep you from opening them.
 func test_full_stores() -> void:
 	var w := world(); await frames(3); w.st.cap = 100; w.st.storage = {plate = 100, gear = 140, wire = 95}; var me: Array = w.my_stat()

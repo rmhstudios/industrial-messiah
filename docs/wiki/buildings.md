@@ -16,7 +16,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Stop | Right mouse |
 
-A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A red stream is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
+A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
 **Taking down** also brings back the goods inside. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 

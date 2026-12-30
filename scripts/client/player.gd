@@ -211,7 +211,7 @@ func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
-			var no := _blocked() if path and build.begins_with("belt") else ""   # the host would turn and replace the streams it meets
+			var no := _blocked(false) if path.size() > 1 and build.begins_with("belt") else ""   # the host would turn and replace the streams it meets
 			if no: w.hud.toast(no, "bad")
 			elif decked(): w.feature("village").lay()
 			elif path.size() > 1: w.guess.act("line", [build, path])
@@ -927,12 +927,13 @@ func _ends() -> void:
 	var e: Array = path[-1]; if w.fac.at(e[0] + Factory.DIRS[e[1]]): return
 	for i in 4:
 		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
-func _blocked() -> String:
+## start: also whether the tile it begins on leads somewhere else. That is a warning: whoever draws from there wants it to turn.
+func _blocked(start := true) -> String:
 	if Data.BUILDINGS[build].kind in Factory.RAILS and path.size() > 1:   # tracks go on over tracks
 		for t in path: var o: Factory.B = w.fac.at(t[0]); var no: String = "" if build == "track" and o and o.kind in Factory.RAILS else w.fac.can_place(build, t[0]); if no != "": return no
 		return ""
 	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
-	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a parting of waters"
+	if start and again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a parting of waters"
 	for i in range(1, path.size()):
 		var b: Factory.B = w.fac.at(path[i][0])
 		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no

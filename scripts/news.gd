@@ -6,7 +6,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["0.5.5", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
-		["A stream in red is not laid", "It used to turn or replace the streams it crossed."],
+		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
 	]],
 	["0.5.4", [
 		["Swift feet", "Speed is yours to keep. Jump as you land and you lose none of it. In the air, turn your view to the side you are stepping to and you gain more, without end."],

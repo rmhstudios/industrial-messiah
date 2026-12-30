@@ -18,7 +18,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - A tile holds one item. There are no lanes: whatever joins a stream shares the same 120, 300 or 600.
 - A burrow passes 300 a minute, also on a rushing stream.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
-- Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side.
+- Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
 - Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
 - Two streams cannot cross. A line drawn across another takes over the tile where they meet. Go under it with a burrow.
 

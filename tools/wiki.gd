@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, tiers = _tiers, fleet = _fleet}
+	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, fleet = _fleet}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -96,6 +96,9 @@ func _ranks() -> Array:
 		return [i, "**%s**" % p.title] + PLAYED.map(func(c): return _num(roundf(p.pct * _reserve(c)))) + [", ".join(opens)]))
 func _fields() -> Array:
 	return _table(["Field", ">Rank", ">Charter, talents", ">Metres from home", ">Share of the manna"], Data.ERGS.map(func(e): return ["**%s**" % e.name, e.level, _num(e.charter) if e.charter else "yours", e.dist, "%d %%" % roundi(e.share * 100.0)]))
+func _soil() -> Array:
+	var g: Array = Data.FERTILE.grades
+	return _table(["Ground", "Digs this many times as fast"], range(g.size()).map(func(i): return ["**%s**" % g[i].name, "under %s" % _num(g[1].from) if i == 0 else ("%s and more" % _num(g[i].from) if i == g.size() - 1 else "%s to %s" % [_num(g[i].from), _num(g[i + 1].from)])]))
 func _wrecks() -> Array:
 	return _table([">Metres from home", ">Manna on board", "Parts"], Data.WRECKS.map(func(w): return [_num(w.dist), _num(w.spice), _goods(w.items)]))
 func _vehicles() -> Array:

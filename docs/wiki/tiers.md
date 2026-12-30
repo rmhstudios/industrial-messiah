@@ -78,19 +78,19 @@ Each tier works faster than the first by the number shown, and draws much more p
 |---|---|---|---|--:|---|---|
 | <img src="../../assets/icons/smelter.png" width="48" alt=""> | **Refiner's fire** | I |  | -6 | 16 iron plate |  |
 |  |  | II | 1.5 times as fast | -11 | 4 fireforged steel, 4 gearset | [Wrought works](research.md), 6 |
-|  |  | III | 2.0 times as fast | -18 | 2 motor, 1 heavy frame, 2 circuit | [Skilful works](research.md), 10 |
-|  |  | IV | 3.0 times as fast | -38 | 2 logic core, 2 manna essence | [Perfect works](research.md), 13 |
+|  |  | III | 2 times as fast | -18 | 2 motor, 1 heavy frame, 2 circuit | [Skilful works](research.md), 10 |
+|  |  | IV | 3 times as fast | -38 | 2 logic core, 2 manna essence | [Perfect works](research.md), 13 |
 | <img src="../../assets/icons/assembler.png" width="48" alt=""> | **Craftsmen's hall** | I |  | -10 | 30 iron plate, 10 copper wire |  |
 |  |  | II | 1.5 times as fast | -18 | 6 fireforged steel, 6 gearset, 2 circuit | [Wrought works](research.md), 6 |
-|  |  | III | 2.0 times as fast | -30 | 3 motor, 2 heavy frame | [Skilful works](research.md), 10 |
-|  |  | IV | 3.0 times as fast | -64 | 4 logic core, 3 manna essence | [Perfect works](research.md), 13 |
+|  |  | III | 2 times as fast | -30 | 3 motor, 2 heavy frame | [Skilful works](research.md), 10 |
+|  |  | IV | 3 times as fast | -64 | 4 logic core, 3 manna essence | [Perfect works](research.md), 13 |
 | <img src="../../assets/icons/refinery.png" width="48" alt=""> | **Refinery** | I |  | -14 | 40 iron plate, 10 gearset, 20 copper wire | [Refining](research.md), 2 |
 |  |  | II | 1.5 times as fast | -25 | 10 fireforged steel, 2 motor, 10 glass | [Wrought works](research.md), 6 |
-|  |  | III | 2.0 times as fast | -42 | 3 heavy frame, 10 circuit | [Skilful works](research.md), 10 |
-|  |  | IV | 3.0 times as fast | -90 | 6 logic core, 5 manna essence | [Perfect works](research.md), 13 |
+|  |  | III | 2 times as fast | -42 | 3 heavy frame, 10 circuit | [Skilful works](research.md), 10 |
+|  |  | IV | 3 times as fast | -90 | 6 logic core, 5 manna essence | [Perfect works](research.md), 13 |
 | <img src="../../assets/icons/worm_pen.png" width="48" alt=""> | **Serpent basket** | I |  | -20 | 60 fireforged steel, 60 glass, 8 motor | [Serpent baskets](research.md), 6 |
 |  |  | II | 1.5 times as fast | -36 | 6 heavy frame, 6 motor | [Skilful works](research.md), 10 |
-|  |  | III | 2.0 times as fast | -60 | 4 logic core, 8 heavy frame | [Perfect works](research.md), 13 |
+|  |  | III | 2 times as fast | -60 | 4 logic core, 8 heavy frame | [Perfect works](research.md), 13 |
 
 <!-- /data -->
 

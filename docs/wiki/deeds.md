@@ -45,6 +45,8 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Assisted Migration** | Get launched by a catapult. |
 | **Lawn Dart** | Fly more than 150 metres. |
 | **Wheel Within a Wheel** | Fly a wheel of eyes. |
+| **And Be at Rest** | Glide 500 metres without one beat of the wings. |
+| **On Eagles' Wings** | Seize somebody with the great eagle. |
 | **For One Morsel of Meat** | Lie down in a stream and be sold. |
 | **Cult Following** | House 50 pilgrims. |
 | **Glass Half Empty** | Take half of what the garden held when you landed. |

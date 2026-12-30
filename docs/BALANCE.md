@@ -20,6 +20,8 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 Four and eight people are closest to the limit, so more orders were played for them. The shortest of 24 for four is order 18 with 34.0 h, of 64 for eight order 46 with 33.6 h.
 
+**The dove and the eagle** are in the hours of what `balance.sh` plays, not in the tables over all orders, which are older. The bot learns both and flies neither, so they only cost.
+
 `balance.sh` plays orders 2, 7, 6 and 20, which were the shortest before there were tiers:
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
@@ -164,6 +166,10 @@ Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody i
 | 15 | 52 | 44 | 28 | 13 | 4 | 2 | 0 | 0 |
 
 At 52 the whole base is gone. Two turrets are enough for the first raids, more turrets carry the middle of the game, and guards beside them make the end safe. Fighting yourself is quicker and pays, but is never needed.
+
+## Fertile land
+
+Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much there is. The balance bot takes each field's share of manna on Rich ground from the world of seed 1, digs that first and the rest after it.
 
 ## Levers
 

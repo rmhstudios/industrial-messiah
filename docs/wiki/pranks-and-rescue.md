@@ -25,6 +25,10 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 
 The jawbone is made at the carpenter's shop. A friend you strike flies off and loses no health. The same friend cannot be struck again for 5 seconds. A guard raised at the last moment turns the blow on the striker. For raiders see [Combat](combat.md).
 
+### Claws
+
+The [great eagle](birds.md#the-claws-of-the-eagle) seizes friends and drops them somewhere else. They fall unhurt. **E** lets go of the claws. Everybody reads who bore whom away.
+
 ### Golden bells
 
 <img src="../../assets/icons/gear_bells.png" width="48" alt="">
@@ -39,7 +43,7 @@ On open ground 90 seconds of ringing steps call a [serpent](serpents.md) to the 
 
 ### Rest between pranks
 
-After a prank nobody can lift or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace.
+After a prank nobody can lift, seize or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace.
 
 ### Opting out
 

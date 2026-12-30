@@ -66,8 +66,8 @@ func on(m: String, d: Variant) -> bool:
 		_: return false
 	return true
 func _flung(d: Array) -> void:
-	var p := w.player; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return
-	_said = "%s shook you off" % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
+	var p := w.player; var claws: bool = p.on > 0 and p.seat == Data.CLAWS.seat and w.ents.view.get(p.on, {}).get("kind", "") == "eagle"; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return
+	_said = ("%s let go of you" if claws else "%s shook you off") % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
 
 func step(dt: float) -> void:
 	var p := w.player; if not p.tumbling: _said = ""
@@ -90,7 +90,7 @@ func _leap(p: Player, dt: float) -> void:
 		if _on and _sure and p.on == 0 and not (p.dead or p.vehicle or p.worm or p.tumbling): p.vel = _vel.limit_length(FAST) + Vector3.UP * 2.0; p.grounded = false
 		_on = 0; return
 	if on_ != _on or p.seat != _seat: _on = on_; _seat = p.seat; _vel = Vector3.ZERO
-	elif dt > 0.0: _vel = _vel.lerp((p.pos - _at) / dt, 1.0 - exp(-dt * 20.0))
+	elif dt > 0.0 and p.pos.distance_to(_at) < 90.0 * dt: _vel = _vel.lerp((p.pos - _at) / dt, 1.0 - exp(-dt * 20.0))   # a longer step is no flight: you were only just put there
 	_at = p.pos; _sure = p.sat
 ## Two seconds of a hard turn throw off the last one behind you. Who will not have it stays, the host knows.
 func _steer(p: Player, dt: float) -> void:

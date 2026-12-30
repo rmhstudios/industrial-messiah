@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -100,6 +100,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
 
 <!-- /data -->
 
@@ -158,7 +159,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 
 <!-- /data -->
 
-A spire takes manna from about 20 m around it, so several side by side share the same ground. Deep drilling is its second [tier](tiers.md#the-whole-fleet) and makes it three times as fast.
+A spire takes manna from about 20 m around it, so several side by side share the same ground. Its 36 a minute is where Good ground begins: it gets more on [Rich ground](manna-and-ranks.md#fertile-ground) and less on poor, and it stays where you put it. Deep drilling is its second [tier](tiers.md#the-whole-fleet) and makes it three times as fast.
 
 ## Power
 

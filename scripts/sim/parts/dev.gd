@@ -44,11 +44,13 @@ static func _kinds(npc := false) -> Dictionary:
 	var r := {}
 	if not npc:
 		r = {harvester = {name = "Harvester", kind = "harvester", sub = ""}, thopter = {name = "Wheel of eyes", kind = "thopter", sub = ""}, airlifter = {name = "Cherub", kind = "airlifter", sub = ""}}
+		for k: String in Data.BIRDS: r[_bird(k)] = {name = Data.BIRDS[k].name, kind = k, sub = ""}
 		for k: String in Data.GIANTS: r[k] = {name = Data.GIANTS[k].name, kind = "harvester", sub = k}
 	r.worm = {name = "Serpent", kind = "worm", sub = ""}; r.old = {name = "Old serpent", kind = "worm", sub = "old"}
 	for k: String in Data.ENEMIES: r[k] = {name = Data.ENEMIES[k].name, kind = "enemy", sub = k}
 	for k: String in Data.BEASTS: r[k] = {name = k.capitalize(), kind = "beast", sub = k}
 	return r
+static func _bird(kind: String) -> String: return Cvars.slug(Data.BIRDS[kind].name)   # there is a dove among the beasts as well
 ## And what can only be found, told what to do or removed.
 static func _things() -> Dictionary:
 	return _kinds().merged({guard = {name = "Watchman", kind = "guard", sub = ""}, wreck = {name = "Lost harvester", kind = "wreck", sub = ""}, chariot = {name = "Chariot", kind = "chariot", sub = ""}, ark = {name = "Gopher ark", kind = "ark", sub = ""}})
@@ -297,7 +299,7 @@ func _do_land_wither(q: Ask) -> void: _land(q, 0.0)
 func _do_manna_regrow(q: Ask) -> void: s.spice.grow(1.0); _did(q)
 
 # ---------------------------------------------------------------- things
-static func _row(e: Sim.Ent) -> Dictionary: return _things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
+static func _row(e: Sim.Ent) -> Dictionary: return _things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else _bird(e.kind) if Data.BIRDS.has(e.kind) else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
 func _all(d: Dictionary) -> Array: return s.ents.values().filter(func(e: Sim.Ent): return e.kind == d.kind and e.sub == d.sub)
 func _herd() -> NativeHerd: s.parts.beasts._open(); return s.parts.beasts.herd
 ## The nearest place where nothing stands, `gap` metres from everything that moves. INF: there is none.
@@ -339,7 +341,7 @@ func _make(d: Dictionary, at: Vector2) -> String:
 	var e := s.spawn(d.kind, to, d.sub); e.state = "idle"
 	match d.kind:
 		"harvester": e.maxhp = 600.0
-		"thopter": e.maxhp = Data.THOPTER.hp; e.y = s.terrain.height(to.x, to.y)
+		"thopter", "dove", "eagle": e.maxhp = Data.BIRDS.get(d.kind, Data.THOPTER).hp; e.y = s.terrain.height(to.x, to.y)
 		"enemy": e.maxhp = Data.ENEMIES[d.sub].hp * (1.0 + s.level * 0.07) * s.difficulty; e.house = s.raid.get("house", 0); e.state = "walk"
 	e.hp = e.maxhp; return ""
 ## It lies there as if the cherub had set it down, and the cherub comes with it.
@@ -408,7 +410,7 @@ func _fire(e: Sim.Ent, to: String, v: float) -> String:
 func _do_ent_teleport(q: Ask) -> void:
 	if q.word(0) == "": _usage(q, "ent_teleport"); return
 	var e := _ent(q); if e == null: return
-	var why := _taken(e); if why == "" and (e.kind in ["chariot", "airlifter", "guard"] or e.state in ["out", "land", "thrown", "roam"]): why = "It finds its own way"
+	var why := _taken(e); if why == "" and (e.kind in ["chariot", "airlifter", "guard"] or e.state in ["out", "land", "thrown", "seized", "roam"]): why = "It finds its own way"
 	if why != "": _no(q, why); return
 	var turn := e.yaw; var to := q.at
 	if Data.GIANTS.has(e.sub):
@@ -418,7 +420,7 @@ func _do_ent_teleport(q: Ask) -> void:
 	else:
 		to = _spot(to, 2.0 if e.kind == "enemy" else 9.0); if not to.is_finite(): why = "There is no room"
 	if why != "": _no(q, why); return
-	e.pos = to; e.yaw = turn; if e.kind == "thopter": e.y = s.terrain.height(to.x, to.y)
+	e.pos = to; e.yaw = turn; if Sim.lands(e): e.y = s.terrain.height(to.x, to.y)
 	if e.kind == "wreck": e.hopper = 0.0; s.wrecks[e.home] = [to, turn]
 	if Data.GIANTS.has(e.sub): e.dig = false; _rests(e)
 	elif e.kind == "harvester": e.dig = false; e.state = "seek" if e.auto else "idle"   # it was on its way somewhere, or stood at a mast to unload: there is none here

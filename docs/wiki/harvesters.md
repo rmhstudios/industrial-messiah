@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
@@ -41,6 +41,7 @@ The two [giants](giants-and-flight.md) dig as well.
 - E gets you in and out, the left mouse button starts and stops digging.
 - It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
 - It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
+- The digging speeds above are those where Good ground begins. On Rich [ground](manna-and-ranks.md#fertile-ground) it takes about one and a half times as much a minute, on Stony ground less than three quarters.
 - Up to three friends can ride along.
 - It has 600 health and stops in water deeper than 1.5 m.
 - Digging withers the [land](land.md) within 15 m.
@@ -56,7 +57,7 @@ Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tie
 
 ## Autopilot
 
-Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for rich ground away from the others, digs until it is full, unloads and starts again.
+Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for a spot away from the others that is near, holds much manna and is [fertile](manna-and-ranks.md#fertile-ground), digs until it is full, unloads and starts again.
 
 - It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
 - If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad* or *No manna left on your fields*. It goes on by itself once there is room.
@@ -65,7 +66,7 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 
 ## Noise and serpents
 
-A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
+A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes, on Rich ground in about 2.5. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
 
 - A serpent swims at 15 to 20 m/s, so you cannot outrun it. Leave for the rock as soon as the warning comes.
 - One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it.

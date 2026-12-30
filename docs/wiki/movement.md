@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT Data.SWIM -->
+<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT Data.SWIM scripts/client/depths.gd -->
 # Moving fast
 
 Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you move, and there is no limit to it. What you win you keep until your feet stay on the ground, or until you hit something.
@@ -52,6 +52,8 @@ Where the water is deeper than 1.25 m you swim. Nobody drowns.
 - **Alt** dashes in the water too, for one of the same three breaths. Under water it goes where you look.
 - **Falling in** does no harm. The faster you fall, the deeper you go under.
 - **Getting out:** swim to a shallow bank and you stand up. At an edge up to about 1.2 m over the water, swim towards it and press Space.
+
+Under water you see about 20 m far, less at night, further down and in a [river of blood](plagues.md). Sounds are dull there, your friends' voices are not. From the bank a diver is a dark shade in the water.
 
 Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
 

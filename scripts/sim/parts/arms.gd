@@ -24,7 +24,7 @@ var _parried := {}; var _dashed := {}; var _dashing := {}; var _debt := {}   ## 
 # ---------------------------------------------------------------- the same on every machine
 ## The name of a weapon as the wire has it, a number, or as it is. "" for anything else.
 static func named(x: Variant) -> String:
-	if x is String: return x if Data.WEAPONS.has(x) else ""
+	if x is String or x is StringName: return String(x) if Data.WEAPONS.has(x) else ""
 	if x is int or x is float: for k: String in Data.WEAPONS: if Data.WEAPONS[k].num == int(x): return k
 	return ""
 ## Weapon and tier in the one byte that goes with the pose. 0: none of these in hand.
@@ -128,7 +128,7 @@ func _make(p: Sim.P, w: String) -> void:
 func _raise(p: Sim.P, w: String) -> void:
 	var t := tier(p.name, w) + 1 if w != "" else 0; if t < 2 or t > 5: return
 	var d: Dictionary = Data.ARM_TIERS[t - 1]; if not s.techs.has(d.tech) or s.level < d.rank or s._at(p, "workshop") == null or not _paid(p, raise_cost(w, t)): return
-	_mine(p.name).own[w][0] = t; s.fx("gear", p.pos, w); s.toast("Your %s is now %s" % [Data.WEAPONS[w].name.to_lower(), String(d.name).to_lower()], "good", p.peer)
+	_mine(p.name).own[w][0] = t; s.fx("gear", p.pos, w); s.toast("%s is now %s" % [Data.WEAPONS[w].name, String(d.name).to_lower()], "good", p.peer)
 	if t == 5: s.happen("anointed", p.name, [w])
 func _hold(p: Sim.P, first: String, second_: Variant) -> void:
 	var own: Dictionary = row(p.name).own; var two := named(second_)
@@ -258,7 +258,7 @@ func take(d: Dictionary) -> void:
 		if q.get("have") is Array: for i in q.have: if i is String and Data.IMBUE.has(i) and not i in r.have: r.have.append(i)
 		if q.get("own") is Dictionary:
 			for w in q.own:
-				var v: Variant = q.own[w]; if not w is String or not Data.WEAPONS.has(w) or not v is Array or v.size() < 2 or not (v[0] is int or v[0] is float) or not v[1] is Array: continue
+				var v: Variant = q.own[w]; if not (w is String or w is StringName) or not Data.WEAPONS.has(w) or not v is Array or v.size() < 2 or not (v[0] is int or v[0] is float) or not v[1] is Array: continue
 				var set_ := ["", ""]; for i in mini(2, v[1].size()): if v[1][i] is String and v[1][i] in r.have and not v[1][i] in set_: set_[i] = v[1][i]
 				r.own[w] = [clampi(int(v[0]), 1, 5), set_]
 		var h: Variant = q.get("hold")
@@ -271,7 +271,7 @@ func cargo() -> Array:
 		var q := row(name); for w: String in q.own: tiers[w] = maxi(tiers.get(w, 0), q.own[w][0])
 		for i: String in q.have: if not i in have: have.append(i)
 	var l := []
-	for w: String in tiers: if w != "sword" or tiers[w] > 1: l.append({kind = "arm", id = w, name = Data.WEAPONS[w].name, icon = "gear_blade3" if tiers[w] >= 4 else "gear_blade2", data = tiers[w]})
+	for w: String in tiers: if w != "sword" or tiers[w] > 1: l.append({kind = "arm", id = String(w), name = Data.WEAPONS[w].name, icon = "gear_blade3" if tiers[w] >= 4 else "gear_blade2", data = tiers[w]})
 	for i: String in have: l.append({kind = "imbue", id = i, name = Data.IMBUE[i].name, icon = "gear_blade2", data = null})
 	return l
 func unload(r: Dictionary) -> void:

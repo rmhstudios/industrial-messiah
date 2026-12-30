@@ -63,6 +63,7 @@ A serpent has 900 health and 12 % more for every rank. In a world for a [Group](
 
 - Strike it while it rises or circles, from within 13 m of its head. The sword does 80 % of its damage.
 - Great bows shoot it while it circles.
+- A grown serpent leaves one serpent's tooth, for [Rahab's Fang](weapons.md).
 - It gives 6 serpent scales, more at higher ranks, and six times as much serpent gall. What does not fit into your stores is lost.
 
 ## Riding one

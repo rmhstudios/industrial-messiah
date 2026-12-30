@@ -301,7 +301,7 @@ const ITEMS := {
 	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
 	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
 	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
-	fang = {name = "Serpent's tooth", value = 200.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is slain, for Rahab's Fang
+	fang = {name = "Serpent's tooth", value = 10.0, depth = 30.0, color = Color("efe6d0"), stack = 20},   # one from every grown serpent that is slain, for Rahab's Fang
 }
 
 ## time in seconds for one craft at speed 1.

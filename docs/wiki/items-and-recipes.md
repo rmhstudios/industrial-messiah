@@ -43,6 +43,7 @@ Refined manna, pots of manna, manna essence and living water are what the market
 | Black quill | 2 | 100 |  |  |  |
 | Live ember | 3 | 100 |  |  |  |
 | Seal of wrath | 10 | 50 |  |  |  |
+| Serpent's tooth | 10 | 30 |  |  |  |
 
 <!-- /data -->
 

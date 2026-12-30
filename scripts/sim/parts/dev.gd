@@ -7,7 +7,7 @@ const D := Data.DEV; const C := Cvars.CHEAT | Cvars.SERVER; const A := Cvars.ADM
 const CMDS := {
 	god = ["Toggle. Nothing hurts you, and you do not thirst.", C, ["player"], ""], buddha = ["Toggle. You are hurt, but never fall.", C, ["player"], ""], notarget = ["Toggle. Raiders and serpents do not notice you.", C, ["player"], ""],
 	kill = ["You fall.", S, ["player"], ""], hurtme = ["Hurts you.", C, ["", "player"], "<health>"], sethealth = ["Sets your health.", C, ["", "player"], "<health>"], drink = ["Your water is full again.", C, ["player"], ""],
-	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
+	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], arm = ["Gives you a weapon at a tier, 1 to 5.", C, ["weapon", "", "player"], "<weapon | all> [tier]"], imbue = ["Gives you an imbuement.", C, ["imbue", "player"], "<imbuement | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
 	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
@@ -64,6 +64,8 @@ static func table(list: String) -> Dictionary:
 		"building": var r := Data.BUILDINGS.duplicate(); r.erase("hub"); r.erase("hatch"); return r
 		"tech": return Data.TECHS
 		"gear": return Data.GEAR
+		"weapon": return Data.WEAPONS
+		"imbue": return Data.IMBUE
 		"gift": return Data.FRUIT.gifts
 		"plague": return Data.PLAGUE.names
 		"kind": return _kinds()
@@ -221,11 +223,27 @@ func _equip(p: Sim.P, l: Array) -> void:
 	for k in l: if not s.has_gear(p, str(k)): s.gear.get_or_add(p.name, []).append(str(k)); s.fx("gear", p.pos, str(k))
 func _do_gear(q: Ask) -> void:
 	var k := pick(Data.GEAR, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "gear"); return
-	var p := _who(q, 1); if p: _equip(p, [k] if k != "" else Data.GEAR.keys()); _did(q)
+	var p := _who(q, 1); if p == null: return
+	_equip(p, [k] if k != "" else Data.GEAR.keys()); if k == "": _arm_all(p, 5)
+	_did(q)
+func _arm_all(p: Sim.P, t: int) -> void:
+	for w: String in Data.WEAPONS: s.parts.arms.equip(p, w, t)
+	for i: String in Data.IMBUE: s.parts.arms.gift(p, i)
+func _do_arm(q: Ask) -> void:
+	var w := pick(Data.WEAPONS, q.word(0)); var t := _num(q.word(1), 1.0, 5.0, 1.0); if w == "" and q.word(0) != "all" or is_nan(t): _usage(q, "arm"); return
+	var p := _who(q, 2); if p == null: return
+	for k: String in [w] if w != "" else Data.WEAPONS.keys(): s.parts.arms.equip(p, k, int(t))
+	_did(q)
+func _do_imbue(q: Ask) -> void:
+	var k := pick(Data.IMBUE, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "imbue"); return
+	var p := _who(q, 1); if p == null: return
+	for i: String in [k] if k != "" else Data.IMBUE.keys(): s.parts.arms.gift(p, i)
+	_did(q)
 func _do_impulse(q: Ask) -> void:
 	if q.word(0) == "": _usage(q, "impulse"); return
 	if q.word(0) != "101": _no(q, "Nothing answers impulse %s" % q.word(0).left(20)); return
-	var p := _who(q, 1); if p: _equip(p, Data.GEAR.keys()); p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; _did(q)
+	var p := _who(q, 1); if p == null: return
+	_equip(p, Data.GEAR.keys()); _arm_all(p, 5); p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; _did(q)
 
 # ---------------------------------------------------------------- of the world
 func _do_talents(q: Ask) -> void:

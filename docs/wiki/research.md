@@ -44,7 +44,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 2 | **Refining** | 1,500 | 60 iron plate, 40 copper wire | Refinery. Refined manna sells for far more than bread with ambitions. |
 | 2 | **Granaries** | 3,000 | 120 iron plate | Granary |
 | 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
-| 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Tempered blade, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
+| 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
 | 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
 | 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
@@ -79,7 +79,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
 | 9 | **Deepest veins** | 90,000 | 200 motor, 120 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Not consumed** | 95,000 | 100 heavy frame, 500 circuit | Bushes and pillars of fire can be raised to II. |
-| 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | Flaming sword. It turns every way. Double damage. Made at a carpenter's shop. |
+| 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
@@ -127,17 +127,15 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 
 |  | Gear | Cost | Research, rank |  |
 |---|---|---|---|---|
-| <img src="../../assets/icons/gear_blade2.png" width="48" alt=""> | **Tempered blade** | 20 iron plate, 5 gearset | [Tempered blade](research.md), 2 | Your sword does 50 % more damage |
 | <img src="../../assets/icons/gear_bag.png" width="48" alt=""> | **Water skin** | 10 glass, 10 copper wire | [Dew lilies](research.md), 3 | Your water lasts half as long again |
 | <img src="../../assets/icons/gear_bag2.png" width="48" alt=""> | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
 | <img src="../../assets/icons/gear_bag3.png" width="48" alt=""> | **Water skin of the wilderness** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
 | <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd's crook** | 10 fireforged steel, 5 gearset | [Shepherd's crook](research.md), 6 | It lets you climb on while it circles |
-| <img src="../../assets/icons/gear_blade3.png" width="48" alt=""> | **Flaming sword** | 30 fireforged steel, 20 serpent gall | [Flaming sword](research.md), 9 | Your sword does double damage |
 | <img src="../../assets/icons/gear_jawbone.png" width="48" alt=""> | **Jawbone of an ass** | 20 gearset, 10 fireforged steel | [Tempered blade](research.md), 2 | Sends friends and raiders flying. Press 4 to take it in hand |
 
 <!-- /data -->
 
-Of the two better swords the stronger one counts. The shop makes golden bells as well, see [Pranks and rescue](pranks-and-rescue.md). How to use blade and halo: [Combat](combat.md).
+[Weapons](weapons.md), their tiers and imbuements are made here too. The shop makes golden bells as well, see [Pranks and rescue](pranks-and-rescue.md). How to use blade and halo: [Combat](combat.md).
 
 [All pages](README.md) · [Manna and ranks](manna-and-ranks.md) · [Buildings](buildings.md) · [Combat](combat.md)

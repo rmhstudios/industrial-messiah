@@ -39,6 +39,7 @@ tests/one.sh GAME.exe          # the Windows build as one single file starts wit
 tests/update.sh BUILD          # an exported build updates itself from a stand-in for GitHub: line cut, wrong file, second game, folder that cannot be written
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
+tests/number.sh                # which number a build gets, and what goes to the Releases page under it
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
@@ -122,7 +123,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
-13. **A release is a decision, not a side effect.** The first merge to `main` with a new `Data.VERSION` publishes it for every player: their games go over to it by themselves, see "Updates" in `docs/ARCHITECTURE.md`. So leave the version alone in a pull request for a feature or a fix, and raise it only when the maintainer asks for a release. One version collects several finished changes. Only a published version that is broken for players is worth one of its own: suggest it, do not do it. Until then every merge is in the pre-release `latest`. For a release raise `Data.VERSION` and `config/version` in `project.godot` together. It also needs a row in `scripts/news.gd`: what changed, in words for players. The menu shows it once after the update. A pull request adds its own to the row of the next version.
+13. **Every merge is a release.** What is merged into `main` and changes the game goes to every player by itself: CI gives it the next patch number (`tools/ci/version.sh`) and their games go over to it, see "Updates" in `docs/ARCHITECTURE.md`. So merge only what is finished, and one thing after the other: whoever plays together needs the same version. Words, tests and CI alone publish nothing. `Data.VERSION` stays as it is and may be behind what is published. Only for a new minor or major number, or when the maintainer names one, raise it together with `config/version` in `project.godot`. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players: the build puts its number there. The menu shows it once after the update. Who raises `Data.VERSION` calls that row by the new number.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
 ## The wiki

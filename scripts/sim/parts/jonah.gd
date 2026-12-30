@@ -38,7 +38,7 @@ func _takes(p: Sim.P, e: Sim.Ent, reach: float) -> bool:
 	if _turn.get("id", 0) != e.id or s.time - _turn.t > ONE: _turn = {id = e.id, t = s.time, swallow = bites % 2 == 0, told = false}
 	var k := [p.peer, e.id]; if _waits(k): return true   # swept from a harvester, and now on foot before it
 	if not _turn.swallow or _inside(e.id).size() + _asked.keys().filter(func(o): return o[1] == e.id and _waits(o)).size() >= J.places: _bitten[p.peer] = [e.pos, _turn]; return false
-	if s.trust: _asked[k] = [s.time, _turn]; s.emit.call("gulp", [e.id, reach], p.peer)
+	if s.trust: _asked[k] = [s.time, _turn]; s.emit.call("gulp", [e.id, reach, s.time, e.pos], p.peer)
 	elif reach == 0.0 or p.dodge <= 0.0: _swallow(p, e, _turn)
 	return true
 func _waits(k: Array) -> bool: return _asked.has(k) and s.time - _asked[k][0] < ANSWER + 0.001

@@ -23,15 +23,15 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
+Download the game from [Releases](../../releases/latest). Every change to the game comes out there under a number of its own. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
 
-- **Windows**: the file ending in `-windows.exe` is the whole game, just run it. Or take the zip, which is a smaller download: unzip all of it, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
-- **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
-- **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
+- **Windows**: the `.exe` is the whole game, just run it. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
+- **macOS** 13 or newer on Apple silicon: open the `.dmg` and pull the game into *Applications*. The first time macOS refuses, because the build is not signed. Allow it in *System Settings*, *Privacy & Security*, *Open Anyway*.
+- **Linux**: unpack the `.tar.gz`, run `./IndustrialMessiah.x86_64`.
 
 **It keeps itself up to date.** A build from before that has no *Automatic updates* in its settings: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, 300 to 450 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
 
-The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have moved the app out of the folder it was unpacked in, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
+The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have pulled the app out of the disk image, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
 
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
@@ -157,4 +157,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes. **That now reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` that changes the game is published, see rule 13 in CLAUDE.md: CI raises the last number and puts builds for all three systems under Releases, with the titles of the pull requests as its notes. For a number of your own raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

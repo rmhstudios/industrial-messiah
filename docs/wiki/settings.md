@@ -114,7 +114,7 @@ The game keeps the last 4 copies, the last one of each of the 6 latest hours and
 The game asks GitHub for the newest numbered version and loads it while you play. It takes over at the next start. *Update to* in the title menu does it at once. With friends in your game it loads slowly, so that the line stays free.
 
 - *Settings*, *Game*, *Automatic updates* turns this off. Then nothing is asked.
-- *Get* in the title menu instead of *Update to* means that the game cannot replace itself, and opens the page to download from. Put the game into a folder that you may write to. On a Mac, move the app out of the folder it was unpacked in.
+- *Get* in the title menu instead of *Update to* means that the game cannot replace itself, and opens the page to download from. Put the game into a folder that you may write to. On a Mac, pull the app out of the disk image into *Applications*.
 - *What's new* in the title menu tells what the last versions changed.
 - On Steam, Steam does the updating.
 

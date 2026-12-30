@@ -227,9 +227,12 @@ func _cut(heavy: bool) -> void:
 	if dead: return
 	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
-func guard(from: Vector2) -> String:
-	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
-	return "parry" if block_t < 0.28 else "block"
+func guard(from: Vector2) -> String: return met(from, p2(), yaw, block_t if shields() else -1.0)
+func shields() -> bool: return anim & 31 == Figures.BLOCK
+## up: seconds since the blade was raised, below zero while it is not.
+static func met(from: Vector2, at: Vector2, yaw_: float, up: float) -> String:
+	if up < 0.0 or absf(angle_difference(yaw_, atan2(-(from.x - at.x), -(from.y - at.y)))) > 1.3: return ""
+	return "parry" if up < 0.28 else "block"
 func fall() -> void:
 	dead = true; unbind(); set_build(""); if worm: ride(0)
 	if vehicle: enter(0, vpos, vyaw)

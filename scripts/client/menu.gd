@@ -52,7 +52,7 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); var saves := Saves.list(); var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
 		if saves.size() > 0: row.add_child(_word("Continue", func(): _host({save = saves[0].name}), 42))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"]]: if q[1] != "load" or saves.size() > 0: row.add_child(_word(q[0], go.bind(q[1])))
-		for q in [["What's new", go.bind("news")], ["Credits", go.bind("credits")], ["Settings", go.bind("settings")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
+		for q in [["What's new", go.bind("news")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)

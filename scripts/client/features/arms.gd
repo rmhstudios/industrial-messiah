@@ -21,6 +21,7 @@ func bear(fig: int, id: int, arm: int, only: int) -> void:
 	var b := arm if arm else byte(id, 0); var n := Arms.named(b & 31)
 	w.figs.nat.bear(fig, b & 31, b >> 5); w.figs.nat.only(fig, only if arm else 0)
 	var burns := n != "" and "coal" in imbues(id, n); w.figs.nat.imbue(fig, 1 if burns else 0, 0, 1.0 if burns else 0.0)
+func bench(type: String, v: Control) -> void: if type == "workshop": Bench.show(w, v)
 ## Every model and its surfaces once, behind the cover, drawn as they are drawn later.
 func warm(stand: Node3D) -> void:
 	for n: String in Figures.ARMS:

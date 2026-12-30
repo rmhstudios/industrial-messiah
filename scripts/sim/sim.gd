@@ -46,18 +46,19 @@ var players := {}; var ents := {}; var next_ent := 1
 var time := 0.0; var clock := 0.30 ## clock: 0..1 day fraction
 var days := 0                      ## midnights gone by
 var storm := 0.0; var storm_t := 900.0; var storming := false
-var threat := 0.0; var worm_cd := 60.0; var rogue_t := 2400.0
+var threat := 0.0; var worm_cd := 60.0; var rogue_t := Data.ROGUE.every.x
 var great := false   ## the raid that rank 15 brings is still to come: none is sent in the dark
-var raid := {}; var raid_t := 1500.0; var raids_won := 0
+var raid := {}; var raid_t := Data.RAID_FIRST; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
 var kept_as := ""                  ## the name `archive` found for it. Not always the one it was asked for
+var desk := Callable()             ## (what, data) -> what only the machine that runs this world can do or know, see Net._desk. Without one, as in tests, nothing happens
 var dedicated := false             ## nobody plays on the machine that runs this world. Net says so
 var save_name := ""                ## what it is saved under
 var due := false                   ## something is done that nobody wants to do twice: Net saves at once
@@ -133,7 +134,7 @@ var _pil := 0
 func pilgrims() -> int: return _pil
 func sunlight() -> float: return clampf(sin((clock - 0.25) * TAU) * 1.6, 0.0, 1.0) * (1.0 - storm * 0.7) * mod("sun")
 func toast(text: String, kind := "info", peer := 0) -> void: emit.call("toast", [text, kind], peer)
-func ach(id: String, peer := 0) -> void: emit.call("ach", id, peer)
+func ach(id: String, peer := 0) -> void: if not parts.has("dev") or not (parts.dev.cheated or parts.dev.busy): emit.call("ach", id, peer)
 func fx(name: String, p: Vector3, extra = 0) -> void: emit.call("fx", [name, p, extra], 0)
 ## The same, but not for the player who has shown it already.
 func fx_others(name: String, p: Vector3, extra, peer: int) -> void: emit.call("fx", [name, p, extra], -peer if trust else 0)
@@ -190,10 +191,12 @@ func extract(p: Vector2, want: float, radius: float) -> float:
 	return n
 
 func can_afford(items: Dictionary, solars := 0.0) -> bool:
+	if parts.dev.gratis(): return true
 	if credits < solars: return false
 	for k in items: if storage.get(k, 0) < items[k]: return false
 	return true
 func pay(items: Dictionary, solars := 0.0) -> void:
+	if parts.dev.gratis(): return
 	credits -= solars
 	for k in items: storage[k] -= items[k]
 func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew)
@@ -264,7 +267,7 @@ func _done(id: String) -> float:
 func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var who := was.id if was else folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
 	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
-	var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
+	var asked := name.strip_escapes().strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"   # no new line in a name: it stands in chat, toasts and the log of a server
 	p.name = was.name if was else _own_name(peer, asked, who)
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
@@ -306,7 +309,7 @@ func _folk_second() -> void:
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
 ## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
 func _own_name(peer: int, asked: String, who: String) -> String:
-	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()); var name := asked; var n := 2
+	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()) + ["console"]; var name := asked; var n := 2   # as that the console of a server speaks, see Dev
 	while name.to_lower() in had: var tail := " %d" % n; name = asked.left(20 - tail.length()).strip_edges() + tail; n += 1
 	if who == "": return name
 	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
@@ -374,13 +377,8 @@ func request(peer: int, act: String, a: Array) -> void:
 		"build": _build(p, a[0], a[1], a[2])
 		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break
 		"remove":
-			var b: Factory.B = fac.all.get(a[0])
-			if b and fac.held(b) != "": toast(fac.held(b), "bad", peer); return
-			if b and b.type == "track" and fac.rails.over(b.pos.x, b.pos.y): toast("%s stands on it" % parts.chariots.of(fac.rails.over(b.pos.x, b.pos.y)).get("name", ""), "bad", peer); return
-			if b and b.type not in ["hub", "hatch"]:
-				if Factory.given(b): gifts[b.type] = gifts.get(b.type, 0) + 1
-				refund(Factory.worth(b, covenant)); refund(b.inv); refund(b.out)
-				_kill_building(b, false); happen("removed", p.name, [b.type])
+			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
+			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
 		"recipe":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
 			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and can_make(a[1]):
@@ -445,9 +443,10 @@ func request(peer: int, act: String, a: Array) -> void:
 					else: h.auto = false; h.state = "idle"; e.hopper = float(h.id); fx("hook", terrain.at(e.pos), e.id)
 		"auto":
 			var e: Ent = ents.get(a[0])
-			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out" and techs.has("autopilot"):
+			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out":
+				if not techs.has("autopilot"): toast("Research the %s first" % Data.TECHS.autopilot.name.to_lower(), "bad", peer); return
 				if e.driver == peer: _exit(p)
-				e.auto = not e.auto; e.state = "seek"; e.dig = false
+				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
 				if e.auto: ach("autopilot"); stats.autos = 1
 		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [])
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
@@ -530,6 +529,14 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	var due := Data.scaled(stands, mod("build_cost")); for k in due: cost[k] -= due[k]
 	refund(cost)   # what was charged for the pieces that failed
 	happen("built", p.name, ["room"]); return true
+
+## Gives back what it cost and what lay in it. Why it has to stay, or "". Nobody takes down the hub or a hatch.
+func take_down(b: Factory.B) -> String:
+	if fac.held(b) != "": return fac.held(b)
+	if b.type == "track" and fac.rails.over(b.pos.x, b.pos.y): return "%s stands on it" % parts.chariots.of(fac.rails.over(b.pos.x, b.pos.y)).get("name", "")
+	if b.type in ["hub", "hatch"]: return ""
+	if Factory.given(b): gifts[b.type] = gifts.get(b.type, 0) + 1
+	refund(Factory.worth(b, covenant)); refund(b.inv); refund(b.out); _kill_building(b, false); return ""
 
 ## `count` off: whoever builds many at a time counts once, after the last of them.
 func _built(b: Factory.B, count := true) -> void:
@@ -730,14 +737,14 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
-	if p.dead > 0.0 or _safe(p): return
-	n *= parts.scapegoat.ward(p)
+	if p.dead > 0.0 or _safe(p) or parts.dev.god.has(p.peer): return
+	n *= parts.scapegoat.ward(p); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
 	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
 	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))
 func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
-	if _safe(p): return   # their own machine may not know it yet
+	if _safe(p) or parts.dev.god.has(p.peer): return   # their own machine may not know it yet
 	if how != "":
 		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
@@ -748,7 +755,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	if p.shield and p.shield_hp > 0.0 and (not melee or n < 25.0):
 		var s := minf(p.shield_hp, n); p.shield_hp -= s; n -= s; fx_others("shield", p.pos, 0, p.peer)
 	if n <= 0.0: return
-	parts.jonah.struck(p, from); p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
+	parts.jonah.struck(p, from); p.hp = maxf(p.hp - n, 1.0 if parts.dev.buddha.has(p.peer) else -INF); p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
 	holder_gone(-p.peer); if p.on < 0: let_go(p)   # a blow parts whoever carries and is carried
 	if p.hp <= 0.0: kill_player(p)
 func _safe(p: P) -> bool:
@@ -852,6 +859,7 @@ func _players(dt: float) -> void:
 			if w: p.pos = Vector3(w.pos.x, terrain.height(w.pos.x, w.pos.y) + 5.0, w.pos.y)
 
 func _thirst(p: P, dt: float, sand: bool) -> void:
+	if parts.dev.god.has(p.peer): p.water = 100.0; p.parched = 0; return
 	if p.well:
 		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
@@ -878,13 +886,19 @@ func _suits() -> void:
 		if foul: p.well = false
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
-func _nearest_pad(e: Ent) -> Factory.B:
-	var best: Factory.B = null; var bd := 1e18; var busy := {}
-	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload"]: busy[o.pad] = busy.get(o.pad, 0) + 1
+## Room there for the whole load, or for half of what it can hold at all.
+func _takes(b: Factory.B, load: float) -> bool:
+	var most: float = _cap if b.kind == "hub" else float(b.def.cap); return most - (storage.get("raw_spice", 0) if b.kind == "hub" else fac.nat.out_of(b.id, 1)) >= minf(load, most * 0.5)
+## Where it unloads: a pad, or the cottage while no pad has room or none stands. sure: only what takes the load. Null if there is nothing.
+func _haven(e: Ent, sure: bool) -> Factory.B:
+	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
+	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
+		if sure and not _takes(b, e.hopper): continue
+		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
-	return best
+	return h if h and not room and (_takes(h, e.hopper) or best == null and not sure) else best
 
 func _drive(e: Ent, to: Vector2, speed: float, dt: float) -> bool:
 	var d := to - e.pos; if d.length() < 2.5: return true
@@ -915,16 +929,20 @@ func _harvester(e: Ent, dt: float) -> void:
 				elif e.cd <= 0.0:
 					var avoid := []
 					for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.auto: avoid.append(o.target)
-					var k := spice.seek(e.pos, avoid)
-					if k < 0: e.state = "home" if e.hopper > 0.0 else "idle"; e.cd = 5.0
+					var k := spice.seek(e.pos, avoid); if k < 0: k = spice.seek(e.pos, [])
+					if k < 0: e.state = "home" if e.hopper > 1.0 else "idle"; e.cd = 5.0   # the hud says why it is idle or waits
 					else: e.target = SpiceField.center(k); e.state = "go"
 			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, 7.0, dt): e.state = "dig"
 			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.nat.rich_at(e.target) < 0.03: e.state = "seek"; e.dig = false
 			"home":
 				e.dig = false
-				if e.cd <= 0.0: var b := _nearest_pad(e); e.pad = b.id if b else 0; pad = b; e.cd = 4.0
-				if pad and _drive(e, pad.center(), 8.0, dt): e.state = "unload"
-			"unload": if e.hopper <= 0.5: e.state = "seek"
+				if e.cd <= 0.0 and not (pad and _takes(pad, e.hopper)):   # what has room stays the goal, so that it never turns back and forth
+					pad = _haven(e, false); e.pad = pad.id if pad else 0; e.cd = 4.0; if pad == null: e.state = "wait"
+				if pad and (pad.kind == "hub" and pad.center().distance_to(e.pos) < 14.0 or _drive(e, pad.center(), 8.0, dt)): e.state = "unload"; e.cd = 8.0
+			"unload", "wait":
+				if e.hopper <= 1.0: e.state = "seek"; e.pad = 0; e.cd = 0.0
+				elif e.cd <= 0.0:   # nothing was taken for 8 s
+					var b := _haven(e, pad != null); e.cd = 5.0; e.state = "wait" if b == null else ("unload" if b == pad else "home"); if b: e.pad = b.id
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
 		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * mod("digging") * mod("harvesters") * dt, h.cap - e.hopper), 9.0); e.hopper += n; e.t = 0.6 if n > 0.0 else e.t
@@ -933,10 +951,11 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
 			if b.center().distance_to(e.pos) < 7.0:
-				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n
+				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if fac.home() and e.pos.distance_to(home()) < 16.0:
-			var n := minf(e.hopper, dt * 60.0); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
+			var n := clampf(minf(e.hopper, dt * 60.0), 0.0, maxf(0.0, floorf(_cap) - storage.get("raw_spice", 0) - e.dist)); e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
+			e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01: e.hopper = 0.0
 
 # ---------------------------------------------------------------- the giants
@@ -1070,7 +1089,7 @@ static func gap(kind: String, sub: String, at: Vector2, yaw: float, p: Vector2) 
 static func pace(sub: String, health: float) -> float: return Data.GIANTS[sub].speed * lerpf(0.45, 1.0, clampf(health * 1.4, 0.0, 1.0))
 func _giant(e: Ent, dt: float) -> void:
 	var d: Dictionary = Data.GIANTS[e.sub]; e.cd = maxf(0.0, e.cd - dt); e.t = maxf(0.0, e.t - dt); e.said = maxf(0.0, e.said - dt)
-	if e.lift > 0.0 and _flown(e): return
+	if e.lift > 0.0 and _flown(e) or e.lift <= 0.0 and parts.dev.still: return
 	if e.lift > 0.0:
 		if e.lift < 0.3 and e.cd <= 0.0:   # somebody built there in the meantime: another place, or it waits in the air
 			e.cd = 2.0; var rocky := terrain.is_rock(e.to.x, e.to.y)
@@ -1168,7 +1187,7 @@ func noises(lure := false) -> Array:
 	for b: Factory.B in fac.of("derrick"): if b.active: r.append([b.center(), 1.2, 0])
 	for b: Factory.B in fac.of("worm_pen"): r.append([b.center(), 0.4, 0])
 	for p: P in players.values():
-		if p.dead <= 0.0 and afoot(p) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and p.anim & 31 != Cords.HANG:   # nor whoever hangs on a cord
+		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and p.anim & 31 != Cords.HANG:   # nor whoever hangs on a cord
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
 	r.append_array(more); return r
 
@@ -1221,6 +1240,7 @@ static func steer_worm(ter: Terrain, pos: Vector2, yaw: float, want: float, dt: 
 func _rogue(at: Vector2) -> void: ach("worm_escape"); var e := spawn_worm(at, true); e.pos = at; e.state = "emerge"; e.t = 0.0
 
 func _worm(e: Ent, dt: float) -> void:
+	if parts.dev.still and e.state != "ride": return
 	e.t += dt; var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 	match e.state:
 		"roam":   # it swims by, `span` metres a second: hears, bites and is hurt by nothing
@@ -1255,7 +1275,7 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * (Data.JONAH.slow if parts.jonah.full(e.id) else 1.0) * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if exposed(p) and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
+			for p: P in players.values(): if exposed(p) and not parts.dev.unseen.has(p.peer) and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1306,7 +1326,7 @@ func _bite(e: Ent) -> void:
 			elif Data.GIANTS.has(o.sub) and e.sub == "old": toast("The %s was struck and limps. Bring it home to mend" % o.sub, "bad")
 		elif o.kind == "chariot": parts.chariots.bitten(o)
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if afoot(p) and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
+	for p: P in players.values(): if afoot(p) and not parts.dev.unseen.has(p.peer) and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and not b.kind in Factory.RAILS and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 	_seats()   # whoever was on what it cast down stands on the ground now, after the blow
 
@@ -1329,7 +1349,7 @@ func raid_budget() -> float: return Data.raid_size(level) * float(crew_def().rai
 func _raid_second() -> void:
 	if raid.is_empty():
 		if great and mod("raids") > 0.0: great = false; start_raid(rng.randi_range(0, 3), 2.2); return
-		if level >= 3: raid_t -= hostility() * mod("raids")
+		raid_t -= hostility() * mod("raids")
 		if raid_t <= 0.0: start_raid(); raid_t = rng.randf_range(Data.RAID_EVERY.x, Data.RAID_EVERY.y)
 		return
 	raid.t -= 1.0; var foes := count_ents("enemy"); raid.n = foes
@@ -1367,13 +1387,14 @@ func _foes(dt: float) -> void:
 	for e: Ent in ents.values():
 		if e.kind == "enemy": L.append(e)
 		elif e.kind == "guard": hold.append(e.pos)
-	if L.is_empty(): return
+	if L.is_empty() or parts.dev.still: return
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p): folk.append(p.p2())
+	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(p.p2())
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
-	a = _wits.step(dt, a, folk, hold, parts.scapegoat.bait(), parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
+	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Vector2(bait.x, bait.y) in folk: bait.z = -1.0
+	a = _wits.step(dt, a, folk, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += 13; continue
 		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; i += 13
@@ -1390,7 +1411,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
@@ -1426,7 +1447,7 @@ func _second() -> void:
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 and not resting() else 0.0))
 	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0 and mod("serpents") > 0.0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)
-	if level >= 6: rogue_t -= mod("serpents"); if rogue_t <= 0.0: rogue_t = rng.randf_range(2400.0, 3600.0); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
+	if level >= Data.ROGUE.rank: rogue_t -= mod("serpents"); if rogue_t <= 0.0: rogue_t = rng.randf_range(Data.ROGUE.every.x, Data.ROGUE.every.y); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
 	if not _laid: _laid = true; _lay_wrecks()
 	for p: P in players.values(): _hum(p)
 	_suits(); _wings(); _raid_second(); _towers(); _contracts_second(); _progress()
@@ -1521,6 +1542,11 @@ func _deliver(p: P, i: int) -> void:
 	if not c.on or storage.get(c.item, 0) < c.n: toast("Not enough %s in storage" % Data.ITEMS[c.item].name.to_lower(), "bad", p.peer); return
 	storage[c.item] -= c.n; credits += c.pay; rep[c.house] = minf(100.0, rep[c.house] + 10.0); contracts.remove_at(i); toast("Contract filled: +%s talents" % Data.fmt(c.pay), "good")
 
+## `loud` off: for all but the last of many at once.
+func rank_up(loud := true) -> void:
+	level += 1; if loud: emit.call("prophecy", level, 0)
+	happen("rank", "", [level]); if level == 3 and raids_won == 0: raid_t = minf(raid_t, 240.0)   # the guide asks for one
+	if level == 15: great = true; spawn_worm(Data.erg_center(7), true)
 var _grow := 0.0; var _thin := {}; var _legend := -1   ## seconds of wind not yet used, fields already called empty, steps already told
 var _laid := false
 func _progress() -> void:
@@ -1535,8 +1561,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. More manna falls with the dew, a storm brings it faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
-		level += 1; emit.call("prophecy", level, 0); happen("rank", "", [level]); if level == 3: raid_t = 240.0
-		if level == 15: great = true; spawn_worm(Data.erg_center(7), true)
+		rank_up()
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)
 	if l > _legend and _legend >= 0: toast("%s. The market takes %d %% more" % [Data.title(level, spice.extracted, spice.reserve), roundi(l * Data.LEGEND_DEPTH * 100.0)], "faith")
@@ -1561,7 +1586,8 @@ func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "stays", "salt", "covenant", "brought"]
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
-const FORMAT := 4
+## 5 since 0.5.2: the posts of scarlet cords, which 0.5.1 does not know and would take for damage as well.
+const FORMAT := 5
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
 func to_save(whole := true) -> Dictionary:

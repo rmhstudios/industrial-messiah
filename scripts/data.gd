@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.5.1"
+const VERSION := "0.5.2"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -55,6 +55,10 @@ const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues =
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
+## The host's side of the console, see Dev. slow, quick: how the world may go. mod: how much of anything in MODS. each: things in one command, most: of a kind in the world at a time. pieces: buildings and
+## pieces of rooms. goods, talents: what the stores take. small, large: of a raid. tries, wait: wrong words for rcon, and seconds until the next. words, letters, line: what one command may hold. name: letters of a world's name. lines: rows of a list.
+const DEV := {slow = 0.1, quick = 10.0, mod = 10.0, each = 16, most = {harvester = 24, thopter = 8, worm = 6, enemy = 64, beast = 48}, pieces = 30000, goods = 1000000, talents = 1e12, small = 0.1, large = 5.0,
+	tries = 5, wait = 60.0, words = 16, letters = 160, line = 512, name = 40, lines = 60}
 
 ## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
 ## the limits, too). more: part of crafts that give one more. fast: how much quicker machines are on withered land. lily: what dew lilies and wind flowers gain and lose.
@@ -560,9 +564,12 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## Seconds from raid to raid when no house is a friend, see Sim.hostility.
-const RAID_EVERY := Vector2(2000, 2900)
-## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
-static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
+const RAID_EVERY := Vector2(1200, 1800)
+const RAID_FIRST := 1800.0   ## and to the very first, whatever your rank is: nobody plays for hours and meets nobody
+## Raiders' worth of trouble for one person at a rank. Two come to look at a newcomer, three at rank 3, a finished planet draws two dozen.
+static func raid_size(rank: int) -> float: return 3.0 + (rank - 3) * (1.6 if rank > 3 else 0.5)
+## Serpents that nobody called and that want your buildings: from which rank on, and seconds from one to the next.
+const ROGUE := {rank = 4, every = Vector2(1500, 2400)}
 const LIGHT_DMG := 18.0
 const HEAVY_DMG := 42.0
 const WORM_HP := 900.0

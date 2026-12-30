@@ -11,6 +11,7 @@ const LAYERS := [[8.0, 15.0], [16.0, 46.0], [32.0, 125.0], [16.0, 170.0], [64.0,
 const GRASS := {0: [0.625, 0.62, "tuft", Vector2(10, 15)], 1: [0.8, 0.66, "tuftfar", Vector2(36, 46)], 2: [1.6, 1.12, "tuftfar", Vector2(100, 125)], 7: [3.2, 2.0, "tuftfar", Vector2(180, 230)]}
 const SHADE := 0.88      ## how big that shape is beside the crown, so that the outer leaves stay in the light
 const PER_FRAME := 5
+const BACK := 60.0       ## metres the camera may be away from the middle, see Player._away
 const TREE := 52.0       ## metres to which trees show every leaf, at model detail 1
 const BLOOM := 44.0      ## the same for flowers
 const LOOSE := 1100.0    ## leaves that lie about or fall at the same time
@@ -102,7 +103,7 @@ func _sow(k: Vector3i) -> void:
 		var mm := Mats.multi(Mats.model(g[2])[0].mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x] = mm.multimesh; mm.free()
 	var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var lo := 1e9; var hi := -1e9; for i in 25: var y: float = w.terrain.height(mid.x + (i % 5 - 2) * s * 0.25, mid.z + (i / 5 - 2) * s * 0.25); lo = minf(lo, y); hi = maxf(hi, y)
 	var e := 1.0 + s * 0.06; m.multimesh = _beds[k.x]; m.material_override = _green; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = mid; m.custom_aabb = AABB(Vector3(-s * 0.5 - 1.0, lo - e, -s * 0.5 - 1.0), Vector3(s + 2.0, hi - lo + e * 2.0 + 1.5, s + 2.0))
-	m.set_instance_shader_parameter("span", Vector4(8, 24, g[3].x * far, g[3].y * far) if k.x == 2 else Vector4(0, 0, g[3].x * far, g[3].y * far)); m.set_instance_shader_parameter("cell", Vector2(g[0], g[1])); m.visibility_range_end = g[3].y * far + s
+	m.set_instance_shader_parameter("span", Vector4(8, 24, g[3].x * far, g[3].y * far) if k.x == 2 else Vector4(0, 0, g[3].x * far, g[3].y * far)); m.set_instance_shader_parameter("cell", Vector2(g[0], g[1]))   # how far it is seen the shader says, from the middle. Squares outside are taken away
 	m.visible = true; if not m.is_inside_tree(): add_child(m)
 	_f[k] = {nodes = [m]}; nat.planted(k)
 ## Where grass may grow, for the graphics card.
@@ -121,7 +122,7 @@ func _grow(k: Vector3i) -> void:
 	var s: float = LAYERS[k.x][0]; var L := nat.field(mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
 	for i in range(0, L.size(), 2):
 		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; if k.x == 6: for a in range(0, v.size(), 12): for b in [0, 1, 2, 4, 5, 6, 8, 9, 10]: v[a + b] *= SHADE
-		var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s; if span.x > s: m.visibility_range_begin = span.x - s
+		var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s + BACK; if span.x > s + BACK: m.visibility_range_begin = span.x - s - BACK
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if k.x == 6 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.layers = 1; add_child(m); nodes.append(m)
 		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
@@ -135,7 +136,9 @@ func _span(l: int, n: String, q: float) -> Vector4:
 	if n == "deadtree": return Vector4(0, 0, t * 0.92, t * 1.06) if l == 4 else Vector4(t * 0.86, t, 620, 700)
 	return Vector4(t * 0.86, t, 1420, 1500) if n.ends_with("far") else Vector4(0, 0, t * 0.92, t * 1.06)
 
+## c: the middle of what grows thick, see World.middle.
 func update(c: Vector3, dt: float, all := false) -> void:
+	RenderingServer.global_shader_parameter_set("middle", c)
 	if not _staged:   # paths people have worn since, once around in ten seconds
 		_trod += dt; if _trod > 10.0 / PATHS: _trod = 0.0; nat.room(w.tv.traffic, _path, PATHS); _path = (_path + 1) % PATHS; if _path == 0: _rooms()
 	_t += dt; if _t > TICK and not _staged: _t = 0.0; _piece = 0
@@ -219,7 +222,7 @@ func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true)
 func census(c: Vector3) -> Dictionary:
 	var r := {}
 	for k: Vector3i in _f: for m: MultiMeshInstance3D in _f[k].nodes:
-		var d := m.position.distance_to(Vector3(c.x, 0, c.z)); if d > m.visibility_range_end or d < m.visibility_range_begin: continue
+		var d := m.position.distance_to(Vector3(c.x, 0, c.z)); var s: Vector4 = m.get_instance_shader_parameter("span"); if d > s.w + side(k.x) or d < s.x - side(k.x): continue
 		var mesh := m.multimesh.mesh; var t := 0; for i in mesh.get_surface_count(): t += mesh.surface_get_array_index_len(i) / 3
 		var n := "%d %s" % [k.x, (KIND + ["tuft", "tuftfar"]).filter(func(q): return Mats.model(q)[0].mesh == mesh)[0]]; var o: Array = r.get(n, [0, 0.0]); r[n] = [o[0] + m.multimesh.instance_count, o[1] + m.multimesh.instance_count * t / 1000.0]
 	return r

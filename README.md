@@ -31,17 +31,18 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump | B | build |
-| Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
+| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it | B | build |
+| Ctrl | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
-| Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
+| Alt | dash, also in the air. Three breaths, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
 | O | tablets: carve what you built, lay it again | S, on a serpent | hold it back, so that others can climb on |
+| the key left of 1 | developer console: [docs/CONSOLE.md](docs/CONSOLE.md) | | |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
@@ -143,6 +144,8 @@ For an always-on world:
 
 Started again with the same name, it goes on with the same world. `--fresh` starts a new one. While nobody is on it, the world waits. Setting one up: [docs/SERVER.md](docs/SERVER.md).
 
+`--exec "map 1; sv_cheats 1; noclip"` runs lines of the console as soon as the game is up.
+
 Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 
 ## Develop
@@ -157,4 +160,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To publish a new version, raise `VERSION` in `scripts/data.gd` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A new version collects several changes, see rule 13 in CLAUDE.md. To publish it, raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot` and merge to `main`: CI puts builds for all three systems under Releases, with the titles of all pull requests merged since the last version as its notes.

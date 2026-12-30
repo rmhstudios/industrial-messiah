@@ -7,7 +7,7 @@ func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); for q in [["art", "title.jpg"], ["sky_t", "title_sky.jpg"], ["cut_t", "title_cut.png"]]: m.set_shader_parameter(q[0], load("res://assets/ui/" + q[1]))
 	bg.material = m; get_viewport().disable_3d = true; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
-	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); go("home"); Sfx.music("title")
+	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 16, UI.AMBER, "body", 600); note.add_theme_color_override("font_outline_color", UI.INK); note.add_theme_constant_override("outline_size", 8); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); go("news" if Settings.updated() else "home"); Sfx.music("title")
 func _exit_tree() -> void: lan.close(); hud_tools.free()
 func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
@@ -25,7 +25,8 @@ var booth: Booth
 ## Controller, see pad.gd
 func pad_root() -> Control: return panel
 var legal := 0   ## which half of the credits
-const THANKS := [
+var told := 0   ## which version of News
+const THANKS := [["Creator", "RMH Studios"],
 	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
 	["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
 	["Letters", "Nunito, Forum, Jost and DejaVu Sans"], ["Engine", "Godot Engine, with godot-rust"], ["Verses", "The King James Bible"]]
@@ -51,7 +52,7 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); var saves := Saves.list(); var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
 		if saves.size() > 0: row.add_child(_word("Continue", func(): _host({save = saves[0].name}), 42))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"]]: if q[1] != "load" or saves.size() > 0: row.add_child(_word(q[0], go.bind(q[1])))
-		for q in [["Credits", go.bind("credits")], ["Settings", go.bind("settings")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
+		for q in [["What's new", go.bind("news")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
@@ -80,6 +81,12 @@ func go(p: String, anim := true) -> void:
 				else:
 					c.add_child(UI.scroll(l, Vector2(680, 460)))
 					_fill(l)
+			"news":
+				sz = Vector2(760, 640); _top(c, "What's new"); var l := UI.v(10); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var all := News.ALL.slice(0, News.SHOWN)
+				c.add_child(UI.tabs(all.map(func(q): return q[0]), told, func(i): told = i; go("news", false))); c.add_child(UI.scroll(l, Vector2(680, 460)))
+				for q in all[told][1]:
+					var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); l.add_child(d)
+					if q[1] != "": t.add_child(UI.wrap(UI.label(q[1], 15), 610))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
 			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)

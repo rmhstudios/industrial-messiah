@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", cords = "res://scripts/client/features/cords.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", cords = "res://scripts/client/features/cords.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -49,6 +49,7 @@ func setup(d: Dictionary) -> void:
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
+	if not title: Con.w = self
 	sky.clock = st.clock; sky.update(); if warms(): var q := Warm.new(); q.w = self; add_child(q)
 ## Does it show everything once before play starts, see Warm?
 static func warms() -> bool: return DisplayServer.get_name() != "headless" or Probe.on
@@ -56,16 +57,30 @@ func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0; Voice.leave(self); Sfx.leave()
+	if Con.w == self: Con.w = null
+	if Con.w == null: Engine.time_scale = 1.0   # else the next garden stands already and has its own
+	Voice.leave(self); Sfx.leave()
+	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
+	for t in daubs.tex: t.texture_rd_rid = RID()
+	RenderingServer.call_on_render_thread(daubs.release)
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot], [Net.swift, _swift]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
-## The brush marks turn with the view, so they lie on the world and not on the glass.
+var daubs := Daubs.new()
+## The brush marks lie on the world and not on the glass: Daubs keeps each on its place. Where it cannot, they at least turn with the view.
 func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
+	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
+	if c.compositor and on != c.compositor.compositor_effects.has(daubs):
+		var l := c.compositor.compositor_effects
+		if on: l.append(daubs)
+		else: l.erase(daubs)
+		c.compositor.compositor_effects = l
+	var laid := on and daubs.ready(); if laid != (_pm.get_shader_parameter("held") == true):   # without a picture behind it a texture must not reach the shader
+		_pm.set_shader_parameter("held", laid); for i in 2: _pm.set_shader_parameter(["seeds_a", "seeds_b"][i], daubs.tex[i] if laid else null)
 func _opts() -> void:
-	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post); _pm.set_shader_parameter("paint", 1.0 if Settings.v.brush > 0 else 0.0); _pm.set_shader_parameter("small", Settings.v.brush > 1)
+	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
 func feature(id: String) -> Feature: return features.get(id)
@@ -106,21 +121,26 @@ func hidden(id: int) -> bool: var f = feature("games"); return f != null and f.h
 ## Do you decide about the rules of this world? See Sim.chief.
 func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
 
+## The middle of all that is drawn finer or thicker close by. From behind that is you and not the camera: else the thick grass would end at your feet,
+## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
+func middle() -> Vector3:
+	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
+	return p.pos + Vector3.UP * 1.6
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
-func build_cost(type: String) -> Dictionary: return Data.scaled(Data.build_cost(type, _gifts(), covenant), mod("build_cost"))
+func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scaled(Data.build_cost(type, _gifts(), covenant), mod("build_cost"))
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", [])
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
 ## What a whole line costs. The first of them are gifts, as long as there are any.
-func line_cost(type: String, path: Array) -> Dictionary: return Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
+func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
-func tech_cost(id: String) -> float: return Data.tech_cost(id, crew) * mod("research")
+func tech_cost(id: String) -> float: return 0.0 if gratis else Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
 static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.look)
@@ -141,6 +161,7 @@ func pack_load() -> int:
 	for i in k: n += k[i]
 	return n
 func cant_afford(cost: Dictionary, n := 1) -> String:
+	if gratis: return ""
 	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
 	return ""
 ## The nearest good spice in a claimed field, on the side you come from.
@@ -194,8 +215,9 @@ func _air(c: Vector3) -> void:
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
-	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, 0.25 if soft else 0.5); return
-	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, 0.25 if soft else (0.45 if spd < 3.0 else 0.8))
+	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
+	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, v); return
+	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
 func _on(m: String, d: Variant) -> void:
 	match m:
@@ -261,13 +283,13 @@ func gone(id: int, violent: bool, quiet := false) -> void:
 
 ## An enemy's blow reaches you. d: [damage, from, melee, who, reach]. You decide what became of it, then tell the host.
 func _struck(d: Array) -> void:
-	if player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
+	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
 	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
-	if n > 0.0: me_[2] = maxf(0.0, me_[2] - n); _on("hurt", [n, d[1]])
+	if n > 0.0: me_[2] = maxf(float(ward), me_[2] - n); _on("hurt", [n, d[1]])
 	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()
 
 func _fx(n: String, p: Vector3, x: Variant) -> void:
@@ -315,21 +337,40 @@ func _drums(dt: float, c: Vector3) -> void:
 		Sfx.play("drum", p + Vector3.UP, 1.4); shake(0.22 * (1.0 - clampf(d / 45.0, 0.0, 1.0)))
 		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); tv.ripple(p, 4.2, 0.62, 0.055)
 
+## A garden is finished and the next begins. That is a deed, and no world in which a cheat has had an effect gives one. st: of the one that ended, or of the
+## one that follows it, which bears the same mark.
+static func onward(st: Dictionary) -> void:
+	var d: Variant = st.get("parts", {}).get("dev"); if d is Dictionary and d.get("cheated") == true: return
+	Settings.profile.planets += 1; Settings.save(); Settings.unlock("ng_plus")
+## By the console, see features/dev.gd: how fast time goes by, whether building costs nothing, and 2: nothing hurts you, 1: you are hurt but never fall.
+var speed := 1.0; var gratis := false; var ward := 0
+var strides := 1   ## A player never moves by more than Player.STEP at once. When time is made to run faster they take several in a picture, or the world would outrun them. At most 4: a machine that is slow as well does not get slower by it
+## A host that does not manage its `host_timescale` falls behind its own word, and a guest that went by the word would run ahead of all that arrives: what moves would
+## stand, then leap. So a guest goes by the stamps, by how much of the host's time comes in every two seconds, once that is clearly less. Never below 1: a host that is
+## merely slow is waited for as it always was.
+var pace := 1.0; var _from := -1.0; var _span := 0.0; var _paced := 1.0; var _newest := -1.0; var _still := 0.0
+func _keep_pace(real: float) -> float:
+	_still = 0.0 if ents._stamp != _newest else _still + real; _newest = ents._stamp
+	if speed != _paced or speed <= 1.0 or ents._stamp < _from: _paced = speed; pace = speed; _from = ents._stamp; _span = 0.0; return pace
+	if _still > 0.5: _from = ents._stamp; _span = 0.0; return pace   # silence is no pace: the line or the host waits, and what comes after it is measured anew
+	_span += real; if _span < 2.0: return pace
+	var seen: float = (ents._stamp - _from) / _span; pace = clampf(seen, 1.0, speed) if seen < speed * 0.9 else speed; _from = ents._stamp; _span = 0.0; return pace
 var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return
-	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); moves += 1; passed = dt; var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
+	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1 * maxf(1.0, speed)); moves += 1; passed = dt; var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
-	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
-	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
+	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)
+	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, c); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
-	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
+	Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
+	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02 and not player.within; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

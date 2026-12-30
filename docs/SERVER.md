@@ -16,6 +16,22 @@ Let UDP 24545 through the firewall, at the provider too. Players pick *Join a cr
 
 Set a password, or whoever finds the address can join: `--password "..."`, or the environment variable `MESSIAH_PASSWORD`, which other users of that machine cannot see in the list of programs. Players enter it below the address. It is never sent, only a proof that they know it. The rest of the traffic is not encrypted, so do not reuse one that matters.
 
+## Command it from the game
+
+Give the server a word of its own, long and random, with `--rcon "..."` or the environment variable `MESSIAH_RCON`. Without one nobody can. Join, open the console with the key left of 1, and:
+
+```
+rcon_password "the word"
+rcon status
+rcon kick Asher
+rcon say Back in five minutes
+rcon save
+```
+
+The word never crosses the line. After five wrong ones that player and their address wait a minute.
+
+What the server runs by itself for every world stands in `cfg/server.cfg`, beside the folder `saves`: one command a line, for example `sv_plagues 0`. All of them: [CONSOLE.md](CONSOLE.md).
+
 ## Keep it running (Linux with systemd)
 
 Put the game in `/opt/messiah`, make a user for it, and save this as `/etc/systemd/system/messiah.service`:

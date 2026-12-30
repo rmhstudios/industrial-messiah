@@ -220,7 +220,8 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 			float t = max(gears.x - c.z, 0.0), kick = anim == 13 ? 0.16 * smoothstep(0.0, 0.025, t) * exp(-t * 7.0) : 0.42 * smoothstep(0.0, 0.04, t) * exp(-t * 1.8); mat3 m = about_y(mix(c.x, c.y, ease5(0.0, 1.3, since))); to = m * vec3(0.0, 0.0, kick); return m * about_x(kick * (anim == 13 ? 0.22 : 0.10)); }
 		case 14: { float a = 0.4189; vec2 d = normalize(sun.xz + 1e-5); float q = gears.w, s_ = sin(q), k = 1.0 - cos(q); vec3 x = vec3(d.y, 0.0, -d.x);   // leans to the sun
 			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
-		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (smoothstep(0.04, 0.50, f) - smoothstep(0.54, 1.0, f)); to.x = 0.03 * sin(work * T60 * 24.0) * act * smoothstep(0.0, 2.0, to.y); break; }   // the pod floats up its rails and settles again
+		case 15: to = vec3(0.03 * sin(work * T60 * 24.0) * act, 25.0 * fract(work / 6.0), 0.0); break;   // baskets 25 m apart, STEP in eden.py: each goes up to the place of the next one, then it starts over, and nobody sees that
+		case 33: return about_y(TIME * 0.006 + seed * 6.28);   // a cloud turns, hardly to be seen
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
 		case 32: return beast(c, v, uv, uv2, from, to);

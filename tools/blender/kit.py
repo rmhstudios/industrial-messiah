@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, Euler
 COL = dict(laurel=(.30,.42,.16), laurel2=(.42,.52,.26), twig=(.30,.20,.12), drupe=(.25,.20,.30), bloom1=(.95,.55,.55), bloom2=(.95,.86,.70), bloom3=(.70,.60,.92), band=(.80,.62,.42), cape=(.42,.34,.25), pearl=(.95,.92,.88), holy=(1,1,1), gleam=(1,1,1), flame=(1,.4,.15), stem=(.12,.45,.2), hollow=(0,0,0), peach=(.95,.62,.42), lilac=(.58,.48,.85), eye=(.95,.55,.06), iris=(.20,.08,.03), pupil=(.02,.01,.015), sclera=(.88,.82,.76), lip=(.46,.23,.17), hairlight=(.34,.18,.09), wool=(.40,.27,.17), stubble=(.37,.23,.16), hair=(.24,.12,.06), sash=(.42,.07,.07), halo=(1,.80,.38), gild=(.80,.55,.18), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
     armour_a=(.68,.58,.44), armour_b=(.46,.42,.36), armour_c=(.46,.17,.10), paint=(.68,.58,.44), paint2=(.46,.42,.36), oxide=(.46,.17,.10), stone=(.60,.51,.40), enamel=(.92,.86,.74), pane=(.10,.16,.18), tube=(.10,.16,.18), paper=(.70,.60,.42),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24), pilgrim=(.80,.62,.56),
-    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), strut=(.12,.115,.11), pit=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
+    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), cloud=(.92,.91,.96), dawn=(1,.84,.50), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), strut=(.12,.115,.11), pit=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
 def mat(n):
     m = bpy.data.materials.get(n)
     if not m:
@@ -49,8 +49,8 @@ THIN = .055   # metres. Thinner tubes than this are rails, rungs and cables
 class Model:
     def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar. grime: most dirt a corner holds
         bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.grime = 1.; s.size = 1.; s.part('body')
-    def part(s, name, at=(0,0,0), parent=None):
-        s._rig = None; s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
+    def part(s, name, at=(0,0,0), parent=None, fine=0):   # fine: longest edge in this part, if it is not that of the others
+        s._rig = None; s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent, fine=fine); s.parts[name] = s.cur; return s
     def rig(s, code=0, at=(0,0,0)):
         """What is made from here on turns or slides about `at` while the building works. code: see case 9 of clockwork() in surf.gdshaderinc. rig() ends it."""
         s._rig = (code, *at) if code else None; return s
@@ -131,14 +131,14 @@ class Model:
             bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p['at'] = p['at']*s.size; bm.transform(Matrix.Translation(p['at']) @ Matrix.Scale(s.size, 4)); L.append(bm)
         lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length
         far = far or min(max(size*.16, .05), 2.2); fine = fine or getattr(s, 'fine', 0) or max(size*.055, .10)
-        for bm in L:
+        for bm, p in zip(L, s.parts.values()):
             for _ in range(3):
-                es = [e for e in bm.edges if e.calc_length() > fine]
+                es = [e for e in bm.edges if e.calc_length() > (p['fine'] or fine)]
                 if not es or len(bm.faces) > 40000: break
                 bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
             bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         ground = bmesh.new(); r = size*2; q = [ground.verts.new((x*r, y*r, -.02 if lo.z < -.3 else lo.z-.001)) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))]; ground.faces.new(q); sits = lo.z < -.3
-        baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, size*.0006 + .001, light={k: p['mats'].index('gleam') for k, p in enumerate(s.parts.values()) if 'gleam' in p['mats']}); ground.free(); objs = {}
+        baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, getattr(s, 'lift', 0) or size*.0006 + .001, light={k: p['mats'].index('gleam') for k, p in enumerate(s.parts.values()) if 'gleam' in p['mats']}); ground.free(); objs = {}
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:

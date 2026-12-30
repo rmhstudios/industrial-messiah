@@ -768,27 +768,50 @@ def smelter(M):
     lamp(M, (.98,1.36,2.30), .08)
 @model
 def seller(M):
-    # the same as a machine you build, eight metres wide: arches in rings, a ramp that winds up, a top nobody has finished. What it sells rises through the middle
-    M.fine = 1.1; rng = random.Random(5); plinth(M, 8, .28); z = .24; r = 3.42; T = []
+    # the machine you build: eight metres wide, and its top reaches unto heaven (Genesis 11:4). Five steps of arches, on them a shaft of open floors, all of brick, one ramp from the
+    # grass to the clouds. HEAVEN lies above the 260 m nobody flies over (native/src/ride.rs), so no one ever sees where it ends. What it sells rises through the middle
+    M.fine = 1.1; M.lift = .010; rng = random.Random(5); plinth(M, 8, .28); z = .24; r = 3.42; T = []; HEAVEN = 288.
     for k, h in enumerate((1.62,1.48,1.36,1.24,1.12)):
-        T.append((r, z)); r2 = r*.815; top = z+h; inn = .92; n = (12,11,9,8,6)[k]; M.lathe('stone' if k % 2 == 0 else 'marble', (0,0,z), [(r,0),(r*.985,.12),(r*.965,h-.16),(r*1.01,h-.12),(r*1.01,h),(inn if k == 4 else r2*.95,h)]+([(inn,h-1.6)] if k == 4 else []), 48); M.lathe('concrete2', (0,0,z), [(r*.98,h*.70),(r*1.0,h*.71),(r*1.0,h*.75),(r*.98,h*.76)], 48)
+        T.append((r, z)); r2 = r*.945; top = z+h; inn = 1.02; n = (12,11,10,9,8)[k]; M.lathe('stone' if k % 2 == 0 else 'marble', (0,0,z), [(r,0),(r*.985,.12),(r*.965,h-.16),(r*1.01,h-.12),(r*1.01,h),(inn if k == 4 else r2*.95,h)]+([(inn,h-1.6)] if k == 4 else []), 48); M.lathe('concrete2', (0,0,z), [(r*.98,h*.70),(r*1.0,h*.71),(r*1.0,h*.75),(r*.98,h*.76)], 48)
         for i in range(n):
             a = (i+.5)*tau/n+k*.4; o = Vector((cos(a), sin(a), 0)); w = r*tau/n; q = math.degrees(a)+90
-            if k == 0 and min(abs((a+pi/4*0) % (pi/2)), pi/2-(a % (pi/2))) < .30: continue   # the gates stand here
+            if k == 0 and min(a % (pi/2), pi/2-(a % (pi/2))) < .30: continue   # the gates stand here
             arch(M, 'concrete2', o*r*.975+Vector((0,0,z+.10)), w*.50, h*.60, .16, w*.11, q, 6); M.box('glow' if rng.random() < .30 else 'dark', o*r*.955+Vector((0,0,z+.10)), (w*.50,.12,h*.52), rot=(0,0,q), bevel=0, plain=True)
         z = top; r = r2
     for i in range(4): a = i*pi/2; o = Vector((cos(a), sin(a), 0)); q = math.degrees(a)+90; arch(M, 'marble', o*3.44+Vector((0,0,.24)), 1.24, 1.50, .62, .20, q, 8); M.box('dark', o*3.40+Vector((0,0,.24)), (1.24,.30,1.18), rot=(0,0,q), bevel=0, plain=True); M.ball('gild', o*3.62+Vector((0,0,1.98)), .09, seg=10)
     def at(t):   # radius and height of the ramp, which follows the steps of the tower
         zz = .24+t*(z-.24); k = max(i for i, (_, b) in enumerate(T) if zz >= b-1e-6); a, b = T[k]; c = T[k+1] if k < 4 else (r, z); u = (zz-b)/(c[1]-b); return a*.965+(c[0]*.98-a*.965)*max(0, u-.80)/.20, zz
-    P = [(-.55+t*tau*2.6, *at(t)) for t in [i/190 for i in range(181)]]; bm = bmesh.new(); S = [[bm.verts.new((cos(a)*q, sin(a)*q, h)) for q, h in ((R-.35,Z-.10),(R+.44,Z-.10),(R+.44,Z+.22),(R+.36,Z+.22),(R+.36,Z),(R-.35,Z))] for a, R, Z in P]
-    for a, b in zip(S, S[1:]): [bm.faces.new((a[j], b[j], b[(j+1) % 6], a[(j+1) % 6])) for j in range(6)]
-    bm.faces.new(S[0]); bm.faces.new(S[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'concrete2', bm, smooth=False)
-    for i in range(9): a = i*tau/9; o = Vector((cos(a), sin(a), 0)); h = .5+.75*rng.random(); M.tube('marble', [o*1.32+Vector((0,0,z-.1)), o*1.34+Vector((0,0,z+h*.6)), o*1.20+Vector((0,0,z+h+.25))], .10, 6, .06)
-    for a, l in ((.9,1.35),(3.5,1.05)):   # cranes that have waited since the tongues were confused
-        o = Vector((cos(a), sin(a), 0)); b = o*1.22+Vector((0,0,z)); u = Vector((0,0,1)); M.tube('hull2', [b, b+u*1.7], .06, 6); M.tube('hull2', [b+u*1.35-o*.5, b+u*1.6, b+u*1.95+o*l], .05, 6); M.tube('steel', [b+u*1.95+o*l, b+u*.75+o*l], .015, 4); M.box('marble', b+u*.45+o*l, (.26,.26,.28), bevel=.01, plain=True)
-    M.part('pod', (0,0,2.6)); M.lathe('gild', (0,0,2.6), [(.02,0),(.42,.02),(.62,.20),(.68,.46),(.62,.46),(.52,.22),(.02,.10)], 26); M.lathe('glow', (0,0,2.6), [(.02,.34),(.60,.34),(.56,.46),(.02,.62)], 24)   # a golden basket, full of light
-    for i in range(4): a = i*tau/4+.4; M.tube('gild', [(cos(a)*.64,sin(a)*.64,3.04),(cos(a)*.52,sin(a)*.52,3.75),(0,0,4.18)], .035, 6)
-    M.ball('gild', (0,0,4.24), .11, seg=12); M.lathe('gild', (0,0,2.6), [(.69,.40),(.73,.43),(.69,.47)], 26)
+    def ramp(P, m, hem):   # hem: how far it hangs down
+        bm = bmesh.new(); S = [[bm.verts.new((cos(a)*q, sin(a)*q, h)) for q, h in ((R-.35,Z-hem),(R+.44,Z-hem),(R+.44,Z+.22),(R+.36,Z+.22),(R+.36,Z),(R-.35,Z))] for a, R, Z in P]
+        for a, b in zip(S, S[1:]): [bm.faces.new((a[j], b[j], b[(j+1) % 6], a[(j+1) % 6])) for j in range(6)]
+        bm.faces.new(S[0]); bm.faces.new(S[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm, smooth=False)
+    P = [(-.55+t*tau*2.6, *at(t)) for t in [i/190 for i in range(191)]]; ramp(P, 'concrete2', .10)
+    # the shaft. Every floor is a ring on seven arches, open between thick piers, so that the light in it shows. They grow longer and thinner upwards
+    M.part('shaft', (0,0,0), fine=99); F = []; b = z; k = 0
+    wide = lambda h: 2.55-.45*((h-z)/(HEAVEN-z))**.8
+    while b < HEAVEN: h = 5.2+5.2*(b-z)/(HEAVEN-z); F.append((b, h)); b += h
+    for k, (b, h) in enumerate(F):
+        R = wide(b); m = 'concrete2' if k % 2 else 'brick'; n = 7; w = R*tau/n; gold = k % 6 == 5
+        M.lathe('gild' if gold else m, (0,0,b+h-.62), [(R*.74,0),(R*1.0,0),(R*1.07,.14),(R*1.07,.44),(R*.74,.62),(R*.74,0)], 14)
+        for i in range(n):
+            a = (i+.5*(k % 2))*tau/n; o = Vector((cos(a), sin(a), 0)); q = math.degrees(a)+90; M.box(m, o*R*.90+Vector((0,0,b-.02)), (w*.66,R*.17,h-.60), taper=(.90,.94), rot=(0,0,q), bevel=0, plain=True)
+            if k > 5: M.box(m, o*R*.90+Vector((0,0,b+h-1.32)), (w*.60,R*.16,.72), taper=(1.62,1.1), rot=(0,0,q), bevel=0, plain=True); continue   # up there a capital does for an arch
+            a += .5*tau/n; o = Vector((cos(a), sin(a), 0)); q = math.degrees(a)+90; arch(M, m, o*R*.89+Vector((0,0,b+h-.62-w*.86)), w*.42, w*.62, R*.16, w*.18, q, 3)
+    a0 = P[-1][0]; Q = [(a0, P[-1][1], z)]; turn = 12   # steeper as it goes on, one turn to a floor
+    for b, h in F: a = Q[-1][0]; Q += [(a+(i+1)*tau/turn, wide(b+h*(i+1)/turn), b+h*(i+1)/turn) for i in range(turn)]
+    ramp(Q, 'concrete2', 1.1); ring_(M, 'gild', (0,0,z+.05), (0,0,1), 2.62, .08, 28, 6)
+    # golden baskets full of light, one every 25 m. All go up by one place, then it starts over (15 in clockwork): the lowest comes out of the steps, the highest goes into the cloud
+    M.part('pod', (0,0,0), fine=99); STEP = 25.
+    for j in range(12):
+        z0 = 2.6+j*STEP; M.lathe('gild', (0,0,z0), [(.02,0),(.42,.02),(.62,.20),(.68,.46),(.62,.46),(.02,.10)], 12); M.lathe('glow', (0,0,z0), [(.60,.34),(.56,.46),(.02,.72)], 12)
+        for i in range(4): a = i*tau/4+.4; M.tube('gild', [(cos(a)*.64,sin(a)*.64,z0+.44),(cos(a)*.52,sin(a)*.52,z0+1.15),(0,0,z0+1.58)], .035, 4)
+        M.ball('gild', (0,0,z0+1.64), .11, seg=8)
+    # heaven, from below: a bank of cloud in round heaps, and light around the place where the tower goes in
+    M.part('cloud', (0,0,HEAVEN), fine=12.); rr = random.Random(11); C = [(0,0,17,21,'cloud')]
+    for n, d, r0, up, m in ((6,11,8.5,1.5,'dawn'),(7,25,16.,9.,'cloud'),(10,41,13.,5.,'cloud'),(12,54,9.,2.5,'cloud')):
+        for i in range(n): a = (i+rr.uniform(-.2,.2))*tau/n+d; e = d*rr.uniform(.92,1.06); q = r0*rr.uniform(.86,1.2); C.append((cos(a)*e, sin(a)*e*.78, up+q*.28+rr.uniform(-1,1.4), q, m))
+    for x, y, h, q, m in C: M.ball(m, (x,y,HEAVEN+h), q, (1.12,1.12,.80), seg=14)
+    for q, w, h in ((3.5,.40,-1.8),(5.0,.20,-1.0)): ring_(M, 'halo', (0,0,HEAVEN+h), (0,0,1), q, w, 28, 6)
 @model
 def babel(M):
     # the tower, 150 m and not finished. One ramp winds up through rings of arches; the top is bare ribs and cranes

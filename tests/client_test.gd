@@ -175,7 +175,7 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
@@ -528,6 +528,53 @@ func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
+
+# ---------------------------------------------------------------- wings
+func bird_(w: World, kind: String, at: Vector2) -> Sim.Ent:
+	var s: Sim = Net.sim; var e := s.spawn(kind, at); e.maxhp = 200.0; e.hp = 200.0; e.y = s.terrain.at(at).y; e.state = "idle"; for i in 120: if not w.ents.view.has(e.id): await frames(1)
+	return e
+## The silver dove by its keys: up by beating, on by gliding, breath out and in, down again, and off it in the air.
+func test_wings_flown() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); p.pos = s.terrain.at(c); var cab: bool = Settings.v.cab; Settings.v.cab = false; var e: Sim.Ent = await bird_(w, "dove", c + Vector2(4, 0))
+	var high := func() -> float: return p.vy - s.terrain.height(p.vpos.x, p.vpos.y)
+	await seconds(0.3); ok(p.target.get("text", "") == "Fly silver dove", "offered: %s" % p.target); ok(not f.gauge.visible, "no breath on foot"); p.command("use"); await frames(2); ok(p.vehicle == e.id and e.driver == 1, "on it"); ok(f.gauge.visible and p.pad_mode() == "soar" and f.hint().contains("{beat}") and not f.hint().contains("seize"), "a gauge and its keys: %s" % f.hint())
+	var node: Node3D = w.ents.view[e.id].node; ok(node.get_node("handR").transform.origin.distance_to(node.get_node("armR").transform.origin) > 0.3 and w.ents.view[e.id].rest > 0.9, "it stands with its wings let down"); p.yaw = 0.7; p.pitch = 0.1; key_(KEY_SPACE, true); await seconds(5.0); key_(KEY_SPACE, false)
+	ok(high.call() > 8.0, "five seconds of beating: %.1f m up" % high.call()); var had: float = f.gauge.value; ok(had < 0.95, "which costs breath: %.2f" % had); ok(w.ents.view[e.id].rest < 0.05 and w.ents.view[e.id].gear < 0.3, "wings out, feet in"); var me: Dictionary = w.ents.people[1]; ok(me.act == Figures.SIT and me.at.distance_to(node.transform * (Flyer.BIRDS.dove.pilot as Transform3D).origin) < 0.02, "and you are seen on its back: %d" % me.act)
+	p.pitch = 0.0; var y := p.vy; await seconds(2.0); ok(f.gauge.value > had, "gliding brings it back: %.2f" % f.gauge.value); ok(y - p.vy < 9.0, "%.1f m lost in two seconds" % (y - p.vy)); ok(p.p2().distance_to(e.pos) < 2.0 and e.y > 1.0, "the host has it there too")
+	key_(KEY_S, true); for i in 1500: if not w.ents.view[e.id].stands: await frames(1)
+	key_(KEY_S, false); ok(w.ents.view[e.id].stands and high.call() < 0.2, "spread wings bring it down: %.2f m" % high.call()); var hp: float = w.my_stat()[2]; p.command("use"); await frames(2); ok(p.vehicle == 0 and not f.gauge.visible and w.my_stat()[2] == hp, "off, unhurt")
+	await seconds(0.5); p.pos = s.terrain.at(e.pos + Vector2(3, 0)); await seconds(0.3); p.command("use"); await frames(2); ok(p.vehicle == e.id, "on again: %s" % p.target); key_(KEY_SPACE, true); await seconds(5.0); key_(KEY_SPACE, false); var up: float = high.call(); p.command("use"); await frames(1); ok(p.vehicle == 0 and up > 5.0 and p.pos.y - s.terrain.height(p.pos.x, p.pos.z) > up - 3.0, "off in the air: %.1f m" % up)
+	for i in 900: if e.state != "idle" or not p.grounded: await frames(1)
+	ok(p.grounded and e.state == "idle" and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.3, "and both come down"); Settings.v.cab = cab; leave(w)
+## The same through a controller: the trigger beats, the button that hits seizes.
+func test_wings_pad() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); p.pos = s.terrain.at(c); var e: Sim.Ent = await bird_(w, "eagle", c + Vector2(5, 0)); await seconds(0.3); p.command("use"); await frames(2)
+	var axis := func(a: JoyAxis, v: float) -> void: var ev := InputEventJoypadMotion.new(); ev.device = 0; ev.axis = a; ev.axis_value = v; Input.parse_input_event(ev); Input.flush_buffered_events()
+	var push := func(b: JoyButton, down: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
+	axis.call(JOY_AXIS_TRIGGER_RIGHT, 1.0); await seconds(2.0); ok(Pad.on and p.helm.z > 0.9 and p.vy - s.terrain.height(p.vpos.x, p.vpos.y) > 3.0, "the right trigger beats: %s, %.1f m" % [p.helm, p.vy - s.terrain.height(p.vpos.x, p.vpos.y)]); axis.call(JOY_AXIS_TRIGGER_RIGHT, 0.0); axis.call(JOY_AXIS_TRIGGER_LEFT, 1.0); await frames(3); ok(p.helm.z < -0.9 and w.ents.view[e.id].folds > 0.8, "the left one folds: %s" % p.helm); axis.call(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	axis.call(JOY_AXIS_LEFT_Y, 1.0); await frames(3); ok(w.ents.view[e.id].flares > 0.8, "the stick back spreads: %s" % p.helm); axis.call(JOY_AXIS_LEFT_Y, 0.0); push.call(JOY_BUTTON_A, true); await frames(2); ok(f._holds, "A reaches out"); push.call(JOY_BUTTON_A, false); await frames(2); ok(not f._holds, "until it is let go"); Input.joy_connection_changed.emit(0, false); await frames(2); Pad.on = false; leave(w)
+## The claws: a raider and a friend, seized at once and let go at once, taken back when the host will not have it. Then you hang there.
+func test_claws_seen() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.raid_t = 1e9; var p := w.player; var f := w.feature("wings"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); b.pos = s.terrain.at(c + Vector2(60, 0)); p.pos = s.terrain.at(c)
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var till := now() + int(most * 1000.0); while not k.call() and now() < till: b.stamp = s.time; await get_tree().process_frame
+		return k.call()
+	var over := func(at: Vector2, up: float) -> void: p.vpos = at; p.vyaw = 0.0; p.vspd = 0.0; p.yaw = 0.0; p.pitch = 0.0; p.vy = s.terrain.at(at).y + up; w.ents.ride.take(at, 0.0, p.vy); b.stamp = s.time; await frames(2)
+	var e: Sim.Ent = await bird_(w, "eagle", c + Vector2(5, 0)); await until.call(func(): return p.target.get("use", "") == "enter"); ok(p.target.get("text", "") == "Fly great eagle", "offered: %s" % p.target); p.command("use"); await frames(2)
+	var foe := s.spawn("enemy", c + Vector2(20, 0), "raider"); foe.maxhp = 60.0; foe.hp = 60.0; foe.cd = 1e9; var big := s.spawn("enemy", c + Vector2(-30, 0), "champion"); big.maxhp = 1e6; big.hp = 1e6; big.cd = 1e9; await until.call(func(): return w.ents.view.has(foe.id) and w.ents.view.has(big.id))
+	await over.call(big.pos, 6.0); ok(f.near() == 0, "a champion is too heavy"); await over.call(foe.pos, 25.0); ok(f.near() == 0, "too far down"); await over.call(foe.pos, 6.0); ok(f.near() == foe.id and p.target.get("text", "").contains("{hit}"), "within reach: %s" % p.target)
+	p._press(); var x: Dictionary = w.ents.view[foe.id]; ok(f.mine == foe.id and x.state == "seized", "seized in the same frame"); p._release(); ok(foe.state == "seized", "the host agrees"); await until.call(func(): return not x.has("from"), 1.0); await frames(2); var g := Flyer.grip(w.ents.view[e.id]).origin; ok(f.hung(x, 0.0)[0].distance_to(g) < 0.01 and f.hung(x, 0.0)[2] == Figures.CARRIED, "hangs in the claws"); ok(f.hint().contains("let go"), "and the keys say so: %s" % f.hint())
+	await over.call(c + Vector2(0, 20), 9.0); p._press(); p._release(); ok(f.mine == 0 and f._fell.has(foe.id), "let go at once"); await until.call(func(): return not f._fell.has(foe.id) and x.state != "seized", 4.0); ok(foe.state != "seized" and foe.hp < 60.0 and foe.hp > 0.0, "9 m down it hurts: %.0f of 60" % foe.hp); ok(f.hung(x, 0.0).is_empty(), "and then they walk again")
+	# the host says no
+	foe.hp = 60.0; foe.state = "idle"; await until.call(func(): return x.state != "seized"); var part = s.parts.wings; await over.call(foe.pos, 6.0); s.parts.erase("wings"); p._press(); p._release(); ok(f.mine == foe.id, "shown"); await until.call(func(): return f.mine == 0, 3.0); ok(f.mine == 0 and x.state != "seized", "and taken back"); s.parts.wings = part
+	# a friend
+	s.ents.erase(foe.id); s.ents.erase(big.id); b.pos = s.terrain.at(c + Vector2(0, -20)); await until.call(func(): return w.ents.people.has(2) and w.ents.people[2].get("at", Vector3.ZERO).distance_to(b.pos) < 1.0); await seconds(0.3); await over.call(Vector2(b.pos.x, b.pos.z), 5.0); ok(f.near() == -2 and p.target.get("text", "").contains("Benjamin"), "a friend: %s" % p.target)
+	p._press(); p._release(); var q: Dictionary = w.ents.people[2]; ok(q.on == e.id and q.seat == Data.CLAWS.seat, "at once"); await frames(3); ok(b.on == e.id and q.act == Figures.CARRIED and q.at.distance_to(Flyer.grip(w.ents.view[e.id]).origin) < 0.6, "hangs there: %d, %.2f m" % [q.act, q.at.distance_to(Flyer.grip(w.ents.view[e.id]).origin)]); await until.call(func(): return false, 1.0); ok(f.mine == -2, "and stays")
+	p._press(); p._release(); ok(q.on == 0 and f.mine == 0 and w.ents.over.has(2), "and falls when you let go"); await frames(2); ok(b.on == 0, "the host agrees"); await until.call(func(): return not w.ents.over.has(2), 5.0); p.command("use"); await until.call(func(): return p.vehicle == 0 and p.grounded, 6.0)
+	# the other way round
+	await until.call(func(): return e.state == "idle" and e.driver == 0, 15.0); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); b.pos = s.terrain.at(e.pos); s.request(2, "enter", [e.id]); ok(e.driver == 2, "he flies it"); var y: float = e.y + 6.0; e.y = y; b.steer = Vector3(e.pos.x, y, e.pos.y); p.pos = s.terrain.at(e.pos); s.players[1].pos = p.pos; await until.call(func(): return w.ents.view[e.id].driver == 2 and w.ents.people[2].vehicle == e.id)
+	await frames(3); q = w.ents.people[2]; ok(q.act == Figures.SIT and q.at.distance_to(w.ents.view[e.id].node.transform * (Flyer.BIRDS.eagle.pilot as Transform3D).origin) < 0.05, "seen on its back: %d" % q.act); s.request(2, "seize", [-1]); await frames(3); ok(p.on == e.id and p.seat == Data.CLAWS.seat and p.bound and not p.hands() and w.ents.people[1].act == Figures.CARRIED, "seized: %s" % [[p.on, p.seat, p.bound, w.ents.people[1].act]]); ok(w.busy() == f and f.hint() == "{use} let go", "one way out: %s" % f.hint())
+	p.command("use"); await frames(2); ok(p.on == 0 and not p.bound and s.players[1].on == 0, "taken"); var hp: float = w.my_stat()[2]; await until.call(func(): return p.grounded and not p.tumbling, 5.0); ok(p.grounded and w.my_stat()[2] == hp, "down, unhurt: %s" % [[p.grounded, p.tumbling, p.pos, p.vel, p.vehicle, p.on, p.dead, p.bound, p.surface(p.pos), w.my_stat()[2], hp]]); leave(w)
 
 # ---------------------------------------------------------------- riding along
 ## Benjamin drives, you ride along: offered, seated at once, carried without a tremble, and off with the speed of what carried you.

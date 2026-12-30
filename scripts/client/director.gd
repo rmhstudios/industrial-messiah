@@ -108,6 +108,7 @@ func start() -> void:
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
 	if String(a.shot).begins_with("along"): _along(); return
+	if a.shot in BIRDS: _birds(); return
 	if a.shot in VILLAGE: _village(); return
 	if a.shot == "bells": _bells(); return
 	if a.shot in FEAST: _feast(); return
@@ -293,6 +294,7 @@ const STATION := {
 	st_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48], st_workshop_near = [0.66, "workshop", Vector3(-0.6, 1.7, -3.5), Vector3(0.1, 1.35, 0), Vector3(9, 0, -9), 62], st_workshop_night = [0.93, "workshop", Vector3(-3.2, 1.9, -5.0), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 52],
 	st_garage = [0.36, "garage", Vector3(-14, 2.6, -21), Vector3(0, 3.6, -2), Vector3(6.6, 0, -7.6), 52], st_garage_near = [0.66, "garage", Vector3(6.6, 1.7, -9.0), Vector3(3.0, 2.6, -4), Vector3(5.4, 0, -7.2), 66], st_garage_night = [0.93, "garage", Vector3(-13, 2.4, -19), Vector3(0, 3.6, -2), Vector3(6.6, 0, -7.6), 54],
 	st_airfield = [0.36, "airfield", Vector3(17, 5.0, -14), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56], st_airfield_near = [0.66, "airfield", Vector3(6.4, 1.8, -7.6), Vector3(-1.5, 1.6, 1.0), Vector3(4.2, 0, -5.4), 66], st_airfield_night = [0.93, "airfield", Vector3(-15, 5.0, -19), Vector3(0, 2.4, 0), Vector3(3.4, 0, -7.4), 56],
+	nest = [0.36, "nest", Vector3(9.5, 4.2, -12.5), Vector3(0.4, 1.9, 0.4), Vector3(3.2, 0, -6.6), 56], st_nest_near = [0.66, "nest", Vector3(5.6, 1.8, -7.4), Vector3(-0.6, 1.4, 0), Vector3(3.6, 0, -5.8), 66], st_win_nest = [0.36, "nest", Vector3(13, 5.0, -18), Vector3(-1, 2.0, 0), Vector3(3.4, 0, -6.6), 56, "nest"],
 	st_win_research = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_win_away = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48, "research"], st_goal = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48],
 	st_win_garage = [0.36, "garage", Vector3(15, 3.0, -24), Vector3(0, 3.6, -2), Vector3(5.4, 0, -7.6), 52, "garage"], st_win_airfield = [0.36, "airfield", Vector3(15, 6.0, -20), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56, "airfield"],
 	st_win_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48, "workshop"], st_win_stores = [0.36, "shack", Vector3(6, 2.4, -8), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -5.0), 48, "stores"],
@@ -302,6 +304,7 @@ static func _stations(s: Sim, n: String) -> void:
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
 	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.pin = ["hooks", "Ada"]; s.storage.steel = 24
 	if q[1] == "garage": var b := s.fac.station("garage", Vector2.ZERO); var f := Vector2(Factory.DIRS[b.rot]); var e := s.spawn("harvester", b.center() + f * (6.0 if n != "st_garage_near" else 1.0)); e.maxhp = 600; e.hp = 600; e.yaw = atan2(-f.x, -f.y); e.state = "out"; e.to = b.center() + f * 26.0; e.cd = 1e9
+	if q[1] == "nest": var b := s.fac.station("nest", Vector2.ZERO); var e := s.spawn("dove", b.center()); e.maxhp = 120; e.hp = 120; e.yaw = 0.7; e.state = "idle"; e.y = s.fac.floor_at(e.pos, 0.0); var c := s.spawn("eagle", b.center() + Vector2(-13, 2)); c.maxhp = 260; c.hp = 260; c.yaw = -0.5; c.state = "idle"; c.y = s.terrain.height(c.pos.x, c.pos.y)
 	if q[1] == "airfield": var b := s.fac.station("airfield", Vector2.ZERO); var e := s.spawn("thopter", b.center()); e.maxhp = 200; e.hp = 200; e.yaw = 0.6; e.state = "idle"; var c := s.spawn("airlifter", b.center() + Vector2(0, 60)); c.state = "away"; c.t = 0.0
 func _at_station(q: Vector3) -> Vector3: var b: Factory.B = w.fac.station(STATION[a.shot][1], Vector2.ZERO); var x: Transform3D = b.data.xf; var r := x * Vector3(q.x, 0, q.z); r.y = maxf(w.terrain.height(r.x, r.z), x.origin.y if Vector2(q.x, q.z).length() < b.size else -1e9) + q.y; return r
 func o_hud() -> bool: return a.has("hud")
@@ -754,7 +757,7 @@ func _sold() -> void:
 				RenderingServer.render_loop_enabled = true
 	get_tree().quit()
 ## `--shot along`: everything that takes friends along, with every place taken, `--shot along_worm` only that one.
-const ALONG := {thopter = [Vector3(-5, 2.2, -6), Vector3(0, 1.3, 0)], harvester = [Vector3(-8, 7, 6), Vector3(0, 5.2, 0.6)], airlifter = [Vector3(-7, 9, 15), Vector3(0, 6, 8)], leviathan = [Vector3(-9, 21, 17), Vector3(0, 15, 3)], worm = [Vector3(-13, 17, 12), Vector3(0, 6, 28)]}
+const ALONG := {thopter = [Vector3(-5, 2.2, -6), Vector3(0, 1.3, 0)], eagle = [Vector3(-7, 4.0, -8), Vector3(0, 1.8, 0)], harvester = [Vector3(-8, 7, 6), Vector3(0, 5.2, 0.6)], airlifter = [Vector3(-7, 9, 15), Vector3(0, 6, 8)], leviathan = [Vector3(-9, 21, 17), Vector3(0, 15, 3)], worm = [Vector3(-13, 17, 12), Vector3(0, 6, 28)]}
 func _along() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var only := String(a.shot).trim_prefix("along").trim_prefix("_"); p.camera_owned = false; p.first_person = false; p._in = 0.0; await _friends(1.0); var look := ALONG.duplicate(); var u := String(a.get("eye", "")).split_floats(","); if only and u.size() == 6: look[only] = [Vector3(u[0], u[1], u[2]), Vector3(u[3], u[4], u[5])]
 	for n: String in ALONG:
@@ -768,6 +771,24 @@ func _along() -> void:
 		print("SHOT along ", n, " they do ", range(3, 3 + Village.seats(e)).map(func(i): return w.ents.people[i].act), " of ", EntView.POSES.get(w.ents.view[e.id].kind, 0))
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if only else String(a.out).trim_suffix(".png") + "_%s.png" % n)
 	get_tree().quit()
+## `--shot dove` and `eagle`, `--as park`, glide, beat, stoop or land, somebody on it, and on the eagle a friend behind. `--shot seize`: a raider in its claws, `--as friend` a friend. `--at 1.3` seconds until the picture, `--eye x,y,z,x,y,z` from the bird.
+const BIRDS := {dove = [Vector3(-5.5, 1.8, -6.5), Vector3(0, 1.0, 0)], eagle = [Vector3(-9, 3.0, -10.5), Vector3(0, 1.6, 0)], seize = [Vector3(-8, -1.5, -8.5), Vector3(0, 0.6, 0)]}
+func _birds() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; await _friends(1.0); var how: String = a.get("as", "glide"); var kind := "dove" if a.shot == "dove" else "eagle"; var c := _flat(s) + Vector2(0, 60)
+	var e := Stage.riders(s, kind, c); var by: Sim.P = s.players[2]; for q: Sim.P in s.players.values(): w.looks[q.peer] = q.guise
+	var d: Dictionary = Data.BIRDS[kind]; var v: Vector2 = {park = Vector2.ZERO, beat = Vector2(d.glide * 0.6, d.climb), stoop = Vector2(d.stoop * 0.6, -d.stoop * 0.6), land = Vector2(6.0, -2.5)}.get(how, Vector2(d.glide, -d.sink)); var long := float(a.get("at", "1.6")); var g := s.terrain.height(c.x, c.y)
+	e.y = g if how == "park" else g + maxf(2.0, 16.0 - v.y * long) if how != "land" else g + 2.0 - v.y * long; var look: Array = BIRDS[a.shot]; var u := String(a.get("eye", "")).split_floats(","); if u.size() == 6: look = [Vector3(u[0], u[1], u[2]), Vector3(u[3], u[4], u[5])]
+	p.pos = w.terrain.at(c + Vector2(40, 0)); var who := 0
+	if a.shot == "seize":
+		if how == "friend": who = -5; s.players[5].pos = Vector3(e.pos.x, e.y - 3.0, e.pos.y); s.players[5].on = 0
+		else: var x := s.spawn("enemy", e.pos, String(a.get("sub", "raider"))); x.maxhp = 60.0; x.hp = 60.0; who = x.id
+	var till := t + long; var asked := false
+	while t < till:
+		var dt := get_process_delta_time(); e.pos.y -= v.x * dt; e.y = maxf(e.y + v.y * dt, s.terrain.height(e.pos.x, e.pos.y)); by.steer = Vector3(e.pos.x, e.y, e.pos.y); by.steer_yaw = 0.0
+		if who and not asked: asked = true; e.y -= 9.0; s.request(2, "seize", [who]); e.y += 9.0; print("SHOT claws ", s.parts.wings.state())
+		await _friends(0.0, t > till - 0.35); if not w.ents.view.has(e.id): continue
+		var o: Vector3 = w.ents.view[e.id].node.position; cam.fov = 50.0; cam.look_at_from_position(o + look[0], o + look[1])
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.shot, " ", how); get_tree().quit()
 ## Lets time pass, at least one frame, and until they are dressed. The machines of the friends are not here, so what they say they say now. Drawn only at the end.
 func _friends(sec: float, seen := false) -> void:
 	var e := t + sec
@@ -1082,7 +1103,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

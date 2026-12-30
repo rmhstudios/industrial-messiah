@@ -79,6 +79,7 @@ static func doing(w: World, seen: Dictionary) -> Array:
 		var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.hopper else {}
 		return [("Flying the %s %s" % [g.sub, place(w, here, true)] if g else "At the controls of the cherub %s" % at), "harvester", g.sub if g else "", "Carried by the cherub" if g else ""]
 	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In a wheel of eyes %s" % at, "desert", "thopter", "Wheel of eyes"]
+	if Data.BIRDS.has(e.get("kind", "")): var n: String = Data.BIRDS[e.kind].name; return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "On a %s %s" % [n.to_lower(), at], "desert", e.kind, n]
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
 		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]

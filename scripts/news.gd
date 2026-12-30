@@ -4,6 +4,10 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.5.3", [
+		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
+		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
+	]],
 	["0.5.2", [
 		["Raids and serpents come sooner", "Two raiders come after half an hour, then a raid every 20 to 30 minutes. Serpents that hunt buildings come from rank 4 on."],
 		["Hopping", "Hold jump and you land without losing speed. Turn the view to the side you are stepping to and you gain more. Can be turned off in Settings, Game."],

@@ -148,6 +148,7 @@ static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
 	if n == "thopter": Flyer.pose(r, 0.0, 0.0, 0.0, 0.0, 0.0)
+	if n in Flyer.BIRDS: Flyer.wings(r, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, Vector2.ZERO)
 	if n == "harvester": EntView.treads(r)
 	if n in Lifter.KIT: Lifter.dress(r)
 	return r

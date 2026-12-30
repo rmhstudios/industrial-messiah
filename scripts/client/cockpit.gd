@@ -1,6 +1,6 @@
 class_name Cockpit
 extends Node3D
-## The inside of whatever you drive, seen from the seat. Only a picture and a camera: nothing here changes how a machine moves.
+## The inside of whatever you drive, or the back of what you fly, seen from the seat. Only a picture and a camera: nothing here changes how a machine moves.
 ## All interiors stand ready behind the loading cover (models cab_* in tools/blender/models.py), the one you sit in is shown.
 ## It hangs on the hull. The hull leaves out the piece that is in its place, the rest of it is what you see through the glass.
 
@@ -11,6 +11,8 @@ const CABS := {
 	behemoth = {at = Vector3(0, 5.9, -28.9), eye = Vector3(0, 1.62, 0), cut = [Vector3(-2.5, 5.75, -31.5), Vector3(2.5, 8.3, -26.0)], wheel = Vector3(0, 0.471, 0.882), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.3, 1.95, 0.3), 4.5, 1.3], peer = 0.12, top = 3.6},
 	leviathan = {at = Vector3(0, 9.3, -11.3), eye = Vector3(0, 1.62, 0), cut = [Vector3(-4.8, 8.95, -13.25), Vector3(4.8, 13.2, -3.0)], wheel = Vector3(0, 0.908, 0.419), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.6, 2.1, 0.4), 6.0, 1.5], peer = 0.12, top = 5.0},
 	thopter = {at = Vector3(0, 1.3, 2.14), eye = Vector3(0, 2.20, -2.34), cut = [Vector3(-2.0, 1.6, -3.4), Vector3(2.0, 5.4, 2.4)], wheel = Vector3.BACK, follow = Vector2(0.35, 0.55), dust = 3.0, lamp = [Vector3(0, 2.05, -2.75), 1.6, 0.16], peer = 0.10, top = 46.0},
+	dove = {at = Vector3.ZERO, eye = Vector3(0, 3.86, -0.16), cut = [Vector3(-0.42, 2.62, -1.35), Vector3(0.42, 3.5, -0.45)], wheel = Vector3.BACK, follow = Vector2(0.45, 0.6), dust = 3.0, lamp = [Vector3(0, 3.9, -0.4), 1.4, 0.10], peer = 0.16, top = 40.0},
+	eagle = {at = Vector3.ZERO, eye = Vector3(0, 5.05, -1.07), cut = [Vector3(-0.42, 3.82, -2.4), Vector3(0.42, 4.75, -1.4)], wheel = Vector3.BACK, follow = Vector2(0.45, 0.6), dust = 4.0, lamp = [Vector3(0, 5.1, -1.3), 1.4, 0.10], peer = 0.16, top = 75.0},
 	airlifter = {at = Vector3(0, -5, 0), eye = Vector3(0, 4.70, -25.0), cut = [Vector3(-4.2, -3.6, -25.75), Vector3(4.2, 2.7, -17.55)], wheel = Vector3(0, 0.431, 0.902), follow = Vector2(0.35, 0.55), dust = 7.0, lamp = [Vector3(0, 4.9, -24.7), 3.2, 0.4], peer = 0.34, top = 38.0}}
 const RED := 0.66   ## how far a needle shakes along with the engine at full load, in degrees
 const LINE := 72; const RATE := 16.0   ## readings on the paper, and how many a second
@@ -43,7 +45,7 @@ func look(dt: float) -> bool:
 	if e.kind == "harvester": p.yaw = wrapf(p.yaw + angle_difference(_hy, hy), -PI, PI)   # you turn with the machine, unlike in the air, where it turns after your eyes
 	_spin = lerpf(_spin, angle_difference(_hy, hy) / maxf(_dt, 0.001), 1.0 - exp(-dt * 6.0)); _hy = hy
 	# the machine moved by what the last frame decided, so that frame's length tells how fast
-	var go := (hull.origin - _was) / maxf(_dt, 0.001); if go.length() > 90.0: go = _v
+	var go := (hull.origin - _was) / maxf(_dt, 0.001); if go.length() > 120.0: go = _v   # it was set down elsewhere: an eagle that stoops makes 75
 	_was = hull.origin; _dt = dt; if _new: _v = go
 	var push := hull.basis.inverse() * (go - _v); _v = _v.lerp(go, 1.0 - exp(-dt * 5.0)); var level := Basis(Vector3.UP, hy); var tilt := (level.inverse() * hull.basis).orthonormalized(); var tip := tilt.get_euler(); var to := Vector2(tip.x * c.follow.x, tip.z * c.follow.y)
 	_tip = to if _new else _tip.lerp(to, 1.0 - exp(-dt * 8.0)); var calm: float = Settings.v.shake; var lean := Vector3(clampf(-push.x * 0.012, -0.05, 0.05), clampf(-push.y * 0.010, -0.035, 0.035), clampf(-push.z * 0.012, -0.06, 0.06)) * calm; _lean = Vector3.ZERO if _new else _lean.lerp(lean, 1.0 - exp(-dt * 6.0))
@@ -51,7 +53,7 @@ func look(dt: float) -> bool:
 	var sh: float = p.trauma * p.trauma * calm * 0.45; var shake := Vector3(sin(_t * 23.0) * 0.022, sin(_t * 19.0 + 2.0) * 0.022, sin(_t * 15.0) * 0.03) * sh
 	eye = Transform3D(level * Basis.from_euler(Vector3(_tip.x, 0, _tip.y)) * turn * Basis.from_euler(shake + Vector3(0, 0, _lean.x * -0.35)), hull * (c.at + at))
 	_values(e, dt, push); var load: float = _x.power.x; global_transform = Transform3D(hull.basis, hull * (c.at + Vector3(sin(_t * 13.7), sin(_t * 17.3 + 1.0), sin(_t * 11.1)) * 0.0011 * calm * (0.25 + load)))
-	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p._fov + minf(absf(p.vspd), 46.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p._fov + minf(absf(p.vspd), 75.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 	var night: float = 1.0 - smoothstep(0.05, 0.45, w.sky.sun_dir().y); _lamp.light_energy = c.lamp[2] * lerpf(0.4, 0.8, night)   # by day it stands for the light that comes back from the sand
 	return true
 
@@ -73,13 +75,13 @@ func _values(e: Dictionary, dt: float, push: Vector3) -> void:
 	var by: Dictionary = g if g else e; var cap: float = (Data.GIANTS[by.sub] if Data.GIANTS.has(by.sub) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
 	var near := 0.0; for o in w.ents.view.values(): if o.kind == "worm" and o.state != "pen": near = maxf(near, 1.0 - o.pos.distance_to(p.vpos) / (520.0 if o.sub == "old" else 340.0))
 	var work := clampf(absf(th) * 0.45 + float(p.dig) * 0.35 + absf(p.vspd) / c.top * 0.15 + (up * 0.25 + 0.3 if air else 0.08) + (0.15 if g else 0.0), 0.0, 1.0); var high: float = hull_high(e)
-	var v := {speed = clampf(absf(p.vspd) / top, 0.0, 1.05), power = work, hull = clampf(e.hp, 0.0, 1.0), water = clampf(w.my_stat()[6] / 100.0, 0.0, 1.0), spice = w.spice.nat.rich_at(nose) if not air else 0.0, alt = clampf(high / 160.0, 0.0, 1.05), climb = clampf(0.5 + (_v.y if air else 0.0) / 36.0, -0.02, 1.02), load = (0.25 + 0.6 * full + 0.1 * float(p.dig) if e.kind != "airlifter" else (e.get("dock", 0.0) * (0.55 + 0.35 * full))),
+	var v := {breath = e.get("breath", 1.0), speed = clampf(absf(p.vspd) / top, 0.0, 1.05), power = work, hull = clampf(e.hp, 0.0, 1.0), water = clampf(w.my_stat()[6] / 100.0, 0.0, 1.0), spice = w.spice.nat.rich_at(nose) if not air else 0.0, alt = clampf(high / 160.0, 0.0, 1.05), climb = clampf(0.5 + (_v.y if air else 0.0) / 36.0, -0.02, 1.02), load = (0.25 + 0.6 * full + 0.1 * float(p.dig) if e.kind != "airlifter" else (e.get("dock", 0.0) * (0.55 + 0.35 * full))),
 		hold = full, left = clampf(th - st * 0.8, -1.0, 1.0), right = clampf(th + st * 0.8, -1.0, 1.0), throttle = th, steer = st, lift = up, dig = 1.0 if p.dig else -1.0, hook = 1.0 if g else -1.0, stick_x = st, stick_y = th, go = maxf(th, 0.0), back = maxf(-th, 0.0)}
 	if air: v.steer = clampf(_spin * 0.9 + st * 0.4, -1.0, 1.0); v.go = clampf(-_spin, 0.0, 1.0); v.back = clampf(_spin, 0.0, 1.0)
 	for i in 4: v["engine%d" % i] = clampf(work * 1.6 - 0.8, -1.0, 1.0)
 	for k in v:
 		if _new or not _x.has(k): _x[k] = Vector2(v[k], 0.0); continue
-		var lever: bool = k in ["left", "right", "throttle", "steer", "lift", "dig", "hook", "stick_x", "stick_y", "go", "back"] or k.begins_with("engine"); _x[k] = spring(_x[k], v[k], (15.0 if lever else 8.5) if k != "steer" else 7.5, 0.80 if lever else 0.52, dt) if k != "hold" else Vector2(lerpf(_x[k].x, v[k], 1.0 - exp(-dt * 2.0)), 0.0)
+		var lever: bool = k in ["left", "right", "throttle", "steer", "lift", "dig", "hook", "stick_x", "stick_y", "go", "back"] or k.begins_with("engine"); _x[k] = spring(_x[k], v[k], (15.0 if lever else 8.5) if k != "steer" else 7.5, 0.80 if lever else 0.52, dt) if k not in ["hold", "breath"] else Vector2(lerpf(_x[k].x, v[k], 1.0 - exp(-dt * 2.0)), 0.0)
 	# the pen: what comes through the ground, and what the machine does itself
 	_turn += dt * RATE; while _turn >= 1.0:
 		_turn -= 1.0; _n += 1; var a := near * near * 0.85 + work * 0.05 + minf(push.length() * 0.06, 0.25); var y := sin(_n * 2.41) * 0.62 + sin(_n * 1.13 + 0.7) * 0.38 * sin(_n * 0.19); _line = _line.slice(0, LINE - 1); _line.insert(0, clampf(y * a, -0.92, 0.92))
@@ -109,9 +111,9 @@ func _move(tilt: Basis, hy: float, dt: float, push: Vector3) -> void:
 				if id != "stick": m.basis = Basis(Vector3.RIGHT, r)
 			"w": m.basis = Basis(c.wheel, _x.steer.x * (0.95 if kind != "airlifter" else 0.7))
 			"p": m.basis = Basis(Vector3.RIGHT, -0.30 * _x["go" if id == "r" else "back"].x)
-	for k in ["f_hold", "f_hold2", "f_hold3", "f_water"]:
+	for k in ["f_hold", "f_hold2", "f_hold3", "f_water", "f_breath"]:
 		if not _part.has(k): continue
-		var q: float = _x.water.x if k == "f_water" else _x.hold.x; var parts := 3.0 if _part.has("f_hold3") else (2.0 if _part.has("f_hold2") else 1.0); if k != "f_water": q = clampf(q * parts - (0.0 if k == "f_hold" else float(k.right(1)) - 1.0), 0.0, 1.0)
+		var q: float = _x.water.x if k == "f_water" else (_x.breath.x if k == "f_breath" else _x.hold.x); var parts := 3.0 if _part.has("f_hold3") else (2.0 if _part.has("f_hold2") else 1.0); if k.begins_with("f_hold"): q = clampf(q * parts - (0.0 if k == "f_hold" else float(k.right(1)) - 1.0), 0.0, 1.0)
 		_part[k].visible = q > 0.004; _part[k].basis = Basis.from_scale(Vector3(1, maxf(q, 0.004), 1))
 	if _part.has("ball"): _part.ball.basis = tilt.inverse()
 	if _part.has("card"): _part.card.basis = Basis(Vector3.UP, -hy)

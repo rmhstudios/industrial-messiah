@@ -2490,5 +2490,215 @@ def dove_leaf(M):
         for n, l0, w, up, m in ((5,1.,.26,.0,'pearl'),(4,.74,.26,.012,'band'),(4,.48,.28,.022,'pearl')):
             for j in range(n): u = j/(n-1); pad_(M, m, (s*(x+L*(up-.012*u)), y-.02*L-.10*L*u, z+h*(.42-.80*u)), (-s*.10,-1,-.20-.10*u), o, L*l0*(1-.30*u), L*w, L*.030, .25, 0, .60, 7, 6)
         S.carve(M, 'band', lambda P: S.ball(P, (s*(x+L*.012),y-L*.10,z-h*.02), (L*.085,L*.24,h*.62)), (s*x-L*.14,y-L*.40,z-h*.8), (s*x+L*.16,y+L*.22,z+h*.8), L*.034, 170)
+# ---------------------------------------------------------------- the made birds, flown by beating their wings
+# Ribs of gopher wood, linen, silver and gold. Front +Y, soles at 0. Each wing is two stiff parts, `arm` and `hand`, whose hinges are the shoulder and the wrist. In the
+# plane of the wing they swing back (stoop, folded), about the length of the bird they beat, and folded they hang down along the flank, so every feather always points aft.
+def through(K):
+    """A curve through [(y, a, b, ...)] without overshoot. -> f(y) = [a, b, ...]"""
+    n = len(K); D = [[(b[c]-a[c])/(b[0]-a[0]) for c in range(1, len(a))] for a, b in zip(K, K[1:])]; T = [[(D[max(i-1,0)][c]+D[min(i,n-2)][c])/2 if D[max(i-1,0)][c]*D[min(i,n-2)][c] > 0 else 0. for c in range(len(D[0]))] for i in range(n)]
+    def f(y):
+        i = 0; y = min(max(y, K[0][0]), K[-1][0])
+        while i < n-2 and y > K[i+1][0]: i += 1
+        a, b = K[i], K[i+1]; h = b[0]-a[0]; t = (y-a[0])/h; return [(1+2*t)*(1-t)**2*a[c+1]+t*(1-t)**2*h*T[i][c]+t*t*(3-2*t)*b[c+1]+t*t*(t-1)*h*T[i+1][c] for c in range(len(D[0]))]
+    return f
+def barrel(K):
+    """A body: K = [(y, half width, up, down, middle)]. -> B(y, a) with a from 0 to 1 round it, 0 to the right, .25 on top"""
+    f = through(K)
+    def B(y, a): w, u, d, z = f(y); return Vector((cos(a*tau)*w, y, z+sin(a*tau)*(u if a % 1 < .5 else d)))
+    return B
+def shell(M, m, B, Y, n=26):
+    """The skin of a barrel between the heights in Y."""
+    bm = bmesh.new(); V = [[bm.verts.new(B(y, j/n)) for j in range(n)] for y in Y]; [bm.faces.new((V[i][j], V[i][(j+1)%n], V[i+1][(j+1)%n], V[i+1][j])) for i in range(len(Y)-1) for j in range(n)]; bm.faces.new(V[0]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+def around(B, y, a, e=.012): t = B(y, a+e)-B(y, a-e); l = B(y+e*3, a)-B(y-e*3, a); n = t.cross(l).normalized(); return -n   # the way the skin looks there
+def rib(M, m, B, y, a0, a1, w, h, n=18, lean=0.):
+    """A rib of wood or gold bent round the skin."""
+    A = [a0+(a1-a0)*i/n for i in range(n+1)]; at = lambda a: y+lean*(1-abs(2*(a-a0)/(a1-a0)-1)); beam(M, m, [B(at(a), a)+around(B, at(a), a)*h*.22 for a in A], w, h, [around(B, at(a), a) for a in A])
+def quill(G, m, edge, p, d, up, l, w, bend=0., slim=1., roll=0., thick=.10, rim=.17, seg=4, start=.34):
+    """One feather, closed all round, into the meshes G. edge: the material of its rim, None: of one piece. slim: how wide it is left beyond the notch, as the fingers of an eagle. bend: how far
+    its end leans to `up`, for its length. roll: which of its edges lies on top of its neighbour."""
+    d = Vector(d).normalized(); up = Vector(up); up = (up-d*up.dot(d)).normalized(); x = d.cross(up); r = math.radians(roll); x, up = x*cos(r)+up*sin(r), up*cos(r)-x*sin(r); p = Vector(p); t = w*thick; R = []; U = [q/seg for q in range(seg)]+[1-.40/seg, 1.]
+    for u in U:
+        g = start+(1-start)*sin(min(1, u/.42)*pi/2); g *= 1-(1-slim)*ease(.42, .72, u); end = 1.35*w/l*(slim if slim < 1 else 1); g *= math.sqrt(max(.05, 1-max(0, (u-1+end)/end)**2.2)); c = p+d*l*u+up*bend*l*u*u; k = 1-rim/max(slim, .5) if edge else 0; h = t*(1-.82*u**1.6)
+        ring_ = [(-1,0)]+([(-k,.62)] if edge else [])+[(0,1)]+([(k,.62)] if edge else [])+[(1,0)]+([(k,-.40)] if edge else [])+[(0,-.62)]+([(-k,-.40)] if edge else []); R.append((c, [c+x*a*w*.5*g+up*b*h for a, b in ring_]))
+    n = len(R[0][1]); A = G.setdefault(m, bmesh.new()); E = G.setdefault(edge, bmesh.new()) if edge else A; keep = {}
+    def v(bm, i, j): q = (id(bm), i, j); keep[q] = keep.get(q) or bm.verts.new(R[i][1][j]); return keep[q]
+    last = len(R)-1
+    for i in range(last):
+        for j in range(n): gold = edge and (j in (0,3,4,7) or i >= last-1); bm = E if gold else A; bm.faces.new([v(bm, *q) for q in ((i,j),(i,(j+1)%n),(i+1,(j+1)%n),(i+1,j))])
+    A.faces.new([A.verts.new(q) for q in R[0][1][::-1]]) if edge else A.faces.new([v(A, 0, j) for j in range(n)][::-1]); E.faces.new([v(E, last, j) for j in range(n)])
+def ease(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
+def shed(M, G):
+    for m, bm in G.items(): put(M, m, bm)
+def fan(t, a, b): return a+(b-a)*t
+def arm_(M, s, R, W, n, chord, turn, main, rows, wood, r, under='band', bow=.10, arch=.06, edge='gild'):
+    """The inner half of a wing, from the shoulder R to the wrist W: a spar with feathers behind it. chord, turn: length of the feathers and how far they point outwards, at the shoulder and at the wrist.
+    rows: (material, share of the length, how many, lift, rim) that cover the quills."""
+    M.part('arm'+('R' if s > 0 else 'L'), R); R, W = Vector(R), Vector(W); L = (W-R).length; Z = Vector((0,0,1)); A = lambda t: R.lerp(W, t)+Vector((0,bow*sin(t*pi),arch*sin(t*pi)))*L*.5; D = lambda t, k=1.: Vector((s*sin(math.radians(fan(t, *turn))),-cos(math.radians(fan(t, *turn))),-.05*k)); G = {}
+    for j in range(n): t = (j+.55)/n; quill(G, main, edge, A(t)-Z*r*.2, D(t), Z, fan(t, *chord), L/n*1.75, -.055, roll=-s*6, thick=.075)
+    for m, k, c, up, e in rows:
+        for j in range(c): t = (j+.5)/c; quill(G, m, e, A(t)+Z*r*up, D(t), Z, fan(t, *chord)*k, L/c*1.70, -.10, roll=-s*7, thick=.09, seg=3)
+    for j in range(n//2): t = (j+.5)/(n//2); quill(G, under, None, A(t)-Z*r*.75, D(t), -Z, fan(t, *chord)*.46, L/(n//2)*1.5, .02, roll=s*5, thick=.06, seg=3)
+    shed(M, G); M.tube(wood, [A(q/8) for q in range(9)], r, 10, r*.80)
+    for t in (.10,.36,.64,.90): d = (A(t+.02)-A(t-.02)).normalized(); M.tube('gild', [A(t)-d*r*.30, A(t)+d*r*.30], r*1.18, 10)
+    for t in (.20,.45,.70,.93): l = fan(t, *chord); p = A(t)-Z*r*.9; M.tube(wood, [p, p+D(t)*l*.30-Z*r*.35, p+D(t)*l*.66-Z*r*.15], r*.34, 6, r*.16)
+def hand_(M, s, W, reach, n, long, turn, w, main, rows, wood, r, slim=1., lift=0., under='band', edge='gild'):
+    """The outer half, from the wrist on: quills that open like fingers. long: length at the wrist and at the tip."""
+    M.part('hand'+('R' if s > 0 else 'L'), W); W = Vector(W); Z = Vector((0,0,1)); a = math.radians(turn[1]-6); H = lambda t: W+Vector((s*sin(a),-cos(a),.02))*reach*t; G = {}; T = lambda u: math.radians(fan(u**.82, *turn)); D = lambda u: Vector((s*sin(T(u)),-cos(T(u)),-.05*(1-u)))
+    for j in range(n): u = j/(n-1); l = fan(ease(-.1, .95, u), *long)*(1-.10*max(0, (u-.88)/.12)); quill(G, main, edge, H(u)-Z*r*(.55-.25*u), D(u), Z, l, w*(1.15-.35*u), lift*u*u-.045*(1-u), fan(ease(.15, .55, u), 1., slim), roll=-s*(6-2*u), thick=.075, seg=6 if slim < 1 else 5)
+    for m, k, c, up, e in rows:
+        for j in range(c): u = (j+.3)/c; quill(G, m, e, H(u)+Z*r*(up*(.45+.55*u)-.45), D(u), Z, fan(ease(0, .9, u), *long)*k, w*(1.15-.30*u)*n/c*.92, -.08, roll=-s*6, thick=.09, seg=3)
+    for j in range(n//2): u = (j+.5)/(n//2); quill(G, under, None, H(u)-Z*r*.95, D(u), -Z, fan(ease(0, .8, u), *long)*.40, w*1.5, .02, roll=s*5, thick=.06, seg=3)
+    shed(M, G); M.ball(wood, W, r*1.12, seg=12); M.tube(wood, [H(q/5) for q in range(6)], r*.82, 10, r*.42); M.tube('gild', [H(.30), H(.38)], r*.90, 10); M.tube('gild', [H(.80), H(.88)], r*.66, 10)
+    for u in (.28,.55,.80): p = H(u)-Z*r*.7; M.tube(wood, [p, p+D(u)*long[0]*.55-Z*r*.2], r*.30, 6, r*.14)
+def tail_(M, at, n, long, w, spread, up, mats, edge, wood, r, cover, notch=.10):
+    """A fan. The feather in the middle lies on top."""
+    M.part('tail', at); at = Vector(at); G = {}; Z = Vector((0,0,1))
+    for j in range(n): q = 2*j/(n-1)-1; a = math.radians(spread)*q; quill(G, mats[j % len(mats)], edge, at+Vector((q*r*1.3,-.02,-abs(q)*r*.9)), (sin(a),-cos(a),up), Z, long*(1-notch*abs(q)**1.5), w, -.04, roll=(7 if q > .01 else -7 if q < -.01 else 0), thick=.075)
+    for m, k, c, h, e in cover:
+        for j in range(c): q = 2*(j+.5)/c-1; a = math.radians(spread)*q*.86; quill(G, m, e, at+Vector((q*r*1.2,.02,h*r-abs(q)*r*.7)), (sin(a),-cos(a),up), Z, long*k, w*1.12, -.05, roll=(7 if q > 0 else -7), thick=.09, seg=3)
+    for j in range(5): q = (j-2)/2.; a = math.radians(spread)*q*.8; M.tube(wood, [at+Vector((q*r,0,-r*.9)), at+Vector((q*r+sin(a)*long*.55,-cos(a)*long*.55,up*long*.55-r*.55))], r*.20, 6, r*.10)
+    shed(M, G)
+def plumage(M, B, rows, skip, thick=.07):
+    """Feathers over a barrel, tail first. rows: (y, how many round it, length, width, material, rim)"""
+    G = {}
+    for i, (y, m, l, w, mat, e) in enumerate(rows):
+        for j in range(m):
+            a = ((j+.5*(i % 2))/m+.25) % 1
+            if skip(y, a): continue
+            n = around(B, y, a); d = (B(y-.35*l, a)-B(y, a)).normalized(); quill(G, mat, e, B(y, a)+n*w*.02, d+n*.035, n, l, w, -.075, thick=thick, seg=3)
+    shed(M, G)
+def toe(M, m, P, r, claw, r1, seg=6):
+    """A toe through P, its claw through the points of claw."""
+    P = spline([Vector(p) for p in P], 3); M.tube(m, P, r, seg, r*.80); C = spline([P[-1]]+[Vector(p) for p in claw], 2); M.tube('gild', C, r1, seg, r1*.10); M.ball(m, P[-1], r*.86, seg=8)
+def saddle(M, B, y, z, w, l, cloth, rear=True):
+    """A seat for one on a barrel, y, z: middle of the cushion's top. cloth: how far the blanket under it reaches: (from y, to y, how far down on both sides)"""
+    y0, y1, a0 = cloth; n = 12; k = 4
+    for m, o, e in (('gild',.030,.035),('sail',.052,0.)):   # a gold hem looks out under it
+        bm = bmesh.new(); at = lambda i, j: (lambda y_, a: B(y_, a)+around(B, y_, a)*o)(y0-e+(y1-y0+2*e)*j/k, .25-a0-e*.25+(2*a0+e*.5)*i/n); V = [[bm.verts.new(at(i, j)) for j in range(k+1)] for i in range(n+1)]; [bm.faces.new((V[i][j], V[i][j+1], V[i+1][j+1], V[i+1][j])) for i in range(n) for j in range(k)]; put(M, m, bm)
+    b = B(y, .25).z-.04; h = z-.14-b; f = lambda u, v: [Vector((sx*w*.5*q, y+sy*l*.5*q, b+h*v)) for sx, sy, q in ((x, y_, 1.42-.80*v+.42*v*v) for x, y_ in ((cos(a)*(abs(cos(a))+abs(sin(a)))**.55, sin(a)*(abs(cos(a))+abs(sin(a)))**.55) for a in [k_*tau/20 for k_ in range(20)]))]   # a soft foot, square and round at once
+    bm = bmesh.new(); V = [[bm.verts.new(p) for p in f(0, v)] for v in (0,.12,.35,.62,.85,1)]; [bm.faces.new((a_[i], a_[(i+1)%20], b_[(i+1)%20], b_[i])) for a_, b_ in zip(V, V[1:]) for i in range(20)]; bm.faces.new(V[0][::-1]); bm.faces.new(V[-1]); put(M, 'wool', bm); [M.tube('gild', f(0, v)+f(0, v)[:1], r, 5) for v, r in ((.10,.022),(.97,.030))]
+    M.box('sail', (0,y,z-.14), (w,l,.14), taper=(.84,.86), bevel=.055)
+    if rear: G = {}; [quill(G, 'white', 'gild', (q*w*.20,y-l*.46-.02*(1-abs(q)),z-.14), (q*.24,-.30,1), (0,1,.30), .60-.10*abs(q), w*.40, -.04, roll=-q*6, thick=.12, seg=4) for q in (-2,2,-1,1,0)]; shed(M, G)   # and feathers to lean on
+def yoke(M, y, z, foot, w, cord):
+    """What the pilot holds: a small yoke of wood on a post, cords of gold from its ends to the neck."""
+    M.tube('wool', [foot, (0,y+.03,z-.16), (0,y,z)], .038, 8, .030); K = spline([Vector((q*w,y-.02*(1-abs(q)),z+h)) for q, h in ((-1,.03),(-.72,.05),(-.36,-.01),(0,.03),(.36,-.01),(.72,.05),(1,.03))], 3); M.tube('wool', K, .030, 8); M.ball('gild', (0,y,z+.02), .05, seg=10)
+    for s in (-1,1): M.ball('gild', (s*w,y,z+.03), .042, seg=8); M.tube('gild', [(s*w*.72,y,z+.05), (s*w*.90,(y+cord[1])*.5,(z+cord[2])*.5-.10), (s*cord[0],cord[1],cord[2])], .016, 5)
+def eyes2(M, fun, y, z, r, x=.3):
+    """Eyes of gold in a thin ring, with a point of light."""
+    for s in (-1, 1): p, n = on_skin(fun, (s*2,y+x,z), (-s,-x*.5,0)); M.ball('eye', p-n*r*.45, r, seg=14); rot = toward(n); M.lathe('gild', p, [(r*.86,-r*.25),(r*1.12,-r*.1),(r*1.16,r*.12),(r*.98,r*.20),(r*.86,-r*.25)], 14, rot=rot); M.ball('pit', p+n*r*.30, r*.42, (1,1,.55), 10, rot); M.ball('pearl', p+n*r*.50+Vector((0,.12*r,r*.36)), r*.17, seg=6)
+WOOD = 'wool'
+@model
+def dove(M):
+    """"The wings of a dove covered with silver, and her feathers with yellow gold" (Psalm 68:13)."""
+    import sculpt as S; M.fine = 9; M.floor = .56; M.grime = .4; B = barrel([(-1.80,.10,.08,.08,2.02),(-1.40,.34,.26,.26,1.97),(-.75,.62,.52,.54,1.86),(0,.77,.66,.78,1.79),(.60,.77,.61,.86,1.78),(1.10,.64,.55,.76,1.84),(1.45,.42,.42,.50,1.95),(1.64,.12,.12,.14,2.02)])
+    shell(M, 'band', B, [-1.80,-1.6,-1.4,-1.1,-.8,-.5,-.2,.1,.4,.7,.95,1.15,1.32,1.46,1.56,1.64]); M.cur = M.parts['body']
+    for y in (-.95,-.45,.05,.55,1.02): rib(M, WOOD, B, y, .53, .97, .075, .05)
+    rib(M, 'gild', B, 1.30, 0, 1, .06, .05, 28)
+    low = lambda y, a: .56 < a < .94 or -.34 < y < 1.0 and abs(a-.25) < .155
+    plumage(M, B, [(-1.42,10,.62,.33,'white',None),(-1.10,13,.62,.36,'steel',None),(-.78,15,.62,.38,'white',None),(-.45,17,.62,.38,'steel',None),(-.10,18,.62,.38,'white',None),(.25,18,.62,.38,'steel',None),(.60,18,.60,.38,'white',None),(.92,16,.56,.35,'steel',None),(1.20,14,.48,.30,'white','gild')], low)
+    saddle(M, B, .12, 2.88, .44, .50, (-.20,.92,.15)); M.box(WOOD, (0,.60,2.36), (.46,.36,.05), bevel=.015); [M.box('gild', (x,.60,2.405), (.05,.30,.02), bevel=.006) for x in (-.15,0,.15)]
+    yoke(M, .72, 3.24, (0,.98,2.36), .27, (.30,1.42,2.50))
+    G = {}; [quill(G, m, e, (s*x,y,z), (s*q,-1,-.16), (s*.45,0,1), l, .30, -.10, roll=-s*8, seg=5) for s in (-1,1) for x, y, z, q, l, m, e in ((.56,.40,2.31,.55,1.06,'white','gild'),(.60,.52,2.30,.36,.74,'steel',None),(.50,.62,2.36,.26,.58,'white',None))]; shed(M, G)   # they hide the root of the wing
+    N = Vector((0,1.18,2.12)); M.part('head', N); c = Vector((0,2.10,2.64)); neck = lambda P: S.smin(S.curve(P, [(0,1.10,2.06),(0,1.55,2.34),(0,2.0,2.62)], [.52,.38,.32]), S.ball(P, c, (.36,.42,.355)), .22); S.carve(M, 'pearl', neck, (-.7,.4,1.4), (.7,2.8,3.2), .035, 1500)
+    G = {}   # a ruff of silver over the joint, its hem of gold
+    for i, (y, m, l) in enumerate(((1.42,15,.44),(1.62,14,.40),(1.80,12,.34))):
+        for j in range(m): a = (j+.5*(i % 2))/m*tau; ax = Vector((0,.62,.42)).normalized(); u = Vector((0,-ax.z,ax.y)); o = Vector((1,0,0))*cos(a)+u*sin(a); q = Vector((0,y,2.06+(y-1.10)*.62)); p, n = on_skin(neck, q+o*1.2, -o); quill(G, ('steel','white','lilac')[i], 'gild' if i == 0 else None, p, -ax+n*.10, n, l, .27, -.06, thick=.07, seg=3)
+    shed(M, G); eyes2(M, neck, 2.30, 2.74, .088); M.tube('sail', [(0,2.48,2.62),(0,2.66,2.59),(0,2.80,2.53),(0,2.88,2.46)], .115, 10, .030); M.ball('white', (0,2.53,2.68), .085, (1,1.1,.7), 10)
+    M.tube('twig', [(-.34,2.70,2.50),(-.10,2.74,2.53),(.12,2.74,2.52),(.52,2.66,2.42)], .022, 6, .012)   # a leaf of olive, plucked off (Genesis 8:11)
+    for p, d in (((-.30,2.70,2.50),(-1,.15,.25)),((-.20,2.72,2.52),(-.5,.7,-.5)),((.20,2.73,2.51),(.4,.8,.5)),((.30,2.71,2.48),(.5,.3,-.8)),((.42,2.69,2.45),(.8,.6,.35)),((.50,2.66,2.42),(1,-.2,-.35))): pad_(M, 'stem', p, d, (0,.4,1), .34, .125, .022, .55, .05, n=7, k=6)
+    tail_(M, (0,-1.52,2.02), 11, 1.62, .50, 46, .10, ('pearl',), 'gild', WOOD, .16, (('steel',.62,8,.35,None),('white',.36,7,.62,None)))
+    for s in (-1,1):
+        R, W = (s*.60,.62,2.30), (s*1.98,1.10,2.36)
+        arm_(M, s, R, W, 8, (1.46,1.16), (24,11), 'pearl', (('steel',.62,8,.55,None),('white',.38,7,.95,None),('steel',.20,7,1.25,None)), WOOD, .085)
+        hand_(M, s, W, .66, 10, (1.16,2.16), (14,74), .33, 'pearl', (('steel',.52,8,.80,None),('white',.29,7,1.15,None)), WOOD, .080, lift=.03)
+    M.part('legs', (0,-.10,1.25))
+    for s in (-1,1):
+        x = s*.34; M.lathe('band', (x,-.10,.66), [(.02,.0),(.10,.02),(.17,.14),(.26,.36),(.28,.56),(.20,.74),(.02,.80)], 14); M.tube('sail', [(x,-.10,.78),(x,-.13,.42),(x,-.08,.09)], .062, 9, .052); M.tube('gild', [(x,-.12,.60),(x,-.125,.54)], .078, 10)
+        for a, l in ((-32,.36),(0,.42),(32,.36),(180,.26)): d = Vector((sin(math.radians(a))*1.,cos(math.radians(a)),0)); o = Vector((x,-.08,.085)); toe(M, 'sail', [o, o+d*l*.5+Vector((0,0,.02)), o+d*l-Vector((0,0,.035))], .048, [o+d*(l+.07)-Vector((0,0,.035)), o+d*(l+.12)-Vector((0,0,.075))], .034)
+@model
+def eagle(M):
+    """"A great eagle with great wings, longwinged, full of feathers, which had divers colours" (Ezekiel 17:3)."""
+    import sculpt as S; M.fine = 9; M.floor = .56; M.grime = .4; B = barrel([(-2.95,.14,.12,.12,3.02),(-2.40,.42,.34,.34,2.98),(-1.40,.86,.72,.74,2.88),(-.20,1.12,.92,1.06,2.82),(.90,1.14,.86,1.16,2.82),(1.70,.98,.74,1.06,2.90),(2.30,.68,.58,.74,3.04),(2.62,.16,.16,.18,3.12)])
+    shell(M, 'peach', B, [-2.95,-2.7,-2.4,-2.0,-1.5,-1.0,-.5,0,.5,1.0,1.4,1.75,2.05,2.3,2.48,2.62]); M.cur = M.parts['body']
+    for y in (-1.70,-1.0,-.25,.55,1.30): rib(M, 'gild', B, y, .54, .96, .10, .07)
+    blanket = lambda y, a: -1.05 < y < 2.05 and abs(a-.25) < .125
+    plumage(M, B, [(-2.45,10,1.05,.54,'sail','gild'),(-2.0,12,1.0,.60,'peach',None),(-1.55,14,1.0,.62,'lilac',None),(-1.10,16,1.0,.64,'sea',None),(-.62,16,1.0,.69,'lilac',None),(-.12,17,1.0,.69,'peach',None),(.38,17,1.0,.69,'white',None),(.86,17,.98,.69,'peach',None),(1.32,17,.92,.62,'lilac',None),(1.76,15,.82,.57,'white','gild')], lambda y, a: .57 < a < .93 or blanket(y, a))
+    G = {}; [quill(G, m, e, (s*x,y,z), (s*q,-1,-.16), (s*.60,0,1), l, .52, -.14, roll=-s*8) for s in (-1,1) for x, y, z, q, l, m, e in ((.86,.98,3.44,.30,1.75,'peach','gild'),(.90,1.14,3.49,.26,1.25,'lilac',None),(.88,1.30,3.53,.20,.85,'sea',None))]; shed(M, G)
+    saddle(M, B, 1.05, 4.06, .50, .56, (.55,1.95,.12)); M.box('wool', (0,1.56,3.55), (.56,.40,.05), bevel=.015); [M.box('gild', (x,1.56,3.595), (.06,.34,.02), bevel=.006) for x in (-.18,0,.18)]
+    saddle(M, B, -.45, 4.10, .50, .56, (-.95,.30,.12), False); M.box('wool', (0,.05,3.58), (.56,.40,.05), bevel=.015); yoke(M, 1.66, 4.44, (0,1.94,3.55), .30, (.42,2.45,3.60)); M.tube('gild', [(-.24,.34,3.74),(-.24,.32,4.42),(.24,.32,4.42),(.24,.34,3.74)], .032, 8); M.ball('gild', (0,.32,4.42), .05, seg=8)
+    N = Vector((0,2.02,3.16)); M.part('head', N); c = Vector((0,3.46,3.80)); neck = lambda P: S.smin(S.smin(S.curve(P, [(0,1.95,3.10),(0,2.6,3.40),(0,3.20,3.72)], [.76,.54,.40]), S.ball(P, c, (.47,.60,.42)), .18), S.ball(P, (0,3.88,3.82), (.30,.32,.24)), .18)
+    S.carve(M, 'white', neck, (-1.0,1.0,2.1), (1.0,4.8,4.5), .05, 860); hook = lambda P: S.smin(S.curve(P, [(0,3.90,3.76),(0,4.24,3.82),(0,4.54,3.73),(0,4.69,3.51),(0,4.68,3.32)], [.225,.19,.135,.080,.018]), S.rod(P, (0,3.90,3.64), (0,4.48,3.60), .15, .06), .05); S.carve(M, 'gild', hook, (-.4,3.6,3.1), (.4,5.0,4.2), .032, 600)
+    G = {}; ax = Vector((0,.90,.44)).normalized(); u = Vector((0,-ax.z,ax.y))   # hackles, longest at the joint
+    for i, (t, m, l, w, k) in enumerate(((.42,13,.98,.50,'white'),(.78,12,.84,.47,'lilac'),(1.08,12,.70,.38,'white'),(1.32,10,.56,.34,'white'))):
+        for j in range(m): a = (j+.5*(i % 2))/m*tau; o = Vector((1,0,0))*cos(a)+u*sin(a); p, n = on_skin(neck, Vector((0,1.95,3.12))+ax*t+o*1.6, -o); quill(G, k, 'gild' if i == 0 else None, p, -ax+n*.09, n, l, w, -.06, thick=.07, seg=3)
+    shed(M, G); eyes2(M, neck, 3.74, 3.88, .112, .35)
+    for s in (-1,1): M.tube('gild', [(s*.29,4.02,3.93),(s*.38,3.80,4.04),(s*.44,3.56,4.06),(s*.43,3.32,4.00)], .052, 8, .022)   # a brow that looks far
+    tail_(M, (0,-2.62,3.02), 11, 2.55, .86, 40, .04, ('sail','peach'), 'gild', 'gild', .24, (('lilac',.60,7,.35,None),('sea',.36,6,.62,None)), notch=.16)
+    for s in (-1,1):
+        R, W = (s*.96,1.30,3.42), (s*4.02,1.98,3.56)
+        arm_(M, s, R, W, 11, (2.85,2.55), (25,9), 'peach', (('lilac',.66,9,.55,None),('sea',.45,9,.90,None),('white',.27,9,1.20,None),('sail',.14,8,1.45,None)), 'gild', .14, 'band')
+        hand_(M, s, W, 1.30, 10, (2.55,3.62), (11,80), .70, 'cloth2', (('lilac',.50,9,.80,None),('sea',.32,8,1.10,None),('white',.18,7,1.35,None)), 'gild', .135, slim=.60, lift=.10)
+    M.part('legs', (0,-.35,2.25))
+    for s in (-1,1):
+        x = s*.44; T = barrel([(0,.10,.10,.10,0),(.3,.24,.24,.24,0),(.8,.37,.42,.42,0),(1.25,.36,.42,.42,0),(1.55,.10,.1,.1,0)]); Q = lambda p: Vector((x+p.x,-.35+p.z,.62+p.y)); bm = bmesh.new(); V = [[bm.verts.new(Q(T(y, j/14))) for j in range(14)] for y in (0,.15,.35,.6,.85,1.1,1.3,1.45,1.55)]; [bm.faces.new((V[i][j], V[i][(j+1)%14], V[i+1][(j+1)%14], V[i+1][j])) for i in range(8) for j in range(14)]; bm.faces.new(V[0]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'white', bm); G = {}
+        for i, (y, m, l, w, k) in enumerate(((.42,7,.52,.36,'lilac'),(.72,8,.56,.42,'peach'),(1.02,8,.56,.42,'white'))):
+            for j in range(m): a = (j+.5*(i % 2))/m; p = Q(T(y, a)); n = Vector((cos(a*tau),sin(a*tau),0)); quill(G, k, None, p, Vector((0,0,-1))+n*.03, n, l, w, -.06, thick=.07, seg=3)
+        shed(M, G); M.tube('gild', [(x,-.35,.95),(x,-.40,.55),(x,-.33,.20)], .125, 12, .105); [M.tube('sail', [(x,-.40+dy,z-.03),(x,-.40+dy,z+.03)], .145, 12) for z, dy in ((.62,.01),(.46,.015))]
+        for a, l in ((-34,.60),(0,.70),(34,.60),(180,.42)):   # talons
+            a *= s; d = Vector((sin(math.radians(a)),cos(math.radians(a)),0)); o = Vector((x,-.32,.18)); toe(M, 'gild', [o, o+d*l*.45+Vector((0,0,.10)), o+d*l+Vector((0,0,.02))], .088, [o+d*(l+.17)+Vector((0,0,.03)), o+d*(l+.29)-Vector((0,0,.06)), o+d*(l+.31)-Vector((0,0,.17))], .078)
+def perch(M, at, cords, twig, bob):
+    """What is before the pilot's eyes on a made bird: a yoke, three dials on a carved wing of wood, a glass for the breath, and the sky. at: the pilot's feet. cords: where the reins end on the neck.
+    In the bird's own space, so that it lies in the place of the yoke seen from outside."""
+    V = Vector; o = V(at); C = models.Cab(M, o+V((0,.08,1.38))); M.fine = .8; M.floor = .55
+    M.tube('strut', [o+V(q) for q in ((0,.86,-.06),(0,.84,.40),(0,.76,.80),(0,.80,.96))], .034, 10, .026); [M.tube('gold', [o+V((0,.845,z)), o+V((0,.84,z+.04))], .040, 10) for z in (.10,.36)]
+    G = {}; [quill(G, 'white', 'gold', o+V((s*.02,.835,.985-.012*k)), (s,.06,.34-.30*k), (0,-.80,.60), .40-.05*k, .105, .06, thick=.12, roll=0, seg=4) for s in (-1,1) for k in (2,1,0)]; shed(M, G); M.ball('strut', o+V((0,.82,.985)), .055, (1.1,.8,.9), 12)   # two small wings carry the dials
+    C.dial('climb', o+V((0,.775,1.035)), .046, 9, red=None); C.dial('speed', o+V((-.150,.785,1.005)), .054, 9, red=(.88,1)); C.dial('alt', o+V((.150,.785,1.005)), .054, 11, red=(0,.10))
+    P = o+V((.345,.80,.86)); M.tube('gold', [o+V((.05,.83,.93)), o+V((.20,.84,.84)), P+V((0,.01,-.035))], .010, 7); C.glass('breath', P, .24, .022)
+    H = [o+V(q) for q in ((-.05,.83,.93),(-.24,.85,.92),(-.345,.84,1.04),(-.36,.82,1.20),(-.32,.80,1.27),(-.27,.79,1.25))]; M.tube('strut', spline(H, 3), .013, 8, .008); C.bob(o+V((-.27,.79,1.25)), .11, 1)
+    if twig: [pad_(M, 'stem', H[3]+V((0,0,z)), d, (0,-1,.4), .085, .034, .006, .55, .1, n=5, k=6) for z, d in ((.0,(-1,0,.5)),(-.05,(-1,0,-.1)),(.04,(-.4,0,1)),(-.10,(1,0,.2)))]
+    for s in (-1,1): R = [o+V((s*.10,.80,.80)), o+V((s*.26,.86,.78)), o+V((s*.30,.86,.72))]; M.tube('gold', spline(R[:2]+[(R[2]+V(cords)*V((s,1,1)))*.5-V((0,0,.05)) if 0 else R[2].lerp(V((s*cords[0],cords[1],cords[2])), .5)-V((0,0,.05)), V((s*cords[0],cords[1],cords[2]))], 4), .011, 6); M.lathe('gold', o+V((s*.26,.86,.78)), [(.022,-.006),(.030,0),(.022,.006),(.014,0),(.022,-.006)], 12, rot=(70,0,0))
+    Y = o+V((0,.70,.80)); C.on('w_yoke', Y); K = spline([Y+V(q) for q in ((-.27,-.01,.055),(-.235,0,.025),(-.15,.005,.045),(-.06,.005,-.005),(0,.005,.012),(.06,.005,-.005),(.15,.005,.045),(.235,0,.025),(.27,-.01,.055))], 4); M.tube('strut', K, .019, 10)
+    for s in (-1,1): M.ball('gold', Y+V((s*.272,-.01,.058)), .027, seg=12); M.tube('leather', [Y+V(q) for q in ((s*.245,-.001,.030),(s*.20,.004,.030),(s*.135,.005,.044))], .025, 10); [M.tube('gold', [Y+V((s*x,.005,z)), Y+V((s*(x+.006),.005,z+.002))], .0275, 10) for x, z in ((.112,.036),(.098,.028),(.084,.018))]
+    M.lathe('gold', Y+V((0,-.022,.008)), [(.0001,-.012),(.030,-.010),(.042,.004),(.036,.020),(.0001,.030)], 16, rot=(90,0,0)); C.body(); M.tube('strut', [Y+V((0,.01,0)), o+V((0,.765,.80))], .018, 8)
+@model
+def cab_dove(M): dressed(M, lambda M: perch(M, (0,.12,2.41), (.30,1.42,2.50), True, 0), strut='wool', gold='gild', hull2='white', spice='sea', steel='gild')
+@model
+def cab_eagle(M): dressed(M, lambda M: perch(M, (0,1.03,3.60), (.42,2.45,3.60), False, 1), strut='lilac', gold='gild', hull2='white', spice='sea', steel='gild')
+def sitter(M, p, a, k=1.):
+    """A white dove at its window, a hand long. a: which way it looks, in degrees from +X."""
+    p = Vector(p); d = Vector((cos(math.radians(a)), sin(math.radians(a)), 0)); u = Vector((0,0,1)); rot = (0,0,a-90); M.ball('white', p+u*.13*k, .12*k, (.85,1.35,.95), 12, rot); M.ball('white', p+d*.13*k+u*.29*k, .075*k, seg=10); M.lathe('sail', p+d*.19*k+u*.285*k, [(.022*k,0),(.002,.06*k)], 6, rot=toward(d)); x = d.cross(u)
+    pad_(M, 'steel', p-d*.08*k+u*.13*k, -d, u, .26*k, .13*k, .03*k, .1, n=5, k=6); [pad_(M, 'steel', p+d*.06*k+u*.17*k+x*s*.09*k, -d-u*.15, x*s, .24*k, .14*k, .03*k, .4, n=5, k=6) for s in (-1,1)]; [M.ball('pit', p+d*.165*k+u*.31*k+x*s*.055*k, .014*k, seg=6) for s in (-1,1)]
+@model
+def nest(M):
+    """"Who are these that fly as a cloud, and as the doves to their windows?" (Isaiah 60:8) A bowl of woven boughs in a ring of marble, .9 m up."""
+    M.fine = 1.3; plinth(M, 10, .28); M.floor = .5; rng = random.Random(60); N = 26; gap = 3; R0, R1, top = 4.10, 4.72, 1.42; Z = Vector((0,0,1)); at = lambda a, r_, z: Vector((cos(a)*r_, sin(a)*r_, z)); A0 = pi/2+gap*tau/N/2; step = (tau-gap*tau/N)/(N-gap)
+    P = [(R1+.10,.22),(R1+.10,.40),(R1,.46),(R1,top-.20),(R1+.07,top-.16),(R1+.09,top-.02),(R1+.03,top+.04),(R0-.02,top+.04),(R0,.22)]; bm = bmesh.new(); W = [[bm.verts.new(at(A0+step*i/2, *q)) for q in P] for i in range((N-gap)*2+1)]
+    [bm.faces.new((a[j], b[j], b[j+1], a[j+1])) for a, b in zip(W, W[1:]) for j in range(len(P)-1)]; bm.faces.new(W[0]); bm.faces.new(W[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'marble', bm); M.tube('gild', [at(A0+step*i/2, R1+.10, top-.09) for i in range((N-gap)*2+1)], .045, 6)
+    def window(c, o, w, h, glow=False):   # a round arch, dark within, a rim of gold and a sill to land on
+        x = Z.cross(o).normalized(); O = [(-w,0)]+[(w*cos(q), h+w*sin(q)) for q in [pi-pi*k/8 for k in range(9)]]+[(w,0)]; bm = bmesh.new(); f = bm.faces.new([bm.verts.new(c+x*a+Z*b+o*.012) for a, b in O]); f.normal_update(); f.normal.dot(o) < 0 and f.normal_flip(); put(M, 'pit', bm, False)
+        M.tube('gild', [c+x*a+Z*b+o*.02 for a, b in O], .038, 6); beam(M, 'marble', [c-x*(w+.10)-Z*.05+o*.09, c+x*(w+.10)-Z*.05+o*.09], .20, .08)
+    for i in range(N-gap): a = A0+step*(i+.5); o = at(a, 1, 0); window(at(a, R1, .64), o, .19, .24); i in (3,8,9,15,20) and sitter(M, at(a, R1+.13, .63), math.degrees(a)+(25 if i % 2 else -30), .95)
+    for s, a in ((-1,A0),(1,A0+step*(N-gap))):   # the way in, between two posts
+        q = at(a, (R0+R1)/2, .2); column(M, q.x, q.y, .2, 1.45, .30); M.lathe('gild', (q.x,q.y,1.65), [(.14,0),(.32,.08),(.40,.22),(.35,.27),(.05,.18)], 16); M.ball('glow', (q.x,q.y,1.90), .17, (1,1,1.2), 10)
+    for k in range(3): M.box('marble', (0,4.62-.36*k,.2), (2.15,.42 if k < 2 else .9,.20+.20*k), bevel=.035, plain=True)
+    # the bowl: a smooth one under the boughs, of one colour with them, so that no twig sparkles from afar
+    prof = [(3.0,.84),(3.35,.92),(3.70,1.14),(3.98,1.44),(4.14,1.56),(4.28,1.48),(4.30,1.30)]; lip = lambda a: 1-ease(.62, .34, abs(((a-pi/2+pi) % tau)-pi))   # it dips where one comes in
+    B = lambda a, t: (lambda i, u: at(a, prof[i][0]+(prof[i+1][0]-prof[i][0])*u, max(.84, .90+((prof[i][1]+(prof[i+1][1]-prof[i][1])*u)-.90)*lip(a))))(min(int(t), 5), t-min(int(t), 5)); bm = bmesh.new(); W = [[bm.verts.new(B(j/72*tau, i*.5)) for j in range(72)] for i in range(13)]; [bm.faces.new((a[j], a[(j+1)%72], b[(j+1)%72], b[j])) for a, b in zip(W, W[1:]) for j in range(72)]; bm.normal_update(); sum(f.normal.z for f in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); put(M, 'fawn', bm)
+    for k in range(42):   # boughs laid round and round, each over one and under the next
+        a0 = k*2.39996; l = rng.uniform(.75, 1.35); t0 = .75+4.6*((k*.618) % 1); w = rng.uniform(.5, .9); r_ = rng.uniform(.075, .115); f = rng.random()*tau; q = []
+        for i in range(11): u = i/10; t = min(5.6, max(.45, t0+w*sin(u*7+f))); p = B(a0+l*u, t); q.append(p+(Z*.8-at(a0+l*u, .55, 0)*(1 if t < 4 else -.3))*(.07+.05*sin(u*9+f*2))*(1 if lip(a0+l*u) > .5 else .3)-Z*(.16 if i in (0,10) else 0))
+        M.tube(('leather','tawny','fawn','wool')[k % 4], q, r_, 6, r_*.55)
+    for k in range(36):   # and leaves that still are on them
+        a = k*2.39996+.3; t = 1.6+3.6*((k*.381) % 1); p = B(a, t)+Z*.13-at(a, .05, 0); o = at(a, 1, 0); lip(a) > .6 and pad_(M, ('stem','laurel','stem')[k % 3], p, at(a+rng.choice((-1,1))*rng.uniform(1.2,2.0), 1, 0)+Z*rng.uniform(.0,.22), Z-o*.35, rng.uniform(.42,.66), .24, .03, .55, .08, n=5, k=6)
+    M.lathe('wool', (0,0,.80), [(3.25,0),(3.20,.07),(2.9,.10),(.02,.10)], 48)   # a floor of straw, and leaves laid out like a flower on it
+    for m, n, r0, l, w, h in (('stem',18,1.65,1.50,.62,.905),('laurel2',14,.95,1.35,.60,.915),('stem',9,.42,1.0,.54,.925)):
+        for j in range(n): a = (j+.5*(n == 14))*tau/n; pad_(M, m, at(a, r0, h-.02), at(a, 1, .0), Z, l, w, .05, .5, n=6, k=6)
+    M.lathe('gild', (0,0,.90), [(.46,0),(.44,.045),(.36,.05),(.02,.06)], 24); [pad_(M, 'white', at(a, r_, .97), at(b, 1, .04), Z, .55, .17, .03, .2, .10, n=6, k=6) for a, r_, b in ((.8,2.3,2.0),(2.9,1.9,.4),(4.4,2.45,5.6),(5.5,1.5,3.5))]
+    x, y = -4.02, -4.02; T = [(.86,0),(.84,.16),(.72,.24),(.66,.36),(.60,3.05),(.72,3.12),(.80,3.22),(.80,3.34),(.02,3.36)]; M.lathe('marble', (x,y,.2), T, 24); [ring_(M, 'gild', (x,y,z), (0,0,1), q, .045, 26, 6) for z, q in ((.53,.70),(3.48,.80))]   # a tower for the small ones, seen from afar
+    M.lathe('sail', (x,y,3.54), [(.88,0),(.84,.10),(.70,.42),(.44,.78),(.16,1.02),(.05,1.10),(.02,1.12)], 24, lobes=8, depth=.035); M.ball('gild', (x,y,4.74), .13, seg=12); M.tube('gild', [(x,y,4.8),(x,y,5.15)], .03, 6)
+    for z, o_ in ((1.05,0.),(1.85,.5),(2.65,0.)):
+        for j in range(6): a = (j+o_)*tau/6+.26; o = at(a, 1, 0); q = Vector((x,y,z))+o*(.665-.025*(z-.5)); window(q, o, .15, .20)
+    sitter(M, (x+.52,y+.62,2.62), 50, .95); sitter(M, (x+.30,y-.2,4.33), 10, .85); M.ball('gild', (x,y+.0,5.2), .07, seg=8)
+    M.lathe('marble', (4.10,-4.10,.24), [(.42,0),(.40,.08),(.16,.18),(.13,.55),(.30,.68),(.66,.80),(.70,.92),(.62,.93),(.52,.84),(.02,.80)], 24); M.lathe('water', (4.10,-4.10,.24), [(.60,.87),(.02,.875)], 24); ring_(M, 'gild', (4.10,-4.10,1.16), (0,0,1), .68, .035, 26, 6); sitter(M, (4.10,-4.62,1.16), 90, .8)   # to drink from
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

@@ -468,10 +468,11 @@ static func wings(kind: String) -> PackedFloat32Array: return PackedFloat32Array
 ## home: seconds a dove waits while nobody is within `near` metres.
 const DOVE := {home = 90.0, near = 60.0}
 ## reach: metres from the claws. soft: metres anybody falls unhurt, harm: health for each one more. seat: what a friend in the claws sits on, no place `along` ever gives away.
-const CLAWS := {reach = 7.0, soft = 3.0, harm = 5.0, seat = 1}
+## hang: metres from the claws to the feet of who hangs there, fall: m/s² at which a raider falls, as people do.
+const CLAWS := {reach = 7.0, soft = 3.0, harm = 5.0, seat = 1, hang = 1.6, fall = 19.0}
 ## Air that rises. wind: where it blows to, as the leaves have it. slope: how much of the wind a hillside turns upwards, most: m/s of that, over: metres above the ground where it ends.
 ## fires: m/s over what burns while it works, wide: metres round it, high: metres up. rest: how many times as fast breath comes back in it.
-const UPDRAFT := {wind = Vector2(0.86, 0.34), slope = 14.0, most = 6.0, over = 70.0, fires = {smelter = 2.5, refinery = 3.0, generator = 4.5, reactor = 7.0}, wide = 12.0, high = 120.0, rest = 2.0}
+const UPDRAFT := {wind = Vector2(0.86, 0.34), slope = 14.0, most = 6.0, over = 70.0, fires = {smelter = 2.5, refinery = 3.0, generator = 4.5, reactor = 7.0}, wide = 24.0, high = 120.0, rest = 2.0}
 const SOLD_AT := {harvester = "garage", thopter = "airfield", dove = "nest", eagle = "nest", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
@@ -495,6 +496,7 @@ const GIANTS := {
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
 const FLIES := ["thopter", "airlifter", "dove", "eagle"]   ## vehicles whose height the pilot decides
+const DRIVEN := ["harvester", "thopter", "airlifter", "dove", "eagle"]   ## all that has a driver's seat, serpents and chariots aside
 const FLEET_NOISE := 5.0   ## all vehicles together call worms no faster than one digging harvester, or a fleet would only feed them
 ## Seconds without feed until a pen warns and until its worm is out. empty: nobody has moved in yet.
 const PEN := {warn = 180.0, out = 420.0, empty = 1e5}

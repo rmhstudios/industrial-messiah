@@ -187,7 +187,7 @@ func left(p: Sim.P) -> void:
 	if up.has(p.peer): _hand(p.peer, 0); _tell()
 	for d: Dictionary in [_knelt, _pasted, _may]: d.erase(p.peer)
 func heard(what: String, who: String, data: Array) -> void:
-	if what in ["smote", "thrown"] and data and data[-1] is String: _strike(data[-1], who)
+	if what in ["smote", "thrown", "borne"] and data and data[-1] is String: _strike(data[-1], who)
 	elif what == "fell": _strike(who, who)
 func _strike(whom: String, by: String) -> void: for peer in up.keys(): if s.players[peer].name == whom: brake(s.players[peer], by)
 ## The stone in their hands breaks, by whoever caused it. The pattern stays in the list.

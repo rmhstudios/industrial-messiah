@@ -43,7 +43,7 @@ const DEFS := {
 	pilgrims = ["Pilgrims", "World", "opt", 3, ["0", "60", "120", "240"], [1, 1, 2, 3, 3], ""],
 	soft = ["Soft particles", "World", "bool", true, [], [false, false, true, true, true], "Dust fades where it touches the ground."],
 	belts = ["Goods distance", "World", "range", 220, [40, 600, 1], [70, 120, 180, 260, 450], ""],
-	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
+	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Streams, partings of waters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
 	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
@@ -136,10 +136,10 @@ const LEARNT := 3
 func learn(a: String) -> void: if profile.used.get(a, 0) < LEARNT: profile.used[a] = profile.used.get(a, 0) + 1; save()
 func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
 
-## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known
+	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # most versions come by themselves and have no words of their own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

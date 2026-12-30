@@ -89,6 +89,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	beckon = "res://scripts/sim/parts/beckon.gd",
 	ledger = "res://scripts/sim/parts/ledger.gd",
 	strongholds = "res://scripts/sim/parts/strongholds.gd",
+	diggings = "res://scripts/sim/parts/diggings.gd",
 	arms = "res://scripts/sim/parts/arms.gd",
 	writings = "res://scripts/sim/parts/writings.gd",
 	keep = "res://scripts/sim/parts/keep.gd",
@@ -480,9 +481,10 @@ func request(peer: int, act: String, a: Array) -> void:
 			else: toast("Cannot buy that much", "bad", peer)
 		"deposit":
 			if fac.store_near(p.p2()) and p.load() > 0:
-				var n := 0
-				for k in p.pack: n += deposit(k, p.pack[k])
-				p.pack = {}; parts.multitude.put(p); toast("Unloaded %d items" % n, "good", peer); _obj("deposit", 1)
+				var n := 0; var left := {}
+				for k in p.pack: var took := deposit(k, p.pack[k]); n += took; if p.pack[k] > took: left[k] = p.pack[k] - took
+				p.pack = left; if n == 0: toast("Your stores are full of what you carry", "bad", peer); return
+				parts.multitude.put(p); toast("Unloaded %d items" % n + ("" if left.is_empty() else ". No room for %d" % p.load()), "good", peer); _obj("deposit", 1)
 		"withdraw":
 			if fac.store_near(p.p2()):
 				var n := mini(a[1], mini(storage.get(a[0], 0), pack_max(p) - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n; parts.multitude.took(p, a[0], n)
@@ -822,7 +824,7 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0 or _safe(p) or parts.dev.god.has(p.peer): return
 	n *= parts.scapegoat.ward(p); if parts.dev.buddha.has(p.peer): n = minf(n, p.hp - 1.0); if n <= 0.0: return   # or their own machine would see them fall
-	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
+	if trust: emit.call("strike", [n, from, melee, by, reach, time], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
 	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))
@@ -910,7 +912,8 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 	if Data.CAPTAINS.has(e.sub): n = parts.captains.hurt(e, n, peer)
 	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
-		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
+		ents.erase(e.id); if e.sub == "works": parts.diggings.broke(e, peer); return
+		fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
 		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
 		happen("felled", players[peer].name if players.has(peer) else "", [e.sub]); parts.strongholds.fell(e)
@@ -1464,13 +1467,13 @@ var _wits: NativeFoes; var _alone := false
 func _foes(dt: float) -> void:
 	var L := []; var hold := PackedVector2Array(); for p: P in players.values(): p.heavy = p.heavy + dt if p.anim & 31 == 5 else 0.0
 	for e: Ent in ents.values():
-		if on_foot(e) and not Data.ENEMIES[e.sub].get("captain", false): L.append(e)   # a captain thinks in the part `captains`
+		if on_foot(e) and e.sub != "works" and not Data.ENEMIES[e.sub].get("captain", false): L.append(e)   # a captain thinks in the part `captains`
 		elif e.kind == "guard": hold.append(e.pos)
 	if L.is_empty() or parts.dev.still: return
 	var alone := raids_won == 0 and not raid.is_empty()   # in the very first raid they come one after the other
 	if _wits == null or alone != _alone:
 		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 0.0 if d.get("thing", false) else 6.0 if k in ["saboteur", "chief3"] else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
-		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
+		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round])); _wits.forts(parts.strongholds.fort)
 	var folk := PackedVector3Array(); var draws := PackedByteArray(); var ups := PackedFloat32Array(); for p: P in players.values():
 		if p.dead <= 0.0 and exposed(p) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); ups.append(p.pos.y); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
 	var a := PackedFloat32Array()   # a gunner under water comes as close as a raider: there is nothing to shoot at from there
@@ -1479,7 +1482,7 @@ func _foes(dt: float) -> void:
 	_aims(L); _wits.walls(terrain.standing, ups); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += ROW; continue
-		var n := int(a[i + 5]); e.pos = e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e)); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
+		var n := int(a[i + 5]); e.pos = parts.strongholds.past(e, e.pos, e.pos.lerp(Vector2(a[i + 2], a[i + 3]), parts.arms.pace(e))); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; e.again = a[i + 21]; e.owes = a[i + 22] > 0.0; e.turn = a[i + 23]; e.auto = a[i + 24] > 0.0; i += ROW
 		if n == 3: n = 6 if e.owes else 0; e.owes = false; blows.append(e)
 		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]
@@ -1501,8 +1504,8 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and KeepWalls.between(terrain, KeepWalls.feet(terrain, e.pos), p.pos) and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
-		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6 and KeepWalls.clear(terrain, KeepWalls.feet(terrain, e.pos), g.pos): g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
+			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and KeepWalls.between(terrain, KeepWalls.feet(terrain, e.pos), p.pos) and parts.strongholds.sees(e.pos, p.p2()) and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6 and KeepWalls.clear(terrain, KeepWalls.feet(terrain, e.pos), g.pos) and parts.strongholds.sees(e.pos, g.pos): g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
 		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if d.range < 6.0 else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
@@ -1514,7 +1517,7 @@ func _guard(e: Ent, dt: float) -> void:
 	if not home: ents.erase(e.id); return
 	var lead: P = parts.watchmen.leader(e.home); if lead: parts.watchmen.go_with(e, dt, lead); return   # they went along
 	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
-	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
+	for o: Ent in ents.values(): if on_foot(o) and o.sub != "works" and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
@@ -1565,7 +1568,7 @@ func _second() -> void:
 func _beasts() -> void:
 	for b: Factory.B in fac.of("thumper").duplicate(): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
 	for b: Factory.B in fac.of("worm_pen").duplicate():
-		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its pit", "worm"); _kill_building(b)
+		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its basket", "worm"); _kill_building(b)
 		elif b.idle > Data.PEN.warn and b.idle <= Data.PEN.warn + 1.0: toast("A serpent basket has no feed. It breaks out in %d min" % roundi((Data.PEN.out - Data.PEN.warn) / 60.0), "worm")
 
 ## Nobody can fly any more: whoever is up there gets time to come down. Then the wheel lands by itself, the cherub finds its own way.
@@ -1610,7 +1613,7 @@ func _towers() -> void:
 ## fed: has this one been led glass? Those on the deck have no streams.
 func watch(eyes: Array, power: float, place: Callable, shot: Callable, fed := Callable()) -> void:
 	if eyes.is_empty(): return
-	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e): L.append(e); at.append(e.pos)
+	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if on_foot(e) and e.sub != "works": L.append(e); at.append(e.pos)
 	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
 	for b: Factory.B in eyes.duplicate():
 		if L.is_empty(): return

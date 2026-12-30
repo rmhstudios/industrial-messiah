@@ -68,11 +68,13 @@ The map (M) rings each field in the colour of its house.
 | Tie a lost harvester to yours | -4 | the house of the nearest field |
 | Set a [giant](giants-and-flight.md) digging | -5 | the house of the field |
 | Buy a [charter](manna-and-ranks.md#fields) | -8 | the house of the field |
+| Break [manna works](held-ground.md#manna-works) | -6 | the house whose works they are |
 | Miss the time of a contract you accepted | -8 | the house that made the offer |
 
 <!-- /data -->
 
 - Leave a house alone for 20 minutes and it thinks 2 better of you, until it is back at 0. The autopilots on its fields must rest as well.
+- Breaking a [camp](held-ground.md) or [manna works](held-ground.md#manna-works) of a house costs you its favour as well.
 - Whatever costs you its favour also stirs a house up. That sends its parties, and its raids once it is hostile. A friend is not stirred up.
 - Sifting by hand, building, buying and selling anger nobody.
 

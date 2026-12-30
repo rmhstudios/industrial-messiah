@@ -1,10 +1,13 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
+## What is merged goes out by itself under the next number, which nobody knows beforehand. So what players should hear of it goes on top, into a row called "next":
+## each build puts its own number there (tools/ci/stamp.sh). It collects until somebody chooses a number, and then gets that as its name.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["0.6.0", [
+		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
 		["Tablets remember how high the machines were raised", ""],
 		["Better machines take goods of their own", "Brass fittings, gold fittings and cunning work, each made from the one before."],
@@ -23,6 +26,8 @@ const ALL := [
 		["Watchmen go with you", "Press use at their tower."],
 		["Duels", "Turn on Blades, face a friend with your weapon drawn and hold use."],
 		["Four walled keeps", "On the four farthest rocks. Fell the two keepers, open the caskets, free the angel, then choose whether the keep falls or becomes yours."],
+		["Og of Bashan", "He waits in the king's bedchamber. Jump his low sweep, guard the high one, step aside from the great blow and strike while his bedpost sticks."],
+		["Fortresses of the houses", "On the rocks beside the first three fields. Find the way in, fell the guards and cut the banner."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
 		["Your own keys", "Settings, Keys. Every hint on screen follows. Buttons of a controller can be moved there too."],
 		["Take it back", "Ctrl+Z undoes what you built, raised or took down, up to ten times. What you paid comes back."],
@@ -30,6 +35,10 @@ const ALL := [
 		["Look here", "Hold 5, or View and RB, point and let go. Your crew sees a light there."],
 		["The ledger", "In the stores: what is made and used a minute, which machines make it and why some stand still."],
 		["The screen shows only what matters", "Gauges come when you need them, and keys fade once you know them. F1 shows everything, once more nothing."],
+	]],
+	["0.5.7", [
+		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
+		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
 	]],
 	["0.5.5", [
 		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],

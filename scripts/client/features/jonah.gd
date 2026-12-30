@@ -6,7 +6,7 @@ extends Feature
 
 const J := Data.JONAH; const SHUT := 0.18; const OPEN := 0.5   ## seconds the picture takes to close and to open again
 const PLACES := [0, 4, 6, 2, 7, 3, 5, 1]   ## which eighth of the round is taken next: whoever comes second sits across
-var _jaws := []        ## [seconds until they are seen to close, serpent id, reach]
+var _jaws := []        ## what has closed on us and is not yet on screen: [serpent id, reach, when, where the serpent was]
 var _full := {}        ## serpent id -> {yaw, tip, roll, lag: how the lamp hangs, hit: seconds since it was struck, way, k: how far it has swollen, run: seconds since it coughed, or -1, n: how many are in it}
 var _where := {}       ## peer -> the serpent they are in
 var _slime := {}       ## peer -> [seconds it still sticks to them, until the next drop]
@@ -27,7 +27,7 @@ func full(id: int) -> bool: return _full.has(id) and _full[id].n > 0
 
 func on(m: String, d: Variant) -> bool:
 	match m:
-		"gulp": _jaws.append([w.ents.beat.lag, d[0], d[1]])   # as with every blow, see World.blows
+		"gulp": _jaws.append(d)   # as with every blow, see World.stood
 		"swallowed":
 			_open(d[1]); if d[0] == w.my_id: _sure = true
 			else: var b: Transform3D = w.ents.worms.belly(d[1]); Sfx.play("gulp", b.origin)
@@ -39,9 +39,9 @@ func on(m: String, d: Variant) -> bool:
 
 # ---------------------------------------------------------------- in
 ## reach 0: out of a vehicle, there is no way to roll.
-func _close(of: int, reach: float) -> void:
+func _close(of: int, reach: float, at: Vector2, then: Array) -> void:
 	var p := w.player; var e: Dictionary = w.ents.view.get(of, {}); if p.dead or w.playing() or p.below() or e.is_empty() or _me() or _then.is_valid(): return
-	if reach > 0.0 and (p.dodge_t > 0.0 or e.pos.distance_to(p.p2()) > reach + 1.0): return
+	if reach > 0.0 and (then[2] or at.distance_to(then[1]) > reach + 1.0): return
 	if p.vehicle or p.worm: Net.send("gulped", [of]); return   # the host takes you out of it first
 	Sfx.play("gulp"); p.unbind(); p.act = 0; p.bound = true; p.guide = func(_dt: float) -> void: p.vel = Vector3.ZERO; p.ground_speed = 0.0
 	_then = _swallow.bind(of)
@@ -93,7 +93,7 @@ func _coughed(who: int, from: Vector3, v: Vector3) -> void:
 	w.player.fling(v, from); w.player.yaw = atan2(-v.x, -v.z); w.player.pitch = -0.1; w.shake(0.4); Pad.buzz(1.0, 0.8, 0.3)
 
 func step(dt: float) -> void:
-	_t += dt; for j: Array in _jaws.duplicate(): j[0] -= dt; if j[0] <= 0.0: _jaws.erase(j); _close(j[1], j[2])
+	_t += dt; for j: Array in _jaws.duplicate(): var then: Variant = w.stood(j[2]); if then != null: _jaws.erase(j); if then: _close(j[0], j[1], j[3], then)
 	if _in: _place()   # as everybody in it was drawn just now
 	var p := w.player; var l := {}
 	for id: int in w.ents.people:

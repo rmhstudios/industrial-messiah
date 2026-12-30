@@ -12,6 +12,7 @@ const PLATEAU_H := 5.0
 var seed := 1
 var nat := NativeTerrain.new()
 var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
+var fort: NativeFort                ## walls of the fortresses that stand, see the parts and features `strongholds` and `forts`
 var standing: Array[NativeKeep] = []
 var levelled := {}                  ## ids of the keeps the ground has been made flat for
 signal levelling(where: Rect2)      ## the ground there is about to be another: whoever stands something on it remembers how high above it that is

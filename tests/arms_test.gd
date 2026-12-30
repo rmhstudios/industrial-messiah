@@ -20,8 +20,17 @@ func _initialize() -> void:
 				ok(tip.z < -0.3 and absf(at.x) < 0.6 and at.y > -0.6 and at.y < 0.3, "%d rest: the end stands at %s" % [num, at])
 				ok(at.length() > 0.03, "%d rest: the end is on the crosshair" % num)
 	_only()
+	_rest_again()
 	_dash()
 	print("DONE arms strokes" if bad == 0 else "TESTS FAILED"); quit(int(bad > 0))
+## Through your own eyes a single quick blow of the sword comes to rest where it began: nothing is left for the blend to carry back when it is done.
+func _rest_again() -> void:
+	for stage in 3:
+		var nat := NativeFigures.new(); nat.setup(8); var f := nat.spawn(0, 1.0); nat.bear(f, 1, 3); var done: float = NativeTempo.beats(1, stage, 3)[2]; var rest := Vector3.ZERO
+		for k in 100 + int(done * 120.0):
+			if k == 100: rest = nat.edge(f)[1]; nat.lead(f, stage)
+			nat.put(f, Vector3.ZERO, 0.0, 0.0, 4 if k >= 100 else 0, 0.0, 0.0, 1, 0.0, 0.0); nat.eyes(f, true, 0.0, 0.0); nat.update(1.0 / 120.0, Vector3.ZERO, 100.0, [], 8)
+		var off := rest.distance_to(nat.edge(f)[1]); ok(off < 0.12, "sword quick %d ends %.2f m from rest" % [stage + 1, off])
 ## `only` with the pose: what only a weapon can takes the body over, and 0 gives it back.
 func _only() -> void:
 	for num in range(1, 6):

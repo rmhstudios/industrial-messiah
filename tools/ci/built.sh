@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# built.sh TREE : prints the id of the pull request run that already built and tested exactly these files, or nothing, and then all is built anew.
-# TREE is git's name for the whole content of a commit. Every pull request run leaves an artifact called tree-TREE. Only runs of our own build.yml
+# built.sh TREE VERSION : prints the id of the pull request run that already built and tested exactly these files under this number, or nothing, and then all is built anew.
+# TREE is git's name for the whole content of a commit. Every pull request run leaves an artifact called tree-TREE-VERSION. The number is in the builds: if another merge took it meanwhile, they are of no use. Only runs of our own build.yml
 # from a branch in this repository count, and only if everything in them passed: a fork could call its artifact anything.
 # Whoever merges before the run is through has it go on all the same. It is waited for, up to WAIT seconds, as long as nothing in it has failed.
-set -uo pipefail; R=repos/$GITHUB_REPOSITORY; [ -n "${1:-}" ] || exit 0; END=$((SECONDS + ${WAIT:-2700}))
-for i in $(gh api "$R/actions/artifacts?name=tree-$1&per_page=20" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'); do
+set -uo pipefail; R=repos/$GITHUB_REPOSITORY; [ -n "${2:-}" ] || exit 0; END=$((SECONDS + ${WAIT:-2700}))
+for i in $(gh api "$R/actions/artifacts?name=tree-$1-$2&per_page=20" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id'); do
 	while :; do
 		s=$(gh api "$R/actions/runs/$i" --jq 'if .path == ".github/workflows/build.yml" and .event == "pull_request" and .head_repository.id == .repository.id then (if .status == "completed" then .conclusion else "going" end) else "foreign" end') || s=unknown
 		[ "$s" = going ] || [ "$s" = unknown ] || break

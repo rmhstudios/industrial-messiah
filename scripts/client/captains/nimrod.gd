@@ -80,7 +80,7 @@ func _rain(dt: float) -> void:
 		if q.left > 0.0: continue
 		var p: Vector3 = w.player.pos
 		if q.left > -0.3 and not w.player.dead and not Scene.running() and Vector2(p.x - q.at.x, p.z - q.at.z).length() <= r:
-			w._struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, "nimrod", "rain"])
+			w._struck([float(f.rows.nimrod.acts.rain.dmg), Vector2(q.at.x, q.at.z), false, him, 0.0, 0.0, "nimrod", "rain"])
 		w.fx.burst("land", q.at); f._sound("hit", q.at, 0.7); _drop(q)
 func _drop(q: Dictionary) -> void:
 	q.ring.queue_free(); q.shut.queue_free(); for n: Node3D in q.falls: n.queue_free()

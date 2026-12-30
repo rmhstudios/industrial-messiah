@@ -135,7 +135,7 @@ func _judge(c: Dictionary) -> void:
 		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
 		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
 		if not Captains.meets(c.who, c.act, times[i], c.at, c.aim, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
-		w._struck([float(rows[c.who].acts[c.act].dmg), Vector2(c.at.x, c.at.z), true, c.id, 0.0, c.who, c.act])
+		w._struck([float(rows[c.who].acts[c.act].dmg), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:

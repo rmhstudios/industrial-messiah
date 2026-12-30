@@ -336,7 +336,7 @@ func _draw_overlay() -> void:
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
-		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
+		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.sub != "works" and e.id % 4 == 0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e):
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
 			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": _word(q + dir * 24 + Vector2(0, 5), "%d m" % d.length(), 14, col)
 	if dyes: return   # marks stand on the world and would be taken for its colours
@@ -446,7 +446,7 @@ func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_a
 func _calm() -> bool: return w.st.time >= 600.0 and quiet()
 func quiet() -> bool:
 	if toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
-	for e in w.ents.view.values(): if e.kind == "enemy" and not w.feature("strongholds").hides(e) or e.kind == "worm" and e.state != "leave": return false
+	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" and not w.feature("strongholds").hides(e) or e.kind == "worm" and e.state != "leave": return false
 	return true
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
@@ -961,12 +961,12 @@ func _order(k: String, at: String) -> void:
 	if at != "" and off(at) != 0.0: go_to(at); return
 	Net.send(k); _rebuild.call_deferred()
 func _garage(c: Control) -> void:
-	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
+	_head(c, Data.BUILDINGS.garage.name, _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
 	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
 func _airfield(c: Control) -> void:
-	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
+	_head(c, Data.BUILDINGS.airfield.name, _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
 func _nest(c: Control) -> void:
-	_head(c, "Nest", _place("nest")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, Data.BIRDS.keys()); _mine(v, func(e): return Data.BIRDS.has(e.kind))
+	_head(c, Data.BUILDINGS.nest.name, _place("nest")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, Data.BIRDS.keys()); _mine(v, func(e): return Data.BIRDS.has(e.kind))
 ## What the crew already has of these, how full it is and where it stands.
 func _mine(v: Control, which: Callable) -> void:
 	_rows(w.ents.view.values().filter(which), func(e):
@@ -976,7 +976,7 @@ func _mine(v: Control, which: Callable) -> void:
 		live.append(func():
 			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto and not w.feature("wrath").chained.has(e.id) else "In chains" if w.feature("wrath").chained.has(e.id) else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
-	var x := UI.h(10); var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i); tabs.set_meta("main", true); x.add_child(tabs); x.add_child(_place("workshop")); _head(c, "Workshop", x)
+	var x := UI.h(10); var tabs := UI.tabs(["Weapons", "Gear"], Armoury.page, func(i: int): Armoury.page = i); tabs.set_meta("main", true); x.add_child(tabs); x.add_child(_place("workshop")); _head(c, Data.BUILDINGS.workshop.name, x)
 	var pages := UI.v(0); _scroll(c, pages, Vector2(860, 480)); var arms := UI.v(8); pages.add_child(arms); var v := UI.v(8); pages.add_child(v); v.set_meta("arms", arms)   # what features lay out here goes with the gear, the armoury on the first page
 	live.append(func():
 		arms.visible = Armoury.page == 0; v.visible = not arms.visible

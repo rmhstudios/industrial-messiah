@@ -30,7 +30,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Look, No Hands** | Put a harvester on autopilot. |
 | **Convoy** | Run 10 harvesters at once. |
 | **First Blood, Second Shift** | Defeat a raider. |
-| **Slow to Anger** | Break through a shield with a heavy attack. |
+| **Slow to Anger** | Break through a halo with a heavy attack. |
 | **En Garde, Supply Chain** | Parry an attack. |
 | **Untouchable** | Parry 10 attacks without being hit. |
 | **Regime Change** | Defeat a house champion. |
@@ -40,7 +40,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Public Transit** | Ride a serpent. |
 | **Frequent Rider** | Ride a serpent for 2 kilometres. |
 | **Bruise Thy Head** | Bring down a rogue serpent. |
-| **Domesticated, Sort Of** | Raise serpents in a pit. |
+| **Domesticated, Sort Of** | Raise serpents in a basket. |
 | **Free-Range** | Let a hungry serpent break out. |
 | **Assisted Migration** | Get launched by a catapult. |
 | **Lawn Dart** | Fly more than 150 metres. |

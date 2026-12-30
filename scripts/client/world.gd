@@ -5,7 +5,7 @@ extends Node3D
 var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array = []; var st := {}; var obj := [0, 0.0]; var crew := 0; var planet := 1; var my_id := 1
 var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
-var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
+var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.new(); var blows: Array = []   ## blows: what was struck at us and is not yet on screen
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
@@ -37,6 +37,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	caravan = "res://scripts/client/features/caravan.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
+	forts = "res://scripts/client/features/forts.gd",   # after `strongholds`, whose rows it goes by
 	keep = "res://scripts/client/features/keep.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	dev = "res://scripts/client/features/dev.gd",
@@ -45,6 +46,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	fertile = "res://scripts/client/features/fertile.gd",
 	wings = "res://scripts/client/features/wings.gd",
 	raids = "res://scripts/client/features/raids.gd",
+	diggings = "res://scripts/client/features/diggings.gd",
 	undo = "res://scripts/client/features/undo.gd",
 	copy = "res://scripts/client/features/copy.gd",
 	beckon = "res://scripts/client/features/beckon.gd",
@@ -232,6 +234,8 @@ func pack_load() -> int:
 	var n := 0; var k: Dictionary = my_stat()[3]
 	for i in k: n += k[i]
 	return n
+## Whether the stores have room for any of it.
+func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
 	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
@@ -323,7 +327,7 @@ func _on(m: String, d: Variant) -> void:
 			if d[0] == 0 and player.worm == d[1]: player.ride(0)
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
 		"held": player.told(d)
-		"strike": blows.append([ents.beat.lag, d])   # you see enemies a moment late, so the blow lands when its swing does
+		"strike": blows.append(d)   # you see enemies a moment late, so the blow lands when its swing does
 		"hurt": tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
 		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
@@ -354,11 +358,29 @@ func gone(id: int, violent: bool, quiet := false) -> void:
 	fx.burst("blast" if violent or b.size > 1 else "land", c); Sfx.play("explode" if violent else "unbuild", c)
 	if violent: fx.burst("smoke", c); fx.flash(c + Vector3.UP * 2.0, Color(1, 0.5, 0.2), 9.0, 22.0, 0.4)
 
-## An enemy's blow reaches you. d: [damage, from, melee, who, reach]. You decide what became of it, then tell the host.
-func _struck(d: Array) -> void:
+## How you stood in the last seconds: [moment of the host that was on screen, place, dodging, yaw, seconds behind the shield or -1]. The word of a blow can come after
+## you have seen it fall: a lost packet is sent again a round trip later. What counts is how you stood when you saw it, or a dodge in time would be none.
+const LATE := 1.5; var _stood := []
+func _stand() -> void:
+	var t: float = ents.beat.t; if _stood and t < _stood[-1][0]: _stood.clear()
+	_stood.append([t, player.p2(), player.dodge_t > 0.0, player.yaw, player.block_t if player.shields() else -1.0]); while _stood[0][0] < t - LATE: _stood.pop_front()
+## How you stood when that moment of the host was on screen. null: it is still to come. []: too long ago to be held against anybody.
+func stood(when: float) -> Variant:
+	if _stood.is_empty() or _stood[-1][0] < when: return null
+	if _stood[0][0] > when + 0.1: return []
+	var i := _stood.size() - 1; while i > 0 and _stood[i - 1][0] >= when: i -= 1
+	return _stood[i]
+func _land() -> void:
+	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then and not Scene.running(): _struck(d, then)   # who watches a scene is not hurt
+
+## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when], and from a captain his name and what he does. You decide what became of it, then tell the host. then: how you stood, if not as now.
+func _struck(d: Array, then := []) -> void:
+	if then.is_empty(): _stand(); then = _stood[-1]
 	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
-	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
-	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat(); if d.size() > 6: how = Captains.answer(d[5], d[6], how)   # not every blow of a captain can be held
+	if then[2] or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2 if is_same(then, _stood[-1]) else d[1] as Vector2).distance_to(then[1]) > d[4] + 1.0: return
+	var how := Player.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
+	if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
+	var n: float = d[0]; var me_ := my_stat()
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
@@ -374,6 +396,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
+		"works_broken": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3); feature("arms").parry(p)
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p); ents.ring("block", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
@@ -443,8 +466,9 @@ func _process(dt: float) -> void:
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
-	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); if not Scene.running(): _struck(d)   # who watches a scene is not hurt
+	_land()
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
+	_stand()
 	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02 and not player.within and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()

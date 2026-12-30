@@ -9,9 +9,6 @@ const FAR_FROM := 95.0   ## metres at which the plainer model takes over
 const PLAIN := ["banner", "tent_big", "tent_small", "stakes"]   ## those that have one
 const QUIET := 17.0; const ROUSED := 6.0   ## a raider so near a banner who stands about has seen nobody, unless one of them stirred in the last seconds
 const FALL := 1.6   ## seconds in which a camp comes down
-## What you walk around: x and z in the model, and metres around that. Tents and stakes are cloth and wood in a row, so a few circles each.
-const ROUND := {banner = [Vector3(0, 0, 0.35)], campfire = [Vector3(0, 0, 0.75)], tent_big = [Vector3(-1.9, 0.1, 1.35), Vector3(0, 0.2, 1.6), Vector3(1.9, 0.1, 1.35)], tent_small = [Vector3(0, -0.6, 1.1), Vector3(0, 0.6, 1.1)],
-	stakes = [Vector3(-1.6, -0.3, 0.45), Vector3(-0.8, -0.3, 0.45), Vector3(0, -0.3, 0.45), Vector3(0.8, -0.3, 0.45), Vector3(1.6, -0.3, 0.45)], rack = [Vector3(-0.7, 0, 0.5), Vector3(0.7, 0, 0.5)], bales = [Vector3(0, 0, 1.2)]}
 
 var rows := {}      ## id -> [id, x, z, house, kind, living, broken], as the host says it
 var camps := {}     ## id -> what stands there, see `_pitch`
@@ -59,7 +56,7 @@ func fell(id: int) -> void:
 # ---------------------------------------------------------------- what stands there
 func _pitch(q: Array) -> void:
 	var id: int = q[0]; var list := Strongholds.camp(w.terrain, id); if list.is_empty(): return
-	var c := {house = q[3], kind = q[4], live = q[5], broken = false, fall = FALL, things = [], node = Node3D.new(), bare = [], fire = [], light = null}
+	var c := {id = id, house = q[3], kind = q[4], live = q[5], solid = [], broken = false, fall = FALL, things = [], node = Node3D.new(), bare = [], fire = [], light = null}
 	c.at = w.terrain.at(list[0][1]); add_child(c.node)
 	for m: Array in list:
 		if c.kind != Strongholds.SQUATTERS and m[0] != "banner": continue
@@ -91,9 +88,14 @@ func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
 func _light(c: Dictionary) -> void:
 	var at: Vector3 = c.things[1][1].origin
 	var f := w.fx.emitter("spice", 22, w.fx.proc(0.7, 0.17, Vector2(0.5, 1.3), Vector3.UP, 12.0, Vector3(0.14, 0.03, 0.14), Vector3(0, 1.1, 0), 1.0), 0.7); f.position = at + Vector3.UP * 0.25; f.material_override = _flame(); c.node.add_child(f)
-	var s := w.fx.emitter("soft", 16, w.fx.proc(6.0, 0.3, Vector2(1.0, 1.5), Vector3.UP, 6.0, Vector3(0.1, 0.1, 0.1), Vector3(0.14, 0.12, 0.06), 2.6, 0.5), 6.0); s.position = at + Vector3.UP * 1.6; s.preprocess = 6.0; s.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(20, 18, 16)); c.node.add_child(s)
+	var s := w.fx.emitter("soft", 24, w.fx.proc(6.0, 0.55, Vector2(1.1, 1.6), Vector3.UP, 6.0, Vector3(0.1, 0.1, 0.1), Vector3(0.14, 0.12, 0.06), 2.6, 0.5), 6.0); s.position = at + Vector3.UP * 1.6; s.preprocess = 6.0; s.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(20, 18, 16)); s.material_override = _smoke(); c.node.add_child(s)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.64, 0.32); l.omni_range = 11.0; l.omni_attenuation = 1.1; l.light_specular = 0.2; l.position = at + Vector3.UP * 0.9; l.visible = false; l.distance_fade_enabled = true; l.distance_fade_begin = 160.0; c.node.add_child(l)
 	c.fire = [f, s]; c.light = l
+## Plum grey, thick enough to stand against a bright sky.
+var _sm: StandardMaterial3D
+func _smoke() -> StandardMaterial3D:
+	if _sm == null: _sm = _flame().duplicate(); _sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; _sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _sm.albedo_color = Color(0.48, 0.34, 0.52, 0.55)
+	return _sm
 ## Tongues of gold and coral that add to what is behind them.
 var _fm: StandardMaterial3D
 func _flame() -> StandardMaterial3D:
@@ -105,9 +107,9 @@ func _bar(c: Dictionary) -> void:
 	w.fac.keep_out.erase(c.bare); c.bare = []
 	if not c.broken: c.bare = Strongholds.bar(c.kind, c.house, c.things[0][3]); w.fac.keep_out.append(c.bare)
 func _turn(c: Dictionary, broken: bool) -> void:
-	c.broken = broken; c.fall = FALL; _bar(c); _place(c)
+	c.broken = broken; c.fall = FALL; _bar(c); _place(c); if broken: _soften(c)
 func _strike(id: int) -> void:
-	var c: Dictionary = camps[id]; w.fac.keep_out.erase(c.bare); c.node.queue_free(); camps.erase(id)
+	var c: Dictionary = camps[id]; w.fac.keep_out.erase(c.bare); _soften(c); c.node.queue_free(); camps.erase(id)
 ## Where everything is now: upright, coming down (c.fall < FALL), or down.
 func _place(c: Dictionary) -> void:
 	var k: float = clampf(c.fall / FALL, 0.0, 1.0); var down: float = k * k if c.broken else 0.0; var cut: bool = c.broken and k >= 0.6
@@ -123,11 +125,35 @@ func _place(c: Dictionary) -> void:
 		for i: Array in m[2]: i[0].multimesh.visible_instance_count = 1 if on else 0; if on: i[0].multimesh.set_instance_transform(0, x * (i[1] as Transform3D))
 	for e: GPUParticles3D in c.fire: e.emitting = not c.broken
 
+# ---------------------------------------------------------------- solid, as buildings are
+const FIRM := {tent_big = 4, tent_small = 3, stakes = 3, rack = 2, bales = 2}   ## what the camera and the legs meet by its own triangles, and tiles it takes
+var _shaped: NativeSolid   ## the one that has the shapes: every world has its own
+## A tent stands before the camera as a building does: it goes into the same `NativeSolid`, under ids that no building has.
+func _harden(c: Dictionary) -> void:
+	var solid: NativeSolid = w.player.solid
+	if _shaped != solid:
+		_shaped = solid
+		for n: String in FIRM:
+			var t := PackedVector3Array()
+			for p: Dictionary in Mats.model("camps/" + n):
+				for i in p.mesh.get_surface_count():
+					var a: Array = p.mesh.surface_get_arrays(i); var at: PackedVector3Array = p.xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(at.size()))
+					for j in ix: t.append(at[j])
+			solid.shape("camp/" + n, FIRM[n], t)
+	for i in c.things.size():
+		var m: Array = c.things[i]; if not FIRM.has(m[0]): continue
+		var key: int = -1 - (c.id * 64 + i); var size: int = FIRM[m[0]]
+		if solid.put(key, "camp/" + m[0], Vector2i(((m[3] as Vector2) / Data.TILE - Vector2.ONE * size * 0.5).round()), size, m[1]): c.solid.append(key)
+func _soften(c: Dictionary) -> void:
+	for key: int in c.solid: w.player.solid.drop_it(key)
+	c.solid.clear()
+
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
 	_time += dt; var p := w.player; var me := p.p2()
 	for c: Dictionary in camps.values():
 		if c.fall < FALL: c.fall += dt; _place(c)
+		if not c.broken and c.solid.is_empty() and c.kind == Strongholds.SQUATTERS: _harden(c)
 		if c.light: var dark: float = 0.0 if c.broken else w.sky.dark; c.light.visible = dark > 0.02; c.light.light_energy = dark * (1.7 + 0.25 * sin(_time * 11.0 + c.at.x) + 0.15 * sin(_time * 23.0))
 	_look -= dt
 	if _look <= 0.0: _look = 0.2; _watch()
@@ -188,7 +214,7 @@ func round(p: Vector2, r: float) -> Vector2:
 	for c: Dictionary in camps.values():
 		if c.broken or p.distance_squared_to(Vector2(c.at.x, c.at.z)) > 280.0: continue
 		for i in 2: for m: Array in c.things:
-			for q: Vector3 in ROUND.get(m[0], []):
+			for q: Vector3 in Strongholds.ROUND.get(m[0], []):
 				var o: Vector3 = (m[1] as Transform3D) * Vector3(q.x, 0, q.y); var d := p - Vector2(o.x, o.z); var n := d.length(); if n < q.z + r: p = Vector2(o.x, o.z) + (d / n if n > 0.01 else Vector2.RIGHT) * (q.z + r)
 	return p
 
@@ -220,3 +246,4 @@ func warm(stand: Node3D) -> void:
 	for i in MODELS.size():
 		var s := Mats.node("camps/" + MODELS[i]); s.scale = k; stand.add_child(s); var g := MeshInstance3D.new(); g.mesh = _glow[i].mesh; g.scale = k; stand.add_child(g)
 	var f := w.fx.emitter("spice", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); f.material_override = _flame(); stand.add_child(f); _the_ring()
+	var s := w.fx.emitter("soft", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); s.material_override = _smoke(); stand.add_child(s)

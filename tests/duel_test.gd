@@ -1,4 +1,4 @@
-extends "res://tests/works_test.gd"
+extends "res://tests/forts_test.gd"
 ## Duels between friends and watchmen who come along. Run by tests/run.sh with everything in unit.gd.
 
 ## Two who have *Blades* on, a step apart on open ground, and nothing that could happen. got: every toast and every word of a duel.

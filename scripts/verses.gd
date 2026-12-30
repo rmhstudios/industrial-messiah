@@ -39,6 +39,7 @@ const ROWS := {
 	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
 	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
 	stronghold = [45, ["And {who} cut down the banner, and {what} came no more unto the rock.", "And {what} dwelt upon the rock; and they dwell there no more.", "And they came up against the camp, and the fire in it was yet warm when they sat down by it."]],
+	works = [30, ["And {who} brake the great wheel, and {what} drew no more manna thereby.", "And {who} overturned the vats of {what}, and gathered up that which ran out.", "And the wheel stood still, and {what} heard the silence."]],
 	captain = [75, ["And {what} fell, and the wall of his house stood no more as aforetime.", "How are the mighty fallen! For {what} stood in the midst, and standeth not.", "And {who} smote {what}, and they that stood with him took the spoil.", "And they that had feared {what} came near, and looked upon him, and held their peace."]],
 	squatters = [28, ["And {who} came unto them that sat upon the vein, and they sat there no longer.", "And there were men upon the ore that had not asked; and they went without asking also.", "And the vein was given back unto the garden, with a tent or two."]],
 	retaken = [26, ["And {what} came again unto the rock, for no man had built thereon.", "And the ground lay empty, and it lay not empty long.", "And a banner stood in the morning where none had stood at evening."]],
@@ -88,7 +89,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "retaken", "toll"] else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "works", "retaken", "toll"] else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -99,7 +100,7 @@ static func what(key: String, data: Array) -> String:
 			var w: String = Data.WEAPONS[x].get("top", Data.WEAPONS[x].name); return w if "'" in w else "the " + _low(w)
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
-		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "works", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"captain": return Data.KEEPS.captains[x] if x is int and x >= 0 and x < Data.KEEPS.captains.size() else "a mighty one"
 		"sold":
 			if not (x is float or x is int): return str(x)

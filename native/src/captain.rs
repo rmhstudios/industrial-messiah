@@ -139,7 +139,9 @@ impl Body {
         (b, self.arm(s, hand, b, pole))
     }
     /// The joints of a pose -> what the right and the left hand are moved by, and the weapon. `c`: how many times a man he is.
-    fn solve(p: [Vector3; J], q: &Pose, c: f32) -> (Self, [Transform3D; 2], Transform3D) {
+    /// `lefty`: the weapon lies in the left fist. The hilt, the point and the pole of the pose are then the left hand's, the free hand is the right one, and `grip`
+    /// does not lay it on a shaft but lifts its elbow, as one draws a string.
+    fn solve(p: [Vector3; J], q: &Pose, c: f32, lefty: bool) -> (Self, [Transform3D; 2], Transform3D) {
         let mut o = Self { m: [Transform3D::IDENTITY; J], p }; let hips = Vector3::new(PIVOT[0][0], PIVOT[0][1], PIVOT[0][2]) + v(q, 0);
         o.m[0] = pin(turn(v(q, 3)), p[0], hips);
         let turns = |j: usize| match j { TORSO => v(q, 6), 2 => v(q, 9), _ => Vector3::ZERO };
@@ -153,18 +155,21 @@ impl Body {
         o.m[CAPE] = o.m[TORSO] * pin(turn(v(q, 12)), p[CAPE], p[CAPE]);
         let t = o.m[TORSO]; let own = q[36].clamp(0.0, 1.0); let with = |at: Vector3| at.lerp(t * p[TORSO] + t.basis * (at - p[TORSO]), own);
         let to = v(q, 28).normalized(); let to = to.lerp(t.basis * to, own).normalized();
-        let (b, right) = o.grasp(1, with(v(q, 25)), to, Vector3::new(0.60, -0.75, 0.35)); let weapon = Transform3D::new(b * fist(), right * (p[W1] + PALM));
-        let grip = smooth(q[34]); let shaft = weapon * Vector3::new(0.0, 0.0, -q[35] / c); let at = with(v(q, 31)).lerp(shaft, grip);
+        let (w, free) = if lefty { (0, 1) } else { (1, 0) }; let side = |s: usize| Vector3::new(if s == 1 { 1.0 } else { -1.0 }, 1.0, 1.0);
+        let (b, held) = o.grasp(w, with(v(q, 25)), to, Vector3::new(0.60, -0.75, 0.35) * side(w)); let weapon = Transform3D::new(b * fist(), held * ((p[W1] + PALM) * side(w)));
+        let draw = if lefty { smooth(q[34]) } else { 0.0 }; let grip = if lefty { 0.0 } else { smooth(q[34]) };
+        let shaft = weapon * Vector3::new(0.0, 0.0, -q[35] / c); let at = with(v(q, 31)).lerp(shaft, grip);
         let down = t.basis * Vector3::new(0.0, -0.2, -1.0); let to2 = down.lerp(-weapon.basis.col_c(), grip).normalized();
-        let (_, left) = o.grasp(0, at, to2, Vector3::new(-0.60, -0.75, 0.35));
-        (o, [right, left], weapon)
+        let (_, other) = o.grasp(free, at, to2, Vector3::new(0.60 + 0.30 * draw, -0.75 + 0.85 * draw, 0.35 + 0.05 * draw) * side(free));
+        let hands = if lefty { [other, held] } else { [held, other] };
+        (o, hands, weapon)
     }
 }
 
 /// One captain. `pose` once a frame, then where his joints and his weapon are, in his own measure and about his own feet.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeCaptain { p: [Vector3; J], c: f32, who: GString, name: GString, from: Option<Pose>, last: Option<Pose>, since: f32, m: [Transform3D; J], weapon: Transform3D, base: Base<RefCounted> }
+pub struct NativeCaptain { p: [Vector3; J], c: f32, who: GString, name: GString, from: Option<Pose>, last: Option<Pose>, since: f32, m: [Transform3D; J], weapon: Transform3D, fists: [Vector3; 2], base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeCaptain {
@@ -179,7 +184,9 @@ impl NativeCaptain {
         let own = match self.who.to_string().as_str() { "agag" => agag::act(&n, t, len, hits.as_slice(), far, going), "nimrod" => nimrod::act(&n, t, len, hits.as_slice(), far, going), "tubal" => tubal::act(&n, t, len, hits.as_slice(), far, going), _ => None };
         let mut q = own.unwrap_or_else(|| act(&n, t, len, hits.as_slice(), far, going));
         self.since += dt.max(0.0); if let Some(from) = &self.from { if self.since < 0.3 { q = mix(from, &q, smooth(self.since / 0.3)); } }
-        self.last = Some(q); let (body, hands, weapon) = Body::solve(self.p, &q, self.c); self.m = body.m; self.weapon = weapon;
+        self.last = Some(q); let lefty = self.who.to_string() == "nimrod";   // his bow is in the left hand
+        let (body, hands, weapon) = Body::solve(self.p, &q, self.c, lefty); self.m = body.m; self.weapon = weapon;
+        let palm = self.p[W1] + PALM; self.fists = [hands[0] * palm, hands[1] * (palm * Vector3::new(-1.0, 1.0, 1.0))];
         let mut tex = vec![0f32; TEXELS * 4];
         for (at, x) in body.m.iter().enumerate().map(|(j, x)| (j * 3, *x)).chain([(49, hands[0]), (52, hands[1])]) {
             for a in 0..3 { let r = x.basis.rows[a]; tex[(at + a) * 4..(at + a) * 4 + 4].copy_from_slice(&[r.x, r.y, r.z, [x.origin.x, x.origin.y, x.origin.z][a]]); }
@@ -188,4 +195,5 @@ impl NativeCaptain {
     }
     #[func] fn joint(&self, j: i64) -> Transform3D { let j = (j.max(0) as usize).min(J - 1); Transform3D::new(self.m[j].basis, self.m[j] * self.p[j]) }
     #[func] fn weapon(&self) -> Transform3D { self.weapon }
+    #[func] fn fist(&self, right: bool) -> Vector3 { self.fists[if right { 0 } else { 1 }] }
 }

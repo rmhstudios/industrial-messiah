@@ -1,7 +1,7 @@
 extends Node
 ## Entrance scenes: the eye is in no wall, every one ends, and control comes back however it is cut short.
 var fails := 0; var n := 0
-const SCENES := ["og_gate", "og_wake"]
+const SCENES := ["og_gate", "og_wake", "nimrod_gate", "nimrod_wake"]
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
@@ -48,7 +48,7 @@ func test_scene_plays() -> void:
 		ok(not Scene.play(name_, _gate()), "one at a time")
 		var ran := 0; while Scene.running() and ran < 2000: await get_tree().process_frame; ran += 1
 		_given_back(name_); ok(w.player.control, name_ + ": you move at once")
-	ok(stand.said.map(func(q): return q[1]) == ["sit", "rise", "free"], "he is posed: %s" % [stand.said])
+	ok(stand.said.map(func(q): return q[1]) == ["sit", "rise", "free", "sit", "rise", "rage"], "he is posed: %s" % [stand.said])
 	# walking up to the gate of a keep that stands begins it by itself
 	Settings.profile.scenes = []; var kf: Object = w.feature("keep"); kf.state({k = [[0, 1, 0, 0, 0, 20, 0]]}); kf._at_gate.clear(); await _stand_at(_gate() * Vector3(0, 0, 8.0)); ok(c.id == "og_gate" and c.t < 1.0, "at the gate it begins: '%s' %s %s" % [c.id, kf.rows.get("og"), kf._at_gate]); c.stop()
 	# the second time only the end

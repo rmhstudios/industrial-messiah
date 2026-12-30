@@ -65,12 +65,24 @@ func test_settings() -> void:
 		ok(inside.call(d[3]), k + " starts inside its range"); ok(d[5].size() in [0, Settings.PRESETS.size()], k + ": a value for every preset"); for v in d[5]: ok(inside.call(v), "%s: preset value %s" % [k, v])
 	for i in Settings.PRESETS.size(): Settings.use_preset(i); for k in Settings.DEFS: if Settings.DEFS[k][5]: ok(Settings.v[k] == Settings.DEFS[k][5][i], "%s at %s" % [k, Settings.PRESETS[i]])
 	Settings.v = kept; Settings.preset = was; Settings.apply()
-## Settings of older versions: the paint used to be one option.
+## Settings of older versions: the paint used to be one option, then a switch.
 func test_old_paint() -> void:
-	var S = Settings.get_script()
-	for t in [[{brush = 0}, false, false], [{brush = 1}, true, false], [{brush = 2}, true, true], [{brush = 0, canvas = true, fine = false}, true, false], [{}, "none", "none"]]:
+	var S = Settings.get_script(); var P := Settings.Paint
+	var olds := [[{brush = 0}, P.OFF, false], [{brush = 1}, P.WORLD, false], [{brush = 2}, P.WORLD, true], [{canvas = false, fine = true}, P.OFF, true], [{canvas = true, fine = false}, P.WORLD, false], [{brush = 0, canvas = true, fine = false}, P.WORLD, false], [{}, "none", "none"]]
+	for i: int in P.values(): olds.append([{canvas = i, fine = true}, i, true]); olds.append([{brush = 2, canvas = i, fine = false}, i, false])
+	for t in olds:
 		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
-		S._carry(c); ok(c.get_value("options", "canvas", "none") == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+		S._carry(c); var x = c.get_value("options", "canvas", "none"); ok(typeof(x) == typeof(t[1]) and x == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+## Paint texture, back and forth while playing: only `Screen` has the pass and its dabs, only `World` the strokes on things.
+func test_paint() -> void:
+	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.canvas = P.OFF; Settings.apply(); await frames(3)
+	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
+		Settings.v.canvas = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
+		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
+		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
+	for i: int in P.values(): Settings.v.canvas = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	Settings.v = kept; Settings.apply(); leave(w)
 ## The automatic preset ends where the card holds the pace, from wherever it starts, and is not talked into the same mistake twice.
 func test_climb() -> void:
 	var S = Settings.get_script(); for want in [16.67, 8.33]: for power in [0.3, 1.0, 3.0, 9.0, 30.0]: for start in 5:

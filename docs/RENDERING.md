@@ -4,14 +4,18 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 ## The painter
 
-`shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. *Paint texture* off takes away what is patterned: dabs, relief, canvas and chalk. Whatever hides behind a stroke need not be drawn finely.
+`shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. *Paint texture* says where the patterned part comes from: dabs, relief, canvas and chalk.
 
-**The paint lies on the world, not on the screen.** `Daubs` (`scripts/client/daubs.gd`, `shaders/daubs.glsl`) remembers for every dab the place in the world it was set down on, and says each picture where that is seen now. So strokes stay on the ground, a wall or a passing harvester while you walk, and near ones go by faster than far ones.
+- **Off:** nowhere. Colours and lines stay
+- **Screen:** this pass lays it over the whole picture. Whatever hides behind a stroke need not be drawn finely
+- **World:** the pass leaves it out, and surface shaders show strokes of their own, as strong as the global `strokes` says (0 to 1, set in `Settings.apply`). The normal choice on every preset but Potato
+
+**With *Screen*, dabs still keep to the world.** `Daubs` (`scripts/client/daubs.gd`, `shaders/daubs.glsl`) remembers for every dab the place in the world it was set down on, and says each picture where that is seen now. So strokes stay on the ground, a wall or a passing harvester while you walk, and near ones go by faster than far ones.
 
 - Dabs keep their size on the screen. Where they drift apart a new one grows in between, where two share a tile the younger shrinks away
 - What moves by itself takes its dabs along, by the motion the engine notes for upscaling. The sky only turns
 - A dab whose place is hidden by now lets go. Depth is compared with everything around the place, or waving grass would shake them all off
-- It runs right after the world is drawn, before `post.gdshader`, on whatever camera is looked through (`World.drift` puts it there). Without it (the mirror) dabs lie on a grid that turns with the view
+- It runs right after the world is drawn, before `post.gdshader`, on whatever camera is looked through (`World.drift` puts it there, for *Screen* only). Without it (the mirror) dabs lie on a grid that turns with the view
 - Nothing else in the painter may be fixed to the screen: specks belong to a dab (`grit`), only the rim and the finest noise are the lens
 
 ## Ground

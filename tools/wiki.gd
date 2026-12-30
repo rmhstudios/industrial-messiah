@@ -1,0 +1,106 @@
+extends SceneTree
+## Writes the tables of docs/wiki out of scripts/data.gd, so that no number is copied by hand: tools/wiki.sh, or tools/wiki.sh check, which only
+## says what is old. A page asks for a table with a line `<!-- data:NAME -->` and ends it with `<!-- /data -->`. NAME is a key of `TABLES`, and
+## what follows a second colon is handed to it, as in `buildings:Power`.
+const DIR := "res://docs/wiki/"
+const PLAYED := [0, 1]   ## rows of Data.CREWS a new world can have, see scripts/client/menu.gd. The others are only in old saves
+var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
+	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings}
+
+func _init() -> void: call_deferred("go")
+func go() -> void:
+	var check := "check" in OS.get_cmdline_user_args(); var bad := 0; var made := {}
+	var mark := RegEx.create_from_string("(?s)<!-- data:([a-z]+):?([A-Za-z]*) -->\\n.*?<!-- /data -->")
+	for f in DirAccess.get_files_at(DIR):
+		if not f.ends_with(".md"): continue
+		var old := FileAccess.get_file_as_string(DIR + f); var new := ""; var at := 0
+		for m in mark.search_all(old):
+			var n := m.get_string(1); var a := m.get_string(2); new += old.substr(at, m.get_start() - at); at = m.get_end()
+			if not TABLES.has(n): print("docs/wiki/%s: no table is called %s" % [f, n]); bad += 1; new += m.get_string(); continue
+			made[n + ":" + a if a else n] = true; new += "<!-- data:%s -->\n%s\n<!-- /data -->" % [n + ":" + a if a else n, "\n".join(TABLES[n].callv([a] if a else []))]
+		new += old.substr(at); if new == old: continue
+		if check: print("docs/wiki/%s: its tables are old, run tools/wiki.sh" % f); bad += 1
+		else: print("wrote docs/wiki/", f); var w := FileAccess.open(DIR + f, FileAccess.WRITE); w.store_string(new); w.close()
+	for n in TABLES: if n != "buildings" and not made.has(n): print("docs/wiki: the table %s is on no page" % n); bad += 1
+	for c in Data.CATS: if not made.has("buildings:" + c): print("docs/wiki: buildings:%s is on no page" % c); bad += 1
+	if not bad: print("wiki tables ok (%d)" % made.size())
+	quit(1 if bad else 0)
+
+## Rows of cells to lines of Markdown. A head that starts with > is a column of numbers.
+func _table(head: Array, rows: Array) -> Array:
+	var r := ["", "| %s |" % " | ".join(head.map(func(h): return h.trim_prefix(">"))), "|%s|" % "|".join(head.map(func(h): return "--:" if h.begins_with(">") else "---"))]
+	for q in rows: r.append("| %s |" % " | ".join(q.map(func(c): return str(c).replace("|", "\\|").strip_edges())))
+	return r + [""]
+func _pic(n: String, size := 48) -> String: return '<img src="../../assets/icons/%s.png" width="%d" alt="">' % [n, size] if FileAccess.file_exists("res://assets/icons/%s.png" % n) else ""
+func _num(x: float) -> String: return Data.fmt(x) if absf(x) >= 1000.0 or is_equal_approx(x, roundf(x)) else String.num(x, 2 if absf(x) < 10.0 else 1)
+func _goods(d: Dictionary) -> String: return ", ".join(d.keys().map(func(k): return "%s %s" % [_num(d[k]), Data.ITEMS[k].name.to_lower()])) if d else "free"
+func _tech(d: Dictionary) -> String: return "[%s](research.md), %d" % [Data.TECHS[d.tech].name, Data.TECHS[d.tech].level] if d.has("tech") else ""
+func _gain(say: String, gain: float) -> String: return say % roundi(absf(gain) * 100.0)
+func _reserve(crew: int) -> float: return Data.RESERVE * Data.CREWS[crew].reserve
+
+func _items() -> Array:
+	return _table(["Item", ">Price", ">Depth", ">Market sells at", "Made in", "Goes into"], Data.ITEMS.keys().map(func(k):
+		var made := Data.RECIPES.keys().filter(func(r): return Data.RECIPES[r].output.has(k)).map(func(r): return Data.BUILDINGS[Data.RECIPES[r].machine].name)
+		var into := Data.RECIPES.keys().filter(func(r): return Data.RECIPES[r].input.has(k)).map(func(r): return Data.ITEMS[r].name.to_lower())
+		var once := {}; for m in made: once[m] = true
+		var d: Dictionary = Data.ITEMS[k]; return [d.name, _num(d.value), _num(d.depth), _num(d.value * Data.BUY_MARKUP) if k in Data.BUYABLE else "", ", ".join(once.keys()), ", ".join(into)]))
+func _recipes() -> Array:
+	return _table(["Makes", "Machine", "Out of", ">Seconds", ">A minute", "Research, rank"], Data.RECIPES.keys().map(func(k):
+		var d: Dictionary = Data.RECIPES[k]; return [_goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), _num(60.0 / d.time * d.output[k]), _tech(d)]))
+func _buildings(cat: String) -> Array:
+	return _table(["", "Building", ">Tiles", "Cost", ">Power, kW", ">Health", "Research, rank", ""], Data.BUILDINGS.keys().filter(func(k): return Data.BUILDINGS[k].cat == cat).map(func(k):
+		var d: Dictionary = Data.BUILDINGS[k]; return [_pic(k), "**%s**" % d.name, "%d×%d" % [d.size, d.size], _goods(_kit() if d.kind == "kit" else d.cost), ("%+d" % d.power) if d.power else "", _num(d.hp) if d.kind != "kit" else "", _tech(d), d.desc]))
+## What a room alone really costs: the sum of its pieces.
+func _kit() -> Dictionary:
+	var r := {}; for q in Factory.kit(Vector2i.ZERO, 0): var c: Dictionary = Data.BUILDINGS[q[0]].cost; for k in c: r[k] = r.get(k, 0) + c[k]
+	return r
+func _research() -> Array:
+	var keys := Data.TECHS.keys(); keys.sort_custom(func(a, b): return [Data.TECHS[a].level, Data.TECHS[a].cost] < [Data.TECHS[b].level, Data.TECHS[b].cost])
+	return _table([">Rank", "Research", ">Talents", "Goods", "Gives"], keys.map(func(k):
+		var d: Dictionary = Data.TECHS[k]; var gives := []
+		for b in Data.BUILDINGS: if Data.BUILDINGS[b].get("tech", "") == k: gives.append(Data.BUILDINGS[b].name)
+		for r in Data.RECIPES: if Data.RECIPES[r].get("tech", "") == k and not Data.ITEMS[r].name in gives: gives.append(Data.ITEMS[r].name)
+		for g in Data.GEAR: if Data.GEAR[g].tech == k: gives.append(Data.GEAR[g].name)
+		return [d.level, "**%s**" % d.name, _num(d.cost), _goods(d.items), ", ".join(gives) + (". " if gives and d.desc else "") + d.desc]))
+func _psalms() -> Array:
+	return _table([">Rank", "Psalm", ">First verse, talents", "Goods", "Each verse"], Data.PSALMS.values().map(func(d): return [d.level, "**%s**" % d.name, _num(d.cost), _goods(d.items), _gain(d.desc, d.gain)]))
+func _gear() -> Array:
+	return _table(["", "Gear", "Cost", "Research, rank", ""], Data.GEAR.keys().map(func(k): var d: Dictionary = Data.GEAR[k]; return [_pic("gear_" + k), "**%s**" % d.name, _goods(d.cost), _tech(d), d.say.format({shield = "G", jawbone = "4"})]))
+func _ranks() -> Array:
+	return _table([">Rank", "Title"] + PLAYED.map(func(c): return ">" + Data.CREWS[c].name) + ["Opens"], range(Data.PROPHECIES.size()).map(func(i):
+		var p: Dictionary = Data.PROPHECIES[i]; var opens := Data.ERGS.filter(func(e): return e.level == i and e.charter > 0).map(func(e): return "charter for the %s" % e.name)
+		for k in Data.TECHS: if Data.TECHS[k].level == i: opens.append(Data.TECHS[k].name.to_lower())
+		for k in Data.PSALMS: if Data.PSALMS[k].level == i: opens.append(Data.PSALMS[k].name)
+		return [i, "**%s**" % p.title] + PLAYED.map(func(c): return _num(roundf(p.pct * _reserve(c)))) + [", ".join(opens)]))
+func _fields() -> Array:
+	return _table(["Field", ">Rank", ">Charter, talents", ">Metres from home", ">Share of the manna"], Data.ERGS.map(func(e): return ["**%s**" % e.name, e.level, _num(e.charter) if e.charter else "yours", e.dist, "%d %%" % roundi(e.share * 100.0)]))
+func _wrecks() -> Array:
+	return _table([">Metres from home", ">Manna on board", "Parts"], Data.WRECKS.map(func(w): return [_num(w.dist), _num(w.spice), _goods(w.items)]))
+func _vehicles() -> Array:
+	var r := []
+	for i in Data.HARVESTER.size(): var h: Dictionary = Data.HARVESTER[i]; var t: String = ["harvester", "harvester2", "harvester3"][i]; r.append([_pic("harvester"), "**%s**" % ["Harvester", "Stronger", "Mighty"][i], _tech({tech = t}), _num(h.rate * 60.0), _num(h.cap), _goods(Data.HARVESTER_COST) if i == 0 else "all of them at once", _num(Data.HARVESTER_PRICE) if i == 0 else ""])
+	for k in Data.GIANTS: var g: Dictionary = Data.GIANTS[k]; r.append([_pic(k), "**%s**" % g.name, _tech({tech = k}), _num(g.rate * 60.0), _num(g.cap), _goods(g.cost), _num(g.price)])
+	r.append([_pic("thopter"), "**%s**" % Data.TECHS.thopter.name, _tech({tech = "thopter"}), "", "", _goods(Data.THOPTER.cost), _num(Data.THOPTER.price)])
+	return _table(["", "Vehicle", "Research, rank", ">Manna a minute", ">Hold", "Parts", ">Talents"], r)
+func _enemies() -> Array:
+	return _table(["Enemy", ">Health", ">Damage", ">Reach, m", ">Run, m/s", "Halo", ">Counts as"], Data.ENEMIES.values().map(func(e): return ["**%s**" % e.name, _num(e.hp), _num(e.dmg), _num(e.range), _num(e.speed), "yes" if e.shield else "", _num(e.cost)]))
+func _houses() -> Array:
+	return _table(["House", "Wants", "Sends most"], Data.HOUSES.map(func(h):
+		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d %%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))
+func _gifts() -> Array: return _table(["Gift", "For good"], Data.FRUIT.gifts.values().map(func(d): return ["**%s**" % d.name, _gain(d.say, d.gain)]))
+func _curses() -> Array: return _table(["", "Curse", "While it lasts"], Data.FRUIT.curses.keys().map(func(k): var d: Dictionary = Data.FRUIT.curses[k]; return [_pic("curse_" + k, 32), "**%s**" % d.name, d.say]))
+func _covenants() -> Array: return _table(["Covenant", "In the next garden"], Data.COVENANTS.values().map(func(d): return ["**%s**" % d.name, d.say]))
+func _beasts() -> Array: return _table(["", ">Group", ">Runs, m/s", "Once tame"], Data.BEASTS.keys().map(func(k): var d: Dictionary = Data.BEASTS[k]; return [_pic("beast_" + k, 72), "%d to %d" % d.group, _num(d.run), (d.say % "It").replace("It follows you. ", "")]))
+func _deeds() -> Array: return _table(["Deed", "How"], Data.ACHIEVEMENTS.values().filter(func(d): return not d.has("secret")).map(func(d): return ["**%s**" % d.name, d.desc]))
+func _secrets() -> Array: return _table(["Deed", "How"], Data.ACHIEVEMENTS.values().filter(func(d): return d.has("secret")).map(func(d): return ["**%s**" % d.name, d.desc]))
+func _crews() -> Array:
+	return _table(["Size", ">Players", ">Manna in the garden", ">Talents for research, charters", ">Raids", ">Harvesters"], PLAYED.map(func(i): var c: Dictionary = Data.CREWS[i]; return ["**%s**" % c.name, c.players, _num(_reserve(i)), "×" + _num(c.cost), "×" + _num(c.raid), c.fleet]))
+func _guide() -> Array:
+	var keys := {build = "B", hit = "left mouse", use = "E", market = "P", swap = "1", plant = "H", auto = "F"}
+	return _table([">Step", "Do", "Why"], range(Data.OBJECTIVES.size()).map(func(i): var d: Dictionary = Data.OBJECTIVES[i]; return [i + 1, d.text.format(keys), d.why.format(keys)]))
+func _ark() -> Array: return _table([">Storey", "Goods"], range(Data.ARK.storeys.size()).map(func(i): return [i + 1, _goods(Data.ARK.storeys[i])]))
+func _deck() -> Array: return ["", ", ".join(Data.DECK_MAY.map(func(k): return "%s %s" % [_pic(k, 28), Data.BUILDINGS[k].name])) + ".", ""]
+func _settings() -> Array:
+	var d: Dictionary = load("res://scripts/client/settings.gd").DEFS
+	return _table(["Page", "Option", ""], d.values().map(func(o): return [o[1], "**%s**" % o[0], o[6].format({talk = "N"})]))
+func _press() -> Array: return _table(["Makes", "Out of", ">Seconds"], Data.PRESS.keys().map(func(k): return [_goods({k: Data.PRESS_MAKES}), _goods(Data.PRESS[k]), _num(Data.PRESS_TIME)]))

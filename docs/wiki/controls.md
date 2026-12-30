@@ -1,0 +1,163 @@
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd Data.HOP -->
+# Controls
+
+Every key and every controller button, by situation. Hints on screen follow the device you used last.
+
+Keys go by their place on an English keyboard. They cannot be changed.
+
+## Keyboard and mouse
+
+### On foot
+
+| Key | |
+|---|---|
+| W A S D | walk |
+| Shift | run |
+| Space | jump. Hold it to [keep hopping](#hopping) |
+| Ctrl | broken steps: slow, and silent for serpents |
+| Alt | roll |
+| C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
+| E | use, enter, get out |
+| Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
+| Right mouse | guard, with the sword drawn |
+| 1 2 3 4 | sword, tool, empty hands, jawbone once you have made one |
+| Q | next of these |
+| G | halo on or off, once you have one |
+| H | plant a ram's horn in front of you |
+| L | call the cherub to a giant harvester |
+| V | first or third person. Remembered apart for walking and for vehicles |
+| Mouse wheel | camera distance |
+| Tab | look from above |
+
+### Hopping
+
+Jump again the moment you land and you lose no speed. Holding Space does that for you: *Settings*, *Game*, *Hold jump to keep hopping*.
+
+- To gain speed in the air, hold A or D and turn the view to the same side. You can reach 22 m/s, where a run is 8.2 m/s. Out of deep water it is 5 m/s.
+- Walking on without a hop wears the extra speed off. Hitting a wall ends it at once.
+
+### Windows
+
+| Key | | Key | |
+|---|---|---|---|
+| B | build | M | map |
+| T | research | J | deeds, and beasts from there |
+| P | market | O | [tablets](tablets.md) |
+| I | stores | Y | games, on the [seventh day](seventh-day.md) |
+| Esc | close, or the menu | Enter | write to the crew |
+
+### Always
+
+| Key | |
+|---|---|
+| N or a side button of the mouse (hold) | talk |
+| K | tongue of angels |
+| U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
+| 1 to 9 | answer a question put to the crew |
+| F1 | hide everything on screen |
+| F11 | window or full screen |
+| F12 | save a picture |
+| the key left of 1 | [developer console](console.md) |
+
+### Building
+
+| Key | |
+|---|---|
+| Left mouse | place. Hold and drag for a line, or an area of floor or roof |
+| R, Shift + R | turn, turn back |
+| Right mouse or Esc | done |
+| X | take down: left mouse removes what you point at, X again to stop |
+
+### Vehicles and mounts
+
+| | Move | Other |
+|---|---|---|
+| Harvester | W S A D | left mouse digging on or off, F autopilot, L cherub for giants, E get out |
+| Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
+| Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
+| Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
+| Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
+
+### With friends and tablets
+
+| Situation | Key |
+|---|---|
+| Carrying somebody | left mouse throws, E sets down |
+| Being carried | Space, six times, to break free |
+| Lying in a stream | walk to stand up |
+| Swallowed by a serpent | left mouse strikes the wall |
+| Fallen, with a friend standing | E wakes you in your bed |
+| Holding a frog | left mouse lets it go |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, right mouse ends |
+| In a game on the seventh day | hold E to leave |
+
+## Controller
+
+Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, LB L1, RB R1, LT L2, RT R2, View is Create or a press on the touchpad, Menu is Options.
+
+### On foot
+
+| Button | |
+|---|---|
+| Left stick, press | walk, run until you stop |
+| Right stick, press | look, look from above |
+| A, B | jump, roll |
+| X | use, enter, get out |
+| Y | next of sword, tool, hands, jawbone |
+| RT, LT | strike, guard |
+| RB (hold) | broken steps |
+| RB + left stick press | kneel |
+| LB | build |
+| D-pad up, down | camera closer, farther. Closest is first person |
+| D-pad left | take down |
+| D-pad right | halo |
+| Menu | pause |
+
+### Hold View and press
+
+Tapped alone, View opens the map.
+
+| Button | | Button | |
+|---|---|---|---|
+| D-pad up | research | LB | ram's horn |
+| D-pad right | market | RB | save a picture |
+| D-pad down | stores | LT | cherub |
+| D-pad left | deeds | RT (hold) | talk |
+| A | write to the crew | Left stick press | tablets |
+| B | tongue of angels, or answer a question | Right stick press | games |
+| X (hold) | dye your robe | Y | hide everything on screen |
+
+### Building
+
+| Button | |
+|---|---|
+| A or RT | place. Hold and look for a line |
+| X, Y | turn, turn back |
+| B or LT | done |
+
+With a tablet in hand, LT mirrors it and only B ends it.
+
+When taking down, A or RT removes and B or LT ends.
+
+### Vehicles and mounts
+
+| | Move | Other |
+|---|---|---|
+| Harvester | left stick, or RT forward and LT back | A digging, Y autopilot, D-pad left cherub, X get out |
+| Wheel of eyes, cherub | left stick, RT up, LT down, right stick steers | X land, hook, get out |
+| Serpent | either stick steers. Pull the left one back to hold it back | X leap off, RB + left stick press make it cough |
+| Chariot | left stick | Y orders, X get out |
+
+### In windows
+
+| Button | |
+|---|---|
+| D-pad or left stick | move, change a slider or option |
+| A, B | choose, back |
+| LB, RB | tabs |
+| LT, RT | next window |
+| Right stick | scroll. On the map it zooms and the left stick moves |
+
+A on a text field opens letters to choose from. If the controller drops out while you play alone, the world waits.
+
+[All pages](README.md) · [Getting started](getting-started.md) · [Combat](combat.md) · [Settings](settings.md) · [Console](console.md)

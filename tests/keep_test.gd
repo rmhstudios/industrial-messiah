@@ -203,7 +203,7 @@ func test_keep_fallen() -> void:
 		var q := kept_(4, trust); var s: Sim = q[0]; var said: Array = q[1]; var k := k_(s); var arms: Arms_ = s.parts.arms
 		s.parts.keep.fallen(M, [1]); ok(not k.fallen, "not while he sleeps")
 		court_(s); run(s, 9.0); s.parts.keep.fallen(M, [2, 1]); s.parts.keep.fallen(M, [3]); run(s, 0.2)
-		ok(k.fallen and not k.shut and k.striker == s.players[2].name and k.trophy == s.players[2].name and row_(s)[6] == 3 and row_(s)[1] & KeepRules.FALLEN, "%s" % [row_(s)])
+		ok(k.fallen and not k.shut and k.striker == s.players[2].name and s.parts.keep.trophies() == {bed = s.players[2].name} and row_(s)[6] == 3 and row_(s)[1] & KeepRules.FALLEN, "%s" % [row_(s)])
 		ok(arms.got.size() == 4 and arms.got.all(func(g): return g[1] == "bed") and s.stats.captains == 1, "each in the court once: %s" % [arms.got])
 		ok(s.parts.votes.now() and s.parts.votes.now().options == ["Let it fall", "Let it stand"] and s.parts.votes.now().voters.size() == 4 and s.fac.kept(Keeps.middle(s.terrain, M)), "the altar asks")
 	var q := kept_(); var s: Sim = q[0]; s.add_part("ear", Ear.new()); var heard: Array = s.parts.ear.l; won_(s); ok(["captain", "A", [0]] in heard, "the scroll hears: %s" % [heard])

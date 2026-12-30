@@ -112,7 +112,7 @@ class Held:
 	var caskets := 0; var met := 1; var away := 0.0; var empty := 0.0
 	var band := {}; var inside := {}; var keeper := {}   ## chamber -> band, those for whom there was no room yet, id of the keeper who is out
 	var cap := 0; var waking := 0.0; var given := false; var trophy := ""   ## trophy: who may place what goes home, "" until there is one
-	var asking := false; var striker := ""; var rows: Array = []; var walls: Variant = null
+	var asking := false; var striker := ""; var rows: Array = []; var walls: Variant = null; var by := 0   ## by: what was found built there last
 var list: Array[Held] = []
 var _on := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, seconds beside its angel]. _prev: id of an enemy -> where it was after the last tick
 
@@ -130,15 +130,22 @@ func _look() -> void:
 		if _on and not k.stood and not k.never:
 			if _built(k, false): k.never = true
 			else: k.stood = true; k.stands = true
-		if not _on: _sleep(k); k.shut = false; k.cap = SLEEPS; k.called = false
+		if not _on: _sleep(k); k.shut = false; k.cap = DOWN if k.fallen else SLEEPS; k.called = false; s.parts.votes.drop(_key(k))
 		_show(k)
 func joined(_p: Sim.P) -> void: _look()
 func left(p: Sim.P) -> void: _near.erase(p.peer)
-## Is anything built within the walls, and a little beyond? home: only what makes a place lived in, a bed or a machine.
+## Is anything built within the walls, and a little beyond? home: only what makes a place lived in, a bed or a machine. What was found last is asked first, for
+## a large works elsewhere has many thousand pieces and this is asked every second.
 func _built(k: Held, home: bool) -> bool:
 	var m := Keeps.middle(s.terrain, k.id); var far: float = Keeps.N * Keeps.TILE * 0.5 + K.margin
-	for b: Factory.B in (s.fac.machines if home else s.fac.all.values()): var q := (b.center() - m).abs(); if maxf(q.x, q.y) < far: return true
-	if home: for b: Factory.B in s.fac.all.values(): if b.type == "bed" and Keeps.here(s.terrain, b.center(), K.margin) == k.id: return true
+	var counts := func(b: Factory.B) -> bool: var q := (b.center() - m).abs(); return maxf(q.x, q.y) < far and (not home or b.type == "bed" or b.kind != "shell" and b.kind not in Factory.RAILS and b.kind != "belt")
+	var last: Factory.B = s.fac.all.get(k.by); if last and counts.call(last): return true
+	var r := int(far / Data.TILE); var o := Vector2i((m / Data.TILE).floor())
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var b: Factory.B = s.fac.all.get(s.fac.nat.id_at(o.x + x, o.y + y))
+			if b and counts.call(b): k.by = b.id; return true
+	for at: Vector3i in s.fac.shell: if absi(at.x - o.x) <= r and absi(at.y - o.y) <= r and counts.call(s.fac.shell[at]): k.by = s.fac.shell[at].id; return true
 	return false
 ## What follows from what a keep is now: where nobody builds, how the ground lies, and what stands in the way.
 func _show(k: Held) -> void:
@@ -164,6 +171,10 @@ func way(from: Vector2, to: Vector2) -> Vector2:
 	var k := _find(id); return to if k == null or not k.stands else _walls(k).way(from, to)
 
 # ---------------------------------------------------------------- asked by others
+## What each captain that fell left for the home, and who may place it: keep -> name.
+func trophies() -> Dictionary:
+	var d := {}; for k in list: if k.trophy != "": d[K.trophies[k.h]] = k.trophy
+	return d
 ## Does a keep stand by that field that is not the crew's?
 func holds(field: int) -> bool: var k := _find(Keeps.of_field(field)); return k != null and k.stands and not k.own
 
@@ -297,7 +308,8 @@ func _raise(k: Held) -> void:
 	s.toast("%s is raised again" % K.names[k.h], "bad")
 
 # ---------------------------------------------------------------- the captain
-func _court(k: Held) -> Array: return _folk(k).filter(func(p: Sim.P): return room(s.terrain, k.id, p.p2()) == COURT and Keeps.at(k.id, Keeps.tile(Keeps.to_map(s.terrain, k.id, p.p2())).x, Keeps.tile(Keeps.to_map(s.terrain, k.id, p.p2())).y) != "I")
+## Who of the crew stands in the court, past the gate.
+func _court(k: Held) -> Array: return _folk(k).filter(func(p: Sim.P): var at := Keeps.tile(Keeps.to_map(s.terrain, k.id, p.p2())); return plan(k.id).of.get(at, OUT) == COURT and Keeps.at(k.id, at.x, at.y) != "I")
 ## The inner gate falls shut behind the last of those in the inner half, and opens again when all of them are dead or gone.
 func _captain(k: Held, dt: float) -> void:
 	if not s.parts.has("captains"): return

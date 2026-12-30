@@ -81,7 +81,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "cords": Stage.cords(s)
 	if n == "swift": Stage.cords(s); Stage.crew(s, 1)
 	if n == "swift":
-		var t := Factory.tile(Vector3(41, 0, 92)); for i in 12: Stage.put(s, "window" if i % 3 == 1 else "panel", t + Vector2i(6, -i))
+		var t := Factory.tile(Vector3(41, 0, 92)); for i in 12: s.fac.add("window" if i % 3 == 1 else "panel", t + Vector2i(6, -i), 0)
 		Stage.put(s, "port", t + Vector2i(-6, -3)); Stage.put(s, "crate", t + Vector2i(-10, -3))
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
 	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i(-16, 16))
@@ -505,10 +505,10 @@ func _cords() -> void:
 ## `--shot swift`: fast feet by the real keys, you and 0.35 s behind you a friend as the net brings them. One picture per row, where the eye goes along:
 ## where it is, keys (^ sneak, > dash, _ jump), m/s one comes with, seconds until the picture, the eye from the body: ahead, up, to the right. `--only slide,hall_l`,
 ## `--own` through your own eyes, `--count 4 --step 0.05` several in a row.
-const SWIFT := {slide = ["flat", "W^", 10.0, 0.5, Vector3(0.9, 0.9, 3.4)], slide_down = ["hill", "W^", 11.0, 0.5, Vector3(1.2, 1.2, 3.8)],
+const SWIFT := {slide = ["flat", "W^", 10.0, 0.5, Vector3(0.9, 1.2, 3.2)], slide_down = ["hill", "W^", 11.0, 0.5, Vector3(1.2, 1.2, 3.8)],
 	cliff_l = ["cliff_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], cliff_r = ["cliff_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)], hall_l = ["hall_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], hall_r = ["hall_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)],
 	surf_l = ["ramp_l", "A", 12.0, 0.6, Vector3(1.6, 1.0, 4.2)], surf_r = ["ramp_r", "D", 12.0, 0.6, Vector3(1.6, 1.0, -4.2)],
-	dash_w = ["flat", "W>", 6.0, 0.14, Vector3(1.4, 1.0, 3.6)], dash_s = ["flat", "S>", 0.0, 0.14, Vector3(1.4, 1.0, 3.6)], dash_a = ["flat", "A>", 0.0, 0.14, Vector3(3.8, 1.0, 0.8)], dash_d = ["flat", "D>", 0.0, 0.14, Vector3(3.8, 1.0, 0.8)], dash_air = ["air", "W>", 8.0, 0.16, Vector3(1.4, 0.8, 3.6)],
+	dash_w = ["flat", "W>", 6.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_s = ["flat", "S>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_a = ["flat", "A>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_d = ["flat", "D>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_air = ["air", "W>", 8.0, 0.16, Vector3(1.4, 0.8, 3.6)],
 	vault_low = ["low", "W_", 6.0, 0.12, Vector3(0.9, 1.2, 3.6)], vault_high = ["high", "W_", 6.0, 0.2, Vector3(0.9, 1.4, 3.8)], cord = ["cord", "W", 8.0, 0.8, Vector3(0.6, 1.2, 3.8)], cord_off = ["cord", "W_", 8.0, 0.75, Vector3(0.6, 1.2, 3.8)]}
 func _swift() -> void:
 	var p := w.player; var s := Net.sim; var o: Sim.P = s.players[2]; w.looks[2] = o.guise; w.ents.dress(2); w.hud.visible = o_hud(); cam = p.cam; p.dist = float(a.get("dist", "4.4")); var only := String(a.get("only", "")).split(",", false); var own := a.has("own"); Settings.v.eyes = own; p.first_person = own; p.camera_owned = own; p._in = float(own)
@@ -525,15 +525,15 @@ func _swift() -> void:
 		var way: Vector3 = on[1]; var keys: Array = []; for k in String(q[1]): if k in "WASD": keys.append(OS.find_keycode_from_string(k))
 		for i in 2:   # once to have the land there, then in earnest
 			p.unbind(); p.gait.spend(-9.0); p.pos = on[0]; p.vel = Vector3.ZERO; p.grounded = false; p.dodge_t = 0.0; p.yaw = atan2(-way.x, -way.z); p.body_yaw = p.yaw; p._yaw = p.yaw; p.pitch = -0.08; line.clear(); if i: break
-			p.control = false; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); for k in 12: p.pos = on[0]; p.vel = Vector3.ZERO; note.call(); await get_tree().process_frame
+			p.control = false; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); for k in 30: p.pos = on[0]; p.vel = Vector3.ZERO; note.call(); await get_tree().process_frame
 		p.control = true; p.vel = way * float(q[2]) + (on[2] as Vector3); p.grounded = q[0] in ["flat", "hill", "low", "high"]; for k in keys + [KEY_SHIFT] + ([KEY_CTRL] if "^" in q[1] else []): _key(k, true)
-		var toward := way; if ">" in q[1]: toward = p.wish()
+		var toward: Vector3 = way.rotated(Vector3.UP, {W = 0.0, A = PI * 0.5, S = PI, D = -PI * 0.5}[String(q[1])[0]]) if ">" in q[1] else way
 		if ">" in q[1]: p.command("roll")
 		if q[0] == "cord": w.feature("cords")._fresh(); w.feature("cords").hold(on[3], on[4])
-		var t0 := t; var jumped: bool = q[0] in ["flat", "hill", "air"]; eye = [q[4], way]; for shot in int(a.get("count", 1)):
-			var till := t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05))
+		var t0 := t; var jumped: bool = q[0] in ["flat", "hill", "air"]; eye[0] = q[4]; eye[1] = toward; for shot in int(a.get("count", 1)):
+			var till := t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05)) + (4.0 if q[0] in ["low", "high"] and not jumped else 0.0)
 			while t < till - 0.001:
-				RenderingServer.render_loop_enabled = till - t < 0.12; if "_" in q[1] and not jumped and (q[0] != "cord" and _swift_near(way) or q[0] == "cord" and t - t0 > 0.55): jumped = true; p.command("jump"); if q[0] != "cord": t0 = t; till = t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05))
+				RenderingServer.render_loop_enabled = till - t < 0.07 and (jumped or q[0] not in ["low", "high"]); if "_" in q[1] and not jumped and (q[0] != "cord" and _swift_near(way) or q[0] == "cord" and t - t0 > 0.55): jumped = true; p.command("jump"); if q[0] != "cord": t0 = t; till = t0 + float(a.get("at", q[3])) + shot * float(a.get("step", 0.05))
 				if p.gait.mode() == NativeGait.SURF or p.gait.mode() == NativeGait.WALL and q[0].begins_with("cliff"): var f: Vector4 = w.terrain.nat.face(p.pos.x, p.pos.z); var u := Vector3(f.z, 0, -f.x).normalized(); way = u * signf(u.dot(way)); p.yaw = atan2(-way.x, -way.z); eye[1] = way
 				note.call(); await get_tree().process_frame
 				if t - t0 > 4.0: break
@@ -558,11 +558,11 @@ func _swift_place(k: String) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = int(a.get("place", 7)); var nat := w.terrain.nat; var lo: float = {cliff = 0.14, ramp = 0.42, hill = 0.86}[k.get_slice("_", 0)]; var hi: float = {cliff = 0.32, ramp = 0.66, hill = 0.96}[k.get_slice("_", 0)]
 	for i in 80000:
 		var from := Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)); var f: Vector4 = nat.face(from.x, from.y); if f.y < lo or f.y > hi or w.terrain.wet(from.x, from.y): continue
-		var out := Vector2(f.x, f.z).normalized(); var go := out if k == "hill" else out.orthogonal() * side; var good := true; var at := from
+		var out := Vector2(f.x, f.z).normalized(); var go := out if k == "hill" else out.orthogonal() * -side; var good := true; var at := from
 		for m in 14:
 			f = nat.face(at.x, at.y); var n := Vector2(f.x, f.z).normalized(); if f.y < lo or f.y > hi or n.dot(out) < 0.85: good = false; break
 			if k != "hill" and ((nat.face(at.x + n.x * 8.0, at.y + n.y * 8.0) as Vector4).w > f.w - 4.0 or (nat.face(at.x - n.x * 3.0, at.y - n.y * 3.0) as Vector4).w < f.w + 3.0): good = false; break
-			at += (n if k == "hill" else n.orthogonal() * side)
+			at += (n if k == "hill" else n.orthogonal() * -side)
 		if good: var y: float = (nat.face(from.x, from.y) as Vector4).w; return [Vector3(from.x + out.x * 0.6, y, from.y + out.y * 0.6) if k.begins_with("cliff") else Vector3(from.x, y + (0.0 if k == "hill" else 0.3), from.y), Vector3(go.x, 0, go.y), Vector3(-out.x, 2.0, -out.y) if k.begins_with("cliff") else Vector3.ZERO]
 	return []
 func _stream() -> void:

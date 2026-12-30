@@ -73,6 +73,7 @@ const VAULT: i32 = 30;
 const HANG: i32 = 31; // by both hands from a cord
 /// Metres from the feet to the wall somebody runs along, as long as nobody knows better, and to the cord above them.
 const BESIDE: f32 = 0.42;
+const SOLES: f32 = 0.10; const HAND: f32 = 1.20;   // heights over the feet at which soles and a hand meet a wall
 const CORD: f32 = 2.25;
 /// Metres of water over the feet of somebody who swims with their face out of it.
 const AFLOAT: f32 = 1.15;
@@ -145,7 +146,7 @@ struct Fig {
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
     eyes: Option<(f32, f32)>, hold: Spring, sway: [Spring; 2], tool: i32, stow: f32, swing: [Spring; 3], jolt: [Spring; 2],
-    rung: f32, low: i32, since: f32, pace: f32, slant: [Spring; 2], dash: Vector3, lying: f32, dive: Spring, under: f32, deep: f32, leapt: bool, gap: f32, beside: Spring, edge: Vector3, high: f32, held: [Basis; J], fists: [Transform3D; 2], wears: [u8; WORN], guise: u16, tall: f32, broad: f32, arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // who has hips and legs and for how long, steps along a wall, how the ground lies under a slide, where a dash goes, on which hip they slide, how steeply they swim, how much of them is under water and how deep, whether they came out of it with a leap, how far the wall is, the edge under the hands, knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
+    rung: f32, low: i32, since: f32, pace: f32, slant: [Spring; 2], dash: Vector3, lying: f32, dive: Spring, under: f32, deep: f32, leapt: bool, gap: f32, beside: [Spring; 2], edge: Vector3, high: f32, held: [Basis; J], fists: [Transform3D; 2], wears: [u8; WORN], guise: u16, tall: f32, broad: f32, arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // who has hips and legs and for how long, steps along a wall, how the ground lies under a slide, where a dash goes, on which hip they slide, how steeply they swim, how much of them is under water and how deep, whether they came out of it with a leap, how far the wall is, the edge under the hands, knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
@@ -282,7 +283,7 @@ impl Fig {
     fn new(model: u8, scale: f32, seed: u32, wears: [u8; WORN]) -> Self {
         let z = Spring::default();
         Self { model, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(seed) * 40.0, combo: 0, seed, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, low: 0, since: 0.0, pace: 0.0, slant: [z; 2], dash: Vector3::FORWARD, lying: -1.0, dive: z, under: 0.0, deep: 0.0, leapt: false, gap: 0.0, beside: Spring { x: BESIDE, v: 0.0 }, edge: Vector3::ZERO, high: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 }
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, low: 0, since: 0.0, pace: 0.0, slant: [z; 2], dash: Vector3::FORWARD, lying: -1.0, dive: z, under: 0.0, deep: 0.0, leapt: false, gap: 0.0, beside: [Spring { x: BESIDE, v: 0.0 }; 2], edge: Vector3::ZERO, high: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 }
     }
     /// Forgets all motion and stands up again where it is.
     fn reset(&mut self) {
@@ -426,7 +427,7 @@ impl Fig {
         }
         let steep = turn([self.slant[0].x, 0.0, self.slant[1].x]); if self.slant.iter().any(|z| z.x.abs() > 1e-3) { for x in &mut m { *x = Transform3D::new(steep, Vector3::ZERO) * *x; } }
         if self.eyes.is_none() { self.hold_on(&mut m, low, had, dt); } let mut poles = [None; 2];
-        let step = if wall(low) { (ankle, sole) = self.on_wall(low, lv, dt); s(0.0, 0.12, self.since) } else if low == SLIDE {   // heel ahead on the ground, the other shin flat under it
+        let step = if wall(low) { (ankle, sole) = self.on_wall(low, lv, dt, ground); s(0.0, 0.12, self.since) } else if low == SLIDE {   // heel ahead on the ground, the other shin flat under it
             let w = (self.life * 7.1).sin() * 0.008; let sd = self.lying; let (bent, long) = if sd < 0.0 { (0, 1) } else { (1, 0) };
             ankle[bent] = steep * Vector3::new(-0.08 * sd, 0.155, -0.24); ankle[long] = steep * Vector3::new(-0.13 * sd, 0.13 + w.max(0.0), -0.70); sole[long] = steep * turn([0.85, 0.12 * sd, 0.0]); poles[bent] = Some(steep * Vector3::new(0.90 * sd, -0.10, -0.42)); poles[long] = Some(steep * Vector3::new(-0.12 * sd, 1.0, 0.0)); let k = s(0.0, 0.14, self.since); ankle[bent].y += 0.12 * k * (1.0 - k); k   // over the ground on the way there
         } else { ik };
@@ -438,6 +439,15 @@ impl Fig {
             let pole = free.lerp(poles[i].unwrap_or(toe.normalized_or_zero()), ik); let (thigh, shin, knee, end) = leg(h, goal, pole, i); m[a] = Transform3D::new(thigh, h - thigh * v3(PIVOT[a])); m[b] = Transform3D::new(shin, knee - shin * v3(PIVOT[b]));
             if low == SLIDE && (i == 0) == (self.lying < 0.0) { sole[i] = shin * turn([-0.65, 0.0, 0.0]); } let foot = exp(log(sole[i] * m[e].basis.transposed()) * ik) * m[e].basis; m[e] = Transform3D::new(foot, end - foot * v3(PIVOT[e]));
             let real = [m[BODY].basis.transposed() * m[a].basis, m[a].basis.transposed() * m[b].basis, m[b].basis.transposed() * m[e].basis]; for k in 0..3 { self.blend[LEG[i][k]].hold(real[k], legs[i][k], dt); }
+        }
+        // On the way down into a slide or a dash no foot goes through the ground.
+        if matches!(low, SLIDE | DODGE) && self.since < 0.4 {
+            let land = (ground(self.pos.x, self.pos.z) - self.pos.y).abs() < 0.45 * c;   // else a roof, a deck, or the air
+            for i in 0..2 {
+                let [a, b, e] = LEG[i]; let x = if i == 0 { -0.1 } else { 0.1 }; let up = [-0.15, 0.09].iter().map(|z| { let p = rot * (m[e] * Vector3::new(x, 0.0, *z) * c) + root; (if land { ground(p.x, p.z) } else { self.pos.y }) - p.y }).fold(0.0, f32::max) / c; if up < 0.002 { continue; }
+                let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); let pole = (kn - h.lerp(an, 0.5)).try_normalized().unwrap_or(Vector3::FORWARD); let (thigh, shin, knee, end) = leg(h, an + Vector3::UP * up, pole, i);
+                m[a] = Transform3D::new(thigh, h - thigh * v3(PIVOT[a])); m[b] = Transform3D::new(shin, knee - shin * v3(PIVOT[b])); m[e].origin = end - m[e].basis * v3(PIVOT[e]);
+            }
         }
         if full { for f in &mut self.foot { let fk = f.fk; *f = Foot { at: Vector3::new(fk.x, self.pos.y, fk.z), t: 1.0, yaw: self.face.x, floor: self.pos.y, y: Spring { x: self.pos.y, v: 0.0 }, fk, used: true, ..Foot::default() }; } self.going = false; }
 
@@ -469,7 +479,7 @@ impl Fig {
     fn hill(&self, ground: Ground) -> f32 { let (p, r) = (self.pos, right(self.face.x) * 0.4); if (ground(p.x, p.z) - p.y).abs() > 0.45 * self.scale { return 0.0; } ((ground(p.x + r.x, p.z + r.z) - ground(p.x - r.x, p.z - r.z)) / 0.8).atan() }
     /// How the ground lies under somebody who slides over it, how a swimmer lies in the water, and how far the wall is beside whoever runs along it. was: how high they were.
     fn lie(&mut self, low: i32, was: f32, dt: f32, ground: Ground) {
-        let (p, c) = (self.pos, self.scale); let (r, f) = (right(self.face.x), fwd(self.face.x)); let g = |v: Vector3| ground(p.x + v.x, p.z + v.z); let on = low == SLIDE && (g(Vector3::ZERO) - p.y).abs() < 0.45 * c;
+        let (p, c) = (self.pos, self.scale); let f = fwd(self.face.x); let g = |v: Vector3| ground(p.x + v.x, p.z + v.z); let on = low == SLIDE && (g(Vector3::ZERO) - p.y).abs() < 0.45 * c;
         let want = if on { [((g(f * 0.4) - g(f * -0.4)) / 0.8).atan().clamp(-1.0, 1.0), self.hill(ground).clamp(-0.9, 0.9)] } else { [0.0; 2] }; for (z, w) in self.slant.iter_mut().zip(want) { z.to(w, 0.045, dt); }
         if low == SWIM {   // Nobody says how deep: as far down as they have come since the highest place, which is taken for the surface
             let v = self.vel; let far = flat(v).length(); if self.since == 0.0 { self.pace = 0.0; self.deep = 0.0; self.under = 0.0; self.dive = Spring { x: 1.2, v: 0.0 }; } else { self.deep = if self.gap > 0.0 { self.gap / c - AFLOAT } else { (self.deep - (p.y - was) / c).max(0.0) }; }
@@ -477,16 +487,26 @@ impl Fig {
             let want = s(0.25, 0.85, self.deep).max(s(0.45, 0.95, self.dive.x.abs()) * s(0.8, 2.0, v.length()) * (self.since > 0.25) as i32 as f32); self.under += (want - self.under) * (1.0 - (-dt * 7.0).exp());
             let sp = v.length(); self.pace = (self.pace + dt / if sp < 1.8 { mix(2.3, 1.45, s(0.3, 1.8, sp)) } else { mix(1.45, 1.0, s(2.6, 5.0, sp)) }).fract();
         }
-        if wall(low) { let sd = if low == WALL_L { -1.0 } else { 1.0 }; let found = (1..=9).map(|k| k as f32 * 0.1).find(|x| g(r * (sd * x)) > p.y + 0.5 * c); let gap = if self.gap > 0.0 { self.gap / c } else { found.map_or(BESIDE, |x| x - 0.05) }.clamp(0.24, 0.62); if self.since == 0.0 { self.beside = Spring { x: gap, v: 0.0 }; } self.beside.to(gap, 0.06, dt); }
+        if wall(low) { let sd = if low == WALL_L { -1.0 } else { 1.0 }; // A cliff leans: what is known is how far it is at the hip, the feet meet it sooner and the hand later.
+            let (low, high) = (self.rock(sd, 0.0, SOLES, ground), self.rock(sd, 0.30, HAND, ground)); let gap = if self.gap > 0.0 { self.gap / c } else { low.unwrap_or(BESIDE) }; let rock = low.is_some_and(|x| x < gap + 0.05); let want = match low { Some(x) if rock => [x, high.unwrap_or(x + 0.3).clamp(x, x + 0.6)], _ => [gap; 2] };
+            for (z, w) in self.beside.iter_mut().zip(want) { let w = w.clamp(0.14, 0.9); if self.since == 0.0 { *z = Spring { x: w, v: 0.0 }; } z.to(w, if rock { 0.012 } else { 0.06 }, dt); } }
     }
+    /// How far a cliff is on that side: metres ahead of the body, at this height over the feet. None within a metre: something built, or nothing.
+    fn rock(&self, sd: f32, ahead: f32, h: f32, ground: Ground) -> Option<f32> {
+        let c = self.scale; let q = self.pos + fwd(self.face.x) * (ahead * c); let r = right(self.face.x) * (sd * c); let deep = |x: f32| ground(q.x + r.x * x, q.z + r.z * x) > q.y + h * c;
+        (1..=20).map(|k| k as f32 * 0.05).find(|x| deep(*x)).map(|b| { let (mut a, mut b) = (b - 0.05, b); for _ in 0..4 { let m = (a + b) * 0.5; if deep(m) { b = m; } else { a = m; } } b })
+    }
+    /// How far the wall is at that height over the feet.
+    fn wall_at(&self, y: f32) -> f32 { let [a, b] = [self.beside[0].x, self.beside[1].x]; a + (b - a) * (y - SOLES) / (HAND - SOLES) }
     /// Steps on a wall. A foot that is set down stays at its place on the stones until it is lifted, as fast as they go: beyond 10 m/s the leaps get longer, not the steps quicker.
-    fn on_wall(&mut self, low: i32, lv: Vector3, dt: f32) -> ([Vector3; 2], [Basis; 2]) {
+    fn on_wall(&mut self, low: i32, lv: Vector3, dt: f32, ground: Ground) -> ([Vector3; 2], [Basis; 2]) {
         let sd = if low == WALL_L { -1.0 } else { 1.0 }; let c = self.scale; let way = Vector3::new(0.0, lv.y, lv.z) / c; let sp = way.length(); let way = if sp > 0.5 { way / sp } else { Vector3::FORWARD }; let far = mix(0.60, 1.02, s(2.0, 9.0, sp)); let rate = (sp * 0.30 / far).min(3.0); let duty = (rate * far / sp.max(0.1)).clamp(0.02, 0.30);
         self.pace = (self.pace + rate * dt).fract(); let climb = way.y.atan2(-way.z).clamp(-0.7, 0.7); let mut a = [Vector3::ZERO; 2]; let mut b = [Basis::IDENTITY; 2];
         for i in 0..2 {
             let p = (self.pace + i as f32 * 0.5).fract(); let near = (i == 0) == (sd < 0.0); let (u, out, th) = if p < duty { let k = p / duty; (0.42 - k, 0.0, mix(-0.12, 0.70, k * k)) } else { let k = (p - duty) / (1.0 - duty); let e = k - (k * TAU).sin() * 0.11; (e - 0.58, (k * PI).sin().max(0.0).powf(1.2), mix(1.05 * (1.0 - s(0.10, 0.60, k)), -0.12, s(0.5, 1.0, k))) };
             let (sn, cs) = th.sin_cos(); let (z, y) = if th > 0.0 { (0.13 - 0.13 * cs + ANKLE * sn, ANKLE * cs + 0.13 * sn) } else { (-0.09 + 0.09 * cs + ANKLE * sn, ANKLE * cs - 0.09 * sn) }; let roll = sd * mix(1.05, 0.45, out); let up = Vector3::new(-roll.sin(), roll.cos(), 0.0);
-            a[i] = Vector3::new(sd * (self.beside.x - 0.02 - out * if near { 0.12 } else { 0.24 }), if near { 0.06 } else { 0.14 } + 0.22 * out, 0.0) + way * (u * far + z) + up * y; b[i] = Basis::from_axis_angle(Vector3::BACK, roll) * Basis::from_axis_angle(Vector3::RIGHT, climb - th);
+            let rise = if near { 0.06 } else { 0.14 } + 0.22 * out; let at = way * (u * far + z) + up * y; let low = rise + at.y - y * roll.cos(); let low = low.clamp(-0.4, 1.4); let wide = self.wall_at(low); let wide = self.rock(sd, -at.z, low, ground).filter(|x| (x - wide).abs() < 0.3).unwrap_or(wide);
+            a[i] = Vector3::new(sd * (wide - 0.02 - out * if near { 0.12 } else { 0.24 }), rise, 0.0) + at; b[i] = Basis::from_axis_angle(Vector3::BACK, roll) * Basis::from_axis_angle(Vector3::RIGHT, climb - th);
         } (a, b)
     }
     /// Hands that hold on to something outside of the body: a cord, an edge, or a wall that they brush along.
@@ -495,7 +515,7 @@ impl Fig {
         match low {
             HANG => { let y = CORD / self.size().1; at = [Some((Vector3::new(-0.02, y, -0.13), k)), Some((Vector3::new(0.02, y, 0.11), k))]; }
             VAULT => { let e = self.edge; let g = k * s(-0.15, 0.12, e.y) * s(0.42, 0.15, e.z); for (i, a) in at.iter_mut().enumerate() { if i == 0 || empty { *a = Some((Vector3::new(if i == 0 { -0.23 } else { 0.23 }, e.y + 0.05, e.z), g)); } } }
-            WALL_L | WALL_R if low == self.anim => { let i = (low == WALL_R) as usize; if empty || i == 0 && matches!(self.tool, 1 | 2 | PICK | JAWBONE) { let sway = (self.pace * TAU).sin(); at[i] = Some((Vector3::new((self.beside.x - 0.02) * if i == 0 { -1.0 } else { 1.0 }, 1.20 + 0.05 * sway, -0.26 - 0.07 * sway), k * 0.95)); } }
+            WALL_L | WALL_R if low == self.anim => { let i = (low == WALL_R) as usize; if empty || i == 0 && matches!(self.tool, 1 | 2 | PICK | JAWBONE) { let sway = (self.pace * TAU).sin(); at[i] = Some((Vector3::new((self.wall_at(HAND) - 0.02) * if i == 0 { -1.0 } else { 1.0 }, 1.20 + 0.05 * sway, -0.26 - 0.07 * sway), k * 0.95)); } }
             _ => {}
         }
         for (i, a) in at.into_iter().enumerate() { let Some((to, g)) = a else { continue }; let [u, l] = [[ARML, FOREL], [ARMR, FORER]][i]; let wr = m[l] * PALMS[i]; reach(m, i, round(m[u] * v3(PIVOT[u]), wr, to, g)); let real = [m[TORSO].basis.transposed() * m[u].basis, m[u].basis.transposed() * m[l].basis]; for (n, j) in [u, l].into_iter().enumerate() { self.blend[j].hold(real[n], had[i * 2 + n], dt); } }

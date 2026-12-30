@@ -355,21 +355,22 @@ func _piece(h: float, wd: Vector3, turn: float, sp: float, up: float) -> void:
 	if gait.mode() == NativeGait.WALL: mv -= _wall * clampf((_gap - 0.45) * minf(h * 14.0, 1.0), -3.0 * h, 3.0 * h)   # it bends, you keep to it
 	_go(mv, h)
 var _built := false          ## the floor under the feet is built
+const HAIR := 0.005          ## metres a head may be in a roof before somebody must have built it into them. Nobody gets that far by themselves
 ## Where the body gets to and what it meets there.
 func _go(mv: Vector3, h: float) -> void:
 	var was := pos; var level := Vector3(mv.x, 0, mv.z); var to: Vector3 = _past(feet.go(pos, level, _low_at(pos), w.ents.now))[0]; vel = turned(vel, to - was - level, h)
 	if mv.y > 0.0 and feet.loose == 0: var most := maxf(solid.head(to) - TALL - was.y, 0.0); if mv.y > most: mv.y = most; vel.y = minf(vel.y, 0.0)   # a beam
 	to.y += mv.y; var top := _ceiling(to)
-	const HAIR := 0.005; var free := was.y + TALL > _ceiling(was) + HAIR
+	var free := was.y + TALL > _ceiling(was) + HAIR
 	if free: vel.y = minf(vel.y, 0.0); to.y = minf(to.y, was.y)   # a roof somebody built into you lets you go wherever that is not up
 	elif to.y + TALL > top + HAIR:
-		if vel.y <= 0.0 or was.y + TALL > top + 0.01 or _ceiling(was) > top: to = Vector3(was.x, to.y, was.z); vel.x = 0.0; vel.z = 0.0; top = _ceiling(to)   # the edge of a roof
+		if vel.y <= 0.0 or was.y + TALL > top + HAIR or _ceiling(was) > top: to = Vector3(was.x, to.y, was.z); vel.x = 0.0; vel.z = 0.0; top = _ceiling(to)   # the edge of a roof
 		if to.y + TALL > top: to.y = maxf(top - TALL, minf(was.y, to.y)); vel.y = minf(vel.y, 0.0)
 	var f: float = surface(to, Solid.STEP + maxf(was.y - to.y, 0.0))[0]; var land: bool = f <= w.terrain.height(to.x, to.z) + 0.001; var surfs := not grounded and gait.mode() == NativeGait.SURF
 	if land:
 		var o: Vector4 = w.terrain.nat.face(to.x, to.z)
 		if o.y < Data.GAIT.floor + (0.03 if surfs else 0.0): _built = false; _steep(was, to, o, f, h); return
-	if not free and f > was.y + 0.01 and f - sink + TALL > _ceiling(to) + 0.01: to = Vector3(was.x, minf(was.y, to.y), was.z); vel.x = 0.0; vel.z = 0.0; f = surface(to)[0]; land = f <= w.terrain.height(to.x, to.z) + 0.001   # no step up into a roof
+	if not free and f > was.y + 0.01 and f - sink + TALL > _ceiling(to) + HAIR * 0.5: to = Vector3(was.x, minf(was.y, to.y), was.z); vel.x = 0.0; vel.z = 0.0; f = surface(to)[0]; land = f <= w.terrain.height(to.x, to.z) + 0.001   # no step up into a roof
 	_low_ = f - sink; var drop := to.y - _low_
 	if drop <= 0.0 or grounded and vel.y <= 0.0 and drop < 0.45 and (not land or drop < STICK * h): _built = not land; pos = Vector3(to.x, _low_, to.z); _touch(pos)
 	else: pos = to; grounded = false
@@ -403,13 +404,16 @@ func _steep(was: Vector3, to: Vector3, o: Vector4, f: float, h: float) -> void:
 	else: grounded = false
 var _best_ := WALK           ## how fast the legs go now
 
+## Metres from there to the face of the wall of a room at the edge of the tile that way, INF for none.
+const PANE := 0.15           ## metres from the edge of its tile to the face of such a wall
+func panel(at: Vector3, d: Vector3) -> float: var x := at.x if d.x else at.z; var gap := absf((floorf(x * 0.5) + (1.0 if d.x + d.z > 0.0 else 0.0)) * 2.0 - x); return maxf(gap - PANE, 0.0) if w.fac.wall(at + Vector3.UP, at + Vector3.UP + d * (gap + 0.05), false) else INF
 ## The way out of the nearest wall within reach of a body in the air, or ZERO: rooms as squarely as they stand, buildings as they look, cliffs rounded.
 ## aside: only what one could run along.
 func _beside_wall(aside := false) -> Vector3:
 	var far: float = Data.GAIT.reach; var best := Vector3.ZERO; _gap = far; var hv := Vector3(vel.x, 0, vel.z).normalized(); if feet.loose: return best
 	if not w.fac.shell.is_empty(): for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		if aside and absf(hv.dot(d)) > 0.8: continue
-		var x := pos.x if d.x else pos.z; var edge := (floorf(x * 0.5) + (1.0 if d.x + d.z > 0.0 else 0.0)) * 2.0; var gap := absf(edge - x); if gap < _gap and w.fac.wall(pos + Vector3.UP, pos + Vector3.UP + d * (gap + 0.05), false): best = -d; _gap = gap
+		var gap := panel(pos, d); if gap < _gap: best = -d; _gap = gap
 	var s: Vector3 = solid.beside(pos, _gap); var n := Vector3(s.x, 0, s.z); if s and not (aside and absf(hv.dot(n)) > 0.8): best = n; _gap = s.y
 	var o: Vector4 = w.terrain.nat.wall(pos, far, Data.GAIT.ramp); if o.w > 0.0 and o.y < _gap: best = Vector3(o.x, 0, o.z); _gap = o.y
 	return best
@@ -433,12 +437,17 @@ func _climbs(wd: Vector3, pressed := false) -> bool:
 		var to := q + way * 0.45; to.y = top + 0.1; var s := surface(to); if s.size() > 2 or s[0] > top + 0.6: continue
 		to.y = s[0] if s[0] > top - 0.3 else top + 0.02; if minf(_above(pos), minf(_above(q), _above(to))) < to.y + TALL or w.fac.wall(Vector3(pos.x, to.y + 0.3, pos.z), to + Vector3.UP * 0.3): continue
 		var k := inverse_lerp(Data.GAIT.vault.x, Data.GAIT.vault.y, rise); var hv := Vector3(vel.x, 0, vel.z); if hv.dot(way) < Data.GAIT.vault_out: hv = way * float(Data.GAIT.vault_out)
-		_over = [pos, to, 0.0, lerpf(Data.GAIT.vault_time.x, Data.GAIT.vault_time.y, k), hv, pos]; gait.forget(); Sfx.play("cloth", pos); return true
+		var bend := 1.5; if not _free(pos, to, bend): bend = 3.0; if not _free(pos, to, bend): continue   # straight over it, or up first and then over
+		_over = [pos, to, 0.0, lerpf(Data.GAIT.vault_time.x, Data.GAIT.vault_time.y, k), hv, pos, bend]; gait.forget(); Sfx.play("cloth", pos); return true
 	return false
+## Where a body that climbs from a to b is after that part of the time. bend: how much later it goes over than up.
+static func _arch(a: Vector3, b: Vector3, k: float, bend: float) -> Vector3: var q := a.lerp(b, pow(k, bend)); q.y = lerpf(a.y, b.y, sin(k * PI * 0.5)); return q
+## Nothing solid on that way? Who is in something already may always get out.
+func _free(a: Vector3, b: Vector3, bend: float) -> bool: return feet.loose != 0 or not range(1, 24).any(func(i): return solid.caught(_arch(a, b, i / 24.0, bend), Solid.STEP))
 ## A part of the way over it. -> the seconds that took.
 func _vault(dt: float) -> float:
 	var o := _over; if pos.distance_to(o[5]) > 0.5: _over = []; return 0.0   # something else took you elsewhere
-	var by := minf(dt, o[3] - o[2]); o[2] += by; var k: float = o[2] / o[3]; var a: Vector3 = o[0]; var b: Vector3 = o[1]; pos = a.lerp(b, k * sqrt(k)); pos.y = maxf(lerpf(a.y, b.y, sin(k * PI * 0.5)), w.terrain.height(pos.x, pos.z)); o[5] = pos; vel = o[4]; grounded = false; dodge_t = maxf(0.0, dodge_t - by); _low_ = pos.y
+	var by := minf(dt, o[3] - o[2]); o[2] += by; var k: float = o[2] / o[3]; var a: Vector3 = o[0]; var b: Vector3 = o[1]; pos = _arch(a, b, k, o[6]); pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z)); o[5] = pos; vel = o[4]; grounded = false; dodge_t = maxf(0.0, dodge_t - by); _low_ = pos.y
 	if k >= 1.0: _over = []; pos = b; var f: float = surface(pos)[0]; grounded = pos.y - f < 0.05; _low_ = f; _built = true; vel = gait.touch(vel, Vector3.UP, _ask()) if grounded else vel; Sfx.play("step_rock", pos, 0.5)
 	return by
 var _dust := 0.0             ## metres since the last cloud

@@ -8,7 +8,7 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 |---|---|
 | Walking, driving, flying, riding a worm | The player's machine. The host takes the position it is sent |
 | Whether your sword hits | Your machine, by what you see (`EntView.cut`). The host takes the list of ids |
-| Whether a blow hits you, or was dodged, blocked or parried | Your machine (`World._struck`). The host only announces a `strike` |
+| Whether a blow hits you, or was dodged, blocked or parried | Your machine (`World._struck`). The host only announces a `strike`, with the moment it falls |
 | Building, removing, turning, recipes, trade, unloading | Shown at once by `Guess`, confirmed or taken back by the host |
 | Getting in and out, mounting, letting go | Happens at once. The host answers only if it disagrees |
 | Who lifts whom, how long, what a sale pays | The host. The carrier sees the lift at once, and it falls back if the host says nothing |
@@ -23,6 +23,10 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | How long you knelt to raise somebody or to make a serpent cough | Your machine. The host checks where you are, and whether an enemy is too near |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
+
+**A blow counts as you saw it** (`World.stood`). `strike` and `gulp` name the moment of the host in which they fall. Your machine waits until that moment is on your screen, then asks how you stood: where, whether you dodged, whether your blade was up. It remembers the last 1.5 seconds of that, because a lost packet is sent again and its blow then arrives after you saw the swing. Without that a dodge in time could be none. A blow older than that is forgotten: it is better to miss one than to be struck by nothing.
+
+**Why the machines do not compute the same world.** Such a game (lockstep) sends only what everybody presses, and nobody may go on before the presses of all are there. So every step would wait for the slowest line, and a small difference in arithmetic between two processors would tear the worlds apart. Here nobody waits. The machines may differ for a moment, and the host's word sets them right.
 
 `Sim.trust` turns this on. It is off in unit tests and scripted scenes, where the sim judges alone.
 
@@ -105,7 +109,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | plagues: `frog_take [number]`, `frog_free [x, z]`: all that you hold, in the water or beyond the edge for good, `frog_head [peer]`, `frog_smite [numbers]`: those your jawbone met, by what you see. `wood_cut [x, z]`: where the tree stands, any olive, cypress, pomegranate or dead tree, `wood_buy []` at the trade mast, `wood_cast [spring]`, `lamp_light [id]`: a lampstand that the darkness has put out, below zero one on the deck of the Behemoth. All of them show at once and give way to the host's word. See `scripts/sim/parts/plagues.gd` | on use | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
-| host to client | the belly: `gulp [serpent, reach]`, only to whoever stands in its jaws. `reach`: metres they get, 0 out of a vehicle, where nobody can roll. To all: `swallowed [peer, serpent]`, `writhe [serpent, peer]`, `coughed [peer, from, v, how]` | when it happens | 0, reliable |
+| host to client | the belly: `gulp [serpent, reach, when, place]`, only to whoever stands in its jaws. `reach`: metres they get, 0 out of a vehicle, where nobody can roll. To all: `swallowed [peer, serpent]`, `writhe [serpent, peer]`, `coughed [peer, from, v, how]` | when it happens | 0, reliable |
 | client to host | the belly: `gulped [serpent]`, it got you. `writhe []`, a blow on the wall, `cough [serpent]`, its rider has knelt long enough. See `scripts/sim/parts/jonah.gd` | on use | 0, reliable |
 | client to host | the fallen: `wake []`, `bear [peer]`, `call [peer]` once you have knelt long enough. They are set down with `set_down`. See `scripts/sim/parts/lazarus.gd` | on use | 0, reliable |
 | host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |

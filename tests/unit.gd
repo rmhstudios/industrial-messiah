@@ -1881,7 +1881,7 @@ func test_jonah_ends() -> void:
 ## Online their own machine says whether they rolled out of it.
 func test_jonah_trust() -> void:
 	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; var part: Part = s.parts.jonah; s.trust = true
-	s._bite(w); ok(got == [["gulp", [w.id, 12.0], 1]] and a.on == 0 and a.hp == 100.0 and part.bites == 0 and not part.full(w.id), "only asked: %s" % [got]); got.clear()
+	s._bite(w); ok(got == [["gulp", [w.id, 12.0, s.time, w.pos], 1]] and a.on == 0 and a.hp == 100.0 and part.bites == 0 and not part.full(w.id), "only asked: %s" % [got]); got.clear()
 	for junk in [[], ["x"], [w.id + 1], [null]]: s.request(1, "gulped", junk)
 	s.request(2, "gulped", [w.id]); ok(a.on == 0 and b.on == 0, "who was not asked is not believed"); run(s, 2.8); s.request(1, "gulped", [w.id]); ok(a.on == w.id and part.bites == 1, "within three seconds"); got.clear(); s.request(1, "gulped", [w.id]); ok(got.is_empty() and part.bites == 1, "once"); part.out(w.id, "wound"); s.request(1, "gulped", [w.id]); ok(a.on == 0, "and never again")
 	run(s, 13.0); part.bites = 0; a.pos = s.terrain.at(Data.erg_center(0)); w = serpent(s, a.p2()); s._bite(w); run(s, 3.2); s.request(1, "gulped", [w.id]); ok(a.on == 0 and a.hp == 100.0 and part.bites == 0, "too late, or rolled away: nothing happened"); a.pos = s.terrain.at(w.pos); w.t = 0.0; run(s, 2.0); a.pos = s.terrain.at(w.pos); s._bite(w); s.request(1, "gulped", [w.id]); ok(a.on == w.id, "so the next one swallows"); part.out(w.id, "wound"); run(s, 13.0)
@@ -1889,9 +1889,9 @@ func test_jonah_trust() -> void:
 	a.hp = 100.0; a.pos = s.terrain.at(Data.erg_center(0)); w = serpent(s, a.p2()); got.clear(); s._bite(w); ok(said_(got, "strike").size() == 1 and part.bites == 1, "a blow, not counted yet"); s.request(1, "took", [9.0, w.pos + Vector2(5, 5), true, ""]); ok(part.bites == 1, "another blow is not this one"); s.request(1, "took", [85.0, w.pos, true, ""]); ok(part.bites == 2 and a.hp == 6.0, "hurt: counted"); a.hp = 100.0; s.request(1, "took", [15.0, w.pos, true, ""]); ok(part.bites == 2, "once")
 	s.ents.clear(); w = serpent(s, a.p2()); got.clear(); s._bite(w); s.ents.erase(w.id); s.request(1, "gulped", [w.id]); ok(a.on == 0 and part.bites == 2, "a serpent that is slain by then swallows nobody")
 	# out of a harvester there is no way to roll, and they are asked once
-	a.hp = 100.0; w = serpent(s, a.p2()); var h := s.spawn("harvester", w.pos); h.maxhp = 100.0; h.hp = 100.0; a.vehicle = h.id; h.driver = 1; got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 0.0]] and said_(got, "strike").is_empty() and a.vehicle == 0, "swept away: %s" % [said_(got, "gulp")]); s.request(1, "gulped", [w.id]); ok(a.on == w.id and a.hp == 100.0, "swallowed")
+	a.hp = 100.0; w = serpent(s, a.p2()); var h := s.spawn("harvester", w.pos); h.maxhp = 100.0; h.hp = 100.0; a.vehicle = h.id; h.driver = 1; got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 0.0, s.time, w.pos]] and said_(got, "strike").is_empty() and a.vehicle == 0, "swept away: %s" % [said_(got, "gulp")]); s.request(1, "gulped", [w.id]); ok(a.on == w.id and a.hp == 100.0, "swallowed")
 	# an old one reaches further
-	s.leave(1); a = s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); part.bites = 0; w = serpent(s, a.p2() + Vector2(20, 0), "old"); got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 28.0]], "the old serpent: %s" % [said_(got, "gulp")])
+	s.leave(1); a = s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); part.bites = 0; w = serpent(s, a.p2() + Vector2(20, 0), "old"); got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 28.0, s.time, w.pos]], "the old serpent: %s" % [said_(got, "gulp")])
 ## Without water nobody grows weaker in there either.
 func test_jonah_dry() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; a.water = 0.0; s._bite(q[3]); run(s, 45.0); ok(s.in_belly(a) and a.hp == 100.0, "unhurt without water: %.0f" % a.hp)

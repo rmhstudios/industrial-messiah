@@ -135,10 +135,10 @@ const LEARNT := 3
 func learn(a: String) -> void: if profile.used.get(a, 0) < LEARNT: profile.used[a] = profile.used.get(a, 0) + 1; save()
 func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
 
-## Is this the first start of another version? Says so once. Whoever plays for the first time has missed nothing.
+## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known
+	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # most versions come by themselves and have no words of their own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

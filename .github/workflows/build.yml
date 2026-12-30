@@ -14,12 +14,26 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
+  # Every merge into main that changes the game goes out under a number of its own, and nobody has to raise it. See tools/ci/version.sh.
+  number:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+      - id: v
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
   # This builds, and tries what needs a real Windows or a Mac. All other tests run where the change is made: tests/all.sh, which says so in the pull request.
   # A merge into main usually has exactly the files its pull request was built with. Then `run` is the id of that run: nothing below is built again, the
   # release takes the builds from there. Merged before that run was through: it is waited for. Empty: everything is built here. `tested`: the tests have
   # passed on these files, else `test` runs them before anything is published.
   built:
     name: Already built
+    needs: number
     if: github.ref == 'refs/heads/main'   # everywhere else it is skipped, and nobody waits for it
     runs-on: ubuntu-latest
     timeout-minutes: 50   # tools/ci/built.sh waits up to 45
@@ -31,14 +45,14 @@ jobs:
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ needs.number.outputs.version }} || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
           BY=$(tools/ci/tested.sh || true); echo "tested=$BY" >> "$GITHUB_OUTPUT"; echo "Tested in pull request: ${BY:-none, so it is tested now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Most changes leave the Rust core alone: then the finished library comes from an earlier run, of this pull request or of main, see `keep`.
   core:
     name: Rust core (${{ matrix.name }})
-    needs: built
-    if: ${{ !cancelled() && !needs.built.outputs.run }}
+    needs: [number, built]
+    if: ${{ !cancelled() && needs.number.result == 'success' && !needs.built.outputs.run }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -69,16 +83,16 @@ jobs:
         run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
-      - id: tree   # tells main later which files this run was about, see tools/ci/built.sh
+      - id: tree   # tells main later which files this run was about, and which number they have, see tools/ci/built.sh
         if: matrix.name == 'linux' && github.event_name == 'pull_request'
-        run: T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+        run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree
         uses: actions/upload-artifact@v4
         with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true }
 
   export:
     name: Export (${{ matrix.preset }})
-    needs: core
+    needs: [number, core]
     if: ${{ !cancelled() && needs.core.result == 'success' }}   # said here, because `built` is skipped mostly, and that would skip all below it
     runs-on: ubuntu-22.04
     timeout-minutes: 25
@@ -101,6 +115,7 @@ jobs:
           key: godot-templates-${{ env.GODOT_VERSION }}
       - uses: actions/cache/restore@v4   # what Godot made of the models, pictures and sounds. An older one will do: only what has changed is made anew
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
+      - run: tools/ci/stamp.sh ${{ needs.number.outputs.version }} ${{ needs.number.outputs.news }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
@@ -162,7 +177,7 @@ jobs:
   # for the next push to the same pull request.
   mac:
     name: Shaders (mac)
-    needs: whole
+    needs: [number, whole]
     if: ${{ !cancelled() && needs.whole.result == 'success' && needs.whole.outputs.missing != '0' }}
     runs-on: macos-latest
     timeout-minutes: 45
@@ -174,6 +189,7 @@ jobs:
         with: { name: IndustrialMessiah-linux, path: linux }
       - uses: actions/cache/restore@v4   # what an earlier run of this pull request compiled
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
+      - run: tools/ci/stamp.sh ${{ needs.number.outputs.version }} ${{ needs.number.outputs.news }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: tools/ci/import.sh
       - run: tools/ci/mac_bake.sh
@@ -207,15 +223,15 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
       - run: tests/all.sh
 
-  # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
-  # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
+  # Every playable build goes to the Releases page. A push to main that changes the game publishes it under the number from `number`
+  # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: |
       !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
       (needs.built.outputs.tested || needs.test.result == 'success') &&
       (needs.built.outputs.run || (needs.whole.result == 'success' && needs.one-file.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
-    needs: [built, test, whole, one-file, mac]
+    needs: [number, built, test, whole, one-file, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write, actions: read }
@@ -223,8 +239,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: tools/ci/release.sh
+      - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.number.outputs.version }}', LAST: '${{ needs.number.outputs.last }}' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
+          tools/ci/release.sh
 
   # Pull requests only see what they kept themselves and what main has kept. Main builds nothing if a pull request already did, so it takes this from there.
   keep:

@@ -278,9 +278,13 @@ func _ground(heavy: bool) -> void:
 		w.fx.burst("land", at); w.tv.stamp(at, yaw + i * 1.3, 0.9, 0.7, 0.09, 0.04)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
-	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
-	if block_t < 0.28: parried_at = w.ents.now; return "parry"
-	return "block"
+	var r := met(from, p2(), yaw, block_t if shields() else -1.0); if r == "parry": parried_at = w.ents.now
+	return r
+func shields() -> bool: return anim & 31 == Figures.BLOCK
+## up: seconds since the blade was raised, below zero while it is not.
+static func met(from: Vector2, at: Vector2, yaw_: float, up: float) -> String:
+	if up < 0.0 or absf(angle_difference(yaw_, atan2(-(from.x - at.x), -(from.y - at.y)))) > 1.3: return ""
+	return "parry" if up < 0.28 else "block"
 func fall() -> void:
 	dead = true; unbind(); set_build(""); if worm: ride(0)
 	if vehicle: enter(0, vpos, vyaw)

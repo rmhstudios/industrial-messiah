@@ -12,8 +12,8 @@ every() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_
 half() { every | uniq | awk -v h="$1" 'NR % 2 == h % 2'; }
 want() { if [ "$HALF" ]; then half "$HALF"; else every; fi; }
 if [ $# -gt 0 ]; then
-	U=(); K=(); O=(); G=(); C=(); for t in "$@"; do if grep -q "^func $t(" $keep_test; then K+=("$t"); elif grep -q "^func $t(" $captains_test; then O+=("$t"); elif grep -q "^func $t(" $captain_agag_test; then G+=("$t"); elif grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
-	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#K[@]} = 0 ] || go keep_test -s $keep_test -- "${K[@]}" & [ ${#O[@]} = 0 ] || go captains_test -s $captains_test -- "${O[@]}" & [ ${#G[@]} = 0 ] || go captain_agag_test -s $captain_agag_test -- "${G[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
+	U=(); K=(); O=(); M=(); C=(); for t in "$@"; do if grep -q "^func $t(" $keep_test; then K+=("$t"); elif grep -q "^func $t(" $captains_test; then O+=("$t"); elif grep -q "^func $t(" $captain_agag_test; then M+=("$t"); elif grep -qh "^func $t(" $unit; then U+=("$t"); else C+=("$t"); fi; done
+	[ ${#U[@]} = 0 ] || go unit -s tests/duel_test.gd -- "${U[@]}" & [ ${#K[@]} = 0 ] || go keep_test -s $keep_test -- "${K[@]}" & [ ${#O[@]} = 0 ] || go captains_test -s $captains_test -- "${O[@]}" & [ ${#M[@]} = 0 ] || go captain_agag_test -s $captain_agag_test -- "${M[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
 else
 	[ -z "$HALF" ] || for t in $(half $((3 - HALF))); do mkdir "$D/taken/$t"; done   # the other machine has those
 	if [[ $PART == *client* && $HALF != 2 ]]; then for i in line goodbye arms_test; do go $i -s tests/$i.gd & done; fi   # these mostly wait

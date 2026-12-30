@@ -551,7 +551,9 @@ impl Fig {
             let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-0.45, 0.45) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
             if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
         }
-        let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip; self.blade = Transform3D::new(b * edge_down(), at); self.fists[0] = Transform3D::new(hand, wrist - hand * v3(PIVOT[W1])); self.check[1] = (hand * Vector3::UP).angle_to(elbow - wrist);
+        let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip;
+        // Through one's own eyes the other hand holds further up the haft, or it would never be in the picture.
+        let left = if above.is_none() { left.min(slip - 0.24) } else { left }; self.blade = Transform3D::new(b * edge_down(), at); self.fists[0] = Transform3D::new(hand, wrist - hand * v3(PIVOT[W1])); self.check[1] = (hand * Vector3::UP).angle_to(elbow - wrist);
         let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045)); let g = self.grip.to(on as i32 as f32, 0.045, dt).clamp(0.0, 1.0); let rest = m[FOREL].basis; self.fists[1] = Transform3D::new(rest, m[FOREL] * p2 - rest * p2); self.check[0] = 0.0; self.check[2] = 0.0; if g < 0.002 { return; }
         let (sh, wr) = (m[ARML] * p0, m[FOREL] * p2); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let most = l1 + l2 - 0.012; let out = m[TORSO].basis * Vector3::new(-0.60, -0.75, 0.30); let mut el = m[FOREL] * p1; let mut place = at - tip * left; let mut lay = hand; let mut end = wr;
         for _ in 0..4 {

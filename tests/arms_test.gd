@@ -19,4 +19,26 @@ func _initialize() -> void:
 				var at := Vector2(tip.x / (-tip.z * half * 16.0 / 9.0), tip.y / (-tip.z * half))   # -1 to 1, up is positive
 				ok(tip.z < -0.3 and absf(at.x) < 0.6 and at.y > -0.6 and at.y < 0.3, "%d rest: the end stands at %s" % [num, at])
 				ok(at.length() > 0.03, "%d rest: the end is on the crosshair" % num)
+	_only()
+	_dash()
 	print("DONE arms strokes" if bad == 0 else "TESTS FAILED"); quit(int(bad > 0))
+## `only` with the pose: what only a weapon can takes the body over, and 0 gives it back.
+func _only() -> void:
+	for num in range(1, 6):
+		var nat := NativeFigures.new(); nat.setup(8); var f := nat.spawn(0, 1.0); nat.bear(f, num, 3); var at := []
+		for kind in [0, 1, 0]:
+			for k in (10 if kind else 60): nat.only(f, kind); nat.put(f, Vector3.ZERO, 0.0, 0.0, 0, 0.0, 0.0, 1, 0.0, 0.0); nat.update(1.0 / 60.0, Vector3.ZERO, 100.0, [], 8)
+			at.append(nat.edge(f)[1])
+		ok(at[0].distance_to(at[1]) > 0.15, "%d only: the weapon does not move, %s" % [num, at[1]])
+		ok(at[0].distance_to(at[2]) < 0.1, "%d only: it does not come back to rest, %s" % [num, at[2]])
+## The weapon has you for a part of a heavy blow: the dash asked for then waits, and comes when the blow lets go.
+func _dash() -> void:
+	var P: GDScript = load("res://scripts/client/player.gd")
+	for num in range(1, 6):
+		var p = P.new(); p._beat = NativeTempo.beats(num, 3, 1); p.act = 5
+		var bound: float = p._beat[3]; var free: float = p._beat[4]
+		ok(bound < free, "%d heavy never has you: %.2f to %.2f" % [num, bound, free])
+		for q: Array in [[bound - 0.02, false], [(bound + free) * 0.5, true], [free + 0.02, false]]:
+			p.act_t = q[0]; ok(p._bound() == q[1], "%d heavy at %.2f: held %s" % [num, q[0], not q[1]])
+		p.act = 0; p.act_t = (bound + free) * 0.5; ok(not p._bound(), "%d: held by a blow that is over" % num)
+		p.free()

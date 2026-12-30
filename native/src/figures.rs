@@ -5,9 +5,11 @@
 //!  * torso and head follow the eyes
 //!  * a change of action keeps the motion of the old one and lets it fade (`Blend`), so nothing jumps
 //! docs/ART_GUIDE.md, "Movement", explains how to add an action.
+use crate::arms::{self, Arm, Hold, Stroke, Trail, ARMS};
 use crate::cloth::{Cape, N as POINTS};
 use crate::crowd::{HOP, POSES, RATE};
 use crate::strokes::{self, Cut};
+use crate::tempo;
 use crate::terrain::NativeTerrain;
 use rayon::prelude::*;
 use godot::classes::RenderingServer;
@@ -35,6 +37,7 @@ const W2: usize = 13;
 const LEG: [[usize; 3]; 2] = [[LEGL, SHINL, 14], [LEGR, SHINR, 15]];
 /// From the middle of the hand to the hollow of the closed fist, where a handle lies. Measured in the models.
 const PALM: Vector3 = Vector3::new(-0.042, -0.012, 0.0);
+const PALM_L: Vector3 = Vector3::new(0.042, -0.012, 0.0);
 const ANKLE: f32 = 0.10; // height of the ankle above the sole
 const REACH: f32 = 0.846; // a leg that is almost straight
 
@@ -77,6 +80,8 @@ const SOLES: f32 = 0.10; const HAND: f32 = 1.20;   // heights over the feet at w
 const CORD: f32 = 2.25;
 /// Metres of water over the feet of somebody who swims with their face out of it.
 const AFLOAT: f32 = 1.15;
+/// Not on the wire: what only the weapon in their hands can, while `only` says so.
+const ONLY: i32 = 32;
 /// What the hands hold: 0 nothing, 1 blade, 2 pan or carbine, and the player's survey lamp with its slate, rock pick and folded drumstake.
 const LAMP: i32 = 3;
 const PICK: i32 = 4;
@@ -146,7 +151,15 @@ struct Fig {
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
     eyes: Option<(f32, f32)>, hold: Spring, sway: [Spring; 2], tool: i32, stow: f32, swing: [Spring; 3], jolt: [Spring; 2],
-    rung: f32, low: i32, since: f32, pace: f32, slant: [Spring; 2], dash: Vector3, lying: f32, dive: Spring, under: f32, deep: f32, leapt: bool, gap: f32, beside: [Spring; 2], edge: Vector3, high: f32, held: [Basis; J], fists: [Transform3D; 2], wears: [u8; WORN], guise: u16, tall: f32, broad: f32, arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // who has hips and legs and for how long, steps along a wall, how the ground lies under a slide, where a dash goes, on which hip they slide, how steeply they swim, how much of them is under water and how deep, whether they came out of it with a leap, how far the wall is, the edge under the hands, knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
+    rung: f32, low: i32, since: f32, pace: f32, slant: [Spring; 2], dash: Vector3, lying: f32, dive: Spring, under: f32, deep: f32, leapt: bool, gap: f32, beside: [Spring; 2], edge: Vector3, high: f32, held: [Basis; J], fists: [Transform3D; 2], wears: [u8; WORN], guise: u16, tall: f32, broad: f32, // who has hips and legs and for how long, steps along a wall, how the ground lies under a slide, where a dash goes, on which hip they slide, how steeply they swim, how much of them is under water and how deep, whether they came out of it with a leap, how far the wall is, the edge under the hands
+    /// Which weapon of the armoury and of which tier: chosen, and in the hand by now, for hands change it out of sight. What burns on it, and how strongly.
+    has: [u8; 2], only: u8, now: [u8; 2], glow: [u8; 2], heat: f32,
+    /// Which of its quick blows this is, which one was asked for next, and when the last began.
+    stage: usize, next: i32, struck: f32,
+    /// Where on the haft the left and the right hand lie, and what is left of where they lay before. Where the weapon is, in the space of the figure. How far a whole turn has
+    /// gone. Which steps of a stroke are taken. For tests: how far the left palm is from the haft, how far both wrists bend.
+    slide: [f32; 4], blade: Transform3D, whirl: f32, trod: [f32; 2], check: [f32; 3],
+    arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
@@ -154,7 +167,7 @@ fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | POUND | KNEEL
 fn wall(a: i32) -> bool { matches!(a, WALL_L | WALL_R) }
 /// Leave arms and weapon free: whoever strikes, guards or builds meanwhile goes on sliding or running along the wall.
 fn free(a: i32) -> bool { a == SLIDE || wall(a) }
-fn arms(a: i32) -> bool { matches!(a, LIGHT | HEAVY | BLOCK | WIND | SMITE | AIM | PLACE | USE) }
+fn arms(a: i32) -> bool { matches!(a, ONLY | LIGHT | HEAVY | BLOCK | WIND | SMITE | AIM | PLACE | USE) }
 /// No ground under them to rest on or to be lifted out of.
 fn hung(a: i32) -> bool { matches!(a, FALL | CARRIED | TUMBLE | FLOAT | CLIMB | SWIM | VAULT | HANG) || wall(a) }
 /// Something else moves them, so its speed is not theirs.
@@ -164,7 +177,7 @@ fn stance(a: i32, weapon: i32) -> [f32; 3] {
     match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], SMITE => [0.10, 0.09, 0.16], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.24, 0.12, 0.22] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], RIDE => [0.15, 0.11, 0.20], AIM => [0.05, 0.05, 0.18], CARRY => [0.07, 0.05, 0.10], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
 }
 /// Half life of the old motion when an action begins.
-fn quick(a: i32) -> f32 { match a { DODGE | VAULT => 0.028, LIGHT => 0.030, HEAVY => 0.050, SMITE | POUND => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, SLIDE | WALL_L | WALL_R | HANG => 0.060, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY | CLIMB => 0.13, CARRIED => 0.10, FLOAT | SWIM => 0.16, _ => 0.095 } }
+fn quick(a: i32) -> f32 { match a { DODGE | VAULT => 0.028, LIGHT => 0.030, ONLY => 0.040, HEAVY => 0.050, SMITE | POUND => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, SLIDE | WALL_L | WALL_R | HANG => 0.060, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY | CLIMB => 0.13, CARRIED => 0.10, FLOAT | SWIM => 0.16, _ => 0.095 } }
 
 /// Everybody has a way of moving: a number from -1 to 1 for each trait, always the same for the same person.
 fn habit(f: &Fig, k: u32) -> f32 { hash(f.seed.wrapping_mul(31).wrapping_add(k)) * 2.0 - 1.0 }
@@ -283,29 +296,49 @@ impl Fig {
     fn new(model: u8, scale: f32, seed: u32, wears: [u8; WORN]) -> Self {
         let z = Spring::default();
         Self { model, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(seed) * 40.0, combo: 0, seed, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, low: 0, since: 0.0, pace: 0.0, slant: [z; 2], dash: Vector3::FORWARD, lying: -1.0, dive: z, under: 0.0, deep: 0.0, leapt: false, gap: 0.0, beside: [Spring { x: BESIDE, v: 0.0 }; 2], edge: Vector3::ZERO, high: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 }
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, low: 0, since: 0.0, pace: 0.0, slant: [z; 2], dash: Vector3::FORWARD, lying: -1.0, dive: z, under: 0.0, deep: 0.0, leapt: false, gap: 0.0, beside: [Spring { x: BESIDE, v: 0.0 }; 2], edge: Vector3::ZERO, high: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears, guise: 0, tall: 1.0, broad: 1.0, only: 0, has: [0; 2], now: [0; 2], glow: [0; 2], heat: 0.0, stage: 0, next: -1, struck: -9.0, slide: [0.0; 4], blade: Transform3D::IDENTITY, whirl: 0.0, trod: [-1.0; 2], check: [0.0; 3], arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 }
     }
     /// Forgets all motion and stands up again where it is.
     fn reset(&mut self) {
-        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0; self.squat = z; self.lift = z; self.grip = z; self.slant = [z; 2]; self.foot = [Foot { t: 1.0, ..Foot::default() }; 2];
+        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.now = self.has; self.whirl = 0.0; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0; self.squat = z; self.lift = z; self.grip = z; self.slant = [z; 2]; self.foot = [Foot { t: 1.0, ..Foot::default() }; 2];
     }
     /// Puts both feet under the body, for someone who just appeared.
     fn stand(&mut self) {
-        self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.tool = self.weapon; self.stow = 0.0; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
+        self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.tool = self.weapon; self.now = self.has; self.whirl = 0.0; self.stow = 0.0; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
         for i in 0..2 { self.foot[i] = Foot { t: 1.0, yaw: self.yaw, at: self.rest(i, 0.0), floor: self.pos.y, y: Spring { x: self.pos.y, v: 0.0 }, ..Foot::default() }; }
     }
     /// Where a foot belongs when nobody is walking.
     fn rest(&self, i: usize, move_: f32) -> Vector3 {
-        let [_, wide, ahead] = stance(self.anim, self.weapon); let sd = if i == 0 { -1.0 } else { 1.0 }; let c = self.scale; let x = (mix(0.10 + wide, 0.075, self.run.x)) * sd * c; let z = ahead * -sd * c * (1.0 - move_);
+        let [_, wide, ahead] = self.stance(); let sd = if i == 0 { -1.0 } else { 1.0 }; let c = self.scale; let x = (mix(0.10 + wide, 0.075, self.run.x)) * sd * c; let z = ahead * -sd * c * (1.0 - move_);
         self.pos + right(self.face.x) * x + fwd(self.face.x) * z
     }
-    fn walk(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
+    /// The weapon of the armoury in their hands.
+    fn armed(&self) -> Option<&'static Arm> { if self.tool == 1 && self.now[0] > 0 { Some(&ARMS[self.now[0] as usize - 1]) } else { None } }
+    fn stroke(&self) -> Option<&'static Stroke> { let a = self.armed()?; match self.anim { LIGHT => Some(&a.blows[self.stage]), HEAVY => Some(&a.blows[arms::HEAVY]), ONLY => Some(&a.blows[arms::ONLY]), _ => None } }
+    fn stance(&self) -> [f32; 3] { match self.armed() { Some(_) if matches!(self.anim, LIGHT | HEAVY | ONLY) => [0.03, 0.05, 0.16], Some(a) if matches!(self.anim, 0 | PLACE | USE) => a.stance, _ => stance(self.anim, self.weapon) } }
+    /// How the weapon is held at this moment, in the space of the chest or of the view. None: the arms are posed by their angles, as with any other tool.
+    fn held_so(&self, r: &[[f32; 3]; J], off: Vector3) -> Option<Hold> {
+        let a = self.armed()?; let (t, view, u) = (self.t, self.eyes.is_some(), self.run.x.clamp(0.0, 1.0));
+        if let Some(st) = self.stroke() {
+            let mut h = st.hold(t, view); if view || st.chest { return Some(h); }
+            // Drawn from the ground between the feet: into the chest, wherever this blow has turned and bent it.
+            let (qb, qt) = (turn(r[BODY]), turn(r[TORSO])); let (pb, pt) = (v3(PIVOT[BODY]), v3(PIVOT[TORSO])); let hips = pb + off - Vector3::UP * self.stance()[0]; let q = (qb * qt).transposed();
+            h.at = pt + qt.transposed() * (qb.transposed() * (h.at - hips) + pb - pt); h.tip = q * h.tip; h.edge = q * h.edge; return Some(h);
+        }
+        match self.anim { BLOCK => return Some(if view { Hold::of(&a.guard_view) } else { Hold::of(&arms::curve(&a.guard, t)) }), WIND if !view => return Some(Hold::of(&arms::curve(&a.wind, t))), _ => {} }
+        if !a.two || matches!(self.anim, DEAD | CARRY | CARRIED | TUMBLE | FLOAT | SWIM | CLIMB) { return None; }
+        let br = (self.life * 1.55).sin(); let mut h = if view { Hold::mix(&a.view[0], &a.view[1], if matches!(self.anim, DODGE | STAGGER) { 1.0 } else { u }) } else { match self.anim { DODGE => Hold::of(&a.roll), STAGGER => Hold::of(&arms::curve(&a.stagger, t)), SNEAK => Hold::of(&a.sneak), _ => Hold::mix(&a.stand, &a.run, u) } };
+        if !matches!(self.anim, DODGE | STAGGER) { let go = s(0.2, 2.0, flat(self.vel).length()); h.at += Vector3::new(0.0, br * 0.007 * (1.0 - go), 0.0) + if view { Vector3::ZERO } else { Vector3::new(0.0, 0.0, (self.arm[0].x - self.arm[1].x) * 0.045 * go) }; h.tip = (h.tip + Vector3::new(0.0, br * 0.012, 0.0)).normalized(); }
+        Some(h)
+    }
+    fn walk(&mut self, dt: f32, turned: f32, ground: Ground, steps: &mut Vec<f32>) {
         let c = self.scale; let hv = flat(self.vel); let sp = hv.length() / c; let dir = if sp > 0.05 { hv.normalized() } else { fwd(self.face.x) }; let sneak = self.anim == SNEAK;
         // Hips turn towards the way they go. Walking backwards they turn away from it.
         let mut d = wrap((-dir.x).atan2(-dir.z) - self.face.x); let back = if self.side < 0.0 { d.abs() > 1.35 } else { d.abs() > 1.85 }; self.side = if back { -1.0 } else { 1.0 }; if back { d = wrap(d + PI); }
-        let go = s(0.25, 1.2, sp); let hip = self.hip.to(d.clamp(-0.85, 0.85) * 0.85 * go, 0.09, dt); let yaw = self.face.x + hip;
+        // A stroke has steps of its own, as long as nobody runs.
+        let plan = if sp < 4.5 { self.stroke().filter(|s| !s.steps.is_empty()) } else { None }; let go = if plan.is_some() { 0.0 } else { s(0.25, 1.2, sp) }; let hip = self.hip.to(d.clamp(-0.85, 0.85) * 0.85 * go, 0.09, dt); let yaw = self.face.x + hip;
         let across = 1.0 - 0.25 * (dir.dot(fwd(yaw)).abs() < 0.8) as i32 as f32; let far = (if sp < 1.6 { mix(0.42, 0.70, sp / 1.6) } else { mix(0.70, 0.96, s(1.6, 7.6, sp)) }) * across * (1.0 + 0.07 * habit(self, 0)); let duty = (if sp < 1.6 { 0.62 } else { mix(0.62, 0.25, s(0.4, 6.4, sp).powf(0.8)) }).clamp(0.24, 0.62);
-        let moving = sp > if self.going { 0.30 } else { 0.45 };
+        let moving = plan.is_none() && sp > if self.going { 0.30 } else { 0.45 };
         if moving && !self.going { // begin with the foot that is further behind
             let b = |i: usize| dir.dot(self.foot[i].at - self.pos); let i = if self.foot[0].t < 1.0 { 1 } else if self.foot[1].t < 1.0 { 0 } else if (b(1) - b(0)).abs() < 0.03 { (self.seed & 1) as usize } else { (b(1) < b(0)) as usize }; self.phase = (duty + 1.0 - i as f32 * 0.5).fract(); for f in &mut self.foot { f.used = false; } }
         self.going = moving; let mut rate = if moving { sp * duty / far } else { 0.0 }; if sneak { rate *= 1.0 + 0.45 * (self.life * 2.7 + 2.0 * (self.life * 1.13).sin()).sin(); } // no rhythm on purpose
@@ -314,7 +347,13 @@ impl Fig {
         let hips = self.pos; let above = hips.y - ground(hips.x, hips.z) > 0.06 * c; let floor = |x: f32, z: f32| { let g = ground(x, z); if above || (g - hips.y).abs() > 0.55 * c { hips.y } else { g } };
         let mut worst = (0usize, 0.0f32);
         for i in 0..2 {
-            let sd = if i == 0 { -1.0 } else { 1.0 }; let p = (self.phase + i as f32 * 0.5).fract(); let rest = self.rest(i, go); let other = self.foot[1 - i].t; let id = self.steps.wrapping_mul(2).wrapping_add(i as u32).wrapping_add(self.seed); let mut f = self.foot[i];
+            let sd = if i == 0 { -1.0 } else { 1.0 }; let p = (self.phase + i as f32 * 0.5).fract(); let rest = self.rest(i, go); let other = self.foot[1 - i].t; let id = self.steps.wrapping_mul(2).wrapping_add(i as u32).wrapping_add(self.seed); let mut f = self.foot[i]; let mut rest = rest; let mut toe = yaw - sd * mix(0.13, 0.03, self.run.x); let mut round = false;
+            if let Some(st) = plan {
+                let whole = st.whirl[2] != 0.0 && self.eyes.is_none(); let t = self.t;
+                if let Some(e) = st.steps.iter().rev().find(|e| e.foot == i && t >= e.t0) { let a = self.face.x + if whole { st.turned(e.t1) - st.turned(t) } else { 0.0 }; rest = hips + right(a) * (e.x * c) + fwd(a) * (e.ahead * c); toe = a - sd * e.out; round = whole; if self.trod[i] != e.t0 && t < e.t1 { self.trod[i] = e.t0; f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.time = (e.t1 - t).max(0.05); } }
+                else if f.t >= 1.0 && other >= 1.0 && flat(f.at - hips).length() > 0.85 * c { f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.time = 0.13; }
+                if f.t >= 1.0 && turned != 0.0 { let ball = f.at + fwd(f.yaw) * (0.13 * c); f.yaw += turned; f.at = ball - fwd(f.yaw) * (0.13 * c); }   // round on the ball of the foot
+            }
             let gone = flat(f.at - hips).length() / c;
             if gone > 2.2 { f = Foot { t: 1.0, at: Vector3::new(rest.x, hips.y, rest.z), floor: hips.y, y: Spring { x: hips.y, v: 0.0 }, yaw, ..Foot::default() }; }
             if moving {
@@ -326,10 +365,10 @@ impl Fig {
                 let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; let first = f.t == 0.0; f.t = q.min(f.t + dt / mix(0.13, 0.09, self.run.x)).min(1.0); // out of step: hurry, but do not jump
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
-                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let arc = (f.t * PI).sin().max(0.0); let goal = f.from.lerp(to, e) + if sneak { right(yaw) * (sd * 0.13 * arc) } else { Vector3::ZERO }; f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
+                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let arc = (f.t * PI).sin().max(0.0); let goal = if round { let (a, b) = (flat(f.from - hips), flat(to - hips)); let (p, q) = (a.x.atan2(a.z), b.x.atan2(b.z)); let way = p + (q - p).rem_euclid(TAU) * e; let far = mix(a.length(), b.length(), e).max(0.16 * c); Vector3::new(hips.x + way.sin() * far, f.from.y, hips.z + way.cos() * far) } else { f.from.lerp(to, e) } + if sneak { right(yaw) * (sd * 0.13 * arc) } else { Vector3::ZERO }; f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(toe - f.yaw0); let turn = if round { (toe - f.yaw0).rem_euclid(TAU) } else { turn }; f.turn = if first || round { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
                 let long = flat(to - f.from).length(); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
-            } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
+            } else if !moving && plan.is_none() { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
             // Bend at the ball of the foot when it trails, land on the heel when it leads.
             let trail = dir_len(hips - f.at, f.yaw) / c; let swing = f.t < 1.0; let want = if swing { mix(mix(0.55, 1.15, self.run.x) * (1.0 - s(0.15, 0.75, f.t)), -0.24 * go, s(0.4, 0.95, f.t)) } else if trail > 0.0 { s(0.10, 0.58, trail) * 0.85 } else { -s(0.12, 0.5, -trail) * 0.30 };
             f.pitch.to(want, 0.022, dt); if swing || self.ik < 1.0 || (f.floor - hips.y).abs() > 0.62 * c { f.floor = floor(f.at.x, f.at.z); } if (f.y.x - f.floor).abs() > 1.2 { f.y = Spring { x: f.floor, v: 0.0 }; } f.y.to(f.floor, if above { 0.030 } else { 0.014 }, dt); f.at.y = f.y.x; self.foot[i] = f;
@@ -338,18 +377,21 @@ impl Fig {
     }
 
     fn animate(&mut self, dt: f32, drawn: bool, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { let rose = self.was == DEAD && self.anim != DEAD; self.stand(); self.squat = Spring { x: if rose { 0.44 } else { 0.0 }, v: 0.0 }; if rose { self.blend = [Blend::NEW; J]; } moved = Vector3::ZERO; }   // a jump across the map is not a step
+        let c = self.scale; self.t += dt * if self.anim == HEAVY && self.now[1] >= 2 && self.t < tempo::BLOWS[(self.now[0].max(1) - 1) as usize][arms::HEAVY].raise { tempo::HASTE } else { 1.0 }; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { let rose = self.was == DEAD && self.anim != DEAD; self.stand(); self.squat = Spring { x: if rose { 0.44 } else { 0.0 }, v: 0.0 }; if rose { self.blend = [Blend::NEW; J]; } moved = Vector3::ZERO; }   // a jump across the map is not a step
         self.last = self.pos; self.rung = (self.rung + moved.y / c).rem_euclid(0.8); let low = if arms(self.anim) && free(self.low) && self.goes_on() { self.low } else { self.anim }; let hill = if low == SLIDE { self.hill(ground) } else { 0.0 }; let over = low == SLIDE && if self.low == SLIDE { hill * self.lying < -0.45 && self.since > 0.3 } else { (hill > 0.25) != (self.lying > 0.0) }; if over { self.lying = -self.lying; }
         let other = low != self.low || over; let slid = other && self.low == SLIDE && low != SLIDE; self.low = low; self.since = if other { 0.0 } else { self.since + dt }; let full = whole(low);
         // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
-        let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | SMITE) { 2.2 } else { 1.0 }; if self.tool != self.weapon { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
+        let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | SMITE | ONLY) { 2.2 } else { 1.0 }; if self.tool != 1 || self.now[0] == self.has[0] { self.now = self.has; } if self.tool != self.weapon || self.now[0] != self.has[0] { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.now = self.has; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
         let changed = self.anim != self.was || other;
         // Motion of the body, as smooth values.
         let raw = moved / dt.max(1e-4); let hop = changed && (borne(self.anim) || borne(self.was)) && moved.length() > 0.3; let raw = if hop || raw.length() > 120.0 { Vector3::ZERO } else { raw }; let carried = self.speed < 0.15 && !full && flat(raw).length() > 0.3 && flat(raw).length() < 14.0;
         if carried || borne(self.anim) { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); f.to += flat(moved); f.floor += moved.y; f.y.x += moved.y; } }
         let v0 = self.vel; let aim = if carried || borne(self.anim) { Vector3::new(0.0, raw.y, 0.0) } else { raw }; self.vel += (aim - self.vel) * (1.0 - (-dt * 18.0).exp()); self.acc += ((self.vel - v0) / dt.max(1e-4) - self.acc) * (1.0 - (-dt * 12.0).exp());
         if !full && moved.y.abs() > (7.5 * dt).max(0.14) && !changed && self.anim != RIDE { self.step_y.x -= moved.y; } self.step_y.to(0.0, 0.06, dt);
-        self.face.x = self.yaw - wrap(self.yaw - self.face.x); { let from = self.face.x; let quick = matches!(self.anim, LIGHT | HEAVY | DODGE | BLOCK | SMITE); self.face.to(self.yaw, if quick { 0.03 } else { 0.06 }, dt); if !quick { let most = 11.0; let turned = self.face.x - from; if turned.abs() > most * dt { self.face.x = from + turned.signum() * most * dt; self.face.v = self.face.v.clamp(-most, most); } } } // same way round, and nobody spins like a top
+        // Round with the whole body: the turn lies on top of where they face. Cut off halfway, it is left to the spring.
+        let far = if self.eyes.is_none() { self.stroke().map_or(0.0, |s| s.turned(self.t)) } else { 0.0 }; let turned = if far > 0.0 { far - self.whirl } else { 0.0 }; if far > 0.0 { self.face.x -= self.whirl; } self.whirl = far;
+        self.face.x = self.yaw - wrap(self.yaw - self.face.x); { let from = self.face.x; let quick = matches!(self.anim, LIGHT | HEAVY | DODGE | BLOCK | SMITE | ONLY); self.face.to(self.yaw, if quick { 0.03 } else { 0.06 }, dt); if !quick { let most = 11.0; let turned = self.face.x - from; if turned.abs() > most * dt { self.face.x = from + turned.signum() * most * dt; self.face.v = self.face.v.clamp(-most, most); } } } // same way round, and nobody spins like a top
+        self.face.x += self.whirl; if changed { self.trod = [-1.0; 2]; }
         let spin = self.face.v; let sp = flat(self.vel).length() / c; self.run.to(s(2.4, 6.6, sp), 0.10, dt); if matches!(self.anim, FALL | TUMBLE) { self.fell = self.fell.min(self.vel.y); }
         if changed {
             if hop { let (sy, cy) = self.face.x.sin_cos(); for (o, d) in self.off.iter_mut().zip([moved.x * cy - moved.z * sy, moved.y, moved.x * sy + moved.z * cy]) { o.x -= d / c; } }   // lifted or set down: the body starts from where it was
@@ -361,7 +403,7 @@ impl Fig {
             if matches!(self.was, FALL | TUMBLE) && !full { let f = -self.fell; self.squat.v += (0.30 * f + 0.016 * f * f).clamp(0.0, 7.0); self.lean[0].v += if self.eyes.is_some() { 0.0 } else { (self.fell * 0.10).max(-1.4) }; }   // the knees take the landing
         }
         let slow = if self.squat.x > 0.30 { 0.16 } else { 0.10 }; self.squat.to(0.0, slow, dt); if !matches!(self.anim, FALL | TUMBLE) { self.fell = 0.0; }
-        self.walk(dt, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik = if full { 0.0 } else { (self.ik + (ik_to - self.ik).clamp(-st, st)).clamp(0.0, 1.0) }; let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
+        self.walk(dt, turned, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik = if full { 0.0 } else { (self.ik + (ik_to - self.ik).clamp(-st, st)).clamp(0.0, 1.0) }; let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
         // Eyes: as far as a neck and a spine go. What is behind you, you do not stare at.
         let l = wrap(self.look - self.face.x); let see = 1.0 - s(1.9, 2.6, l.abs()); let look = self.head.to(if matches!(self.anim, DEAD | TUMBLE) { 0.0 } else { l.clamp(-1.25, 1.25) * see }, 0.075, dt); let nod = self.nod.to(if matches!(self.anim, DEAD | TUMBLE) { 0.0 } else { self.eye * mix(0.35, 1.0, see) * if low == SWIM { 1.0 - self.under } else { 1.0 } }, 0.05, dt);
         let (sy, cy) = self.face.x.sin_cos(); let local = |v: Vector3| Vector3::new(v.x * cy - v.z * sy, v.y, v.x * sy + v.z * cy); let a = local(self.acc); let lv = local(self.vel);
@@ -378,12 +420,20 @@ impl Fig {
         // Pose of the upper body, then what the legs and eyes add to it.
         let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); } if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE | CARRY) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, low, &mut r);
         if low != self.anim { let mut a = [[0f32; 3]; J]; if matches!(self.anim, PLACE | USE) { calm(self, &mut a); if self.eyes.is_some() { self.ready(&mut a); } } upper(self, self.anim, &mut a); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } for i in 0..3 { r[TORSO][i] += a[TORSO][i] * 0.8; r[HEAD][i] += a[HEAD][i] * 0.8; } }
+        let armed = self.armed(); let two = armed.is_some_and(|a| a.two); let stroke = self.stroke();
+        if let Some(st) = stroke { let (h, b, o) = st.pose(self.t); r[BODY] = h; r[TORSO] = b; r[HEAD] = [-(h[0] + b[0]) * 0.62, -(h[1] + b[1]) * 0.85, -(h[2] + b[2]) * 0.6]; off = o; if self.anim == ONLY && !two { let k = s(0.04, 0.12, self.t) * (1.0 - s(0.26, 0.46, self.t)); r[ARML] = [mix(0.35, -0.55, k), 0.0, mix(-0.12, -0.75, k)]; r[FOREL][0] = 0.6; } }
+        else if let Some(a) = armed.filter(|a| a.two) { match self.anim {
+            WIND => { let k = s(0.0, 0.36, self.t); let j = (self.t * 23.0 + self.seed as f32).sin() * 0.010 * s(0.3, 0.6, self.t); r[BODY] = [0.02 * k, -0.20 * k, 0.0]; r[TORSO] = [0.10 * k, a.turned - 0.24 * k + j, 0.0]; r[HEAD] = [-0.06 * k, 0.40 * k - a.turned * 0.85, 0.0]; off = fwd(0.0) * (-0.08 * k) + Vector3::DOWN * (0.04 * k); }
+            BLOCK => { r[TORSO][1] = if a.turned < -0.4 { -0.34 } else { 0.05 }; r[HEAD][1] = -r[TORSO][1] * 0.85; }
+            0 | SNEAK | PLACE | USE | FALL | AIM | KNEEL => { r[TORSO][1] += a.turned * 0.72; r[BODY][1] += a.turned * 0.28; r[HEAD][1] -= a.turned * 0.85; }
+            _ => {} } }
+        let hold = self.held_so(&r, off);
         let both = free(self.anim) && matches!(self.tool, LAMP | STAKE | TABLETS | ARMFUL); if both && self.eyes.is_none() { let mut a = [[0f32; 3]; J]; calm(self, &mut a); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } }
         if self.eyes.is_some() && (matches!(self.anim, SNEAK | FALL | DODGE | VAULT) || free(self.anim)) && self.tool != 0 { let mut a = [[0f32; 3]; J]; calm(self, &mut a); self.ready(&mut a); let k = match self.anim { FALL => 0.22, DODGE => -0.12, VAULT => -0.45, _ => -0.05 }; for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } r[ARMR][0] += k; r[ARML][0] += k; }
-        if self.eyes.is_some() && self.anim == HEAVY { r[ARML] = [0.55, -0.35, -0.12]; r[FOREL][0] = 1.25; }   // the other arm stays out of the picture
+        if self.eyes.is_some() && matches!(self.anim, HEAVY | ONLY) { r[ARML] = [0.55, -0.35, -0.12]; r[FOREL][0] = 1.25; }   // the other arm stays out of the picture
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
-            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u * own; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x * own, 0.028, dt);
+            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = self.stance()[0] + 0.035 * u * own; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x * own, 0.028, dt);
             off.y += -low - 0.018 + (if air { 0.045 * u + 0.018 } else { mix(0.0, mix(0.030, -0.017, u), x.abs()) }) * own; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * own * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
             let feet = (wrap(self.foot[0].yaw - self.face.x) + wrap(self.foot[1].yaw - self.face.x)) * 0.5; let lag = self.lag.to(if self.going { 0.0 } else { feet.clamp(-0.6, 0.6) * 0.45 }, 0.05, dt);
             let give = self.squat.x * own.max(0.5); off.y -= give; r[TORSO][0] -= give * 1.5; r[HEAD][0] += give * 1.0; r[ARML][2] -= give * 1.3 * steady; r[ARMR][2] += give * 1.3 * steady; r[ARML][0] += give * 0.9 * steady; r[ARMR][0] += give * 0.7 * steady;
@@ -394,12 +444,14 @@ impl Fig {
         let (aim, half) = (off, self.fade); if changed { self.was = self.anim; } if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
         for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if self.anim == DODGE { 0.022 } else if borne(self.anim) { half } else if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x);
         let legs = LEG.map(|l| l.map(|j| self.blend[j].out)); let had = [ARML, FOREL, ARMR, FORER].map(|j| self.blend[j].out); let mut q = [Basis::IDENTITY; J]; let mut goal = r.map(turn);
-        if self.tool == 1 { let cut = match self.anim { LIGHT => Some(Cut::Light(self.combo % 2 == 0)), HEAVY => Some(Cut::Heavy), WIND => Some(Cut::Wind), BLOCK => Some(Cut::Block), _ => None }; if let Some(c) = cut { let [a, b, w] = strokes::arm(c, self.t, self.eyes.is_some()); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; } }
+        if let Some(h) = &hold { let [a, b, w] = h.arm(self.eyes.is_some(), two); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; }
+        else if self.tool == 1 && armed.is_none() { let cut = match self.anim { LIGHT => Some(Cut::Light(self.combo % 2 == 0)), HEAVY => Some(Cut::Heavy), WIND => Some(Cut::Wind), BLOCK => Some(Cut::Block), _ => None }; if let Some(c) = cut { let [a, b, w] = strokes::arm(c, self.t, self.eyes.is_some()); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; } }
         for j in 0..J { if j != CAPE { q[j] = self.blend[j].run(goal[j], changed, half, dt); } }
         // Drawn on twos: a pose stands for a twelfth of a second. The way through the world, the feet on it and the view never
         // wait, and a blow is drawn on ones, or it would have no weight.
-        let ones = match self.anim { LIGHT | POUND => self.t < 0.20, HEAVY => self.t > 0.26 && self.t < 0.42, SMITE => self.t > 0.20 && self.t < 0.38, DODGE | TUMBLE | VAULT => true, SWIM => self.since < 0.35, FALL => self.leapt && self.t < 0.40, STAGGER => self.t < 0.08, DEAD => self.t < 0.05, _ => false };
-        if !drawn && !ones && !changed { for j in 0..J { if full || !LEG.iter().flatten().any(|&l| l == j) { q[j] = self.held[j]; } } } self.held = q;
+        let ones = if let Some(s) = stroke { self.t > s.ones[0] && self.t < s.ones[1] } else { match self.anim { LIGHT | POUND => self.t < 0.20, HEAVY => self.t > 0.26 && self.t < 0.42, SMITE => self.t > 0.20 && self.t < 0.38, DODGE | TUMBLE | VAULT => true, SWIM => self.since < 0.35, FALL => self.leapt && self.t < 0.40, STAGGER => self.t < 0.08, DEAD => self.t < 0.05, _ => false } };
+        if !drawn && !ones && !changed { for j in 0..J { if full || !LEG.iter().flatten().any(|&l| l == j) { q[j] = self.held[j]; } } } else if two { let want = hold.map_or([self.slide[0], self.slide[1]], |h| [h.left, h.right]); if changed { for i in 0..2 { self.slide[i + 2] = self.slide[i] - want[i]; } } let k = (-0.693 / half.max(0.04) * dt).exp(); for i in 0..2 { self.slide[i + 2] *= k; self.slide[i] = want[i] + self.slide[i + 2]; } }
+        self.held = q;
 
         // Whoever swims hangs from the neck, as it is drawn and not as it is meant, so that the eyes go evenly while the body swings round them.
         let off = if low == SWIM { let nape = |b: Basis, t: Basis| b * (Vector3::new(0.0, 0.10, 0.0) + t * Vector3::new(0.0, 0.53, 0.0)); let to = off.lerp(aim + nape(turn(r[BODY]), turn(r[TORSO])) - nape(q[BODY], q[TORSO]), s(0.0, 0.35, self.since)); for (z, x) in self.off.iter_mut().zip([to.x, to.y, to.z]) { *z = Spring { x, v: 0.0 }; } to } else { off };
@@ -418,7 +470,7 @@ impl Fig {
         // Joints from the hips outwards.
         let mut m = [Transform3D::IDENTITY; J]; m[BODY] = Transform3D::new(q[BODY], hips - q[BODY] * v3(PIVOT[BODY]));
         for j in 1..J { if j == CAPE { continue; } let p = v3(PIVOT[j]); m[j] = m[PARENT[j]] * Transform3D::new(q[j], p - q[j] * p); }
-        if self.eyes.is_none() { self.second_hand(&mut m, dt); }
+        if self.eyes.is_none() { if two { let above = |p: Vector3| { let w = root + rot * (p * c); (w.y - ground(w.x, w.z)) / c }; self.wield(&mut m, stroke, hold.is_some() && !matches!(self.anim, USE), Some(&above), dt); } else { self.second_hand(&mut m, dt); } }
         // A roll and a fall rest on whatever is lowest: skull, back, seat, knees or feet.
         let rest = match low { DODGE => s(0.0, 0.07, self.t), DEAD => s(0.0, 0.12, self.t), _ => 0.0 };
         {
@@ -431,7 +483,7 @@ impl Fig {
             let w = (self.life * 7.1).sin() * 0.008; let sd = self.lying; let (bent, long) = if sd < 0.0 { (0, 1) } else { (1, 0) };
             ankle[bent] = steep * Vector3::new(-0.08 * sd, 0.155, -0.24); ankle[long] = steep * Vector3::new(-0.13 * sd, 0.13 + w.max(0.0), -0.70); sole[long] = steep * turn([0.85, 0.12 * sd, 0.0]); poles[bent] = Some(steep * Vector3::new(0.90 * sd, -0.10, -0.42)); poles[long] = Some(steep * Vector3::new(-0.12 * sd, 1.0, 0.0)); let k = s(0.0, 0.14, self.since); ankle[bent].y += 0.12 * k * (1.0 - k); k   // over the ground on the way there
         } else { ik };
-        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } }
+        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } if two { self.wield(&mut m, stroke, false, None, dt); } }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if step < 0.001 { continue; }
@@ -457,20 +509,58 @@ impl Fig {
         for (k, w) in [trail, (-lv.x * 0.05 + spin * 0.045).clamp(-0.5, 0.5)].into_iter().enumerate() { let n = (dt / 0.012).ceil().clamp(1.0, 8.0); let h = dt / n; for _ in 0..n as i32 { let z = &mut self.cape[k]; z.v += ((w - z.x) * 85.0 - z.v * 10.0) * h; z.x += z.v * h; } }
         let hang = if matches!(self.anim, DEAD | TUMBLE) { [self.cape[0].x * 0.3, 0.0, 0.0] } else { [if low == SWIM { mix(self.cape[0].x - pitch, self.cape[0].x * 0.4, self.under) } else { self.cape[0].x - pitch }.clamp(-1.2, 0.35), 0.0, (self.cape[1].x - roll).clamp(-0.5, 0.5)] }; let p = v3(PIVOT[CAPE]); let k = turn(hang); m[CAPE] = m[TORSO] * Transform3D::new(k, p - k * p); self.out = m;
         // Fists turn with what they hold. An empty one trails a little behind the arm.
-        let hold = |m: &[Transform3D; J], at: usize, tool: usize, k: f32| { let p = v3(PIVOT[tool]); let q = m[at].basis.get_quaternion().slerp(m[tool].basis.orthonormalized().get_quaternion(), k); let b = Basis::from_quaternion(q); (b, m[tool] * p) }; let k = if self.tool == 0 { 0.0 } else { 1.0 - self.stow * self.stow };
-        let (b, at) = hold(&m, FORER, if self.tool == 1 { W1 } else { W2 }, k); self.fists[0] = Transform3D::new(b, at - b * v3(PIVOT[W1])); let g = self.grip.x.clamp(0.0, 1.0); let left = Vector3::new(-0.240, 0.815, -0.045); let (b, _) = hold(&m, FOREL, if self.tool == 1 { W1 } else { W2 }, g); let at = m[FOREL] * left; self.fists[1] = Transform3D::new(b, at - b * left);
+        if !two { let hold = |m: &[Transform3D; J], at: usize, tool: usize, k: f32| { let p = v3(PIVOT[tool]); let q = m[at].basis.get_quaternion().slerp(m[tool].basis.orthonormalized().get_quaternion(), k); let b = Basis::from_quaternion(q); (b, m[tool] * p) }; let k = if self.tool == 0 { 0.0 } else { 1.0 - self.stow * self.stow };
+        let (b, at) = hold(&m, FORER, if self.tool == 1 { W1 } else { W2 }, k); self.fists[0] = Transform3D::new(b, at - b * v3(PIVOT[W1])); let g = self.grip.x.clamp(0.0, 1.0); let left = Vector3::new(-0.240, 0.815, -0.045); let (b, _) = hold(&m, FOREL, if self.tool == 1 { W1 } else { W2 }, g); let at = m[FOREL] * left; self.fists[1] = Transform3D::new(b, at - b * left); }
+        // The model lies flat along the haft, a hand holds an edge down. What is not in the hand hangs on the back.
+        if armed.is_some() { if !two { let b = m[W1].basis.orthonormalized(); self.blade = Transform3D::new(b * edge_down(), m[W1] * v3(PIVOT[W1]) + b * PALM); } }
+        else if self.now[0] > 0 { let [at, tip, side] = ARMS[self.now[0] as usize - 1].back.map(v3); let z = -tip.normalized(); let x = side.cross(z).normalized(); self.blade = m[TORSO] * Transform3D::new(Basis::from_cols(x, z.cross(x), z), at); }
         let full_world = Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root);
-        for e in &mut self.arc { e.age += dt; } self.arc.retain(|e| e.age < ARC); let cutting = self.tool == 1 && match self.anim { LIGHT => self.t > 0.045 && self.t < 0.21, HEAVY => self.t > 0.295 && self.t < 0.43, _ => false };
+        for e in &mut self.arc { e.age += dt; } self.arc.retain(|e| e.age < ARC); if let (Some(a), Some(st)) = (armed, stroke) { if self.t > st.cut[0] && self.t < st.cut[1] { let w = self.drawn(1.0); let [n, f] = a.edge; let (p, q) = match st.trail { Trail::Edge => (Vector3::new(0.0, 0.0, -n), Vector3::new(0.0, 0.0, -f)), Trail::Face => (Vector3::new(a.wide, 0.0, -n + 0.16), Vector3::new(a.wide, 0.0, -f)), Trail::Point => (Vector3::new(-a.wide, 0.0, 0.10 - f), Vector3::new(a.wide, 0.0, 0.10 - f)), Trail::Shaft => (Vector3::new(0.0, 0.0, -0.5 * n), Vector3::new(0.0, 0.0, -f)) }; self.arc.push(Edge { a: w * p, b: w * q, age: 0.0 }); } }
+        let cutting = self.tool == 1 && armed.is_none() && match self.anim { LIGHT => self.t > 0.045 && self.t < 0.21, HEAVY => self.t > 0.295 && self.t < 0.43, _ => false };
         if cutting { let w = full_world * m[W1]; let p = v3(PIVOT[W1]); self.arc.push(Edge { a: w * (p + Vector3::new(0.0, 0.0, -0.22)), b: w * (p + Vector3::new(0.0, 0.0, if self.model == 0 { -0.66 } else { -0.92 })), age: 0.0 }); }
-        self.hand = Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root) * m[W1] * Transform3D::new(Basis::IDENTITY, v3(PIVOT[W1]));
+        self.hand = if armed.is_some() { self.drawn(1.0) } else { Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root) * m[W1] * Transform3D::new(Basis::IDENTITY, v3(PIVOT[W1])) };
     }
 }
 impl Fig {
+    /// A blow begins: which of the quick ones it is.
+    fn blow(&mut self) {
+        if self.anim != LIGHT { if matches!(self.anim, HEAVY | STAGGER | DEAD | ONLY) { self.struck = -9.0; } return; } if self.has[0] == 0 { return; } let k = self.has[0] as usize - 1; let n = ARMS[k].quick;
+        self.stage = if self.next >= 0 { self.next as usize % n } else if self.life - self.struck < tempo::BLOWS[k][self.stage].next + 0.5 { (self.stage + 1) % n } else { 0 }; self.next = -1; self.struck = self.life;
+    }
     /// How wide and how high the model is drawn. Pilgrims are slimmer and taller than modelled, but not through their own eyes.
     fn size(&self) -> (f32, f32) { if self.model != 0 { return (self.scale, self.scale); } let (tall, broad) = if self.eyes.is_some() { (1.0, 1.0) } else { (self.tall, self.broad) }; (self.scale * 0.86 * broad, self.scale * 1.05 * tall) }
+    /// The weapon in the world, `k` times its size. A pilgrim is drawn slimmer and taller than modelled, and a haft that lies in both hands leans with them. It keeps its length.
+    fn drawn(&self, k: f32) -> Transform3D {
+        let (w, up) = self.size(); let sz = Vector3::new(w, up, w); let b = self.blade.basis; let z = (b * Vector3::BACK * sz).normalized(); let y = b * Vector3::UP * sz; let x = y.cross(z).normalized(); let rot = Basis::from_axis_angle(Vector3::UP, self.face.x); let k = self.scale * k;
+        Transform3D::new(rot * Basis::from_cols(x * k, z.cross(x) * k, z * k), self.pos + Vector3::UP * self.step_y.x + rot * (self.blade.origin * sz))
+    }
+    /// A weapon for two hands. The right arm has brought it here. Now each hand is laid round the haft as its own forearm comes, the left arm is solved to its place on it, and
+    /// slides along it rather than let go. above: how high a point is over the ground, None through one's own eyes, where only the weapon is seen.
+    fn wield(&mut self, m: &mut [Transform3D; J], st: Option<&Stroke>, on: bool, above: Option<&dyn Fn(Vector3) -> f32>, dt: f32) {
+        let a = &ARMS[self.now[0] as usize - 1]; let wrist = m[W1] * v3(PIVOT[W1]); let elbow = m[FORER] * v3(PIVOT[FORER]); let mut b = m[W1].basis.orthonormalized(); let [left, slip, ..] = self.slide;
+        if let Some(above) = above {
+            // It does not go through the ground, and what is brought down on it stays there.
+            let tip = b * Vector3::FORWARD; let palm = wrist + strokes::grasp(tip, elbow - wrist) * PALM; let far = a.edge[1] + slip; let back = a.butt - slip; let face = if st.is_some_and(|s| s.trail == Trail::Face) { a.wide } else { 0.0 }; let flat_ = Vector3::new(tip.x, 0.0, tip.z).length().max(0.2);
+            let (reach, low) = if face > 0.0 { (0.77 + slip, above(palm + tip * (0.77 + slip) + b * Vector3::DOWN * face)) } else { (far, above(palm + tip * far)) }; let butt = above(palm - tip * back);
+            let hold = st.map_or(0.0, |s| crate::noise::smooth(s.down[0] - 0.03, s.down[0], self.t) * (1.0 - crate::noise::smooth(s.down[1] - 0.05, s.down[1], self.t))); let brace = hold > 0.0 && a.edge[1] > 1.5;
+            let lift = |h: f32, r: f32, k: f32| ((-h) / (r * flat_)).clamp(-0.45, 0.45) * k; let mut by = 0.0; if brace { by = -lift(butt, back, hold); } else { if hold > 0.0 { by = lift(low, reach, if low < 0.0 { 1.0 } else { hold }); } else if low < 0.03 && self.anim != DEAD { by = lift(low - 0.03, reach, 1.0); } if butt < 0.0 && by == 0.0 { by = -lift(butt, back, 1.0); } }
+            if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
+        }
+        let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip; self.blade = Transform3D::new(b * edge_down(), at); self.fists[0] = Transform3D::new(hand, wrist - hand * v3(PIVOT[W1])); self.check[1] = (hand * Vector3::UP).angle_to(elbow - wrist);
+        let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045)); let g = if above.is_none() { 0.0 } else { self.grip.to(on as i32 as f32, 0.045, dt).clamp(0.0, 1.0) }; let rest = m[FOREL].basis; self.fists[1] = Transform3D::new(rest, m[FOREL] * p2 - rest * p2); self.check[0] = 0.0; self.check[2] = 0.0; if g < 0.002 { return; }
+        let (sh, wr) = (m[ARML] * p0, m[FOREL] * p2); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let most = l1 + l2 - 0.012; let out = m[TORSO].basis * Vector3::new(-0.60, -0.75, 0.30); let mut el = m[FOREL] * p1; let mut place = at - tip * left; let mut lay = hand; let mut end = wr;
+        for _ in 0..4 {
+            lay = strokes::grasp(tip, el - end); let goal = place - lay * PALM_L; let o = goal - sh; let along = o.dot(tip); let half = (most * most - (o.length_squared() - along * along)).max(0.0).sqrt(); let slid = along.clamp(-half, half) - along; place += tip * slid; let goal = wr.lerp(goal + tip * slid, g);
+            let v = goal - sh; let d = v.length().clamp(0.12, most); let dir = if v.length() > 1e-3 { v.normalized() } else { Vector3::DOWN }; let side = out - dir * out.dot(dir); let side = if side.length() > 1e-3 { side.normalized() } else { Vector3::DOWN }; let cs = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0); el = sh + (dir * cs + side * (1.0 - cs * cs).sqrt()) * l1; end = sh + dir * d;
+        }
+        let swing = |now: Basis, from: Vector3, to: Vector3| { let (a, b) = (from.normalized(), to.normalized()); let ax = a.cross(b); let l = ax.length(); if l > 1e-5 { Basis::from_axis_angle(ax / l, l.atan2(a.dot(b))) * now } else { now } }; let now = swing(m[ARML].basis, m[ARML].basis * (p1 - p0), el - sh).orthonormalized(); m[ARML] = Transform3D::new(now, sh - now * p0);
+        // The forearm carries two thirds of the turn of the hand, or the skin is wrung at the wrist.
+        let now = swing(m[FOREL].basis, m[FOREL].basis * (p2 - p1), end - el).orthonormalized(); let twist = (now.transposed() * lay).get_euler_with(EulerOrder::YXZ).y.clamp(-2.2, 2.2); let now = now * Basis::from_axis_angle((p1 - p2).normalized(), twist * 0.65 * g); m[FOREL] = Transform3D::new(now, el - now * p1);
+        let fist = Basis::from_quaternion(now.get_quaternion().slerp(lay.orthonormalized().get_quaternion(), g)); self.fists[1] = Transform3D::new(fist, end - fist * p2); let palm = end + fist * PALM_L - at; self.check[0] = (palm - tip * palm.dot(tip)).length(); self.check[2] = (fist * Vector3::UP).angle_to(el - end);
+    }
     /// The left hand holds on to whatever the right one swings: the arm is solved to reach a place on the handle.
     fn second_hand(&mut self, m: &mut [Transform3D; J], dt: f32) {
-        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (0.055, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
+        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (if self.now[0] == 1 { 0.088 } else { 0.055 }, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
         if on > 0.0 { self.grab = at; } let tool = if self.tool == 1 { W1 } else { W2 }; let hand = Vector3::new(0.240 + 2.0 * PALM.x - if self.tool == TABLETS { 0.24 } else { 0.0 }, 0.815, -0.045 + self.grab); let wr = m[FOREL] * PALMS[0]; let goal = wr.lerp(m[tool] * hand, g); reach(m, 0, goal);
     }
     /// Still what it was, though the hands do something else meanwhile? Nobody says so but the way they go: a slide has left the ground or has no way left, a wall was jumped off.
@@ -540,7 +630,7 @@ impl Fig {
         let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | PLACE | USE | SMITE) || self.tool != 0; let hold = if self.anim == DEAD || !busy { 0.0 } else { 1.0 }; let hold = self.hold.to(hold, if hold > 0.5 { 0.045 } else { 0.08 }, dt).clamp(0.0, 1.0);
         let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt);
         // Swings keep a part of the turn of the body, else the blade would leave the picture.
-        let own = match self.anim { LIGHT => 0.22, HEAVY => 0.25, SMITE => 0.50, _ => 0.0 }; for (k, w) in [r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own].into_iter().enumerate() { self.swing[k].to(w, 0.014, dt); }
+        let own = if self.now[0] > 0 && self.tool == 1 { 0.10 } else { match self.anim { LIGHT => 0.22, HEAVY => 0.25, SMITE => 0.50, _ => 0.0 } }; for (k, w) in [r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own].into_iter().enumerate() { self.swing[k].to(w, 0.014, dt); }
         self.jolt[0].to((-self.acc.y * 0.0015).clamp(-0.03, 0.025), 0.055, dt); self.jolt[1].to((flat(self.acc).dot(fwd(yaw)) * 0.0005).clamp(-0.01, 0.01), 0.07, dt); if hold < 0.002 { return; }
         let late = ((self.sway[0].x - want) * 0.5).clamp(-0.06, 0.06); let down = self.stow * self.stow * (3.0 - 2.0 * self.stow); let (ya, pi) = (want + late, pitch.clamp(-0.95, 1.1) + ((self.sway[1].x - pitch) * 0.5).clamp(-0.05, 0.05) - down * 0.55);
         let view = Basis::from_axis_angle(Vector3::UP, ya) * Basis::from_axis_angle(Vector3::RIGHT, pi) * Basis::from_axis_angle(Vector3::BACK, late * -0.5) * turn([self.swing[0].x, self.swing[1].x, self.swing[2].x]); let neck = v3(PIVOT[HEAD]); let at = m[TORSO] * neck; let body = m[TORSO].basis.orthonormalized().get_quaternion();
@@ -562,6 +652,8 @@ fn reach(m: &mut [Transform3D; J], i: usize, goal: Vector3) {
     let swing = |j: usize, from: Vector3, to: Vector3, m: &mut [Transform3D; J], at: Vector3| { let (x, y) = (from.normalized(), to.normalized()); let ax = x.cross(y); let l = ax.length(); if l > 1e-5 { m[j].basis = Basis::from_axis_angle(ax / l, l.atan2(x.dot(y))) * m[j].basis; } let now = m[j].basis.orthonormalized(); m[j] = Transform3D::new(now, at - now * v3(PIVOT[j])); };
     swing(a, el - sh, knee - sh, m, sh); let bent = m[b].basis; swing(b, bent * (p2 - p1), sh + dir * d - knee, m, knee); if i == 1 { for (j, h) in [W1, W2].into_iter().zip(held) { m[j] = m[b] * h; } }
 }
+/// From the frame of a hand, where the edge looks down, to that of a model, where it looks to the right.
+fn edge_down() -> Basis { Basis::from_axis_angle(Vector3::BACK, -PI * 0.5) }
 fn dir_len(v: Vector3, yaw: f32) -> f32 { v.dot(fwd(yaw)) }
 /// Two bones from hip `h` to ankle `a`, knee towards `pole`. Returns both rotations, the knee and where the ankle ends up.
 fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector3, Vector3) {
@@ -611,7 +703,7 @@ pub fn bake() -> (Vec<[[Transform3D; J]; POSES]>, [f32; 3]) {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, arms: Vec<Rid>, racks: Vec<Vec<f32>>, hung: Vec<bool>, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
@@ -635,7 +727,7 @@ impl NativeFigures {
     fn arcs(&self) -> VarArray {
         let (mut p, mut u, mut c, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for f in &self.f {
-            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, (f.cols[0].fract() > 0.1) as i32 as f32, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
+            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, (f.cols[0].fract() > 0.1 || f.now[0] > 0 && f.glow[0] == 1 && f.heat > 0.0) as i32 as f32, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
             let first = p.len() as i32; let mut rows = 0; let cr = |a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: f32| (b * 2.0 + (c - a) * t + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (t * t) + (b * 3.0 - a - c * 3.0 + d) * (t * t * t)) * 0.5;
             for i in 0..n as i32 - 1 { let (e0, e1, e2, e3) = (at(i - 1), at(i), at(i + 1), at(i + 2)); let last = i == n as i32 - 2; for k in 0..if last { 7 } else { 6 } { let t = k as f32 / 6.0; let (a, b) = (cr(e0.a, e1.a, e2.a, e3.a, t), cr(e0.b, e1.b, e2.b, e3.b, t)); let age = mix(e1.age, e2.age, t) / ARC; p.push(a); p.push(b); u.push(Vector2::new(age, 0.0)); u.push(Vector2::new(age, 1.0)); c.push(col); c.push(col); rows += 1; } }
             for r in 0..rows - 1 { let i = first + r * 2; idx.extend_from_slice(&[i, i + 1, i + 2, i + 1, i + 3, i + 2]); }
@@ -657,6 +749,22 @@ impl NativeFigures {
         let Some(f) = self.f.get(i as usize) else { return Transform3D::IDENTITY }; if let Some(Some(c)) = self.capes.get(i as usize) { return c.sewn(7, f.scale) * Transform3D::new(Basis::IDENTITY, Vector3::new(0.0, 0.0, 0.03)); }
         self.joint(i, 1) * Transform3D::new(Basis::IDENTITY, Vector3::new(0.0, 0.06, 0.155))
     }
+    /// The batches that draw weapons: three for each in the order of `arms::ARMS`, the whole model, the plain one, and the plain one as a shadow.
+    #[func] fn armoury(&mut self, meshes: Array<Rid>) { self.arms = meshes.iter_shared().collect(); self.racks = vec![Vec::new(); self.arms.len()]; self.hung = vec![false; self.arms.len()]; }
+    /// Gives somebody a weapon: 0 none, then 1 sword, 2 Gideon's, 3 Abishai's spear, 4 rock breaker, tier 1 to 5. It is drawn in the hand while `put` says 1, else on the back.
+    #[func] fn bear(&mut self, i: i64, weapon: i64, tier: i64) { if let Some(f) = self.f.get_mut(i as usize) { let w = weapon.clamp(0, ARMS.len() as i64) as u8; f.has = [w, tier.clamp(1, 5) as u8]; } }
+    /// What is put into it, 0 for nothing, see shaders/arm.gdshader, and how strongly it shows, 0 to 1.
+    /// What only this weapon can is going on: its kind, 0 for nothing. Call before `put`.
+    #[func] fn only(&mut self, i: i64, kind: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.only = kind.clamp(0, 255) as u8; } }
+    #[func] fn imbue(&mut self, i: i64, first: i64, second: i64, strength: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.glow = [first.clamp(0, 15) as u8, second.clamp(0, 15) as u8]; f.heat = if strength.is_finite() { strength.clamp(0.0, 1.0) } else { 0.0 }; } }
+    /// Which quick blow of the weapon they are in or were last: 0, 1, 2. Counted here, from how soon one follows the other.
+    #[func] fn stage(&self, i: i64) -> i64 { self.f.get(i as usize).map_or(0, |f| f.stage as i64) }
+    /// The next quick blow is this one, whatever came before.
+    #[func] fn lead(&mut self, i: i64, stage: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.next = stage as i32; } }
+    /// Where the edge of their weapon begins and ends in the world, as it is drawn. Empty without one.
+    #[func] fn edge(&self, i: i64) -> PackedVector3Array { let mut o = PackedVector3Array::new(); if let Some(f) = self.f.get(i as usize) { if f.now[0] > 0 { let [a, b] = ARMS[f.now[0] as usize - 1].edge; let w = f.drawn(1.0); o.push(w * Vector3::new(0.0, 0.0, -a)); o.push(w * Vector3::new(0.0, 0.0, -b)); } } o }
+    /// How far the left palm is from the haft in metres, and how far the right and the left wrist are bent. For tests.
+    #[func] fn grips(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::ZERO, |f| Vector3::new(f.check[0], f.check[1], f.check[2])) }
     #[func] fn walk_on(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
     /// Reserve a figure. model: 0 worker, 1 trooper, 2 champion. Returns its slot, or -1 when full.
     #[func]
@@ -688,7 +796,9 @@ impl NativeFigures {
     #[allow(clippy::too_many_arguments)]
     fn put(&mut self, i: i64, pos: Vector3, yaw: f32, look: f32, anim: i64, speed: f32, pitch: f32, weapon: i64, house: f32, flash: f32) {
         let Some(f) = self.f.get_mut(i as usize) else { return }; let anim = anim as i32; let ok = |v: f32, old: f32| if v.is_finite() { v } else { old }; let pos = if pos.is_finite() { pos } else { f.pos }; let (yaw, look, speed, pitch, flash) = (ok(yaw, f.yaw), ok(look, f.look), ok(speed, 0.0), ok(pitch, 0.0), ok(flash, 0.0));   // one bad number, and somebody would vanish
-        if anim != f.anim { if !arms(anim) { f.gap = 0.0; } f.anim = anim; f.t = if anim == CARRIED { 1.0 } else { 0.0 }; if anim == LIGHT || anim == STAGGER { f.combo += 1; } }
+        // What only the weapon can is no action of its own: it lies over whatever they do, as long as the second byte says so.
+        let anim = if f.only > 0 && f.has[0] > 0 && !matches!(anim, DEAD | STAGGER) { ONLY } else { anim };
+        if anim != f.anim { if !arms(anim) { f.gap = 0.0; } f.anim = anim; f.t = if anim == CARRIED { 1.0 } else { 0.0 }; if anim == LIGHT || anim == STAGGER { f.combo += 1; } f.blow(); }
         f.pos = pos; f.yaw = yaw; f.look = look; f.speed = speed; f.eye = pitch; f.weapon = weapon as i32; f.cols = [house, flash, speed];
     }
     /// How far it is to what they hold on to, for whoever knows, after `put`: metres from the feet sideways to the wall they run along, or up to the edge they vault
@@ -702,7 +812,7 @@ impl NativeFigures {
     /// Your own eye goes after the neck, up and down more slowly than aside: steps are not for the stomach.
     #[func] fn head(eye: Vector3, neck: Vector3, dt: f32) -> Vector3 { let k = 1.0 - (-dt * 11.0).exp(); let d = neck - eye; let up = 1.0 - (-dt * if d.y.abs() < 0.12 { 4.0 } else { 9.0 }).exp(); eye + Vector3::new(d.x * k, d.y * up, d.z * k) }
     /// The same action again, from the start. Whoever is carried kicks.
-    #[func] fn restart(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.t = 0.0; f.combo += 1; f.was = -1; } }
+    #[func] fn restart(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.t = 0.0; f.combo += 1; f.was = -1; f.blow(); } }
     /// Seconds from the start of a quick and of a heavy cut until the edge meets what stands before you.
     #[func] fn meets() -> Vector2 { Vector2::new(strokes::LIGHT_HIT, strokes::HEAVY_HIT) }
     /// Whatever of them could reach into water: [key, x, y, z, radius] for feet, shins, hands and the blade of everyone within `reach`. The key tells limbs apart from picture to picture.
@@ -712,7 +822,8 @@ impl NativeFigures {
             if !f.alive || borne(f.anim) || matches!(f.anim, SIT | POUND) || (f.pos - p).length_squared() > reach * reach { continue; } let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(f.scale, f.scale, f.scale)), f.pos + Vector3::UP * f.step_y.x); let mut add = |j: usize, p: Vector3, wide: f32| r.extend_from_slice(&[(i * 16 + j) as f32 + if j >= 6 { 4096.0 } else { 0.0 }, p.x, p.y, p.z, wide]);
             for (n, (shin, foot)) in [(SHINL, 14), (SHINR, 15)].into_iter().enumerate() { let (a, b) = (w * (f.out[shin] * v3(PIVOT[shin])), w * (f.out[foot] * v3(PIVOT[foot]))); add(n, b, 0.10); add(n + 2, a.lerp(b, 0.5), 0.09); } add(4, w * (f.out[TORSO] * Vector3::new(0.0, 1.0, 0.0)), 0.20);
             for (n, (j, x)) in [(FOREL, -0.24), (FORER, 0.24)].into_iter().enumerate() { add(6 + n, w * (f.out[j] * Vector3::new(x, 0.84, -0.03)), 0.08); }
-            if f.weapon == 1 && f.hand.is_finite() { for (n, l) in [0.28f32, 0.47, 0.66].into_iter().enumerate() { add(8 + n, f.hand * Vector3::new(0.0, 0.0, -l), 0.05); } }
+            if f.tool == 1 && f.now[0] > 0 { let [a, b] = ARMS[f.now[0] as usize - 1].edge; for n in 0..3 { add(8 + n, f.hand * Vector3::new(0.0, 0.0, -mix(a, b, 0.2 + n as f32 * 0.4)), 0.05); } }
+            else if f.weapon == 1 && f.hand.is_finite() { for (n, l) in [0.28f32, 0.47, 0.66].into_iter().enumerate() { add(8 + n, f.hand * Vector3::new(0.0, 0.0, -l), 0.05); } }
         } PackedFloat32Array::from(r)
     }
     #[func] fn hand(&self, i: i64) -> Transform3D { self.f.get(i as usize).map_or(Transform3D::IDENTITY, |f| f.hand) }
@@ -731,14 +842,14 @@ impl NativeFigures {
     /// Animate everyone near the camera, upload instance buffers, and return the joint texture data.
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
-        let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let r2 = radius * radius; let mut row = 0usize; self.steps.clear(); let mut made = Vec::new(); if self.capes.len() < self.f.len() { self.capes.resize_with(self.f.len(), || None); } let mut hang: Vec<(usize, usize, Transform3D)> = Vec::new();
+        let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } for b in &mut self.racks { b.clear(); } let r2 = radius * radius; let mut row = 0usize; self.steps.clear(); let mut made = Vec::new(); if self.capes.len() < self.f.len() { self.capes.resize_with(self.f.len(), || None); } let mut hang: Vec<(usize, usize, Transform3D)> = Vec::new();
         let drawn = self.drawn; let parts = std::mem::take(&mut self.parts); let land = self.land.as_ref().map(|l| l.bind()); let ground = |x: f32, z: f32| land.as_ref().map_or(0.0, |l| l.height(x, z));
         for (i, f) in self.f.iter_mut().enumerate() {
             if !f.alive { continue; } let away = (f.pos - cam).length_squared(); if away > r2 { f.fresh = true; self.capes[i] = None; continue; }
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), drawn, &ground, &mut made);
             if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, true, &ground, &mut made); } // must not happen, but nobody disappears for good
             for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
-            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = f.tool as f32;
+            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = if f.armed().is_some() { 0.0 } else { f.tool as f32 };
             for j in 0..J {
                 let mut o = f.out[j]; if (j == W1 || j == W2) && f.eyes.is_none() { let k = 1.0 - f.stow.powi(3); o = o * Transform3D::new(Basis::from_scale(Vector3::new(k, k, k)), v3(PIVOT[j]) * (1.0 - k)); }
                 if j == W1 || j == W2 { o = o * Transform3D::new(Basis::IDENTITY, PALM); }
@@ -752,6 +863,11 @@ impl NativeFigures {
             if cloaked && away < CAPE_NEAR * CAPE_NEAR && (seen || away < 144.0) && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
             let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + (slot * 8 + f.guise as usize * 256) as f32, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];
             let level = if wide <= 0.0 || away < near { 0 } else if away < mid { 1 } else { 2 };
+            if f.now[0] > 0 && !self.racks.is_empty() && (f.tool == 1 || f.eyes.is_none() && !matches!(f.anim, SIT | POUND)) {
+                let k = (f.now[0] as usize - 1) * 3; let w = f.drawn(if f.eyes.is_some() { 1.0 } else { 1.0 - f.stow.powi(3) }); let o = w.origin; let r = w.basis.rows;
+                let one = [r[0].x, r[0].y, r[0].z, o.x, r[1].x, r[1].y, r[1].z, o.y, r[2].x, r[2].y, r[2].z, o.z, f.now[1] as f32, (f.glow[0] + f.glow[1] * 16) as f32, f.heat, f.cols[1]];
+                if one.iter().all(|v| v.is_finite()) { for n in [if !seen { 9 } else if level == 0 { 0 } else { 1 }, 2] { if n < 3 && self.racks[k + n].len() < cap * 16 { self.racks[k + n].extend_from_slice(&one); } } }
+            }
             for m in std::iter::once(f.model).chain(f.wears.iter().copied().filter(|&w| w > 0)) {
                 let flags = parts[m as usize]; let mut put = |k: usize| { let b = &mut self.bufs[m as usize * LEVELS + k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } };
                 if seen && !(f.eyes.is_some() && flags & ON_HEAD != 0) { put(level); } if flags & SHADELESS == 0 { put(LEVELS - 1); }
@@ -770,6 +886,10 @@ impl NativeFigures {
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() {
             let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
+            if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
+        }
+        for (k, b) in self.racks.iter_mut().enumerate() {
+            let c = (b.len() / 16) as i32; if c == 0 && !self.hung[k] { continue; } self.hung[k] = c > 0; let id = self.arms[k]; rs.multimesh_set_visible_instances(id, c);
             if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
         }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)

@@ -52,7 +52,7 @@ Helping the fallen always works. In the games of the [seventh day](seventh-day.m
 
 ![Inside a serpent, together with a friend: ribs all round and the throat ahead](img/belly.jpg)
 
-If another living player is in the world, a serpent swallows you instead of wounding you. This happens at the first bite in a world and at every second one after that. It also happens when it throws you out of a harvester. Roll with **Alt** to escape the bite. Alone you are never swallowed.
+If another living player is in the world, a serpent swallows you instead of wounding you. This happens at the first bite in a world and at every second one after that. It also happens when it throws you out of a harvester. Dash with **Alt** to escape the bite. Alone you are never swallowed.
 
 Inside nothing else can hurt you, and you keep your pack. Friends see where you are. The serpent slows down and stays within 90 m of the place.
 
@@ -79,7 +79,7 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 | Pack | All of it | Half of each item |
 | Not possible | | With a raider or a surfaced serpent within 12 m |
 
-Press **E** to pick up the fallen. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
+Press **E** to pick up the fallen, also while you swim: in deep water they float at the top. You walk at 85 % of your pace, and it does not end by itself. You cannot throw them. A bed on the deck of the [Behemoth](behemoth-village.md) counts as well.
 
 If everybody falls, all wake after 8 seconds without their packs. Nobody can be saved while a game is on.
 

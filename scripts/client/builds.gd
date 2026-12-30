@@ -55,7 +55,7 @@ func transform_of(b: Factory.B) -> Transform3D:
 	if b.kind == "shell": return piece_at(b.type, b.pos, b.rot, b.level)
 	if b.kind in Factory.RAILS: var q := fac.rails.shape(b.pos.x, b.pos.y); var lie := track_at(b.pos, q.x, q.y); b.data.lift = lie[1]; return lie[0]
 	var c := b.center(); var d := dirv(b.rot); var deck := fac.level_at(b.pos); if not is_nan(deck) and b.size == 1: return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, deck, c.y))
-	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper":
+	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper" and b.kind != "cord":
 		var hf := t.height(c.x + d.x, c.y + d.z); var hb := t.height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
 	return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, base_y(b.type, b.pos), c.y))

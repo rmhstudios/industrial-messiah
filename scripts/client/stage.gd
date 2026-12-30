@@ -161,6 +161,11 @@ static func riders(s: Sim, key: String, at: Vector2) -> Sim.Ent:
 ## Friends who only stand where they are put. Nobody joins twice.
 static func crew(s: Sim, n: int) -> Array:
 	return range(n).map(func(i): var q: Sim.P = s.players[2 + i] if s.players.has(2 + i) else s.join(2 + i, "R%d" % i); q.guise = Look.any([8, 3, 5, 12, 41, 44, 47][i]); q.fair = true; return q)
+## Posts of the scarlet cord round the works and out into the fields.
+const CORDS := [Vector2i(-24, 26), Vector2i(-2, 25), Vector2i(20, 30), Vector2i(4, 42), Vector2i(-20, 46)]
+static func cords(s: Sim) -> void:
+	base(s); for t: Vector2i in CORDS: put(s, "cord", t); s.parts.cords.sync()
+	s.parts.cords.ties[Cords.key(CORDS[1], CORDS[3])] = true
 ## A village on the tortoise: a room with bed and shelves, a chest, eyes, balm, a mast, two lampstands, bulwarks along the rim and four people, one of
 ## them on the stair. `full`: with as much as it bears and seven, for tests/frames.sh.
 const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["lampstand", 1, 5, 0], ["lampstand", 4, 6, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]

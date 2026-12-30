@@ -9,6 +9,7 @@ mod discord;
 mod factory;
 mod figures;
 mod foes;
+mod gait;
 mod garden;
 mod herd;
 mod install;

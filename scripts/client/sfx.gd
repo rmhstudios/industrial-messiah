@@ -2,12 +2,12 @@ extends Node
 ## Sound. `play(name, where, volume)` picks a random variant and a free voice. `scene()` keeps one positional
 ## loop of each kind on whatever is nearest and picks music. Effects come from tools/audio/synth.py, music from tools/audio/music.py.
 
-const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0, choir = 110.0, murmur = 28.0, locusts = 90.0}
+const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0, choir = 110.0, murmur = 28.0, locusts = 90.0, cord = 40.0}
 var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false; var rain := Vector2.ZERO; var inner := 0.0   ## 1: in the belly of a serpent, where little is heard of the world
 
 func _ready() -> void:
 	muted = DisplayServer.get_name() == "headless"; if muted: return
-	for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	_buses()
 	for f in ResourceLoader.list_directory("res://assets/audio"):
 		if f.ends_with(".ogg") and not f.begins_with("music_"): var n := f.trim_suffix(".ogg").rstrip("0123456789"); if not bank.has(n): bank[n] = []
 		if f.ends_with(".ogg") and not f.begins_with("music_"): bank[f.trim_suffix(".ogg").rstrip("0123456789")].append(load("res://assets/audio/" + f))
@@ -16,6 +16,14 @@ func _ready() -> void:
 	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Effects"; add_child(p); flat.append(p)
 	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
 	Settings.sound.connect(_vol); _vol()
+func _buses() -> void:
+	for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master"); var f := AudioEffectLowPassFilter.new(); f.db = AudioEffectFilter.FILTER_12DB; f.resonance = 0.3; AudioServer.add_bus_effect(AudioServer.bus_count - 1, f); AudioServer.set_bus_effect_enabled(AudioServer.bus_count - 1, 0, false)
+## The ears are under water, 0 to 1 of the way: the world is dull there, the music a little, the voices of friends are not. Above it the filters are switched off. See Depths.
+const DULL := {Effects = 520.0, Music = 2400.0}; const OPEN := 18000.0; var sunk := 0.0
+func sink(x: float) -> void:
+	if x == sunk: return
+	sunk = x
+	for b: String in DULL: var i := AudioServer.get_bus_index(b); if i >= 0: (AudioServer.get_bus_effect(i, 0) as AudioEffectLowPassFilter).cutoff_hz = OPEN * pow(DULL[b] / OPEN, x); AudioServer.set_bus_effect_enabled(i, 0, x > 0.0)
 ## A headset can change its sampling rate while we play: a call starts, or macOS enters full screen. The sound system then
 ## sometimes stops asking for sound. Choosing the output again wakes it. That can take a moment, so it is tried less and less often.
 var _quiet := 0.0; var _again := 1.5
@@ -48,12 +56,13 @@ func _amb(n: String, vol: float) -> void:
 func still(n: String) -> void: if amb.has(n): amb[n].stop(); amb[n].queue_free(); amb.erase(n)
 
 ## The world is gone, and with it whatever hummed in it. The wind blows on.
-func leave() -> void: inner = 0.0; rain = Vector2.ZERO; still("rain"); still("rain_wood"); for p: AudioStreamPlayer3D in loops.values(): p.stop()
+func leave() -> void: inner = 0.0; sink(0.0); still("rumble"); rain = Vector2.ZERO; still("rain"); still("rain_wood"); for p: AudioStreamPlayer3D in loops.values(): p.stop()
 
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
-	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within else 1.0; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within else 1.0 - 0.85 * sunk; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
+	if sunk > 0.0 or amb.has("rumble"): _amb("rumble", 0.45 * sunk); if sunk == 0.0 and amb.rumble.volume_db < -45.0: still("rumble")   # the weight of the water
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
 		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
@@ -64,9 +73,10 @@ func scene(w: World, dt: float) -> void:
 	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]
 	var wet := _water(w, c); if wet.z < LOOPS.stream: near.stream = [wet.z, Vector3(wet.x, w.terrain.height(wet.x, wet.y) + 0.3, wet.y), null]
 	var cloud: Vector2 = w.feature("plagues").swarm(); if cloud.is_finite(): var p := w.terrain.at(cloud) + Vector3.UP * 4.0; var d := maxf(p.distance_to(c) - 14.0, 0.0); if d < LOOPS.locusts: near.locusts = [d, p, null]
+	var line: Array = w.feature("cords").heard_at(c); if line and line[0] < LOOPS.cord: near.cord = line
 	var many = w.feature("multitude"); var heard: Array = many.heard_at() if many else []
 	for i in heard.size(): if heard[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, heard[i][0], null, 1.0, heard[i][1]]
-	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
+	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, cord = 0.6}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
 	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0

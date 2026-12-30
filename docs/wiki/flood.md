@@ -72,7 +72,7 @@ Streams that are faster, tracks, chariot stops and the stations that sell vehicl
 
 - What is under water stands still, so hand over early what your factory still has to make.
 - There are no raids, serpents' attacks, plagues and contracts.
-- You swim where it is deep, and nobody drowns.
+- You [swim](movement.md#swimming) where it is deep, and nobody drowns. You stay on top: there is no diving, leaping or dashing.
 - Kinds of beasts with a name come to the ark two by two from the fourth minute on.
 
 Press **E** within 6 m of the ark to come aboard. The door shuts after 20 minutes, or earlier when everybody is aboard and has switched on *Shut the door*. Whoever is still outside is drawn in, with all they carry.

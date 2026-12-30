@@ -14,9 +14,9 @@ var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the r
 
 func _ready() -> void:
 	mat.shader = load("res://shaders/sky.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); var s := Sky.new(); s.sky_material = mat; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.ambient_light_color = ROOM
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 6.0; env.tonemap_exposure = 1.0
-	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_aerial_perspective = 0.0; env.fog_sky_affect = 0.0; env.fog_height = 8.0; env.fog_sun_scatter = 0.12
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_aerial_perspective = 0.0; env.fog_sky_affect = 0.0; env.fog_height = 8.0; env.fog_sun_scatter = SCATTER
 	env.glow_intensity = 0.85; env.glow_bloom = 0.10; env.glow_hdr_threshold = 0.95; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.ssao_radius = 2.2; env.ssao_intensity = 2.4; env.ssao_power = 1.5; env.ssil_radius = 6.0; env.ssil_intensity = 0.9; env.ssr_max_steps = 48; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.4; env.sdfgi_use_occlusion = true; env.sdfgi_read_sky_light = true
 	env.volumetric_fog_density = 0.0; env.volumetric_fog_albedo = Color(0.93, 0.78, 0.60); env.volumetric_fog_length = 220.0; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_ambient_inject = 0.35; env.volumetric_fog_sky_affect = 0.0
@@ -30,7 +30,7 @@ func _opts() -> void:
 
 func _dim(x: float) -> void:
 	if dim == x: return
-	dim = x; var shut := x < 1.0; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if shut else Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(0.80, 0.70, 1.0); env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if shut else Environment.REFLECTION_SOURCE_SKY; env.fog_enabled = not shut; sun.visible = not shut; _last = -1.0; update()
+	dim = x; var shut := x < 1.0; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if shut else Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = ROOM; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if shut else Environment.REFLECTION_SOURCE_SKY; env.fog_enabled = not shut; sun.visible = not shut; _last = -1.0; update()
 ## What a plague does to the sky: 0 none of it, 1 nothing else.
 var _omen := Color(0, 0, 0, 0)
 func tint(c: Color, amount: float) -> void:
@@ -47,7 +47,18 @@ func _light(d: Vector3, h: float, dusk: float) -> void:
 	sun.light_energy *= (1.0 - 0.92 * gloom) * (1.0 - (0.7 + 0.22 * _grim) * rain); if flash > 0.0: sun.light_energy += flash * 0.5
 func _tint(dusk: float, h: float) -> Color: return Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.55 * gold * smoothstep(-0.16, 0.05, h))   # more of it and marble turns to yellow plaster
 ## Sight changes with every step of a camera that follows somebody. That alone must not paint the sky anew.
-func _thicken() -> void: if gloom > 0.0: env.fog_density = exp(lerpf(log(_clear), log(3.0 / sight), gloom))
+func _thicken() -> void: if gloom > 0.0 or sunk > 0.0: env.fog_density = _thick()
+func _thick() -> float: return exp(lerpf(log(_clear), log(3.0 / sight), gloom)) if gloom > 0.0 else _clear
+## The eye is under water, 0 to 1 of the way: then the haze is the water itself, in that colour, and closes after so many metres. `top`: how high it stands, `lit`: how much
+## of the sun comes down there, `tint`: what colour it has by then, `calm`: the light from all sides. Said with every picture once `update` has done its part; with 0 all is again as that left it.
+var sunk := 0.0
+func sink(x: float, hue := Color.BLACK, metres := 20.0, top := 0.0, lit := 1.0, tint := Color.WHITE, calm := Color.WHITE) -> void:
+	if x <= 0.0:
+		if sunk > 0.0: sunk = 0.0; env.fog_height = 8.0; env.fog_sun_scatter = SCATTER; env.ambient_light_sky_contribution = 1.0; env.ambient_light_color = ROOM; _last = -1.0; update()
+		return
+	sunk = x; env.fog_light_color = _air[0].lerp(hue, x); env.fog_light_energy = lerpf(_air[1], 1.0, x); env.fog_density = exp(lerpf(log(_thick()), log(3.0 / metres), x)); env.fog_sky_affect = lerpf(gloom, 1.0, x); env.fog_sun_scatter = lerpf(SCATTER, 0.0, x)
+	env.fog_height = top; env.fog_height_density = 0.045 * x; env.volumetric_fog_density = _air[2] * (1.0 - x); sun.light_color = sun.light_color.lerp(tint, 0.6 * x); sun.light_energy *= lerpf(1.0, lit, x); env.ambient_light_color = calm; env.ambient_light_sky_contribution = 1.0 - 0.65 * x
+const ROOM := Color(0.80, 0.70, 1.0); const SCATTER := 0.12; var _air := [Color.WHITE, 1.0, 0.0]   ## the haze above: colour, strength, and the thick one that holds light
 ## `gold`: how much of the day of rest is in the light, 0 to 1. The night keeps its own colours.
 func update() -> void:
 	var grim := snappedf(clampf(rain * (deep + 0.4 * storm), 0.0, 1.0), 0.005); var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
@@ -71,3 +82,4 @@ func update() -> void:
 	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = (0.0005 + dusk * 0.0012 + storm * 0.03) * (1.0 - gloom)
 	RenderingServer.global_shader_parameter_set("storm", maxf(storm, rain * 0.28))   # the trees feel it, and the water
 	if dim < 1.0: env.ambient_light_energy = dim * 1.5; env.tonemap_exposure = 1.0; env.volumetric_fog_density = 0.0; RenderingServer.global_shader_parameter_set("dark", 0.5)
+	_air = [env.fog_light_color, env.fog_light_energy, env.volumetric_fog_density]

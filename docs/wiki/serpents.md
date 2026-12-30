@@ -19,7 +19,7 @@ Everything loud on open ground fills the serpent gauge. At 100 % one comes. When
 | Wearing a [halo](combat.md#halo), even standing still | 2.5 minutes |
 | Ram's horn | 1.5 minutes |
 
-Noises add up, but the gauge never fills faster than in about 1.5 minutes. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself.
+Noises add up, but the gauge never fills faster than in about 1.5 minutes. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself. Neither do you on a wall, a steep slope or a [scarlet cord](scarlet-cords.md).
 
 The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12.
 
@@ -34,8 +34,8 @@ The next serpent comes no sooner than 45 seconds after the last. One is about at
 
 It appears about 330 m away and needs around 20 seconds to reach you. It heads for the loudest noise, and near ones count more than far ones.
 
-1. Run for rock. If it is too far, stop or use broken steps. If all noise ends, it swims to where it last heard something and only circles.
-2. It rises, and 1.1 seconds later it bites. Roll or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-roll).
+1. Run for rock. If it is too far, stop, use broken steps or swim: in deep water they do not hear you. If all noise ends, it swims to where it last heard something and only circles.
+2. It rises, and 1.1 seconds later it bites. Dash or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-dash).
 3. It circles for 32 seconds and then dives. Stay more than 5 m from its head, or you lose 15 health every half second.
 
 A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 from buildings within about 7 m. If a friend is alive in the garden, it may swallow you instead. How to get out is in [Pranks and rescue](pranks-and-rescue.md).

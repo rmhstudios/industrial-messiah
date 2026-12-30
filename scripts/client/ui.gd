@@ -189,6 +189,12 @@ class Chip extends Control:
 			2: for q in [[.10, .58], [.38, .30]]: draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
 			3: draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
 			_: draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
+## Somebody has to know the password.
+class Lock extends Control:
+	static func make(s := 18.0) -> Lock: var l := Lock.new(); l.custom_minimum_size = Vector2(s, s); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
+	func _draw() -> void:
+		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5
+		draw_arc(o + Vector2(0.5, 0.44) * s, s * 0.22, PI, TAU, 12, DIM, s * 0.12, true); draw_rect(Rect2(o + Vector2(0.18, 0.44) * s, Vector2(0.64, 0.46) * s), DIM); draw_circle(o + Vector2(0.5, 0.66) * s, s * 0.08, IRON, true, -1.0, true)
 ## What the land does to a machine: a leaf where it lives, a thorn where it withered.
 class Sprig extends Control:
 	var alive := true

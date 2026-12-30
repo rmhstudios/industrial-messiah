@@ -540,8 +540,8 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, 504); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
-		"invite": sz = Vector2(632, 344 if Net.online else 420); _invite(c)
+		"crew": sz = Vector2(720 if _owner() else 560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
+		"invite": sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
 		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
@@ -722,25 +722,55 @@ func _crew(c: Control) -> void:
 	_head(c, "Crew"); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
+		if _owner():
+			if Net.sim: r.add_child(UI.button("Send away", func(): Net.sim.desk.call("kick", [id, "The host sent you away"])))
+			if Online.who(id) != "": var bar := UI.button("Never again", func(): pass); bar.pressed.connect(_bar.bind(bar, id)); r.add_child(bar)
 		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
-	live.append(func(): if w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]) != ids: _rebuild.call_deferred())
+	var known := ids.map(Online.who)   # whose account it is may come a moment later
+	live.append(func(): var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]); if now != ids or now.map(Online.who) != known: _rebuild.call_deferred())
 func _live() -> void: for f in cur.live: f.call()
 
-## How others get in from outside, as [label, control]. In the main menu too.
-func door() -> Array:
-	return [["Port (UDP)", UI.edit(str(int(Settings.profile.port)), str(Net.PORT), func(t): Settings.profile.port = Net.PORT if t.strip_edges() == "" else int(t), 110)], ["Open the port on my router (UPnP)", UI.toggle(Settings.profile.upnp, func(x): Settings.profile.upnp = x)]]
-func _invite(c: Control) -> void:
-	_head(c, "Invite friends")
-	if not Net.online:
-		c.add_child(UI.wrap(UI.label("Anyone with the address can join.", 15, UI.DIM), 545))
-		var pw := UI.edit(Net.lock, "None", func(t): Net.lock = t, 300); pw.secret = true; pw.max_length = 60
-		for q in [["Password", pw]] + door(): var d := UI.h(16); d.custom_minimum_size.y = 40; d.add_child(UI.label(q[0], 15)); d.add_child(UI.gap()); d.add_child(q[1]); c.add_child(d)
-		c.add_child(UI.gap()); c.add_child(UI.button("Open to friends", func(): Settings.save(); var e := Net.open_up(int(Settings.profile.port), Settings.profile.upnp); if e != "": toast(e, "bad"); _rebuild(), true, 16)); return
-	var r := UI.h(14); r.custom_minimum_size.y = 44; var a := UI.label("", 22, UI.BONE, "body", 500); var h := UI.label("", 14, UI.DIM); r.add_child(a); r.add_child(UI.gap()); var b := UI.button("Copy", func(): DisplayServer.clipboard_set(a.text); toast("Address copied", "good"), true); r.add_child(b); c.add_child(r); c.add_child(UI.wrap(h, 545))
-	live.append(func():
-		a.text = Net.party.at[0] if Net.party.at else ""; var out: bool = a.text != "" and not Invite.private(a.text.get_slice(":", 0)); b.disabled = a.text == ""
-		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Looking for your internet address" if Net.finding() else "Works on your own network")))
-	live.back().call()
+## The world we are in lives on the site and is ours.
+func _owner() -> bool: return Online.world.get("mine", false)
+## Asked once more before somebody is shut out for good.
+func _bar(b: Button, id: int) -> void:
+	if b.text != "Really?": b.text = "Really?"; return
+	b.disabled = true; var a: Dictionary = await Online.ban(Online.world.id, Online.who(id), true)
+	if a.has("error"): toast(a.error, "bad")
+	elif is_instance_valid(b): b.text = "Shut out"
+
+## How friends get in, and how tall that page is. A world on the site has a code. One that is only here can be put there, or be open to the network at
+## home. Addresses are nobody's business: only who typed one to get here sees it again.
+var _site := {open = 0, lock = "", busy = false}
+func _invite(c: Control) -> float:
+	_head(c, "Invite friends"); var row := func(t: String, x: Control) -> void: var d := UI.h(16); d.custom_minimum_size.y = 40; d.add_child(UI.label(t, 15)); d.add_child(UI.gap()); d.add_child(x); c.add_child(d)
+	if Online.world:
+		var code: String = Online.world.get("code", ""); var l := UI.h(14); l.custom_minimum_size.y = 44; c.add_child(l); l.add_child(UI.label(code, 26, UI.BONE, "body", 600)); l.add_child(UI.gap()); l.add_child(UI.button("Copy link", func(): DisplayServer.clipboard_set(Online.link(code)); toast("Link copied", "good"), true, 16))
+		if Online.world.get("locked"): c.add_child(UI.label("They need the password too", 15, UI.DIM))
+		return 210.0 if Online.world.get("locked") else 175.0
+	if Net.sim == null:
+		var l := UI.h(14); l.custom_minimum_size.y = 44; c.add_child(l); l.add_child(UI.label(Net._joined, 22, UI.BONE, "body", 500)); l.add_child(UI.gap()); l.add_child(UI.button("Copy", func(): DisplayServer.clipboard_set(Net._joined); toast("Address copied", "good"), true)); return 175.0
+	var state := Account.state; var tall := 270.0; var pw := func(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
+	live.append(func(): if Account.state != state: _rebuild.call_deferred())
+	if state == "in":
+		row.call("Open to", UI.tabs(["Whoever has the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
+		var b := UI.button("Put this world online", _go_online, true, 16); c.add_child(b); var busy := UI.wrap(UI.label("", 14, UI.DIM), 545); c.add_child(busy); tall = 360.0
+		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Load as it is now"); live.back().call()
+	elif state == "asking": row.call("Go on in your browser", UI.button("Cancel", Account.cancel))
+	else:
+		c.add_child(UI.button("Sign in with RMH Studios", Account.sign_in, true, 16)); c.add_child(UI.wrap(UI.label(Account.error if Account.error != "" else "You get a code to send them", 14, UI.DIM), 545)); tall = 300.0
+	c.add_child(UI.gap())
+	if Net.online: row.call("Open to your network", UI.label("They find it under Worlds", 14, UI.DIM)); return tall
+	var n := UI.h(10); var e: LineEdit = pw.call(Net.lock, func(t): Net.lock = t); e.placeholder_text = "No password"; e.custom_minimum_size.x = 200; n.add_child(e); n.add_child(UI.button("Open", func(): var x := Net.open_up(int(Settings.profile.port), false); if x != "": toast(x, "bad"); _rebuild()))
+	row.call("Only your network", n); return tall
+## This world goes to the site, and we go after it.
+func _go_online() -> void:
+	if _site.busy or Online.busy != "": return
+	_site.busy = true; _live(); var bad := Net.save_now(); if bad != "": _site.busy = false; toast("Could not save: %s" % bad, "bad"); _live(); return
+	var a: Dictionary = await Online.create(Net.save_name if Net.save_name != "" else "Expedition", ["unlisted", "public"][_site.open], _site.lock, Net.save_name); if not a.has("error"): a = await Online.enter({id = a.world.id, password = _site.lock})
+	if not is_inside_tree(): return
+	_site.busy = false; if a.get("error", "") != "": toast(a.error, "bad")
+	if cur and tab == "invite": _live()
 
 func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); _head(c, "The garden", UI.button("Charters", func(): market_tab = 3; open("market")));

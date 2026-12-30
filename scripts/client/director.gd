@@ -53,6 +53,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["crane_land", "crane_off"] or n in FRUIT: Stage.home(s, 5)
 	if n in ["frogs", "locusts", "darkness", "blood", "lampstand"]: Stage.plague(s, n if n != "lampstand" else "")
 	if n in STATION: _stations(s, n)
+	if n == "depths": Stage.base(s); Stage.crew(s, 4)
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
 	var big: String = n.get_slice("_", 0); if Data.GIANTS.has(big): var e := s.spawn("harvester", _flat(s), big); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = not n.ends_with("_up"); e.quiet = 1e9; e.yaw = 0.5
@@ -105,6 +106,7 @@ func start() -> void:
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
+	if a.shot == "depths": _depths(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
@@ -1159,6 +1161,40 @@ func _glide() -> void:
 		var m := func(j: int) -> float: var l: Array = took[i].map(func(x): return x[j]); l.sort(); return l[l.size() / 2]
 		print("GLIDE %s: window %.1f ms, world %.1f ms" % [["drawn", "made"][i], m.call(0), m.call(1)])
 	print("SHOT glide"); get_tree().quit()
+## `--shot depths`: in the deepest lake near home. Each row is one picture: clock, eye and what it looks at, both from the middle of the lake and the heights from its surface,
+## degrees seen, and per friend: from where, which way, metres a second. --only up,bed. --look x,y,z,x,y,z for another look at it, --frames 3 for more of each, --deep: that lake by its place.
+const DEPTHS := {
+	day = [0.38, Vector3(0, -2.6, 0), Vector3(7, -3.4, 5), 68, []], up = [0.42, Vector3(0, -3.2, 0), Vector3(2.4, 0, 1.6), 74, [[Vector3(-0.4, -1.9, 0.6), Vector3(1, 0, 0.1), 2.6]]], high = [0.40, Vector3(0, -0.7, 0), Vector3(7, 0.6, 5), 68, []],
+	bed = [0.38, Vector3(0, -3.0, 0), Vector3(6, -4.2, 4), 62, [[Vector3(4.2, -3.6, 1.6), Vector3(0.4, -0.10, 0.9), 2.4], [Vector3(3.0, -4.4, 4.6), Vector3(0.95, 0.05, -0.2), 3.2]]], dash = [0.38, Vector3(0, -2.4, 0), Vector3(6, -3.0, 4), 62, [[Vector3(5.0, -3.6, 1.0), Vector3(-0.3, -0.05, 1.0), 8.5]]],
+	night = [0.93, Vector3(0, -2.2, 0), Vector3(6, -2.4, 4), 66, [[Vector3(4.2, -3.2, 1.6), Vector3(0.3, 0.0, 0.9), 2.4]]], moon = [0.93, Vector3(0, -3.0, 0), Vector3(-2.2, 0, -2.4), 74, []], dusk = [0.735, Vector3(0, -2.4, 0), Vector3(-6, -1.4, 4), 66, []],
+	blood = [0.40, Vector3(0, -2.6, 0), Vector3(6, -2.4, 4), 66, [[Vector3(3.6, -3.4, 1.6), Vector3(0.3, 0.0, 0.9), 2.4]]], blood_up = [0.40, Vector3(0, -3.0, 0), Vector3(2.0, 0, 1.6), 74, []],
+	above = [0.38, Vector3(-2.0, 1.3, -1.6), Vector3(2.4, -1.0, 2.0), 62, [[Vector3(0.6, -2.5, 1.2), Vector3(0.9, 0.0, -0.3), 2.4], [Vector3(3.0, -3.4, 1.0), Vector3(0.2, 0.0, 0.9), 2.4]]], over = [0.38, Vector3(4.0, 4.0, -3.0), Vector3(-0.6, -1.0, 1.4), 62, [[Vector3(0.0, -2.3, 1.4), Vector3(0.9, 0.0, -0.3), 2.4], [Vector3(2.4, -3.4, 0.8), Vector3(0.2, 0.0, 0.9), 2.4]]],
+	skim = [0.38, Vector3(0, 0.10, 0), Vector3(6, -0.1, 4), 68, []], dip = [0.38, Vector3(0, -0.10, 0), Vector3(6, -0.25, 4), 68, []], shore = [0.38, Vector3.INF, Vector3.INF, 68, []]}
+func _depths() -> void:
+	var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; cam.near = 0.05; var g: float = w.terrain.level; var at := Vector2.ZERO; var best := -1e9; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	for i in range(-75, 76): for j in range(-75, 76):
+		var q := Vector2(i, j) * 8.0; if g - w.terrain.height(q.x, q.y) < 4.5: continue
+		var low := 99.0; for m in 8: var e := q + Vector2.from_angle(m * PI / 4.0) * 9.0; low = minf(low, g - w.terrain.height(e.x, e.y))
+		var v := low - q.length() * 0.004; if v > best: best = v; at = q
+	if a.has("deep"): var q := String(a.deep).split_floats(","); at = Vector2(q[0], q[1])
+	print("LAKE ", at, " ", snappedf(g - w.terrain.height(at.x, at.y), 0.1)); var o := Vector3(at.x, g, at.y); p.pos = w.terrain.at(at + Vector2(0, 60)); var bank := at; while w.terrain.height(bank.x, bank.y) < g and bank.distance_to(at) < 90.0: bank += Vector2(0.5, 0.0)
+	var friends: Array = [2, 3, 4, 5].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise; q.pos = w.terrain.at(at + Vector2(0, 70)); q.stamp = s.time
+	w.tv.update(o, 0.0); w.garden.update(o, 0.0, true); cam.look_at_from_position(o + Vector3(2, 3, 2), o); await _friends(0.6); var glass := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(glass, true)
+	for n: String in DEPTHS:
+		if only and not n in only: continue
+		var q: Array = DEPTHS[n]; var eye: Vector3 = o + q[1]; var to: Vector3 = o + q[2]; if n == "shore": eye = Vector3(bank.x - 5.0, g - 1.0, bank.y); to = Vector3(bank.x + 1.0, g - 0.7, bank.y + 1.0); eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + 0.4)
+		if a.has("look"): var u := String(a.look).split_floats(","); eye = o + Vector3(u[0], u[1], u[2]); to = o + Vector3(u[3], u[4], u[5])
+		var red := n.begins_with("blood"); if red and not w.feature("plagues").here("blood"): s.level = maxi(s.level, Data.PLAGUE.level); s.parts.plagues.begin("blood"); w.feature("plagues").state(s.parts.plagues.state()); w.feature("plagues").view.settle()
+		elif not red and w.feature("plagues").here("blood"): s.parts.plagues.finish(false); w.feature("plagues").state(s.parts.plagues.state()); w.feature("plagues").view._red = 0.0; w.feature("plagues").view._wet(0.0)
+		s.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; cam.fov = q[3]; cam.look_at_from_position(eye, to); var t0 := t
+		while t - t0 < 2.4:
+			for i in friends.size():
+				var f: Sim.P = friends[i]; f.stamp = s.time; if i >= q[4].size(): f.pos = w.terrain.at(at + Vector2(i * 2, 70)); f.anim = 0; continue
+				var r: Array = q[4][i]; var d := (r[1] as Vector3).normalized(); f.pos = o + r[0] + d * r[2] * (t - t0 - 2.1); f.yaw = atan2(-d.x, -d.z); f.look = f.yaw; f.pitch = asin(d.y); f.anim = Figures.SWIM; f.moving = true
+			RenderingServer.render_loop_enabled = t - t0 > (1.4 if n == "dash" else 2.15); await get_tree().process_frame
+		var ms := []; for k in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; ms.append(RenderingServer.viewport_get_measured_render_time_gpu(glass)); get_viewport().get_texture().get_image().save_png("%s_%s%s.png" % [out, n, "" if k == 0 else str(k)])
+		ms.sort(); print("SHOT depths %s under %.2f, %d draws, gpu %.1f ms" % [n, w.depths.under, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ms[ms.size() / 2]])
+	get_tree().quit()
 ## `--shot bow`: a giant comes through the wood, a picture at every step. --what harvester|leviathan|behemoth, --frames N, --step metres.
 func _bow() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var what := String(a.get("what", "harvester")); var best := Vector3.INF; var most := 0
@@ -1248,7 +1284,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

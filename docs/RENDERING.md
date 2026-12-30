@@ -97,7 +97,7 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 
 ### Mac builds without a Mac
 
-Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
+Free Macs at GitHub are rare, so only two jobs need one: this one, and a short one that puts the finished app into a disk image (`tools/ci/dmg.sh`). The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
 
 *Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
 

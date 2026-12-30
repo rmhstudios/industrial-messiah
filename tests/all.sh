@@ -34,7 +34,7 @@ tow|1|tests/tow.sh|
 password|1|tests/password.sh|
 defence|1|tests/defence.sh|
 title|1|tests/title.sh|
-check|1|tools/check.sh && tests/metal.sh|. :!tests
+check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
 dye|1|tests/dye.sh|"
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS

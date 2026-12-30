@@ -77,6 +77,10 @@ strokes={
 "type": "float",
 "value": 0.0
 }
+strokes_lens={
+"type": "float",
+"value": 1.0
+}
 strokes_t={
 "type": "sampler2D",
 "value": "res://assets/textures/strokes.png"

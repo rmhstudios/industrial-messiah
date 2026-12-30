@@ -772,11 +772,11 @@ impl NativeFigures {
     #[func] fn lead(&mut self, i: i64, stage: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.next = stage as i32; } }
     /// Where the edge of their weapon begins and ends in the world, as it is drawn. Empty without one.
     #[func] fn edge(&self, i: i64) -> PackedVector3Array { let mut o = PackedVector3Array::new(); if let Some(f) = self.f.get(i as usize) { if f.now[0] > 0 { let [a, b] = ARMS[f.now[0] as usize - 1].edge; let w = f.drawn(1.0); o.push(w * Vector3::new(0.0, 0.0, -a)); o.push(w * Vector3::new(0.0, 0.0, -b)); } } o }
-    /// The light round a blade: guard, tip, and half its width as an arrow. A hammer's is the face that strikes.
+    /// The light round a blade: guard, tip, half its width as an arrow, and how far its middle is bowed out. A hammer's is the face that strikes.
     #[func] fn blade(&self, i: i64) -> PackedVector3Array {
         let mut o = PackedVector3Array::new(); let Some(f) = self.f.get(i as usize) else { return o }; if f.now[0] == 0 { return o; }
         let k = f.now[0] as usize - 1; let ([a, b], (x0, x1, half)) = (ARMS[k].edge, [(0.0, 0.0, 0.042), (0.0, 0.0, 0.050), (0.0, 0.0, 0.044), (0.165, 0.165, 0.055), (-0.004, 0.066, 0.020)][k]); let w = f.drawn(1.0);
-        o.push(w * Vector3::new(x0, 0.0, -a)); o.push(w * Vector3::new(x1, 0.0, -b)); o.push(w.basis * Vector3::new(half, 0.0, 0.0)); o
+        o.push(w * Vector3::new(x0, 0.0, -a)); o.push(w * Vector3::new(x1, 0.0, -b)); o.push(w.basis * Vector3::new(half, 0.0, 0.0)); o.push(w.basis * Vector3::new(if k == 4 { -0.031 } else { 0.0 }, 0.0, 0.0)); o
     }
     /// How far the left palm is from the haft in metres, and how far the right and the left wrist are bent. For tests.
     #[func] fn grips(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::ZERO, |f| Vector3::new(f.check[0], f.check[1], f.check[2])) }

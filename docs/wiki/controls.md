@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd Data.HOP -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
 # Controls
 
 Every key and every controller button, by situation. Hints on screen follow the device you used last.
@@ -13,11 +13,12 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|
 | W A S D | walk |
 | Shift | run |
-| Space | jump. Hold it to [keep hopping](#hopping) |
-| Ctrl | broken steps: slow, and silent for serpents |
-| Alt | roll |
+| Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
+| Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
+| Alt | [dash](movement.md#dash), in the air too |
+| Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
 | C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
-| E | use, enter, get out |
+| E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
 | 1 2 3 4 | sword, tool, empty hands, jawbone once you have made one |
@@ -28,13 +29,6 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
 | Tab | look from above |
-
-### Hopping
-
-Jump again the moment you land and you lose no speed. Holding Space does that for you: *Settings*, *Game*, *Hold jump to keep hopping*.
-
-- To gain speed in the air, hold A or D and turn the view to the same side. You can reach 22 m/s, where a run is 8.2 m/s. Out of deep water it is 5 m/s.
-- Walking on without a hop wears the extra speed off. Hitting a wall ends it at once.
 
 ### Windows
 
@@ -104,11 +98,11 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 |---|---|
 | Left stick, press | walk, run until you stop |
 | Right stick, press | look, look from above |
-| A, B | jump, roll |
+| A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |
 | RT, LT | strike, guard |
-| RB (hold) | broken steps |
+| RB (hold) | broken steps, slide when fast, dive |
 | RB + left stick press | kneel |
 | LB | build |
 | D-pad up, down | camera closer, farther. Closest is first person |

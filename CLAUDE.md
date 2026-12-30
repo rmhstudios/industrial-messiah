@@ -22,7 +22,7 @@ tests/pad.sh                   # the same with a made-up controller, from the ma
 tests/ui.sh                    # opens every window without a screen, in seven sizes: nothing cut off, no letters over each other
 tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, a newer version, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
-tests/raid.sh                  # two bots alone against raids. The one that only swings wins the first and loses most from rank 5 on, the one that guards and parries wins 4 of 5. Some 5 minutes. RANKS, WHO, HOUSES, TRIES, JOBS
+tests/raid.sh                  # two bots alone against raids. The one that only swings wins the first and loses most from rank 5 on, the one that guards and parries wins 4 of 5. 2 minutes. `all`: every rank, judged strictly, 6 minutes: after a change to raids, raiders or blades. RANKS, WHO, HOUSES, TRIES, JOBS
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
@@ -59,6 +59,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
+| `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
 | `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/ARCHITECTURE.md` before adding a command |

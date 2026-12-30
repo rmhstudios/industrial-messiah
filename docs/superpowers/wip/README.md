@@ -8,4 +8,4 @@ Paused to save usage. The patch is not reviewed, tested or finished.
 
 `git apply --3way docs/superpowers/wip/NAME.patch`, then delete the patch here.
 
-Next in the plan: 1. Task 2, held ground: nothing written yet. 2. `weapon-animations`. Og's keep (`tools/keep.sh OUT above court cell`) is done as a model and waits to be liked, then come the other three.
+What comes when: `docs/superpowers/plans/2026-12-30-30-major-update.md`. This patch belongs to piece 2.2 there.

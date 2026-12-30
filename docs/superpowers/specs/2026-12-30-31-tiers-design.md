@@ -29,9 +29,30 @@
 
 **No tier:** parting, discerning eye, wellhouse, Tower of Babel, tracks and lamps (a stream III is their limit, or the market is), stations, home, pieces of rooms, bed, trade mast, lampstand, ram's horn, olive grove, shrine, catapult, Colossus.
 
+## What drives it: the growing line
+
+Measured on the first version, a crew that ignored every lesson about tiers reached the last rank 2.4 to 4.4 hours sooner: tiers were something to buy, not the way forward. In a game like Satisfactory the next goal asks for more than the works can make, so they are made better, and that needs a works of its own. Three things do that here.
+
+**1. Goods that raise.** Each is made of the one before, in the craftsmen's hall:
+
+| Good | Made of | For | Opens with |
+|---|---|---|---|
+| Brass fittings (`brass`) | steel, copper wire | Tier II | *Fireforged steel* |
+| Gold fittings (`goldwork`) | brass fittings, motor | Tier III | *Heavy frames* |
+| Cunning work (`cunning`) | gold fittings, logic core, manna essence | Tier IV, offerings, the Psalm of Skill | *Logic cores* |
+
+Every step in `Tiers.OF` is paid mainly in its good. A chain that raises a large works is itself worth raising.
+
+**2. The offering (part `offering`).** From rank 5 on the next rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, for one person, times the crew's `cost`. They are given at the study, in any portions, out of the stores. `Data.offer(rank, crew)` is what the rank asks for. The rank comes when both are done, whichever is last. Manna goes on counting meanwhile. An offering is for the next rank only, and what is given does not come back.
+
+**3. Skill without an end.** The *Psalm of Skill* makes whatever is raised work faster, verse after verse, paid in cunning work. It does not touch tier I, so it is worth more to a crew that raises.
+
+**How it is measured.** `tests/balance.sh` stays between 30 and 75 hours, and a crew that raises nothing (`tiers=0`, and buys none of the lessons) has to be clearly slower: at least 10 %.
+The rule that more of the lower tier is always cheaper is given up. A tier has to pay for itself.
+
 ## What keeps it fair
 
-1. **More of the lower one is always the cheaper way**, in goods and in power (fires are the exception for fuel, that is their point). What a tier saves is what is short: ground, room, streams, fuel, steps. A wide works of I stays right.
+1. **A tier pays for itself.** It costs goods of its own and more power, and gives output, ground, room, streams and fuel. A wide works of I still runs, but it falls behind.
 2. The price is of goods of its age, so the works always have a use for what they make.
 3. The eleven lessons cost talents and goods. They are the lever that keeps every campaign over 30 hours. `tests/balance.sh` plays with tiers, with a bot that raises what it can.
 4. Fires fed by fuel do not eat more, so a tier there is worth its high price. Stores have many cheap steps, so something is always within reach.

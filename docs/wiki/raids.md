@@ -113,6 +113,8 @@ Raiders of a plain raid, and those who run ahead of Pison's archers, pick the fi
 2. A person on foot within 26 m, or a watchman within 12 m if he is nearer. Saboteurs only notice you within 6 m.
 3. The nearest building. Watching eyes, harvester pads, Towers of Babel, watchmen's towers, refineries and serpent baskets draw them from further away than anything else.
 
+Nobody who [swims](movement.md#swimming) or is over water deeper than 1.7 m counts for them: they turn to the next on this list, and come back to you once you are out. They cross deep water on its bed, and strike and shoot nobody from there.
+
 Raiders step over streams and golden track. They beat down bulwarks and the walls of houses that stand in their way, and doors do not let them in. They never touch beds, shelves, the scriptorium, the Ark, the carpenter's shop or the landing flower.
 
 A saboteur does 90 damage to a building with every blow, where a common raider does 20. Each such blow costs him 25 of his own health. Dart gunners do half damage to buildings.

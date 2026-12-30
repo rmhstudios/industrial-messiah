@@ -136,6 +136,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `robbed` | house | A party took a load of manna |
+| `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
+| `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
@@ -189,6 +191,12 @@ A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only ab
 
 **A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
 
+The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
+
+## The offering
+
+From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim._progress` raises the rank when the manna is there and `lacks()` is empty. `Sim.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
+
 ## Who sends raiders
 
 No clock does. What the crew decides moves what the house thinks of it whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. A new decision is two calls: `deed(house, key)`, with its number in `Data.BONDS` and its cause in `Wrath.WHY`, and `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
@@ -202,6 +210,18 @@ No clock does. What the crew decides moves what the house thinks of it whose lan
 - **A blow** goes through `Sim.struck`, which knows guards and halos, and whoever staggers somebody calls `Sim.reel`: nobody is staggered twice within `Data.FIGHT.firm` seconds, and those of `Sim.steadfast` by a parry alone. The client asks the same two, so it sees at once what the host will say. In a snapshot of an enemy `auto` means that they crouch to step aside, and `flag` that they have no heart left.
 - **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
 - **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
+
+## Held ground
+
+The part `strongholds` holds ground against the crew: squatters on four veins of the plateau, a house on the rock beside each of the fields 1 to 3. The numbers are in `Data.HELD`.
+
+- **Where, and what stands there, is never sent.** `Strongholds.places(terrain)`, `camp(terrain, id)` and `posts(terrain, id)` are static and give the same on every machine. `state().at` says who lives there and what is broken, `Strongholds.bar(kind, house, at)` is the row for `keep_out` on both sides.
+- **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
+- **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
+- **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
+- **Keeps** come on the rocks 4 to 7 as kind 2, with the ids 7 to 10. Until then these are free.
+
+`Sim.hurt_enemy` tells the part of everyone who falls. What they leave lies in `spoils` and goes out in `state` as whole numbers, four for each. It has its own dice, so nothing else in a world falls differently.
 
 ## Changing how the world runs
 
@@ -247,7 +267,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 
-**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too. Two more values, a reason and `true`, make it a circle that somebody holds: `Factory.holder(place)` gives that reason, and lines, ruins and the deck of the Behemoth ask it, for they are silent about everything else. Whatever puts something down goes through `can_place` or `can_shell`, and so refuses it.
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
@@ -275,6 +295,29 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - What you hand over, load or shut is shown at once and laid over what the host says for 2 s (`_mine`).
 - Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
+
+## Swift feet
+
+How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
+
+- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same.
+- **`Player._physics`** finds what is touched and where the body may go, in pieces of 0.3 m at most, so nothing is passed through at any speed. `slid` is for what is built, `_steep` for land one cannot stand on, `_beside_wall` for walls, `_climbs` and `_vault` for ledges.
+- **`NativeTerrain.face`, `clear`, `wall`** give the land rounded over a few metres. Its triangles would throw a fast body about.
+
+`_stride` is shared with the deck of the Behemoth, where all of it counts from the hull. Whatever else moves the body (`guide`, `unbind`, a saddle) calls or leads to `gait.still()`, and sets `vel` when it lets go: that speed is kept. A new limit of speed would be a mistake; what holds somebody back is `heavy()`.
+
+**Deep water** is another mode of the same body, `SWIM`. `Player._swim` decides by `water()`, the height of all open water, less the ground (`Flood.swims`), and asks `NativeGait.swim` for the velocity with a wish that may point up and down and the metres from the feet to the surface. `_go` finds the contacts as on land, but its floor is `_bed`, along which one glides. A fall changes over in the middle of a picture, and who leaves the water flies for the rest of theirs. `_loose()` says who may go under: nobody in the flood, and nobody who is `heavy()`. `dives()` says the same of those who have their keys, which no window does. Every entry costs speed: no leap before `Data.SWIM.stay`, and `want()` waits for it. For raiders whoever swims is out of reach (`Sim._out_of_reach`). The camera is never less than `Data.SWIM.eye` from the surface (`_beside_top`). Numbers: `Data.SWIM`, tests: `test_swim_*`, design: `docs/superpowers/specs/2026-12-30-21-swimming-design.md`.
+
+A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
+
+## Scarlet cords
+
+`scripts/sim/parts/cords.gd` owns which posts are tied, by the tiles they stand on, so a tablet, balm or an old save that brings posts needs to know nothing of it: whatever stands untied and is new gets tied. All sums about a cord are static there (`ring`, `along`, `way`, `bars`), and host and clients use the same.
+
+- **The tie is shared, the ride is your own.** The host ties and checks, clients see their own tie at once and take it back when the host has not agreed. Riding is `Player.guide` in `scripts/client/features/cords.gd`, nobody is asked. Others see the pose `Figures.HANG` and a place like of anybody who walks.
+- **What bars a cord** is land and water, never a building. What bars a rider is a building: they draw up their legs over a low one and let go before a high one or a wall.
+- **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
+- **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
 
 ## Golden tracks
 

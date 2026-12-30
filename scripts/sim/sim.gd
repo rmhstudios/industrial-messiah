@@ -62,6 +62,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	jawbone = "res://scripts/sim/parts/jawbone.gd",
 	bells = "res://scripts/sim/parts/bells.gd",
 	chariots = "res://scripts/sim/parts/chariots.gd",
+	cords = "res://scripts/sim/parts/cords.gd",
 	jonah = "res://scripts/sim/parts/jonah.gd",
 	lazarus = "res://scripts/sim/parts/lazarus.gd",
 	land = "res://scripts/sim/parts/land.gd",
@@ -78,10 +79,12 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
+	offering = "res://scripts/sim/parts/offering.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
 	undo = "res://scripts/sim/parts/undo.gd",
 	beckon = "res://scripts/sim/parts/beckon.gd",
 	ledger = "res://scripts/sim/parts/ledger.gd",
+	strongholds = "res://scripts/sim/parts/strongholds.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -144,6 +147,10 @@ func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 o
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
 ## Or at the head of a serpent, where sun and raiders reach them just as well.
 func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
+## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
+func _over_head(at: Vector2) -> bool: return maxf(fac.water, terrain.level) - terrain.height(at.x, at.y) > Data.SWIM.head
+## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.
+func _out_of_reach(p: P) -> bool: return afoot(p) and (p.anim & 31 == SWIMS or _over_head(p.p2()))
 ## Counted from one: a world begins on the morning of its first.
 func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
@@ -405,7 +412,10 @@ func request(peer: int, act: String, a: Array) -> void:
 		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
 		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1)
-		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
+		"line":
+			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
+			if no: toast(no, "bad", peer)   # once, not for every tile
+			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
@@ -594,10 +604,11 @@ func _clear_ruin(type: String, pos: Vector2i, rot: int) -> void:
 	for i in range(ruins.size() - 1, -1, -1): if ruins[i][0] == type and ruins[i][1] == pos and ruins[i][2] == rot: ruins.remove_at(i)
 ## Puts right everything within reach that the stores can pay for: rebuilds what was broken, then mends what is damaged.
 func _mend(p: P) -> void:
-	var up := 0; var fixed := 0; var spent := {}; var short := false
+	var up := 0; var fixed := 0; var spent := {}; var short := false; var barred := false
 	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 4 if r[0] == "beacon" else 3)   # a lamp stands on track
 	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < Data.MEND_REACH); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
 	for r in near:
+		if fac.holder((Vector2(r[1]) + Vector2.ONE * int(Data.BUILDINGS[r[0]].get("size", 1)) * 0.5) * Data.TILE) != "": barred = true; continue   # it waits until the ground is free again
 		if fac.can_place(r[0], r[1], r[2]) != "":
 			if order.call(r) != 2 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall, a lamp for its track
 			continue
@@ -612,7 +623,7 @@ func _mend(p: P) -> void:
 		var c := _part(Factory.price(b, covenant), Data.MEND * (1.0 - b.hp / b.maxhp)); if not can_afford(c): short = true; continue
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
 		b.hp = b.maxhp; fixed += 1; _upd(b)
-	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Nothing here needs mending", "bad" if short else "info", p.peer); return
+	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Others hold the ground it stood on" if barred else "Nothing here needs mending", "bad" if short or barred else "info", p.peer); return
 	var t := []; if up: t.append("%d rebuilt" % up)
 	if fixed: t.append("%d mended" % fixed)
 	var bill := []; for k in spent: if spent[k] > 0: bill.append("%d %s" % [spent[k], Data.ITEMS[k].name.to_lower()])
@@ -764,7 +775,7 @@ func _unbuilt(at: Vector3) -> Vector3:
 	return ground(at)
 ## What somebody at that height stands on: indoors the floor. In the flood they swim over it.
 func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var floor_ := fac.deck(at); return _afloat(Vector3(at.x, y if is_nan(floor_) else maxf(y, floor_), at.z))
-func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, fac.water - Data.FLOOD.swim), at.z)
+func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, maxf(fac.water, terrain.level) - Data.FLOOD.swim), at.z)
 func _seats() -> void:
 	for p: P in players.values():
 		if p.on == 0: continue
@@ -873,7 +884,7 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
 		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
-		happen("felled", players[peer].name if players.has(peer) else "", [e.sub])
+		happen("felled", players[peer].name if players.has(peer) else "", [e.sub]); parts.strongholds.fell(e)
 func hurt_worm(e: Ent, n: float, by := "") -> void:
 	if e.state == "roam": return
 	parts.jonah.hurt(e, n); e.hp -= n; e.hit = true; if by != "": e.by = by
@@ -1252,6 +1263,8 @@ func _hum(p: P) -> void:
 	var on := p.shield and p.dead <= 0.0 and afoot(p) and not terrain.is_rock(p.pos.x, p.pos.z)
 	if on and not p.hum: toast("Your halo calls serpents off the rock", "bad", p.peer)
 	p.hum = on
+const SWIMS := 26                    ## what a body does that swims, `Figures.SWIM`. The rules know nothing of figures
+const QUIET := [Cords.HANG, SWIMS]   ## who does that is not heard by serpents
 ## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
 func noises(lure := false) -> Array:
 	var r := []; var more := []; for q: Part in parts.values(): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))
@@ -1262,7 +1275,7 @@ func noises(lure := false) -> Array:
 	for b: Factory.B in fac.of("derrick"): if b.active: r.append([b.center(), 1.2, 0])
 	for b: Factory.B in fac.of("worm_pen"): r.append([b.center(), 0.4, 0])
 	for p: P in players.values():
-		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0:
+		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and not p.anim & 31 in QUIET:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
 	r.append_array(more); return r
 
@@ -1430,8 +1443,9 @@ func _foes(dt: float) -> void:
 		_alone = alone; _wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 0.0 if d.get("thing", false) else 6.0 if k in ["saboteur", "chief3"] else 26.0, float(fences(k) and not steadfast(k)), float(k != "saboteur" and d.range > 0.0), float(steadfast(k))])
 		var f := Data.FIGHT; _wits.setup(v, PackedFloat32Array([f.up, f.open, f.aside, f.again, 1 if alone else f.ring, f.round]))
 	var folk := PackedVector3Array(); var draws := PackedByteArray(); for p: P in players.values():
-		if p.dead <= 0.0 and exposed(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
-	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), e.turn, 0.0])
+		if p.dead <= 0.0 and exposed(p) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer): folk.append(Vector3(p.pos.x, p.pos.z, p.look)); draws.append(int(p.anim & 31 == 10 or p.heavy > 0.0 and p.heavy < 0.25))   # Figures.WIND, and HEAVY until the blade is down
+	var a := PackedFloat32Array()   # a gunner under water comes as close as a raider: there is nothing to shoot at from there
+	for e: Ent in L: a.append_array([e.id, SORTS.size() if e.state == "thrown" else 0 if Data.ENEMIES[e.sub].range > 6.0 and _over_head(e.pos) else SORTS.find(e.sub), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer, e.post.x, e.post.y, e.leash, e.goal.x, e.goal.y, e.reach, e.way, e.heart, e.again, float(e.owes), e.turn, 0.0])
 	var bait: Vector3 = parts.scapegoat.bait(); if bait.z > 0.0 and not Array(folk).any(func(q): return q.x == bait.x and q.y == bait.y): bait.z = -1.0
 	_aims(L); a = _wits.step(dt, a, folk, draws, hold, bait, parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), _aim[0], _aim[1], fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
@@ -1451,13 +1465,14 @@ func _aims(L: Array) -> void:
 		_aim[k] = v
 func _enemy_strike(e: Ent, d: Dictionary) -> void:
 	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty
+	if e.dist > 0.5 and _over_head(e.pos): return
 	if d.range > 6.0: fx("dart", terrain.at(e.pos) + Vector3.UP * 1.4, terrain.at(e.target) + Vector3.UP * 1.1)
 	var done := false
 	if e.dist > 0.5:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and (p.vehicle and not _over(p, d.range) or exposed(p)) and not _out_of_reach(p) and not parts.dev.unseen.has(p.peer) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
@@ -1468,8 +1483,8 @@ func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
 	var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
-	var foe: Ent = null; var bd := 70.0
-	for o: Ent in ents.values(): if on_foot(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
+	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
+	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
@@ -1598,6 +1613,7 @@ func _deliver(p: P, i: int) -> void:
 ## `loud` off: for all but the last of many at once.
 func rank_up(loud := true) -> void:
 	level += 1; if loud: emit.call("prophecy", level, 0)
+	parts.offering.ranked()
 	happen("rank", "", [level]); if level == 3: parts.wrath.grown_up()
 	if level == 15: great = true; spawn_worm(Data.erg_center(7), true)
 var _grow := 0.0; var _thin := {}; var _legend := -1   ## seconds of wind not yet used, fields already called empty, steps already told
@@ -1614,6 +1630,7 @@ func _progress() -> void:
 			if _legend >= 0: toast("%s is nearly empty. More manna falls with the dew, a storm brings it faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
+		if parts.offering.lacks(): parts.offering.want(); break   # the goods are wanting, see the part `offering`
 		rank_up()
 	if f >= 0.5: ach("half")
 	var l := Data.legend(spice.extracted, spice.reserve)
@@ -1639,8 +1656,9 @@ func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "stays", "salt", "covenant", "brought"]
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
-## 5 since the version after 0.5.2: the nest is a new building, and two kinds of birds stand among the vehicles.
-const FORMAT := 5
+## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know.
+## 6 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. 0.5.4 would take them for damage as well. One number for all of 0.6.0.
+const FORMAT := 6
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
 func to_save(whole := true) -> Dictionary:
@@ -1684,4 +1702,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.gear = {"*": Data.GEAR.keys().filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	if d.format < 6: s.parts.strongholds.settle()   # 0.5.4 wrote 5 and knew no camps
 	return s

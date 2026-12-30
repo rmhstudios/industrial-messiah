@@ -15,6 +15,7 @@ const ROWS := {
 	giant_lost = [70, ["And {what} went down into the deep grass, and came not up.", "And they mourned for {what} many days, for the price thereof was great.", "How are the mighty fallen in the midst of the battle!"]],   # 2 Sam 1:25
 	friend_sold = [65, ["And {who} sold {other} for twenty pieces of silver, and thought it a fair price.", "And {other} was brought down to the Tower; and {who} counted the silver twice.", "And {who} knew not {other}, for there was silver in the matter.", "And one was sold that had come to supper as a friend."]],
 	named = [60, ["And {who} called it {other}; and that was the name thereof.", "And the beast was brought unto {who}, and answered to {other} ever after, having no choice.", "And {who} looked upon it and said, {other}. And no man could unsay it.", "And the beast received a name, and went on eating.", "Therefore is the name of it called {other}; and nobody asked the beast."]],
+	offering = [45, ["And in the {day} day {who} brought the last of the offering, and it was enough.", "And {who} laid the work of their hands upon the table, and nothing was wanting.", "And the offering was made whole, and they went away with empty carts and a glad heart."]],
 	rank = [55, ["And their name was called {what} from that day.", "And they wrote over the door in large letters, {what}.", "In the {day} day they were exalted, and asked whether there was a hat."]],
 	worm_slain = [55, ["And {who} smote the serpent, and the grass had peace.", "And the serpent lay a hundred cubits long, and {who} stood upon it to be seen.", "And {who} slew the serpent, and spake of it at supper, and the day after also.", "And the serpent was slain, and they measured it twice; and the second time it was longer."]],
 	called = [50, ["And {who} cried with a loud voice; and {other} came forth, and asked what day it was.", "And {other} was carried home of {who}, who complained of the weight.", "And {other} lived; and {who} will not let it be forgotten.", "And one came back that had been mourned, and his supper was already eaten."]],
@@ -36,6 +37,9 @@ const ROWS := {
 	raid = [7, ["And {what} stood afar off, and sharpened that which they had.", "And a noise was heard, and {what} were behind it.", "And {what} came uninvited, as is their way."]],
 	party = [8, ["And {what} met them in the way, and asked not after their health.", "And {what} looked over the hill, and saw that which belonged to others.", "Go not forth hastily to strive: and they had gone forth, and here was the strife."]],   # Prov 25:8
 	party_won = [12, ["And {what} came for a harvester, and went home without their sandals.", "And {what} came few, and went home fewer.", "And they strove in the field, and the field was theirs that ploughed it."]],
+	stronghold = [45, ["And {who} cut down the banner, and {what} came no more unto the rock.", "And {what} dwelt upon the rock; and they dwell there no more.", "And they came up against the camp, and the fire in it was yet warm when they sat down by it."]],
+	squatters = [28, ["And {who} came unto them that sat upon the vein, and they sat there no longer.", "And there were men upon the ore that had not asked; and they went without asking also.", "And the vein was given back unto the garden, with a tent or two."]],
+	retaken = [26, ["And {what} came again unto the rock, for no man had built thereon.", "And the ground lay empty, and it lay not empty long.", "And a banner stood in the morning where none had stood at evening."]],
 	robbed = [30, ["And {what} filled their sacks from the hopper, and gave no thanks.", "And there was a load of manna, and it went home with {what}.", "The robbers came, and they were not in haste."]],
 	smote = [18, ["And {who} smote {other} with the jawbone of an ass, and {other} flew.", "And {other} had said a thing, and {who} had a jawbone.", "With the jawbone of an ass, heaps upon heaps, and {other} lay at the bottom.", "And a jawbone was lifted up in jest, and came down in earnest."]],   # Judg 15:16
 	thrown = [15, ["And {who} cast {other} forth, as out of the middle of a sling.", "And {other} was lifted up as with the wings of eagles, and came down without them.", "And {who} took up {other}, and let go again.", "And one flew that had no wings; and the ground remembered it."]],   # 1 Sam 25:29
@@ -81,7 +85,7 @@ static func _tidy(name: String) -> String:
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:
-	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "toll"] else "a thing without a name"
+	if data.is_empty(): return "strangers" if key.begins_with("raid") or key.begins_with("party") or key in ["robbed", "stronghold", "retaken", "toll"] else "a thing without a name"
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
@@ -89,7 +93,7 @@ static func what(key: String, data: Array) -> String:
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
 		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
 		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
-		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken", "toll": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
 		"sold":
 			if not (x is float or x is int): return str(x)
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")

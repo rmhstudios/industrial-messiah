@@ -22,8 +22,38 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 ## Water in your skin, 0 to 100. Only sunlit ground takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
+## What feet can do, in metres and seconds, read by native/src/gait.rs and `Player`. A speed is never capped, only what each move adds.
+const GAIT := {
+	fall = 19.0,                                       ## the pull of the ground, `Player.G`
+	friction = 6.5, stop = 2.0, accel = 11.0,          ## share of its speed a foot loses in a second; below `stop` it loses as much as there. How many times its top speed it gains in one
+	crest = 1.6, crest_from = 10.0,                    ## faster than this one flies over a hill that falls away quicker than so many times the pull of the ground
+	air = 5.0, sway = 0.7,                             ## in the air: how many times the top speed is gained in a second, but never more than `sway` along the wish. So only turning gains
+	stray = 4.6, stray_push = 14.0, thrown = 6.0,      ## slower than `stray` there is more say in the air. How much of one there is after the palm catapult
+	jump = 6.8, early = 0.10, late = 0.06, edge = 0.10, ## up; how long before and after the feet touch a jump costs no friction; how long past an edge there still is one
+	slide_from = 6.0, slide_to = 4.0, slide_push = 2.0, slide_most = 11.0, slide_rest = 1.5,   ## speeds at which a slide begins and ends, what it gives once in so many seconds and up to where
+	slide_rub = 1.0, slide_drag = 0.25, slide_turn = 0.9,   ## what it loses in a second: metres a second, and that share of its speed. Radians a second it can be steered
+	breaths = 3, breath = 4.5,                         ## dashes one has, seconds until another is back
+	dash = 13.0, dash_time = 0.42, dash_ease = 0.12, dash_least = 8.2, dash_keep = 0.85,   ## how fast, how long one is unhurt, the last part of it in which it wears off, the least speed after it, what a jump out of it keeps
+	floor = 0.70, ramp = 0.38,                         ## what of the way out of the ground points up: from here on one stands, from here on one glides, below it is a wall
+	surf_from = 9.0, surf_least = 3.5, surf_push = 48.0,   ## who runs into a ramp faster than this glides up it, who is slower than that stands. The pull of the keys on it
+	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
+	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
+	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
+	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
+}
+## The same body in deep water, read by the same two.
+const SWIM := {
+	pace = 3.6, run = 5.0,                             ## m/s one swims, and in a hurry. Whoever is heavy or carries somebody has only the first
+	drag = 1.0, stop = 2.5, stroke = 3.0,              ## share of the speed beyond that which the water takes in a second, whatever the keys say, and of the rest without a key. How many times its top speed a body gains in one
+	eyes = 1.15, foot = 0.15,                          ## from the feet to the surface of whoever rests at the top, as in the flood. How much deeper than others somebody wades whose feet have found a bank
+	bob = 0.8, hold = 0.3,                             ## seconds the water takes to stop a fall and turn it, for who may dive and for who is held at the top. As long it takes with whoever is too high
+	float = 4.0, rise = 0.7,                           ## m/s it carries up at most after a fall, and whoever dived and does nothing
+	near = 0.2, stay = 0.25, leap = 7.5, out = 4.2,    ## metres under the top from which one leaps out, seconds one is in the water before that, how fast upwards, and the speed upwards that takes one out by itself
+	head = 1.7,                                        ## water deeper than this closes over a raider, who then strikes nobody
+	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
+}
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -64,10 +94,10 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 const ARK := {size = Vector2i(20, 7), reach = 6.0, ramp = Vector3(12.75, 0.0, 7.0), pairs = Vector2(240.0, 40.0), draft = 1.6, seats = 8, raft = 3, most = 8,
 	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
 ## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
-## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. stroke: m/s of whoever swims, bob: seconds until the water carries them. rise: [seconds, how high the water stands then]. NAN: the river's own height.
+## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. rise: [seconds, how high the water stands then]. NAN: the river's own height.
 ## ask: seconds the table waits for an answer, pause: until it may be asked again after a no. played, away: whoever was here for so many seconds in
 ## all, the last time not so many ago, has to agree on a server, see `Sim.counts`.
-const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stroke = 2.6, bob = 0.3, stall = 1.5, past = 90.0,
+const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stall = 1.5, past = 90.0,
 	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
 ## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.
 static func flood_level(t: float, river: float) -> float:
@@ -266,6 +296,14 @@ const ITEMS := {
 	core = {name = "Logic core", value = 190.0, depth = 90.0, color = Color("b07ae6"), stack = 50},
 	essence = {name = "Manna essence", value = 135.0, depth = 700.0, color = Color("ff7f6e"), stack = 50},
 	elixir = {name = "Living water", value = 950.0, depth = 260.0, color = Color("5ad6ff"), stack = 20},
+	brass = {name = "Brass fittings", value = 19.0, depth = 100.0, color = Color("d9a441"), stack = 100},       ## what a tier II is made with, and of these the next, see Tiers
+	goldwork = {name = "Gold fittings", value = 110.0, depth = 60.0, color = Color("ffcf3f"), stack = 50},
+	cunning = {name = "Cunning work", value = 570.0, depth = 50.0, color = Color("fff0b8"), stack = 20},
+	blade_shard = {name = "Broken blade", value = 1.0, depth = 100.0, color = Color("d9dee8"), stack = 100},   # from here on what fallen enemies leave, see HELD.leaves
+	shroud = {name = "Shroud", value = 2.0, depth = 100.0, color = Color("8f7fb8"), stack = 100},
+	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
+	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
+	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -285,6 +323,9 @@ const RECIPES := {
 	motor = {machine = "assembler", time = 6.0, input = {gear = 2, wire = 4, steel = 1}, output = {motor = 1}, tech = "motors"},
 	frame = {machine = "assembler", time = 10.0, input = {steel = 4, gear = 3}, output = {frame = 1}, tech = "frames"},
 	core = {machine = "assembler", time = 12.0, input = {circuit = 5, refined = 3, motor = 1}, output = {core = 1}, tech = "logic"},
+	brass = {machine = "assembler", time = 12, input = {steel = 1, wire = 3}, output = {brass = 1}, tech = "steelwork"},
+	goldwork = {machine = "assembler", time = 60, input = {brass = 3, motor = 1}, output = {goldwork = 1}, tech = "frames"},
+	cunning = {machine = "assembler", time = 180, input = {goldwork = 2, core = 1, essence = 1}, output = {cunning = 1}, tech = "logic"},
 	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
 	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
 }
@@ -316,6 +357,7 @@ const BUILDINGS := {
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
+	cord = {name = "Scarlet cord", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "cord", cost = {plate = 6, wire = 4}, desc = "Ties itself to the nearest one within 80 m."},
 	track = {name = "Golden track", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", per = 2, cost = {steel = 1, plate = 1}, tech = "chariots", place = "rail", desc = "That is for 2 tiles. Tracks that touch join."},
 	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them."},
 	hatch = {name = "Gopher ark", cat = "", size = 2, hp = 9999, power = 0, kind = "crate", cap = 100, safe = true, cost = {}, desc = ""},
@@ -356,18 +398,18 @@ const PROPHECIES := [
 	{pct = 0.00014, title = "Husbandman", text = "The temple has opened an account for you. With interest."},
 	{pct = 0.000545, title = "Tiller", text = "Four rivers have tasted the smoke you raise."},
 	{pct = 0.00117, title = "Manna Merchant", text = "Your prices are quoted in four accents."},
-	{pct = 0.00257, title = "Foreman of the Field", text = "They sing about your streams. Badly."},
-	{pct = 0.0064, title = "Serpent Keeper", text = "You feed what others flee."},
-	{pct = 0.0148, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
-	{pct = 0.0278, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
-	{pct = 0.0475, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
-	{pct = 0.0752, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
-	{pct = 0.121, title = "Divider of Waters", text = "They send champions now."},
-	{pct = 0.19, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
-	{pct = 0.29, title = "The Awaited", text = "The old serpent stirs in the Land of Nod."},
-	{pct = 0.44, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
-	{pct = 0.68, title = "The Last Harvest", text = "All houses. All serpents. One final field."},
-	{pct = 1.0, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
+	{pct = 0.00257, offer = {gear = 150}, title = "Foreman of the Field", text = "They sing about your streams. Badly."},
+	{pct = 0.0064, offer = {steel = 200, circuit = 60}, title = "Serpent Keeper", text = "You feed what others flee."},
+	{pct = 0.0148, offer = {brass = 500, motor = 60}, title = "Baron of Streams", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.0278, offer = {brass = 2000, canned = 400}, title = "Firstfruits", text = "The birds have stopped singing when you pass."},
+	{pct = 0.0475, offer = {brass = 6000, frame = 100}, title = "Voice in the Wilderness", text = "Pilgrims come. They ask about the refiner's fires."},
+	{pct = 0.0752, offer = {goldwork = 2500}, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.121, offer = {goldwork = 8000}, title = "Divider of Waters", text = "They send champions now."},
+	{pct = 0.19, offer = {goldwork = 13000, core = 150}, title = "Rider of the Whirlwind", text = "Half the garden is in cans."},
+	{pct = 0.29, offer = {cunning = 2000, brass = 12000}, title = "The Awaited", text = "The old serpent stirs in the Land of Nod."},
+	{pct = 0.44, offer = {cunning = 6000}, title = "Shadow of the Messiah", text = "Your shadow falls on every hill."},
+	{pct = 0.68, offer = {cunning = 14000}, title = "The Last Harvest", text = "All houses. All serpents. One final field."},
+	{pct = 1.0, offer = {cunning = 20000}, title = "Keeper of Eden", text = "To dress it, and to keep it. The garden keeps giving."},
 ]
 
 ## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.
@@ -437,17 +479,17 @@ const TECHS := {
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
 	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
-	veins2 = {name = "Deeper veins", level = 5, cost = 18000, items = {steel = 120, gear = 150}, desc = "Miners, whelk pumps and dew lilies can be raised to II."},
-	works2 = {name = "Wrought works", level = 6, cost = 26000, items = {steel = 250, circuit = 60}, desc = "Fires, halls and refineries can be raised to II."},
-	grow2 = {name = "Grafted boughs", level = 7, cost = 34000, items = {glass = 400, gear = 200}, desc = "Wind flowers and sunflowers can be raised to II."},
-	watch2 = {name = "Set a watch", level = 8, cost = 50000, items = {frame = 30, circuit = 200}, desc = "Eyes, bows, balms and watchmen can be raised to II."},
-	veins3 = {name = "Deepest veins", level = 9, cost = 90000, items = {motor = 200, frame = 120}, desc = "Miners, whelk pumps and dew lilies can be raised to III."},
-	fire2 = {name = "Not consumed", level = 9, cost = 95000, items = {frame = 100, circuit = 500}, desc = "Bushes and pillars of fire can be raised to II."},
-	works3 = {name = "Skilful works", level = 10, cost = 140000, items = {motor = 300, frame = 200}, desc = "Fires, halls and refineries can be raised to III, serpent baskets to II."},
-	grow3 = {name = "Boughs over the wall", level = 11, cost = 230000, items = {core = 40, motor = 400}, desc = "Wind flowers and sunflowers can be raised to III."},
-	watch3 = {name = "Watch in the night", level = 11, cost = 250000, items = {core = 60, frame = 250}, desc = "The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce."},
-	fire3 = {name = "Light of the camp", level = 13, cost = 440000, items = {core = 200, essence = 300}, desc = "Bushes and pillars of fire can be raised to III."},
-	works4 = {name = "Perfect works", level = 13, cost = 500000, items = {core = 250, essence = 400}, desc = "Fires, halls and refineries can be raised to IV, serpent baskets to III."},
+	veins2 = {name = "Deeper veins", level = 5, cost = 20000, items = {steel = 120, gear = 150}, desc = "Miners, whelk pumps and dew lilies can be raised to II."},
+	works2 = {name = "Wrought works", level = 6, cost = 30000, items = {steel = 250, circuit = 60}, desc = "Fires, halls and refineries can be raised to II."},
+	grow2 = {name = "Grafted boughs", level = 7, cost = 36000, items = {glass = 400, gear = 200}, desc = "Wind flowers and sunflowers can be raised to II."},
+	watch2 = {name = "Set a watch", level = 8, cost = 55000, items = {frame = 30, circuit = 200}, desc = "Eyes, bows, balms and watchmen can be raised to II."},
+	veins3 = {name = "Deepest veins", level = 9, cost = 90000, items = {motor = 100, frame = 60}, desc = "Miners, whelk pumps and dew lilies can be raised to III."},
+	fire2 = {name = "Not consumed", level = 9, cost = 90000, items = {frame = 60, circuit = 300}, desc = "Bushes and pillars of fire can be raised to II."},
+	works3 = {name = "Skilful works", level = 10, cost = 140000, items = {motor = 150, frame = 80}, desc = "Fires, halls and refineries can be raised to III, serpent baskets to II."},
+	grow3 = {name = "Boughs over the wall", level = 11, cost = 180000, items = {core = 20, motor = 200}, desc = "Wind flowers and sunflowers can be raised to III."},
+	watch3 = {name = "Watch in the night", level = 11, cost = 200000, items = {core = 30, frame = 100}, desc = "The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce."},
+	fire3 = {name = "Light of the camp", level = 13, cost = 180000, items = {core = 60, essence = 100}, desc = "Bushes and pillars of fire can be raised to III."},
+	works4 = {name = "Perfect works", level = 13, cost = 200000, items = {core = 80, essence = 120}, desc = "Fires, halls and refineries can be raised to IV, serpent baskets to III."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -458,6 +500,7 @@ const PSALMS := {
 	harvest = {name = "Psalm of Harvest", level = 7, cost = 34000, items = {refined = 400, steel = 120}, gain = 0.05, desc = "Harvesters and spires dig %d %% faster."},
 	shelter = {name = "Psalm of Shelter", level = 7, cost = 30000, items = {steel = 200, circuit = 60}, gain = 0.10, desc = "Eyes, great bows and watchmen strike %d %% harder."},
 	plenty = {name = "Psalm of Plenty", level = 8, cost = 48000, items = {canned = 500, glass = 200}, gain = 0.05, desc = "The market takes %d %% more before prices fall."},
+	skill = {name = "Psalm of Skill", level = 11, cost = 60000, items = {cunning = 40}, gain = 0.05, desc = "Whatever is raised to II or higher works %d %% faster."},
 }
 const PSALM_GROWTH := 1.38
 static func psalm_cost(id: String, had: int, crew: int) -> float: return snappedf(float(PSALMS[id].cost) * float(CREWS[crew].cost) * pow(PSALM_GROWTH, had), 1000.0)
@@ -539,9 +582,6 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
-## Hopping, see Player.glide. reach: m/s you can always win in the direction you want, pull: how quickly, m/s2. most: m/s, wet: the same out of water.
-## wear: share of what is above a run that the ground takes, per second. early: seconds that a jump may be asked for before the feet are down. steps: per second.
-const HOP := {reach = 0.6, pull = 40.0, most = 22.0, wet = 5.0, wear = 5.0, early = 0.12, steps = 240.0}
 const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it
@@ -554,6 +594,11 @@ const MEND_REACH := 14.0
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
 const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
+## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
+## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
+## speed, slow: m/s along it and at least uphill, for whoever came slower. pull, wear: how quickly they are that fast, and lose what they have more. turn, brake: degrees to the next cord at a post at most, m/s² of
+## who wants to go back. leap: m/s up when letting go. lift: metres the legs are drawn up over what is in the way. past, wide: metres round a post on which one swings aside, and how far.
+const CORD := {hook = 4.35, reach = 80.0, least = 5.0, most = 4, sag = 0.014, clear = 1.8, near = 3.0, slack = 20.0, hang = 2.25, grab = 3.5, speed = 14.0, slow = 8.0, pull = 2.6, wear = 0.35, turn = 100.0, brake = 34.0, leap = 4.0, lift = 1.3, past = 3.2, wide = 0.5}
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
 ## Where chariots wait for each other in a ring, one goes up after `whirl` seconds and passes over the others. A chariot throws nobody again within `again` seconds. How long all pranks together may go on is in CARRY.
@@ -600,6 +645,11 @@ static func legend(taken: float, reserve: float) -> int: return maxi(0, floori((
 static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
+## What a crew has to give, besides digging, for this rank: see the part `offering`.
+static func offer(rank: int, crew: int) -> Dictionary:
+	var r := {}; if rank < 1 or rank >= PROPHECIES.size(): return r
+	for k in PROPHECIES[rank].get("offer", {}): r[k] = int(snappedf(PROPHECIES[rank].offer[k] * float(CREWS[crew].cost), 5.0))
+	return r
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
 ## Points: dig: the first manna of a load that somebody digs by hand. giant: of one a giant digs where it was set down. load: a load that an autopilot
@@ -825,3 +875,16 @@ static func fmt(n: float) -> String:
 		if i > 0 and (s.length() - i) % 3 == 0: o += ","
 		o += s[i]
 	return ("-" if n < 0 else "") + o
+
+## Ground that is held, see the part `strongholds`. Three values in a row are for the three kinds: squatters, strongholds, keeps. Distances in metres, times in seconds.
+## free: outer veins of the plateau nobody sits on, the nearest of each ore, so that the first machines go up as ever. squat: raiders on the four others, from the nearest on. fields: whose rocks a house holds.
+## build: nobody builds that near a banner. wake, near: how near somebody must be for a garrison to stand there, and for it to count them. size: its share of `raid_size` at the level of the field, crew: more for each further person.
+## see, creep, rest: when it notices somebody, on tiptoe, and on the day of rest. leash: how far from the banner it follows. whole: all back at their posts, then wounds are healed.
+## refill: with everybody `far` away, then the fallen are replaced. back: nothing of the crew's on the ground, then it is held again. merchants: not while they camp within so many.
+## reach, hold: to cut the banner. pay: what a raider there is worth of the usual. gives: what lies in the camp, by field, 0 for squatters. The first time only, times `reserve` of the crew.
+## leaves: what each kind of enemy drops. share: how many of them do, a champion always. lie: until it is gone, pick: how near one walks to take it, most: at once. watch: how far from their tower watchmen go.
+const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [1, 2, 3], build = 45.0, wake = [65.0, 110.0, 250.0], near = [45.0, 60.0, 60.0], size = 0.8, crew = 0.55,
+	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
+	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
+	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+static var SPOILS: Array = HELD.leaves.values()   ## nobody buys them in, asks for them or makes anything of them in a machine

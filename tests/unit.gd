@@ -34,6 +34,57 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
+func offer_all(s: Sim) -> void:
+	for i in Data.PROPHECIES.size():
+		var l: Dictionary = s.parts.offering.lacks(); if l.is_empty(): return
+		for k in l: s.storage[k] = l[k]
+		s.players[1].pos = s.terrain.at(s.home()); s.request(1, "offer", [""]); s._progress()
+## Puts the manna of a rank out of the ground, and lets the sim notice.
+func dug(s: Sim, rank: int) -> void: s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[rank].pct + 0.000001); s._progress()
+## From rank 5 on a rank asks for goods besides manna, given at the scriptorium in any portions.
+func test_offering() -> void:
+	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; var o: Offering = s.parts.offering; var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	for r in range(1, 5): ok(Data.offer(r, 0).is_empty(), "rank %d asks for nothing" % r)
+	dug(s, 6); ok(s.level == 4, "manna alone brings no rank 5: %d" % s.level); var ask := Data.offer(5, 0); ok(o.lacks() == ask and ask == {gear = 150}, "it asks %s" % [ask])
+	ok(toasts_(said).filter(func(t): return t.contains("offering")).size() == 1, "the crew hears of it"); s._progress(); ok(toasts_(said).filter(func(t): return t.contains("offering")).size() == 1, "once")
+	var b := s.fac.add("study", Vector2i(30, 30), 0); s.storage.gear = 100; p.pos = s.terrain.at(Vector2(200, 200)); s.request(1, "offer", [""]); ok(o.given().is_empty() and s.storage.gear == 100, "only at the scriptorium")
+	p.pos = s.terrain.at(b.center() + Vector2(4, 0)); for a in [[], [5], [null], ["gear", "gear"], [{}]]: s.request(1, "offer", a)
+	s.request(1, "offer", ["plate"]); s.request(1, "offer", ["nothing"]); ok(o.given().is_empty() and s.storage.plate == 1000, "junk and what is not asked take nothing")
+	p.dead = 3.0; s.request(1, "offer", [""]); ok(o.given().is_empty(), "the fallen give nothing"); p.dead = 0.0
+	said.clear(); s.request(1, "offer", ["gear"]); ok(o.given() == {gear = 100} and s.storage.gear == 0 and o.lacks() == {gear = 50} and told_(said, "offered")[0].slice(1) == [[{gear = 100}, 5], 0], "a part of it: %s" % [told_(said, "offered")])
+	said.clear(); s.request(1, "offer", [""]); ok(toasts_(said) == ["Nothing in the stores to give"], "%s" % [toasts_(said)]); s._progress(); ok(s.level == 4, "not yet")
+	ok(s.welcome(1).parts.offering == {given = {gear = 100}}, "who joins hears what is given")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.offering.given() == {gear = 100} and t.level == 4 and t.parts.offering.told == 5, "kept in the save")
+	var bad: Dictionary = s.to_save(); bad.parts.offering = {given = {gear = 9000, plate = 5, x = 1, steel = "a"}, level = 5, told = "x"}; t = Sim.from_save(bad); ok(t.parts.offering.given() == {gear = 150}, "capped at what is asked: %s" % [t.parts.offering.given()])
+	bad.parts.offering = {given = 7, level = "x"}; ok(Sim.from_save(bad).parts.offering.given().is_empty(), "nonsense is nothing")
+	s.storage.gear = 80; said.clear(); s.request(1, "offer", [""]); ok(s.storage.gear == 30 and o.lacks().is_empty(), "the rest, and no more"); s._progress(); ok(s.level == 5, "both are there: %d" % s.level)
+	ok(o.given().is_empty() and told_(said, "offered")[-1][1] == [{}, 6] and o.lacks() == Data.offer(6, 0), "and the next one asks anew")
+	# goods first, then the manna
+	s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[5].pct; s.storage.steel = 1000; s.storage.circuit = 1000; s.request(1, "offer", [""]); s._progress(); ok(s.level == 5 and o.lacks().is_empty(), "waits for the manna"); dug(s, 6); ok(s.level == 6, "and comes with it")
+	s.request(1, "offer", [""]); offer_all(s); dug(s, 16); offer_all(s); ok(s.level == Data.PROPHECIES.size() - 1, "every rank in turn: %d" % s.level); ok(o.lacks().is_empty() and s.parts.offering.given().is_empty(), "nothing is asked after the last")
+	said.clear(); s.request(1, "offer", [""]); ok(toasts_(said) == ["Nothing is asked"], "%s" % [toasts_(said)])
+	# the console puts a rank there without an offering
+	var q := dev_world_(); var c: Sim = q[0]; c.raid_t = 1e9; dug(c, 6); c.storage.gear = 20; c.players[1].pos = c.terrain.at(c.home()); c.fac.add("study", Factory.tile(c.players[1].pos) + Vector2i(2, 0), 0); c.request(1, "offer", [""]); ok(c.level == 4 and c.parts.offering.given() == {gear = 20}, "a part"); dev_(q, 1, "rank 8"); ok(c.level == 8 and c.parts.offering.given().is_empty() and c.parts.offering.lacks() == Data.offer(9, 0), "rank 8 at once, without an offering: %d" % c.level)
+	ok(Data.offer(10, 1).goldwork == int(snappedf(Data.PROPHECIES[10].offer.goldwork * float(Data.CREWS[1].cost), 5.0)) and Data.offer(10, 1).goldwork > Data.offer(10, 0).goldwork, "a larger crew gives more")
+## The Psalm of Skill quickens what is raised, and nothing else.
+func test_skill() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var made := []
+	for i in 2:
+		var b := s.fac.add("smelter", Vector2i(14 + i * 6, 14), 0); s.parts.trowel.set_tier(b, i + 1); s.fac.set_recipe(b, "plate"); b.inv = {ore_fe = 5000}; s.fac.add("belt3", Vector2i(16 + i * 6, 14), 0); s.fac.add("crate", Vector2i(17 + i * 6, 14), 0); made.append(b)
+	for i in 6: s.fac.add("turbine", Vector2i(14 + i * 3, 30), 0)
+	var count := func() -> Array:
+		var was := made.map(func(b: Factory.B): return b.inv.ore_fe); run(s, 120.0); return range(2).map(func(i): return float(was[i] - made[i].inv.ore_fe))
+	var before: Array = count.call(); var draw := s.fac.draw; s.psalms.skill = 10; var after: Array = count.call()
+	ok(absf(after[0] - before[0]) <= 1.0, "tier I as it was: %s, %s" % [before, after]); ok(absf(after[1] / before[1] - Data.psalm(s.psalms, "skill")) < 0.05, "tier II quicker: %s, %s" % [before, after]); ok(is_equal_approx(s.fac.draw, draw), "for no more power")
+## The goods that raise are made in the craftsmen's hall, one out of the other, and the market does not sell them.
+func test_goods() -> void:
+	var s := sim(); s.raid_t = 1e9; var x := 14
+	for k in ["brass", "goldwork", "cunning"]:
+		var b := s.fac.add("assembler", Vector2i(x, 14), 0); x += 8; s.fac.set_recipe(b, k); b.inv = Data.RECIPES[k].input.duplicate(); run(s, Data.RECIPES[k].time + 3.0); ok(s.fac.made.get(k, 0) == 1 and not k in Data.BUYABLE and Data.RECIPES[k].machine == "assembler", "%s is made" % k)
+	for r in range(1, Data.PROPHECIES.size()):
+		for k in Data.PROPHECIES[r].get("offer", {}): ok(not Data.RECIPES[k].has("tech") or Data.TECHS[Data.RECIPES[k].tech].level < r, "rank %d asks for %s before it can be made" % [r, k])
+
 ## A sample lifts a price that has fallen, never above the most, and less the more people are here.
 func test_caravan_price() -> void:
 	var C := Data.CARAVAN; ok(is_equal_approx(Caravan.lifted(4.0, 10.0, 1.0, 1), 4.0 * exp(C.lift)) and Caravan.lifted(9.0, 10.0, 1.0, 1) == 10.0 * C.high, "from 40 %% to %.1f, and no higher than the most" % Caravan.lifted(4.0, 10.0, 1.0, 1))
@@ -927,7 +978,7 @@ func test_rest_under_way() -> void:
 	var said := []; s = morning(1, 7, said); var pen := s.fac.add("worm_pen", Vector2i(12, 12), 0); s.fac.nat.set_mstate(pen.id, PackedFloat32Array([0, 0, 0, Data.PEN.warn + 0.5, 0])); s.parts.sabbath.begin(); said.clear(); run(s, 30.0); ok(told_(said, "toast").size() <= 1 and s.fac.all.has(pen.id), "%d warnings" % told_(said, "toast").size())
 	s = morning(1); s.parts.chronicles._cuts = [[s.time, "A", 20]]; s.parts.sabbath.begin(); run(s, 30.0); ok(not s.parts.chronicles._log.has(["starved", "A"]), "who took a stream away before is not blamed for the rest")
 	# the last rank brings a raid and a serpent, so it waits
-	s = morning(1); s.level = 14; s.spice.nat.extracted = s.spice.reserve; s.parts.sabbath.begin(); run(s, 5.0); ok(s.level == 14 and s.raid.is_empty(), "the last rank waits"); s.parts.sabbath.time_left = 1.0; run(s, 3.0); ok(s.level >= 15 and not s.raid.is_empty(), "until after it")
+	s = morning(1); s.level = 14; s.spice.nat.extracted = s.spice.reserve; s.parts.offering._given = Data.offer(15, 0); s.parts.offering._for = 15; s.parts.sabbath.begin(); run(s, 5.0); ok(s.level == 14 and s.raid.is_empty(), "the last rank waits"); s.parts.sabbath.time_left = 1.0; run(s, 3.0); ok(s.level >= 15 and not s.raid.is_empty(), "until after it")
 	s = morning(1); s.players[1].water = 0.0; s.players[1].hp = 90.0; s.players[1].pos = s.terrain.at(c); s.parts.sabbath.begin(); run(s, 20.0); ok(s.players[1].hp == 90.0, "nobody weakens"); s.request(1, "build", ["belt1", Factory.tile(s.players[1].pos), 0]); s.clock = 0.99; s.parts.sabbath.time_left = 30.0; run(s, 31.0); ok(s.day() == 8 and s.parts.sabbath.till == 14 and s.parts.sabbath.next_day() == 14, "a rest that ends after midnight is blessed until the same day")
 ## For 300 seconds of rest: machines 8 % faster until first light of the next seventh day.
 func test_blessing() -> void:
@@ -1910,6 +1961,29 @@ func test_rider() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; b.pos = s.terrain.at(Vector2(0, 14)); s.gear = {Ada = ["hooks"]}; s.clock = 0.5; w.state = "stage"; a.worm = w.id; w.driver = 1; s.tick(); a.shade = false; a.water = 50.0; s._thirst(a, 1.0, true); ok(a.water < 50.0, "the sun dries them")
 	var e := s.spawn("enemy", w.pos + Vector2(20, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; run(s, 1.0); ok(e.pos.distance_to(w.pos) < 18.5, "raiders come for them: %.1f m" % e.pos.distance_to(w.pos))
 	e.pos = w.pos + Vector2(0, 1); e.yaw = 0.0; e.dist = 1.0; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "and strike them"); a.worm = 0; w.driver = 0; var h := s.spawn("harvester", w.pos); a.vehicle = h.id; h.driver = 1; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "whoever drives as well")
+## Raiders walk along the bed of a lake: nobody who swims is anybody to them, and under water they strike nobody. So they go for the next one, or for the base.
+func test_raid_water() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); var r := RandomNumberGenerator.new(); r.seed = 3; var lake := Vector2.INF; var deep := func(o: Vector2) -> float: return s.terrain.level - s.terrain.height(o.x, o.y)
+	for i in 60000: var o := Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)); if range(24).all(func(k): return deep.call(o + Vector2.from_angle(k * TAU / 8.0) * (1 + k / 8) * 3.0) > 2.5): lake = o; break
+	ok(lake != Vector2.INF, "a lake"); var swim := func(p: Sim.P, at: Vector2, up := 1.15) -> void: p.pos = Vector3(at.x, s.terrain.level - up, at.y); p.anim = Sim.SWIMS; p.hp = 100.0
+	var foe := func(sub: String, at: Vector2) -> Sim.Ent: var e := s.spawn("enemy", at, sub); e.maxhp = 1e6; e.hp = 1e6; e.state = "walk"; return e
+	# struck by none of them, wherever they stand, nor when they swam off in the last moment
+	for sub: String in ["raider", "duelist", "gunner", "champion"]:
+		var e: Sim.Ent = foe.call(sub, lake + Vector2(0, 2)); swim.call(a, lake); b.pos = s.terrain.at(lake + Vector2(300, 300)); run(s, 6.0); ok(a.hp == 100.0, "%s: %.0f left" % [sub, a.hp]); e.pos = lake + Vector2(0, 1.5); e.yaw = 0.0; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES[sub]); ok(a.hp == 100.0, "%s: no blow from down there" % sub)
+		a.anim = 0; a.pos = s.terrain.at(lake) + Vector3.UP * 6.0; s._enemy_strike(e, Data.ENEMIES[sub]); ok(a.hp == 100.0, "%s: nor at who leaps out" % sub); s.ents.erase(e.id)
+	# on to the next, and back once they are out
+	var dry := func(near: Vector2) -> Vector2:
+		for k in 4000: var o := near + Vector2.from_angle(k * 2.4) * (2.0 + k * 0.03); if deep.call(o) < -0.3 and range(8).all(func(i): return deep.call(o + Vector2.from_angle(i * TAU / 8.0) * 2.0) < 0.5): return o
+		return Vector2.INF
+	var bank: Vector2 = dry.call(lake); ok(bank != Vector2.INF, "a bank"); swim.call(a, lake); var e: Sim.Ent = foe.call("raider", bank); var goal := s.fac.add("crate", Factory.tile(s.terrain.at(bank + (bank - lake).normalized() * 30.0)), 0); s._count_buildings(); e.tid = goal.id
+	var was := e.pos.distance_to(goal.center()); run(s, 3.0); ok(e.pos.distance_to(goal.center()) < was - 8.0, "with one in the water they go for the base: %.1f of %.1f m" % [e.pos.distance_to(goal.center()), was]); ok(e.dist < 0.5 or e.state == "walk", "and for nobody")
+	b.anim = 0; b.pos = s.terrain.at(e.pos + (bank - lake).normalized().orthogonal() * 12.0); if s._over_head(b.p2()): b.pos = s.terrain.at(bank)
+	was = e.pos.distance_to(b.p2()); run(s, 1.5); ok(e.pos.distance_to(b.p2()) < was - 3.0, "or for the next one: %.1f of %.1f m" % [e.pos.distance_to(b.p2()), was]); b.pos = s.terrain.at(bank + Vector2(400, 0)); b.dead = 60.0; a.anim = 0; a.pos = s.terrain.at(bank); e.pos = bank + (bank - lake).normalized() * 9.0; was = 9.0; run(s, 1.0); ok(e.pos.distance_to(bank) < was - 3.0, "and take up who comes out: %.1f m" % e.pos.distance_to(bank))
+	run(s, 8.0); ok(a.hp < 100.0, "with blows"); s.ents.clear()
+	# whoever stands on the bank holds up nobody who comes through the water, with a bow or without
+	for sub: String in ["raider", "gunner"]: a.hp = 1e6; a.dead = 0.0; a.pos = s.terrain.at(bank); e = foe.call(sub, bank.lerp(lake, clampf(12.0 / bank.distance_to(lake), 0.0, 1.0))); var wet := s._over_head(e.pos); a.hp = 100.0; run(s, 7.0); ok(wet and not s._over_head(e.pos), "%s comes out of the water, %.1f m from them" % [sub, e.pos.distance_to(bank)]); s.ents.clear()
+	# and in the flood they stand under all of it
+	a.hp = 100.0; a.dead = 0.0; s.fac.water = s.terrain.at(bank).y + 4.0; a.pos = s.terrain.at(bank) + Vector3.UP * 3.0; a.anim = Sim.SWIMS; e = foe.call("champion", bank + Vector2(0, 1)); e.yaw = 0.0; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES.champion); ok(a.hp == 100.0, "nor in the flood")
 ## A body lies on the ground, from wherever it was let go of.
 func test_lazarus_air() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); b.pos = a.pos; s.kill_player(b); var low := a.pos; var flat := func(what: String) -> void: ok(b.on == 0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.01 and s.fac.at(Factory.tile(b.pos)) == null, "%s: %.1f m up" % [what, b.pos.y - s.terrain.height(b.pos.x, b.pos.z)]); a.pos = s.terrain.at(b.p2() + Vector2(1, 0)); b.dead = 120.0; s.request(1, "bear", [2]); ok(b.on == -1, "%s: and taken up again" % what)
@@ -2353,7 +2427,7 @@ func test_steady_eyes() -> void:
 func test_wordings() -> void:
 	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]], sample = Data.ITEMS.keys().map(func(k): return [k])}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])
-	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
+	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
 	var bad := RegEx.create_from_string("[{}]|  | [,.;:!?]|\\b(\\w+) \\1\\b|\\b(the|a|an) (the|a|an)\\b|\\b(1|one) (talents|times|works)\\b|certain labourer|\\b(babel|gilead|messiah|eden|pison|gihon|hiddekel|euphrates|colossus|tower of)\\b"); var end := RegEx.create_from_string("^[A-Z].*[.!?]$"); var all := 0
 	for k: String in Verses.ROWS:
 		for who: String in ["Dana", "", " \n"]: for n: int in [1, 2, 20]: for data: Array in about.get(k, [["Old Tom"], [""], []]):
@@ -2683,7 +2757,7 @@ func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
 	var told := []; s.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
 	s.spice.set_claims(s.claims); for e in Data.ERGS.size(): empty(s, e)
-	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
+	run(s, 2); offer_all(s); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
 	# it goes on: the sand fills up, more can be taken, steps follow and the market grows
 	var d0 := s.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the garden once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.depth("plate") > d0, "steps after the last rank")
 	ok(told.any(func(q): return q[0] == "toast" and String(q[1][0]).begins_with("Keeper of Eden ")), "a step is told")
@@ -2874,6 +2948,58 @@ func test_poses() -> void:
 	for i in 60:
 		f.put(ids[TUMBLE], at[TUMBLE], yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(0.016, Vector3.ZERO, 200.0, [], 8); for j in [14, 15]: low = minf(low, f.joint(ids[TUMBLE], j).origin.y) if i > 20 else low
 	ok(low > 0.02 and f.joint(ids[TUMBLE], 2).origin.y > 1.3, "on their feet again: %.2f" % low)
+## What one does fast: slide, along a wall, over an edge, on a cord, a dash, and in the water. acts: [action, metres a second along, sideways to the right, up, seconds]. -> what the joints did, from the feet.
+const SWIFT := {slide = 27, wall_l = 28, wall_r = 29, vault = 30, hang = 31, dash = 7, fall = 13, swim = 26, run = 0, cut = 4}
+func _swift(acts: Array, high := 0.0, tool := 0, fps := 120.0, eyes := false) -> Dictionary:
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var p := Vector3(0, high, 0); var dt := 1.0 / fps; var held := []; var r := {sane = true, turn = 0.0, leap = 0.0, eye = 0.0, calm = 0.0, low = 9.0, tip = "", look = "", f = f, id = id, neck = [], at = "", steps = 0, on = ""}
+	for a: Array in acts:
+		for i in roundi(a[4] * fps):
+			p += Vector3(a[2], a[3], -a[1]) * dt; f.eyes(id, eyes, 0.0, 0.0); f.put(id, p, 0.0, 0.0, SWIFT[a[0]], Vector2(a[1], a[2]).length(), 0.0, tool, 0.0, 0.0); f.update(dt, p, 100.0, [], 2); r.steps += f.landed().size() / 7
+			var now := []; for j in 16: now.append(f.joint(id, j))
+			var n := f.neck(id); if r.neck and n.distance_to(r.neck[-1]) * fps > r.eye: r.eye = n.distance_to(r.neck[-1]) * fps; r.look = "%s %.2f s" % [a[0], i * dt]
+			if r.neck and i * dt > 0.35: r.calm = maxf(r.calm, n.distance_to(r.neck[-1]) * fps)
+			r.neck.append(n); held.append(now + [p]); var long := roundi(fps / 12.0); if held.size() > long:   # bodies are drawn on twos
+				var last: Array = held[-1 - long]; for j in 16:
+					r.sane = r.sane and now[j].is_finite(); if j in [11, 3]: continue
+					var by: float = (now[j].basis.orthonormalized() * last[j].basis.orthonormalized().transposed()).get_rotation_quaternion().get_angle(); if by > r.turn: r.turn = by; r.at = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+					var on: float = (now[j].origin - p).distance_to(last[j].origin - last[16]); if on > r.leap: r.leap = on; r.on = "%s %.2f s, joint %d" % [a[0], i * dt, j]
+			for s: Array in [[14, Vector3(0, -0.1, -0.13)], [15, Vector3(0, -0.1, -0.13)], [14, Vector3(0, -0.1, 0.09)], [15, Vector3(0, -0.1, 0.09)], [7, Vector3.ZERO], [10, Vector3.ZERO], [0, Vector3.ZERO]]: var y: float = (now[s[0]] * s[1]).y - p.y; if y < r.low: r.low = y; r.tip = "%s %.2f s, joint %d" % [a[0], i * dt, s[0]]
+	r.pos = p; r.joint = func(j: int) -> Vector3: return f.joint(id, j).origin - p
+	r.head = func() -> Vector3: return (f.joint(id, 1).basis * Vector3.UP).normalized()
+	return r
+func test_swift_poses() -> void:
+	# Low on the ground, never in it, and the eye sinks to a crouch.
+	for tool in [0, 1, 3]:
+		var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.8]], 0.0, tool); var eye: float = r.neck[-1].y
+		ok(r.sane and eye > 0.6 and eye < 1.0, "a slide with tool %d: eye at %.2f m" % [tool, eye]); ok(r.low > -0.09, "nobody slides through the ground: %.3f m at %s" % [r.low, r.tip]); ok(r.joint.call(15).z < -0.45 and r.joint.call(14).z > r.joint.call(15).z + 0.3, "one leg ahead, one folded: %s %s" % [r.joint.call(15), r.joint.call(14)])
+	var cut := _swift([["run", 8.0, 0.0, 0.0, 0.6], ["slide", 9.0, 0.0, 0.0, 0.6], ["cut", 9.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y < 1.05, "whoever strikes in a slide stays down: %.2f m" % cut.neck[-1].y); cut = _swift([["run", 8.0, 0.0, 0.0, 0.6], ["cut", 8.0, 0.0, 0.0, 0.3]], 0.0, 1); ok(cut.neck[-1].y > 1.25, "who runs does not: %.2f m" % cut.neck[-1].y)
+	# Along a wall: leaning away from it, feet on it by turns.
+	for sd: float in [-1.0, 1.0]:
+		var name: String = "wall_l" if sd < 0.0 else "wall_r"; var r := _swift([["run", 8.0, 0.0, 0.0, 0.6], [name, 8.0, 0.0, 0.3, 0.7]], 3.0); var lean := rad_to_deg(asin(-r.head.call().x * sd)); ok(r.sane and lean > 14.0 and lean < 32.0, "%s: %.0f degrees away from the wall" % [name, lean])
+		var near := 9.0; var far := -9.0; var f: NativeFigures = r.f; var p: Vector3 = r.pos; var first := 9.0; var other := -9.0
+		for i in 90: p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2); for j in [14, 15]: var x: float = (f.joint(r.id, j).origin - p).x * sd; near = minf(near, x); far = maxf(far, x)
+		for i in 60: var d: float = f.joint(r.id, 14).origin.z - f.joint(r.id, 15).origin.z; first = minf(first, d); other = maxf(other, d); p += Vector3(0, 0, -8.0 / 120.0); f.put(r.id, p, 0.0, 0.0, SWIFT[name], 8.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 120.0, p, 100.0, [], 2)
+		ok(far > 0.25 and far < 0.50 and near > -0.1, "%s: the feet are at the wall, not in it: %.2f to %.2f m" % [name, near, far]); ok(first < -0.3 and other > 0.3, "and run: %.2f %.2f" % [first, other])
+	# On a cord both hands are where it is, however fast it goes.
+	for v: float in [0.0, 8.0, 20.0, 40.0]:
+		var r := _swift([["fall", v, 0.0, -1.0, 0.4], ["hang", v, 0.0, -0.05 * v, 0.9]], 90.0); var f: NativeFigures = r.f; var hands := [f.shown(r.id, 12).origin - r.pos, f.shown(r.id, 5) * Vector3(-0.002, -0.345, -0.045) - r.pos]; ok(r.sane and hands.all(func(h): return absf(h.y - 2.25) < 0.12), "on a cord at %.0f m/s: hands at %s" % [v, hands])
+	# A dash goes where they go, stays low, and turns nobody over.
+	for d: Vector2 in [Vector2(0, 13), Vector2(0, -13), Vector2(13, 0), Vector2(-13, 0)]:
+		var r := _swift([["run", 0.0, 0.0, 0.0, 0.5], ["dash", d.y, d.x, 0.0, 0.16]]); var up: Vector3 = r.head.call(); ok(r.sane and up.y > 0.45 and r.neck[-1].y < 1.40, "a dash to %s: head up %s, eye at %.2f m" % [d, up, r.neck[-1].y]); ok(r.low > -0.09, "not in the ground: %.2f" % r.low)
+	# In the water: head first where they go, down, level and up. On top the face stays over it.
+	var swim := {top = [[["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.6, 0.0, 0.0, 1.5]], 0.45, 0.95], down = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 0.0, 0.0, -3.4, 1.6]], -1.1, -0.85], dive = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 2.5, 0.0, -2.5, 1.4]], -0.95, -0.45], level = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.0], ["swim", 3.4, 0.0, 0.0, 1.0]], -0.35, 0.35], up = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.2], ["swim", 1.5, 0.0, 2.5, 1.0]], 0.60, 1.1]}
+	for k: String in swim:
+		for eyes in [false, true]:
+			var r := _swift(swim[k][0], 0.0, 0, 120.0, eyes); var up: Vector3 = r.head.call(); ok(r.sane and up.y > swim[k][1] and up.y < swim[k][2], "swimming %s: head towards %s" % [k, up]); ok(r.eye < 9.0 and r.calm < 1.0 and r.neck.all(func(n): return n.y > 0.85 and n.y < 1.65 and Vector2(n.x, n.z).length() < 0.6), "%s: the eye stays with it: %.1f m/s (%s), then %.1f, %.2f m" % [k, r.eye, r.look, r.calm, r.neck.map(func(n): return n.y).min()]); ok(r.steps <= 2, "%s: no steps in the water: %d" % [k, r.steps])
+	var glide := _swift([["swim", 1.0, 0.0, -3.0, 0.8], ["swim", 9.0, 0.0, 0.0, 0.9]]); var g: NativeFigures = glide.f; var chest: Transform3D = g.joint(glide.id, 1); for j in [6, 9]: ok((chest.basis.orthonormalized().inverse() * g.joint(glide.id, j).basis * Vector3.DOWN).y < -0.5, "in a fast glide the arms lie along the body")
+	var hint := NativeFigures.new(); hint.setup(1); var h := hint.spawn(0, 1.0); var q := Vector3.ZERO
+	for i in 180: q.z -= 3.4 / 120.0; hint.put(h, q, 0.0, 0.0, 26, 3.4, 0.0, 0, 0.0, 0.0); hint.meet(h, 4.0); hint.update(1.0 / 120.0, q, 100.0, [], 1)
+	ok((hint.joint(h, 1).basis * Vector3.UP).normalized().y < 0.35, "whoever is told of four metres of water lies level at once")
+	# From one into the next nothing jumps, at any frame rate.
+	var chains := {wade = [["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.0, 0.0, 0.0, 0.8], ["run", 3.0, 0.0, 0.0, 0.5]], slide_run = [["run", 8.0, 0.0, 0.0, 0.5], ["slide", 9.0, 0.0, 0.0, 0.6], ["run", 8.0, 0.0, 0.0, 0.5]], slide_jump = [["slide", 9.0, 0.0, 0.0, 0.6], ["fall", 9.0, 0.0, 5.0, 0.1], ["fall", 9.0, 0.0, 3.0, 0.1], ["fall", 9.0, 0.0, 1.0, 0.1], ["fall", 9.0, 0.0, -1.0, 0.1], ["fall", 9.0, 0.0, -3.0, 0.1], ["slide", 9.0, 0.0, 0.0, 0.4]], wall_fall = [["wall_l", 8.0, 0.0, 0.5, 0.6], ["fall", 7.0, 3.0, 4.0, 0.4], ["wall_r", 8.0, 0.0, 0.5, 0.5]], vault_run = [["run", 6.0, 0.0, 0.0, 0.5], ["vault", 4.0, 0.0, 3.0, 0.35], ["run", 6.0, 0.0, 0.0, 0.5]], dash_run = [["run", 8.0, 0.0, 0.0, 0.5], ["dash", 13.0, 0.0, 0.0, 0.22], ["run", 8.0, 0.0, 0.0, 0.4]], dash_air = [["fall", 8.0, 0.0, 2.0, 0.3], ["dash", 0.0, 13.0, 0.0, 0.22], ["fall", 0.0, 9.0, -2.0, 0.4]], cord = [["fall", 9.0, 0.0, 2.0, 0.3], ["hang", 14.0, 0.0, -1.0, 0.7], ["fall", 14.0, 0.0, -3.0, 0.5]], fast = [["run", 8.0, 0.0, 0.0, 0.3], ["fall", 40.0, 0.0, 5.0, 0.1], ["fall", 40.0, 0.0, 3.0, 0.1], ["fall", 40.0, 0.0, 1.0, 0.1], ["fall", 40.0, 0.0, -1.0, 0.1], ["fall", 40.0, 0.0, -3.0, 0.1], ["fall", 40.0, 0.0, -5.0, 0.1], ["fall", 40.0, 0.0, -7.0, 0.1], ["fall", 40.0, 0.0, -9.0, 0.1], ["slide", 38.0, 0.0, 0.0, 0.5]], fish = [["run", 1.0, 0.0, 0.0, 0.3], ["swim", 2.0, 0.0, -3.0, 0.8], ["swim", 4.0, 0.0, 5.0, 0.5], ["fall", 4.0, 0.0, 5.0, 0.1], ["fall", 4.0, 0.0, 3.0, 0.1], ["fall", 4.0, 0.0, 1.0, 0.1], ["fall", 4.0, 0.0, -1.0, 0.1], ["fall", 4.0, 0.0, -3.0, 0.1], ["fall", 4.0, 0.0, -5.0, 0.1], ["swim", 3.0, 0.0, -1.0, 0.6]]}
+	for k: String in chains:
+		for fps: float in [40.0, 120.0]:
+			var r := _swift(chains[k], 50.0 if k in ["wall_fall", "dash_air", "cord", "fish"] else 0.0, 0, fps); ok(r.sane and r.turn < 2.7 and r.leap < 1.15, "%s at %.0f frames: within a twelfth a joint turns %.2f rad (%s), goes %.2f m (%s)" % [k, fps, r.turn, r.at, r.leap, r.on]); ok(r.eye < 9.0, "%s: the eye %.1f m/s (%s)" % [k, r.eye, r.look])
 ## On a ladder hands and feet take turns as far as they rise, rest when they rest, and nobody takes steps.
 func test_climb_pose() -> void:
 	const CLIMB := 25; var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var y := 0.0; var gap := [9.0, -9.0]; var rest := 0.0; var sane := true; var landed := 0
@@ -3248,8 +3374,8 @@ func test_wrath_escape() -> void:
 	var q := calm_(); var s: Sim = q[0]; var w: Wrath = s.parts.wrath; var h := digger_(s); for i in 700: if w.bands.values().all(func(b): return b.state == "gather"): h.dig = true; s.tick()
 	ok(s.count_ents("enemy") >= 2, "they are there"); var least := INF; for e: Sim.Ent in w.of_band(w.bands.keys()[0]): least = minf(least, e.pos.distance_to(h.pos))
 	ok(least > 90.0 and least < 145.0, "from %.0f m off" % least); h.dig = false; var home := true
-	for i in 3000: h.pos = h.pos.move_toward(Vector2(0, 30), 0.95) if h.pos.length() > 60.0 else h.pos; s.players[1].pos = s.terrain.at(h.pos); s.tick(); home = home and s.ents.values().all(func(e): return e.kind != "enemy" or e.pos.length() > 100.0)
-	ok(h.chain == 0 and w.bands.is_empty(), "outrun: %s" % [w.bands]); ok(home and s.ruins.is_empty(), "no party comes to a base")
+	for i in 3000: h.pos = h.pos.move_toward(Vector2(0, 30), 0.95) if h.pos.length() > 60.0 else h.pos; s.players[1].pos = s.terrain.at(h.pos); s.tick(); home = home and s.ents.values().all(func(e): return e.kind != "enemy" or e.leash > 0.0 or e.pos.length() > 100.0)   # squatters sit nearer and stay where they are
+	ok(h.chain == 0 and w.bands.values().all(func(b): return b.kind == "hold"), "outrun: %s" % [w.bands]); ok(home and s.ruins.is_empty(), "no party comes to a base")
 	# an autopilot runs for the rock
 	q = calm_(); s = q[0]; w = s.parts.wrath; h = s.spawn("harvester", SpiceField.center(s.spice.seek(Data.erg_center(0), []))); h.maxhp = 600.0; h.hp = 600.0; h.auto = true; h.state = "seek"; w.muster("party", 0, h.pos + Vector2(30, 0), 2.0, {only = "raider"}); w.bands[w.bands.keys()[0]].merge({state = "go", t = 0.0, after = h.id, from = h.pos + Vector2(30, 0), lie = false, idle = 0.0}, true)
 	run(s, 1.0); ok(h.state == "away", "runs: " + h.state); run(s, 30.0); ok(h.chain == 0, "and is not caught")
@@ -3400,6 +3526,13 @@ func test_old_world() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(not t.gifts.has("study") and t.gifts.has("garage") and t.fac.all[b.id].recipe == Factory.GIFT, "remembered"); t.join(1, "Ada"); t.players[1].pos = s.players[1].pos
 	t.request(1, "remove", [b.id]); ok(t.gifts.has("study") and t.storage.get("plate", 0) == 0, "taken down it is a gift again, not plates"); t.request(1, "build", ["study", at, 0]); ok(t.fac.count.study == 1 and not t.gifts.has("study"), "and goes up again for nothing"); t.request(1, "build", ["study", at + Vector2i(3, 0), 0]); ok(t.fac.count.study == 1, "the second one costs")
 	t.credits = 1e6; t.storage = {plate = 5000, gear = 5000}; t.players[1].pos = t.terrain.at(b.center() + Vector2(3, 0)); t.request(1, "research", ["silos"]); ok(t.techs.has("silos"), "it works like any other"); ok(Sim.new(5).gifts.is_empty(), "a new world gets none")
+## A world of format 5 as 0.5.4 wrote it: with three posts of the scarlet cord, tied to each other.
+func test_world_of_5() -> void:
+	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.5.4.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.5.4" and d.format == 5 and Sim.sound(d) and not Sim.strange(d), "a real save")
+	var s := Sim.from_save(d.duplicate(true)); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s as it was" % k)
+	ok(s.fac.count.cord == 3 and s.parts.cords.ties.size() == 2 and s.count_ents("harvester") == 1, "posts, cords and the harvester: %s %s" % [s.fac.count, s.parts.cords.ties])
+	s.fac.add("nest", Vector2i(20, 0), 0); run(s, 5.0); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.count.cord == 3 and t.parts.cords.ties == s.parts.cords.ties and t.fac.count.nest == 1, "and it goes on beside a nest"); t.forget()
+	var c: Vector2 = Strongholds.places(s.terrain)[0].at; var o := d.duplicate(true); var b: Array = o.buildings.filter(func(q): return q[1] == "cord")[0].duplicate(true); b[0] = 9000; b[2] = Factory.tile(s.terrain.at(c)); o.buildings.append(b); var u := Sim.from_save(o); u.join(1, "Ada", "00000000000000aa"); u.tick(); ok(not u.parts.strongholds.near(c, 1.0) and u.fac.at(b[2]) != null, "nobody holds ground they had built on"); s.forget(); u.forget()
 ## The last worlds of format 3, each written by its own version: 0.4.19 itself, and the build `latest` of 3dcae42, which has the same number and format but new buildings already.
 func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
@@ -4863,9 +4996,9 @@ func test_plague_darkness() -> void:
 	for b: Factory.B in f.of("generator") + f.of("turbine") + f.of("solar") + f.of("hub"): f.remove(b)
 	run(s, 0.5); ok(f.sat < 0.3, "no power: %.2f" % f.sat); q.begin("darkness"); for b: Factory.B in f.of("lampstand"): p.pos = s.terrain.at(b.center() + Vector2(0, 1.5)); s.request(1, "lamp_light", [b.id])
 	run(s, 3.0); ok(q.now and q.state().n == 0 and q.state().out.is_empty(), "seven lit without power are none"); f.add("shack", Vector2i(-3, -3), 0); s._count_buildings(); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 1.2); ok(q.now == {}, "with it they are")
-	ok(p.hp == Data.PLAYER_HP and not Data.BUILDINGS.lampstand.has("tech") and f.can_place("lampstand", Vector2i(40, 0)) == "", "anybody may build one")
+	ok(p.hp == Data.PLAYER_HP and not Data.BUILDINGS.lampstand.has("tech") and f.can_place("lampstand", Vector2i(0, 40)) == "", "anybody may build one")
 	s.credits = 0.0; q.begin("darkness"); for b: Factory.B in f.of("lampstand").duplicate(): f.remove(b)
-	p.pos = s.terrain.at(Vector2(30, 0)); s.request(1, "build", ["lampstand", Vector2i(18, 0), 0]); ok(f.count.lampstand == 1 and q.now.deeds.get("A") == 1, "a lamp set up in the dark is a deed: %s" % [q.now.deeds]); p.pos = s.terrain.at(Vector2(74, 0)); s.request(1, "build", ["lampstand", Vector2i(37, 0), 0]); ok(f.count.lampstand == 2 and q.now.deeds.get("A") == 1, "not one that does not count: %s" % [q.now.deeds]); q.finish(false)
+	p.pos = s.terrain.at(Vector2(30, 0)); s.request(1, "build", ["lampstand", Vector2i(18, 0), 0]); ok(f.count.lampstand == 1 and q.now.deeds.get("A") == 1, "a lamp set up in the dark is a deed: %s" % [q.now.deeds]); p.pos = s.terrain.at(Vector2(0, 74)); s.request(1, "build", ["lampstand", Vector2i(0, 37), 0]); ok(f.count.lampstand == 2 and q.now.deeds.get("A") == 1, "not one that does not count: %s" % [q.now.deeds]); q.finish(false)
 	q.begin("darkness"); for x: Factory.B in f.of("lampstand"): p.pos = s.terrain.at(x.center() + Vector2(0, 1.5)); s.request(1, "lamp_light", [x.id])
 	ok(q.state().out.is_empty() and q.now.deeds == {A = 1}, "it may be lit for its light, and that is no deed either: %s" % [q.now.deeds]); q.finish(false)
 	ok(["water", "edge"].all(func(x): return Plagues.WORDS.frogs[2].contains(x)), "both ways to be rid of frogs are named")
@@ -6012,6 +6145,63 @@ func test_follow() -> void:
 	s.rules.pranks = false; var seen := []; for k in s.parts: seen.append(k)
 	var n: Sim = s.parts.flood.heir(); ok(n.rules == s.rules and n.parts.keys() == seen and n.players.is_empty() and n.time == 0.0 and not n.finished and n.level == 0, "the same rules in a young world"); n.rules.pranks = true; ok(not s.rules.pranks, "its own"); s.forget(); n.join(1, "A"); run(n, 5); ok(n.parts.flood.phase == 0, "and it lives by itself")
 
+# ---------------------------------------------------------------- the scarlet cord
+func cord_(s: Sim, t: Vector2i, who := 1) -> Factory.B: var p: Sim.P = s.players[who]; p.pos = s.terrain.at(Vector2(t) * 2.0 + Vector2(1, 4)); s.request(who, "build", ["cord", t, 0]); s.tick(); return s.fac.at(t)
+func tied_(s: Sim, a: Vector2i, b: Vector2i) -> bool: return s.parts.cords.ties.has(Cords.key(a, b))
+## Two tiles as far apart as `far` metres, between which land stands or not.
+func sight_(s: Sim, far: float, blocked: bool) -> Array:
+	for i in 4000:
+		var a := Vector2i(Vector2.from_angle(i * 2.4) * (40.0 + i * 0.05)); var b := a + Vector2i(Vector2.from_angle(i * 0.9) * far * 0.5); if s.fac.can_place("cord", a) != "" or s.fac.can_place("cord", b) != "": continue
+		if (Cords.bars(s.terrain, Cords.ring(s.fac, a), Cords.ring(s.fac, b)) != "") == blocked: return [a, b]
+	return []
+func test_cords() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var had: Dictionary = s.storage.duplicate(); s.tick(); ok(told_(said, "cords").is_empty(), "nothing is said of none")
+	var a := Vector2i(20, 24); var b := Vector2i(32, 24); var far := Vector2i(26, 44); ok(cord_(s, a) != null and c.ties.is_empty() and had.plate - s.storage.plate == 6 and had.wire - s.storage.wire == 4, "the first hangs alone, and costs 6 and 4")
+	cord_(s, far); ok(tied_(s, a, far), "the second takes it: %s" % [c.ties]); cord_(s, b); ok(tied_(s, a, b) and not tied_(s, b, far) and c.ties.size() == 2, "the third the nearest"); var m: Array = told_(said, "cords"); ok(m.size() == 2 and m[1][2] == 0 and Cords.read(m[1][1]) == c.ties, "everybody is told, each time")
+	ok(s.welcome(2).parts.cords.ties == Cords.flat(c.ties), "and who joins")
+	# by hand
+	s.request(1, "cord_tie", [b, far]); ok(tied_(s, b, far), "tied by hand"); s.request(1, "cord_tie", [far, b]); ok(c.ties.size() == 3, "once"); s.request(2, "cord_untie", [far, b]); ok(tied_(s, b, far), "not from the other end of the works" if s.players[2].pos.distance_to(s.terrain.at(Vector2(b) * 2.0)) > 60 else "")
+	s.request(1, "cord_untie", [far, b]); ok(not tied_(s, b, far), "untied, whichever comes first"); run(s, 2.5); ok(not tied_(s, b, far) and c.ties.size() == 2, "and nothing ties it again")
+	for bad in [[], [a], [a, a], [a, "b"], [a, Vector2i(500, 500)], [a, b, far], [null, null], [1, 2], [Vector2(a), Vector2(b)]]: s.request(1, "cord_tie", bad); s.request(1, "cord_untie", bad)
+	ok(c.ties.size() == 2, "nonsense does nothing"); s.players[1].dead = 3.0; s.request(1, "cord_untie", [a, b]); ok(c.ties.size() == 2, "nor do the fallen"); s.players[1].dead = 0.0
+	# one that is taken away takes its cords along, one that is broken gets them back
+	s._kill_building(s.fac.at(a), true); s.tick(); ok(c.ties.is_empty() and c.fallen.size() == 2, "broken: %s %s" % [c.ties, c.fallen]); var o := reopened(s); ok(o.parts.cords.fallen == c.fallen, "kept in mind"); s.players[1].pos = s.terrain.at(Vector2(a) * 2.0 + Vector2(1, 4)); s.request(1, "mend", []); s.tick(); ok(s.fac.at(a) != null and c.ties.size() == 2 and c.fallen.is_empty(), "raised again, tied as before")
+	s.request(1, "remove", [s.fac.at(a).id]); s.tick(); ok(c.ties.is_empty() and c.fallen.is_empty(), "taken down: gone"); run(s, 2.5); ok(c.ties.is_empty(), "those that are left do not look for another"); cord_(s, a); ok(c.ties.size() == 1 and tied_(s, a, b), "a new one ties itself like any other")
+func test_cord_limits() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var m := Vector2i(24, 30); cord_(s, m)
+	var round: Array[Vector2i] = []; for i in 6: round.append(m + Vector2i(Vector2.from_angle(i * TAU / 6.0 + 0.2) * 9.0))
+	for i in 6: s.fac.add("cord", round[i], 0); c.sync(); c.ties.clear(); for t in round.slice(0, i + 1): if Cords.count(c.ties, m) < 4: c.ties[Cords.key(m, t)] = true
+	ok(Cords.count(c.ties, m) == 4, "four"); said.clear(); s.request(1, "cord_tie", [m, round[5]]); ok(Cords.count(c.ties, m) == 4 and toasts_(said).size() == 1, "and no fifth: %s" % [toasts_(said)])
+	var near: Vector2i = m + Vector2i(1, 3); s.fac.add("cord", near, 0); c.sync(); ok(not tied_(s, near, m) and Cords.count(c.ties, near) == 1, "a new one takes the nearest that has room"); ok(Cords.pick(s.fac, s.terrain, [m], c.ties, near) == Vector2i.MAX, "or none")
+	# land, and how far
+	for far in [38.0, 70.0]: for no in [true, false]:
+		var t := crew_(["A"])[0] as Sim; var l := sight_(t, far, no); ok(l.size() == 2, "a place with%s sight over %d m" % ["out" if no else "", far]); if l.is_empty(): continue
+		cord_(t, l[0]); cord_(t, l[1]); ok(tied_(t, l[0], l[1]) != no, "%d m, %s" % [far, "land between" if no else "clear"])
+	var t := crew_(["A"])[0] as Sim; var a := Vector2i(-20, 30); cord_(t, a); cord_(t, a + Vector2i(41, 0)); ok(t.parts.cords.ties.is_empty(), "82 m are too far"); cord_(t, a + Vector2i(1, 0)); ok(not tied_(t, a, a + Vector2i(1, 0)), "and 2 m too near")
+	# over a lake it counts from the water, not from the bed
+	var land := t.terrain; var o := Vector2.INF; for i in 40000: var p := Vector2.from_angle(i * 2.4) * (30.0 + i * 0.02); if range(-4, 5).all(func(k): return land.height(p.x + k * 2.0, p.y) < land.level - 1.5): o = p; break
+	var over := func(up: float) -> String: return Cords.bars(land, Vector3(o.x - 8.0, land.level + up, o.y), Vector3(o.x + 8.0, land.level + up, o.y))
+	ok(o.is_finite() and over.call(1.2) != "" and over.call(3.0) == "", "over a lake: %s %s" % [o, over.call(1.2)])
+	# the shape of one
+	var x := Vector3(0, 5, 0); var y := Vector3(60, 9, 20); ok(Cords.along(x, y, 0.0) == x and Cords.along(x, y, 1.0) == y and Cords.along(x, y, 0.5).y < 7.0 and Cords.along(x, y, 0.5).y > 5.8, "it sags a little: %s" % Cords.along(x, y, 0.5))
+	var w := Cords.way(x, y, 0.3); ok(w.dot((Cords.along(x, y, 0.301) - Cords.along(x, y, 0.299)).normalized()) > 0.99999, "and runs where it says")
+## Saves, tablets, houses on it, and strange data.
+func test_cords_kept() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var c: Cords = s.parts.cords; var l: Array[Vector2i] = [Vector2i(20, 24), Vector2i(30, 24), Vector2i(30, 34)]; for t in l: cord_(s, t)
+	s.request(1, "cord_tie", [l[0], l[2]]); ok(c.ties.size() == 3, "a ring of three"); s.request(1, "cord_untie", [l[0], l[1]]); var o := reopened(s); run(o, 2.5); ok(o.parts.cords.ties == c.ties and c.ties.size() == 2, "opened again as it was: %s" % [o.parts.cords.ties])
+	for t in l: s.request(1, "cord_untie", [t, l[2]]); s.request(1, "cord_untie", [t, l[1]])
+	ok(c.ties.is_empty(), "all untied"); o = reopened(s); run(o, 2.5); ok(o.parts.cords.ties.is_empty(), "stay so"); var d := s.to_save(); d.parts.erase("cords"); o = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(o, 1.5); ok(o.parts.cords.ties.size() == 2, "a save that says nothing of them: they tie themselves")
+	ok(Sim.new(3).parts.cords.keep() == {}, "nothing to keep, nothing kept"); c.follow(o.parts.cords); ok(c.ties.is_empty(), "none goes over into the next garden")
+	for bad in [{}, {ties = 3}, {ties = [1, 2, 3, 4]}, {ties = PackedInt32Array([1])}, {ties = PackedInt32Array([1, 2, 3, 4])}, {ties = PackedInt32Array([l[0].x, l[0].y, l[0].x, l[0].y])}, {ties = PackedInt32Array([l[0].x, l[0].y, 900, 900]), fallen = "x"}, {fallen = PackedInt32Array([l[0].x, l[0].y, 5, 5])}, {ties = null, fallen = {}}]:
+		c.take(bad); ok(c.ties.is_empty() and c.fallen.is_empty(), "nonsense: %s" % bad)
+	c.take({ties = PackedInt32Array([l[1].x, l[1].y, l[0].x, l[0].y, l[0].x, l[0].y, l[1].x, l[1].y])}); ok(c.ties.size() == 1, "one of the same twice"); s.tick()
+	# a tablet with two on it
+	s.request(1, "carve", ["Line", Rect2i(20, 24, 11, 1)]); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].n == 2, "two posts carved"); var n := c.ties.size(); s.players[1].pos = s.terrain.at(Vector2(-60, 40)); s.request(1, "tablet_lay", [1, Vector2i(-40, 24), 0]); run(s, 1.0); ok(s.fac.at(Vector2i(-40, 24)) != null and s.fac.at(Vector2i(-30, 24)) != null, "it lies: %s" % [toasts_(q[1])])
+	ok(tied_(s, Vector2i(-40, 24), Vector2i(-30, 24)) and c.ties.size() == n + 1, "laid down they are tied to each other: %s" % [c.ties]); s.request(1, "tablet_back", []); run(s, 1.5); ok(s.fac.at(Vector2i(-40, 24)) == null and c.ties.size() == n, "and taken back")
+	# raiders break one
+	s._kill_building(s.fac.at(l[0]), true); s.ruins.clear(); run(s, 1.5); ok(c.ties.is_empty() and c.fallen.is_empty(), "rubble that is cleared away takes its cords with it")
+	# whoever hangs on one is not heard on the grass
+	var p: Sim.P = s.players[1]; var at := Data.erg_center(0); p.pos = s.terrain.at(at) + Vector3.UP * 2.0; p.moving = true; p.run = true; p.anim = 0; var loud := s.noises().size(); p.anim = Cords.HANG; ok(s.noises().size() == loud - 1, "serpents do not hear whoever hangs")
 # ---------------------------------------------------------------- the console
 ## The language of the console alone. What it prints goes to `log`, what leaves for the host to `sent`.
 func cvars(log: Array, sent := [], may := [false]) -> Cvars:
@@ -6294,6 +6484,124 @@ func test_dev_moved() -> void:
 	dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o)}); ok(not bad_(q) and h.pos.distance_to(o) < 30.0, "%s" % [q[2]]); run(s, 20); ok(h.state != "unload" and h.auto, "it looks for manna again: %s" % h.state)
 	h.auto = false; h.state = "home"; dev_(q, 1, "ent_teleport %d" % h.id, {at = s.terrain.at(o + Vector2(30, 0))}); run(s, 2); ok(h.state == "idle", "and one that does not stands: %s" % h.state)
 
+# ---------------------------------------------------------------- held ground
+## A quiet garden in which somebody holds ground, with its part and what everybody was told.
+func held_(n := 1, level := 5, covenant := "") -> Array: var q := calm_(n, level, covenant); run(q[0], 0.1); q[1].clear(); return [q[0], q[1], q[0].parts.strongholds]
+func to_(s: Sim, at: Vector2, peer := 1) -> void: s.players[peer].pos = s.terrain.at(at); s.players[peer].hp = 1e6; s.players[peer].dead = 0.0
+## All of them fall, whoever stood there, and the banner is cut.
+func break_(s: Sim, id: int, peer := 1) -> void:
+	var h: Strongholds = s.parts.strongholds; var c: Strongholds.Camp = h.list[id]; to_(s, c.q.at, peer); run(s, 1.2); fell_(s, c.band); run(s, 3.2); s.request(peer, "banner", [id]); run(s, 0.1)
+func test_held_places() -> void:
+	for sd in [1, 5, 42, 1234, 777777]:
+		var t := Sim.new(sd).terrain; var l := Strongholds.places(t); ok(l.size() == 7 and range(7).all(func(i): return l[i].id == i) and l.map(func(q): return q.kind) == [0, 0, 0, 0, 1, 1, 1], "%d: four veins and three rocks" % sd)
+		var free := t.ores.filter(func(o): return o.pos.length() < Data.PLATEAU_R and l.all(func(q): return q.vein != o.pos)); ok(free.size() == 3 and free.filter(func(o): return o.item == "ore_fe").size() == 2 and free.all(func(o): return o.pos.length() < 70.0), "%d: three near veins stay free" % sd)
+		for o in free: ok(l.all(func(q): return q.at.distance_to(o.pos) > Data.HELD.build + 5.0), "%d: and one can build on them" % sd)
+		for f in range(4, 8): ok(l.all(func(q): return q.at.distance_to(t.outposts[f]) > 60.0), "%d: rock %d is free" % [sd, f])
+		for q in l:
+			var c := Strongholds.camp(t, q.id); ok(c == Strongholds.camp(t, q.id) and c[0][0] == "banner" and c[0][1] == q.at, "the same camp each time"); ok(q.kind == 0 or q.at == t.outposts[q.field] and q.house == q.field % 4, "%s" % [q])
+			for i in c.size():
+				var m: Array = c[i]; var y := t.height(m[1].x, m[1].y); ok(ResourceLoader.exists("res://assets/models/camps/%s.glb" % m[0]) and is_finite(m[2]) and t.is_rock(m[1].x, m[1].y) and absf(y - t.height(q.at.x, q.at.y)) < 1.5, "%d: %s on flat rock" % [sd, m[0]])
+				for k in i: ok(c[k][1].distance_to(m[1]) >= Strongholds.ROOM[m[0]] + Strongholds.ROOM[c[k][0]] - 0.01, "%s stands in %s" % [m[0], c[k][0]])
+				ok(m[1].distance_to(q.at) < 20.0, "near its banner"); if fails: return
+			var n := func(what: String) -> int: return c.filter(func(m): return m[0].begins_with(what)).size()
+			ok(n.call("tent") >= (1 if q.kind == 0 else 3) and n.call("campfire") == 1 and (q.kind == 0 or n.call("stakes") >= 9 and n.call("rack") == 1), "%d %d: %s" % [sd, q.id, c.map(func(m): return m[0])])
+			var p := Strongholds.posts(t, q.id); ok(p.size() >= (5 if q.kind == 0 else 15), "%d posts" % p.size()); for i in p.size(): for k in i: ok(p[i].distance_to(p[k]) > 2.0, "each has a post of their own")
+## Every way to put something down asks the same question.
+func test_held_ground() -> void:
+	var q := held_(2); var s: Sim = q[0]; var said: Array = q[1]; var h: Strongholds = q[2]; var no := "The House of Gihon holds this ground"; var at: Vector2 = h.list[4].q.at; var t := Vector2i((at / Data.TILE).floor()) - Vector2i(12, 6); var B := Data.HELD.build
+	s.parts.dev.unseen[1] = true; to_(s, at - Vector2(24, 12)); var had := s.fac.all.size(); var asked := func(act: String, a: Array, why: String) -> void: said.clear(); s.request(1, act, a); ok(told_(said, "toast").filter(func(o): return o[1][0] == why).size() == 1 and s.fac.all.size() == had, "%s %s: %s" % [act, a[0], told_(said, "toast")])
+	asked.call("build", ["miner", t, 0], no); asked.call("build", ["track", t, 0], no); asked.call("build", ["crate", t, 0], no)
+	for k in ["belt1", "track"]: asked.call("line", [k, range(6).map(func(i): return [t - Vector2i(i, 0), 0])], no)
+	var v: Vector2i = Vector2i((h.list[1].q.at / Data.TILE).floor()); to_(s, h.list[1].q.at); for k in ["floor", "room", "smelter"]: asked.call("build", [k, v, 0], "Squatters hold this ground")
+	ok(s.fac.can_place("miner", Vector2i((h.list[5].q.at / Data.TILE).floor())) == "The House of Pison holds this ground", "each by its own name"); ok(s.fac.kept(at - Vector2(B - 0.5, 0)) and not s.fac.kept(at - Vector2(B + 0.5, 0)) and not s.fac.kept(at + Vector2(-B, B) * 0.8), "a circle, no square")
+	for f in range(4, 8): ok(s.fac.holder(s.terrain.outposts[f]) == "", "rock %d is free as yet" % f)
+	# a tablet, what lies in ruins, and the deck of the giant
+	eden(s, Vector2i(10, 10)); s.request(1, "carve", ["Mill", Rect2i(10, 18, 10, 2)]); had = s.fac.all.size(); to_(s, at - Vector2(24, 12)); run(s, 0.2); s.request(1, "tablet_lay", [1, t, 0]); run(s, 20); ok(s.fac.all.size() == had, "a tablet builds nothing there")
+	s.ruins = [["smelter", t, 0, "", "", (Vector2(t) + Vector2.ONE) * 2.0]]; said.clear(); s.request(1, "mend", []); ok(s.ruins.size() == 1 and s.fac.all.size() == had and told_(said, "toast").any(func(o): return o[1][0].begins_with("Others hold")), "a ruin waits: %s" % [told_(said, "toast")])
+	var e := s.spawn("harvester", at, "behemoth"); var p: Sim.P = s.players[1]; var deck: Deck = s.parts.village.deck; had = deck.fac.all.size(); p.on = e.id; p.seat = Sim.WALKS; said.clear(); s.request(1, "deck_build", ["crate", Vector2i(1, 1), 0]); s.request(1, "deck_line", ["wall", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]])
+	ok(deck.fac.all.size() == had and told_(said, "toast").size() == 2 and told_(said, "toast").all(func(o): return o[1][0] == no), "nor on what stands there: %s" % [told_(said, "toast")]); s.let_go(p, p.pos); s.ents.erase(e.id)
+	# once the banner is cut all of it goes
+	s.parts.dev.unseen.clear(); break_(s, 4); ok(h.list[4].broken and s.fac.holder(at) == "" and not h.holds(1) and h.holds(2) and not h.holds(0) and not h.holds(5), "free"); to_(s, at - Vector2(24, 12)); s.request(1, "mend", []); ok(s.ruins.is_empty() and s.fac.at(t) and s.fac.at(t).type == "smelter", "and the ruin stands again: %s %s" % [s.fac.can_place("smelter", t), s.ruins])
+func test_held_garrison() -> void:
+	var H := Data.HELD; var q := held_(2); var s: Sim = q[0]; var h: Strongholds = q[2]; var c := h.list[4]; var at: Vector2 = c.q.at; var w: Wrath = s.parts.wrath
+	ok(s.count_ents("enemy") == 0 and h.state().at.map(func(r): return r[5]).slice(0, 4) == H.squat and h.state().at[4] == [4, roundi(at.x), roundi(at.y), 1, 1, h._crowd(c, 1).size(), 0], "numbers as long as nobody comes: %s" % [h.state()])
+	for k in 7: ok(h._crowd(h.list[k], 1) == h._crowd(h.list[k], 1) and h._crowd(h.list[k], 4).size() > h._crowd(h.list[k], 1).size(), "%d: more for more" % k)
+	to_(s, at + Vector2(-H.wake[1] + 5.0, 0)); run(s, 1.1); var l := w.of_band(c.band); ok(l.size() == h._crowd(c, 1).size() and l.size() >= 2 and w.bands[c.band].kind == "hold" and w.bands[c.band].house == 1, "they stand there: %d" % l.size())
+	ok(w.state().get("bands", []).is_empty() and l.all(func(e): return Strongholds.idle(e) and e.pos.distance_to(at) < 12.5 and e.house == 1 and e.pay == H.pay), "and it is no party"); var was := l.map(func(e): return e.pos); run(s, 5); ok(l.map(func(e): return e.pos) == was, "at their posts")
+	to_(s, at + Vector2(-H.wake[1] - 30.0, 0)); run(s, 1.1); ok(s.count_ents("enemy") == 0 and c.band == 0, "gone with whoever saw them")
+	# seen late on tiptoe, then all of them come, as far as the leash
+	var edge: Vector2 = was[0] + (was[0] - at).normalized() * 18.0; to_(s, edge); s.players[1].sneak = true; run(s, 1.5); ok(c.band and not c.alert, "crept up on"); s.players[1].sneak = false; run(s, 0.2); ok(c.alert and w.of_band(c.band).all(func(e): return not Strongholds.idle(e)), "one calls all"); run(s, 4); ok(w.of_band(c.band).any(func(e): return e.pos.distance_to(edge) < 5.0), "they come")
+	to_(s, at + Vector2(0, 60)); run(s, 25); ok(not c.alert and w.of_band(c.band).all(func(e): return e.pos.distance_to(e.post) < 3.1), "nobody follows further, and they go back")
+	l = w.of_band(c.band); var one: Sim.Ent = l[0]; one.hp = 5.0; run(s, H.whole - 3.0); ok(one.hp == 5.0 or c.calm >= H.whole, "not at once"); run(s, 5); ok(one.hp == one.maxhp, "whole again")
+	# a shot from afar wakes them, too
+	to_(s, was[0] + (was[0] - at).normalized() * 31.0); run(s, 1.0); ok(not c.alert, "out of sight"); s.hurt_enemy(one, 3.0, 1); run(s, 0.2); ok(c.alert, "but not of a dart")
+	# who has fallen stays away, until everybody has been gone for long
+	var n := l.size(); s.hurt_enemy(one, 1e9, 1); run(s, 0.2); ok(h.state().at[4][5] == n - 1, "one less"); to_(s, Vector2(2, 24)); run(s, 3); ok(c.band == 0 and c.left.size() == n - 1, "remembered"); c.gone = H.refill - 1.5; run(s, 3); ok(h.state().at[4][5] == n and c.left == null, "and replaced")
+	# a friend brings more of them out of the tents
+	to_(s, at + Vector2(0, 50)); run(s, 1.2); ok(w.of_band(c.band).size() == n, "for one"); to_(s, at + Vector2(0, 52), 2); s.parts.dev.unseen[1] = true; s.parts.dev.unseen[2] = true; run(s, 1.2); ok(w.of_band(c.band).size() == h._crowd(c, 2).size() and h._crowd(c, 2).size() > n, "for two: %s %s %s %d" % [h._crowd(c, 1), h._crowd(c, 2), c.left, c.met])
+	# no more awake than there may be. The others wait inside
+	h._sleep(c); c.left = null; var full: int = w.muster("raid", 0, Vector2(400, 400), 1000.0, {only = "raider"}); s.raid = {band = full, house = 0, n = 9, ang = 0.0, budget = 1.0, t = 0.0} if s.raid.is_empty() else s.raid
+	var L := w.of_band(full); for i in 3: s.ents.erase(L[i].id)
+	h._wake(c); ok(s.count_ents("enemy") == Data.WRATH.awake and h._living(c) == h._crowd(c, 2).size() and c.inside.size() == h._crowd(c, 2).size() - 3, "%d of %d wait, %d awake" % [c.inside.size(), h._living(c), s.count_ents("enemy")]); for i in range(3, 12): s.ents.erase(L[i].id)
+	h._rise(c, true); ok(c.inside.is_empty() and w.of_band(c.band).size() == h._crowd(c, 2).size(), "and come when there is room")
+	# with the bands gone they are numbers again, not beaten
+	n = h._living(c); w.take({}); s.raid = {}; to_(s, Vector2(2, 24)); to_(s, Vector2(4, 24), 2); run(s, 0.2); ok(c.band == 0 and h._living(c) == n and not c.broken, "nobody beat them")
+## On the day of rest they sit by their fire, and defend it only against whoever steps into it.
+func test_held_rest() -> void:
+	var q := held_(); var s: Sim = q[0]; var c: Strongholds.Camp = q[2].list[4]; s.parts.sabbath.begin(); var out := Vector2.from_angle(1.0); to_(s, c.q.at + out * 25.0); run(s, 1.5); ok(s.resting() and c.band and not c.alert, "they let one pass"); to_(s, Strongholds.posts(s.terrain, 4)[0] + Vector2(3, 0)); run(s, 0.3); ok(c.alert, "not into their camp")
+func test_held_banner() -> void:
+	var H := Data.HELD; var q := held_(2); var s: Sim = q[0]; var said: Array = q[1]; var h: Strongholds = q[2]; var c := h.list[4]; var at: Vector2 = c.q.at; var w: Wrath = s.parts.wrath; var p: Sim.P = s.players[1]; var heard := Probe_.new(); s.add_part("probe", heard)
+	to_(s, at); run(s, 1.2); s.request(1, "banner", [4]); ok(not c.broken and told_(said, "toast").any(func(o): return o[1][0] == "Fell them all first"), "not while one of them lives"); fell_(s, c.band); run(s, 1.0); s.request(1, "banner", [4]); ok(not c.broken, "nor at once")
+	run(s, 2.5); for bad in [[], ["4"], [5], [-1], [null]]: s.request(1, "banner", bad); ok(not c.broken, "%s" % [bad])
+	p.dead = 5.0; s.request(1, "banner", [4]); p.dead = 0.0; ok(not c.broken, "nobody who has fallen"); to_(s, at + Vector2(9, 0)); run(s, 0.1); s.request(1, "banner", [4]); ok(not c.broken, "nor from afar"); to_(s, at); run(s, 1.0); s.request(1, "banner", [4]); ok(not c.broken, "and one begins anew")
+	var had := s.storage.duplicate(); var angry: float = w.full_of[1]; said.clear(); run(s, 2.2); s.request(1, "banner", [4]); ok(c.broken and s.fac.holder(at) == "" and h.state().at[4][6] == 1 and h.state().at[4][5] == 0, "cut")
+	for k in H.gives[1]: ok(s.storage[k] == had[k] + H.gives[1][k], "%s: %d" % [k, s.storage[k] - had[k]])
+	ok(w.full_of[1] > angry and h.held_from(1) == 1 and h.held_from(2) == 0 and h.won(4) and not h.won(5), "and the house hears of it"); ok(heard.told.filter(func(o): return o[0] == "stronghold") == [["stronghold", "A", [1]]] and told_(said, "fx").any(func(o): return o[1][0] == "banner" and o[1][2] == 4), "told once")
+	var fell := said.size(); s.request(1, "banner", [4]); ok(said.size() == fell, "not twice")
+	# squatters are nobody's
+	var all: Array = w.full_of.duplicate(); break_(s, 1); ok(h.list[1].broken and range(4).all(func(i): return w.full_of[i] <= all[i]) and range(4).all(func(i): return h.held_from(i) == int(i == 1)) and heard.told.any(func(o): return o[0] == "squatters"), "nobody minds")
+	# left empty they come back, but not onto what is built, nor before anybody's eyes. The second time there is nothing more to find
+	s.level = 3; h.list[1].empty = -1e9; to_(s, at + Vector2(75, 0)); to_(s, at + Vector2(75, 0), 2); var t := Vector2i((at / Data.TILE).floor()) - Vector2i(6, 3); ok(s.fac.can_place("crate", t) == "", "free to build: " + s.fac.can_place("crate", t)); var b := s.fac.add("crate", t, 0); c.empty = H.back - 1.0; run(s, 16); ok(c.broken and c.empty == 0.0, "something stands there")
+	s.fac.remove(b); run(s, 8); ok(c.empty > 0.0, "nothing does"); c.empty = H.back; run(s, 8); ok(c.broken, "somebody is near"); to_(s, Vector2(2, 24)); to_(s, Vector2(4, 24), 2); run(s, 8); ok(not c.broken and s.fac.holder(at) != "" and h.held_from(1) == 0 and h.won(4) and h.holds(1) and w.held[1] == 0, "held again"); ok(heard.told.filter(func(o): return o[0] == "retaken") == [["retaken", "", [1]]], "and told")
+	had = s.storage.duplicate(); break_(s, 4); ok(c.broken and s.storage.steel == had.steel, "nothing more to find: %d" % (s.storage.steel - had.steel))
+	c.empty = H.back; to_(s, Vector2(2, 24)); s.parts.caravan._pitch(at + Vector2(30, 0)); run(s, 8); ok(c.broken, "not while merchants camp there"); s.parts.caravan._lift(); run(s, 8); ok(not c.broken, "then they do")
+## Whose ground it is outlives the game, whatever lies in a save.
+func test_held_saves() -> void:
+	var q := held_(); var s: Sim = q[0]; var h: Strongholds = q[2]; ok(h.keep() == {} and not s.to_save().parts.has("strongholds"), "nothing to keep"); break_(s, 4); h.list[5].left = ["raider"]; h.list[4].empty = 77.0; h.spoils[9] = [4, Vector2(3, 90), 200.0]
+	var t := again_(s); t.join(1, "A"); var u: Strongholds = t.parts.strongholds; ok(u.list[4].broken and u.list[4].ever and u.list[4].empty >= 77.0 and u.list[5].left == ["raider"] and u.list[6].left == null and u.held_from(1) == 1, "as it was"); ok(u.state().at == h.state().at and u.spoils.size() == h.spoils.size() and t.fac.holder(h.list[4].q.at) == "" and t.fac.holder(h.list[5].q.at) != "", "%s" % [u.state()])
+	for bad in [{p = 3, spoils = 4}, {p = {4: 1, 5: [], 6: [true, 1e300, "x", 3, NAN, INF, "y"]}, spoils = [1, [], ["gear", Vector2.ZERO, 9.0], ["seal", Vector2(NAN, 1), 9.0], ["seal", 3, 4]]}, {p = {4: [true, NAN, true, ["dragon", 5, "raider"], -5, NAN, INF], "x": 5, 99: [true, 0, true, null, 0, 0.0, 0.0]}, spoils = [["seal", Vector2(1e9, 0), 1e30]]}]:
+		u.take(bad); ok(u.list.size() == 7 and u.state().at.size() == 7 and t.fac.keep_out.filter(func(k): return k.size() > 3).size() == u.list.filter(func(c): return not c.broken).size() and u.spoils.values().all(func(o): return o[2] <= Data.HELD.lie), "%s" % [u.state()]); run(t, 2)
+	# a world from before: what has something on it, or a charter beside it, is nobody else's
+	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = 4; d.parts.erase("strongholds")
+	t = Sim.from_save(d); t.raid_t = 0.0; t.join(1, "A"); run(t, 9); u = t.parts.strongholds; ok(range(7).map(func(i): return u.list[i].broken) == [false, true, false, false, true, true, false], "%s" % [range(7).map(func(i): return u.list[i].broken)]); ok(u.state().at.map(func(r): return r[0]) == [0, 2, 3, 6] and range(4).all(func(i): return u.held_from(i) == 0) and not u.won(4), "and it is as if nobody had ever been there")
+	t = again_(t); t.join(1, "A"); u = t.parts.strongholds; ok(u.list[5].free == 2 and u.list[4].free == 1, "also later"); for i in [4, 5]: u.list[i].empty = Data.HELD.back
+	t.fac.remove(t.fac.at(Vector2i((l[4].at / Data.TILE).floor()))); u.list[4].empty = Data.HELD.back; run(t, 9); ok(not u.list[4].broken and u.list[5].broken, "left empty the first is held after all, the one beside the charter never")
+	# our own format, but somebody has built there while nobody held anything
+	s = under(""); s.fac.add("crate", Vector2i((l[6].at / Data.TILE).floor()), 0); s.raid_t = 0.0; run(s, 9); ok(s.parts.strongholds.list[6].free == 1 and s.fac.holder(l[6].at) == "", "nobody holds what is built on")
+func test_held_never() -> void:
+	var s := under(""); run(s, 2); ok(s.parts.strongholds.state() == {} and s.fac.keep_out.all(func(k): return k.size() < 4), "nobody at all comes to this world"); s.raid_t = 0.0; run(s, 0.1); ok(s.parts.strongholds.state().at.size() == 7, "now they do")
+	to_(s, Strongholds.places(s.terrain)[3].at + Vector2(0, 20)); run(s, 1.2); ok(s.count_ents("enemy") == 3, "%d" % s.count_ents("enemy")); s.parts.flood.phase = 1; s.parts.strongholds.tick(0.1); ok(s.count_ents("enemy") == 0 and s.parts.strongholds.state() == {} and s.fac.keep_out.all(func(k): return k.size() < 4), "before the water they are gone"); s.parts.flood.phase = 0
+	s = held_(1, 5, "swords")[0]; run(s, 3); ok(s.parts.strongholds.state() == {} and s.fac.holder(s.terrain.outposts[1]) == "", "swords into plowshares")
+	s = held_()[0]; s.parts.sabbath.begin(); run(s, 0.3); ok(s.parts.strongholds.state().at.size() == 7, "the seventh day drives nobody out")
+func test_spoils() -> void:
+	var H := Data.HELD; ok(Data.SPOILS == ["blade_shard", "shroud", "quill", "ember", "seal"] and Data.ITEMS.keys().slice(-5).map(func(k): return String(k)) == Data.SPOILS, "the last five, so that no number of a thing has moved: %s" % [Data.ITEMS.keys().slice(-5)]); ok(H.leaves.keys().all(func(k): return Data.ENEMIES.has(k)), "of enemies there are")
+	for k in Data.SPOILS:
+		ok(not k in Data.BUYABLE and Data.ITEMS[k].value <= 10.0 and Data.HOUSES.all(func(o): return not k in o.wants), "%s: nobody asks for it" % k); for r in Data.RECIPES: ok(not Data.RECIPES[r].input.has(k) and not Data.RECIPES[r].output.has(k), r)
+		for o: Dictionary in [Data.BUILDINGS, Data.TECHS]: for b in o: ok(not (o[b].get("cost", {}) is Dictionary and o[b].get("cost", {}).has(k)), "%s costs no %s" % [b, k])
+		ok(Caravan.pick({k: 99}, "", func(_i): return 1.0, func(_i): return 1.0, 1.0, 1) == "", "merchants do not want it")
+	var q := held_(2); var s: Sim = q[0]; var h: Strongholds = q[2]; var at := Vector2(300, 40); to_(s, at + Vector2(9, 0)); s.storage.erase("seal"); var fall := func(sub: String, n: int) -> int: h.spoils.clear(); (func(): for i in n: var e := s.spawn("enemy", at, sub); s.hurt_enemy(e, 1e9)).call(); return h.spoils.size()
+	ok(fall.call("champion", 20) == 20 and h.spoils.values().all(func(o): return Data.SPOILS[o[0]] == "seal"), "a champion always"); for k in ["raider", "duelist", "gunner", "saboteur"]: var n: int = fall.call(k, 60); ok(n > 15 and n < 45 and h.spoils.values().all(func(o): return Data.SPOILS[o[0]] == H.leaves[k]), "%s: %d of 60" % [k, n])
+	ok(fall.call("champion", 90) == H.most and var_to_bytes(h.state().spoils).size() < 1200, "%d B, and no more than so many" % var_to_bytes(h.state().spoils).size()); fall.call("champion", 1); run(s, 0.1); var id: int = h.spoils.keys()[0]; ok(h.state().spoils == PackedInt32Array([id, 4, 3000, 400]), "%s" % [h.state().spoils])
+	s.players[1].dead = 9.0; s.players[1].pos = s.terrain.at(at); run(s, 0.1); ok(h.spoils.size() == 1, "not for the fallen"); to_(s, at + Vector2(1, 1)); run(s, 0.1); ok(h.spoils.is_empty() and s.storage.seal == 1 and not h.state().has("spoils"), "into the stores")
+	to_(s, at + Vector2(9, 0)); fall.call("champion", 1); h.spoils.values()[0][2] = 0.3; run(s, 0.2); ok(h.spoils.size() == 1, "five minutes"); run(s, 0.3); ok(h.spoils.is_empty(), "and it is gone")
+	var before := s.rng.state; var e := s.spawn("enemy", at, "raider"); s.hurt_enemy(e, 1e9); ok(s.rng.state == before, "with dice of their own")
+## Watchmen go no further than that from their tower, and leave a camp alone that keeps to itself.
+func test_watch_leash() -> void:
+	var s := under(""); var b := s.fac.add("barracks", Vector2i(-20, 10), 0); var home := b.center(); s.parts.dev.unseen[1] = true; to_(s, home); var g := s.spawn("guard", home); g.home = b.id; g.hp = 1e6; g.maxhp = 1e6; var e := s.spawn("enemy", home + Vector2(-40, 0), "raider"); e.hp = 1e9
+	var hold := func(at: Vector2, sec: float) -> float: (func(): for i in int(sec * 10): e.pos = at; e.state = "walk"; s._guard(g, 0.1)).call(); return g.pos.distance_to(home)
+	ok(hold.call(home + Vector2(-40, 0), 10.0) > 35.0, "they go to meet them"); ok(hold.call(home + Vector2(-Data.HELD.watch - 3.0, 0), 15.0) < 8.0, "and no further than that: %.0f m" % g.pos.distance_to(home))
+	e.post = home + Vector2(-40, 0); e.leash = Strongholds.STILL; ok(hold.call(e.post, 10.0) < 8.0, "nor to a camp"); e.leash = 0.0; ok(hold.call(home + Vector2(-20, 0), 8.0) > 15.0, "but to a raider they do")
+
 ## Fertile land, see `Data.FERTILE` and the part `fertile`.
 class Holds extends Part:
 	var on := {}
@@ -6374,19 +6682,19 @@ func test_fertile_serpents() -> void:
 		var old := Sim.from_save(d); ok(old != null and old.spice.nat.amounts() == d.amt, "%s: as much manna as it had" % f); if old: old.forget()
 
 # ---------------------------------------------------------------- tiers
-## Every tier of everything: its price grows, more of the lower one is the cheaper way in goods and power, and the crew has to learn it first.
+## Every tier of everything: its price grows, each step is paid in the good of its height, and the crew has to learn it first.
 func test_tiers_table() -> void:
 	var worth := func(c: Dictionary) -> float: return c.keys().reduce(func(a, k): return a + c[k] * float(Data.ITEMS[k].value), 0.0)
 	for type: String in Tiers.OF:
-		var way: String = Tiers.OF[type].way; ok(Data.BUILDINGS.has(type) and Tiers.WAYS.has(way), type); ok(Tiers.row(type, 1) == Data.BUILDINGS[type], "the first %s is as ever" % type); var had := 0.0; var asks := 0.0
+		var way: String = Tiers.OF[type].way; ok(Data.BUILDINGS.has(type) and Tiers.WAYS.has(way), type); ok(Tiers.row(type, 1) == Data.BUILDINGS[type], "the first %s is as ever" % type)
 		for t in range(2, Tiers.count(type) + 1):
 			var n := "%s %d" % [type, t]; var r := Tiers.row(type, t); var was := Tiers.row(type, Tiers.from(type, t)); ok(Data.TECHS.has(r.tech), n + " can be learned")
-			ok(Tiers.OF[type].up[t - 2].cost.keys().all(func(k): return Data.ITEMS.has(k)) and worth.call(r.cost) > worth.call(was.cost), n + " costs more"); ok(r.kind == was.kind and r.size == was.size, n + " is the same thing"); ok(Tiers.says(type, t) != "" and r.desc == Tiers.says(type, t), n + " says what it does")
+			var cost: Dictionary = Tiers.OF[type].up[t - 2].cost; var good: String = ["brass", "goldwork", "cunning"][Tiers.rank(type, t) - 2]; ok(cost.has(good), "%s is paid in %s: %s" % [n, good, cost])
+			ok(cost.keys().all(func(k): return Data.ITEMS.has(k)) and worth.call(r.cost) > worth.call(was.cost), n + " costs more"); ok(r.kind == was.kind and r.size == was.size, n + " is the same thing"); ok(Tiers.says(type, t) != "" and r.desc == Tiers.says(type, t), n + " says what it does")
 			ok(Tiers.known(type, t, Data.TECHS) and not Tiers.known(type, t, {}), n + " has to be learned")
 			if way in ["vein", "works", "leaf", "fire"]:
-				var k: String = Tiers.WAYS[way].key; var before := float(was.get(k, 1.0)); var gain := float(r[k]) - before; var dear: float = worth.call(Tiers.OF[type].up[t - 2].cost) / gain; var first: float = worth.call(Data.BUILDINGS[type].cost) / float(Data.BUILDINGS[type].get(k, 1.0))
-				ok(gain > 0.0 and dear > maxf(first, had), "%s: a unit more costs %.2f, %.2f before" % [n, dear, maxf(first, had)]); had = maxf(first, dear)
-				if way in ["vein", "works"]: var p := (float(was.power) - float(r.power)) / gain; ok(p > maxf(asks, -float(Data.BUILDINGS[type].power) / float(Data.BUILDINGS[type].get(k, 1.0))), "%s: and more power" % n); asks = p
+				var k: String = Tiers.WAYS[way].key; ok(float(r[k]) > float(was.get(k, 1.0)), n + " gives more")
+				if way in ["vein", "works"]: ok(r.power < was.power, "%s: and more power" % n)
 	for k in Tiers.FLEET: for t in Tiers.FLEET[k]: ok(Data.TECHS.has(t), t)
 	for k in Tiers.WORN.bag: ok(Data.GEAR.has(k), k)
 	ok(Tiers.next("turret", 2) == [3, 4] and Tiers.next("turret", 3).is_empty() and Tiers.rank("turret", 4) == 3 and Tiers.rank("smelter", 4) == 4, "an eye becomes the one or the other"); ok(Tiers.best("belt1", {fast_belts = true}) == 2 and Tiers.best("smelter", {works3 = true}) == 1, "no tier is left out")
@@ -6394,8 +6702,8 @@ func test_tiers_table() -> void:
 func test_raise() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(30, 30)); var told := []; s.emit = func(m, d, _to = 0): if m == "raised": told.append(d)
 	var b := s.fac.add("smelter", Vector2i(14, 14), 0); b.inv = {ore_fe = 6}; s.fac.nat.set_mstate(b.id, PackedFloat32Array([1, 0.5, 0, 0, 0])); b.hp = b.maxhp * 0.5; var was := s.storage.duplicate()
-	s.request(1, "raise", [[b.id, b.id], 2]); ok(b.tier == 2 and b.def.rate == 1.5 and b.type == "smelter" and told == [[[[b.id, 2]], 1, p.seq]], "raised once: %s" % [told]); ok(was.steel - s.storage.steel == 4 and was.gear - s.storage.gear == 4, "paid once")
-	ok(b.inv == {ore_fe = 6} and is_equal_approx(b.prog, 0.5) and is_equal_approx(b.hp, b.maxhp * 0.5) and b.recipe == "plate", "it goes on where it was"); s.storage.steel = 4; s.request(1, "raise", [[b.id], 0]); ok(b.tier == 3, "the next one"); b.hp = b.maxhp
+	s.request(1, "raise", [[b.id, b.id], 2]); ok(b.tier == 2 and b.def.rate == 1.5 and b.type == "smelter" and told == [[[[b.id, 2]], 1, p.seq]], "raised once: %s" % [told]); ok(was.brass - s.storage.brass == Tiers.OF.smelter.up[0].cost.brass, "paid once")
+	ok(b.inv == {ore_fe = 6} and is_equal_approx(b.prog, 0.5) and is_equal_approx(b.hp, b.maxhp * 0.5) and b.recipe == "plate", "it goes on where it was"); s.storage.goldwork = Tiers.OF.smelter.up[1].cost.goldwork; s.request(1, "raise", [[b.id], 0]); ok(b.tier == 3, "the next one"); b.hp = b.maxhp
 	for k in s.storage: s.storage[k] = 1000
 	for i in 40: s.request(1, "raise", [[b.id], 1 + i % 4])
 	s.request(1, "raise", [[b.id], 1]); ok(b.tier == 1 and s.fac.raised.is_empty() and s.storage.values().all(func(n): return n <= 1000 + 6), "nobody gains: %s" % [s.storage])
@@ -6405,7 +6713,7 @@ func test_raise() -> void:
 	var l := s.fac.add("belt1", Vector2i(12, 20), 1); s.fac.nat.put_belt(l.id, Data.IDX.plate, 0.3); s.request(1, "raise", [[l.id], 3]); ok(l.type == "belt3" and l.item == "plate" and s.fac.count.belt3 == 1 and s.fac.count.belt1 == 0, "a stream keeps what is on it")
 	var full := s._cap; var g := s.fac.add("silo", Vector2i(20, 14), 0); s._count_buildings(); var mid := s._cap; s.request(1, "raise", [[g.id], 2]); ok(is_equal_approx(s._cap - mid, mid - full) and mid > full, "a granary holds more: %d, %d, %d" % [full, mid, s._cap])
 	b.hp = b.maxhp; c.hp = c.maxhp; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var b2: Factory.B = t.fac.all[b.id]; var c2: Factory.B = t.fac.all[c.id]; ok(b2.tier == 4 and b2.def.rate == 3.0 and b2.hp == b2.maxhp and c2.tier == 3 and c2.inv == {plate = 900} and t.fac.all[l.id].type == "belt3" and t._cap == s._cap, "kept in the save")
-	var had := s.storage.duplicate(); s.take_down(b); ok(s.storage.core - had.core == 2 and s.storage.essence - had.essence == 2 and s.storage.frame - had.frame == 1 and s.storage.plate - had.plate >= 16, "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
+	var had := s.storage.duplicate(); s.take_down(b); var paid := Tiers.price("smelter", 4); ok(paid.keys().all(func(k): return s.storage[k] - had[k] >= paid[k]) and paid.has("cunning") and paid.has("brass"), "taken down it gives all of it back"); var hub := s.fac.home(); s.request(1, "raise", [[hub.id], 2]); ok(hub.tier == 1, "a temple has no tiers")
 ## A tier makes what it says, and what breaks is raised again as it was.
 func test_tier_speed() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var made := []

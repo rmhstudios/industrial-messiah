@@ -52,48 +52,48 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
-| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel. Residue has a use after all. |
+| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
-| 5 | **Deeper veins** | 18,000 | 120 fireforged steel, 150 gearset | Large water skin. Miners, whelk pumps and dew lilies can be raised to II. |
+| 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Large water skin. Miners, whelk pumps and dew lilies can be raised to II. |
 | 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
 | 5 | **Manna fuel** | 34,000 | 600 manna residue, 300 water | Burning bush, Manna fuel. Lights the burning bush. |
-| 6 | **Wrought works** | 26,000 | 250 fireforged steel, 60 circuit | Fires, halls and refineries can be raised to II. |
+| 6 | **Wrought works** | 30,000 | 250 fireforged steel, 60 circuit | Fires, halls and refineries can be raised to II. |
 | 6 | **Shepherd's crook** | 36,000 | 100 fireforged steel, 100 gearset | Shepherd's crook. A serpent that trusts you carries you. |
 | 6 | **Serpent baskets** | 38,000 | 250 fireforged steel, 250 glass, 30 motor | Serpent basket, Serpent feed, Serpent gall. Farm serpents for gall. |
 | 6 | **Stronger harvesters** | 40,000 | 60 motor, 200 fireforged steel | All harvesters dig 60 % faster and hold twice as much. |
 | 6 | **Manna spires** | 45,000 | 300 fireforged steel, 50 motor | Manna spire. Fixed drills that never stop. |
 | 6 | **Chariots of fire** | 60,000 | 200 fireforged steel, 60 motor, 100 gearset | Golden track, Signal lamp, Chariot stop |
-| 7 | **Grafted boughs** | 34,000 | 400 glass, 200 gearset | Wind flowers and sunflowers can be raised to II. |
+| 7 | **Grafted boughs** | 36,000 | 400 glass, 200 gearset | Wind flowers and sunflowers can be raised to II. |
 | 7 | **Watchmen** | 56,000 | 200 fireforged steel, 300 pot of manna | Watchmen's tower |
 | 7 | **Balm of Gilead** | 64,000 | 200 circuit, 40 motor | Balm of Gilead |
 | 7 | **Wheel of eyes** | 72,000 | 60 motor, 15 heavy frame | Landing flower. Build a landing flower to buy one. |
-| 7 | **Heavy frames** | 76,000 | 600 fireforged steel, 400 gearset | Heavy frame. The bones of big machines. |
+| 7 | **Heavy frames** | 76,000 | 600 fireforged steel, 400 gearset | Heavy frame, Gold fittings. The bones of big machines. |
 | 7 | **Manna essence** | 100,000 | 1,500 refined manna, 150 serpent gall | Manna essence. What angels eat. |
-| 8 | **Set a watch** | 50,000 | 30 heavy frame, 200 circuit | Eyes, bows, balms and watchmen can be raised to II. |
+| 8 | **Set a watch** | 55,000 | 30 heavy frame, 200 circuit | Eyes, bows, balms and watchmen can be raised to II. |
 | 8 | **Great bows** | 110,000 | 40 heavy frame, 80 motor | Great bow. Fight back against rogue serpents. |
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
-| 9 | **Deepest veins** | 90,000 | 200 motor, 120 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
-| 9 | **Not consumed** | 95,000 | 100 heavy frame, 500 circuit | Bushes and pillars of fire can be raised to II. |
+| 9 | **Not consumed** | 90,000 | 60 heavy frame, 300 circuit | Bushes and pillars of fire can be raised to II. |
+| 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | Flaming sword. It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
 | 9 | **Shed scales** | 270,000 | 600 serpent gall, 100 heavy frame | Serpent scale. Gather scales from serpents in the basket. Gently. |
-| 10 | **Skilful works** | 140,000 | 300 motor, 200 heavy frame | Fires, halls and refineries can be raised to III, serpent baskets to II. |
-| 10 | **Logic cores** | 270,000 | 1,500 circuit, 400 motor | Logic core. A machine that thinks. Tell no one. |
+| 10 | **Skilful works** | 140,000 | 150 motor, 80 heavy frame | Fires, halls and refineries can be raised to III, serpent baskets to II. |
+| 10 | **Logic cores** | 270,000 | 1,500 circuit, 400 motor | Logic core, Cunning work. A machine that thinks. Tell no one. |
 | 10 | **Mighty harvesters** | 380,000 | 300 heavy frame, 40 logic core | They dig twice as fast again. Enormous hoppers. |
-| 11 | **Boughs over the wall** | 230,000 | 40 logic core, 400 motor | Wind flowers and sunflowers can be raised to III. |
-| 11 | **Watch in the night** | 250,000 | 60 logic core, 250 heavy frame | The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce. |
+| 11 | **Boughs over the wall** | 180,000 | 20 logic core, 200 motor | Wind flowers and sunflowers can be raised to III. |
+| 11 | **Watch in the night** | 200,000 | 30 logic core, 100 heavy frame | The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce. |
 | 11 | **Behemoth** | 600,000 | 350 heavy frame, 300 motor, 60 logic core | Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back. |
 | 11 | **Living water** | 680,000 | 800 manna essence, 60 serpent scale, 100 logic core | Living water. Whoever drinks shall never thirst. Mostly they see rushing streams. |
 | 12 | **Pillar of fire** | 540,000 | 400 heavy frame, 120 logic core | Pillar of fire. To give them light, by day and night. |
-| 13 | **Light of the camp** | 440,000 | 200 logic core, 300 manna essence | Bushes and pillars of fire can be raised to III. |
-| 13 | **Perfect works** | 500,000 | 250 logic core, 400 manna essence | Fires, halls and refineries can be raised to IV, serpent baskets to III. |
+| 13 | **Light of the camp** | 180,000 | 60 logic core, 100 manna essence | Bushes and pillars of fire can be raised to III. |
+| 13 | **Perfect works** | 200,000 | 80 logic core, 120 manna essence | Fires, halls and refineries can be raised to IV, serpent baskets to III. |
 | 13 | **Deep drilling** | 1,000,000 | 600 heavy frame, 250 logic core, 600 manna essence | Spires work three times faster. |
 | 14 | **Leviathan** | 1,600,000 | 700 heavy frame, 300 logic core, 400 motor | Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it. |
 | 14 | **The Colossus** | 2,400,000 | 60 living water, 800 heavy frame | Colossus of the Messiah. They asked for a statue. You asked for a bigger one. |
@@ -112,12 +112,14 @@ Psalms are research without an end. Each can be learned again and again at the s
 | 7 | **Psalm of Harvest** | 34,000 | 400 refined manna, 120 fireforged steel | Harvesters and spires dig 5 % faster. |
 | 7 | **Psalm of Shelter** | 30,000 | 200 fireforged steel, 60 circuit | Eyes, great bows and watchmen strike 10 % harder. |
 | 8 | **Psalm of Plenty** | 48,000 | 500 pot of manna, 200 glass | The market takes 5 % more before prices fall. |
+| 11 | **Psalm of Skill** | 60,000 | 40 cunning work | Whatever is raised to II or higher works 5 % faster. |
 
 <!-- /data -->
 
 - Every verse costs 1.38 times the talents and 1.19 times the goods of the one before. The fifth costs 3.6 times the talents of the first.
 - Verses add up: five verses of Labour make machines 20 % faster.
 - Labour speeds up miners and everything that crafts. Manna spires count with Harvest instead.
+- Skill speeds up only the miners, pumps, lilies and crafting buildings that are raised to [tier](tiers.md) II or higher, on top of Labour. They draw no more power for it. Streams, spires and eyes do not get faster.
 
 ## Gear
 

@@ -231,6 +231,19 @@ impl Space {
         if !sane(&p) { return f32::INFINITY; } let mut m = f32::INFINITY; let o = [(cell(p[0]) - 2) as f32 * CELL, (cell(p[2]) - 2) as f32 * CELL];
         self.each([p[0], p[2]], 2, |i, j, w, c, up| for s in c { if s.lo + up > p[1] + TALL - 0.3 { if s.lo + up < m && long(gap(p[0] - o[0] - i as f32 * CELL, p[2] - o[1] - j as f32 * CELL, &w.part(s.b))) < HEAD { m = s.lo + up; } break; } }); m
     }
+    /// The wall beside a body, no further than `far` from its middle: the way out of it and how far it is. It reaches from the knee over the hip, and
+    /// is wide enough to run along: no pole. Felt with a wide ball, so that one runs along battlements and joints as along something smooth.
+    fn beside(&self, p: P3, far: f32) -> Option<(P2, f32)> {
+        const LONG: f32 = 0.7; const KNEE: f32 = 0.6; const HIP: f32 = 1.2; const BALL: f32 = 0.6; const SIDE: f32 = 0.4; const FLAT: f32 = 0.25; // metres. SIDE: how far to both sides the ball is laid on, FLAT: how much further than the nearest what counts for the width may be
+        if !sane(&p) || far.is_nan() || self.all.is_empty() { return None; } let r = (far.clamp(0.0, 1.0) / CELL).ceil() as i32 + 2; let o = [(cell(p[0]) - r) as f32 * CELL, (cell(p[2]) - r) as f32 * CELL]; let q = [p[0] - o[0], p[2] - o[1]]; let mut l: Vec<Edge> = Vec::with_capacity(96);
+        self.each([p[0], p[2]], r, |i, j, w, c, up| if let Some(s) = c.iter().find(|s| s.hi + up > p[1] + HIP) { if s.lo + up < p[1] + KNEE { l.push((i, j, w.part(s.b))); } });
+        let to = |q: P2, e: &Edge| gap(q[0] - e.0 as f32 * CELL, q[1] - e.1 as f32 * CELL, &e.2); let near = |q: P2| l.iter().map(|e| to(q, e)).fold((f32::MAX, [0.0; 2]), |m, v| { let d = long(v); if d < m.0 { (d, v) } else { m } });
+        let (m, v) = near(q); if m >= far || m < HAIR { return None; } let mut n = [v[0] / m, v[1] / m]; let mut d = m;
+        for _ in 0..2 {
+            let c = [q[0] + n[0] * BALL, q[1] + n[1] * BALL]; let at = |s: f32| near([c[0] - n[1] * s, c[1] + n[0] * s]).0; let s = ((at(SIDE) - at(-SIDE)) / (2.0 * SIDE)).clamp(-0.9, 0.9); let k = (1.0 - s * s).sqrt(); d = at(0.0) - BALL; n = [n[0] * k - n[1] * s, n[1] * k + n[0] * s];
+        }
+        let (a, b) = l.iter().map(|e| to(q, e)).filter(|v| v[0] * n[0] + v[1] * n[1] < m + FLAT).fold((f32::MAX, f32::MIN), |(a, b), v| { let t = v[1] * n[0] - v[0] * n[1]; (a.min(t), b.max(t)) }); (b - a >= LONG).then_some((n, d))
+    }
     /// Where a body comes to that wants to go that way.
     fn slide(&self, from: P3, mv: P2, step: f32) -> P2 {
         let start = [from[0], from[2]]; let all = long(mv); if !sane(&from) || !sane(&mv) || step.is_nan() || self.all.is_empty() { return if sane(&mv) { [start[0] + mv[0], start[1] + mv[1]] } else { start }; }
@@ -319,6 +332,8 @@ impl NativeSolid {
     #[func] fn pent(&self, p: Vector3, floor: f32, hop: f32) -> bool { self.s.pent(p3(p), floor, hop) }
     /// Height of the lowest thing over the head, INF for none.
     #[func] fn head(&self, p: Vector3) -> f32 { self.s.head(p3(p)) }
+    /// The wall beside a body, up to `far` metres from its middle: xz the way out of it, y how far it is, ZERO for none. A pole does not count.
+    #[func] fn beside(&self, p: Vector3, far: f32) -> Vector3 { self.s.beside(p3(p), far).map_or(Vector3::ZERO, |(n, d)| Vector3::new(n[0], d, n[1])) }
     /// How far the camera can go that way, `far` when nothing is in between. A pole does not count.
     #[func] fn reach(&self, from: Vector3, way: Vector3, far: f32) -> f32 { self.s.reach(p3(from), p3(way), far) }
 }
@@ -457,6 +472,22 @@ mod tests {
         let s = one(2, &[pillar([0.0, 0.0], 0.075, 3.0), cuboid([1.2, 0.0, -1.9], [1.5, 3.0, 1.9])].concat()); let r = s.reach([-1.8, 1.5, 0.0], [1.0, 0.0, 0.0], 5.0); assert!(near(r, 3.0, 0.14), "past the pole to the wall: {r}");
         assert_eq!(s.reach([-1.8, 1.5, 0.0], [1.0, 0.0, 0.0], 2.0), 2.0); assert_eq!(s.reach([-1.8, 1.5, 0.0], [0.0, 0.0, 2.0], 5.0), 5.0); assert_eq!(s.reach([-1.8, 3.4, 0.0], [1.0, 0.0, 0.0], 5.0), 5.0, "over it");
         for deg in (0..180).step_by(15) { let a = (deg as f32).to_radians(); let s = one(4, &turned(cuboid([-3.0, 0.0, 0.0], [3.0, 3.0, 0.3]), a)); for x in 0..20 { let x = x as f32 * 0.2 - 2.0; let r = s.reach([x * a.cos() + a.sin(), 1.5, x * a.sin() - a.cos()], [-a.sin(), 0.0, a.cos()], 4.0); assert!(r > 0.8 && r < 1.2, "a wall at {deg} degrees, {x}: {r}"); } }
+    }
+    /// Along any wall, on either side of it, its way out and the metres to it. Nothing of a pole, a low wall, a beam over the head, or past the end.
+    #[test]
+    fn walls_beside() {
+        let mut worst = (0.0f32, 0.0f32, 0.0f32); for deg in (0..180).step_by(5) {
+            let a = (deg as f32).to_radians(); let s = one(6, &turned(cuboid([-5.5, 0.0, 0.0], [5.5, 3.0, 0.4]), a)); let (sn, cs) = a.sin_cos();
+            for (z, side) in [(-0.45f32, -1.0f32), (-0.3, -1.0), (-0.7, -1.0), (0.85, 1.0)] { let (mut lo, mut hi) = (9.0f32, 0.0f32); for i in 0..60 { let x = i as f32 * 0.1 - 3.0;
+                let (n, d) = s.beside([x * cs - z * sn, 0.4, x * sn + z * cs], 0.8).unwrap_or_else(|| panic!("{deg} at {x} {z}: none")); let near = if side < 0.0 { -z } else { z - 0.4 };
+                worst.0 = worst.0.max((d - near).abs()); worst.1 = worst.1.max((n[0] * -sn * side + n[1] * cs * side).clamp(-1.0, 1.0).acos().to_degrees()); assert!((long(n) - 1.0).abs() < 1e-4); (lo, hi) = (lo.min(d), hi.max(d));
+            } worst.2 = worst.2.max(hi - lo); }
+            assert!(s.beside([-sn * -1.0, 0.0, -cs], 0.8).is_none() && s.beside([-0.45 * -sn, 1.9, -0.45 * cs], 0.8).is_none(), "{deg}: too far, or it ends at the hip");
+        }
+        println!("off by {} m, {} degrees, uneven by {} m", worst.0, worst.1, worst.2); assert!(worst.0 < 0.07 && worst.1 < 3.0 && worst.2 < 0.04, "{worst:?}");
+        let s = one(2, &pillar([0.0, 0.0], 0.2, 3.0)); assert!(s.beside([0.5, 0.0, 0.0], 0.8).is_none(), "a pole"); let s = one(2, &pillar([0.0, 0.0], 1.0, 3.0)); let (n, d) = s.beside([1.1, 0.0, 1.1], 0.8).unwrap(); assert!(near(d, 0.556, 0.03) && near(n[0], n[1], 0.06), "round: {n:?} {d}");
+        let s = one(2, &cuboid([-1.9, 0.0, -0.2], [1.9, 1.0, 0.2])); assert!(s.beside([0.0, 0.0, 0.6], 0.8).is_none(), "low"); let s = one(2, &[cuboid([-1.9, 1.9, -0.2], [1.9, 2.6, 0.2]), cuboid([-1.9, 0.0, -0.2], [-1.6, 2.6, 0.2])].concat()); assert!(s.beside([0.5, 0.0, 0.6], 0.8).is_none(), "a beam");
+        let s = one(2, &cuboid([-1.0, 0.0, -1.0], [1.0, 3.0, 1.0])); assert!(s.beside([0.0, 0.0, 1.5], 0.8).is_some() && s.beside([1.3, 0.0, 1.5], 0.8).is_none() && s.beside([0.0, 0.0, 0.0], 0.8).is_none(), "beside its corner, or in it");
     }
     /// A foot in a wall, a machine built beside you: standing still is enough to come out. Whoever is free stays where they are.
     #[test]

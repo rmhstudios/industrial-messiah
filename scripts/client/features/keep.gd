@@ -5,7 +5,7 @@ extends Feature
 signal at_gate(id: String, at: Transform3D)   ## you stand before a standing keep for the first time in this world, for whoever plays a scene there
 
 const FAR_AT := 150.0; const BACK := 10.0    ## metres to the middle beyond which only the shape is drawn, and how much further it takes to change back
-const LAMPS := [6, 8]; const LIT := 90.0; const FADE := 3.5   ## lamps that cast shadows and lamps that do not, metres up to which one is lit, how much of it comes or goes in a second
+const LAMPS := [6, 8]; const LIT := 90.0; const SHADOWED := 35.0; const FADE := 3.5   ## lamps that cast shadows and lamps that do not, metres up to which one is lit and up to which it casts, how much of it comes or goes in a second
 const DOOR := 0.4                            ## seconds in which the light changes under a door
 
 var K: Dictionary = load("res://scripts/data.gd").get_script_constant_map().get("KEEPS", {})   ## Data.KEEPS: how long to hold, how near to stand, seals. The host judges all of it
@@ -21,7 +21,7 @@ var _ring := UI.Ring.new(54.0)
 
 func _ready() -> void:
 	for k in Keeps.IDS: var v := KeepView.new(); add_child(v); v.build(w.terrain, k); v.visible = false; keeps[k] = v; _rooms[k] = KeepView.chambers(k); _seen[k] = {}
-	for i in LAMPS[0] + LAMPS[1]: var l := OmniLight3D.new(); l.visible = false; l.omni_attenuation = 1.1; l.light_specular = 0.4; l.shadow_enabled = i < LAMPS[0]; add_child(l); _slots.append([l, [], 0.0])
+	for i in LAMPS[0] + LAMPS[1]: var l := OmniLight3D.new(); l.visible = false; l.omni_attenuation = 1.1; l.light_specular = 0.4; l.shadow_enabled = i < LAMPS[0]; l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID; l.distance_fade_enabled = true; l.distance_fade_begin = LIT; l.distance_fade_shadow = SHADOWED; add_child(l); _slots.append([l, [], 0.0])
 	var k_ := UI.Keys.make("{use}", 16, 0.5); k_.set_anchors_preset(Control.PRESET_FULL_RECT); k_.size_flags_vertical = Control.SIZE_FILL; _ring.add_child(k_); _ring.color = UI.SPICE; _ring.visible = false; w.hud.main.add_child(_ring)
 	Settings.changed.connect(_opts); _opts()
 func _opts() -> void: for i in LAMPS[0]: _slots[i][0].shadow_enabled = Settings.v.shadow > 0

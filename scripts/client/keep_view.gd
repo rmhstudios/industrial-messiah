@@ -108,7 +108,9 @@ static func _hall(o: Dictionary, x: Array) -> void:
 
 # ---------------------------------------------------------------- one keep in the world
 const CELL := 12.0        ## metres a side of the squares a keep is cut into, so that what is behind you is not drawn
-const INNER := 90.0       ## metres to a square beyond which what lies under its roofs is left out
+const RARE := 10          ## a model with no more pieces than this is not cut: a draw for each square would cost more than it saves
+const FLAT: Array[String] = ["floor", "shaft", "post", "bones", "rubble", "hanging", "shield", "chain", "slime", "brink", "drop", "line", "swag"]   ## what lies or hangs so close that its shadow is not worth a draw
+const INNER := 48.0       ## metres to a square beyond which what lies under its roofs is left out
 const MOVES: Array[String] = ["bar", "leaf", "grate", "bonds", "bonds_broken", "casket", "veil", "veil_cut", "veil_burnt", "hammer", "bellows_skin", "wheel", "shutter", "mantlet", "fire"]   ## kinds that do not stand still
 const PACE := {bar = 1.8, leaf = 0.55, grate = 0.8, bonds = 8.0, lid = 1.4, shutter = 2.2, fall = 0.3}   ## how much of each way is gone in a second
 const BEAT := {hammer = 3.2, breath = 4.4}   ## seconds of one round of a hammer and of the fire under the gratings, on `NativeEnts.beat`, the clock everybody shares
@@ -205,12 +207,12 @@ func build(ter: Terrain, keep: String) -> void:
 			for q: Dictionary in parts(n, house): var i := _multi(near, q.mesh, L[n].map(func(t): return t * q.xf), k != "fire"); _mm[k].append([i.multimesh, q]); _rest.append([i, _late(i, L[n][0].origin)])
 		for t: Transform3D in L[n]:
 			var c := Keeps.tile(Vector2(t.origin.x, t.origin.z)); var stays := n == "camps/altar" or k.begins_with("floor") and yard.has(c); var hid := covered(id, n, t)
-			if not k in MOVES: still.get_or_add([n, Vector2i((Vector2(t.origin.x, t.origin.z) / CELL).floor()), stays, hid], []).append(t)
+			if not k in MOVES: still.get_or_add([n, Vector2i((Vector2(t.origin.x, t.origin.z) / CELL).floor()) if L[n].size() > RARE else Vector2i.ZERO, stays, hid], []).append(t)
 			var d := distant(n); if d != "" and not hid and (not k in MOVES or k == "fire"): away.get_or_add([d, stays, k == "fire"], []).append(t)
 	for key: Array in still:
 		var l: Array = still[key]
 		for q: Dictionary in parts(key[0], house):
-			var i := _multi(near, q.mesh, l.map(func(t): return t * q.xf), not key[0].contains("floor") and not key[0].contains("shaft")); if key[3]: i.visibility_range_end = INNER; i.visibility_range_end_margin = 6.0
+			var i := _multi(near, q.mesh, l.map(func(t): return t * q.xf), not FLAT.any(func(f): return key[0].contains(f))); if key[3] and L[key[0]].size() > RARE: i.visibility_range_end = INNER; i.visibility_range_end_margin = 6.0
 			if not key[2]: _rest.append([i, _late(i, l[0].origin)])
 	for key: Array in away:
 		var l: Array = away[key]

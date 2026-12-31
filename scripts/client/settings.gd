@@ -12,7 +12,7 @@ const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
 const DEFS := {
-	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
+	upscaler = ["Upscaling", "Display", "opt", 1, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 1, 1, 0], "FSR 2.2 and MetalFX Temporal make thin lines shimmer. MetalFX needs a Mac."],
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
@@ -21,7 +21,7 @@ const DEFS := {
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
-	aa = ["Edge smoothing", "Display", "opt", 0, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 0, 0, 0], "Leave off with FSR 2.2, which already does it."],
+	aa = ["Edge smoothing", "Display", "opt", 2, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 2, 2, 2], "Leave off with FSR 2.2, which already does it. TAA makes thin lines shimmer."],
 	bg = ["Limit to 15 fps in background", "Display", "bool", true, [], [], ""],
 	shadow = ["Shadow quality", "Lighting", "opt", 3, ["Off", "Low", "Medium", "High", "Ultra"], [0, 1, 2, 3, 4], ""],
 	shadow_dist = ["Shadow distance", "Lighting", "range", 260, [40, 600, 1], [60, 90, 160, 260, 420], ""],
@@ -105,6 +105,7 @@ func _ready() -> void:
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
+	elif preset >= 0: use_preset(preset, false, false)   # what a preset means may have changed with the version
 	apply()
 
 ## The paint texture was `brush` up to 0.5.1 and `canvas` up to 0.6.0, on by default: too restless a picture. What was saved under those names is let go on purpose, so that it is calm once for everybody.
@@ -165,7 +166,6 @@ func put(k: String, val) -> void:
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
-	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
 
 func apply() -> void:
@@ -185,12 +185,14 @@ var scene: Viewport; var shown := 1; var world_ms := 0.0
 func view(vp: Viewport) -> void:
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
-	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if up > 0 or auto else v.scale)
+	# These two shift the picture by a part of a pixel from frame to frame and mix it with the ones before, but not where outlines are: those jump. At full size there is nothing to upscale, so nobody has to put up with that
+	var smooth: int = v.aa; if up in [2, 4] and v.scale >= 1.0 and not (auto or v.dynres): up = 0; smooth = 2 if smooth in [0, 3] else smooth
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if v.upscaler > 0 or auto else v.scale)
 	vp.fsr_sharpness = 0.3
-	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.aa] if v.aa < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.use_taa = v.aa == 3 and up != 2 and up != 4
-	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][v.aa - 4] if v.aa > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
+	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][smooth] if smooth < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = smooth == 3 and up != 2 and up != 4
+	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][smooth - 4] if smooth > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
 func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
 ## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame

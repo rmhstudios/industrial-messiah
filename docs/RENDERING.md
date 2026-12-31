@@ -126,7 +126,7 @@ What it has found so far, and the rules that follow:
 
 ## Upscaling
 
-FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
+FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. No preset uses it, nor MetalFX Temporal or TAA: they shift the picture by a part of a pixel from frame to frame, and outlines, which are drawn after the solid things, jump with it. With the camera still 2.4 % of a distant view changed by more than 30 of 255 from one picture to the next, 0.6 % with SMAA. At full size `Settings.view` takes SMAA in their place. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
 
 ## Frame generation
 

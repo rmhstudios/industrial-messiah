@@ -38,7 +38,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 
 | Page | Option |  |
 |---|---|---|
-| Display | **Upscaling** | FSR 2.2 looks best. MetalFX needs a Mac. |
+| Display | **Upscaling** | FSR 2.2 and MetalFX Temporal make thin lines shimmer. MetalFX needs a Mac. |
 | Display | **Render scale** | Resolution of the 3D world before upscaling. Lower is faster. |
 | Display | **Dynamic resolution** | Lowers render scale to hold the target frame rate. Always on with the automatic preset. |
 | Display | **Target frame rate** | Only for dynamic resolution. |
@@ -47,7 +47,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Display | **Frame rate limit** |  |
 | Display | **V-Sync** |  |
 | Display | **Window** |  |
-| Display | **Edge smoothing** | Leave off with FSR 2.2, which already does it. |
+| Display | **Edge smoothing** | Leave off with FSR 2.2, which already does it. TAA makes thin lines shimmer. |
 | Display | **Limit to 15 fps in background** |  |
 | Lighting | **Shadow quality** |  |
 | Lighting | **Shadow distance** |  |

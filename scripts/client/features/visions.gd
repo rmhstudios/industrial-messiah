@@ -6,9 +6,10 @@ extends Feature
 const V := Data.VISIONS; const Rules := preload("res://scripts/sim/parts/visions.gd")
 const TONES := {gild = "ffc24d", white = "ffe3a0", steel = "d9e4ff", copper = "ff9a5c", dark = "8f86c8", brick = "ff7f5e"}
 ## Skies: near the ground, above, clouds, the dusk over what is near and how much, from how near to how far the world fades, stars.
-const SKIES := {bones = ["b98a92", "3a2440", "8d6a7c", "20101f", 0.42, Vector2(34, 58), 0.0], wheels = ["3f3f8e", "0d1040", "c97f4a", "100f2c", 0.55, Vector2(30, 56), 1.0], statue = ["b8402f", "34102e", "dd6448", "2a0c1a", 0.55, Vector2(40, 74), 0.0],
-	writing = ["2e161e", "120a18", "3c1d22", "140812", 0.62, Vector2(12, 26), 0.0], ladder = ["dfa865", "5b5a9c", "f0cf98", "2e2342", 0.45, Vector2(30, 60), 0.35]}
+const SKIES := {bones = ["a08088", "2f2238", "6f5a68", "20101f", 0.42, Vector2(34, 58), 0.0], wheels = ["3f3f8e", "0d1040", "c97f4a", "100f2c", 0.55, Vector2(30, 56), 1.0], statue = ["b8402f", "34102e", "dd6448", "2a0c1a", 0.55, Vector2(40, 74), 0.0],
+	writing = ["2e161e", "120a18", "3c1d22", "140812", 0.62, Vector2(12, 26), 0.0], ladder = ["cda88a", "5f64a4", "e6d2b8", "2e2342", 0.45, Vector2(30, 60), 0.35]}
 const FORE := ["wheels", "statue", "ladder"]   ## nothing of the world stands before these: they are seen, not there
+const FREE := 22.0   ## metres before it where nothing should stand
 const PITCH := {bones = -0.05, wheels = 0.26, statue = 0.24, writing = 0.06, ladder = 0.24}
 const BONES := ["pelvis", "chest", "skull", "upperarm", "upperarm", "forearm", "forearm", "thigh", "thigh", "shin", "shin", "spear", "shield"]
 const RANKS := Vector2i(13, 8); const STEPS := 150; const ANGELS := 12; const HIGH := 13.0; const BIG := 1.6; const FAR := -52.0   ## the wheels hang, the statue's size and how far off
@@ -77,12 +78,12 @@ func _make_bones(n: Node3D, l: Array) -> void:
 		_bits.host.append(_many(n, mesh, RANKS.x * RANKS.y))
 	_motes(n, Vector3(0, 1.4, -17), Vector3(17, 1.8, 14), 150, {size = 0.03, up = 1.0, tone = "ffd9a0"}); _bits.breath = _glow(n, Vector3(0, 1.0, -44), 30.0, 0.0, "ffcf9a", 45)
 func _make_wheels(n: Node3D, l: Array) -> void:
-	var by := {gild = {metal = 0.75, body = 0.97, deep = "8a3a2c"}, dark = {tone = "3a2349", edge = "6a3c5c", body = 1.0, power = 0.9}, white = {tone = "fff2cc", body = 0.97}}; var P := _model("wheels", l, {grain = 0.6, tone = "ffb638"}, by); var hang := Node3D.new(); n.add_child(hang); _bits.hang = hang; _bits.rims = []
+	var by := {gild = {tone = "e8982a", metal = 0.9, body = 0.97, deep = "7a2c24"}, dark = {tone = "3a2349", edge = "6a3c5c", body = 1.0, power = 0.9}, white = {tone = "fff2cc", body = 0.97}}; var P := _model("wheels", l, {grain = 0.6, tone = "e8982a"}, by); var hang := Node3D.new(); n.add_child(hang); _bits.hang = hang; _bits.rims = []
 	for k: String in ["outer", "outer", "inner", "inner"]: var h := Node3D.new(); hang.add_child(h); _put(h, P[k][0]); _bits.rims.append(h)
 	_bits.core = _glow(hang, Vector3.ZERO, 3.2, 0.6, "ffe2a0"); _bits.halo = _glow(hang, Vector3.ZERO, 15.0, 0.14); _bits.beam = _shaft(n, -0.3, HIGH, 2.6, 0.9, 0.3, 0.6); _bits.pool = _glow(n, Vector3.ZERO, 5.0, 0.2); _motes(n, Vector3(0, 5, -24), Vector3(4, 5, 4), 90, {size = 0.05, up = 1.5})
 	var j := []; var J := _model("jars", j, {grain = 1.2, tone = "ff9c58", deep = "8a3a4a", body = 0.96}, {gold = {tone = "ffc24d", metal = 1.0}, cloth = {tone = "ffe9c8"}}); _bits.jar_mats = j; _bits.jars = _put(n, J.body[0]); (l as Array).append_array(j)
 func _make_statue(n: Node3D, l: Array) -> void:
-	var by := {gild = {tone = "ffb52e", deep = "9a3a1c", metal = 1.0}, steel = {tone = "dfe6f6", deep = "5a5a92", edge = "ffffff", metal = 1.0}, copper = {tone = "e27a34", deep = "7a2430", edge = "ffd9a0", metal = 1.0}, dark = {tone = "5b5670", deep = "4a3a66", edge = "cfc6ec", metal = 1.0}, brick = {tone = "c8694a", deep = "6a2a34", edge = "e8a07c", grit = 1.0}, white = {tone = "e9d8d0", deep = "8c6a86", grit = 0.55}}
+	var by := {gild = {tone = "e39a1e", deep = "8a3414", metal = 1.0}, steel = {tone = "9aa6c8", deep = "4a4a80", edge = "ffffff", metal = 1.0}, copper = {tone = "b8552c", deep = "6a2028", edge = "ffd9a0", metal = 1.0}, dark = {tone = "5b5670", deep = "4a3a66", edge = "cfc6ec", metal = 1.0}, brick = {tone = "c8694a", deep = "6a2a34", edge = "e8a07c", grit = 1.0}, white = {tone = "e9d8d0", deep = "8c6a86", grit = 0.55}}
 	var P := _model("statue", l, {grain = 0.35, body = 1.0}, by); var king := Node3D.new(); n.add_child(king); _bits.king = king; _bits.body = _put(king, P.body[0]); _bits.bits = []; _bits.rock = _put(n, P.rock[0]); king.scale = Vector3.ONE * BIG
 	var i := 0; for k: String in P:
 		if not (k.begins_with("p") and k.substr(1).is_valid_int()): continue
@@ -121,6 +122,8 @@ func _choose(k: String, at: Vector2, d: Dictionary) -> Vector2:
 	for i in 24:
 		var v := Vector2.from_angle(i * TAU / 24.0); var off := 2.0 * (1.0 - v.dot(to)) * float(to != Vector2.ZERO)
 		for j in range(1, 9): for x: float in [-wide, 0.0, wide]: var q := at + v * j * (4.5 if k in ["bones", "wheels"] else 2.0) + v.orthogonal() * x; var y := w.terrain.height(q.x, q.y); off += absf(y - h) * 0.12 + 2.0 * float(w.terrain.wet(q.x, q.y))
+		if off >= best: continue
+		for x: float in [-2.5, 2.5]: var q := at + v * 2.0 + v.orthogonal() * x; var e: Vector3 = w.solid.slide(Vector3(q.x, h, q.y), Vector3(v.x, 0, v.y) * FREE, 0.4); off += maxf(0.0, FREE - 2.0 - Vector2(e.x, e.z).distance_to(q)) * 0.25   # no tree and no wall in between
 		if off < best: best = off; r = v
 	return r
 func begin(k: String, at: Vector2, d: Dictionary, from := 0.0) -> void:
@@ -203,7 +206,7 @@ func _writing(f: float) -> void:
 	var p := Vector3(x, y, -6.82 + lift); _bits.hand.transform = Transform3D(Basis(Vector3.UP, PI).scaled_local(Vector3(-1.15, 1.15, 1.15)), p); _bits.hand.visible = t > 0.6 and t < 8.6; _bits.spark.position = p + Vector3(0, 0, 0.08); _bits.spark.visible = busy_
 	var pm: ShaderMaterial = _bits.pane_mat; pm.set_shader_parameter("show", ease_(t / 1.6)); pm.set_shader_parameter("fade", f); pm.set_shader_parameter("candle", Vector2(0.5 + x / 14.0, 0.5)); _lamp.position = _set.transform * (_all.writing.position + Vector3(x * 0.6, 1.8, -4.6)); _lamp.light_energy = (0.5 + 0.12 * sin(t * 7.0) * sin(t * 3.1)) * ease_(t / 2.0) * f
 func _ladder(f: float) -> void:
-	var lit := t * 36.0; _tell(_bits.steps, "lit", lit)
+	var lit := t * 36.0; _tell(_bits.steps, "come", lit)
 	for i in ANGELS:   # they go up on the one side and come down on the other
 		var up := i % 2 == 0; var q := fposmod((3.0 if up else 13.0) + i * 9.0 + (1.0 if up else -1.0) * t * 1.35, 108.0); var p := step_at(q) + Vector3(1.45 if up else -1.45, 0.02 + 0.08 * absf(sin(q * PI)), 0); var s := ease_((lit - q - 24.0) / 24.0); var b := Transform3D(Basis(Vector3.UP, 0.0 if up else PI).scaled(Vector3.ONE * 1.25), p); var c := Color(s, i * 0.13, 0, 0)
 		_bits.angels[0].set_instance_transform(i, b); _bits.angels[0].set_instance_custom_data(i, c)

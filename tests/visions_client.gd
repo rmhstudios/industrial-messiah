@@ -16,6 +16,7 @@ func _kneel(r: Dictionary, on: bool) -> void: r.p.kneel_t = 1e9 if on else 0.0; 
 func _seen(kind: String) -> void:
 	var r := await _dusk(["Ada", "Ben"], kind); var f = r.f; var p: Player = r.p; var w: World = r.w; ok(f._light.visible and f._spots().size() > 0 and f.marks().size() == 1, "%s: a light, and marked" % kind)
 	_to(r, r.v.light.at + Vector2(1, 0)); r.go.call(0.3); ok("kneel" in f.tip() and f.marks().is_empty(), "%s: it says how" % kind); _kneel(r, true); r.go.call(1.4); ok(f.kind == kind and f._set.visible and f._veil.visible and not f._light.visible and f._all[kind].visible, "%s: it is seen" % kind); var bare: int = f._bare.size(); ok(bare > 0, "%s: no plants before it: %d" % [kind, bare])
+	var us := Time.get_ticks_usec(); var way: Vector2 = f._choose(kind, Vector2(f.where.x, f.where.z), {}); print("    a way of looking found in %d us: %s" % [Time.get_ticks_usec() - us, way])
 	r.go.call(2.4); ok(absf(angle_difference(p.yaw, atan2(-f._way.x, -f._way.y))) < 0.3, "%s: one looks that way" % kind); p.yaw += 1.0; var was := p.yaw; r.go.call(0.5); ok(absf(angle_difference(p.yaw, was)) < 0.05, "%s: and may look elsewhere" % kind); ok(p.control, "one may move")
 	for n: Node3D in f._all[kind].find_children("*", "Node3D", true, false): if not n.transform.is_finite(): ok(false, "%s: %s is nowhere" % [kind, n.name])
 	r.go.call(11.0); ok(f.kind == "" and not f._set.visible and not f._veil.visible and f._bare.is_empty() and not f._sound.playing, "%s: and over" % kind); ok(r.v.signs.has(kind) and f.now.has(kind), "%s: it holds" % kind)

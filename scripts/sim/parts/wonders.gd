@@ -128,7 +128,7 @@ func take(d: Dictionary) -> void:
 	if d.get("called") is Dictionary: for k in d.called: if _known(k) and d.called[k] is int: called[str(k)] = mini(d.called[k], s.day())
 	if d.get("on") is Dictionary: for k in d.on: if _known(k) and d.on[k] is Dictionary: _again(str(k), d.on[k])
 static func _known(k: Variant) -> bool: return (k is String or k is StringName) and D.has(k)
-static func _spot(x: Variant) -> bool: return x is Vector2 and x.is_finite() and maxf(absf(x.x), absf(x.y)) <= 1000.0
+static func _spot(x: Variant) -> bool: return x is Vector2 and x.is_finite() and maxf(absf(x.x), absf(x.y)) <= Data.WORLD * 0.5
 func _again(k: String, o: Dictionary) -> void:
 	if not (o.get("t") is float and is_finite(o.t) and o.t > 0.0 and o.get("who") is String): return
 	var r := {t = minf(o.t, D[k].last), who = o.who}

@@ -7499,7 +7499,7 @@ func test_seize_way() -> void:
 	c = m.center() + Vector2(-12, 0); o = go.call(c, 6.0, [Vector3(40, 0, 0)]); ok(s._tile(o.pos) == null and o.pos.x < m.center().x, "it does not fly through one: %s" % [o.pos - m.center()]); s.fac.remove(m)
 	s.players[2].pos = s.terrain.at(Vector2(60, 60)); s.request(2, "build", ["room", Vector2i(28, 28), 0]); ok(s.fac.has_room(), "a room"); c = Vector2(59, 59); o = go.call(c, 20.0, [Vector3.ZERO]); ok(s.fac.piece(Factory.tile(s.terrain.at(o.pos)), 1) == null and o.pos.distance_to(c) < 8.0, "nor through a roof into a room: %s" % [o.pos - c])
 	for i in 24: c = Vector2(50, 59); o = go.call(c, 5.0, [Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 24.0) * 60.0]); if s._tile(o.pos) or s.fac.piece(Factory.tile(s.terrain.at(o.pos)), 1): ok(false, "in a building at %s" % o.pos)
-	c = Vector2(970, 0); o = go.call(c, 200.0, [Vector3(75, 0, 0)]); ok(o.pos.x <= 985.5, "nor out of the world: %.0f" % o.pos.x)
+	var rim := Data.WORLD * 0.5 - 39.0; c = Vector2(rim - 15.0, 0); o = go.call(c, 200.0, [Vector3(75, 0, 0)]); ok(o.pos.x <= rim + 0.5, "nor out of the world: %.0f" % o.pos.x)
 ## However a hold ends early, nobody is left up there.
 func test_seize_ends() -> void:
 	var ends := {"gets off": func(s: Sim, _e): s.request(1, "exit", []), "dies": func(s: Sim, _e): s.kill_player(s.players[1]), "leaves": func(s: Sim, _e): s.leave(1), "loses the eagle": func(s: Sim, e): s.ents.erase(e.id), "is called into a game": func(s: Sim, _e): s.parts.games._add(s.players[1]); s.parts.games._fetch(s.players[1], s.parts.games.who[1]); s.parts.games.who.clear(), "sits in it no more": func(_s, e): e.driver = 0}

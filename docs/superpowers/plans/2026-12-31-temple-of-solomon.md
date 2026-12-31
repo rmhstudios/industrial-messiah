@@ -48,4 +48,4 @@ The stages come in the order of the building, the gifts in the order the crew ch
 
 ## Balance
 
-No gift touches a key that earns: `strike`, `stores`, `pace`, `thirst`, `land_heal`, `serpent_ears`, `draw`. `tests/balance_sim.gd` learns `temple=N` (N: order of the gifts) and `temple=N gifts=1` (nothing to pay, to show how safe the limit is).
+No gift touches a key that earns: `strike`, `stores`, `pace`, `heal`, `land_heal`, `serpent_ears`, `draw`. `tests/balance_sim.gd` learns `temple=N` (N: order of the gifts) and `temple=N gifts=1` (nothing to pay, to show how safe the limit is).

@@ -274,6 +274,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
 | `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
 | `contracts` | Clocks of contracts | `_contracts_second` |
+| `heal` | How fast health comes back by itself. Living land heals as always | `_players` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
 | `sun` | Light for sunflowers | `Sim.sunlight` |
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |

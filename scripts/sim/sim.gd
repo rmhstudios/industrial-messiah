@@ -1085,7 +1085,7 @@ func _players(dt: float) -> void:
 			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; let_go(p); p.pack = {}; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); parts.lazarus.risen(p)
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
-		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0); p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
+		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0 * mod("heal")); p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
 		if p.hp < Data.PLAYER_HP: p.hp = minf(Data.PLAYER_HP, p.hp + Data.LAND.mend * NativeLand.green(p.land) * dt)   # living land heals, also right after a blow
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
 		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < pack_max(p):

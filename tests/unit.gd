@@ -8065,6 +8065,10 @@ func test_temple_stages() -> void:
 		var why: String = w.fac.can_place("temple", Vector2i(x, y)); if hi - lo > 1.2: steep += int(why == "Needs flat rock"); ok(why != "", "%.1f m uneven at %d, %d" % [hi - lo, x, y])
 	ok(steep > 0, "slopes are refused for being slopes, %d of them" % steep)
 
+func test_temple_waters() -> void:
+	var q := temple_(); var s: Sim = q[0]; var t: Temple = q[2]; var p: Sim.P = s.players[1]; s.parts.land.fix(Data.LAND.neither); var won := []
+	for k in 2: p.hp = 20.0; p.hurt_t = 0.0; run(s, 2.0); won.append(p.hp - 20.0); s.request(1, "temple_gift", ["waters"]); heap_(t)
+	ok(won[0] > 0.0 and absf(won[1] / won[0] - 1.0 - Data.TEMPLE.gifts.waters.gain) < 0.05, "still waters heal: %s" % [won])
 ## Streams bring what it wants and not one more, whatever else lies on them, and nothing gets lost.
 func test_temple_stream() -> void:
 	var q := temple_(); var s: Sim = q[0]; var t: Temple = q[2]; var b: Factory.B = q[3]; var f := s.fac; var want := Data.temple_cost(0, 0); var a: String = want.keys()[0]; var k2: String = want.keys()[1]

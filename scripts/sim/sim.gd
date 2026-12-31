@@ -558,8 +558,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out":
 				if not techs.has("autopilot"): toast("Research the %s first" % Data.TECHS.autopilot.name.to_lower(), "bad", peer); return
 				if e.driver == peer: _exit(p)
-				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
-				if e.auto: ach("autopilot"); stats.autos = 1
+				self_drive(e, not e.auto)
 		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [], a[3] if a.size() > 3 and a[3] is Array else null, a[4] if a.size() > 4 else 1, a[5] if a.size() > 5 else -1)
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":   # no serpent of the grass carries anybody, see Brood
@@ -811,6 +810,9 @@ func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
 	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; if raids_won == 0: e.heart = 0.0   # nobody guards or steps aside before you have won your first raid: that is for the blade alone
 	return e
 
+func self_drive(e: Ent, on: bool) -> void:
+	e.auto = on; e.state = "seek"; e.dig = false; e.pad = 0
+	if on: ach("autopilot"); stats.autos = 1
 func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
 	if e: e.driver = 0; e.dig = false; if e.kind == "harvester": e.state = "idle"

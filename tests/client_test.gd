@@ -2814,7 +2814,9 @@ func test_orders_page() -> void:
 	var find := func(what: String) -> Control: return h.win.find_children("*", "Control", true, false).filter(func(c): return c.get_meta("what", "") == what)[0]
 	var o: OptionButton = find.call("of%d" % e.id); o.select(1); o.item_selected.emit(1); o = find.call("at%d" % e.id); ok(o.item_count == 2 and o.get_item_text(1).begins_with("Pad 1"), "the pad has a name: %s" % o.get_item_text(1)); o.select(1); o.item_selected.emit(1)
 	ok(s.parts.orders.of == {e.id: [0, a.id]} and f.row({id = e.id}) == [0, a.id], "both reach the host: %s" % s.parts.orders.of); (find.call("field0") as UI.Switch).flip(); ok(s.parts.orders.shut == [0], "and a field is closed")
-	ok(f.halts({id = e.id, auto = true, state = "idle", x = 0.0}) == "Its field is closed" and f.halts({id = e.id, auto = false, state = "idle", x = 0.0}) == "", "only an autopilot is held by it"); h.close()
+	ok(f.halts({id = e.id, auto = true, state = "idle", x = 0.0}) == "Its field is closed" and f.halts({id = e.id, auto = false, state = "idle", x = 0.0}) == "", "only an autopilot is held by it")
+	var sw: UI.Switch = find.call("auto%d" % e.id); ok(not sw.on, "nobody drives it"); sw.flip(); ok(f.auto(w.ents.view[e.id]), "on at once"); await frames(2); ok(e.auto, "and at the host"); sw.flip(); await frames(2); ok(not e.auto, "off again")
+	var all: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "All on autopilot")[0]; await seconds(0.5); ok(not all.disabled, "there is one to send off"); all.pressed.emit(); await seconds(0.5); ok(e.auto and sw.on and all.disabled, "all are on their way"); h.close()
 	# a guest: an older word of the host does not take it back
 	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; f._close(0, true); w.my_stat()[7] = f._asked - 1; f.state({shut = [0]}); ok(f.shut == [], "it stays open"); w.my_stat()[7] = f._asked; f.state({shut = [0]}); ok(f.shut == [0], "until the host has said so"); Net.multiplayer.multiplayer_peer = line; Net.sim = s; leave(w)
 

@@ -343,11 +343,11 @@ const ITEMS := {
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
 	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
 	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
-	flour = {name = "Manna flour", value = 3.2, depth = 200.0, color = Color("fff3da"), stack = 200},
-	oil = {name = "Olive oil", value = 2.0, depth = 120.0, color = Color("c4c64a"), stack = 100},
-	manna_bread = {name = "Manna bread", value = 7.0, depth = 200.0, color = Color("ffe2ae"), stack = 100},
-	wafer = {name = "Honey wafer", value = 9.0, depth = 200.0, color = Color("ffcf70"), stack = 100},
-	oilcake = {name = "Oil cake", value = 8.0, depth = 200.0, color = Color("d9b04a"), stack = 100},
+	flour = {name = "Manna flour", value = 2.6, depth = 200.0, color = Color("fff3da"), stack = 200},
+	oil = {name = "Olive oil", value = 1.8, depth = 120.0, color = Color("c4c64a"), stack = 100},
+	manna_bread = {name = "Manna bread", value = 5.5, depth = 200.0, color = Color("ffe2ae"), stack = 100},
+	wafer = {name = "Honey wafer", value = 7.6, depth = 200.0, color = Color("ffcf70"), stack = 100},
+	oilcake = {name = "Oil cake", value = 6.8, depth = 200.0, color = Color("d9b04a"), stack = 100},
 }
 
 ## time in seconds for one craft at speed 1.

@@ -1239,7 +1239,10 @@ func _visions_reel() -> void:
 			else: p.ground_speed = 0.0; p.vel = Vector3.ZERO
 			each.call(); me.pos = p.pos; me.stamp = s.time; var o := p.pos - look * back + look.cross(Vector3.UP) * 1.35; o.y = maxf(p.pos.y + up, w.terrain.height(o.x, o.z) + 0.8); var to := p.pos + look * 12.0 + Vector3.UP * (1.2 + 12.0 * tan(rise)); if eye[0] == Vector3.ZERO: eye[0] = o; eye[1] = to
 			eye[0] = eye[0].lerp(o, 0.16); eye[1] = eye[1].lerp(to, 0.10); cam.fov = 62.0; cam.look_at_from_position(eye[0], eye[1])
-			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "_%04d.jpg" % n[0], 0.95); n[0] += 1
+			var had := FileAccess.file_exists(out + "_%04d.jpg" % (n[0] + 12)); RenderingServer.render_loop_enabled = not had   # a film that was cut short goes on where it ended
+			if had: await get_tree().process_frame
+			else: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "_%04d.jpg" % n[0], 0.95)
+			n[0] += 1
 			if n[0] % 15 == 0: print("SHOT reel ", n[0], " ", w.feature("visions").kind, " ", snappedf(w.feature("visions").t, 0.1))
 	await shoot.call(2.7, 2.8, way3, 4.6, 2.3, 0.02, func(): pass)
 	await shoot.call(1.2, 0.0, way3, 4.6, 2.2, 0.05, func(): p.kneel_t = 1e9; me.anim = Figures.KNEEL)

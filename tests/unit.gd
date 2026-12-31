@@ -934,7 +934,56 @@ func test_chariot_orders() -> void:
 	# two on one line, each where the other wants to go
 	q = line(); s = q[0]; c = q[2]; s.request(1, "chariot_orders", [q[3], [[q[4].id, 2, 120]]]); s.request(1, "build", ["beacon", Vector2i(30, 40), 0]); run(s, 1); s.players[1].pos = s.terrain.at(Vector2(80, 88)); s.request(1, "chariot_buy", [q[5].id]); ok(c.list.size() == 2 and c.list[1].name == "Bidkar", "a second one")
 	s.request(1, "chariot_orders", [c.list[0].id, [[q[5].id, 2, 5]]]); s.request(1, "chariot_orders", [c.list[1].id, [[q[4].id, 2, 5]]]); run(s, 15); ok(c.list[0].say == "Waiting for Bidkar" and c.list[1].say == "Waiting for Jehu" and s.ents[c.list[0].id].state == "wait", "they say for whom: %s, %s" % [c.list[0].say, c.list[1].say])
-	ok(c.state().c[0] == [c.list[0].id, "Jehu", {}, [[q[5].id, 2, 5]], 0, "Waiting for Bidkar"] and c.state().s[q[4].id] == ["Bethel", 0, ""], "what all are told"); var from := [0, 1].map(func(i): return s.ents[c.list[i].id].pos.x); run(s, 120); ok([0, 1].all(func(i): return absf(s.ents[c.list[i].id].pos.x - from[1 - i]) < 12.0), "and one passes over the other")
+	ok(c.state().c[0] == [c.list[0].id, "Jehu", {}, [[q[5].id, 2, 5]], 0, "Waiting for Bidkar", 0] and c.state().s[q[4].id] == ["Bethel", 0, ""], "what all are told"); var from := [0, 1].map(func(i): return s.ents[c.list[i].id].pos.x); run(s, 120); ok([0, 1].all(func(i): return absf(s.ents[c.list[i].id].pos.x - from[1 - i]) < 12.0), "and one passes over the other")
+
+## Four chariots on the line: [sim, chariots, their ids, stop, stop]
+func four() -> Array:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; for x in [20, 30, 40]: s.request(1, "build", ["beacon", Vector2i(x, 40), 0])   # room for one between two lamps
+	run(s, 1.0)
+	for x in [28, 38, 48]: ok(s.fac.rails.put(s.next_ent, x, 40, 1), "room at %d" % x); c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 1)
+	return [s, c, c.list.map(func(v): return v.id), q[4], q[5]]
+## Whether all of these hold the same orders, each their own copy.
+func alike(c, ids: Array) -> bool:
+	var first: Array = c.of(ids[0]).orders
+	return ids.all(func(i): return c.of(i).orders == first and (i == ids[0] or not is_same(c.of(i).orders, first)))
+func test_chariot_share() -> void:
+	var q := four(); var s: Sim = q[0]; var c = q[1]; var ids: Array = q[2]; var a: int = q[3].id; var b: int = q[4].id; var x: int = ids[0]; var y: int = ids[1]; var z: int = ids[2]; var w: int = ids[3]
+	var withs := func() -> Array: return ids.map(func(i): return c.of(i).with)
+	s.request(1, "chariot_orders", [x, [[a, 2, 5], [b, 2, 30]]]); s.request(1, "chariot_copy", [y, x, false]); ok(c.of(y).orders == c.of(x).orders and not is_same(c.of(y).orders, c.of(x).orders) and withs.call() == [0, 0, 0, 0], "a copy: %s" % [c.of(y).orders])
+	s.request(1, "chariot_orders", [x, [[a, 2, 7]]]); ok(c.of(y).orders.size() == 2, "and it stays as it was taken")
+	# shared: one list, changed through any of them
+	s.request(1, "chariot_copy", [y, x, true]); ok(withs.call() == [1, 1, 0, 0] and alike(c, [x, y]) and c.of(y).orders == [[a, 2, 7]], "shared: %s" % [withs.call()]); s.request(1, "chariot_copy", [y, x, true]); s.request(1, "chariot_copy", [x, y, true]); ok(withs.call() == [1, 1, 0, 0], "with whom one shares already nothing changes")
+	s.request(1, "chariot_orders", [w, [[b, 2, 9]]]); s.request(1, "chariot_copy", [z, w, true]); ok(withs.call() == [1, 1, 2, 2] and alike(c, [z, w]), "a second number: %s" % [withs.call()])
+	s.request(1, "chariot_orders", [y, [[b, 2, 10], [a, 2, 10]]]); ok(alike(c, [x, y]) and c.of(x).orders == [[b, 2, 10], [a, 2, 10]] and c.of(z).orders == [[b, 2, 9]], "changed for all of the group, and nobody else")
+	# each keeps going where it was going
+	c.of(x).at = 1; c.of(y).at = 0; s.request(1, "chariot_orders", [x, [[a, 2, 10], [b, 2, 10]]]); ok(c.of(x).at == 0 and c.of(y).at == 1, "each to its own stop: %d %d" % [c.of(x).at, c.of(y).at])
+	s.request(1, "chariot_copy", [y, z, false]); ok(alike(c, [x, y]) and c.of(x).orders == c.of(z).orders and withs.call() == [1, 1, 2, 2], "a copy into one of a group changes the group's")
+	# leaving, and the smallest number that is free
+	s.request(1, "chariot_own", [x]); ok(withs.call() == [0, 0, 2, 2] and c.of(x).orders == [[b, 2, 9]] and c.of(y).orders == [[b, 2, 9]], "a group of one is none: %s" % [withs.call()])
+	s.request(1, "chariot_copy", [x, y, true]); ok(withs.call() == [1, 1, 2, 2], "the free number: %s" % [withs.call()])
+	s.request(1, "chariot_copy", [x, z, true]); ok(withs.call() == [2, 0, 2, 2], "from one group into another: %s" % [withs.call()])
+	s.request(1, "chariot_own", [y]); ok(withs.call() == [2, 0, 2, 2], "alone already")
+	# nonsense
+	var had := [withs.call(), ids.map(func(i): return c.of(i).orders.duplicate(true))]
+	for bad in [[y, y, true], [y, y, false], [y, 999, true], [999, x, true], [y, "x", true], [y, x, 1], [y, x, null], [y, x]]: s.request(1, "chariot_copy", bad)
+	s.request(1, "chariot_own", [999]); s.request(1, "chariot_own", []); ok(had == [withs.call(), ids.map(func(i): return c.of(i).orders)], "nothing came of it: %s" % [withs.call()])
+	# a stop that is taken down leaves all of their lists, and they stay one
+	s.request(1, "chariot_orders", [x, [[a, 2, 5], [b, 2, 5]]]); s.request(1, "remove", [b]); run(s, 1.1); ok(alike(c, [x, z, w]) and c.of(x).orders == [[a, 2, 5]], "without the stop: %s" % [c.of(x).orders])
+	# kept in a save, and told to all
+	ok(c.state().c[0][6] == 2, "all are told"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var k = t.parts.chariots; ok(k.list.size() == 4 and k.list.map(func(v): return v.with) == [2, 0, 2, 2] and alike(k, [k.list[0].id, k.list[2].id, k.list[3].id]), "after a save: %s" % [k.list.map(func(v): return v.with)])
+	# sent away, one by one
+	s.request(1, "chariot_away", [w]); ok(c.of(x).with == 2 and c.of(z).with == 2, "two are a group"); s.request(1, "chariot_away", [z]); ok(c.of(x).with == 0, "one is none")
+## A save that claims what cannot be.
+func test_chariot_share_save() -> void:
+	var q := four(); var s: Sim = q[0]; var c = q[1]; var ids: Array = q[2]; var a: int = q[3].id; var b: int = q[4].id
+	for i in 4: s.request(1, "chariot_orders", [ids[i], [[a, 2, 5 + i * 5]] if i % 2 == 0 else [[b, 2, 5 + i * 5], [a, 2, 5]]])
+	var load_ := func(w: Array) -> Array:
+		var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); for i in 4: var r: Array = d.parts.chariots.c[i]; if w[i] is String and w[i] == "none": r.resize(10) else: r[10] = w[i]
+		var k = Sim.from_save(d).parts.chariots; return [k.list.map(func(v): return v.with), k.list.map(func(v): return v.orders), k]
+	var r: Array = load_.call(["none", "none", "none", "none"]); ok(r[0] == [0, 0, 0, 0] and r[1][1].size() == 2, "a save from before: %s" % [r[0]])
+	r = load_.call(["x", -3, 1.5, null]); ok(r[0] == [0, 0, 0, 0], "nonsense: %s" % [r[0]])
+	r = load_.call([7, 4, 4, 9]); ok(r[0] == [0, 4, 4, 0], "a number that only one has is none: %s" % [r[0]]); ok(r[1][2] == r[1][1] and not is_same(r[1][2], r[1][1]) and r[1][1].size() == 2 and r[2].list[2].at < 2, "the first one's orders count: %s" % [r[1]])
+	r = load_.call([1, 2, 1, 2]); ok(r[1][2] == r[1][0] and r[1][3] == r[1][1] and r[1][0] != r[1][1], "each group by itself")
 
 func test_chariot_buy() -> void:
 	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c = s.parts.chariots; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(50, 86)); rail(s, Vector2i(10, 40), Vector2i(49, 40)); var heard := Probe_.new(); s.add_part("probe", heard)
@@ -1037,7 +1086,7 @@ func test_chariot_ghost() -> void:
 	var rails := NativeRails.new(); for m in 16:
 		var has := []; rails.lay(0, 0, false); for h in 4: has.append(m >> h & 1 == 1); var d: Vector2i = Factory.DIRS[h]; if has[h]: rails.lay(d.x, d.y, false)
 		ok(Factory.track_shape(has) == rails.shape(0, 0), "joined %s it lies as %s" % [has, rails.shape(0, 0)]); rails = NativeRails.new()
-	ok(asked.size() == 9, "all nine are asked for on screen: %s" % [asked.keys()])
+	ok(asked.size() == 11, "all eleven are asked for on screen: %s" % [asked.keys()])
 	ok(Wire.KINDS.slice(0, 7) == ["harvester", "thopter", "worm", "enemy", "guard", "wreck", "airlifter"] and Wire.KINDS.has("chariot"), "old kinds keep their number")
 
 ## Open ground, dry and level enough for so many tiles to the east.
@@ -1110,7 +1159,7 @@ func test_chariot_save() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var k = t.parts.chariots; ok(k.list.size() == 1, "kept"); if k.list.is_empty(): return
 	var h: Dictionary = k.list[0]; var f: Sim.Ent = t.ents[h.id]; ok(h.name == "Jehu" and h.carts == 2 and h.load == c.of(id).load and h.orders == c.of(id).orders and h.at == c.of(id).at and k.stops[q[4].id].name == "Nain" and k.stops[q[4].id].item == "gear", "as it was: %s" % [h]); ok(absf(t.fac.rails.row(h.id)[0] - s.fac.rails.row(id)[0]) < 0.1 and f.pos.distance_to(e.pos) < 0.1, "where it was"); ok(t.fac.nat.fetch(q[4].id, -1, 999) == s.fac.nat.fetch(q[4].id, -1, 999), "and what lies at the stop")
 	for i in 400: t.tick()
-	ok(f.pos.x > 80.0 or h.at == 0, "it arrives: %s" % f.pos); ok(s.to_save().parts.chariots.c[0].size() == 10, "ten things of each")
+	ok(f.pos.x > 80.0 or h.at == 0, "it arrives: %s" % f.pos); ok(s.to_save().parts.chariots.c[0].size() == 11, "eleven things of each")
 	for junk in [{c = [5, [], ["x"]], s = 3}, {c = 7}, {}, {c = [["J", 99, {nothing = 5, gear = -3, plate = 1e9}, [[1, 2, 3], 4], 88, NAN, Vector2i(5, 5), PackedByteArray([0, 9, 200]), INF]], s = {"x": 1, 5: [1, 2]}}, {c = [[1, "a", 2, 3, 4, 5, 6, 7, 8]]}]: var x := sim(); x.parts.chariots.take(junk); for i in 20: x.tick()
 	# its track is gone: it stands on what is nearest, or its goods go into the stores
 	var had: Dictionary; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.buildings = d.buildings.filter(func(b): return b[1] != "track" or b[2].x > 30); var y := Sim.from_save(d); ok(y.parts.chariots.list.size() == 1 and y.parts.chariots.list[0].load == c.of(id).load, "it found other track"); d = bytes_to_var(var_to_bytes(s.to_save())); had = d.storage.duplicate(); d.buildings = d.buildings.filter(func(b): return b[1] != "track"); y = Sim.from_save(d); ok(y.parts.chariots.list.is_empty() and y.storage.gear == had.gear + c.of(id).load.gear + 10 and y.storage.steel == had.steel + 30, "or it is taken apart: %d" % (y.storage.gear - had.gear))

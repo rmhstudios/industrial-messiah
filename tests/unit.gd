@@ -34,6 +34,62 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## A bank with water before it: [where one stands, which way they look]. Looked for from the middle outward.
+func bank_(s: Sim) -> Array:
+	for r in range(60, 900, 6): for i in 48:
+		var q := Vector2.from_angle(i * TAU / 48.0) * float(r); if s.terrain.wet(q.x, q.y) or absf(q.x) > 900.0 or absf(q.y) > 900.0: continue
+		for j in 8:
+			var l := Wonders.crossing(s.terrain, q, j * TAU / 8.0); if l.is_empty() or l[0].distance_to(l[1]) < 14.0: continue
+			var m: Vector2 = (l[0] + l[1]) * 0.5; if s.terrain.level - s.terrain.height(m.x, m.y) > Data.SWIM.head + 0.3: return [q, j * TAU / 8.0]
+	return []
+func wonder_(level := 9) -> Array:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.level = level; s.clock = 0.4; s.rules.plagues = false; s.join(1, "A"); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	return [s, s.parts.wonders, s.players[1], said]
+## Goods for a wonder, at the altar and nowhere else. It waits, is called once, and not again before the next day.
+func test_wonder_offering() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var p: Sim.P = q[2]; var said: Array = q[3]; var c := Wonders.price("sun", s.cost_mul())
+	s.request(1, "wonder_offer", ["sun"]); ok(o.ready.is_empty() and "Build an altar first" in toasts_(said)[-1], "no altar: %s" % [toasts_(said)]); var b := s.fac.add("altar", Vector2i(12, 12), 0); p.pos = s.terrain.at(b.center() + Vector2(0, 60)); s.request(1, "wonder_offer", ["sun"]); ok(o.ready.is_empty(), "nor from afar")
+	p.pos = s.terrain.at(b.center() + Vector2(0, 4)); var had: float = s.storage.canned; s.request(1, "wonder", ["sun"]); ok(o.on.is_empty(), "nothing is called that nobody offered for"); s.request(1, "wonder_offer", ["sun"]); ok(o.ready.has("sun") and s.storage.canned == had - c.canned and s.storage.refined == 1000 - c.refined, "paid: %s" % [s.storage.canned])
+	s.request(1, "wonder_offer", ["sun"]); ok(s.storage.canned == had - c.canned, "one of each waits, no more"); s.storage.glass = 0; s.request(1, "wonder_offer", ["rock"]); ok(not o.ready.has("rock") and s.storage.steel == 1000, "without the goods nothing"); s.storage.glass = 1000
+	for bad in [[], [3], ["moon"], [null], ["last"]]: s.request(1, "wonder_offer", bad); s.request(1, "wonder", bad)
+	ok(o.ready.keys() == ["sun"] and o.on.is_empty(), "strange words do nothing"); p.pos = s.terrain.at(Vector2(200, 0)); s.request(1, "wonder", ["sun"]); ok(o.on.has("sun") and o.ready.is_empty() and told_(said, "wonder").size() == 1, "called from anywhere")
+	p.pos = s.terrain.at(b.center() + Vector2(0, 4)); s.request(1, "wonder_offer", ["sun"]); ok(not o.ready.has("sun") and "It has been called today" in toasts_(said)[-1], "once a day"); s.days += 1; s.request(1, "wonder_offer", ["sun"]); ok(o.ready.has("sun"), "and the next day again")
+	s.crew = 1; ok(Wonders.price("rock", s.cost_mul()).steel == 40, "dearer for a crew")
+	s.hurt_building(b, 1e9); ok(s.fac.all.has(b.id), "nobody breaks the altar")
+## The clock stands for its minutes on the host and at every client, and only while there is a sun.
+func test_wonder_sun() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var d := Data.WONDERS.sun; o.ready.sun = true; s.clock = 0.9; s.request(1, "wonder", ["sun"]); ok(o.on.is_empty() and o.ready.has("sun"), "not by night, and it is not lost"); s.clock = 0.7; s.request(1, "wonder", ["sun"]); ok(o.on.has("sun"), "in the evening")
+	var at := s.clock; run(s, d.last - 1.0); ok(absf(s.clock - at) < 1e-5, "it stands: %f" % (s.clock - at)); run(s, 2.0); ok(o.on.is_empty() and s.mod("day") == 1.0, "and is over"); at = s.clock; run(s, 14.4); ok(absf(s.clock - at - 0.01) < 0.0002, "time goes on as ever")
+	s.clock = 0.5; s.days += 1; o.ready.sun = true; s.parts.plagues.begin("darkness"); s.request(1, "wonder", ["sun"]); ok(not o.on.has("sun"), "there is none to stand still in the darkness")
+## A road from bank to bank. The water is away from it for people, raiders and whoever is let down there, and comes back upon the raiders.
+func test_wonder_waters() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var p: Sim.P = q[2]; var h := bank_(s); ok(h.size() == 2, "a bank"); if h.is_empty(): return
+	var t := s.terrain; ok(Wonders.crossing(t, Vector2.ZERO, 0.0).is_empty(), "no water, no road"); o.ready.waters = true; p.pos = t.at(Vector2.ZERO); s.request(1, "wonder", ["waters", h[0].x, h[0].y, h[1]]); ok(o.on.is_empty(), "not from afar")
+	for bad in [["waters"], ["waters", "x", 0.0, 0.0], ["waters", NAN, 0.0, 0.0], ["waters", INF, 0.0, 0.0]]: s.request(1, "wonder", bad)
+	p.pos = t.at(h[0]); s.request(1, "wonder", ["waters", h[0].x, h[0].y, h[1] + PI]); s.request(1, "wonder", ["waters", h[0].x, h[0].y, h[1]]); ok(o.on.has("waters"), "it parts"); if o.on.is_empty(): return
+	var r: Dictionary = o.on.waters; ok(not t.wet(r.a.x, r.a.y) and not t.wet(r.b.x, r.b.y), "from dry ground to dry ground"); var mid: Vector2 = (r.a + r.b) * 0.5; var side: Vector2 = (r.b - r.a).normalized().orthogonal() * (Data.WONDERS.waters.wide + 1.0)
+	ok(o.dry(mid) and not o.dry(mid + side) and not s._over_head(mid) and s.ground(t.at(mid)).y == t.height(mid.x, mid.y), "one stands on the bed"); var foe := s.spawn("enemy", mid, "raider"); var other := s.spawn("enemy", r.a - (r.b - r.a).normalized() * 8.0, "raider"); for e in [foe, other]: e.state = "stagger"; e.hp = 1e6
+	r.t = 0.05; s.parts.dev.still = true; s.tick(); ok(o.on.is_empty() and s._over_head(mid), "it returns"); ok(not s.ents.has(foe.id) and s.ents.has(other.id), "upon the raiders on the road, and no others")
+## Whoever is near the rock drinks, even while the rivers are blood, and nobody builds on it.
+func test_wonder_rock() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var p: Sim.P = q[2]; var at := Vector2.INF
+	for i in 400: var x := Vector2.from_angle(i * 2.4) * (120.0 + i); if Wonders.site(s.fac, s.terrain, x, 0.0).is_finite(): at = x; break
+	ok(at.is_finite(), "a place for it"); p.pos = s.terrain.at(at); o.ready.rock = true; s.request(1, "wonder", ["rock", at.x, at.y, 0.0]); ok(o.on.has("rock") and s.fac.kept(o.on.rock.at), "there it stands, and keeps its place"); if o.on.is_empty(): return
+	s.foul = true; p.water = 20.0; s._suits(); s.parts.wonders.second(); ok(p.well, "one drinks beside it"); run(s, 3.0); ok(p.water > 40.0, "%.0f" % p.water); p.pos = s.terrain.at(at + Vector2(30, 0)); s._suits(); o.second(); ok(not p.well, "not from afar")
+	ok(not Wonders.site(s.fac, s.terrain, at, 0.0).is_finite(), "not two in one place"); o.on.rock.t = 0.05; var c: Vector2 = o.on.rock.at; s.tick(); ok(not s.fac.kept(c), "gone, and the place is free")
+## Under the cloud there is shade, and serpents hear neither people nor harvesters there. It goes with whoever called it.
+func test_wonder_cloud() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var p: Sim.P = q[2]; var at := Vector2.INF; for i in 900: var x := Vector2.from_angle(i * 2.4) * (150.0 + i * 0.5); if not s.terrain.is_rock(x.x, x.y) and not s.terrain.wet(x.x, x.y): at = x; break
+	s.clock = 0.5; p.pos = s.terrain.at(at); p.moving = true; p.run = true; var e := s.spawn("harvester", at + Vector2(10, 0)); e.dig = true; ok(s.noises().size() >= 2, "they are heard"); o.ready.cloud = true; s.request(1, "wonder", ["cloud"]); ok(o.on.has("cloud") and s.noises().is_empty(), "and under the cloud they are not: %s" % [s.noises()])
+	s._suits(); o.second(); ok(p.shade, "shade"); var w := s.spawn("worm", at); w.state = "circle"; ok(o.spare(p, 15.0, w) == 0.0, "one that circles there passes over"); w.state = "emerge"; ok(o.spare(p, 15.0, w) == 15.0, "but its jaws are its jaws"); s.ents.erase(w.id)
+	e.pos = at + Vector2(200, 0); ok(s.noises().size() == 1, "out there they are heard still"); var h := s.fac.add("thumper", Factory.tile(s.terrain.at(at)), 0); h.timer = 9.0; ok(s.noises().any(func(n): return n[1] >= 28.0), "and a ram's horn everywhere")
+	p.pos = s.terrain.at(at + Vector2(40, 0)); run(s, 3.0); ok(o.on.cloud.at.distance_to(at + Vector2(40, 0)) < 1.0, "it goes along"); s.join(2, "B"); s.players[2].pos = s.terrain.at(at); s.leave(1); ok(o.leader().name == "B" and o.state().on.cloud.by == 2, "and with another when they are gone"); s.leave(2); s.tick(); ok(o.leader() == null, "alone it stays")
+## What waits, what lasts and what was called today are there again, and strange saves do no harm.
+func test_wonder_save() -> void:
+	var q := wonder_(); var s: Sim = q[0]; var o: Wonders = q[1]; var h := bank_(s); s.days = 3; o.ready = {waters = true, sun = true, cloud = true}; var p: Sim.P = q[2]; p.pos = s.terrain.at(h[0]); s.request(1, "wonder", ["waters", h[0].x, h[0].y, h[1]]); s.request(1, "wonder", ["cloud"]); s.request(1, "wonder", ["sun"]); o.ready.rock = true
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var u: Wonders = t.parts.wonders; ok(u.ready.keys() == ["rock"] and u.on.keys().size() == 3 and u.called == o.called and u.spent("sun"), "%s %s" % [u.ready, u.on.keys()]); ok(u.on.waters.a == o.on.waters.a and t.mod("day") > 100.0 and u.on.cloud.who == "A", "as they were")
+	for bad in [{on = 3}, {on = {sun = {}}}, {on = {waters = {t = 5.0, who = "x", a = Vector2.INF, b = Vector2.ZERO}}}, {on = {rock = {t = 5.0, who = "x"}}}, {on = {sun = {t = NAN, who = "x"}}}, {ready = {}, called = []}, {ready = [3, "moon"], called = {moon = 3, sun = "x"}}]: u.take(bad); ok(u.on.is_empty() and u.ready.is_empty() and u.called.is_empty(), "nothing out of %s" % bad)
+	u.take({called = {sun = 99}}); ok(u.called.sun == t.day(), "no day to come"); ok(u.keep().called.sun == t.day() and Wonders.new().keep().is_empty(), "nothing is saved when nothing was")
 ## Gives whatever the next ranks ask for, at the hub of an old world, until none waits for goods any more.
 func offer_all(s: Sim) -> void:
 	for i in Data.PROPHECIES.size():
@@ -6410,6 +6466,9 @@ func _works(n: Sim, b: Factory.B, had: Dictionary) -> bool:
 		"barracks": run(n, 40.0); return n.ents.values().any(func(e): return e.kind == "guard" and e.home == b.id)
 		"dock": var h := n.spawn("harvester", Data.erg_center(0)); return n._carryall(h)
 		"shrine": n.parts.land.fix(1.0); return n.parts.land.pilgrims() == 10
+		"altar":
+			for i: String in Data.WONDERS.rock.cost: n.storage[i] = 10000
+			n.request(1, "wonder_offer", ["rock"]); return n.parts.wonders.ready.has("rock")
 		"catapult", "statue": return true   # one is climbed into, whoever built it, and the other one stands there
 	return false
 

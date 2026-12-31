@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -9,7 +9,7 @@ You have 100 health. Six seconds after the last hit it comes back at 6 a second,
 
 Falling never hurts, from any height. A hard landing only breaks a tablet in your hands.
 
-Guard, rolls and the halo are on the [Combat](combat.md) page.
+Guard, dash and the halo are on the [Combat](combat.md) page.
 
 ## Water
 
@@ -26,7 +26,7 @@ You have 100 water and lose it in the sun on open ground.
 - Riding a serpent does not shade you.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
-- You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power, or of the [rock that gives water](wonders.md#water-from-the-rock). A full drink takes 7 seconds.
+- You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power, or of the [rock that gives water](wonders.md#water-from-the-rock). A full drink takes 7 seconds. In a [river of blood](plagues.md) only that rock still gives water.
 - A water skin from the carpenter's shop makes water last one and a half times as long.
 
 Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count. A [pillar of cloud](wonders.md#pillar-of-cloud) brings its own.
@@ -55,7 +55,7 @@ A finished room is shade and shelter, and beds and shelves can only stand in one
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on.
+Press E on a bed to wake there from now on. A bed you build is yours at once.
 
 ## Dying and waking
 
@@ -69,7 +69,7 @@ Press E on a bed to wake there from now on.
 | Friend kneels 10 seconds where you lie | 25 | half kept |
 | You give up with E, or time runs out | 100 | lost |
 
-Nobody can be raised while an enemy is within 12 m. Gear, talents, stores and research are never lost. More on this in [Pranks and rescue](pranks-and-rescue.md).
+While a raider or a surfaced serpent is within 12 m, nobody can be raised where they lie. By a bed or the cottage they can. Gear, talents, stores and research are never lost. More on this in [Pranks and rescue](pranks-and-rescue.md).
 
 ## Safe ground
 

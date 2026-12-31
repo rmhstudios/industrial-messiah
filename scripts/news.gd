@@ -8,6 +8,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
+		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
+		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],

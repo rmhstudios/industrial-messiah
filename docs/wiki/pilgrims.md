@@ -19,8 +19,10 @@ Pilgrims dislike withered [land](land.md). As the land round a shrine withers, i
 They also hide for a while. This costs the factory nothing:
 
 - They run inside when raiders or a surfaced serpent come within 60 m of any shrine, and come out 5 seconds after the danger is gone.
-- On withered land you do not see them at all.
+- You see none at a shrine whose land has less than 35 % life. They show again once all ten have come back.
 - They are not seen where a [game](seventh-day.md) is being played.
+
+In the thick darkness of the [plagues](plagues.md) they stand still until it is light.
 
 The setting *Pilgrims* decides how many are drawn, from 0 to 240. It changes only the picture, never the effect.
 
@@ -57,7 +59,7 @@ You are the one they follow once you have at least 10 and are at least 10 ahead 
 
 **Calling them.** Walk past within 30 m of a shrine and its ten come along, up to 50 in all. They follow for 12 minutes, then rest for 3. They kneel, lie down, jump, walk with broken steps and strike when you do.
 
-**What they carry.** With ten or more behind you, one of each item goes from your pack to the stores every 2 seconds, up to 80 m further out than a store normally reaches. Five raw manna stay with you, and so does whatever you took out of a store. They carry nothing on the day of rest.
+**What they carry.** With ten or more behind you, they take goods from your pack to the stores every 2 seconds, one piece for each pilgrim, up to 80 m further out than a store normally reaches. Five raw manna stay with you, and so does whatever you took out of a store. They carry nothing on the day of rest.
 
 **What sends them home:**
 

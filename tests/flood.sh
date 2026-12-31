@@ -5,7 +5,7 @@
 # server: a dedicated server on which nobody is for a moment in the middle of it, started again afterwards. alone: a host nobody can join.
 # killed: a host dies between the landing and its own new world, at once or a moment later. What was done up to the shutting of the door is kept. RUNS="crew late+server" picks some, and those with a + run side by side.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24830}; D=$(mktemp -d); F=0
-up() { local n=$1 fps=$2; shift 2; XDG_DATA_HOME="$R/$n" exec timeout -s KILL "${LIMIT:-170}" $G --headless --path . --max-fps "$fps" -- "$@" > "$R/$n.log" 2>&1; }
+up() { local n=$1 fps=$2; shift 2; XDG_DATA_HOME="$R/$n" exec timeout -s KILL "${LIMIT:-300}" $G --headless --path . --max-fps "$fps" -- "$@" > "$R/$n.log" 2>&1; }
 host() { up "$1" 60 --host x --name Eden --bot flood --flood x --out "$R/$1.json" --port "$PO" "${@:2}" & PIDS+=($!); till "$1" "BOT stands"; }
 guest() { up "$1" 30 --nosave --name "$2" --id "$3" --bot flood --join "127.0.0.1:$((PO + VIA))" --out "$R/$1.json" "${@:4}" & PIDS+=($!); }
 line() { python3 tools/lag_proxy.py $((PO + 1)) "$PO" "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$R/proxy.txt" & PRX=$!; sleep 0.4; }

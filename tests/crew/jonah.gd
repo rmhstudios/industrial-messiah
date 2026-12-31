@@ -40,7 +40,7 @@ func host(b) -> void:
 	# 3. ridden
 	await b.wait_mark("here"); w = _rise(b, q.p2(), "brood"); w.dist = -1.0; await b.wait(1.1); s._bite(w); await b.until(func(): return s.in_belly(q), 5, "the guest to be in it again")   # one of the brood, which can be ridden but never bites by itself; await b.until(func(): return w.state == "circle" and b.w.ents.view.has(w.id) and b.w.ents.view[w.id].state == "circle", 8, "it to circle")
 	p.weapon = 0; await b.until(_reach.bind(b, w), 5, "the prompt to climb on"); await b.wait(0.2); await b.until(_reach.bind(b, w), 5, "the prompt again, once the rules know where you stand"); await b.press(KEY_E); await b.until(func(): return p.worm == w.id and w.driver == b.w.my_id, 2, "its neck"); await b.wait(0.5); b.ok(b.w.hud.hint.text == f.hint() and "{kneel}" in f.hint(), "what to do is on the screen: %s" % b.w.hud.hint.text)
-	b.key(KEY_C, true); t0 = b.t; await b.wait(0.5); b.ok(p.target.get("text", "") == "Make it cough" and p.target.get("bar", 0.0) > 0.0, "kneeling: %s" % p.target); await b.until(func(): return not s.in_belly(q), 3, "it to cough"); b.key(KEY_C, false)
+	b.key(KEY_ALT, true); t0 = b.t; await b.wait(0.5); b.ok(p.target.get("text", "") == "Make it cough" and p.target.get("bar", 0.0) > 0.0, "kneeling: %s" % p.target); await b.until(func(): return not s.in_belly(q), 3, "it to cough"); b.key(KEY_ALT, false)
 	b.ok(b.t - t0 > 1.8 and p.worm == w.id, "after %.1f s, and still on its neck" % (b.t - t0)); await b.wait_mark("down"); b.ok(q.hp == Data.PLAYER_HP and q.pack == LOAD, "unhurt again")
 
 ## Back on your feet on open ground, in one piece.
@@ -54,6 +54,6 @@ func guest(b) -> void:
 	got.erase("writhe"); t0 = b.t; b.mark("struck"); await b.click(); b.ok(f._full[id].hit < 0.1, "the wall gives way at once"); await b.until(func(): _jump(b, f); return got.has("writhe"), 0.5, "all to have seen it")
 	await b.until(func(): _jump(b, f); return b.heard("cutting"), 5, "the host's sword"); await b.wait_mark("cutting"); await b.until(func(): _jump(b, f); return got.has("coughed"), 20, "the cough"); await _out(b, f)
 	# rolling away as it strikes, as a player does who sees it come
-	_put(b, c + Vector2(6, 0)); await b.wait(0.6); got.erase("gulp"); b.mark("here"); await b.wait_mark("rise"); await b.until(func(): return got.has("gulp"), 5, "its jaws"); await b.press(KEY_ALT); b.ok(p.dodge_t > 0.0, "a roll"); t0 = b.t
+	_put(b, c + Vector2(6, 0)); await b.wait(0.6); got.erase("gulp"); b.mark("here"); await b.wait_mark("rise"); await b.until(func(): return got.has("gulp"), 5, "its jaws"); await b.press(KEY_CTRL); b.ok(p.dodge_t > 0.0, "a roll"); t0 = b.t
 	var held := [false]; await b.until(func(): held[0] = held[0] or p.within or p.on != 0 or f._then.is_valid(); return b.heard("over"), 6, "the rest of it"); await b.wait_mark("over"); b.ok(not held[0] and b.w.my_stat()[2] == Data.PLAYER_HP and p.hands(), "nothing")
 	_put(b, c); await b.wait(0.6); got.erase("coughed"); most = 0.0; _last = Vector3.INF; b.mark("here"); await b.until(func(): _jump(b, f); return p.within, 6, "the belly again"); await b.until(func(): _jump(b, f); return got.has("coughed"), 25, "the rider to free you"); await _out(b, f)

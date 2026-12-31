@@ -179,7 +179,10 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `feast` | guests | `who` sat down at a table, as the last of so many |
 | `dreamed` | | `who` dreamed of fat and lean years |
 | `famine` | [both goods] | `who` is `""`. The lean years begin |
+| `shaft` | | A shaft into the caverns is through. `who` struck the last blow |
+| `cavein` | | Dug rock without a pillar came down |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
+| `temple` | [how many stages stand] | Another stage of the temple stands. `who` is `""` |
 | `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -192,7 +195,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
-**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms and chariots (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
+**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms, chariots and the stages of the temple (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
 
 **News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
 
@@ -309,7 +312,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. `Sim.kept_as` is the name it found, which can have a number behind it, and that is what everybody reads. Nothing else in the flood may touch a save.
 - **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
 - **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
-- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
+- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole, but never what is in `Flood.STAYS`: the hub and the temple.
 - **Whatever drives** stands still in more than `FLOOD.stall`, giants too (`Sim.stalled`). `Sim.swamped` lets go of whoever sits under water, or walks on a deck so deep in it that they swim, and `hold` takes nobody back there. The village stays behind: only what the ark has a place for goes along. The keel is never laid under the Behemoth.
 - **Cargo.** A part offers rows in `cargo`. Buildings that do nothing by themselves are in `Data.NOT_ALONE` and are not offered. `test_aboard_alone` fails for any other that cannot be used without its technology. `id` tells those of one part apart, `data` never goes to a client. Goods are paid for when they go aboard and paid back when they are taken out. When the door shuts, each row is read once more. `Flood.heir()` makes the new `Sim`, calls `follow` on every part and `unload` for each row. A row whose part no longer exists stays behind.
 - **Landing.** `Sim.hush` for 3 s, then `Sim.heir` is there and `Net.pass_on` takes everybody over, see "Passing over into another world" in `docs/NETWORKING.md`. Alone in a `Sim`, as in tests, nothing comes of it: whoever drives it looks at `heir`.
@@ -328,7 +331,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 
 How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
 
-- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same.
+- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`, `HOP`: the jump key is held, so every landing leaps at once, after a dash), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same. It also keeps the `breaths`, which dashes, jumps in the air and further wall jumps without a run are paid with. A dash (`dashing()`) lasts longer than one is unhurt in it (`Player.dodge_t`).
 - **`Player._physics`** finds what is touched and where the body may go, in pieces of 0.3 m at most, so nothing is passed through at any speed. `slid` is for what is built, `_steep` for land one cannot stand on, `_beside_wall` for walls, `_climbs` and `_vault` for ledges.
 - **`NativeTerrain.face`, `clear`, `wall`** give the land rounded over a few metres. Its triangles would throw a fast body about.
 
@@ -364,6 +367,17 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
 
+## The caverns
+
+`native/src/caverns.rs` makes the rock, `scripts/sim/parts/caverns.gd` has the rules, `scripts/client/features/caverns.gd` what one sees and does.
+
+- **They lie beside the planet, not under it.** The ground has one height for each place, and feet, tiles, streams, messages and saves count on that. So the caverns are the same tiles `Data.CAVERN.aside` further along x. `Data.below(x)` says whether a place is down there, `Data.across(p)` and `Data.other_end(tile)` give what is straight above or below it. `Terrain.height` answers for both.
+- **Rock is two heights**, a floor that rises and a ceiling that comes down, a point a metre. `hem` keeps a body out of it, by the metres each point has to the next wall, so there are no shapes to collide with.
+- **What is saved is what was dug**, pairs of tiles. The halls come out of the seed. The host decides when a tile is gone or falls (`rock`, `cavein`), whoever digs sees it at once.
+- **A hoist is two buildings** in the core's list of streams, linked like the ends of a tunnel. The part sets and removes the second.
+- **Only one of the two worlds is drawn.** While the eye is below, land, plants and sky are off. The rock is 64 pieces, drawn anew when something in them was dug, and only as far as one can walk from an open shaft: neither the view from above nor the map gives a hall away that nobody has found.
+- **What may stand there** is `Data.CAVERN.may`. Machines there are no prey, make no noise that serpents hear and do nothing to the land.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
@@ -391,6 +405,15 @@ The part `harbour` decides which goods go where, the feature shows it, and `scri
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 **In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
+
+## The temple
+
+One building, `temple`, whose part `scripts/sim/parts/temple.gd` keeps how many stages stand, what lies there for the next one, and the gifts. Numbers: `Data.TEMPLE`, and `Data.temple_cost(stage, crew)` for what a crew needs.
+
+- **Goods come four ways**, and none can bring more than is missing. By stream: the core takes what `NativeFactory.set_want` names, and the part collects it once a second. Out of chariot stops that unload and touch it side by side (`Temple.touches`). Out of a pack at the plans (`Temple.desk`). And on the shoulders of pilgrims, out of what the stores hold over `keep` and over what the pinned technology costs.
+- **Pilgrims who haul** are a sum, not people: so many a second for each that the shrines count. `temple_haul` says every 10 s how many set out, and `NativeCrowd.haul` shows them on every client.
+- **It stays.** `b.data.begun`, once anything lies there, stops it from being turned (`Factory.turns`). `b.data.stays`, from the first stage on, stops it from being taken down (`Factory.held`). Before that, taking it down pays everything back. The feature sets both on the client's building from the state.
+- **Gifts** go through `Sim.mod` like everything else that changes the world. Under water nothing is brought. It is no cargo: another garden begins without it.
 
 ## What a client is told about machines
 

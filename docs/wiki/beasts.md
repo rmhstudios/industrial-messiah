@@ -60,7 +60,7 @@ The name holds for the whole kind and the whole crew. The *Beasts* page shows wh
 
 ## Taming
 
-A kind has to have a name first. Put 5 raw manna into your pack, go within 4 m of one and kneel for 3 seconds. Hold **C** to kneel. With the price in your pack it waits for you. The manna is used up.
+A kind has to have a name first. Put 5 raw manna into your pack, go within 4 m of one and kneel for 3 seconds. Hold **Alt** to kneel. With the price in your pack it waits for you. The manna is used up.
 
 - Everybody can have one tame beast. Send it away before you tame another.
 - It follows you on foot, and waits while you ride, sit or play. If it falls too far behind, it is put beside you.

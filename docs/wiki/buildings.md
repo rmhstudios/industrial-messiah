@@ -92,6 +92,7 @@ Many buildings can be made better where they stand, see [Tiers](tiers.md). The t
 | Cottage | Flat rock, within 123 m of your landing. One at a time |
 | Mosaic floor, and with it every room | Flat rock, within 130 m of your landing |
 | Scriptorium, Ark, carpenter's shop, landing flower | Flat rock or a floor |
+| [Temple of Solomon](temple.md) | Rock that is almost level, 16 × 16 tiles. One in a garden, and it stays |
 | Bed, shelves | A finished room |
 | Ore miner | An ore vein |
 | Manna spire | A manna field you have the [charter](manna-and-ranks.md#fields) for |
@@ -184,6 +185,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits, or fills one of them first. |
 | <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides. |
 | <img src="../../assets/icons/tunnel.png" width="48" alt=""> | **Burrow** | 1×1 | 6 iron plate, 1 gearset |  | 80 | [Eyes and burrows](research.md), 3 | Place two in a line, up to 6 tiles apart. Items pass underneath. |
+| <img src="../../assets/icons/hoist.png" width="48" alt=""> | **Hoist** | 1×1 | 6 fireforged steel, 6 gearset |  | 120 | [Fireforged steel](research.md), 4 | Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above. |
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |
 | <img src="../../assets/icons/silo.png" width="48" alt=""> | **Granary** | 3×3 | 60 iron plate, 10 gearset |  | 500 | [Granaries](research.md), 2 | +1500 company storage for every item. |
@@ -201,6 +203,8 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/shaft.png" width="48" alt=""> | **Shaft** | 2×2 | 40 iron plate, 10 gearset |  | 600 | [Fireforged steel](research.md), 4 | The way into the caverns. Once it is marked out, all of you dig it with the pick. |
+| <img src="../../assets/icons/pillar.png" width="48" alt=""> | **Pillar** | 1×1 | 6 iron plate |  | 300 | [Fireforged steel](research.md), 4 | Holds up the rock within 7 m. |
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
 | <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. Fills your water when you stand close. |
@@ -304,12 +308,15 @@ See [Defence](defence.md). Lampstands matter in the thick darkness, see [Plagues
 
 ## Faith
 
+The temple is raised in stages, see [Temple of Solomon](temple.md).
+
 <!-- data:buildings:Faith -->
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/catapult.png" width="48" alt=""> | **Palm catapult** | 2×2 | 30 iron plate, 12 gearset |  | 300 | [Palm catapult](research.md), 5 | Throws you the way it faces. |
 | <img src="../../assets/icons/shrine.png" width="48" alt=""> | **Pilgrim shrine** | 3×3 | 40 glass, 30 pot of manna, 20 fireforged steel |  | 500 | [Pilgrim shrines](research.md), 9 | Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %). |
+| <img src="../../assets/icons/temple.png" width="48" alt=""> | **Temple of Solomon** | 16×16 | 200 iron plate, 100 fireforged steel |  | 9,999 | [Temple of Solomon](research.md), 9 | Raised in seven stages. Each gives a lasting gift. It stays where you put it. |
 | <img src="../../assets/icons/altar.png" width="48" alt=""> | **Altar** | 2×2 | 40 iron plate, 20 glass, 10 pot of manna |  | 600 | [Signs and wonders](research.md), 5 | Offer goods for a wonder. Call it wherever you need it. |
 | <img src="../../assets/icons/statue.png" width="48" alt=""> | **Colossus of the Messiah** | 6×6 | 200 heavy frame, 60 logic core, 20 living water, 1,000 glass |  | 3,000 | [The Colossus](research.md), 14 | Subtle. Tasteful. Ninety feet tall. |
 

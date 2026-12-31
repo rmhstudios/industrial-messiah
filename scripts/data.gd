@@ -29,15 +29,16 @@ const GAIT := {
 	crest = 1.6, crest_from = 10.0,                    ## faster than this one flies over a hill that falls away quicker than so many times the pull of the ground
 	air = 5.0, sway = 0.7,                             ## in the air: how many times the top speed is gained in a second, but never more than `sway` along the wish. So only turning gains
 	stray = 4.6, stray_push = 14.0, thrown = 6.0,      ## slower than `stray` there is more say in the air. How much of one there is after the palm catapult
-	jump = 6.8, early = 0.10, late = 0.06, edge = 0.10, ## up; how long before and after the feet touch a jump costs no friction; how long past an edge there still is one
+	jump = 6.8, early = 0.10, air_jump = 6.8, edge = 0.10, ## up; how long before the feet touch a press still counts; up by the second jump, out of the air; how long past an edge there still is a jump
 	slide_from = 6.0, slide_to = 4.0, slide_push = 2.0, slide_most = 11.0, slide_rest = 1.5,   ## speeds at which a slide begins and ends, what it gives once in so many seconds and up to where
 	slide_rub = 1.0, slide_drag = 0.25, slide_turn = 0.9,   ## what it loses in a second: metres a second, and that share of its speed. Radians a second it can be steered
-	breaths = 3, breath = 4.5,                         ## dashes one has, seconds until another is back
-	dash = 13.0, dash_time = 0.42, dash_ease = 0.12, dash_least = 8.2, dash_keep = 0.85,   ## how fast, how long one is unhurt, the last part of it in which it wears off, the least speed after it, what a jump out of it keeps
+	breaths = 3, breath = 4.5,                         ## what dashes and jumps in the air are paid with, one each, and seconds until another is back
+	dash = 14.7, dash_time = 0.57, air_dash = 17.0, air_time = 0.495,   ## how fast and how long on the ground and in the air, 8 m each
+	dash_ease = 0.12, dash_least = 8.2, air_least = 10.0, dash_keep = 0.85, unhurt = 0.42,   ## the last part of it in which it wears off, the least speed after it from the ground and from the air, what a jump out of it keeps, how long one is unhurt
 	floor = 0.70, ramp = 0.38,                         ## what of the way out of the ground points up: from here on one stands, from here on one glides, below it is a wall
 	surf_from = 9.0, surf_least = 3.5, surf_push = 48.0,   ## who runs into a ramp faster than this glides up it, who is slower than that stands. The pull of the keys on it
 	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
-	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
+	wall_out = 5.0, wall_up = 6.8, kick = 0.5, wall_again = 0.8, reach = 0.8,   ## a jump off it. What it costs without running, but for the first of a flight. Walls that face nearly the same way (the cosine) are one. Metres to it
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
 	climb = 3.0, climb_run = 1.6, climb_ease = 14.0,   ## m/s hand over hand, how many times that in a hurry, how soon the hands stop what one comes with
 	climb_cost = 0.2, climb_haste = 0.5, climb_hold = 0.05,   ## breaths a second it takes, in a hurry, and only to hold on to what is built. Rock has holds: there one gets breath back
@@ -53,12 +54,13 @@ const SWIM := {
 	eyes = 1.15, foot = 0.15,                          ## from the feet to the surface of whoever rests at the top, as in the flood. How much deeper than others somebody wades whose feet have found a bank
 	bob = 0.8, hold = 0.3,                             ## seconds the water takes to stop a fall and turn it, for who may dive and for who is held at the top. As long it takes with whoever is too high
 	float = 4.0, rise = 0.7,                           ## m/s it carries up at most after a fall, and whoever dived and does nothing
+	surge = 13.0, surge_time = 0.42,                   ## a dash in the water, how fast and how long
 	near = 0.2, stay = 0.25, leap = 7.5, out = 4.2,    ## metres under the top from which one leaps out, seconds one is in the water before that, how fast upwards, and the speed upwards that takes one out by itself
 	head = 1.7,                                        ## water deeper than this closes over a raider, who then strikes nobody
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
+const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, temple = 1.0, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, shaft = 0.5, pillar = 2.7, hoist = 1.4, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -132,7 +134,7 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "law", "hive", "table"]
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "temple", "law", "hive", "table", "shaft", "pillar", "hoist"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -357,6 +359,8 @@ const ITEMS := {
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
 	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
 	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
+	sapphire = {name = "Sapphire", value = 30.0, depth = 80.0, color = Color("2f5fe0"), stack = 100, hard = 0.2},   # hard: how much of the usual ore a miner or a hand gets out of a vein of it
+	onyx = {name = "Onyx", value = 42.0, depth = 60.0, color = Color("3a3350"), stack = 100, hard = 0.2},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -437,7 +441,10 @@ const BUILDINGS := {
 	belt3 = {name = "Rushing stream", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute.", panel = "Where streams meet, one side can go first."},
 	splitter = {name = "Parting of waters", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "splitter", speed = 1.0, cost = {plate = 4}, desc = "Shares items evenly between up to three exits, or fills one of them first.", panel = "The first exit gets all it can take. The others share the rest."},
 	sorter = {name = "Discerning eye", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "sorter", speed = 1.0, cost = {plate = 4, gear = 2}, tech = "sorting", desc = "Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides."},
+	shaft = {name = "Shaft", cat = "Production", size = 2, hp = 600, power = 0, kind = "shaft", safe = true, cost = {plate = 40, gear = 10}, tech = "steelwork", place = "solid", desc = "The way into the caverns. Once it is marked out, all of you dig it with the pick."},
+	pillar = {name = "Pillar", cat = "Production", size = 1, hp = 300, power = 0, kind = "pillar", cost = {plate = 6}, tech = "steelwork", desc = "Holds up the rock within 7 m."},
 	tunnel = {name = "Burrow", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
+	hoist = {name = "Hoist", cat = "Logistics", size = 1, hp = 120, power = 0, kind = "hoist", speed = 0.5, cost = {steel = 6, gear = 6}, tech = "steelwork", desc = "Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above."},
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
@@ -479,6 +486,7 @@ const BUILDINGS := {
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	potter = {name = "Potter's house", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "potter", burn = "water", cost = {plate = 60, frame = 10, circuit = 20}, tech = "servants", desc = "Wake servants of clay here. They carry, build and raise rubble within %d m. Lead water to it." % CLAY.reach},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
+	temple = {name = "Temple of Solomon", cat = "Faith", size = 16, hp = 9999, power = 0, kind = "temple", safe = true, max = 1, place = "solid", even = 0.6, cost = {plate = 200, steel = 100}, tech = "temple", desc = "Raised in seven stages. Each gives a lasting gift. It stays where you put it."},
 	altar = {name = "Altar", cat = "Faith", size = 2, hp = 600, power = 0, kind = "station", use = 6.0, safe = true, cost = {plate = 40, glass = 20, canned = 10}, tech = "wonders", prompt = "Make an offering", desc = "Offer goods for a wonder. Call it wherever you need it."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 	trophy_bed = {name = "Og's bed", cat = "Base", size = 2, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, max = 1, cost = {}, writ = "trophy_bed", desc = "You wake here after a fall."},
@@ -571,6 +579,7 @@ const TECHS := {
 	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
 	harpoons = {name = "Great bows", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
+	temple = {name = "Temple of Solomon", level = 9, cost = 160000, items = {steel = 500, plate = 1000}, desc = "A house to build for many hours."},
 	servants = {name = "Servants of clay", level = 9, cost = 160000, items = {water = 600, circuit = 200, frame = 40}, desc = "Build a potter's house and wake them there."},
 	express_belts = {name = "Rushing streams", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
 	blade3 = {name = "Flaming sword", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "It turns every way. Double damage. Made at a carpenter's shop."},
@@ -621,6 +630,7 @@ const GEAR := {
 	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
 	hooks = {name = "Shepherd's crook", say = "A serpent of the brood lets you climb on"},   # nobody researches it, see Brood
+	ephod = {name = "Ephod", tech = "steelwork", cost = {onyx = 2, sapphire = 12}, say = "Bad air in the caverns does you no harm"},
 	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
 ## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
@@ -752,8 +762,22 @@ const ALERT := {gap = 0.05, pins = 6}
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch", "temple", "shaft", "pillar", "hoist"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
+## The caverns, see the part `caverns`. aside: tiles they lie beside the planet, half: metres from their middle to the edge. may: what can be built down there.
+## shaft: blows of a pick until it is open, for all of you together. blows: until a tile of rock is gone, dark: what one counts where no lamp burns, reach: metres to the rock.
+## hold: metres of rock around a pillar that stay up, fall: seconds dug rock stands without one, creak: how long before that one hears it, crush: what it does to whoever is under it.
+## air: metres around a shaft or a hoist in which one can breathe, choke: health a second beyond. lit: metres a lampstand lights. seams: how many there are.
+const CAVERN := {aside = 1536, half = 128.0,
+	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "hoist", "crate", "miner", "assembler", "lampstand", "pillar", "wall"],
+	shaft = 60, blows = 4.0, dark = 0.5, reach = 5.0,
+	hold = 7.0, fall = 90, creak = 20, crush = 45.0,
+	air = 45.0, choke = 2.5, lit = 11.0, seams = 8}
+## Is that place in the caverns? See native/src/caverns.rs.
+static func below(x: float) -> bool: return x > 2048.0
+## Straight up from there, or straight down.
+static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TILE, 0) * (1.0 if below(p.x) else -1.0)
+static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
 ## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
 ## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
 ## speed, slow: m/s along it and at least uphill, for whoever came slower. pull, wear: how quickly they are that fast, and lose what they have more. turn, brake: degrees to the next cord at a post at most, m/s² of
@@ -773,6 +797,30 @@ const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel",
 const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call = 30.0, most = 50, each = 10, time = 720.0, rest = 180.0, pause = 10.0, foe = 40.0, alarm = 60.0,
 	gone = 0.35, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, told = 10.0, wave = 1.5, sing = Vector2(0.74, 0.88),
 	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, plague = 10.0, sold = -20.0, goat = -30.0}}
+## The temple of Solomon. stages: what each wants, for one person, see `temple_cost`. gifts: each is given once, in the order the crew chooses, and adds `gain` to 1 for its key in `MODS`. None of them may
+## touch a key that earns, or campaigns fall under 30 hours. Pilgrims who fetch: keep: of each good they leave in the stores, carry: items a second for each of them, most: how many go, every: seconds from one
+## walk to the next. stop: goods a second of each kind out of a chariot stop that touches it. reach: metres from the desk to use it, desk: where that is from the middle, ahead and right.
+const TEMPLE := {keep = 200, carry = 0.1, most = 100, every = 10.0, stop = 40, reach = 5.0, desk = Vector2(14.6, 5.0),
+	stages = [
+		{name = "The foundation", cost = {sand = 15000, steel = 2500}},
+		{name = "The great court", cost = {plate = 25000, gear = 8000}},
+		{name = "The molten sea", cost = {wire = 20000, water = 20000}},
+		{name = "The porch", cost = {steel = 8000, frame = 1500}},
+		{name = "The holy place", cost = {glass = 30000, canned = 12000}},
+		{name = "The inner house", cost = {circuit = 18000, essence = 10000, core = 5000}},
+		{name = "The golden roof", cost = {refined = 60000, frame = 5000, motor = 5000}}],
+	gifts = {
+		strength = {name = "Strength", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
+		storehouse = {name = "The storehouse", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
+		feet = {name = "Feet like hinds'", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.05},
+		waters = {name = "Still waters", say = "You lose %d %% less water", key = "thirst", gain = -0.30},
+		pastures = {name = "Green pastures", say = "Withered land heals %d %% faster", key = "land_heal", gain = 0.50},
+		quiet = {name = "Quiet resting places", say = "Serpents hear %d %% less", key = "serpent_ears", gain = -0.15},
+		lamps = {name = "Lamps of gold", say = "Everything needs %d %% less power", key = "draw", gain = -0.10}}}
+static func temple_cost(stage: int, crew: int, k := 1.0) -> Dictionary:
+	var r := {}; if stage >= 0 and stage < TEMPLE.stages.size(): for i in TEMPLE.stages[stage].cost: r[i] = maxi(5, int(snappedf(TEMPLE.stages[stage].cost[i] * lerpf(1.0, CREWS[crew].cost, 0.6) * k, 5.0)))
+	return r
+static func temple_says(gift: String) -> String: var g: Dictionary = TEMPLE.gifts[gift]; return g.say % roundi(absf(g.gain) * 100.0)
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
@@ -907,6 +955,7 @@ const ACHIEVEMENTS := {
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
+	solomon = {name = "Exceeding Magnifical", desc = "Finish the temple of Solomon."},
 	messiah = {name = "Keeper of Eden", desc = "Take as much as the garden held when you landed."},
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second garden."},
 	feast = {name = "My Cup Runneth Over", desc = "Keep a feast with a friend."},

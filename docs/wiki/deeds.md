@@ -51,6 +51,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Cult Following** | House 50 pilgrims. |
 | **Glass Half Empty** | Take half of what the garden held when you landed. |
 | **Humble** | Build the Colossus. |
+| **Exceeding Magnifical** | Finish the temple of Solomon. |
 | **Keeper of Eden** | Take as much as the garden held when you landed. |
 | **Not My First Planet** | Begin a second garden. |
 | **My Cup Runneth Over** | Keep a feast with a friend. |

@@ -115,12 +115,12 @@ func _keel() -> Array:
 	return []
 const EDGE := 440; const SLOPE := 0.4   ## tiles from the middle of the land, metres
 const HALF := 80; const SIDE := HALF * 2 + 1   ## tiles
-## How much is built around home, as sums over everything above and to the left: four of them tell what stands on any stretch. The stores last, an old temple never.
+## How much is built around home, as sums over everything above and to the left: four of them tell what stands on any stretch. The stores last, a temple never, so each of its tiles weighs as much as all of it.
 func _weights(h: Vector2i) -> PackedFloat64Array:
 	var w := PackedFloat64Array(); w.resize(SIDE * SIDE)
 	for b: Factory.B in s.fac.all.values():
-		var k := NEVER if b.type == "hub" else 60.0 if b.def.has("reach") else 1.0
-		for y in b.size: for x in b.size: var u: Vector2i = b.pos + Vector2i(x, y) - h + Vector2i(HALF, HALF); if u.x >= 0 and u.y >= 0 and u.x < SIDE - 1 and u.y < SIDE - 1: w[(u.y + 1) * SIDE + u.x + 1] += k / (b.size * b.size)
+		var k := (60.0 if b.def.has("reach") else 1.0) / (b.size * b.size) if b.type not in STAYS else NEVER
+		for y in b.size: for x in b.size: var u: Vector2i = b.pos + Vector2i(x, y) - h + Vector2i(HALF, HALF); if u.x >= 0 and u.y >= 0 and u.x < SIDE - 1 and u.y < SIDE - 1: w[(u.y + 1) * SIDE + u.x + 1] += k
 	for y in range(1, SIDE): for x in range(1, SIDE): w[y * SIDE + x] += w[(y - 1) * SIDE + x] + w[y * SIDE + x - 1] - w[(y - 1) * SIDE + x - 1]
 	return w
 static func _place(t: Vector2i, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(t - n / 2, n)
@@ -139,7 +139,7 @@ func _even(g: Rect2i) -> bool:
 		var c := Vector2(x + 0.5, y + 0.5) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
 		var hy := ter.height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > SLOPE: return false
 	return true
-const NEVER := 1e6
+const NEVER := 1e6; const STAYS := ["hub", "temple"]
 ## All tiles something stands on or somebody needs, as [x, y, width, height, ...].
 func _taken(no: Array) -> PackedInt32Array:
 	var l := PackedInt32Array(); for b: Factory.B in s.fac.all.values(): l.append_array([b.pos.x, b.pos.y, b.size, b.size])
@@ -178,7 +178,7 @@ func _clear(g: Rect2i) -> void:
 		for i in 2: _give_back(s.fac.at(Vector2i(x, y)))   # under a lamp lies track
 		_give_back(s.fac.piece(Vector2i(x, y), 0))
 func _give_back(b: Factory.B) -> void:
-	if b == null or b.type in ["hub", "hatch"]: return
+	if b == null or b.type == "hatch" or b.type in STAYS: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
 	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(s.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
 	else: s.refund(s.back(Factory.price(b, s.covenant)))

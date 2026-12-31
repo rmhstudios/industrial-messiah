@@ -52,7 +52,7 @@ All three take goods straight from a machine only if they face away from it. You
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
 - Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. If you change it, everything inside goes back to your stores, also above the limit: what it had taken in, the piece it was at and what was finished.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
-- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Sapphire and onyx in the [caverns](caverns.md) come at a fifth of that. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
 
 **Reading a machine.** Look at it from close by, or point at it from above. A card under its name shows:
 

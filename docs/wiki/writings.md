@@ -39,4 +39,4 @@ A writing is a second recipe for something you make already. It takes other good
 
 <!-- /data -->
 
-See also [Items and recipes](items-and-recipes.md) and [Factory](factory.md).
+[All pages](README.md) · [Items and recipes](items-and-recipes.md) · [Factory](factory.md) · [Held ground](held-ground.md)

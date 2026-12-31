@@ -114,6 +114,7 @@ func start() -> void:
 	if a.shot == "depths": _depths(); return
 	if a.shot == "friends": _ringside(); return
 	if a.shot == "banner": _standard(); return
+	if a.shot == "servants": _clay(); return
 	if a.shot in ["camp", "spoils"]: _camp(); return
 	if a.shot in FORTS: _forts(); return
 	if a.shot == "blink": _blink(); return
@@ -1348,7 +1349,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1927,6 +1928,40 @@ func _ringside() -> void:
 	for i in 3: var g := s.spawn("guard", here + way * 3.0 + way.orthogonal() * (i - 1) * 2.2); g.home = b.id; g.maxhp = 200.0; g.hp = 200.0
 	await shoot.call("watchmen", at.call(here + way * 9.0 + way.orthogonal() * 5.0, 5.0), at.call(camp + way * 8.0, 1.0), 45)
 	await _marks(shoot)
+	get_tree().quit()
+## `--shot servants`: a potter's house at work, a servant from close by with something in its hands, one that cracks, and both windows. `--only yard,near` picks some.
+func _clay() -> void:
+	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; var out := String(a.out).trim_suffix(".png"); w.hud.visible = false
+	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; for k in Data.ITEMS: s.storage[k] = 900
+	var o := Factory.tile(w.terrain.at(Vector2(30, 66))); var made := func(type: String, at: Vector2i, rot: int) -> Factory.B: var b := s.fac.add(type, o + at, rot); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0); return b
+	var home: Factory.B = made.call("potter", Vector2i.ZERO, 1); var full: Factory.B = made.call("crate", Vector2i(-5, 4), 1); var store: Factory.B = made.call("silo", Vector2i(6, 1), 1); var kept: Factory.B = made.call("crate", Vector2i(-6, -1), 1); made.call("turret", Vector2i(4, 7), 1)
+	s.fac.nat.put_inv(home.id, Data.IDX.water, 16); s.fac.nat.give(full.id, Data.IDX.gear, 200); s.fac.nat.give(full.id, Data.IDX.plate, 200); var S: Servants = s.parts.servants
+	for i in 4: S._wake(home)
+	S._mark(full.id, ["", 0]); S._mark(kept.id, ["gear", 120]); var me: Sim.P = s.players[w.my_id]; var c := home.center(); var l: Array = S.house(home).all
+	p.pos = w.terrain.at(c + Vector2(-7, 11)); me.pos = p.pos; p.first_person = true
+	RenderingServer.render_loop_enabled = false; for i in 420: me.pos = p.pos; await get_tree().process_frame
+	printerr("SHOT servants begins")
+	var at := func(v: Vector2, up: float) -> Vector3: return w.terrain.at(v) + Vector3.UP * up
+	var shoot := func(n: String, eye: Callable, frames: int) -> void:
+		if a.has("only") and not n in String(a.only).split(","): return
+		for i in frames:
+			s.clock = 0.4; w.sky.clock = 0.4; w.st.clock = 0.4; me.pos = p.pos; var q: Array = eye.call(); cam.fov = 50.0; cam.look_at_from_position(q[0], q[1]); w.tv.update(q[0], 0.0); w.garden.update(q[0], 0.0, i == 0)
+			RenderingServer.render_loop_enabled = i >= frames - 3; await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT servants ", n)
+	await shoot.call("yard", func(): return [at.call(c + Vector2(-9, 14), 5.0), at.call(c + Vector2(0, 2), 1.2)], 30)
+	var f: Feature = w.feature("servants"); var close := func(which: Callable) -> Array:
+		var r: PackedFloat32Array = f.view.seen(); var i := 0
+		for k in range(0, r.size(), 8): if which.call(k, r): i = k; break
+		if r.is_empty(): return [at.call(c, 5.0), at.call(c + Vector2.ONE, 0.0)]
+		var q := Vector3(r[i + 1], r[i + 2], r[i + 3]); return [q + Vector3(-sin(r[i + 4] + 0.6), 0.0, -cos(r[i + 4] + 0.6)) * 2.6 + Vector3.UP * 1.35, q + Vector3.UP * 0.68]
+	for i in 600:   # until one has something in its hands, on the way
+		if l.any(func(v): return v.n > 0 and v.state == Servants.WALK): break
+		me.pos = p.pos; await get_tree().process_frame
+	await shoot.call("near", close.bind(func(k: int, r: PackedFloat32Array) -> bool: return r[k + 6] > 0.9), 24)
+	S.house(home).bits = 0; for v: Servants.One in l: v.legs = []; v.n = 0; v.item = ""; v.wait = 1e9; v.wet = 0.0; v.crack = 0.8
+	s.parts.land.fix(0.0); s.fac.nat.fetch(home.id, Data.IDX.water, 99); await shoot.call("cracked", close.bind(func(_k: int, _r: PackedFloat32Array) -> bool: return true), 40)
+	s.parts.land.fix(1.0); s.fac.nat.put_inv(home.id, Data.IDX.water, 14); w.hud.visible = true; var eye := func() -> Array: return [at.call(c + Vector2(-3, 10), 1.7), at.call(c, 1.6)]
+	f.b = w.fac.all[home.id]; w.hud.open("servants"); await shoot.call("house", eye, 40); w.hud.close(); f.b = w.fac.all[kept.id]; w.hud.open("servants"); await shoot.call("chest", eye, 40)
 	get_tree().quit()
 ## `--shot banner`: you bear the banner of a broken house, a friend beside you wears the sash of another. From before and behind, lying, and through your own eyes.
 func _standard() -> void:

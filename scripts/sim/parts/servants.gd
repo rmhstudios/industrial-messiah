@@ -36,7 +36,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"clay_wake" when b.kind == "potter":
 			var h := house(b); if h.all.size() >= C.most: return true
 			if not s.can_afford(C.cost): s.toast("Not enough materials", "bad", p.peer); return true
-			s.pay(C.cost); _wake(b)
+			s.pay(C.cost); _wake(b); s.emit.call("clay_woke", [b.id], 0)
 		"clay_jobs" when b.kind == "potter" and a.size() > 1 and a[1] is int: house(b).bits = a[1] & ALL
 		"clay_chest" when b.type == "crate":
 			if a.size() < 2: _mark(b.id, []); return true

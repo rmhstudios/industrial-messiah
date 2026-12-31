@@ -110,7 +110,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
 - **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it.
-- A balm of Gilead mends by itself and for free, but does not raise rubble.
+- A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base
 
@@ -164,6 +164,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/track.png" width="48" alt=""> | **Golden track** | 1×1 | 1 fireforged steel, 1 iron plate |  | 60 | [Chariots of fire](research.md), 6 | That is for 2 tiles. Tracks that touch join. |
 | <img src="../../assets/icons/beacon.png" width="48" alt=""> | **Signal lamp** | 1×1 | 2 iron plate, 2 copper wire |  | 60 | [Chariots of fire](research.md), 6 | Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them. |
 | <img src="../../assets/icons/stop.png" width="48" alt=""> | **Chariot stop** | 4×4 | 40 iron plate, 10 fireforged steel |  | 400 | [Chariots of fire](research.md), 6 | Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each. |
+| <img src="../../assets/icons/potter.png" width="48" alt=""> | **Potter's house** | 3×3 | 60 iron plate, 10 heavy frame, 20 circuit |  | 500 | [Servants of clay](research.md), 9 | Wake servants of clay here. They carry, build and mend within 40 m. Lead water to it. |
 
 <!-- /data -->
 

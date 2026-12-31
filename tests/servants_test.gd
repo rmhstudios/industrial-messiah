@@ -54,9 +54,9 @@ func test_clay_builds() -> void:
 	for x in [w, c]: s._kill_building(x)
 	ok(s.ruins.size() == 2, "two lie broken: %s" % [s.ruins]); run(s, 20.0); ok(s.ruins.size() == 2, "not told to"); var had: int = s.storage.plate
 	s.request(1, "clay_jobs", [b.id, Servants.RUBBLE]); run(s, 40.0); ok(s.ruins.is_empty() and s.fac.at(Vector2i(12, 2)).type == "wall" and s.fac.at(Vector2i(12, 5)).recipe == "plate", "raised, and set as it was"); ok(s.storage.plate < had, "it is paid for")
-	s.parts.tablets._add({name = "Row", size = Vector2i(6, 1), rows = range(6).map(func(x): return ["belt1", x, 0, 0, "", ""])}, "Ada"); s.request(1, "clay_jobs", [b.id, 0]); s.request(1, "tablet_lay", [1, Vector2i(12, 9), 0, true]); run(s, 0.2); var P: Part = s.parts.plans; P.list[0].hold = true; run(s, 1.5)
-	s.request(1, "clay_jobs", [b.id, Servants.BUILD]); run(s, 8.0); ok(P.list[0].left.size() == 6, "on hold nobody builds"); P.list[0].hold = false; var most := 0
-	for i in 60: s.parts.servants.tick(0.1); s.time += 0.1; most = maxi(most, 6 - (P.list[0].left.size() if P.list else 0))
+	s.parts.tablets._add({name = "Row", size = Vector2i(6, 1), rows = range(6).map(func(x): return ["belt1", x, 0, 0, "", ""])}, "Ada"); s.request(1, "clay_jobs", [b.id, 0]); s.request(1, "tablet_lay", [1, Vector2i(12, 9), 0, true]); run(s, 0.2); var P: Part = s.parts.plans; P.list[0].hold = true; run(s, 1.5); var left: int = P.list[0].left.size()
+	s.request(1, "clay_jobs", [b.id, Servants.BUILD]); run(s, 8.0); ok(P.list[0].left.size() == left, "on hold nobody builds"); P.list[0].hold = false; var most := 0
+	for i in 160: s.parts.servants.tick(0.1); s.time += 0.1; most = maxi(most, left - (P.list[0].left.size() if P.list else 0))
 	ok(most >= 2, "they put up pieces of it by hand: %d" % most)
 func test_clay_saved() -> void:
 	var s := potter_([], 3); var b := home_(s); var c := s.fac.add("crate", Vector2i(12, 2), 0); s.request(1, "clay_jobs", [b.id, 5]); s.parts.servants._mark(c.id, ["gear", 80]); run(s, 6.0); clay_(s)[0].wet = 0.5

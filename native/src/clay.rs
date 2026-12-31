@@ -66,11 +66,11 @@ struct Shown { id: u16, way: VecDeque<Told>, heard: f64, item: u8, wet: f32, at:
 /// The servants near one player, played back a quarter of a second behind what the host has told.
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
-pub struct NativeClayView { all: Vec<Shown>, beat: Gd<NativeBeat>, last: u32, time: f64, now: f64, word: f64, /// Height of open water.
+pub struct NativeClayView { all: Vec<Shown>, beat: Gd<NativeBeat>, last: u32, time: f64, now: f64, word: f64, shape: Vec<i32>, colour: Vec<Color>, /// Height of open water.
     #[var] level: f32, base: Base<RefCounted> }
 #[godot_api]
 impl IRefCounted for NativeClayView {
-    fn init(base: Base<RefCounted>) -> Self { let mut beat = NativeBeat::new_gd(); { let mut b = beat.bind_mut(); b.least = LAG; b.lag = LAG; } Self { all: vec![], beat, last: 0, time: -1.0, now: 0.0, word: 0.0, level: -1e9, base } }
+    fn init(base: Base<RefCounted>) -> Self { let mut beat = NativeBeat::new_gd(); { let mut b = beat.bind_mut(); b.least = LAG; b.lag = LAG; } Self { all: vec![], beat, last: 0, time: -1.0, now: 0.0, word: 0.0, shape: vec![], colour: vec![], level: -1e9, base } }
 }
 #[godot_api]
 impl NativeClayView {
@@ -107,6 +107,22 @@ impl NativeClayView {
         for q in self.all.iter().filter(|q| q.seen).take(ROOM) { let (s, c) = (q.yaw.sin() as f32, q.yaw.cos() as f32); let g = 0.35 + 0.65 * q.grown; r.extend([c * g, 0.0, s * g, q.at.x, 0.0, g, 0.0, q.at.y, -s * g, 0.0, c * g, q.at.z, q.step, q.on, q.hold + 2.0 * (q.work * 100.0).round(), if q.wet < 0.0 { 1.0 - q.wet } else { 1.0 - q.wet.min(1.0) }]); }
         r.resize(ROOM * 16, 0.0); PackedFloat32Array::from(r)
     }
+    /// Which of the shapes of goods an item has, by its number in Data.IDX, and its colour.
+    #[func] fn goods(&mut self, shape: PackedInt32Array, colour: PackedColorArray) { self.shape = shape.to_vec(); self.colour = colour.to_vec(); }
+    /// The goods of one shape that are being carried: three rows and a colour each, room for ROOM.
+    #[func]
+    fn load(&self, shape: i32) -> PackedFloat32Array {
+        let mut r = Vec::with_capacity(ROOM * 16);
+        for q in self.all.iter().filter(|q| q.seen && q.item > 0 && self.shape.get(q.item as usize) == Some(&shape)).take(ROOM) {
+            let (s, c) = (q.yaw.sin() as f32, q.yaw.cos() as f32); let k = 0.92 * q.hold; let o = 0.46; let h = 0.72 + 0.10 * q.hold; let f = self.colour.get(q.item as usize).copied().unwrap_or(Color::WHITE);
+            r.extend([c * k, 0.0, s * k, q.at.x - s * o, 0.0, k, 0.0, q.at.y + h, -s * k, 0.0, c * k, q.at.z - c * o, f.r, f.g, f.b, 1.0]);
+        }
+        r.resize(ROOM * 16, 0.0); PackedFloat32Array::from(r)
+    }
+    #[func] fn loads(&self, shape: i32) -> i64 { self.all.iter().filter(|q| q.seen && q.item > 0 && self.shape.get(q.item as usize) == Some(&shape)).count().min(ROOM) as i64 }
+    /// Where those stand that are drawn within so many metres. For the rays, which know no poses.
+    #[func]
+    fn bodies(&self, from: Vector3, reach: f32) -> Array<Transform3D> { self.all.iter().filter(|q| q.seen && q.at.distance_to(from) < reach).take(ROOM).map(|q| Transform3D::new(Basis::from_axis_angle(Vector3::UP, q.yaw as f32), q.at)).collect() }
     /// [number, x, y, z, yaw, what is in their hands, 0 to 1 how far the hands are up, state] of each.
     #[func] fn seen(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.all.iter().filter(|q| q.seen).take(ROOM).flat_map(|q| [q.id as f32, q.at.x, q.at.y, q.at.z, q.yaw as f32, q.item as f32, q.hold, q.way.back().map_or(0, |l| l.state) as f32]).collect::<Vec<_>>()) }
 }

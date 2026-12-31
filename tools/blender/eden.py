@@ -9,7 +9,7 @@ from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, pl
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
 from numpy import abs as np_abs, sin as np_sin, minimum as np_min, clip as np_clip, arctan2 as np_atan2
-kit.COL.update(scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(clay=(.69,.19,.08), clayslip=(.90,.57,.32), claycrack=(.07,.018,.014), scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -2798,5 +2798,58 @@ def nest(M):
         for j in range(6): a = (j+o_)*tau/6+.26; o = at(a, 1, 0); q = Vector((x,y,z))+o*(.665-.025*(z-.5)); window(q, o, .15, .20)
     sitter(M, (x+.52,y+.62,2.62), 50, .95); sitter(M, (x+.30,y-.2,4.33), 10, .85); M.ball('gild', (x,y+.0,5.2), .07, seg=8)
     M.lathe('marble', (4.10,-4.10,.24), [(.42,0),(.40,.08),(.16,.18),(.13,.55),(.30,.68),(.66,.80),(.70,.92),(.62,.93),(.52,.84),(.02,.80)], 24); M.lathe('water', (4.10,-4.10,.24), [(.60,.87),(.02,.875)], 24); ring_(M, 'gild', (4.10,-4.10,1.16), (0,0,1), .68, .035, 26, 6); sitter(M, (4.10,-4.62,1.16), 90, .8)   # to drink from
+# ---------------------------------------------------------------- servants of clay
+def clay_figure(M, at=(0,0,0), k=1., rig=True, raw=False):
+    """One servant of clay, 1.2 m tall, y is ahead: a jar that got up and walked. Its pieces: see servant() in surf.gdshaderinc. raw: only pressed into shape yet, without eyes."""
+    import sculpt as S; o = Vector(at); P_ = lambda *q: o+Vector(q)*k; R = (lambda code, q: M.rig(code, q)) if rig else (lambda code, q: None); h = lambda v: v*k
+    def carve(m, f, lo, hi, d, tris): S.carve(M, m, lambda P: f([(P[i]-o[i])/k for i in range(3)])*k, P_(*lo), P_(*hi), d*k, tris)
+    body = lambda P: S.smin(S.smin(S.ball(P, (0,0,.56), (.205,.175,.185)), S.ball(P, (0,.005,.76), (.165,.135,.140)), .09), S.ball(P, (0,0,.885), (.075,.070,.060)), .05)
+    R(1, (0,0,.62)); carve('clay', body, (-.27,-.24,.32), (.27,.24,1.0), .012, 1000)
+    def girt(z, w):   # a band of pale slip, laid on with a finger
+        f = lambda P: S.smax(body(P)-.006, np_abs(P[2]-z-.012*np_sin(np_atan2(P[1], P[0])*5))-w, .006); return f
+    carve('clayslip', girt(.63, .020), (-.27,-.24,.55), (.27,.24,.72), .009, 420)
+    R(6, (0,0,.90)); skull = lambda P: S.smax(S.smin(S.ball(P, (0,.005,1.055), (.150,.140,.150)), S.ball(P, (0,.035,.985), (.110,.100,.080)), .05), -S.smin(S.ball(P, (.055,.150,1.065), (.030,.045,.036)), S.ball(P, (-.055,.150,1.065), (.030,.045,.036)), .002), .012)   # the eyes are two holes made with a thumb
+    carve('clay', skull, (-.20,-.19,.87), (.20,.22,1.24), .0095, 1000)
+    if not raw:
+        [M.ball('glow', P_(s*.055,.112,1.065), h(.016), seg=8) for s in (-1,1)]; M.tube('stem', [P_(0,0,1.19), P_(.008,-.005,1.25), P_(.0,-.02,1.30)], h(.010), 6)
+        for d, l in (((.75,.2,.55),.15),((-.7,-.1,.65),.12)): pad_(M, 'laurel', P_(0,-.02,1.295), d, (0,0,1), h(l), h(l*.5), h(.012), .8, -.25, n=6, k=6)
+    for s in (-1, 1):
+        R(2 if s > 0 else 3, P_(s*.175,0,.815)); carve('clay', lambda P, s=s: S.smin(S.curve(P, [(s*.170,0,.815),(s*.225,.005,.68),(s*.225,.025,.535)], [.055,.046,.042]), S.ball(P, (s*.225,.035,.485), (.050,.056,.060)), .03), (min(s*.09,s*.30),-.09,.40), (max(s*.09,s*.30),.12,.90), .0095, 330)
+        R(4 if s > 0 else 5, P_(s*.095,0,.42)); carve('clay', lambda P, s=s: S.smax(S.smin(S.rod(P, (s*.095,0,.44), (s*.10,0,.10), .078, .066), S.ball(P, (s*.10,.030,.045), (.078,.105,.060)), .04), -P[2], .01), (s*.10-.12,-.11,-.01), (s*.10+.12,.17,.54), .0105, 330)
+    if rig:   # what the sun does to it
+        R(7, (0,0,.62)); g = random.Random(3)
+        for a, z, n in ((.9,.80,5),(2.4,.62,6),(3.9,.74,6),(5.2,.55,5),(1.7,.50,4)):
+            q = []; b, y = a, z
+            for i in range(n): p, u = on_skin(body, (cos(b)*.6, sin(b)*.6, y), (-cos(b), -sin(b), 0)); q.append(p+u*.003); b += g.uniform(-.22,.22); y += g.uniform(-.075,-.01) if a < 3 else g.uniform(.0,.07)
+            M.tube('claycrack', q, .0085, 5, .004)
+        M.rig()
+@model
+def servant(M): M.fine = 9; M.floor = .55; M.grime = .4; clay_figure(M)
+@model
+def potter(M):
+    """The potter's house: a kiln like a beehive, a wheel under a cloth, and on the shelf those who are not woken yet. y is ahead."""
+    M.fine = .6; plinth(M, 6, .3); K = Vector((-1.15,-1.05,.2)); prof = [(1.62,0),(1.66,.16),(1.50,.24),(1.52,.60),(1.47,1.10),(1.30,1.62),(1.0,2.05),(.62,2.36),(.42,2.55),(.36,2.95),(.44,3.10),(.44,3.22),(.30,3.22),(.26,2.9),(.02,2.8)]; M.lathe('clay', K, prof, 44, wild=.02, grain=1.4)
+    for z, r in ((.62,1.54),(1.64,1.315),(2.40,.60)): M.lathe('clayslip', K+Vector((0,0,z-.06)), [(r-.06,0),(r+.035,.02),(r+.035,.09),(r-.06,.12)], 44)
+    ring_(M, 'gild', K+Vector((0,0,3.16)), (0,0,1), .46, .045, 28, 8); d = Vector((.38,1,0)).normalized(); x = d.cross(Vector((0,0,1)))
+    def arch(m, w, h, off, thick):   # its mouth
+        O = [(-w,0),(w,0)]+[(w*cos(a), h+w*sin(a)) for a in [pi*i/10 for i in range(11)]]; ang = math.degrees(math.atan2(d.y, d.x))-90; M.poly(m, O, thick, K+d*(off+thick)+Vector((0,0,.24)), (90,0,ang), .02)
+    arch('clayslip', .66, .62, 1.18, .46); arch('pit', .46, .60, 1.40, .26); arch('glow', .36, .50, 1.50, .175)
+    for i in range(5): a = i*1.3; M.cyl('twig', K+d*(1.95+.05*(i%2))+x*(-.34+.17*i)+Vector((0,0,.06+.06*(i%2))), .055, .62, seg=8, rot=(90,0,math.degrees(math.atan2(d.y,d.x))-90+12*sin(a)))
+    # a cloth on four staves, and under it the wheel
+    C = Vector((1.45,1.05,0)); W, D = 1.30, 1.45; top = lambda u, v: C+Vector(((u-.5)*2*W*1.06, (v-.5)*2*D*1.06, 2.92-.30*(v-.5)-.16*sin(pi*u)*sin(pi*v)+.03*sin(u*19)*(1-sin(pi*v))))
+    for sx in (-1,1):
+        for sy in (-1,1): z = 2.92-.15*sy; M.tube('leather', [C+Vector((sx*W,sy*D,.2)), C+Vector((sx*W*1.0,sy*D,z+.10))], .065, 9); M.ball('gild', C+Vector((sx*W,sy*D,z+.15)), .095, seg=12)
+    for i in range(7): sheet(M, ('sail','clay')[i % 2], lambda u, v, i=i: top((i+u)/7, v), 4, 14, .03)
+    for i in range(14): u = (i+.5)/14; M.poly(('sail','clay')[(i//2) % 2], [(-.085,0),(.085,0),(.085,-.20),(0,-.32),(-.085,-.20)], .025, top(u, 1)+Vector((0,.0,.02)), (90,0,0), 0)
+    M.part('wheel', C+Vector((-.10,.10,.2))); w = C+Vector((-.10,.10,.2)); M.lathe('marble', w, [(.62,.06),(.62,.18),(.10,.20),(.09,.72),(.50,.74),(.54,.78),(.54,.86),(.02,.86)], 36); M.lathe('clay', w+Vector((0,0,.86)), [(.20,0),(.30,.10),(.33,.26),(.26,.42),(.15,.52),(.19,.62),(.16,.62),(.12,.50),(.02,.46)], 28)
+    for i in range(6): a = i*tau/6; M.ball('gild', w+Vector((cos(a)*.52,sin(a)*.52,.19)), .045, seg=8)   # seen to turn
+    M.lathe('clayslip', w+Vector((0,0,1.09)), [(.325,0),(.345,.015),(.335,.05),(.31,.06)], 28); M.cur = M.parts['body']
+    M.box('leather', C+Vector((-.10,-.78,.2)), (.80,.36,.46), bevel=.04)
+    # a jar as tall as a man for the water, and lumps of clay
+    J = Vector((-2.15,1.75,.2)); M.lathe('clayslip', J, [(.30,0),(.52,.22),(.62,.62),(.52,1.02),(.32,1.22),(.38,1.36),(.34,1.38),(.28,1.24),(.28,1.18),(.02,1.18)], 32); M.lathe('water', J, [(.28,1.24),(.02,1.245)], 24); ring_(M, 'gild', J+Vector((0,0,.62)), (0,0,1), .625, .03, 36, 6); [ring_(M, 'clay', J+Vector((s*.52,0,1.0)), (0,1,0), .16, .045, 18, 7) for s in (-1,1)]
+    for q, r in (((-1.25,2.25,.2),.34),((-.80,2.45,.2),.24),((-1.35,2.62,.2),.20)): M.ball('clay', Vector(q)+Vector((0,0,r*.55)), r, (1.1,1,.75), 14)
+    # the shelf behind, with two who are still soft
+    M.box('leather', (1.55,-2.10,.2), (2.35,.85,.62), bevel=.04); M.box('clayslip', (1.55,-2.10,.82), (2.50,.98,.08), bevel=.02)
+    for i, px in enumerate((.85,1.62,2.35)): clay_figure(M, (px,-2.10,.90), (.92,.98,.80)[i], False, True)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

@@ -16,7 +16,7 @@ The table shows the first [tier](tiers.md). Higher tiers see further, strike har
 
 ## Supplying them
 
-Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above.
+Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above. [Servants of clay](servants.md) can bring it by hand.
 
 | Building | Takes | While it has some |
 |---|---|---|

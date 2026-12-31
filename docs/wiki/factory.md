@@ -84,7 +84,7 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 
 All these numbers are for the first tier. **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
-**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
+**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone. [Servants of clay](servants.md) can empty it or keep it filled.
 
 ## The ledger
 

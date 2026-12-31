@@ -54,6 +54,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	diggings = "res://scripts/client/features/diggings.gd",
 	undo = "res://scripts/client/features/undo.gd",
 	copy = "res://scripts/client/features/copy.gd",
+	servants = "res://scripts/client/features/servants.gd",
 	beckon = "res://scripts/client/features/beckon.gd",
 	ledger = "res://scripts/client/features/ledger.gd",
 	plans = "res://scripts/client/features/plans.gd",

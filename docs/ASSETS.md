@@ -2,7 +2,7 @@
 
 | Asset | Source | Licence |
 |---|---|---|
-| Models, icons | `tools/blender/` in this repository | same as the project |
+| Models, icons | `tools/blender/` in this repository, the pictures of the goods that raise `tools/art/goods.py` | same as the project |
 | Sound effects | `tools/audio/synth.py`, synthesized from nothing | same as the project |
 | Music | written and played by `tools/audio/music.py` and `keys.py`; voices, strings and the few bells are synthesized | same as the project |
 | `tools/audio/clocks.flac` | ticks from freesound.org, not altered: [212181](https://freesound.org/people/OwlStorm/sounds/212181/) by OwlStorm and [339069](https://freesound.org/people/cabled_mess/sounds/339069/) by cabled_mess | CC0 |

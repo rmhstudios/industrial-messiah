@@ -73,10 +73,10 @@ static func home(s: Sim, rooms := 5) -> void:
 	for q in [["bed", 3, -2], ["rack", 5, 1], ["rack", 4, 1], ["rack", 3, 4]]: put(s, q[0], Vector2i(q[1], q[2]))
 	if rooms: put(s, "windtrap", Vector2i(-7, -5)); put(s, "turbine", Vector2i(-16, -9)); put(s, "turret", Vector2i(-7, 7))
 	s._count_buildings()
-## The four stations round the shack, the garage and the airfield with their free ground, and somebody working at each.
+## The four stations round the shack, the garage, the airfield and the nest with their free ground, and somebody working at each.
 static func stations(s: Sim, busy := true) -> void:
 	home(s, 5)
-	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0]]:
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0]]:
 		var n: int = Data.BUILDINGS[q[0]].size
 		for i in 1200:
 			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
@@ -89,7 +89,8 @@ static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 		if a == b: return
 		a += d
 static func put(s: Sim, type: String, p: Vector2i, rot := 0, recipe := "") -> Factory.B:
-	if s.fac.can_place(type, p) != "": return null
+	var kept := s.fac.keep_out; s.fac.keep_out = []; var no := s.fac.can_place(type, p); s.fac.keep_out = kept   # a picture has its machines on held ground as well
+	if no != "": return null
 	var b := s.fac.add(type, p, rot); if recipe != "": s.fac.set_recipe(b, recipe)
 	return b
 ## A full production district on the plateau.
@@ -124,11 +125,25 @@ static func tended(s: Sim, dress: bool) -> void:
 static func works(s: Sim) -> void:
 	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
 	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter", "grove"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
-	x = -38; for k in ["garage", "airfield", "worm_pen", "pad", "dock", "barracks", "shrine", "shack", "study", "workshop", "crate", "statue"]: s.fac.add(k, Vector2i(x, 13), 2 if Data.BUILDINGS[k].kind == "station" else 0); x += int(Data.BUILDINGS[k].size) + 3
+	x = -38; for k in ["garage", "airfield", "nest", "worm_pen", "pad", "dock", "barracks", "shrine", "shack", "study", "workshop", "crate", "statue"]: s.fac.add(k, Vector2i(x, 13), 2 if Data.BUILDINGS[k].kind == "station" else 0); x += int(Data.BUILDINGS[k].size) + 3
 	x = -40; for k in ["sorter", "tunnel", "wall", "bed", "rack"]: s.fac.add(k, Vector2i(x, 32), 0); x += 3
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
 	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
 	s._count_buildings(); s.ruins.append(["smelter", Vector2i(-4, 48), 0, "", "", Vector2(-9, 100)])
+## Every building that has tiers, in groups: a column for each type, a row for each tier with the first in front. For `--shot tiers`.
+const TIERED := {veins = ["miner", "sandpump", "windtrap", "wall", "tunnel"], works = ["smelter", "assembler", "refinery"], pens = ["worm_pen"], stores = ["crate", "rack", "silo", "pad", "stop"], power = ["turbine", "solar", "generator", "reactor"], guard = ["turret", "harpoon", "repair", "barracks", "dock"]}
+static func tiers(s: Sim) -> Dictionary:
+	var out := {}; var z := 30
+	for g: String in TIERED:
+		var wide := 0; var deep := 0; var rows := 0
+		for k: String in TIERED[g]: var n: int = Data.BUILDINGS[k].size; wide += n + 1; deep = maxi(deep, n); rows = maxi(rows, Tiers.count(k))
+		var x := -wide / 2; var mid := z + (deep + 1) * rows / 2
+		for k: String in TIERED[g]:
+			var n: int = Data.BUILDINGS[k].size
+			for t in range(1, Tiers.count(k) + 1): var b := s.fac.add(k, Vector2i(x + (n - 1) / 2 * 0, z + (deep + 1) * (rows - t)), 1); if t > 1: s.fac.refit(b, t)
+			x += n + 1
+		out[g] = [Vector2(0.0, mid * 2.0), wide * 2.0, (deep + 1) * rows * 2.0]; z += (deep + 1) * rows + 8
+	s._count_buildings(); return out
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3
@@ -176,6 +191,7 @@ static func village(s: Sim, at: Vector2, yaw := 0.7, full := false) -> Sim.Ent:
 	for y in 3: for x in 3: l.append(["roof", 2 + x, 1 + y, 0])
 	l.append_array(VILLAGE); if full: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
 	for q in l: if d.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": d.put(q[0], Vector2i(q[1], q[2]), q[3])
+	for q in [["crate", 3], ["turret", 2], ["wall", 2]]: for b: Factory.B in d.of(q[0]): d.fac.refit(b, q[1])   # as the trowel leaves them
 	var who := crew(s, 7 if full else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
 	return e
 static func city(s: Sim) -> void:

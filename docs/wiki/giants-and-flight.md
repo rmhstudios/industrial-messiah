@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
 # Giants and flight
 
-The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
+The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).
 
 ![The Leviathan, larger than the trees beside it](img/leviathan.jpg)
 
@@ -20,7 +20,7 @@ A crew can own one of each. You buy them at a landing flower, and they are set d
 | Health | 5200 | 2400 |
 | Way home | On its own feet or by air | On autopilot only by air |
 
-Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
+Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). The rates go by the [ground](manna-and-ranks.md#fertile-ground), and the autopilot favours fertile spots. You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
 
 ## Unloading
 
@@ -102,6 +102,7 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Great eagle | 1, see [Birds](birds.md) |
 | Cherub | 3 |
 | Leviathan | 6 |
 | Serpent | 4, see [Serpents](serpents.md#friends-on-its-back) |
@@ -109,4 +110,4 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 
 They need free hands to get on: no building plan, and nobody on the shoulder. Once on, they can fight, and they can get off with E at any time. Whoever leaps off keeps the speed. Serpents and raiders do not go for those who ride along or stand on the deck. Raiders can still hit whoever sits at the wheel.
 
-[All pages](README.md) · [Harvesters](harvesters.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)
+[All pages](README.md) · [Harvesters](harvesters.md) · [Silver dove and great eagle](birds.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)

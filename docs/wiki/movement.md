@@ -50,7 +50,7 @@ Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the spe
 
 What is higher than that you climb hand over hand.
 
-- **A cliff:** walk into it with W and your hands take hold.
+- **A cliff:** walk into it with W and your hands take hold. The rock of the [caverns](caverns.md) gives no hold.
 - **A wall or a building:** jump at it and hold **Space** towards it. You need half a breath.
 
 | Key | On the wall |

@@ -580,7 +580,7 @@ func _grips(wd: Vector3) -> bool:
 	else:
 		if gait.mode() not in [NativeGait.AIR, NativeGait.WALL] or vel.y > Data.GAIT.climb_catch or not held("jump") or pos.y - surface(pos)[0] < 0.2: return false
 		_wall = _beside_wall(false, true); if _wall == Vector3.ZERO or way.dot(_wall) > -0.7: return false
-	if not gait.grab(_rock): return false
+	if _rock and Data.below(pos.x) or not gait.grab(_rock): return false   # the rock of the caverns is there to be dug
 	grounded = false; drop_work(); Sfx.play("cloth", pos); return true
 var _reached := 0.0          ## metres since the last hold
 var _out_by := 0.45            ## metres from the wall. Under a ledge the body hangs out as far as the arms go, to get past it

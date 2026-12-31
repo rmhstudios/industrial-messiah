@@ -7,16 +7,16 @@ use godot::prelude::*;
 const H: f32 = 1.0 / 480.0;
 const AIR: i64 = 0; const GROUND: i64 = 1; const SLIDE: i64 = 2; const SURF: i64 = 3; const WALL: i64 = 4; const SWIM: i64 = 5; const CLIMB: i64 = 6;
 /// What is asked of a step besides the wish.
-const LOW: i64 = 1; const HEAVY: i64 = 2; const FLOWN: i64 = 4; // the key for sliding is held, no moves but walking and jumping, thrown by the palm catapult
+const LOW: i64 = 1; const HEAVY: i64 = 2; const FLOWN: i64 = 4; const HOP: i64 = 8; // the key for sliding is held, no moves but walking and jumping, thrown by the palm catapult, the key for jumping is held
 
 /// The numbers are in `Data.GAIT` and `Data.SWIM`, with what each means.
 macro_rules! rules { ($t:ident, $from:literal, $($n:ident),+) => {
     #[derive(Clone, Copy, Default)] struct $t { $($n: f32),+ }
     impl $t { fn of(d: &VarDictionary) -> $t { $t { $($n: d.get(stringify!($n)).and_then(|v| v.try_to::<f64>().or_else(|_| v.try_to::<i64>().map(|i| i as f64)).ok()).unwrap_or_else(|| { godot_error!("{} has no {}", $from, stringify!($n)); 0.0 }) as f32),+ } } }
 } }
-rules!(Rules, "Data.GAIT", fall, friction, stop, accel, crest, crest_from, air, sway, stray, stray_push, thrown, jump, early, late, edge, slide_from, slide_to, slide_push, slide_most, slide_rest, slide_rub, slide_drag, slide_turn,
-    breaths, breath, dash, dash_time, dash_ease, dash_least, dash_keep, floor, ramp, surf_least, surf_push, wall_from, wall_time, wall_free, wall_top, wall_push, wall_out, wall_up, wall_jumps, wall_again, wade, wade_drag, climb, climb_run, climb_ease, climb_cost, climb_haste, climb_hold, climb_least, climb_tired);
-rules!(Water, "Data.SWIM", eyes, drag, stop, stroke, bob, hold, float, rise, near, stay, leap, out);
+rules!(Rules, "Data.GAIT", fall, friction, stop, accel, crest, crest_from, air, sway, stray, stray_push, thrown, jump, early, air_jump, edge, slide_from, slide_to, slide_push, slide_most, slide_rest, slide_rub, slide_drag, slide_turn,
+    breaths, breath, dash, dash_time, air_dash, air_time, dash_ease, dash_least, air_least, dash_keep, floor, ramp, surf_least, surf_push, wall_from, wall_time, wall_free, wall_top, wall_push, wall_out, wall_up, kick, wall_again, wade, wade_drag, climb, climb_run, climb_ease, climb_cost, climb_haste, climb_hold, climb_least, climb_tired);
+rules!(Water, "Data.SWIM", eyes, drag, stop, stroke, bob, hold, float, rise, near, stay, leap, out, surge, surge_time);
 
 fn flat(v: Vector3) -> Vector3 { Vector3::new(v.x, 0.0, v.z) }
 fn sized(v: Vector3, l: f32) -> Vector3 { let n = v.length(); if n > 1e-5 { v * (l / n) } else { Vector3::ZERO } }
@@ -26,22 +26,23 @@ fn turned(v: Vector3, a: f32) -> Vector3 { let (s, c) = a.sin_cos(); Vector3::ne
 
 /// What is touched and wished for, for one step.
 #[derive(Clone, Copy, Default)]
-struct Ask { wish: Vector3, top: f32, floor: Vector3, wall: Vector3, wade: f32, low: bool, heavy: bool, flown: bool }
+struct Ask { wish: Vector3, top: f32, floor: Vector3, wall: Vector3, wade: f32, low: bool, heavy: bool, flown: bool, hop: bool }
 
 #[derive(Default)]
 struct Gait {
     r: Rules, s: Water, mode: i64, breaths: f32,
-    wanted: f32, landed: f32, off: f32, leapt: bool,      // seconds a pressed jump still counts, since the feet came down, since they left the ground, and was that a jump
+    wanted: f32, off: f32, leapt: bool,                   // seconds a pressed jump still counts, since the feet left the ground, and was that a jump
     dash: f32, dashed: bool, over: f32, after: f32,       // seconds left of a dash, was there one in this flight, what it loses in a second at its end and the speed then
+    aired: bool,                                          // was there a jump in the air in this flight
     rest: f32, run: f32, last: Vector3, kicks: f32,       // seconds until a slide pushes again, seconds on this wall, the wall last run along, jumps off walls in this flight
     stood: Vector3, dived: bool, stay: f32,                          // the ground they stood on, and are they under water because they want to be
 }
 impl Gait {
-    fn new(r: Rules, s: Water) -> Gait { Gait { r, s, mode: AIR, breaths: r.breaths, landed: 9.0, off: 9.0, ..Default::default() } }
+    fn new(r: Rules, s: Water) -> Gait { Gait { r, s, mode: AIR, breaths: r.breaths, off: 9.0, ..Default::default() } }
     /// Something else had the body: nothing goes on but the breath.
     fn still(&mut self) { let (r, s, b) = (self.r, self.s, self.breaths); *self = Gait { breaths: b, ..Gait::new(r, s) }; }
     fn breathe(&mut self, dt: f32) { self.breaths = (self.breaths + dt / self.r.breath).min(self.r.breaths); }
-    fn fresh(&mut self) { self.kicks = 0.0; self.last = Vector3::ZERO; self.dashed = false; }
+    fn fresh(&mut self) { self.kicks = 0.0; self.last = Vector3::ZERO; self.dashed = false; self.aired = false; }
 
     /// The feet leave the ground by a jump.
     fn leap(&mut self, v: Vector3, wade: f32, top: f32) -> Vector3 {
@@ -50,19 +51,29 @@ impl Gait {
         if wade > r.wade { l = l.min(top.max(0.0)); }
         self.wanted = 0.0; self.off = 0.0; self.leapt = true; self.mode = AIR; self.stood = Vector3::ZERO; sized(flat(v), l) + Vector3::UP * r.jump
     }
-    /// Off a wall, outwards and up, and on the way one was going.
+    /// Off a wall, outwards and up, and on the way one was going. Out of a run along it that is free, as is the first of a flight without one.
     fn kick(&mut self, v: Vector3, n: Vector3) -> Option<Vector3> {
-        let r = self.r; if self.mode != WALL && self.mode != CLIMB { if self.kicks >= r.wall_jumps { return None; } self.kicks += 1.0; }
+        let r = self.r; if self.mode != WALL && self.mode != CLIMB { let cost = if self.kicks > 0.0 { r.kick } else { 0.0 }; if self.breaths < cost { return None; } self.breaths -= cost; self.kicks += 1.0; }
         self.mode = AIR; self.last = n; self.wanted = 0.0; self.leapt = true; self.off = 9.0; let h = flat(v); Some(h - n * h.dot(n).min(0.0) + n * r.wall_out + Vector3::UP * r.wall_up)
+    }
+    /// A second jump, out of the air: once in a flight. It ends a dash and keeps of its speed what a jump out of one does.
+    fn may_air(&self) -> bool { !self.aired && self.breaths >= 1.0 && matches!(self.mode, AIR | GROUND | SLIDE) }
+    fn air_jump(&mut self, v: Vector3) -> Vector3 {
+        let r = self.r; let mut l = flat(v).length(); if self.dash > 0.0 { l = l.min((l * r.dash_keep).max(self.after)); self.dash = 0.0; }
+        self.breaths -= 1.0; self.aired = true; self.wanted = 0.0; self.leapt = true; self.mode = AIR; self.off = 9.0; self.stood = Vector3::ZERO; sized(flat(v), l) + Vector3::UP * v.y.max(r.air_jump)
     }
     fn may_dash(&self, stands: bool) -> bool { self.breaths >= 1.0 && self.dash <= 0.0 && (stands || !self.dashed) }
     fn start(&mut self, v: Vector3, way: Vector3, stands: bool) -> Vector3 {
-        let r = self.r; let was = flat(v).length(); let l = was.max(r.dash); self.breaths -= 1.0; self.dash = r.dash_time; self.after = was.max(r.dash_least); self.over = (l - self.after) / r.dash_ease; self.dashed |= !stands; if self.mode != SURF { self.mode = if stands { GROUND } else { AIR }; }
+        let r = self.r; let l = if stands { self.rush(v, r.dash, r.dash_time, r.dash_least) } else { self.rush(v, r.air_dash, r.air_time, r.air_least) }; self.dashed |= !stands; if self.mode != SURF { self.mode = if stands { GROUND } else { AIR }; }
         sized(flat(way), l) + Vector3::UP * if stands { 0.0 } else { v.y.max(0.0) * 0.4 }
+    }
+    /// So fast for so long, never slower than one was, and at its end as fast as before, `least` at least. -> the speed in it.
+    fn rush(&mut self, v: Vector3, speed: f32, time: f32, least: f32) -> f32 {
+        let was = flat(v).length(); let l = was.max(speed); self.breaths -= 1.0; self.dash = time; self.after = was.max(least); self.over = (l - self.after).max(0.0) / self.r.dash_ease; l
     }
     /// The feet come down on a floor. What goes on is what went along it, and for whoever slides also what the slope makes of the fall.
     fn touch(&mut self, v: Vector3, n: Vector3, a: &Ask) -> Vector3 {
-        let r = self.r; if self.off > 0.05 || self.leapt { self.landed = 0.0; self.stood = Vector3::UP; } self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0;
+        let r = self.r; if self.off > 0.05 || self.leapt { self.stood = Vector3::UP; } self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0;
         if a.low && !a.heavy && n.y >= r.floor && flat(v).length() > r.slide_from { flat(clip(v, n)) } else { flat(v) }
     }
     /// Steep land is met: a ramp is glided along, a wall leads along itself, and whoever has hardly any speed left stands there as one always could,
@@ -84,8 +95,8 @@ impl Gait {
 
     fn sway(&self, h: f32, v: Vector3, a: &Ask) -> Vector3 { let w = a.wish.length().min(1.0); Self::push(v, a.wish, self.r.sway * w, self.r.air * a.top * w * h) }
     fn on_ground(&mut self, h: f32, v: Vector3, a: &Ask) -> Vector3 {
-        let r = self.r; let mut v = flat(v); let l = v.length(); self.off = 0.0; self.landed += h;
-        if self.dash > 0.0 { self.dash -= h; self.landed = 9.0; self.mode = GROUND; if self.dash < r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); } return v; }
+        let r = self.r; let mut v = flat(v); let l = v.length(); self.off = 0.0;
+        if self.dash > 0.0 { self.dash -= h; self.mode = GROUND; if self.dash < r.dash_ease && l > self.after { v = sized(v, (l - self.over * h).max(self.after)); } return v; }
         let may = a.low && !a.heavy && a.floor.y >= r.floor;
         if self.mode != SLIDE && may && l > r.slide_from { self.mode = SLIDE; if self.rest <= 0.0 && l < r.slide_most { self.rest = r.slide_rest; v = sized(v, (l + r.slide_push).min(r.slide_most)); } }
         if self.mode == SLIDE && (!may || l < r.slide_to) { self.mode = GROUND; }
@@ -94,8 +105,7 @@ impl Gait {
             if a.wish.length_squared() > 1e-4 && l > 0.1 { let side = v.cross(a.wish).y; v = turned(v, (side / l).clamp(-1.0, 1.0) * r.slide_turn * h); }
             return sized(v, (l - (r.slide_rub + drag * l) * h).max(0.0));
         }
-        self.mode = GROUND; if self.landed < r.late && l > a.top && a.wade <= r.wade && !a.heavy { return self.sway(h, v, a); } // so long a hop still costs nothing, it is as if in the air
-        let w = a.wish.length().min(1.0); let stop = if w > 0.0 { r.stop.min(a.top * w) } else { r.stop }; // steep land, a heavy load: slow legs still get going
+        self.mode = GROUND; let w = a.wish.length().min(1.0); let stop = if w > 0.0 { r.stop.min(a.top * w) } else { r.stop }; // steep land, a heavy load: slow legs still get going
         let l2 = if l > stop { l * (-r.friction * h).exp() } else { (l - stop * r.friction * h).max(0.0) }; v = sized(v, l2); Self::push(v, a.wish, a.top * w, r.accel * a.top * w * h)
     }
     fn on_ramp(&mut self, h: f32, v: Vector3, a: &Ask) -> Vector3 {
@@ -131,11 +141,11 @@ impl Gait {
     /// One step of a body that touches what `a` says. `turn`: how far the wish turned meanwhile. -> its velocity, and the way it went.
     fn step(&mut self, dt: f32, v: Vector3, a: Ask, turn: f32) -> (Vector3, Vector3) {
         let (mut v, mut way) = (v, Vector3::ZERO); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
-        if self.mode == SWIM || self.mode == CLIMB { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; } if self.wanted <= 0.0 { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
+        if self.mode == SWIM || self.mode == CLIMB { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; } if self.wanted <= 0.0 && !(a.hop && self.dash <= 0.0) { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
         let n = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / n as f32;
         for i in 0..n {
             let mut a = a; a.wish = turned(a.wish, -turn * (1.0 - (i as f32 + 0.5) / n as f32)); self.rest = (self.rest - h).max(0.0); self.breathe(h);
-            if stands && self.mode != SURF && self.wanted > 0.0 { v = self.leap(v, a.wade, a.top); stands = false; }
+            if stands && self.mode != SURF && (self.wanted > 0.0 || a.hop && self.dash <= 0.0) { v = self.leap(v, a.wade, a.top); stands = false; }   // a held key waits for a dash to end
             let was = v; v = if !stands { self.in_air(h, v, &a) } else if self.mode == SURF { self.on_ramp(h, v, &a) } else { self.on_ground(h, v, &a) }; way += (was + v) * (0.5 * h); self.wanted = (self.wanted - h).max(0.0);
         }
         (v, way)
@@ -173,7 +183,7 @@ impl Gait {
     /// Whoever leaves the water by speed or by a jump flies for the rest of the step: then the mode is AIR.
     fn swim(&mut self, dt: f32, v: Vector3, wish: Vector3, top: f32, deep: f32, free: bool) -> (Vector3, Vector3) {
         let (mut v, mut way, s) = (v, Vector3::ZERO, self.s); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() || !deep.is_finite() { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
-        if self.mode != SWIM { self.fresh(); self.mode = SWIM; self.dived = false; self.stay = s.stay; self.leapt = false; self.off = 9.0; self.landed = 9.0; self.stood = Vector3::ZERO; }
+        if self.mode != SWIM { self.fresh(); self.mode = SWIM; self.dived = false; self.stay = s.stay; self.leapt = false; self.off = 9.0; self.stood = Vector3::ZERO; }
         let n = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / n as f32; let air = Ask { wish: flat(wish), top, ..Default::default() };
         for _ in 0..n {
             self.rest = (self.rest - h).max(0.0); self.breathe(h); let on = deep - way.y - s.eyes; let was = v;
@@ -193,7 +203,7 @@ impl Gait {
     }
     /// A dash in the water, along `way`: with some of it down or up it is one below the surface.
     fn surge(&mut self, v: Vector3, way: Vector3, below: bool) -> Vector3 {
-        let was = v.length(); self.start(v, Vector3::FORWARD, true); let l = was.max(self.r.dash); self.after = was.max(self.r.dash_least); self.over = (l - self.after) / self.r.dash_ease; self.mode = SWIM; self.dived = below; if below { sized(way, l) } else { sized(flat(way), l) + Vector3::UP * v.y }
+        let l = self.rush(v, self.s.surge, self.s.surge_time, self.r.dash_least); self.mode = SWIM; self.dived = below; if below { sized(way, l) } else { sized(flat(way), l) + Vector3::UP * v.y }
     }
 }
 
@@ -203,7 +213,7 @@ pub struct NativeGait { g: Gait, way: Vector3, base: Base<RefCounted> }
 #[godot_api]
 impl NativeGait {
     #[constant] const AIR: i64 = AIR; #[constant] const GROUND: i64 = GROUND; #[constant] const SLIDE: i64 = SLIDE; #[constant] const SURF: i64 = SURF; #[constant] const WALL: i64 = WALL; #[constant] const SWIM: i64 = SWIM; #[constant] const CLIMB: i64 = CLIMB;
-    #[constant] const LOW: i64 = LOW; #[constant] const HEAVY: i64 = HEAVY; #[constant] const FLOWN: i64 = FLOWN;
+    #[constant] const LOW: i64 = LOW; #[constant] const HEAVY: i64 = HEAVY; #[constant] const FLOWN: i64 = FLOWN; #[constant] const HOP: i64 = HOP;
     /// `Data.GAIT` and `Data.SWIM`.
     #[func] fn setup(&mut self, d: VarDictionary, water: VarDictionary) { self.g = Gait::new(Rules::of(&d), Water::of(&water)); }
     /// Something else had the body: nothing goes on but the breath.
@@ -220,11 +230,11 @@ impl NativeGait {
     #[func] fn way(&self) -> Vector3 { self.way }
     /// Seconds since the feet were on the ground, 0 on it.
     #[func] fn aloft(&self) -> f32 { self.g.off }
-    /// One step. `floor`: the way out of what the feet are on, `wall`: of a wall beside a body in the air, both ZERO for nothing. `ask`: LOW, HEAVY, FLOWN together.
+    /// One step. `floor`: the way out of what the feet are on, `wall`: of a wall beside a body in the air, both ZERO for nothing. `ask`: LOW, HEAVY, FLOWN, HOP together.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(&mut self, dt: f32, v: Vector3, wish: Vector3, turn: f32, top: f32, floor: Vector3, wall: Vector3, wade: f32, ask: i64) -> Vector3 {
-        let a = Ask { wish: flat(wish), top, floor, wall, wade, low: ask & LOW != 0, heavy: ask & HEAVY != 0, flown: ask & FLOWN != 0 }; let (v, way) = self.g.step(dt, v, a, turn); self.way = way; v
+        let a = Ask { wish: flat(wish), top, floor, wall, wade, low: ask & LOW != 0, heavy: ask & HEAVY != 0, flown: ask & FLOWN != 0, hop: ask & HOP != 0 }; let (v, way) = self.g.step(dt, v, a, turn); self.way = way; v
     }
     /// A jump is pressed and counts until the feet come down soon.
     #[func] fn want(&mut self) { self.g.wanted = self.g.r.early; }
@@ -232,8 +242,14 @@ impl NativeGait {
     /// May one jump as if from the ground, just past its edge?
     #[func] fn late(&self) -> bool { !self.g.leapt && self.g.off <= self.g.r.edge && matches!(self.g.mode, AIR | GROUND | SLIDE) }
     #[func] fn leap(&mut self, v: Vector3, wade: f32, top: f32) -> Vector3 { self.g.leap(v, wade, top) }
-    /// Off the wall whose way out is `n`. The same velocity comes back when there were too many of them.
+    /// Off the wall whose way out is `n`. The same velocity comes back when there is no breath for it.
     #[func] fn kick(&mut self, v: Vector3, n: Vector3) -> Vector3 { self.g.kick(v, n).unwrap_or(v) }
+    #[func] fn may_air(&self) -> bool { self.g.may_air() }
+    /// Was the jump in the air of this flight used?
+    #[func] fn aired(&self) -> bool { self.g.aired }
+    #[func] fn air_jump(&mut self, v: Vector3) -> Vector3 { self.g.air_jump(v) }
+    /// In a dash, however long one is unhurt.
+    #[func] fn dashing(&self) -> bool { self.g.dash > 0.0 }
     #[func] fn may_dash(&self, stands: bool) -> bool { self.g.may_dash(stands) }
     #[func] fn dash(&mut self, v: Vector3, way: Vector3, stands: bool) -> Vector3 { self.g.start(v, way, stands) }
     /// The feet come down on a floor with the way out `n`.
@@ -258,18 +274,17 @@ mod tests {
     use super::*;
     const UP: Vector3 = Vector3::UP; const FWD: Vector3 = Vector3::FORWARD;
     /// As in `Data.GAIT`, tests/gait_test.gd compares.
-    fn rules() -> Rules { Rules { fall: 19.0, friction: 6.5, stop: 2.0, accel: 11.0, crest: 1.6, crest_from: 10.0, air: 5.0, sway: 0.7, stray: 4.6, stray_push: 14.0, thrown: 6.0, jump: 6.8, early: 0.10, late: 0.06, edge: 0.10, slide_from: 6.0, slide_to: 4.0, slide_push: 2.0, slide_most: 11.0, slide_rest: 1.5, slide_rub: 1.0, slide_drag: 0.25, slide_turn: 0.9,
-        breaths: 3.0, breath: 4.5, dash: 13.0, dash_time: 0.42, dash_ease: 0.12, dash_least: 8.2, dash_keep: 0.85, floor: 0.70, ramp: 0.38, surf_least: 3.5, surf_push: 48.0, wall_from: 5.0, wall_time: 1.75, wall_free: 0.8, wall_top: 9.5, wall_push: 12.0, wall_out: 5.0, wall_up: 6.8, wall_jumps: 3.0, wall_again: 0.8, wade: 0.25, wade_drag: 4.0, climb: 3.0, climb_run: 1.6, climb_ease: 14.0, climb_cost: 0.2, climb_haste: 0.5, climb_hold: 0.05, climb_least: 0.5, climb_tired: 0.6 } }
-    fn water() -> Water { Water { eyes: 1.15, drag: 1.0, stop: 2.5, stroke: 3.0, bob: 0.8, hold: 0.3, float: 4.0, rise: 0.7, near: 0.2, stay: 0.25, leap: 7.5, out: 4.2 } }
+    fn rules() -> Rules { Rules { fall: 19.0, friction: 6.5, stop: 2.0, accel: 11.0, crest: 1.6, crest_from: 10.0, air: 5.0, sway: 0.7, stray: 4.6, stray_push: 14.0, thrown: 6.0, jump: 6.8, early: 0.10, air_jump: 6.8, edge: 0.10, slide_from: 6.0, slide_to: 4.0, slide_push: 2.0, slide_most: 11.0, slide_rest: 1.5, slide_rub: 1.0, slide_drag: 0.25, slide_turn: 0.9,
+        breaths: 3.0, breath: 4.5, dash: 14.7, dash_time: 0.57, air_dash: 17.0, air_time: 0.495, dash_ease: 0.12, dash_least: 8.2, air_least: 10.0, dash_keep: 0.85, floor: 0.70, ramp: 0.38, surf_least: 3.5, surf_push: 48.0, wall_from: 5.0, wall_time: 1.75, wall_free: 0.8, wall_top: 9.5, wall_push: 12.0, wall_out: 5.0, wall_up: 6.8, kick: 0.5, wall_again: 0.8, wade: 0.25, wade_drag: 4.0, climb: 3.0, climb_run: 1.6, climb_ease: 14.0, climb_cost: 0.2, climb_haste: 0.5, climb_hold: 0.05, climb_least: 0.5, climb_tired: 0.6 } }
+    fn water() -> Water { Water { eyes: 1.15, drag: 1.0, stop: 2.5, stroke: 3.0, bob: 0.8, hold: 0.3, float: 4.0, rise: 0.7, near: 0.2, stay: 0.25, leap: 7.5, out: 4.2, surge: 13.0, surge_time: 0.42 } }
     fn ask(wish: Vector3) -> Ask { Ask { wish, top: 8.2, floor: UP, ..Default::default() } }
-    /// Hops over level ground, pressed `off` seconds after the feet come down (before, if below 0). side: strafes, turning so many rad/s.
-    fn hops(n: i32, fps: f32, off: f32, side: f32) -> f32 {
-        let mut g = Gait::new(rules(), water()); let (mut v, mut y, mut t, mut yaw) = (FWD * 8.2, 0.0f32, 0.0f32, 0.0f32); let dt = 1.0 / fps; let mut left = n; v = g.leap(v, 0.0, 8.2); let mut down = -1.0f32;
+    /// So many hops over level ground with the key held. side: strafes, turning so many rad/s.
+    fn hops(n: i32, fps: f32, side: f32) -> f32 {
+        let mut g = Gait::new(rules(), water()); let (mut v, mut y, mut t, mut yaw) = (FWD * 8.2, 0.0f32, 0.0f32, 0.0f32); let dt = 1.0 / fps; let mut left = n; v = g.leap(v, 0.0, 8.2);
         loop {
             let turn = side * dt; yaw += turn; t += dt; let wish = if side == 0.0 { turned(FWD, yaw) } else { turned(Vector3::LEFT * side.signum(), yaw) };
-            let floor = y <= 0.0 && v.y <= 0.0; if floor && down < 0.0 { v = g.touch(v, UP, &ask(wish)); down = t; if off < 0.0 { left -= 1; if left == 0 { return flat(v).length(); } g.wanted = 0.05; } }
-            if down >= 0.0 && off >= 0.0 && t - down >= off - 1e-4 { left -= 1; if left == 0 { return flat(v).length(); } v = g.leap(v, 0.0, 8.2); y = 0.0; down = -1.0; continue; }
-            let mut a = ask(wish); if !(floor || down >= 0.0) { a.floor = Vector3::ZERO; } let (w, way) = g.step(dt, v, a, turn); v = w; y = if g.mode == AIR { down = -1.0; y.max(0.0) + way.y } else { 0.0 }; assert!(t < 60.0);
+            let floor = y <= 0.0 && v.y <= 0.0; if floor { v = g.touch(v, UP, &ask(wish)); left -= 1; if left == 0 { return flat(v).length(); } y = 0.0; }
+            let mut a = ask(wish); a.hop = true; if !floor { a.floor = Vector3::ZERO; } let (w, way) = g.step(dt, v, a, turn); v = w; y += way.y; assert!(t < 60.0);
         }
     }
     #[test] fn counter_strafe_stops_at_once() {
@@ -281,9 +296,16 @@ mod tests {
         for top in [0.3, 1.0, 2.1] { let mut a = ask(FWD); a.top = top; let mut v = Vector3::ZERO; for _ in 0..60 { v = g.step(1.0 / 60.0, v, a, 0.0).0; } assert!((v.length() - top).abs() < 1e-2, "slow legs get going: {v} of {top}"); }
     }
     #[test] fn hops_gain_by_turning_alone() {
-        let turn = hops(1, 60.0, -1.0, 2.5); println!("one hop at 2.5 rad/s: {:.2} m/s more, ten: {:.1}", turn - 8.2, hops(10, 60.0, -1.0, 2.5)); assert!(turn > 8.8 && turn < 10.0, "{turn}"); assert!((hops(6, 60.0, -1.0, 0.0) - 8.2).abs() < 0.05, "straight on: {}", hops(6, 60.0, -1.0, 0.0));
-        let just = hops(6, 240.0, 0.05, 2.5); let late = hops(6, 240.0, 0.20, 2.5); let soon = hops(6, 240.0, -1.0, 2.5); assert!(just > soon * 0.93, "just in time {just} of {soon}"); assert!(late < soon - 1.5 && late < 10.5, "too late: {late}");
-        for fps in [30.0, 60.0, 144.0] { let q = hops(8, fps, -1.0, 2.5) / hops(8, 240.0, -1.0, 2.5); assert!((q - 1.0).abs() < 0.05, "{fps}: {q}"); }
+        let turn = hops(1, 60.0, 2.5); println!("one hop at 2.5 rad/s: {:.2} m/s more, ten: {:.1}", turn - 8.2, hops(10, 60.0, 2.5)); assert!(turn > 8.8 && turn < 10.0, "{turn}"); assert!((hops(6, 60.0, 0.0) - 8.2).abs() < 0.05, "straight on: {}", hops(6, 60.0, 0.0));
+        for fps in [30.0, 60.0, 144.0] { let q = hops(8, fps, 2.5) / hops(8, 240.0, 2.5); assert!((q - 1.0).abs() < 0.05, "{fps}: {q}"); }
+    }
+    #[test] fn a_held_key_waits_for_a_dash() {
+        let mut g = Gait::new(rules(), water()); let mut a = ask(FWD); a.hop = true; let mut v = g.start(FWD * 8.2, FWD, true); let mut t = 0.0; while g.dash > 0.0 { let (w, way) = g.step(0.01, v, a, 0.0); v = w; t += 0.01; if way.y > 0.0 { break; } assert!(t < 1.0); } assert!(t >= 0.56 && (g.breaths - 2.0).abs() < 0.2, "{t} {}", g.breaths);
+        let v = g.step(0.01, v, a, 0.0).0; assert!(v.y > 6.0 && g.breaths > 2.0, "then it hops, for nothing: {v}");
+    }
+    #[test] fn a_jump_out_of_the_air() {
+        let mut g = Gait::new(rules(), water()); g.leap(FWD * 8.2, 0.0, 8.2); assert!(g.may_air()); let v = g.air_jump(FWD * 8.2 - UP * 5.0); assert!(v.y == 6.8 && (flat(v).length() - 8.2).abs() < 1e-4 && (g.breaths - 2.0).abs() < 1e-4 && !g.may_air(), "once: {v}"); g.touch(v, UP, &ask(FWD)); assert!(g.may_air());
+        let v = g.start(FWD * 8.2, FWD, false); let w = g.air_jump(v); assert!((flat(w).length() - 17.0 * 0.85).abs() < 1e-3 && g.dash == 0.0 && g.breaths < 0.001, "out of a dash: {w}"); g.fresh(); assert!(!g.may_air(), "not without breath");
     }
     fn slide(slope: f32, from: f32, fps: f32, long: f32) -> (f32, f32, bool) { // downhill is ahead
         let mut g = Gait::new(rules(), water()); let n = Vector3::new(0.0, slope.cos(), -slope.sin()); let (mut v, mut x, mut t) = (FWD * from, 0.0, 0.0); let mut a = ask(Vector3::ZERO); a.floor = n; a.low = true; a.top = 2.1; g.stood = n; let mut slid = false;
@@ -309,12 +331,19 @@ mod tests {
     }
     #[test] fn breath() {
         let mut g = Gait::new(rules(), water()); let mut v = FWD * 4.0; let mut n = 0; let mut t = 0.0;
-        while t < 2.0 { if g.may_dash(true) { v = g.start(v, Vector3::RIGHT, true); n += 1; assert!((v.length() - 13.0).abs() < 1e-3); } v = g.step(0.01, v, ask(FWD), 0.0).0; t += 0.01; } assert_eq!(n, 3, "three breaths"); assert!(g.breaths < 1.0);
+        while t < 2.0 { if g.may_dash(true) { v = g.start(v, Vector3::RIGHT, true); n += 1; assert!((v.length() - 14.7).abs() < 1e-3); } v = g.step(0.01, v, ask(FWD), 0.0).0; t += 0.01; } assert_eq!(n, 3, "three breaths"); assert!(g.breaths < 1.0);
         while t < 4.6 { g.step(0.01, v, ask(FWD), 0.0); t += 0.01; } assert!(g.may_dash(true), "one is back"); while t < 13.6 { g.step(0.01, v, ask(FWD), 0.0); t += 0.01; } assert!((g.breaths - 3.0).abs() < 1e-3);
         // as fast as before after it, or as a run, and only one in the air
-        let after = |from: f32| { let mut g = Gait::new(rules(), water()); let mut v = g.start(FWD * from, FWD, true); for _ in 0..42 { v = g.step(0.01, v, ask(FWD), 0.0).0; } v.length() }; assert!((after(2.0) - 8.2).abs() < 0.2, "{}", after(2.0)); assert!((after(20.0) - 20.0).abs() < 0.5, "{}", after(20.0));
+        let after = |from: f32| { let mut g = Gait::new(rules(), water()); let mut v = g.start(FWD * from, FWD, true); for _ in 0..57 { v = g.step(0.01, v, ask(FWD), 0.0).0; } v.length() }; assert!((after(2.0) - 8.2).abs() < 0.2, "{}", after(2.0)); assert!((after(20.0) - 20.0).abs() < 0.5, "{}", after(20.0));
         let mut g = Gait::new(rules(), water()); assert!(g.may_dash(false)); let v = g.start(Vector3::new(0.0, -9.0, 0.0), FWD, false); assert!(v.y >= 0.0); g.dash = 0.0; assert!(!g.may_dash(false)); g.touch(v, UP, &ask(FWD)); assert!(g.may_dash(false));
-        let mut g = Gait::new(rules(), water()); let v = g.start(FWD * 8.2, FWD, true); let j = g.leap(v, 0.0, 8.2); assert!((flat(j).length() - 13.0 * 0.85).abs() < 1e-3 && (g.breaths - 1.0).abs() < 1e-3, "a jump out of it costs one more");
+        let mut g = Gait::new(rules(), water()); let v = g.start(FWD * 8.2, FWD, true); let j = g.leap(v, 0.0, 8.2); assert!((flat(j).length() - 14.7 * 0.85).abs() < 1e-3 && (g.breaths - 1.0).abs() < 1e-3, "a jump out of it costs one more");
+    }
+    #[test] fn dashes_go_eight_metres() {
+        for stands in [true, false] { for fps in [30.0f32, 60.0, 144.0, 240.0] {
+            let mut g = Gait::new(rules(), water()); let mut v = g.start(FWD * 8.2, FWD, stands); let mut a = ask(FWD); if !stands { a.floor = Vector3::ZERO; } let (mut x, mut t) = (0.0, 0.0f32); let long = if stands { 0.57 } else { 0.495 };
+            while t < long - 1e-4 { let dt = (long - t).min(1.0 / fps); let (w, way) = g.step(dt, v, a, 0.0); v = w; x += flat(way).length(); t += dt; }
+            println!("dash {stands} at {fps}: {x:.2} m, then {:.1} m/s", flat(v).length()); assert!((x - 8.0).abs() < 0.4, "{x}");
+        } }
     }
     #[test] fn ramps() {
         let n = Vector3::new(0.0, 0.5, 0.866); let mut g = Gait::new(rules(), water()); let mut v = g.meet(Vector3::new(8.0, -4.0, 0.0), n, true); assert_eq!(g.mode, SURF); let from = v.length(); let mut a = ask(Vector3::ZERO); a.floor = n; let mut y = 0.0; for _ in 0..60 { let (w, way) = g.step(1.0 / 60.0, v, a, 0.0); v = w; y += way.y; assert!(v.dot(n).abs() < 1e-3); } // nothing is lost but height
@@ -327,9 +356,9 @@ mod tests {
     #[test] fn a_dash_on_a_ramp() {
         let n = Vector3::new(0.8, 0.6, 0.0); let mut ends = vec![]; for fps in [30.0f32, 60.0, 240.0] {
             let mut g = Gait::new(rules(), water()); let mut v = g.start(Vector3::ZERO, FWD, false); v = g.meet(v, n, true); assert_eq!(g.mode, SURF); let mut a = ask(Vector3::ZERO); a.floor = n; let mut last = v.length(); let mut t = 0.0;
-            while t < 0.42 { v = g.step(1.0 / fps, v, a, 0.0).0; t += 1.0 / fps; assert!(last - v.length() < 60.0 / fps, "at once {last} to {}", v.length()); last = v.length(); } ends.push(v.dot(FWD));
+            while t < 0.5 { v = g.step(1.0 / fps, v, a, 0.0).0; t += 1.0 / fps; assert!(last - v.length() < 60.0 / fps, "at once {last} to {}", v.length()); last = v.length(); } ends.push(v.dot(FWD));
         }
-        println!("ends {ends:?}"); assert!(ends.iter().all(|e| (6.0..9.2).contains(e)), "{ends:?}");
+        println!("ends {ends:?}"); assert!(ends.iter().all(|e| (8.0..11.0).contains(e)), "{ends:?}");
     }
     #[test] fn walls() {
         let n = Vector3::RIGHT; let mut a = ask(FWD); a.floor = Vector3::ZERO; a.wall = n; let run = |v: Vector3, fps: f32, a: Ask, g: &mut Gait| { let (mut v, mut t, mut y) = (v, 0.0, 0.0); loop { let (w, way) = g.step(1.0 / fps, v, a, 0.0); if g.mode != WALL { return (v, t, y); } v = w; y += way.y; t += 1.0 / fps; } };
@@ -337,7 +366,7 @@ mod tests {
         let mut b = a; b.wall = -n; assert!(run(FWD * 8.2, 60.0, b, &mut g).1 > 1.0, "but another"); assert!(run(FWD * 8.2, 60.0, a, &mut g).1 > 1.0, "and then the first");
         let fast = run(FWD * 25.0, 60.0, a, &mut Gait::new(rules(), water())).0; assert!((flat(fast).length() - 25.0).abs() < 0.01, "nobody is slowed"); assert_eq!(run(FWD * 4.0, 60.0, a, &mut Gait::new(rules(), water())).1, 0.0, "too slow"); let mut c = a; c.wish = n; assert_eq!(run(FWD * 9.0, 60.0, c, &mut Gait::new(rules(), water())).1, 0.0, "wishing away");
         let mut c = a; c.heavy = true; assert_eq!(run(FWD * 9.0, 60.0, c, &mut Gait::new(rules(), water())).1, 0.0, "heavy"); for fps in [30.0, 144.0, 240.0] { let y2 = run(FWD * 8.2 + UP * 2.0, fps, a, &mut Gait::new(rules(), water())).2; assert!((y2 - y).abs() < 0.4, "{fps}: {y2} and {y}"); }
-        let mut g = Gait::new(rules(), water()); let mut m = 0; while let Some(v) = g.kick(FWD * 8.0 - n * 3.0, n) { m += 1; assert!(v.x == 5.0 && v.y == 6.8 && v.z == -8.0); } assert_eq!(m, 3);
+        let mut g = Gait::new(rules(), water()); let mut m = 0; while let Some(v) = g.kick(FWD * 8.0 - n * 3.0, n) { m += 1; assert!(v.x == 5.0 && v.y == 6.8 && v.z == -8.0); assert!((g.breaths - (3.0 - 0.5 * (m - 1) as f32)).abs() < 1e-4); } assert_eq!(m, 7, "the first free, then six halves");
     }
     #[test] fn heavy_and_thrown() {
         let mut g = Gait::new(rules(), water()); g.leap(FWD * 8.2, 0.0, 8.2); let mut a = ask(FWD); a.floor = Vector3::ZERO; a.heavy = true; a.top = 3.0; let mut v = FWD * 20.0; for _ in 0..60 { v = g.step(1.0 / 60.0, v, a, 0.0).0; } assert!((flat(v).length() - 3.0).abs() < 0.1, "it wears off: {v}");

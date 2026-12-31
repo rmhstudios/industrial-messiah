@@ -1,5 +1,5 @@
 class_name Land extends Part
-## Living and withered land, place by place: thorns on streams, thirst and healing, pilgrims. How much life is left where is reckoned in
+## Living and withered land, place by place: thorns on streams, healing, pilgrims. How much life is left where is reckoned in
 ## native/src/land.rs, what it does to machines in factory.rs, the numbers are `Data.LAND`. Nothing is known of it before `_open`.
 ## On the day of rest the land rests as well: nothing smokes or digs and no thorn grows, but groves heal.
 
@@ -64,9 +64,9 @@ func _count(say := true) -> void:
 	if n < l.size() * 10 and say and not away: away = true; s.toast("Pilgrims shun withered land. Plant olives by the shrine")
 
 # ---------------------------------------------------------------- thorns
-## Which thorns a blow from `at` towards `way` clears: in reach and before you, nearest first. thorns: [[id, middle of its stream]]. Whoever strikes decides it.
+## Which thorns a blow from `at` towards `way` clears: in reach and before you or under your feet, nearest first. thorns: [[id, middle of its stream]]. Whoever strikes decides it.
 static func reach(all: Array, at: Vector2, way: Vector2, most: int) -> Array:
-	var l := all.map(func(q): return [at.distance_to(q[1]), q[0], way.dot(at.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < 0.5))
+	var l := all.map(func(q): return [at.distance_to(q[1]), q[0], way.dot(at.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < D.thorn.on))
 	l.sort_custom(func(a, b): return a[0] < b[0]); return l.slice(0, most).map(func(q): return q[1])
 func second() -> void:
 	_open(); if s.resting(): return
@@ -77,7 +77,7 @@ func second() -> void:
 		var id := _dry[_rng.randi() % _dry.size()]; if thorns.has(id): continue
 		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
 		_thorn(id); s.emit.call("thorns", [PackedInt32Array([id]), PackedInt32Array()], 0)
-		if not told: told = true; s.toast("Thorns on your streams. One blow clears them")
+		if not told: told = true; s.toast("Thorns on your streams. One blow clears them", "info", 0, s.fac.all[id].center() if s.fac.all.has(id) else Vector2.INF)
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:

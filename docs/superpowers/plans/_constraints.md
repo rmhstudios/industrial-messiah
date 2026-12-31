@@ -2,7 +2,7 @@
 
 - Rules live in `Sim` and its parts, clients only ask. Add an action by answering it in `Part.request`. Shared state changes only there.
 - Nothing a player does waits for the line: the acting player's own machine shows the result at once (`Guess` or the feature itself), the host confirms.
-- Numbers go in `scripts/data.gd`. After changing one that shapes the campaign run `tests/balance.sh`: 30 to 75 h for every crew size.
+- Numbers go in `scripts/data.gd`.
 - What runs every frame or over many things is Rust (`native/src`) or a shader. GDScript is for rules, menus and glue.
 - Nothing is loaded or made for the first time during play: models, shaders, windows and pools are shown once in `Feature.warm`.
 - One MultiMesh, not many nodes, for repeated things.

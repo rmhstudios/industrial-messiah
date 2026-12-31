@@ -76,12 +76,34 @@ static func home(s: Sim, rooms := 5) -> void:
 ## The four stations round the shack, the garage, the airfield and the nest with their free ground, and somebody working at each.
 static func stations(s: Sim, busy := true) -> void:
 	home(s, 5)
-	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0]]:
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0], ["law", Vector2i(2, 9), 1, 0]]:
 		var n: int = Data.BUILDINGS[q[0]].size
 		for i in 1200:
 			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
+## Rules on the tables of stone, some of which apply.
+static func laws(s: Sim, n := 4) -> void:
+	var l: Law = s.parts.law; var all := [["over", "plate", 100, "make", "plate"], ["power", "", 0, "rest", "assembler"], ["under", "raw_spice", 120, "give", "raw_spice"], ["raid", "", 0, "rest", "smelter"], ["night", "", 0, "rest", "sandpump"], ["over", "canned", 1000000, "make", "canned"], ["under", "ore_cu", 500, "make", "wire"], ["over", "frame", 40, "give", "steel"], ["night", "", 0, "rest", "seller"], ["over", "tooth", 12500, "rest", "assembler"]]
+	l.take({laws = range(n).map(func(i): return [i + 1, all[i], ["Ada", "Tahn", "Ilyra"][i % 3]])}); l.second()
+
+## A shaft that is open above the largest hall it can reach, a dug way with pillars, seams with diggers, and a hoist. -> the shaft, the hall, both ends of the way.
+static func caverns(s: Sim) -> Array:
+	var nat := s.terrain.nat; var halls := Array(nat.halls()); halls.sort_custom(func(a, b): return Vector2(a.x - Data.CAVERN.aside * 2.0, a.z).length() < Vector2(b.x - Data.CAVERN.aside * 2.0, b.z).length()); var b: Factory.B; var hall := Vector3.ZERO
+	for h: Vector3 in halls:
+		for i in 400:
+			var t := Data.other_end(Factory.tile(h)) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.4); if b == null and s.fac.can_place("shaft", t) == "": b = s.fac.add("shaft", t, 0); hall = h
+		if b: break
+	b.recipe = Caverns.OPEN; s.parts.caverns._cut(Caverns.room(b)); var o := Factory.tile(Vector3(hall.x, 0, hall.z)); var t := o; var from := Vector2.ZERO; var pits := 0
+	for i in 40:
+		t.x += 1; if not nat.solid(t): continue
+		if from == Vector2.ZERO: from = Vector2(t) * 2.0 + Vector2(-3, 1)
+		s.parts.caverns._cut([t, t + Vector2i(0, 1)]); pits += 1; if pits % 4 == 0: put(s, "pillar", t)
+		if pits > 16: break
+	for v in s.terrain.ores: if Data.below(v.pos.x) and Vector2(hall.x, hall.z).distance_to(v.pos) < hall.y: put(s, "miner", Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
+	for q in [[-2, 3], [3, -3], [0, -5]]: put(s, "lampstand", o + Vector2i(q[0], q[1]))
+	for q in [[-4, 0], [4, 2], [-1, 5], [5, -2], [-5, -3]]: if put(s, "hoist", o + Vector2i(q[0], q[1])): break
+	s._count_buildings(); return [b, hall, from, Vector2(t) * 2.0]
 ## A harbour on the nearest shore, with friends, a ship of theirs at the quay and two more under way.
 static func harbour(s: Sim) -> void:
 	for i in range(200, 20000):
@@ -105,6 +127,12 @@ static func put(s: Sim, type: String, p: Vector2i, rot := 0, recipe := "") -> Fa
 	if no != "": return null
 	var b := s.fac.add(type, p, rot); if recipe != "": s.fac.set_recipe(b, recipe)
 	return b
+## The temple with so many of its stages, and so much of the goods for the next one, 0 to 1. It stands as near to a place as there is room and level ground, or its stairs would end in the air.
+static func temple(s: Sim, stage := 7, of := 0.0, near := Vector2i(30, 30), rot := 2) -> Factory.B:
+	var b: Factory.B = null; for i in 4000: var t := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.2); if s.fac.can_place("temple", t, rot) == "" and s.fac._flat(t, 16) == "": b = s.fac.add("temple", t, rot); break
+	if b == null: return null
+	var p: Temple = s.parts.temple; p.stage = stage; p.given = Data.TEMPLE.gifts.keys().slice(0, stage); p.have = {}; p.next = ""; var c := Data.temple_cost(stage, s.crew); for k in c: var n := int(c[k] * of); if n > 0: p.have[k] = n
+	p._look(); s.mods_changed(); s._count_buildings(); return b
 ## A full production district on the plateau.
 static func base(s: Sim) -> void:
 	for k in ["raw_spice", "refined", "plate", "wire"]: s.storage[k] = 5000
@@ -133,6 +161,16 @@ static func tended(s: Sim, dress: bool) -> void:
 	if dress:
 		for i in range(-5, 6): for j in range(-5, 6): var p := Vector2i(i * 8, j * 8); if Vector2(p).length() <= 40.0: put(s, "grove", p, (i + j) & 3)
 	l.settle(); if not dress: for id in Array(l._streams()).slice(0, 24): l._thorn(id)
+## A farm that has been worked for years, its front to the south, and three who keep a feast in it. The table.
+static func farm(s: Sim, o: Vector2i) -> Factory.B:
+	var add := func(k: String, x: int, y: int, r := 1) -> Factory.B: return s.fac.add(k, o + Vector2i(x, y), r)
+	for q in [["bakehouse", -1, 0], ["vineyard", 4, 0], ["hive", 8, 0], ["hive", -3, 1], ["fold", 11, -2], ["grove", -6, 0], ["grove", 16, 4], ["grove", 9, 7], ["windtrap", -10, 5], ["solar", 8, -4], ["field", -4, 5], ["field", 0, 5]]: add.call(q[0], q[1], q[2])
+	for q in [["water", Vector2i(-8, 6), Vector2i(-5, 6)], ["water", Vector2i(1, 13), Vector2i(1, 8)], ["wheat", Vector2i(1, 4), Vector2i(1, 3)], ["water", Vector2i(10, 12), Vector2i(10, 3)], ["water", Vector2i(10, 2), Vector2i(7, 2)]]:
+		var d: Vector2i = (q[2] - q[1]).sign(); var a: Vector2i = q[1]; while a != q[2] + d: s.fac.add("belt1", o + a, Factory.DIRS.find(d)).item = q[0]; a += d
+	for k in ["field", "vineyard", "hive", "fold"]: for b: Factory.B in s.fac.of(k): b.inv = {water = 40, wheat = 30} if k == "fold" else {water = 40} if k != "hive" else {}; b.out = {Data.recipes_for(k)[0]: 12}
+	s.fac.of("bakehouse")[0].inv = {wheat = 60, water = 30}; var t: Factory.B = add.call("table", 5, 6); s.parts.farm.tables[t.id] = {t = 1e9, who = []}; s.parts.farm.second()
+	for q: Sim.P in s.players.values(): s.parts.farm.fed[q.name] = 732.0
+	return t
 ## One of every machine, facing the same way, on the plain south of the hub.
 static func works(s: Sim) -> void:
 	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
@@ -193,6 +231,18 @@ const CORDS := [Vector2i(-24, 26), Vector2i(-2, 25), Vector2i(20, 30), Vector2i(
 static func cords(s: Sim) -> void:
 	base(s); for t: Vector2i in CORDS: put(s, "cord", t); s.parts.cords.sync()
 	s.parts.cords.ties[Cords.key(CORDS[1], CORDS[3])] = true
+## A small base that runs, for the card about what one looks at: a fire that is fed, a hall that waits for glass, a pump, a chest, a burning bush and an
+## eye, each with room before it to the south. Round `c`, in tiles.
+const READOUT := {smelter = ["smelter", Vector2i(-8, 0)], hall = ["assembler", Vector2i(2, 0)], pump = ["sandpump", Vector2i(-9, 9)], chest = ["crate", Vector2i(-1, 9)], bush = ["generator", Vector2i(4, 9)], eye = ["turret", Vector2i(10, 9)]}
+static func readout(s: Sim, c: Vector2i) -> void:
+	var made := {}; var right := Factory.DIRS.find(Vector2i.RIGHT)
+	for k in READOUT: made[k] = put(s, READOUT[k][0], c + READOUT[k][1], 0, {smelter = "plate", hall = "circuit"}.get(k, ""))
+	for q in [["ore_fe", -12, 1, -9], ["wire", -2, 1, 1]]: var pt := put(s, "port", c + Vector2i(q[1], q[2])); if pt: s.fac.set_filter(pt, q[0]); belt(s, "belt1", c + Vector2i(q[1] + 1, q[2]), c + Vector2i(q[3], q[2]))
+	for q in [[-6, 1, -5], [-7, 10, -6]]: belt(s, "belt1", c + Vector2i(q[0], q[1]), c + Vector2i(q[2], q[1])); put(s, "crate", c + Vector2i(q[2] + 1, q[1]))
+	for x in [-10, -7, -4, -1]: put(s, "turbine", c + Vector2i(x, -6))
+	if made.chest: made.chest.inv = {plate = 120, wire = 44, glass = 18, gear = 7}
+	if made.bush: made.bush.inv = {fuel = 41}
+	if made.eye: made.eye.inv = {glass = 12}
 ## Two streams that meet, are parted and pass an eye, with a side that is first at both places. Round `c`, eleven tiles to the west and six to the other sides.
 static func flows(s: Sim, c: Vector2i) -> void:
 	for k in ["plate", "wire"]: s.storage[k] = 5000

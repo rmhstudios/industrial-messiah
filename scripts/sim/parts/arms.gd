@@ -157,7 +157,7 @@ func strike(p: Sim.P, heavy: bool, yaw: float, hits: Array, turned: Variant, wit
 		_debt[p.name] = [owe + float(d.slow if heavy else d.gap) * 0.6, s.time]
 	else: p.cd = float(d.slow) * 0.75 if heavy else float(d.gap) * 0.6
 	var imb := imbues(p.name, w); var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var any := false
-	var dmg := hit(w, tier(p.name, w), blow) * float(s.parts.scapegoat.might(p))
+	var dmg := hit(w, tier(p.name, w), blow) * float(s.parts.scapegoat.might(p)) * float(s.parts.farm.might(p))
 	var step: bool = "step" in imb and s.time - _dashed.get(p.name, -1e9) <= A.stepped; if step: _dashed.erase(p.name)
 	var ctx := {from = o, run = p.run and p.moving, parried = s.time - _parried.get(p.name, -1e9) <= A.after + (0.2 if s.trust else 0.0), stepped = step, imbues = imb}
 	if ctx.parried: _parried.erase(p.name)
@@ -199,7 +199,7 @@ func _fire(e: Sim.Ent, n: float, peer: int, imb: Array) -> void: var b: Array = 
 func _harm(e: Sim.Ent, n: float, p: Sim.P, imb: Array) -> void:
 	var at := e.pos; s.hurt_enemy(e, n, p.peer if p else 0)
 	if s.ents.has(e.id) or p == null: return
-	if "water" in imb: p.hp = minf(Data.PLAYER_HP, p.hp + A.water); p.water = minf(100.0, p.water + A.water)
+	if "water" in imb: p.hp = minf(Data.PLAYER_HP, p.hp + A.water)
 	if "furnace" in imb:
 		var near: Sim.Ent = null
 		for o: Sim.Ent in s.ents.values(): if Sim.on_foot(o) and o.pos.distance_to(at) <= A.fury_far and (near == null or o.pos.distance_to(at) < near.pos.distance_to(at)): near = o

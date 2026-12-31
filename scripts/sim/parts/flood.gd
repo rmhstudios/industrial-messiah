@@ -115,12 +115,12 @@ func _keel() -> Array:
 	return []
 const EDGE := 440; const SLOPE := 0.4   ## tiles from the middle of the land, metres
 const HALF := 80; const SIDE := HALF * 2 + 1   ## tiles
-## How much is built around home, as sums over everything above and to the left: four of them tell what stands on any stretch. The stores last, an old temple never.
+## How much is built around home, as sums over everything above and to the left: four of them tell what stands on any stretch. The stores last, a temple never, so each of its tiles weighs as much as all of it.
 func _weights(h: Vector2i) -> PackedFloat64Array:
 	var w := PackedFloat64Array(); w.resize(SIDE * SIDE)
 	for b: Factory.B in s.fac.all.values():
-		var k := NEVER if b.type == "hub" else 60.0 if b.def.has("reach") else 1.0
-		for y in b.size: for x in b.size: var u: Vector2i = b.pos + Vector2i(x, y) - h + Vector2i(HALF, HALF); if u.x >= 0 and u.y >= 0 and u.x < SIDE - 1 and u.y < SIDE - 1: w[(u.y + 1) * SIDE + u.x + 1] += k / (b.size * b.size)
+		var k := (60.0 if b.def.has("reach") else 1.0) / (b.size * b.size) if b.type not in STAYS else NEVER
+		for y in b.size: for x in b.size: var u: Vector2i = b.pos + Vector2i(x, y) - h + Vector2i(HALF, HALF); if u.x >= 0 and u.y >= 0 and u.x < SIDE - 1 and u.y < SIDE - 1: w[(u.y + 1) * SIDE + u.x + 1] += k
 	for y in range(1, SIDE): for x in range(1, SIDE): w[y * SIDE + x] += w[(y - 1) * SIDE + x] + w[y * SIDE + x - 1] - w[(y - 1) * SIDE + x - 1]
 	return w
 static func _place(t: Vector2i, turn: float) -> Rect2i: var n: Vector2i = A.size if turn != 0.0 else Vector2i(A.size.y, A.size.x); return Rect2i(t - n / 2, n)
@@ -139,7 +139,7 @@ func _even(g: Rect2i) -> bool:
 		var c := Vector2(x + 0.5, y + 0.5) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
 		var hy := ter.height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > SLOPE: return false
 	return true
-const NEVER := 1e6
+const NEVER := 1e6; const STAYS := ["hub", "temple"]
 ## All tiles something stands on or somebody needs, as [x, y, width, height, ...].
 func _taken(no: Array) -> PackedInt32Array:
 	var l := PackedInt32Array(); for b: Factory.B in s.fac.all.values(): l.append_array([b.pos.x, b.pos.y, b.size, b.size])
@@ -178,10 +178,10 @@ func _clear(g: Rect2i) -> void:
 		for i in 2: _give_back(s.fac.at(Vector2i(x, y)))   # under a lamp lies track
 		_give_back(s.fac.piece(Vector2i(x, y), 0))
 func _give_back(b: Factory.B) -> void:
-	if b == null or b.type in ["hub", "hatch"]: return
+	if b == null or b.type == "hatch" or b.type in STAYS: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
-	else: s.refund(Factory.price(b, s.covenant))
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(s.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
+	else: s.refund(s.back(Factory.price(b, s.covenant)))
 	s.refund(Factory.goods(b)); s._kill_building(b, false)
 
 # ---------------------------------------------------------------- handing over
@@ -255,7 +255,7 @@ func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.vote
 ## The garden they step out into: nobody is in it yet, and what was aboard is.
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
-	for k in s.rules: n.rules[k] = s.rules[k]
+	n.take_rules(s.rules)
 	n.salt = s.salt; n.folk = s.folk.duplicate(true)   # who was away when they left is still known when they come
 	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
 	for r in rows:
@@ -267,7 +267,7 @@ func heir() -> Sim:
 ## From rank `hunts` on every second one goes for the loudest that is to be heard.
 func _giants() -> void:
 	if not s.promise().get("roam", false) or s.calm(): return
-	_walk -= s.mod("serpents"); if _walk > 0.0: return
+	_walk -= s.mod("serpents") * s.measure("serpents"); if _walk > 0.0: return
 	_walk += R.every; _walks += 1; var l := s.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
 	if l.is_empty(): _cross(); return
 	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.spawn_worm(most[0], false, false, "old", "loudest noise")
@@ -284,7 +284,7 @@ func roam(e: Sim.Ent, dt: float) -> void:
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
 	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
-func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
+func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm", 0, q)
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
 func _shun() -> void:
 	if s.level >= R.hunts or not s.promise().get("roam", false): return
@@ -314,7 +314,7 @@ static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
 ## Out of the water, a wheel, a belly or a friend's hands into a place aboard, whole and with their pack. Whoever lay there stands again.
 func _draw_in(p: Sim.P) -> void:
 	s.parts.carry.gone.erase(p.peer); s._exit(p); s.holder_gone(-p.peer); s.let_go(p)
-	if p.dead > 0.0: p.dead = 0.0; p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; s.emit.call("spawn", p.pos, p.peer); s.parts.lazarus.risen(p)
+	if p.dead > 0.0: p.dead = 0.0; p.hp = Data.PLAYER_HP; s.emit.call("spawn", p.pos, p.peer); s.parts.lazarus.risen(p)
 	_board(p)
 var _late := {}                    ## peers who came once the door was shut: told once more where they are, for they were not there yet to hear it
 func joined(p: Sim.P) -> void: if phase > RAIN: _draw_in(p); _late[p.peer] = true
@@ -396,7 +396,7 @@ func take(d: Dictionary) -> void:
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
 	_pairs = maxi(0, floori((t - A.pairs.x) / A.pairs.y) + 1); _lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
 	s.hush = phase == LAND; _gauge(); _sink(1 << 30); s.mods_changed()
-static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id))
+static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id)) and (r.kind != "gear" or Data.GEAR.has(r.id))
 ## As if it had never been laid down.
 func _undo() -> void:
 	s.ents.erase(ark); ark = 0; for q in _bare: s.fac.keep_out.erase(q)

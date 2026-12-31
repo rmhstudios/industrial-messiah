@@ -82,6 +82,7 @@ func step(dt: float) -> void:
 func _says(b: Factory.B) -> Array:
 	var v := nat.at(b.center()); var g := NativeLand.green(v); var d := NativeLand.dry(v); var n := 0; var t := ""
 	if b.kind == "shrine": n = Land.house(v); return ["%d of 10 pilgrims" % n, n == 10]
+	if b.kind == "grower": n = roundi((1.0 - g) * 100.0) if g > 0.01 else 0; return ["grows %d %% slower" % n, false] if n else []
 	if b.kind == "crafter": n = roundi((D.more * g + D.fast * w.mod("dry_gift") * d) * 100.0); t = "%d %% more" if g > 0.0 else "%d %% faster"
 	elif b.type == "windtrap" or b.kind == "wind": n = roundi(D.lily * (g + d) * 100.0); t = "%d %% more" if g > 0.0 else "%d %% less"
 	return [t % n, g > 0.0] if n else []
@@ -102,7 +103,7 @@ func light(on: bool) -> void:
 func _turn(on: bool) -> void: _lit = on; if on: w.feature("fertile").light(false)
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _old: _picture()
-	if _lit and _map: m.draw_texture_rect(_map, Rect2(to_map.call(Vector2(-1024, -1024)), Vector2.ONE * 2048.0 * k), false)
+	if _lit and _map: Chart.sheet(m, to_map, k, _map)
 func _picture() -> void:
 	_old = false; var px := nat.map_rgba(UI.GROWN, UI.STRAW); if px.is_empty(): return
 	var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, px)

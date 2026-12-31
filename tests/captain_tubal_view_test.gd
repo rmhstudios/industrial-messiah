@@ -44,11 +44,12 @@ func test_tubal_pours_from_the_client() -> void:
 	var h := s.welcome(1); h.you = 1; h.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(h); w.set_process(false); Net.set_process(false)
 	var f: Feature = w.feature("captains"); var show: CaptainShow = f.shows.tubal; show.set_process(false)
 	s.parts.captains.wake("tubal"); var fight: Captains.Fight = s.parts.captains.fights.tubal; var way: CaptainWay = fight.way; var a: Vector3 = show.anvil()
-	var by: Vector2 = Vector2(a.x, a.z) - way._east() * 2.0; var p: Sim.P = s.players[1]; p.pos = Vector3(by.x, a.y, by.y); p.water = 100.0; w.player.pos = p.pos; w.my_stat()[6] = 100.0
+	var by: Vector2 = Vector2(a.x, a.z) - way._east() * 2.0; var p: Sim.P = s.players[1]; p.pos = Vector3(by.x, a.y, by.y); w.player.pos = p.pos
 	f._new(fight.e.id, "tubal", s.terrain.at(fight.e.pos), 0.0); show.who = fight.e.id
 	var dir: Vector3 = (a - w.player.pos).normalized(); var t: Dictionary = f.aim(w.player.pos, dir)
 	ok(t.get("use", "") == "pour" and f.aim(w.player.pos, -dir).is_empty(), "a hint at the anvil, only when you look at it: %s" % [t])
-	f.use(t); ok(way.wet > 0.0 and p.water == 70.0, "the water reaches the host: %s %s" % [way.wet, p.water])
+	f.use(t); ok(way.wet > 0.0 and way.poured == {1: 1} and show.poured == 1, "the water reaches the host: %s %s" % [way.wet, way.poured])
+	show.poured = 3; show.wet = 0.0; var none: Dictionary = f.aim(w.player.pos, dir); ok(none.get("text", "") == "No water left" and none.use == "", "used up: %s" % [none])
 	w.player.act = Figures.HEAVY; f.blow(w.player.pos, dir, 1); ok(way.knocks == 1, "a heavy blow on the anvil counts: %d" % way.knocks)
 	w.player.act = Figures.LIGHT; s.time += 1.0; f.blow(w.player.pos, dir, 1); ok(way.knocks == 1, "a light one does not")
 	Net.set_process(true); Net.stop(false); w.free()

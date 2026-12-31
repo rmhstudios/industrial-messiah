@@ -21,7 +21,7 @@ The world is saved first under its name with "before the flood". It is among the
 
 ## The gopher ark
 
-It is laid down on the nearest flat rock with enough room, 20 × 7 tiles. If there is none, what stands in the way is removed and you get all of it back. Within 20 minutes you build its storeys:
+It is laid down on the nearest flat rock with enough room, 20 × 7 tiles, but never on the [temple of Solomon](temple.md). If there is none, what stands in the way is removed and you get all of it back. Within 20 minutes you build its storeys:
 
 <!-- data:ark -->
 
@@ -111,7 +111,7 @@ It is a new land, and you begin at the first rank again.
 
 - It holds 1.7 times as much manna as the last one.
 - [Raids](houses-and-raids.md) are larger, and raiders have more health and hit harder, each by 35 % of what it was in the first garden.
-- The rules of the world and your looks stay as they were.
+- The rules of the world and your looks stay as they were. Your [commandments](commandments.md) come along too, and hold once tables of stone stand there.
 
 At its end the table stands there again. Every further garden adds as much once more.
 

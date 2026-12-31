@@ -112,6 +112,7 @@ class Held:
 	var caskets := 0; var met := 1; var away := 0.0; var empty := 0.0
 	var band := {}; var inside := {}; var keeper := {}   ## chamber -> band, those for whom there was no room yet, id of the keeper who is out
 	var cap := 0; var waking := 0.0; var given := false; var trophy := ""   ## trophy: who may place what goes home, "" until there is one
+	var mid := Vector2.INF; var bed := Vector2.INF   ## its middle and where its angel lies, looked up once: they never move
 	var asking := false; var striker := ""; var rows: Array = []; var by := 0   ## by: what was found built there last
 var list: Array[Held] = []
 var _on := false; var _near := {}; var _prev := {}   ## _near: peer -> [keep, seconds beside its angel]. _prev: id of an enemy -> where it was after the last tick
@@ -194,7 +195,11 @@ func holds(field: int) -> bool: var k := _find(Keeps.of_field(field)); return k 
 
 # ---------------------------------------------------------------- the garrison
 func _alive(p: Sim.P) -> bool: return p.dead <= 0.0
-func _folk(k: Held) -> Array: return s.players.values().filter(func(p: Sim.P): return _alive(p) and Keeps.here(s.terrain, p.p2()) == k.id)
+## Every tick, for each of the four: so it asks only whether they are here, not where they are. No two keeps are near each other.
+func _folk(k: Held) -> Array:
+	if not k.mid.is_finite(): k.mid = Keeps.middle(s.terrain, k.id)
+	var l := []; for p: Sim.P in s.players.values(): if _alive(p) and maxf(absf(p.pos.x - k.mid.x), absf(p.pos.z - k.mid.y)) < Keeps.N * Keeps.TILE * 0.5: l.append(p)
+	return l
 ## How many live in a chamber when so many people are inside.
 static func share(h: int, id: String, c: int, n: int) -> int:
 	var rooms: Array = plan(id).chambers; var i := rooms.find(c); var t := roundi(K.garrison[h] * (1.0 + K.crew * maxi(0, n - 1))); return t / rooms.size() + int(i < t % rooms.size())
@@ -377,8 +382,11 @@ func _at(p: Sim.P, at: Vector2, reach: float) -> bool: return _alive(p) and p.on
 ## The angel whose bonds they stand by, if its keeper is fallen.
 func _angel(p: Sim.P) -> Held:
 	if not _on: return null
-	for k in list: if not k.never and k.stands and not k.angel and k.bars & (1 << plan(k.id).angel) and _at(p, angel_at(s.terrain, k.id), K.bond): return k
+	for k in list: if k.bars and not k.never and k.stands and not k.angel and k.bars & (1 << plan(k.id).angel) and _at(p, _bed(k), K.bond): return k
 	return null
+func _bed(k: Held) -> Vector2:
+	if not k.bed.is_finite(): k.bed = angel_at(s.terrain, k.id)
+	return k.bed
 func _beside(p: Sim.P, dt: float) -> void:
 	var k := _angel(p); if k == null: _near.erase(p.peer); return
 	var had: Array = _near.get(p.peer, [k.id, 0.0]); _near[p.peer] = [k.id, (had[1] if had[0] == k.id else 0.0) + dt]

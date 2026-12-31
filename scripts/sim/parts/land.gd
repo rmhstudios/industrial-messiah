@@ -77,7 +77,7 @@ func second() -> void:
 		var id := _dry[_rng.randi() % _dry.size()]; if thorns.has(id): continue
 		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
 		_thorn(id); s.emit.call("thorns", [PackedInt32Array([id]), PackedInt32Array()], 0)
-		if not told: told = true; s.toast("Thorns on your streams. One blow clears them")
+		if not told: told = true; s.toast("Thorns on your streams. One blow clears them", "info", 0, s.fac.all[id].center() if s.fac.all.has(id) else Vector2.INF)
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:

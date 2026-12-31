@@ -24,7 +24,7 @@ static func way(style_: String, sub: String) -> int:
 	if style_ == "shoot" and Data.ENEMIES[sub].range <= 6.0: style_ = "plain"   # they run ahead of the archers
 	if style_ == "hunt" and sub == "saboteur": style_ = "sap"
 	return maxi(0, WAYS.find(style_))
-func size() -> float: return Data.raid_size(s.level) * float(s.crew_def().raid) * s.difficulty * (0.7 + 0.3 * maxi(1, s.players.size()) / float(s.crew_def().players))
+func size() -> float: return Data.raid_size(s.level) * s.measure("raids") * float(s.crew_def().raid) * s.difficulty * (0.7 + 0.3 * maxi(1, s.players.size()) / float(s.crew_def().players))
 ## Raiders, shields and friends: together never more than Data.WRATH.awake.
 func awake() -> int: return s.count_ents("enemy") + s.ents.values().filter(func(e): return e.kind == "guard" and e.band != 0).size()
 ## Those who have to fall.
@@ -47,7 +47,7 @@ func _begin(house: int, scale: float, great := false, share := -1.0) -> void:
 	if how == "hunt" and not great: s.raid.hush = true; s.raid.t = R.near; s.raid.dark = _dark(); s.happen("raid", "", [house]); return
 	if how == "shoot" and not great and _ask(): return
 	_announce()
-func _announce() -> void: var d: Dictionary = Data.HOUSES[s.raid.house]; s.toast("%s approaches. \"%s\"" % [d.name, d.motto], "raid"); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
+func _announce() -> void: var d: Dictionary = Data.HOUSES[s.raid.house]; s.toast("%s approaches. \"%s\"" % [d.name, d.motto], "raid", 0, Vector2.from_angle(s.raid.ang) * 215.0); s.fx("horn", Vector3.ZERO); s.happen("raid", "", [s.raid.house])
 func _dark() -> bool: return s.clock >= R.night.x or s.clock < R.night.y
 func _day() -> bool: return s.clock >= R.dawn and s.clock < 0.75
 ## Once a second.

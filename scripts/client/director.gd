@@ -1324,7 +1324,7 @@ func _blink() -> void:
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % (k - warm))
 	print("SHOT blink ", what); get_tree().quit()
 ## `--shot clear`: how clear things are from near and far, one picture for each place and each set of options. `--only smelter_near,ground` takes just those,
-## `--with "canvas=0/canvas=2,post=0.5"` the same places with other settings, sets parted by a slash.
+## `--with "dabs=0/dabs=2,post=0.5"` the same places with other settings, sets parted by a slash.
 ## `--still 8` and `--walk 8` add that many pictures in a row, from the same place and going sideways: whatever flickers shows in what changes between them.
 const CLEAR := [["smelter", 2.2], ["smelter", 14.0], ["refinery", 3.0], ["refinery", 40.0], ["assembler", 2.2], ["ground", 0.0], ["friend", 2.2], ["friend", 12.0], ["rock1", 3.0], ["veins", 3.0]]
 func _clear() -> void:

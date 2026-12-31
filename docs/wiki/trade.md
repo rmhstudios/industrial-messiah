@@ -62,6 +62,8 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 
 It sells by itself whatever streams bring it, up to 600 items a minute with full power, at the same falling price as the market. It takes every kind of good: put a discerning eye before it if something should stay. More towers sell faster, but the price is one for all of them.
 
+Goods for a friend in another garden go by [ship](ships.md).
+
 A friend who lies in a stream can be sold here as well, see [Pranks and rescue](pranks-and-rescue.md).
 
 ## Contracts

@@ -80,6 +80,7 @@ func scene(w: World, dt: float) -> void:
 	for e in w.ents.view.values(): if e.get("lift"): var d: float = e.lift.position.distance_to(c); if d < near.get("thopter", [LOOPS.thopter])[0]: near.thopter = [d, e.lift.position, null, 0.55 if e.sub else 0.75]   # flying cranes: the same beat, slower
 	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]
 	var wet := _water(w, c); if wet.z < LOOPS.stream: near.stream = [wet.z, Vector3(wet.x, w.terrain.height(wet.x, wet.y) + 0.3, wet.y), null]
+	var wall: Array = w.feature("wonders").view.heard(c); if wall and wall[0] < near.get("stream", [LOOPS.stream])[0]: near.stream = [wall[0], wall[1], null]
 	var cloud: Vector2 = w.feature("plagues").swarm(); if cloud.is_finite(): var p := w.terrain.at(cloud) + Vector3.UP * 4.0; var d := maxf(p.distance_to(c) - 14.0, 0.0); if d < LOOPS.locusts: near.locusts = [d, p, null]
 	var line: Array = w.feature("cords").heard_at(c); if line and line[0] < LOOPS.cord: near.cord = line
 	var many = w.feature("multitude"); var heard: Array = many.heard_at() if many else []

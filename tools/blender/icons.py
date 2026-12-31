@@ -36,6 +36,12 @@ def seller():
         bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-1 if high else 15.5), plane_no=(0,0,1), clear_outer=True); b.to_mesh(o.data); b.free()
     for x, y, z, q, m in ((0,.4,15.6,2.6,'dawn'),(-2.6,.2,16.4,2.5,'cloud'),(2.7,.0,16.6,2.4,'cloud'),(.3,-.6,18.0,2.9,'cloud'),(-4.7,-.4,16.0,1.6,'cloud'),(4.8,-.6,16.2,1.5,'cloud')):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=q, location=(x,y,z)); o = bpy.context.object; o.scale = (1,1,.85); o.data.materials.append(mat(m)); bpy.ops.object.shade_smooth()
+def harbour():
+    """The quay without its feet in the water."""
+    import bmesh
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'harbour.glb'); bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); o.parent = None; bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.45), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
     import tempfile; from kit import Model; from detail import Quad
@@ -129,6 +135,26 @@ def blessing(n):
     for k, (l, w, b) in enumerate(((.50,.115,.05),(.29,.090,-.07),(.41,.105,.06),(.33,.100,-.05),(.47,.110,-.06),(.27,.085,.08),(.44,.105,.04),(.35,.095,-.07))):   # the point leans to one side, as a flame does
         a = k*45+(4,-3,2,-5,3,5,-4,2)[k]; M.poly('gild' if k % 2 == 0 else 'copper', [turn(q, a) for q in ((-w,.43),(-w*.92,.43+l*.35),(b*.5-w*.45,.43+l*.72),(b,.43+l),(b*.6+w*.35,.43+l*.70),(w*.92,.43+l*.32),(w,.43))][::-1], .07, (0,0,0), (90,0,0), .012)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
+def wonder(n):
+    """The four wonders, each as one thing that reads at 40 px."""
+    import tempfile, random; from kit import Model; from eden import sheet, fieldstone, horeb
+    M = Model(n); M.fine = .3; g = random.Random(4); w = n[7:]
+    if w == 'waters':   # two walls of water that curl away from a road
+        for s in (-1,1):
+            P = lambda u, v, s=s: Vector((s*(.17+.07*(1-u)+.34*max(0,v-.55)**1.4*1.7+.05*sin_(u*300+v*90)), .55-1.15*u, -.62+1.25*v-(.35*max(0,v-.85)*2)+.05*sin_(u*420)))
+            sheet(M, 'sea', P, 16, 14, .05); sheet(M, 'water', lambda u, v, s=s, P=P: P(u, .12+.60*v)+Vector((-s*.035,0,0)), 16, 6, .02)
+            sheet(M, 'sea', lambda u, v, s=s, P=P: P(u, 1)*(1-v)+Vector((s*(.62+.06*sin_(u*300)), .55-1.15*u, -.62))*v, 16, 8, .05)
+            [M.ball('pearl', P(u, 1)+Vector((s*g.uniform(-.03,.05), 0, g.uniform(-.02,.05))), g.uniform(.05,.095), seg=12) for u in [i/11 for i in range(12)]]
+        M.poly('spice', [(-.30,-.62),(.30,-.62),(.17,.55),(-.17,.55)], .06, (0,0,-.68), bevel=.01)
+    elif w == 'sun':   # it stands over the hills and does not go down
+        M.lathe('gild', (0,0,.12), [(.02,-.09),(.30,-.08),(.36,-.03),(.36,.03),(.02,.09)], 44, rot=(90,0,0))
+        for k in range(-1, 14): a = -104+k*16.; l = .30 if k % 2 else .18; M.poly('sail' if k % 2 else 'gild', [(q*cos_(a)+r*sin_(a), r*cos_(a)-q*sin_(a)) for q, r in ((-.055,.43),(.055,.43),(.0,.43+l))][::-1], .05, (0,0,.12), (90,0,0), .008)
+        for x, y, z, r, m in ((-.36,.12,-.62,.46,'leafdark'),(.38,.16,-.68,.50,'stem'),(.02,.26,-.80,.50,'laurel2')): M.ball(m, (x,y,z), r, (1.15,.45,.80), 28)
+    elif w == 'cloud':   # a pillar of it, and somebody small beneath
+        for k in range(46): t = g.random(); a = g.uniform(0,360); q = (.10+.34*max(0,1-t*2.4)**.7+.16*t*t)*g.uniform(.4,1); M.ball('cloud', (cos_(a)*q, sin_(a)*q*.7, -.10+.95*t), g.uniform(.13,.21), seg=16)
+        M.lathe('cloth2', (0,.10,-.66), [(.12,0),(.10,.16),(.055,.30),(.02,.32)], 16); M.ball('skin', (0,.10,-.30), .055, seg=14)
+    else: bpy.ops.wm.read_factory_settings(use_empty=True); M = Model(n); horeb(M)
+    d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 def bird(n):
     """A made bird with its wings up: lying flat they would be two lines."""
     bpy.ops.import_scene.gltf(filepath=IN + n + '.glb'); bpy.context.view_layer.update(); T = Matrix.Translation; R = lambda a, x: Matrix.Rotation(math.radians(a), 4, x); up, back, tip, bend = (46, 8, -10, 12) if n == 'dove' else (38, 4, -8, 8)
@@ -152,9 +178,11 @@ for n in sys.argv[1:]:
     elif n == 'lampstand': lampstand()
     elif n == 'cord': cord(); s = bpy.context.scene
     elif n == 'seller': seller()
+    elif n == 'harbour': harbour()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     elif n == 'blessing': blessing(n); s = bpy.context.scene
+    elif n.startswith('wonder_'): wonder(n); s = bpy.context.scene
     elif n in ('dove', 'eagle'): bird(n)
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
     import bmesh
@@ -172,9 +200,9 @@ for n in sys.argv[1:]:
     bpy.context.view_layer.update()
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
-    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing')) else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter', 'lampstand', 'blessing', 'dove', 'eagle', 'cord') or n.startswith(('curse_', 'beast_')):   # long and thin: frame what is seen, not the box around it
+    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_')) else -.15); c = (lo + hi)/2
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter', 'lampstand', 'blessing', 'dove', 'eagle', 'cord') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

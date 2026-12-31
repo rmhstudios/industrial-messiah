@@ -26,10 +26,10 @@ You have 100 water and lose it in the sun on open ground.
 - Riding a serpent does not shade you.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
-- You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power. A full drink takes 7 seconds. In a [river of blood](plagues.md) nobody can drink.
+- You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power, or of the [rock that gives water](wonders.md#water-from-the-rock). A full drink takes 7 seconds. In a [river of blood](plagues.md) only that rock still gives water.
 - A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times.
 
-Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count.
+Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count. A [pillar of cloud](wonders.md#pillar-of-cloud) brings its own.
 
 ## Day and night
 
@@ -88,8 +88,8 @@ Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you al
 The world is 2,048 m across and you land in its middle. Eight manna fields lie around you. You can walk 1,000 m out and build up to 930 m out.
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
-- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
-- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) on the map to send it home.
+- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) or [great eagle](birds.md#the-nest) on the map to send it home.
 
 ### Pins
 

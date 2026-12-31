@@ -47,7 +47,7 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 			var n := Tiers.next(b.type, Tiers.at(b.type, b.tier)); if n.is_empty(): continue
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
-		var c := bill(b, to, s.covenant, s.mod("build_cost"), minf(1.0, s.measure("goods"))); if not s.can_afford(c[0]): short = true; continue
+		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.kept()); if not s.can_afford(c[0]): short = true; continue
 		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
 	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
 	if short: s.toast("Not enough materials", "bad", p.peer)

@@ -85,10 +85,10 @@ func caught_up(q: int) -> void:
 func reckon(ids: Array, tier: int) -> Dictionary:
 	var l := []; for id in ids: var b := _there(id); if b and b.id < Guess.TEMP: l.append(b)
 	l.sort_custom(func(x, y): return _far(x) < _far(y) if w.player.decked() else x.center().distance_squared_to(w.player.p2()) < y.center().distance_squared_to(w.player.p2()))
-	var stock: Dictionary = w.st.storage.duplicate(); var r := {rows = [], pay = {}, back = {}, all = 0}
+	var stock: Dictionary = w.stock().duplicate(); var r := {rows = [], pay = {}, back = {}, all = 0}
 	for b: Factory.B in l:
 		var t := aim_tier(b, tier); if t == 0 or Trowel.why(b, t, w.st.techs) != "" or _far(b) > _reach(): continue
-		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), minf(1.0, Data.measure(w.st.rules, "goods"))); r.all += 1
+		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept()); r.all += 1
 		for k in c[0]: r.pay[k] = r.pay.get(k, 0) + c[0][k]
 		for k in c[1]: r.back[k] = r.back.get(k, 0) + c[1][k]
 		if not w.gratis:
@@ -226,7 +226,7 @@ func window(c: Control, b: Factory.B, hud: Node, slot := 2) -> void:
 		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), 14, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)
 		var btn := UI.button("Raise to %s" % (row.name if Tiers.next(b.type, b.tier).size() > 1 else NUMERAL[Tiers.rank(b.type, t)]), func(): ask([b.id], t); hud._rebuild(), true); r.add_child(btn); c.add_child(r)
 		var f := func() -> void:
-			var pay: Dictionary = {} if w.gratis else Trowel.bill(b, t, w.covenant, w.mod("build_cost"), minf(1.0, Data.measure(w.st.rules, "goods")))[0]
+			var pay: Dictionary = {} if w.gratis else Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept())[0]
 			hud._fill_cost(cost, pay); btn.disabled = w.cant_afford(pay) != ""
 		f.call(); hud.live.append(f)
 	if c.get_child_count() > rows: c.add_child(UI.Keys.make("{trowel} raise many at once", 13))
@@ -288,19 +288,19 @@ func card() -> Dictionary:
 		var all := reckon(marked.keys(), to); r.pay = all.pay; r.back = all.back
 		r.note = "%d of %d can be paid for" % [all.rows.size(), all.all] if all.rows.size() < all.all else "%d marked" % all.all
 	elif t:
-		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), minf(1.0, Data.measure(w.st.rules, "goods"))); r.pay = c[0]; r.back = c[1]; r.note = Trowel.why(b, t, w.st.techs)
+		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost"), w.kept()); r.pay = c[0]; r.back = c[1]; r.note = Trowel.why(b, t, w.st.techs)
 	if w.gratis: r.pay = {}
 	return r
 func _show_card() -> void:
 	var d := card() if w.player.control and not w.hud.covered else {}
 	_card.visible = not d.is_empty(); if d.is_empty(): _card_key = 0; return
-	var key := hash([d, d.pay.keys().map(func(k): return w.st.storage.get(k, 0) >= d.pay[k])])
+	var key := hash([d, d.pay.keys().map(func(k): return w.have(k) >= d.pay[k])])
 	if key != _card_key:
 		_card_key = key; for c in _rows.get_children(): _rows.remove_child(c); c.queue_free()
 		var head := UI.h(12); head.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); head.add_child(pips_of(d.type, d.tier)); _rows.add_child(head)
 		if d.says != "": _rows.add_child(UI.label(d.says, 14, UI.DIM))
 		if d.pay or d.back:
-			var row := UI.cost(d.pay, w.st.storage)
+			var row := UI.cost(d.pay, w.stock())
 			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], 14, UI.GOOD)); row.add_child(q)
 			_rows.add_child(row)
 		if d.note != "": _rows.add_child(UI.label(d.note, 14, UI.BAD if d.note.contains("first") or d.note.contains("can be") else UI.DIM))

@@ -4,7 +4,7 @@ extends Node
 
 signal changed
 signal sound   ## only volumes changed, or whether anybody is looking
-signal labels   ## other names for controller buttons
+signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself

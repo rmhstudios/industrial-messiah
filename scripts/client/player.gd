@@ -88,16 +88,17 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.pressed: command("copy")
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		_secret(e.physical_keycode)
-		var deed := Binds.action(e)
-		match deed:
-			"view": see(not seeing())
-			"sword": _take(1)
-			"tool": _take(2)
-			"hands": _take(0)
-			"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll": command(deed)
-			_: if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]: command(deed)
+		elif e.pressed: _deed(e)
+	elif e is InputEventKey and e.pressed and not e.echo: _secret(e.physical_keycode); _deed(e)
+func _deed(e: InputEvent) -> void:
+	var deed := Binds.action(e)
+	match deed:
+		"view": see(not seeing())
+		"sword": _take(1)
+		"tool": _take(2)
+		"hands": _take(0)
+		"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll": command(deed)
+		_: if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]: command(deed)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]

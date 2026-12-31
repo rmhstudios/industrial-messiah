@@ -36,7 +36,7 @@ func _on(m: String, d: Variant) -> void:
 func company() -> bool: return (w != null or over) and Net.online and _mode > 0 and ears.any(func(id): return id != Net.my_id())
 func pressed() -> bool:
 	if Pad.held("talk"): return true
-	var f := get_viewport().gui_get_focus_owner(); return not f is LineEdit and not Binds.grabbing and (Binds.down("talk") or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1))
+	var f := get_viewport().gui_get_focus_owner(); return not f is LineEdit and not Binds.grabbing and (Binds.down("talk") or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1) and not Binds.own.values().has(int(MOUSE_BUTTON_XBUTTON1)))
 func mirrored() -> bool: return is_instance_valid(mirror) and mirror.on and mirror.is_visible_in_tree()
 func _process(dt: float) -> void:
 	_dt = maxf(minf(dt, 0.1), _dt - dt * 0.02); var now := Time.get_ticks_msec() * 0.001; var me := mirrored(); var all := company(); var key := me or all and (_mode == 2 or _mode == 1 and pressed())

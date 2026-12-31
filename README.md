@@ -68,7 +68,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
 
-**Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the menu or under your deeds, says how.
+**Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the journal or under your deeds, says how.
 
 **Wake servants of clay.** Late in the game a potter's house gives you small helpers who carry goods between chests, lay your plans, raise what raiders broke and fill the defences. Bring them water, or they crack in the sun.
 
@@ -82,7 +82,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids, thirst and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
-**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
+**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
 **It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.
 

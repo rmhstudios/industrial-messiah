@@ -40,6 +40,7 @@ const GAIT := {
 	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
 	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
+	brace = 0.1,                                       ## what is left of a stream's push on whoever crouches in it
 }
 ## The same body in deep water, read by the same two.
 const SWIM := {

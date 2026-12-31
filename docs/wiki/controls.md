@@ -29,7 +29,7 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 | W A S D | walk |
 | Shift | run |
 | Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
-| Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
+| Ctrl | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
 | Alt | [dash](movement.md#dash), in the air too |
 | Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
 | C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |

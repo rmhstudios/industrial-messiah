@@ -19,6 +19,7 @@ const ALL := [
 		["A raid waits for you", "To save and open the world again no longer ends it."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 	]],
 	["0.6.0", [

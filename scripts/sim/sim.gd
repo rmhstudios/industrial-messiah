@@ -102,6 +102,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	captains = "res://scripts/sim/parts/captains.gd",
 	angels = "res://scripts/sim/parts/angels.gd",
 	tally = "res://scripts/sim/parts/tally.gd",
+	wonders = "res://scripts/sim/parts/wonders.gd",
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
@@ -170,8 +171,10 @@ func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 o
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
 ## Or at the head of a serpent, where sun and raiders reach them just as well.
 func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
+## How high the water stands there. On the road through it there is none.
+func tide(at: Vector2) -> float: return -INF if parts.has("wonders") and parts.wonders.dry(at) else maxf(fac.water, terrain.level)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
-func _over_head(at: Vector2) -> bool: return maxf(fac.water, terrain.level) - terrain.height(at.x, at.y) > Data.SWIM.head
+func _over_head(at: Vector2) -> bool: return tide(at) - terrain.height(at.x, at.y) > Data.SWIM.head
 ## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.
 func _out_of_reach(p: P) -> bool: return afoot(p) and (p.anim & 31 == SWIMS or _over_head(p.p2()))
 ## Counted from one: a world begins on the morning of its first.
@@ -845,7 +848,7 @@ func _unbuilt(at: Vector3) -> Vector3:
 	return ground(at)
 ## What somebody at that height stands on: indoors the floor. In the flood they swim over it.
 func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var floor_ := fac.deck(at); return _afloat(Vector3(at.x, y if is_nan(floor_) else maxf(y, floor_), at.z))
-func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, maxf(fac.water, terrain.level) - Data.FLOOD.swim), at.z)
+func _afloat(at: Vector3) -> Vector3: return Vector3(at.x, maxf(at.y, tide(Vector2(at.x, at.z)) - Data.FLOOD.swim), at.z)
 func _seats() -> void:
 	for p: P in players.values():
 		if p.on == 0: continue
@@ -1359,7 +1362,7 @@ func noises(lure := false) -> Array:
 	for p: P in players.values():
 		if p.dead <= 0.0 and afoot(p) and not parts.dev.unseen.has(p.peer) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0 and not p.anim & 31 in QUIET:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
-	r.append_array(more); return r.filter(func(n): return not parts.brood.keeps_off(n[0])) if parts.brood.kept else r   # where the crooked one has swum round
+	r.append_array(more); r = r.filter(func(n): return not parts.brood.keeps_off(n[0])) if parts.brood.kept else r; return parts.wonders.hidden(r)   # where the crooked one has swum round
 
 func _pick_noise(ns: Array) -> Array:
 	var sum := 0.0
@@ -1758,7 +1761,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know.
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
-## 8 after 0.6.0: the tables of stone are a new building.
+## 8 after 0.6.0: the altar and the tables of stone are new buildings.
 const FORMAT := 8
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

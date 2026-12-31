@@ -521,6 +521,51 @@ def solar(M):
         a = i*2.39996; r = .90*math.sqrt((i+.5)/150); M.ball('glass' if (i // 5) % 2 else 'copper', u(cos(a)*r, sin(a)*r, .075+.06*(r/.9)**2), .046, (1,1,.75), 6)
     for k, (n, L, W, m) in enumerate(((16,.98,.44,'duck'),(16,.84,.40,'gild'))):
         for i in range(n): a = (i+.5*k)*tau/n; o = Q @ Vector((cos(a), sin(a), 0)); petal(M, m, u(cos(a)*.90, sin(a)*.90, .03-.05*k), o+up*(.10+.18*k)*(1 if i % 2 else .4), up, L*(1+.08*sin(i*2.7)), W, .25, .22*(1 if i % 3 else -.2), .15, 6, 4, .025)
+def fieldstone(M, m, c, r, scale, seed, turn=0., wild=.22, sub=2):
+    """A stone as it lay in the field: nobody has lifted up a tool upon it."""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1); o = Vector((seed*3.7, seed*1.3, seed*2.1)); Q = Matrix.Rotation(turn, 3, 'Z')
+    for v in bm.verts:   # a few flat sides, as where it broke, and the rest worn round
+        n = v.co.normalized(); k = 1+wild*noise.noise(n*1.3+o)+wild*.35*noise.noise(n*3.1+o)
+        for i in range(5): d = Vector((sin(seed*9+i*2.4), cos(seed*5+i*2.4), sin(seed*7+i*1.7))).normalized(); a = n.dot(d); k = min(k, .82/a) if a > .5 else k
+        v.co = Vector(c)+Q @ Vector((n.x*k*r*scale[0], n.y*k*r*scale[1], n.z*k*r*scale[2]))
+    put(M, m, bm)
+@model
+def altar(M):
+    # an altar of whole stones: "thou shalt not build it of hewn stone", and no steps go up to it (Exodus 20:25). What burns on it is the offering
+    M.fine = .45; M.floor = .30; rng = random.Random(25); k = 0
+    M.lathe('rock', (0,0,-.35), [(1.60,0),(1.52,.30),(1.40,.38),(.02,.38)], 40, wild=.10)
+    for i in range(15): a = i*tau/15; fieldstone(M, ('stone','rock','stone')[i % 3], (cos(a)*1.58, sin(a)*1.58, .0), .36, (1.10,.80,.24), 110+i, a+pi/2, .14)   # flat stones trodden into the ground
+    for z, w, n, r in ((.30,1.18,11,.40),(.74,1.06,10,.36),(1.10,.98,9,.34)):   # three courses, each on the gaps of the one below
+        for i in range(n): a = (i+.5*(k % 2)+rng.uniform(-.12,.12))*tau/n; q = (abs(cos(a))**4+abs(sin(a))**4)**-.25; fieldstone(M, ('rock','stone','marble','rock')[rng.randrange(4)], (cos(a)*w*q*.86, sin(a)*w*q*.86, z), r*rng.uniform(.92,1.12), (1.12,.92,.74), k*1.7+i, a+pi/2); k += 1
+        k += 1
+    M.lathe('rock', (0,0,.1), [(.95,0),(.90,1.12),(.02,1.14)], 14)   # earth and small stones fill it
+    for i in range(9): a = i*tau/9+.2; fieldstone(M, 'stone', (cos(a)*.62, sin(a)*.62, 1.34), .30, (1.15,1.0,.40), 40+i, a, .16)
+    for i, (x, y) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))): fieldstone(M, 'marble', (x*.62, y*.62, 1.50), .20, (.78,.78,1.45), 60+i, i, .14)   # its four horns
+    for i in range(5): a = .5+i*.2; [M.tube('bark', [Vector((-.62,(i-2)*.17,1.46+.02*(i%2))), Vector((0,(i-2)*.18,1.50)), Vector((.60,(i-2)*.16,1.46))], .070, 9, .055)]
+    for i in range(4): M.tube('bark', [Vector(((i-1.5)*.26,-.55,1.60)), Vector(((i-1.5)*.24,.0,1.63)), Vector(((i-1.5)*.27,.52,1.60))], .065, 9, .050)
+    M.ball('glow', (0,0,1.56), .34, (1.2,1.1,.30), 14); tongues(M, (0,0,1.55), .46, 1.25, 16, 7, .30)
+    # what is brought: a sheaf, a jar and a basket of first fruits
+    for i in range(26): a = rng.uniform(0,tau); q = rng.uniform(.02,.13); e = Vector((-1.12+cos(a)*q*1.9, 1.22+sin(a)*q*1.9, .98+rng.uniform(-.08,.08))); M.tube('sail' if i % 4 else 'hull', [Vector((-1.12+cos(a)*q*1.5, 1.22+sin(a)*q*1.5, .08)), Vector((-1.12+cos(a)*q*.7, 1.22+sin(a)*q*.7, .50)), e], .017, 5); M.ball('hull', e+Vector((0,0,.05)), .034, (1,1,2.3), 7)
+    M.tube('leather', [Vector((-1.12+cos(t)*.115, 1.22+sin(t)*.115, .50)) for t in [j*tau/14 for j in range(15)]], .022, 6)
+    M.lathe('copper', (1.18,1.18,.08), [(.14,0),(.24,.12),(.27,.30),(.20,.50),(.13,.60),(.16,.66),(.12,.66),(.02,.56)], 22); M.lathe('gild', (1.18,1.18,.36), [(.262,0),(.275,.02),(.262,.04)], 22)
+    M.lathe('leather', (.30,1.55,.08), [(.20,0),(.30,.20),(.32,.24),(.29,.24),(.02,.18)], 20); [M.ball(('fruit','petal','fruit','leafdark','sun')[j % 5], (.30+cos(j*2.4)*.055*math.sqrt(j), 1.55+sin(j*2.4)*.055*math.sqrt(j), .38-.004*j), .085, seg=10) for j in range(11)]
+@model
+def horeb(M):
+    # the rock that gave water (Exodus 17:6): cleft from the top to its foot, and a stream comes out into a basin it has worn for itself
+    M.fine = .4; M.floor = .25; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1)
+    for v in bm.verts:
+        n = v.co.normalized(); k = 1+.26*noise.noise(n*1.1+Vector((3,1,7)))+.10*noise.noise(n*2.7)+.035*noise.noise(n*7.); k *= 1+.05*sin(n.z*13+noise.noise(n*2)*3)
+        for i in range(7): d = Vector((sin(i*2.4+.4), cos(i*2.4+.4), .25+.3*sin(i*1.7))).normalized(); a = n.dot(d); k = min(k, .86/a) if a > .5 else k
+        q = Vector((n.x*k*1.05, n.y*k*.92, n.z*k*1.55+.95)); w = .05+.16*max(0, 1-q.z/2.6); mid = .10*sin(q.z*2.3)+.04*sin(q.z*6)
+        if q.y > -.10: t = max(0, 1-abs(q.x-mid)/w); q.y -= (q.y+.10)*min(1, t*1.8)*.80   # the cleft
+        v.co = q+Vector((0,-.35,-.05))
+    put(M, 'rock', bm)
+    for i, (x, y, r) in enumerate(((-1.15,.25,.42),(1.12,-.05,.48),(.86,-.95,.40),(-.95,-.90,.46),(-1.42,.95,.22),(1.38,.85,.26))): fieldstone(M, ('rock','stone')[i % 2], (x,y,r*.32), r, (1.1,1,.80), 80+i, i)
+    for i in range(13): a = -.35+i*(pi+.7)/12; fieldstone(M, ('stone','rock','marble')[i % 3], (cos(a)*.98, 1.02+sin(a)*.72, .05), .20+.05*sin(i*3.), (1.15,.95,.70), 90+i, a+pi/2)   # the rim of the basin
+    M.part('water', (0,.6,0)); M.lathe('water', (0,.98,.05), [(.76,0),(.02,.012)], 30)
+    sheet(M, 'water', lambda u, v: Vector((.10*sin((1.55*(1-v)+.10)*2.3)*(1-v)+(u-.5)*(.13+.26*v), .02+.50*v**.7+.04*sin(u*9+v*4), 1.62*(1-v)**1.25+.07)), 8, 22, .02)
+    for i in range(16): a = rng_(i); leaves(M, 'frond', [(Vector((cos(a)*(1.12+.1*sin(i*5)), 1.02+sin(a)*.88, .02)), Vector((cos(a+j)*.5, sin(a+j)*.5, 1)), .30+.14*sin(i*3+j)**2, .06, j) for j in range(5)])
+def rng_(i): return -.2+i*(pi+.4)/15
 @model
 def generator(M):
     # the burning bush: it stands on an altar, burns, and is not consumed
@@ -857,7 +902,7 @@ def shack(M):
 @model
 def study(M):
     # where research happens: a scroll as tall as a house stands open behind the table of sand
-    M.fine = .55; plinth(M, 4, .22); f = lambda u: Vector((-1.42+2.84*u, -1.42+.55*(2*u-1)**2, 0))
+    M.fine = .55; plinth(M, 4, .22); f = lambda u: Vector((-1.12+2.84*u, -1.12+.55*(2*u-1)**2, 0))
     for s in (-1,1):   # its two rollers
         x, y = s*1.56, -.80; M.lathe('white', (x,y,.42), [(.17,0),(.27,.02),(.28,1.20),(.27,2.44),(.17,2.46)], 24); M.lathe('leather', (x,y,.2), [(.20,0),(.24,.06),(.12,.16),(.10,.30),(.26,.24)], 18); M.lathe('gild', (x,y,2.86), [(.30,0),(.33,.05),(.30,.10),(.12,.14),(.10,.26),(.19,.36),(.19,.46),(.10,.56),(.02,.60)], 20); ring_(M, 'gild', (x,y,.44), (0,0,1), .28, .05, 24, 6)
     sheet(M, 'white', lambda u, v: f(u)+Vector((0,.02*sin(v*9),.50+2.34*v)), 18, 8, .05)
@@ -2577,8 +2622,8 @@ def ark_hold(M):
     for i, y in enumerate((3.0,-3.0)):   # they hang from the ridge and sway about it
         h = Vector((0,y,H-.54)); M.part('lantern%d' % (i+1), h); f = Vector((0,y,3.15)); M.tube('leather', [h, h.lerp(f, .5), f+Vector((0,0,.40))], .022, 6); ring_(M, 'gild', h+Vector((0,0,-.05)), (1,0,0), .08, .02, 12, 5); lamp_(M, f, .15); point('flame%d' % (i+1), f)
     M.part('door', (0,L+.05,.02))   # hinged at the sill, it falls outward
-    for k in range(6): x0 = -1.42+.568*k; beam(M, ('tawny','fawn','tawny','leather','tawny','fawn')[k], [(x0,L+.06,.02),(x0,L+.06,3.70)], .555, .12, (0,-1,0))
-    for z in (.55,2.85): beam(M, 'leather', [(-1.62,L-.05,z),(1.62,L-.05,z)], .30, .12, (0,-1,0)); [M.ball('gild', (-1.42+.568*k,L-.12,z), .06, (1,.6,1), 6) for k in range(6)]
+    for k in range(6): x0 = -1.12+.568*k; beam(M, ('tawny','fawn','tawny','leather','tawny','fawn')[k], [(x0,L+.06,.02),(x0,L+.06,3.70)], .555, .12, (0,-1,0))
+    for z in (.55,2.85): beam(M, 'leather', [(-1.62,L-.05,z),(1.62,L-.05,z)], .30, .12, (0,-1,0)); [M.ball('gild', (-1.12+.568*k,L-.12,z), .06, (1,.6,1), 6) for k in range(6)]
     beam(M, 'leather', [(-1.45,L-.05,.72),(1.45,L-.05,2.68)], .26, .11, (0,-1,0))
     M.part('bar', (0,L-.42,1.74)); beam(M, 'twig', [(-2.05,L-.42,1.76),(2.05,L-.42,1.76)], .20, .22); [M.box('gild', (sx*1.98,L-.42,1.62), (.16,.26,.28), bevel=.02) for sx in (-1,1)]
     for i, sx in enumerate((1,-1)): M.part('shutter%d' % (i+1), (sx*.62,L+.03,4.8)); [beam(M, ('fawn','tawny')[k], [(sx*(.155+.31*k),L+.04,4.36),(sx*(.155+.31*k),L+.04,5.24)], .30, .06, (0,-1,0)) for k in (0,1)]; [beam(M, 'gild', [(sx*.62,L-.01,z),(sx*.08,L-.01,z)], .07, .04, (0,-1,0)) for z in (4.55,5.05)]

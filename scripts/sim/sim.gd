@@ -100,13 +100,13 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	captains = "res://scripts/sim/parts/captains.gd",
 	angels = "res://scripts/sim/parts/angels.gd",
 	tally = "res://scripts/sim/parts/tally.gd",
+	orders = "res://scripts/sim/parts/orders.gd",
+	pins = "res://scripts/sim/parts/pins.gd",
+	recall = "res://scripts/sim/parts/recall.gd",
 	plans = "res://scripts/sim/parts/plans.gd",
 	damage = "res://scripts/sim/parts/damage.gd",
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
-	orders = "res://scripts/sim/parts/orders.gd",
-	pins = "res://scripts/sim/parts/pins.gd",
-	recall = "res://scripts/sim/parts/recall.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came

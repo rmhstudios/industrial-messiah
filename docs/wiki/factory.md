@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/switches.gd scripts/client/features/switches.gd Data.RESTS scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
+<!-- from: scripts/sim/parts/switches.gd scripts/client/features/switches.gd Data.RESTS scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT scripts/client/features/idle.gd -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -156,6 +156,24 @@ The third page of your stores window: press I, then **Marks**. It has a row for 
 - **On screen** pins a good under your compass, with what the stores hold. The number is red below the low mark and green at the high one. You can pin 6 goods. Pins show only on your screen, and you keep them from world to world.
 
 The marks are the same for the whole crew, and anybody can change them.
+
+## What stands still
+
+The fourth page of your stores window: press I, then **Idle**. It lists every machine that does nothing and every harvester that waits, by cause.
+
+![The Idle page: a card for each cause, with the machines that stand still for it and a Show button beside each](img/idle.jpg)
+
+The worst causes stand first:
+
+1. What you may lose: a serpent basket without feed, a harvester chained by raiders
+2. Fires that make power and have run out of fuel
+3. Whatever lacks goods, a stream that leads away, a recipe, manna in reach or living land, and harvesters that wait
+4. Machines that are full, and wellhouses that leave a last amount in your stores
+5. Machines that somebody [switched off](#rest-a-machine), and those that rest by one of your [commandments](commandments.md)
+
+Among equals, the cause that stops the most machines comes first. **Show** closes the window and marks the nearest machine of that kind, until you are there or a minute has passed.
+
+A machine is listed after it has stood still for 4 seconds. Streams are not listed.
 
 ## Power
 

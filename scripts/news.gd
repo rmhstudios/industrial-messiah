@@ -9,8 +9,9 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["Switch off a single machine", "Rest, in its window. Rest more paints it onto a row. It takes no power, and a sign says who did it."],
-		["What you take down glows red", "With X in hand, before you click. A roof that would fall with its wall glows too."],
 		["Take down a whole area", "Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again."],
+		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
+		["What you take down glows red", "With X in hand, before you click. A roof that would fall with its wall glows too."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

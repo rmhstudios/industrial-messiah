@@ -1888,6 +1888,8 @@ const UI_WINDOWS := {
 	stores = 0,
 	ledger = 0,
 	marks = 0,
+	idle = 0,
+	idle_none = 0,
 	workshop = 0,
 	workshop_hidden = 0,
 	workshop_gear = 0,
@@ -2026,6 +2028,18 @@ func _ledger_page(s: Sim) -> void:
 		if n % 10 == 0: s.parts.ledger.tick(1.0); s.parts.ledger.second()
 	w.hud.open("stores"); var f := w.feature("ledger"); await get_tree().create_timer(1.6).timeout
 	f.toggle(Data.IDX.plate); await get_tree().create_timer(0.6).timeout; for x in w.hud.toasts.get_children(): x.queue_free()
+## The page of what stands still: every cause there is, some of them for many machines, or none at all.
+func _idle_page(some: bool) -> void:
+	w.stuck = {}; var n := 0; if not some: return
+	for b: Factory.B in w.fac.machines:
+		var why := 0
+		match b.kind:
+			"crafter": why = [Data.IDX.ore_fe, -1, Data.IDX.wire, Data.IDX.ore_fe, 0, -3, Data.IDX.gear][n % 7]
+			"miner": why = [-1, -2, 0][n % 3]
+			"burner": why = Data.IDX[b.def.burn]
+			"port": why = -4 if n % 2 else 0
+		if why: w.stuck[b.id] = why
+		n += 1
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -2137,7 +2151,7 @@ func _ui() -> void:
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if UI_WINDOWS.has(q):
-			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = 1 if q == "ledger" else 2 if q == "marks" else 0
+			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
@@ -2155,6 +2169,7 @@ func _ui() -> void:
 				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
 				s.covenant = was[0]; w.st.level = was[1]; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
+			elif q in ["idle", "idle_none"]: _idle_page(q == "idle"); h.open("stores")
 			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
 			elif q == "map_damage": h.open("map")
 			elif q == "map_land": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)   # closer and turned

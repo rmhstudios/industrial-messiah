@@ -95,6 +95,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/law.png" width="48" alt=""> | **Tables of stone** | 2×2 | 40 iron plate, 20 glass |  | 400 | [The law](research.md), 4 | Carve up to ten rules that your machines keep. Raiders leave them alone. |
 
 <!-- /data -->
 

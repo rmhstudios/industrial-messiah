@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
 		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],

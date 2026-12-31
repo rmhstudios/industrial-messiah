@@ -40,6 +40,7 @@ flowchart LR
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
 | [Tablets](tablets.md) | Copying what you built |
+| [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
 
 ## Machines that move
 

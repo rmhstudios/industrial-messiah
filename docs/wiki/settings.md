@@ -10,7 +10,7 @@ Esc opens it.
 | | |
 |---|---|
 | *Return* | back into the garden |
-| *Journal* | deeds, and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
+| *Journal* | deeds, and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
 | *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |

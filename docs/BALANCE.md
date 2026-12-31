@@ -19,6 +19,8 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 All of it is inside 30 to 75 hours. Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
 
+**The commandments.** Once the bot knows *The law* it lives by one: gearsets no longer take the last 150 iron plates. Without that the bot that is left alone after an hour can lock itself in for seven hours, with 5 million talents and no plate to build with.
+
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
 | Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |

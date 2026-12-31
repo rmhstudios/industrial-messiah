@@ -89,7 +89,7 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is. It turns red when there is too little.
 
-- **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on.
+- **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.
 

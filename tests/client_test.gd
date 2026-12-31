@@ -72,10 +72,11 @@ func test_hud_what_matters() -> void:
 	ok(not h.r_wa.visible and not h.hp_box.visible and not h.r_pack.visible and not h.vit.visible, "fresh water, whole and empty-handed: no plate"); ok(not h.rank.visible and not h.pw_box.visible, "no rank and no power")
 	me[6] = 40.0; h._show_known(true); ok(h.r_wa.visible and h.vit.visible, "half the water gone"); me[6] = 80.0; h._show_known(false); ok(h.r_wa.visible, "it stays a moment")
 	ok(h.hint.shows().contains("{build}"), "a key not known yet: %s" % h.hint.shows()); for i in Settings.LEARNT: Settings.learn("build")
+	h._frame(0.02); ok(h.bare.text == "{bare} show all" and h.bare.is_visible_in_tree(), "the way to everything is always told: %s" % h.bare.text)
 	h._hint(); ok(not h.hint.shows().contains("{build}") and h.hint.text.contains("{build}"), "used often enough it goes, and the row still says all")
 	p.weapon = 1; h._hint(); ok(h.hint_box.visible and h.hint.shows() == h.hint.text, "a sword explains itself"); for i in 100: h._fade_keys(0.1)
 	ok(not h.hint_box.visible, "for a while"); p.weapon = 0; h._hint(); p.weapon = 1; h._hint(); ok(h.hint_box.visible, "and again when it is drawn again"); p.weapon = 0
-	h.command("bare"); h._frame(0.02); ok(Settings.v.hud == 1 and h.r_wa.visible and h.rank.visible and h.pw_box.visible and h.hint.shows() == h.hint.text, "F1: everything")
+	h.command("bare"); h._frame(0.02); ok(Settings.v.hud == 1 and h.r_wa.visible and h.rank.visible and h.pw_box.visible and h.hint.shows() == h.hint.text, "F1: everything"); ok(h.bare.text == "{bare} hide all" and h.bare.is_visible_in_tree(), "and what it does next: %s" % h.bare.text)
 	h.command("bare"); ok(not h.root.visible, "again: nothing"); h.command("bare"); ok(h.root.visible and Settings.v.hud == 0, "and back to what matters")
 	Settings.temp = was[0]; Settings.v.hud = was[1]; Settings.v.guide = was[2]; Settings.profile.used = was[3]; leave(w)
 
@@ -171,23 +172,30 @@ func test_hush() -> void:
 	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
 	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
-## Settings of older versions: the paint used to be one option, then a switch.
-func test_old_paint() -> void:
-	var S = Settings.get_script(); var P := Settings.Paint
-	var olds := [[{brush = 0}, P.OFF, false], [{brush = 1}, P.WORLD, false], [{brush = 2}, P.WORLD, true], [{canvas = false, fine = true}, P.OFF, true], [{canvas = true, fine = false}, P.WORLD, false], [{brush = 0, canvas = true, fine = false}, P.WORLD, false], [{}, "none", "none"]]
-	for i: int in P.values(): olds.append([{canvas = i, fine = true}, i, true]); olds.append([{brush = 2, canvas = i, fine = false}, i, false])
-	for t in olds:
-		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
-		S._carry(c); var x = c.get_value("options", "canvas", "none"); ok(typeof(x) == typeof(t[1]) and x == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+## The calm picture is what everybody gets: no preset lays paint on, and nothing saved by an older version does.
+func test_calm() -> void:
+	var D: Dictionary = Settings.DEFS; ok(D.dabs[3] == Settings.Paint.OFF and D.dabs[5].all(func(x): return x == Settings.Paint.OFF), "no preset paints strokes"); ok(not D.has("canvas") and not D.has("brush"), "older choices are let go")
+	ok(D.wiggle[3] == false and D.wiggle[5].is_empty(), "outlines hold still unless somebody asks for it")
+	var w := world(); var kept := Settings.v.duplicate(); for on: bool in [false, true, false]: Settings.v.wiggle = on; Settings.apply(); await frames(2); ok(w.ink.get_shader_parameter("wiggle") == float(on), "the switch reaches the pen: %s" % on)
+	Settings.v = kept; Settings.apply(); leave(w)
+	for q: Array in [["ink", "beat"], ["post", "round_"]]:   # beat: only with the switch. round_: light under water
+		var lines := Array(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % q[0]).split("\n")).filter(func(l): return "TIME" in l.get_slice("//", 0) and not q[1] in l); ok(lines.is_empty(), "%s holds still: %s" % [q[0], lines])
+## No preset shifts the picture from frame to frame, and whoever chose that keeps it only below full size.
+func test_still_edges() -> void:
+	var D: Dictionary = Settings.DEFS; ok(D.upscaler[5].all(func(x): return x < 2) and D.aa[5].all(func(x): return x != 3), "presets hold still"); var kept := Settings.v.duplicate(); var was := [Settings.auto, Settings.preset]; Settings.auto = false; Settings.v.dynres = false
+	var vp := SubViewport.new(); vp.size = Vector2i(320, 180); add_child(vp)
+	for q in [[2, 1.5, 0, Viewport.SCALING_3D_MODE_BILINEAR, 1.0, Viewport.SCREEN_SPACE_AA_SMAA], [2, 1.0, 1, Viewport.SCALING_3D_MODE_BILINEAR, 1.0, Viewport.SCREEN_SPACE_AA_FXAA], [2, 0.7, 0, Viewport.SCALING_3D_MODE_FSR2, 0.7, Viewport.SCREEN_SPACE_AA_DISABLED], [1, 0.77, 2, Viewport.SCALING_3D_MODE_FSR, 0.77, Viewport.SCREEN_SPACE_AA_SMAA], [0, 1.5, 0, Viewport.SCALING_3D_MODE_BILINEAR, 1.5, Viewport.SCREEN_SPACE_AA_DISABLED]]:
+		Settings.v.upscaler = q[0]; Settings.v.scale = q[1]; Settings.v.aa = q[2]; Settings.view(vp); ok(vp.scaling_3d_mode == q[3] and is_equal_approx(vp.scaling_3d_scale, q[4]) and vp.screen_space_aa == q[5] and not vp.use_taa, "%s: %s %s %s" % [q, vp.scaling_3d_mode, vp.scaling_3d_scale, vp.screen_space_aa])
+	vp.queue_free(); Settings.v = kept; Settings.auto = was[0]; Settings.preset = was[1]; Settings.apply()
 ## Paint texture, back and forth while playing: only `Screen` has the pass and its dabs, only `World` the strokes on things.
 func test_paint() -> void:
-	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.canvas = P.OFF; Settings.apply(); await frames(3)
+	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.dabs = P.OFF; Settings.apply(); await frames(3)
 	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
-		Settings.v.canvas = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		Settings.v.dabs = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
 		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
 		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
 		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
-	for i: int in P.values(): Settings.v.canvas = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	for i: int in P.values(): Settings.v.dabs = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
 	Settings.v = kept; Settings.apply(); leave(w)
 ## Speed and blows widen the view for a moment. Strokes on things keep the size the view at rest asks for, and the sky has the same lens as the ground.
 func test_paint_lens() -> void:
@@ -232,6 +240,27 @@ func test_between() -> void:
 	ok(c.origin.is_equal_approx(Vector3(6, 2, 1)) and absf(angle_difference(c.basis.get_euler().y, -3.1 + TAU - 6.2)) < 0.01, "goes on the short way round"); ok(Between.ahead(a, b, 0.0).is_equal_approx(b), "and starts where it is")
 	var w := Between.wide(Vector2i(1920, 1080)); ok(w.y == 1080 and w.x > 1920 and (w.x - 1920) % 2 == 0, "wider by whole pixels on both sides")
 	var q := Between.new(); q.w = World.new(); ok(q.step(0.01) == 0.01, "off: every step is one of the world"); q.w.free(); q.free()
+## Frame generation rests while its pictures cannot come evenly.
+func test_pace() -> void:
+	var run := func(p: Pace, ms: float, n: int, hz: float, over: float, took := 0.0, capped := false) -> Array:
+		var t := 0.0
+		while t < over:
+			t += ms; var say := p.feed(ms, n, 1000.0 / hz, took, capped); if say: return [say, t]
+		return [0, t]
+	var p := Pace.new(); ok(run.call(p, 21.0, 4, 280.0, 3000.0)[0] == 0, "one uneven stretch is not enough"); var r: Array = run.call(p, 21.0, 4, 280.0, 2000.0); ok(r[0] == 1 and p.resting and absf(p.seen - 21.0) < 0.1, "280 Hz, 4x, 21 ms: rests after two, %s" % [r])
+	p.reset(); ok(run.call(p, 13.9, 4, 280.0, 20000.0)[0] == 0 and not p.resting, "13.9 ms is in time")
+	p.reset(); ok(run.call(p, 33.0, 2, 60.0, 20000.0)[0] == 0, "60 Hz, 2x, 33 ms"); ok(run.call(p, 50.0, 2, 60.0, 8000.0)[0] == 1, "50 ms is not")
+	p.reset(); run.call(p, 13.9, 4, 280.0, 1500.0); ok(p.feed(400.0, 4, 1000.0 / 280.0, 0.0, false) == 0, "a hitch"); ok(run.call(p, 13.9, 4, 280.0, 6000.0)[0] == 0, "is left out")
+	p.reset(); run.call(p, 21.0, 4, 280.0, 8000.0); ok(run.call(p, 14.0, 4, 280.0, 60000.0)[0] == 0, "no room to spare: it goes on resting")
+	p.reset(); run.call(p, 21.0, 4, 280.0, 8000.0); r = run.call(p, 8.0, 4, 280.0, 700000.0); ok(r[0] == 2 and not p.resting and absf(r[1] - Pace.WAIT) < 50.0, "tries again after the wait: %s" % [r])
+	p.pause(); ok(run.call(p, 21.0, 4, 280.0, 8000.0)[0] == 1, "rests once more"); r = run.call(p, 8.0, 4, 280.0, 700000.0); ok(r[0] == 2 and absf(r[1] - 2.0 * Pace.WAIT) < 50.0, "and waits twice as long: %s" % [r])
+	for i in 8: run.call(p, 21.0, 4, 280.0, 8000.0); run.call(p, 8.0, 4, 280.0, 700000.0)
+	ok(p.wait() == Pace.LONGEST, "never longer than ten minutes")
+	p.reset(); ok(run.call(p, 16.7, 2, 60.0, 8000.0, 25.0, true)[0] == 1, "under a frame rate limit a slow world rests it"); ok(run.call(p, 16.7, 2, 60.0, 30000.0, 18.0, true)[0] == 0, "and it stays so while the world is slow"); ok(run.call(p, 16.7, 2, 60.0, 30000.0, 10.0, true)[0] == 2, "not once it is quick")
+	var kept: Array = [Settings.v.gen, Settings.rests, Settings._apply_in, Settings._save_in]
+	Settings.v.gen = 3; Settings.rests = false; ok(Settings.made() == 3, "4x"); Settings.rest(true, "test"); ok(Settings.made() == 0 and Settings.v.gen == 3, "resting, and still chosen"); Settings.put("gen", 2); ok(not Settings.rests and Settings.made() == 2, "a choice ends the rest")
+	Settings.rest(true, "test"); Settings.put("sens", Settings.v.sens); ok(Settings.rests, "a hand on the mouse does not")
+	Settings.v.gen = kept[0]; Settings.rests = kept[1]; Settings._apply_in = kept[2]; Settings._save_in = kept[3]
 func test_words() -> void:
 	ok(UI.clock(0.0) == "0:00" and UI.clock(61.4) == "1:01" and UI.clock(-5.0) == "0:00", "clock"); ok(UI.clock(3700.0).length() < 8, "hours: " + UI.clock(3700.0))
 	for x in [0.0, 1.0, 999.0, 1000.0, 15300.0, 2.5e6, 7e8]: ok(UI.short(x).length() in range(1, 8), "short %s: %s" % [x, UI.short(x)])

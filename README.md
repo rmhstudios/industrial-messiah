@@ -37,7 +37,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump. Hold Space to hop on without losing speed, and win more by turning the view in the air while you hold A or D to that side. Once more in the air, and off walls too. At a ledge: climb it | B | build |
+| WASD, Shift, Space | walk, run, jump. Hold Space to hop on without losing speed, and win more by turning the view in the air while you hold A or D to that side. Once more in the air, and off walls too. At a ledge: climb it. Held at a high wall: go up hand over hand. Cliffs you climb by walking into them | B | build |
 | C | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |

@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes stamina, which rock gives back while you hang still. Space leaps off, C lets go."],
 		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
@@ -23,9 +24,14 @@ const ALL := [
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
+		["The screen says how to see more", "F1 stands under the compass: once for everything, again to hide it all."],
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
+		["Frame generation pauses when it would stutter", "On a fast screen the made pictures could rush by and then stand still."],
+		["People and beasts move as often as the picture", "They changed their pose 12 times a second, like in a painted film. Drawn movement in the settings brings that back."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
+		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],

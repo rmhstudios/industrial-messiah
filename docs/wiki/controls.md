@@ -34,7 +34,7 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 |---|---|
 | W A S D | walk |
 | Shift | run |
-| Space | jump, off a wall too. At a ledge: climb. Pressed in the air: [second jump](movement.md#second-jump). Held: [hop on and on](movement.md#hops) |
+| Space | jump, off a wall too. At a ledge: climb. Held at a high wall: [climb it](movement.md#climbing). Pressed in the air: [second jump](movement.md#second-jump). Held: [hop on and on](movement.md#hops) |
 | C | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
 | Ctrl | [dash](movement.md#dash), in the air too |
 | Space, C in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |

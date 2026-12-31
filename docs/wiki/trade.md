@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
@@ -28,6 +28,14 @@ Every good has a price and a depth, listed under [Items](items-and-recipes.md#it
 For one person that most is reached at 156 refined manna a minute, 122 pots of manna, 78 manna essence or 29 living water. Beyond it, make something else.
 
 **What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
+
+## What is not for sale
+
+*All* sells a good down to the number in the field *Keep* beside it. Type how many shall stay, up to 999,999. The number is the same for the whole crew and is saved with the world.
+
+- What your [goals](research.md#goals) take is kept as well. A flag beside the field shows how many that is.
+- The buttons 1, 50 and 500 sell what they say, also from what is kept.
+- It holds for *All* alone. Wellhouses, building, contracts and the Tower of Babel take what they need. What a [wellhouse](factory.md#stores) leaves is set there.
 
 ## Buying
 
@@ -63,12 +71,12 @@ A friend who lies in a stream can be sold here as well, see [Pranks and rescue](
 From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
 
 1. **Accept** within 10 minutes. An offer that you let pass costs nothing.
-2. **Deliver** within 20 minutes. All of it has to lie in your stores at once, and you can deliver from anywhere.
+2. **Deliver** within 20 minutes, from anywhere. It takes what lies in your stores, as often as you like, until the order is full. Then the house pays.
 
 - A contract pays 1.6 times the full price of the goods, 15 % more from a friend and 30 % more from an ally. It does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
 - It wants 20 pieces and 6 % of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
-- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8.
+- Filled, it raises you by 10 with the house and lowers you by 5 with its rival. Accepted and not filled, it lowers you by 8. What you delivered comes back as far as your stores have room.
 
 ## Gifts
 

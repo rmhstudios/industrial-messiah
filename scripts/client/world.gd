@@ -204,7 +204,8 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 ## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
 func middle() -> Vector3:
 	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
-	return p.pos + Vector3.UP * 1.6
+	var at := p.pos + Vector3.UP * 1.6; if not p.sky.on() or not p.sky.at.is_finite(): return at
+	var off := Vector2(p.sky.at.x - at.x, p.sky.at.z - at.z); off = off.limit_length(maxf(off.length() - 24.0, 0.0)); return Vector3(at.x + off.x, terrain.height(at.x + off.x, at.z + off.y) + 1.6, at.z + off.y) if off else at   # it follows the free camera, but not before that is away from you
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
@@ -219,6 +220,13 @@ func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("p
 ## What a whole line costs. The first of them are gifts, as long as there are any.
 func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
+## What a goal of the crew takes, see Sim.goals: goods, and talents.
+func goal_items(g: Array) -> Dictionary: return Data.tech_items(g[1], crew) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
+func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
+func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
+## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
+func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
+func kept_back(item: String) -> int: return int(st.get("hoard", {}).get(item, 0)) + for_goals(item)
 func tech_cost(id: String) -> float: return 0.0 if gratis else Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}

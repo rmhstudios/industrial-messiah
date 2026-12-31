@@ -467,7 +467,7 @@ func ask_recipe(b: B, r: Variant, can: Callable) -> bool:
 	if not (r is String or r is StringName): return false   # a name straight out of Data.RECIPES is a StringName
 	r = String(r)
 	if b.kind == "port":
-		if not (r.is_valid_int() and int(r) in Data.PORT_KEEP): return false
+		if not Data.port_word(r): return false
 		r = str(int(r))
 	elif not Data.RECIPES.has(r) or Data.RECIPES[r].machine != b.type or not can.call(r): return false
 	set_recipe(b, r); return true

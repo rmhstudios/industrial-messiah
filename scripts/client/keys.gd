@@ -26,7 +26,7 @@ const SIDE := {MOUSE_BUTTON_XBUTTON1: "MOUSE 4", MOUSE_BUTTON_XBUTTON2: "MOUSE 5
 const MODS := KEY_MASK_SHIFT | KEY_MASK_CTRL | KEY_MASK_ALT
 const PURE := [KEY_SHIFT, KEY_CTRL, KEY_ALT]
 ## What hints name and no key of this table is: the mouse, digits of a vote, two or four keys in one, and the same key under another word.
-const FIXED := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", copy = "MMB", vote = "1-9"}
+const FIXED := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", tilt = "RMB", copy = "MMB", vote = "1-9"}
 const SEVERAL := {walk = ["forward", "left", "back", "right"], wings = ["throttle", "rein"]}
 const ALIAS := {beat = "climb", stoop = "descend"}
 ## The buttons of a controller that can change places, in each of three groups. Sticks, View and Menu stay, and a vehicle's triggers are analog.

@@ -19,6 +19,8 @@ const ALL := [
 		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
+		["Frame generation pauses when it would stutter", "On a fast screen the made pictures could rush by and then stand still."],
+		["People and beasts move as often as the picture", "They changed their pose 12 times a second, like in a painted film. Drawn movement in the settings brings that back."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],

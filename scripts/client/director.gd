@@ -250,12 +250,15 @@ func _tablet() -> Feature:
 		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4], q[1] != "Tahn"])
 	return f
 ## The window of the chariots: 0 a chariot with many orders and a fault, 1 one that gets its first, 2 a stop, 3 before there is any, 4 a stop when there can be
-## no more of them, 5 a full one with nowhere to unload. Its id.
+## no more of them, 5 a full one with nowhere to unload, 6 choosing whose orders to copy and 7 sharing them, both with as many of long names as there can be. Its id.
 func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
 	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
 	if how >= 4: f._asked = 1 << 40   # what the host says of them would put it right again
-	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, say = ""}
+	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, with = 0, say = ""}
+	if how >= 6: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = "Kibroth-hattaavah %d" % (i + 3), load = {}, orders = q.orders.duplicate(true), at = 0, with = 0, say = ""}
+	if how == 7: for k: int in [q.id, -9, -10, -11]: f.list[k].with = 1
+	f._copying = how == 6; f._reveal = f._copying
 	if how == 5: f.list[q.id].merge({say = "", load = {plate = Data.CHARIOT.cart * Data.CHARIOT.carts}}, true); for k: int in f.stops: f.stops[k][1] = 0
 	return q.id
 func _mouse(at: Vector2, b: MouseButton) -> void:
@@ -1909,6 +1912,8 @@ const UI_WINDOWS := {
 	chariots_none = 0,
 	chariots_full = 0,
 	chariots_idle = 0,
+	chariots_copy = 0,
+	chariots_shared = 0,
 	harbour = 0,
 	harbour_load = 0,
 	harbour_haggle = 0,
@@ -1970,10 +1975,12 @@ const UI_OF := {
 	build_farm = "build",
 	build_found = "build",
 	buy = "market",
+	chariots_copy = "chariots",
 	chariots_full = "chariots",
 	chariots_idle = "chariots",
 	chariots_new = "chariots",
 	chariots_none = "chariots",
+	chariots_shared = "chariots",
 	chariots_stop = "chariots",
 	charters = "market",
 	contracts = "market",
@@ -2087,7 +2094,7 @@ func _ui() -> void:
 			"withered": s.parts.land.fix(0.0)
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 			"reins": p.on = _staged(0); p.seat = 8
-			"chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle": _staged(["chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle"].find(q))
+			"chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle", "chariots_copy", "chariots_shared": _staged(["chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"].find(q))
 			"fruit": s.parts.fruit.plant(); s.parts.fruit.hang = ["discernment", "toil", 2]; p.target = {by = "fruit", use = "bite", text = "Eat (hold)"}
 			"curses": p.weapon = 1; m[2] = 44.0; m[3] = {raw_spice = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}
 			"fed": p.weapon = 1; m[2] = 44.0; m[3] = {wheat = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}; s.parts.farm.fed = {m[1]: 1650.0}; p.target = {use = "feast", text = "Join the feast", cost = Data.FEAST.cost}
@@ -2220,7 +2227,7 @@ func _ui() -> void:
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
-		if q in ["chariots_full", "chariots_idle"]: w.feature("chariots")._asked = 0
+		if q in ["chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"]: w.feature("chariots")._asked = 0; w.feature("chariots")._copying = false
 		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false
 		if q == "map_fertile": w.feature("fertile").light(false)
 		if q == "withered": s.parts.land.fix(-1.0)

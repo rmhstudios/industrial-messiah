@@ -64,7 +64,7 @@ func hang(fig: int, angle: float) -> Transform3D: return w.figs.nat.behind(fig) 
 ## In the window of the carpenter's shop, after the gear.
 func bench(type: String, v: Control) -> void:
 	if type != "workshop": return
-	var p := UI.card(12); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon("gear_bells", 84)); var t := UI.v(5); r.add_child(t); t.add_child(UI.label("Golden bells", 19, UI.BONE, "body", 600)); t.add_child(UI.label("Pin them on a friend from behind, on broken steps. Serpents hear them", 14, UI.DIM)); t.add_child(UI.cost(B.cost, w.st.storage, 0.0, w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
+	var p := UI.card(12); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon("gear_bells", 84)); var t := UI.v(5); r.add_child(t); t.add_child(UI.label("Golden bells", 19, UI.BONE, "body", 600)); t.add_child(UI.label("Pin them on a friend from behind, on broken steps. Serpents hear them", 14, UI.DIM)); t.add_child(UI.cost(B.cost, w.stock(), 0.0, w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
 	var have := UI.label("", 14, UI.GOOD); r.add_child(have); var b := UI.button("", _cast, true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 	w.hud.live.append(func(): var here: bool = w.hud.off("workshop") == 0.0; have.visible = n > 0; have.text = "%d bell%s" % [n, "" if n == 1 else "s"]; b.visible = n == 0; b.text = "Press" if here else w.hud._off_text("workshop"); b.disabled = here and w.cant_afford(B.cost) != ""); w.hud.live.back().call()
 func _cast() -> void:

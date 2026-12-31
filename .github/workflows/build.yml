@@ -1,21 +1,18 @@
 name: Build
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   pull_request:
-  merge_group:   # main with a pull request in it, tested by the merge queue before main moves to exactly that
-  workflow_dispatch:
+  merge_group:   # main with a pull request in it, before main moves to exactly that. What happens then: publish.yml, which builds and tests nothing
+  workflow_dispatch:   # everything on any branch. On main it is what publish.yml looks for, if a merge ever got in without
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # one merge after the other would else keep every version from going out. Of those that wait here only the newest is built
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
-  # A merge into main goes out under a number of its own if it raises Data.VERSION, and else only as the pre-release from main. See tools/ci/version.sh.
+  # What raises Data.VERSION goes out under that number once it is in main, everything else only as the pre-release from main. See tools/ci/version.sh.
   number:
     name: Version
     runs-on: ubuntu-latest
@@ -28,12 +25,12 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
-  # Everything is built and tested before it gets into main. Where a pull request already had main in it, the merge queue and main find exactly the same files: then
-  # `run` is the id of the run that passed with them, nothing below is done again, and the release takes the builds from there. Empty: everything is done here.
+  # Where a pull request already had main in it, the merge queue finds exactly the same files: then `run` is the id of the run that passed with them, and nothing
+  # below is done again. Empty: everything is done here.
   built:
     name: Already built
     needs: number
-    if: github.ref == 'refs/heads/main' || github.event_name == 'merge_group'   # everywhere else it is skipped, and nobody waits for it
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 50   # tools/ci/built.sh waits up to 45
     permissions: { contents: read, actions: read }
@@ -44,7 +41,7 @@ jobs:
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ needs.number.outputs.version }} || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built and tested by run: ${RUN:-none, so it is done now}" | tee -a "$GITHUB_STEP_SUMMARY"
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ needs.number.outputs.version }}-${{ needs.number.outputs.news }} || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built and tested by run: ${RUN:-none, so it is done now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Most changes leave the Rust core alone: then the finished library comes from an earlier run, of this pull request or of main, see `keep`.
   core:
@@ -81,9 +78,9 @@ jobs:
         run: if [ ${{ matrix.name }} = mac ]; then tools/ci/mac_core.sh; else cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/; fi
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
-      - id: tree   # tells main later which files this run was about, and which number they have, see tools/ci/built.sh
-        if: matrix.name == 'linux' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-        run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+      - id: tree   # tells the merge queue and main later which files this run was about, and which number they have, see tools/ci/built.sh
+        if: matrix.name == 'linux'
+        run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}-${{ needs.number.outputs.news }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree
         uses: actions/upload-artifact@v4
         with: { name: 'tree-${{ steps.tree.outputs.tree }}', path: tree.txt, overwrite: true }
@@ -198,6 +195,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
+  # The very files that people download. The release takes them as they are.
+  pack:
+    name: Pack
+    needs: [number, whole, mac]
+    if: ${{ !cancelled() && needs.whole.result == 'success' && (needs.mac.result == 'success' || needs.whole.outputs.missing == '0') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs: { disk: '${{ steps.disk.outputs.changed }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: IndustrialMessiah-*, path: dist }
+      - run: tools/ci/apt.sh xorriso && tools/ci/pack.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: pack, path: pack, if-no-files-found: error, overwrite: true, compression-level: 0 }
+      - id: disk   # whether the way the disk image is made differs from main
+        run: |
+          git fetch -q --depth 1 origin main; C=true; if git diff --quiet FETCH_HEAD HEAD -- 'tools/ci/dmg.*'; then C=false; fi; echo "changed=$C" | tee -a "$GITHUB_OUTPUT"
+
+  # A real Mac opens the disk image and starts the game from it. Only after a change to how it is made: GitHub often has no Mac to give.
+  disk:
+    name: Disk image (mac)
+    needs: pack
+    if: ${{ !cancelled() && needs.pack.result == 'success' && needs.pack.outputs.disk != 'false' }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: tools/ci }
+      - uses: actions/download-artifact@v4
+        with: { name: pack, path: pack }
+      - run: tools/ci/dmg.sh --try pack/mac.dmg
+
   # Which tests a change can break: those of tests/all.sh whose files it has touched. Read "Checks in CI" in CLAUDE.md before you add one.
   scope:
     name: What this change touches
@@ -251,7 +281,7 @@ jobs:
   # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.
   ci-passed:
     name: ci-passed
-    needs: [number, built, core, export, whole, one-file, mac, scope, test]
+    needs: [number, built, core, export, whole, one-file, mac, pack, disk, scope, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -259,61 +289,10 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35   # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          # built: only the merge queue and main look for an earlier run. mac: the builds lack no shader. test: the change touches nothing that has one. The rest: that earlier run has done it all.
+          # built: only the merge queue looks for an earlier run. mac: the builds lack no shader. disk: it is made as in main. test: the change touches nothing that has one. The rest: that earlier run has done it all.
           allowed-skips: >-
-            ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' && 'built,' || '' }}
+            ${{ github.event_name != 'merge_group' && 'built,' || '' }}
             ${{ needs.whole.outputs.missing == '0' && 'mac,' || '' }}
             ${{ needs.scope.outputs.list == '[]' && 'test,' || '' }}
-            ${{ needs.built.outputs.run && 'core, export, whole, one-file, mac, scope, test' || '' }}
-
-  # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
-  # and replaces the pre-release from main. A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
-  release:
-    name: Publish release
-    needs: [number, built, ci-passed]
-    if: ${{ !cancelled() && needs.ci-passed.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions: { contents: write, actions: read }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
-      - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.number.outputs.version }}', LAST: '${{ needs.number.outputs.last }}' }
-        run: |
-          tools/ci/apt.sh xorriso
-          tools/ci/release.sh
-
-  # Pull requests only see what they kept themselves and what main has kept. Main builds nothing if a pull request already did, so it takes this from there.
-  keep:
-    name: Keep for later runs
-    needs: built
-    if: needs.built.outputs.run && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    permissions: { contents: read, actions: read }
-    steps:
-      - uses: actions/checkout@v4
-      - id: key
-        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
-      - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
-        with: { name: native-windows, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
-        with: { path: native/bin, key: 'core-windows-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
-      - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
-        with: { name: native-mac, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
-        with: { path: native/bin, key: 'core-mac-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
-      - run: rm -rf native/bin
-      - uses: actions/download-artifact@v4
-        with: { name: native-linux, path: native/bin, run-id: '${{ needs.built.outputs.run }}', github-token: '${{ github.token }}' }
-      - uses: actions/cache/save@v4
-        with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
-      - uses: actions/cache@v4
-        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
-      - uses: actions/cache@v4
-        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
-      - run: tools/ci/godot.sh $GODOT_VERSION
-      - run: tools/ci/import.sh
+            ${{ needs.pack.outputs.disk == 'false' && 'disk,' || '' }}
+            ${{ needs.built.outputs.run && 'core, export, whole, one-file, mac, pack, disk, scope, test' || '' }}

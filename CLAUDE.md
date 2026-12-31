@@ -163,7 +163,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
 - **Merging is putting it into the merge queue.** Once `ci-passed` is green and nothing conflicts: `gh api -X PUT repos/rmhstudios/industrial-messiah/pulls/N/ccr/auto_merge -f merge_method=merge`, or the button *Merge when ready*. The queue builds and tests `main` with your change and with those ahead of it, and `main` then moves to exactly that. Every other way is refused. Look afterwards whether it is in: a pull request that fails there drops out, and then it does not get along with what came in before it. Mend that, do not just queue it again.
 - **`main` has moved? That alone is no reason to do anything.** The queue tests the mix. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
-- **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.
+- **Something is broken in `main` all the same?** Then no test sees it. The mend brings the test that would have, or the missing file in the row of one that is there.
 
 ## Checks in CI
 
@@ -178,8 +178,8 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Releases
 
 - **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
-- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. Its merge builds, tests and publishes the version, and puts the tag `v1.2.3` on that commit by itself. If that number has no tag after the run on `main` is through, look at why before anything is tagged by hand.
-- **A tag pushed by hand publishes to every player at once.** So only when the maintainer asks for it, and only on a commit that is in `main`, never on one of a branch.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. It goes through the merge queue like any other. Once it is in, *Publish* puts the files that were built and tested there on the Releases page, a few minutes later, and the tag `v1.2.3` on that commit. Nothing is built or tested again. If that number has no tag after the run of *Publish*, look there for why.
+- **No tag by hand.** It publishes nothing, and it keeps that number from ever going out.
 - **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 
 ## Who does the work

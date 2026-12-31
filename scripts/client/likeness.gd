@@ -21,7 +21,7 @@ func fill(c: VBoxContainer, frame: Control, finish: Callable) -> void:
 func go(i: int) -> void: tab = i; zoom = 1.0; _page()
 func _page() -> void:
 	for q in body.get_children(): body.remove_child(q); q.queue_free()
-	var r := UI.h(8); r.custom_minimum_size.y = 40; body.add_child(r); var nudge := Control.new(); nudge.custom_minimum_size.x = 20; r.add_child(nudge); r.add_child(UI.title("Your likeness", 27, UI.STAMP)); r.add_child(UI.gap()); _undo = UI.button("Undo", undo); _undo.disabled = _back.is_empty(); r.add_child(_undo); r.add_child(UI.button("Surprise me", _any)); r.add_child(UI.button("Done", done, true))
+	var r := UI.head(body, "Your likeness"); r.add_theme_constant_override("separation", 8); _undo = UI.button("Undo", undo); _undo.disabled = _back.is_empty(); r.add_child(_undo); r.add_child(UI.button("Surprise me", _any)); r.add_child(UI.button("Done", done, true))
 	var t := UI.tabs(TABS, tab, go, 15); t.set_meta("main", true); for b: Control in t.get_child(0).get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(t)
 	match tab:

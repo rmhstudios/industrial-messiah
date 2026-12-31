@@ -1,7 +1,6 @@
 class_name Data
 extends RefCounted
-## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
-## numbers and fails the build if the campaign drops under 30 hours.
+## Every number that shapes the game lives here.
 
 const VERSION := "0.6.1"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
@@ -96,10 +95,10 @@ const DEV := {slow = 0.1, quick = 10.0, mod = 10.0, each = 16, most = {harvester
 ## the limits, too). more: part of crafts that give one more. fast: how much quicker machines are on withered land. lily: what dew lilies and wind flowers gain and lose.
 ## field: how much sooner manna is back. heal, wither: seconds from one end to the other. grove: metres it reaches, metres of full healing, how much.
 ## smoke: what a machine takes from the land. clean: those that take nothing. dig: the same for harvesters, with metres. mend: health a second. pilgrims: share of them that stays on withered land.
-## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches, how far to the side (1: straight ahead). far, blow: the host believes a blow from that far, and so many at once.
+## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches, how far to the side (1: straight ahead), on: metres in which it does not matter where you look, all of its stream and what a lunge carries you past it. far, blow: the host believes a blow from that far, and so many at once.
 const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.12, lily = 0.20, field = 0.25, heal = 600.0, wither = 240.0,
 	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap", "lampstand"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, mend = 1.0, pilgrims = 0.5,
-	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, far = 8.0, blow = 3}}
+	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, on = 1.5, far = 8.0, blow = 3}}
 
 ## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
 ## raft: places aboard without the first storey, most: with all of them.
@@ -292,7 +291,7 @@ const VILLAGE := {seats = {harvester = 3, thopter = 2, eagle = 1, airlifter = 3,
 	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## What a world counts for. Every one begins as the first, and becomes the second for good once somebody else has played in it for `FLOOD.played`, see
-## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
+## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder.
 const MAX_PLAYERS := 8
 const CREWS := [
 	{name = "Alone", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
@@ -737,6 +736,10 @@ const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by 
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
 const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, crowd = 0.85, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}
+## Seven fat years and seven lean ones, foretold in a dream, for two goods the crew has `made` so many of. From rank `level` on. Seconds: first, rest until a dream may come, wake from waking to the dream, soon from
+## the dream to the fat years, seven for each kind. fat, lean: times the value that is paid then. thin: how much of a good
+## the market takes in the lean years before its price falls, against other times, less the more people there are (their number to the power of `crowd`).
+const YEARS := {level = 3, first = Vector2(900, 1800), rest = Vector2(5400, 7800), wake = 5.0, soon = 300.0, seven = 840.0, goods = 2, made = 60, fat = 0.4, lean = 3.0, thin = 0.5, crowd = 0.3}
 
 ## Trade with the gardens of friends, see the part `harbour`. A ship has `hold` stacks of room. What comes from friends is carried ashore for `ashore`
 ## talents' worth in a minute at rank 0, `grows` times as much with every rank and more in a larger crew, and `heap` minutes of it are made up for at

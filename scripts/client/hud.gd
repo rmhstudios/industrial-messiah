@@ -613,7 +613,7 @@ func _key() -> String:
 		"market":
 			if market_tab == 1: return _fleet_key()
 			if market_tab == 2: return "%d%s" % [s.level, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
-			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
+			return "%s%d" % [s.claims, s.level] if market_tab == 3 else str(w.feature("years").now()) if market_tab == 0 else ""
 	return ""
 ## Somebody else changed what this window shows. It is made anew once your button is up: a click or a pull under way would be lost with what it was on.
 var _late := ""
@@ -770,13 +770,13 @@ func _market(c: Control) -> void:
 	_head(c, "Market", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; var purse := _count(""); (c.get_child(0) as Control).add_child(purse); (c.get_child(0) as Control).move_child(purse, 3); live.append(func(): purse.text = "" if right.visible else "◎ " + UI.short(w.st.credits)); live.back().call(); _scroll(c, v, Vector2(976, 520))
 	match market_tab:
 		0:
-			_rows(Data.ITEMS.keys(), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+			var ys: Feature = w.feature("years"); v.add_child(ys.card(live)); _rows(ys.first(Data.ITEMS.keys()), func(k):
+				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 48; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
 				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
 				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
 				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
 				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
-				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * maxf(1.0, full); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); mk.text = ys.mark(k); mk.visible = mk.text != ""; mk.add_theme_color_override("font_color", ys.tone()); n.custom_minimum_size.x = 110.0 if mk.visible else 170.0; var now: float = w.st.price.get(k, w.value(k) * w.season(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * clampf(full, 1.0, Data.CARAVAN.high); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			_fleet(v, ["harvester", "dove", "thopter", "eagle"] + Data.GIANTS.keys())

@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
@@ -34,6 +35,7 @@ const ALL := [
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
+		["Thorns under your feet can be cut", "A blow went past those you stood on."],
 		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring that heals, or a cloud that hides you from serpents."],
 		["No more thirst", "Water skins are gone too. Water is only a good now, for machines and servants of clay."],

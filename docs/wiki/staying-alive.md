@@ -37,7 +37,7 @@ Beds and shelves can only stand in a finished room.
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on. A bed you build is yours at once.
+Press E on a bed to wake there from now on. A bed you build is yours at once. When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
 
 ## Dying and waking
 

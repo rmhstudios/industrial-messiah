@@ -27,7 +27,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | For the world | |
 |---|---|
 | `talents`, `stock ITEM`, `research`, `rank`, `charter`, `fruit`, `objective` | what a crew earns. `all` where there is a list. A rank only goes up |
-| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `wonder NAME`, `sabbath`, `relation HOUSE NUMBER` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too. `relation` takes -100 to 100, and `all` for every house. `wonder all` lets all four [wonders](wonders.md) wait to be called |
+| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `wonder NAME`, `sabbath`, `relation HOUSE NUMBER`, `dream` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too. `relation` takes -100 to 100, and `all` for every house. `wonder all` lets all four [wonders](wonders.md) wait to be called. `dream` again brings the fat years, then the lean ones, then their end |
 | `land_heal`, `land_wither`, `manna_regrow` | |
 | `ent_create KIND`, `npc_create KIND`, `ent_remove`, `ent_remove_all KIND`, `ent_teleport NUMBER`, `ent_fire WHAT INPUT`, `ent_info`, `ent_list` | where you look, or what you look at. `!picker` is that too |
 | `build NAME`, `build_remove`, `build_repair all` | |

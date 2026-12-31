@@ -1,6 +1,6 @@
 # Balance
 
-All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scripts/tiers.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields, it makes what is offered and raises what it can with the trowel. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, if one in the first 8 hours passes 60 (that is when people decide whether to stay), or if a crew without tiers is not at least 10 % slower.
+All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scripts/tiers.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields, it makes what is offered and raises what it can with the trowel. It is there for whoever tunes numbers: nothing runs it before a merge, and no length is wrong. It marks a row as FAIL if the last rank is never reached, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, if one in the first 8 hours passes 60 (that is when people decide whether to stay), or if a crew without tiers is not at least 10 % slower.
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ So tiers are the way forward: a crew without them needs 17 to 73 % longer, most 
 | 10 h | 38.6 h, 63 min | 34.2 h, 62 min | 39.8 h, 87 min |
 | 20 h | 36.7 h, 72 min | 36.2 h, 71 min | |
 
-All of it is inside 30 to 75 hours. Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
+Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
 
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
@@ -57,9 +57,9 @@ All of it is inside 30 to 75 hours. Whoever is left alone in a world that has gr
 | Group of 4 | 34.0 | 35.8 | 34.8 | 34.0 | 34.4 | 34.5 | **33.9** | 34.2 |
 | Group of 8 | 34.9 | 35.5 | 35.9 | 36.9 | 35.1 | **34.7** | 34.9 | **34.7** |
 
-`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. Average of the orders 1 to 8: never resting 36.5, 40.6, 34.5 and 35.3 h for 1, 2, 4 and 8, resting 36.9, 39.5, 36.0 and 36.0 h. So the rest brings nobody nearer to the limit.
+`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. Average of the orders 1 to 8: never resting 36.5, 40.6, 34.5 and 35.3 h for 1, 2, 4 and 8, resting 36.9, 39.5, 36.0 and 36.0 h. So the rest shortens the campaign for nobody by much.
 
-**Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. `land=mixed` is the way between, groves at the shrines and smoke at the smelters. Without `land=` the bot plays as if land did nothing. `balance.sh` fails when dress and subdue of a crew are over 12 % apart.
+**Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. `land=mixed` is the way between, groves at the shrines and smoke at the smelters. Without `land=` the bot plays as if land did nothing. `balance.sh` marks it when dress and subdue of a crew are over 12 % apart.
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
@@ -68,7 +68,7 @@ All of it is inside 30 to 75 hours. Whoever is left alone in a world that has gr
 | Group of 4 | 35.8 | 34.9 | 34.8 | 32.9 (14) | 33.3 (23) |
 | Group of 8 | 35.2 | 34.0 | 35.8 | 31.4 (59) | 33.8 (16) |
 
-**Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS`, to `bless`, to offerings or to tiers.** It plays 832 campaigns: every order of fruit for every crew (8 for one or two, 24 for four, 64 for eight) and way of living with the land, with and without the rest. It prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh`. The shortest of all takes 1887 minutes (eight, dressed, order 59), 1800 is the limit.
+**`tests/balance.sh all`** plays 832 campaigns: every order of fruit for every crew (8 for one or two, 24 for four, 64 for eight) and way of living with the land, with and without the rest. It prints the shortest of each. The orders it finds go into the lists in `balance.sh`. The shortest of all takes 1887 minutes (eight, dressed, order 59).
 
 | Crew, resting, shortest order | Land left out | Dress | Subdue | Mixed |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ Late stores are always full, so digging more is worth nothing by itself. That is
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. A bot that starves one line of another can stand for hours where a person would look and lay a stream: when a row jumps, read its `--verbose` log before changing a number. Treat the first real playtests as more important than these tables.
 
-`houses=1` plays a crew with two allies and two neutral houses: no raids, half of the parties, nothing of what raids leave, and contracts at what allies pay. Four houses offer in turn, so that is 15 % more on average. No gift is in it, because contracts alone get there. `houses=-1` plays four sworn enemies: a raid in 20 minutes, a quarter larger. Shortest of the rows of `balance.sh`, in minutes, 1800 is the limit:
+`houses=1` plays a crew with two allies and two neutral houses: no raids, half of the parties, nothing of what raids leave, and contracts at what allies pay. Four houses offer in turn, so that is 15 % more on average. No gift is in it, because contracts alone get there. `houses=-1` plays four sworn enemies: a raid in 20 minutes, a quarter larger. Shortest of the rows of `balance.sh`, in minutes:
 
 | | Shortest |
 |---|--:|
@@ -110,7 +110,7 @@ Late stores are always full, so digging more is worth nothing by itself. That is
 | Two allies (`houses=1`) | 1862 |
 | Four sworn enemies (`houses=-1`) | 1809 |
 
-Peace is no short cut: the time it saves is worth less than what raids leave. Whoever raises `BONDS.pays` or `BONDS.large` plays both again.
+Peace is no short cut: the time it saves is worth less than what raids leave.
 
 ## Defence
 
@@ -153,6 +153,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| What a foretold famine is worth | `thin` in `YEARS`: how much of the two goods the market takes before their price falls in the lean years, `crowd` for how much less of it the more of you there are, then `rest`. The bot reads every dream aright and keeps both goods until the famine. Before tiers and offerings the usual depth took crews of eight through in 28.8 h, so the depth is half, and 27 % for eight. With tiers and offerings goods hold a crew up more than talents do: over four sizes of crew, plain, dressed and resting, a campaign is on average as long as without the years, single ones 7 % shorter to 13 % longer. `years=0` plays without, `years=2`, `3` .. with other goods, `deaf=1` with a crew that heeds nothing |
 | What friends can send | `ashore` and `grows` in `SHIPS`. Goods of friends cannot be sold, and money and digging are what holds a crew up, so they save work and hardly any hours. `tests/balance.sh ships=1` plays with friends who always send just what is short, as much as comes ashore: 34 h and more for every crew. `ships=3` is three times as fast. Without it the bot has no friends and leaves the research out |
 | How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |

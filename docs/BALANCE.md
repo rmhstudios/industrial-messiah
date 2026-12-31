@@ -11,6 +11,10 @@ All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scri
 
 **One row is one path.** The bot buys what it can in order of price, so a small change moves a single row by 2 to 3 hours, and more where an offering is involved. Judge a change by several rows, for example plain, `sabbath=1` and `land=dress`.
 
+## Servants of clay
+
+The bot builds up to three potter's houses once it has learned of them, and each makes its own work 4 % quicker (`SERVED` in `tests/balance_sim.gd`, a guess: four servants with 20 pieces in their hands do the odd job, not the building). All rows of `tests/balance.sh` then lie between 34.7 and 61.8 hours. With three times that share the shortest ones stay at 35.7 h (eight, dressed), 37.8 h (eight, mixed, fruit and rest) and 45.0 h (alone, dressed): hands are not what a crew waits for that late.
+
 ## Tiers and offerings
 
 A crew gets on by making its works better (`docs/superpowers/specs/2026-12-30-31-tiers-design.md`). Three things make it so:

@@ -386,11 +386,11 @@ func draw_page(c: Control) -> void:
 	if none and _tab == 0 and _new.size.x == 0: _win.set_meta("first", carve)   # on a controller: what there is to do
 	var row := UI.h(10); c.add_child(row); var tabs := UI.tabs(["This garden", "Your shelf"], _tab, _turn_to); tabs.set_meta("main", true); row.add_child(tabs); row.add_child(UI.gap())
 	if not none: var e := _field(_query, "Search", "search", 236); e.text_changed.connect(_search); e.gui_input.connect(_escape.bind(e)); row.add_child(e)
-	_nothing = UI.label("Nothing is called that", 15, UI.DIM)
+	_nothing = null
 	if _tab == 1: _draw_shelf(c, none)
 	elif none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
 	if _tab == 1 or none and plans.shown().is_empty(): return
-	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
+	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 340)); plans.section(body); _nothing = UI.label("Nothing is called that", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); _filter(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): _slabbed(g, _grey(h) if h is Dictionary else _tablet(h), h.name if h is Dictionary else h[1], ""))
 func _turn_to(i: int) -> void:
 	_tab = i; _query = ""; _moving = ""; _new = Rect2i()
 	if i == 1: shelf.look()
@@ -490,7 +490,7 @@ func _draw_shelf(c: Control, none: bool) -> void:
 	if folders:
 		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); c.add_child(f)
 		for n: String in [""] + folders: f.add_child(UI.button(Pattern.seen(n) if n else "All", _open_folder.bind(n), n == _folder, 13))
-	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
+	var body := UI.v(12); w.hud._scroll(c, body, Vector2(976, 300)); _nothing = UI.label("Nothing is called that", 15, UI.DIM); body.add_child(_nothing); var g := UI.grid(2, 12); body.add_child(g); _filter()
 	w.hud._rows(_shown().map(func(e): return e.file), func(file): var e := shelf.find(file); if e: _slabbed(g, _mine_slab(e), e.name, e.folder))
 func _open_folder(n: String) -> void: _folder = n; _moving = ""; w.hud._rebuild()
 func _mine_slab(e: Dictionary) -> Control:

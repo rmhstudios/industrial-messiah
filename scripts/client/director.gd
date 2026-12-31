@@ -3,7 +3,6 @@ extends Node
 ## Camera control for screenshots and the trailer. `--shot NAME --out FILE` renders one staged picture and quits.
 
 ## `--shot eyes` looks through the player's own eyes and takes one picture per row: name, weapon, action, seconds into it, look up or down, speed.
-const PLAN := preload("res://scripts/client/features/tablets.gd").Plan   ## staged pages are not stepped, so their pictures are made at once
 const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["lamp", 3, 0, 1.0, -0.15, 0.0], ["lamp_run", 3, 0, 1.2, -0.05, 8.0], ["place", 3, 17, 0.09, -0.15, 0.0], ["use", 0, 18, 0.18, -0.1, 0.0], ["pick0", 4, 8, 0.30, -0.35, 0.0], ["pick1", 4, 8, 0.43, -0.35, 0.0], ["stake0", 5, 15, 0.34, -0.5, 0.0], ["stake1", 5, 15, 0.62, -0.5, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0], ["tablets", 7, 0, 1.0, -0.15, 0.0], ["tablets_run", 7, 0, 1.2, -0.05, 8.0], ["slide", 0, 27, 0.7, -0.05, 9.0], ["slide_down", 0, 27, 0.7, -0.9, 9.0], ["slide_sword", 1, 27, 0.7, -0.05, 9.0], ["slide_lamp", 3, 27, 0.7, -0.15, 9.0], ["wall_l", 1, 28, 0.6, -0.05, 9.0], ["wall_r", 1, 29, 0.6, -0.05, 9.0], ["wall_lamp", 3, 29, 0.6, -0.05, 9.0], ["dash", 1, 7, 0.14, -0.05, 13.0], ["vault", 1, 30, 0.12, -0.15, 5.0], ["hang", 0, 31, 0.7, -0.15, 14.0], ["leap", 1, 13, 0.6, -0.05, 25.0]]
 ## `--shot desert` goes round the empty desert and takes one picture per row: name, clock, where, eye height, steps back from it, degrees turned, look up or down, lens, storm.
 ## Prints the graphics time of each. `--only feet,mesa` takes just those.
@@ -241,18 +240,18 @@ func _carving() -> void:
 		if not f._drawn: f.press()
 	for i in 6: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
-## Three tablets in the list, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
+## Three tablets in the list, with their pictures made at once, as staged pages are not stepped, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
 	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend
 	for q in [["Smelters in a row", "Ilyra", Rect2i(8, 12, 25, 8), true, 0], ["Three crafters", "Tahn", Rect2i(12, 4, 15, 4), false, 0], ["Refinery with its ports and a canning line", "Ilyra", Rect2i(-27, -27, 16, 23), true, 2]]:
-		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; PLAN.picture(t); f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4], q[1] != "Tahn"])
+		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.Plan.picture(t); f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4], q[1] != "Tahn"])
 	return f
 ## The page of your shelf with two folders and long names, or with nothing on it. The player's own is not looked at: the list is made up in memory.
 func _shelf_staged(none: bool) -> void:
 	var f := _tablet(); var rect := [Rect2i(8, 12, 25, 8), Rect2i(12, 4, 15, 4), Rect2i(-27, -27, 16, 23)]; _shelf_was = Shelf.dir; Shelf.dir = "user://no_shelf/"; f.shelf = Shelf.new(); f.shelf.begun = true; f.shelf._seen = [].hash(); f._tab = 1; f._folder = ""
 	if none: return
 	for q in [["A line of ovens", "Iron works", 0], ["Gear mill", "Iron works", 1], ["Refinery with its ports and more", "", 2], ["Smelters in a row", "Iron works", 0], ["Three crafters", "", 1], ["W".repeat(Data.TABLET.letters), "Far fields and vineyards", 2], ["Canning line", "Far fields and vineyards", 1], ["Forge", "", 0]]:
-		var t := Pattern.take(Net.sim.fac, rect[q[2]]); t.name = q[0]; PLAN.picture(t); f.shelf._list.append({name = q[0], folder = q[1], tablet = t, file = "user://no_shelf/%s.txt" % q[0], at = [0, 0]})
+		var t := Pattern.take(Net.sim.fac, rect[q[2]]); t.name = q[0]; f.Plan.picture(t); f.shelf._list.append({name = q[0], folder = q[1], tablet = t, file = "user://no_shelf/%s.txt" % q[0], at = [0, 0]})
 	f.shelf._list.sort_custom(Shelf._before)
 var _shelf_was := ""
 ## The window of the chariots: 0 a chariot with many orders and a fault, 1 one that gets its first, 2 a stop, 3 before there is any, 4 a stop when there can be

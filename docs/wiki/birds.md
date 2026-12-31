@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/wings.gd scripts/client/features/wings.gd native/src/ride.rs Data.BIRDS Data.WINGS Data.DOVE Data.CLAWS Data.UPDRAFT Data.DRIVEN -->
+<!-- from: scripts/sim/parts/wings.gd scripts/sim/parts/recall.gd scripts/client/features/wings.gd native/src/ride.rs Data.BIRDS Data.WINGS Data.DOVE Data.CLAWS Data.UPDRAFT Data.DRIVEN -->
 # Silver dove and great eagle
 
 Two birds you fly by beating their wings. Unlike the [wheel of eyes](giants-and-flight.md#wheel-of-eyes) they cannot stand still in the air: speed holds them up, and beating costs breath.
@@ -23,7 +23,9 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) pays twice 
 
 [Research](research.md) the bird, then build a nest: 5 × 5 tiles, 80 iron plate, 20 fireforged steel, no power. Press E at the nest and buy. The bird comes flying in and lands in the bowl.
 
-**A dove left alone flies home.** Once nobody has been within 60 m for 90 seconds, it goes to the nearest nest with room, or to the cottage if there is none. The eagle waits where you left it.
+**A dove left alone flies home.** Once nobody has been within 60 m for 90 seconds, it goes to the nearest nest with room, or to the cottage if there is none. The eagle waits where you left it, until somebody sends it home.
+
+**Send an eagle home** with *Send home* beside it in the window of a nest, or press it on the map. It flies to the nearest free nest, or beside one if all are taken. Without any it comes down by the cottage. It does not go while somebody sits on it, or under the curse of Exile.
 
 ## Flying
 

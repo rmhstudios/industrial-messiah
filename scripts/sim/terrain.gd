@@ -3,9 +3,9 @@ extends RefCounted
 ## Deterministic planet surface. Same seed gives the same planet on server and clients,
 ## so terrain is never sent over the network. The heavy lifting is in native/src/terrain.rs.
 
-const N := 1025
+const N := 2049
 const STEP := 2.0
-const HALF := 1024.0
+const HALF := 2048.0
 const OUTPOST_R := 40.0
 const PLATEAU_H := 5.0
 

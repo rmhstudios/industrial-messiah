@@ -4,9 +4,9 @@ use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
 use rayon::prelude::*;
 
-pub const N: usize = 1025;
+pub const N: usize = 2049;
 pub const STEP: f32 = 2.0;
-pub const HALF: f32 = 1024.0;
+pub const HALF: f32 = 2048.0;
 
 struct Erg { c: (f32, f32), r: f32, out: (f32, f32) }
 impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect() } }
@@ -113,8 +113,8 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
                 }
             }
             let edge = x.abs().max(z.abs());
-            if edge > 890.0 {
-                let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - 928.0) / 72.0).clamp(0.0, 1.0);
+            if edge > HALF - 134.0 {
+                let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - (HALF - 96.0)) / 72.0).clamp(0.0, 1.0);
                 let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(x * 0.6 + 40.0, z * 0.6) * -22.0;
                 y += ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(x * 2.1, z * 2.1) * 5.0; rm = rm.max(smooth(0.03, 0.3, wl));
             }

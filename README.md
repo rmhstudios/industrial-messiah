@@ -58,7 +58,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
-**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, silver doves and great eagles in a nest, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, silver doves and great eagles in a nest, and at a carpenter's shop everyone makes their own blade, halo, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
 
 **Wings are beaten.** A silver dove, later a great eagle: they go where you look. Space beats the wings and costs breath, W beats lightly, gliding gives the breath back, Ctrl stoops, S slows down. Air rises over slopes that face the wind and over your own fires. The eagle seizes raiders and friends with the left mouse button and drops them with the next click. A dove left alone flies home.
 
@@ -78,7 +78,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 
-**Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids, thirst and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
+**Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
@@ -86,7 +86,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
 
-**Speed is yours to keep.** There is no end to it. Dash, jump as you land, turn in the air, slide down the hill, lean into a steep slope and let it carry you, leap to a wall and run along it. Whoever carries a friend or a heavy load, or thirsts, only walks and jumps.
+**Speed is yours to keep.** There is no end to it. Dash, jump as you land, turn in the air, slide down the hill, lean into a steep slope and let it carry you, leap to a wall and run along it. Whoever carries a friend or a heavy load only walks and jumps.
 
 **Scarlet cords are the quick way over the fields.** Each post ties itself to the nearest one within 80 m that it sees. Jump at a cord or stand under it and press E, and it carries you the way you look. Jump or E lets go, with all your speed. Press E at the foot of a post to tie a cord to another one by hand, or to untie it.
 

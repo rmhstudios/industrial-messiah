@@ -113,8 +113,7 @@ Piece by piece:
 
 A room is finished when it has floor and roof throughout and no gap round it. It may be up to 400 tiles large and hold inner walls. Then:
 
-- you have shade and shelter from storms, see [Staying alive](staying-alive.md),
-- beds and shelves can stand in it,
+- beds and shelves can stand in it, see [Staying alive](staying-alive.md#rooms),
 - no thorns grow on the streams inside, see [Living and withered land](land.md).
 
 Streams run through walls. Raiders do not come in through doorways, they have to break in, see [Defence](defence.md).
@@ -190,7 +189,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
-| <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. Fills your water when you stand close. |
+| <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. |
 | <img src="../../assets/icons/grove.png" width="48" alt=""> | **Olive grove** | 2×2 | 10 iron plate, 40 water |  | 200 | [Olive groves](research.md), 4 | Heals the land within 26 m. |
 | <img src="../../assets/icons/smelter.png" width="48" alt=""> | **Refiner's fire** | 2×2 | 16 iron plate | -6 | 250 |  | Plates, wire, glass, steel. |
 | <img src="../../assets/icons/assembler.png" width="48" alt=""> | **Craftsmen's hall** | 3×3 | 30 iron plate, 10 copper wire | -10 | 300 |  | Gears, circuits, motors, pots of manna and more. |

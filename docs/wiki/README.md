@@ -24,7 +24,7 @@ flowchart LR
 | [Getting started](getting-started.md) | What to do in the first hour, step by step |
 | [Controls](controls.md) | Every key and controller button |
 | [Moving fast](movement.md) | Hops, dash, slide, slopes, walls, ledges, swimming and diving |
-| [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
+| [Staying alive](staying-alive.md) | Health, storms, rooms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
 | [Console](console.md) | Commands, cheats, keys of your own |

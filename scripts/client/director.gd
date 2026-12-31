@@ -1678,7 +1678,7 @@ func _ui() -> void:
 			"console", "console_small":
 				Con.deaf = false; Con.wipe(); Con.place = Rect2(40, 60, 1, 1) if q == "console_small" else Rect2(); Con.open(); Con.run("cvarlist"); var v = Con.view; v._line("c"); v._ask()
 				if q == "console_small": v._rows = [["voice_enable", "Open microphone"], ["engine_no_focus_sleep_and_longer_than_any", "Exclusive fullscreen"], ["cl_firstperson_vehicle", "1"], ["condump", ""]]; v._put_list()   # below the title, or it would rightly be over that
-			"tip": h.r_wa.visible = true; h.vit.visible = true; h._tips.append(["water", h.GAUGES.water[1], h.r_wa]); h._say()
+			"tip": h.r_pack.visible = true; h.vit.visible = true; h._tips.append(["pack", h.GAUGES.pack[1] % w.pack_max(), h.r_pack]); h._say()
 			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.toast("RAID. House of Hiddekel \"Thou art weighed, and found wanting.\"", "raid"); secs = 1.4
 			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
 			"frogs", "locusts", "darkness", "blood": s.parts.plagues.begin(q); s.parts.plagues.now.wood[s.players[1].name] = 20; secs = 1.2   # with wood it is the longest line there is

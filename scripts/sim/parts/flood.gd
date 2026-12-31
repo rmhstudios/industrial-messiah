@@ -314,7 +314,7 @@ static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
 ## Out of the water, a wheel, a belly or a friend's hands into a place aboard, whole and with their pack. Whoever lay there stands again.
 func _draw_in(p: Sim.P) -> void:
 	s.parts.carry.gone.erase(p.peer); s._exit(p); s.holder_gone(-p.peer); s.let_go(p)
-	if p.dead > 0.0: p.dead = 0.0; p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; s.emit.call("spawn", p.pos, p.peer); s.parts.lazarus.risen(p)
+	if p.dead > 0.0: p.dead = 0.0; p.hp = Data.PLAYER_HP; s.emit.call("spawn", p.pos, p.peer); s.parts.lazarus.risen(p)
 	_board(p)
 var _late := {}                    ## peers who came once the door was shut: told once more where they are, for they were not there yet to hear it
 func joined(p: Sim.P) -> void: if phase > RAIN: _draw_in(p); _late[p.peer] = true
@@ -396,7 +396,7 @@ func take(d: Dictionary) -> void:
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
 	_pairs = maxi(0, floori((t - A.pairs.x) / A.pairs.y) + 1); _lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
 	s.hush = phase == LAND; _gauge(); _sink(1 << 30); s.mods_changed()
-static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id))
+static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id)) and (r.kind != "gear" or Data.GEAR.has(r.id))
 ## As if it had never been laid down.
 func _undo() -> void:
 	s.ents.erase(ark); ark = 0; for q in _bare: s.fac.keep_out.erase(q)

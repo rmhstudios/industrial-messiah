@@ -9,7 +9,7 @@ class P:
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var arm := 0; var only := 0   ## the weapon in hand and what only it is doing, as their machine says it, see `Arms.byte`
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
-	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var heavy := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
+	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var heavy := 0.0; var moving := false; var inside := false; var land: float = Data.LAND.neither
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	var place := 0             ## which of the places round the shack is theirs when they come or rise. Nobody else here has it
 	var asked := ""            ## the name they came with, until `greeted`
@@ -120,7 +120,6 @@ var save_name := ""                ## what it is saved under
 var due := false                   ## something is done that nobody wants to do twice: Net saves at once
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
-var foul := false                  ## nobody can drink: the waters are blood, see the part `plagues`
 
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
@@ -457,7 +456,7 @@ func slow_state() -> Dictionary:
 	var pr := {}
 	for k in glut: pr[k] = snappedf(price(k), 0.001)
 	var ps := []
-	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq, p.press, snappedf(p.press_t, 0.1), p.fair])
+	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, 100.0, p.seq, p.press, snappedf(p.press_t, 0.1), p.fair])   # the 100.0: a free place, others read the ones behind it
 	var ex := {}
 	for q: Part in parts.values(): var d := q.state(); if d: ex[q.id] = d
 	var md := {}
@@ -901,9 +900,8 @@ func _lies(p: P, under: Ent) -> Vector3:
 	return _unbuilt(terrain.at(under.pos) + _aside(under, 1.5)) if under else ground(p.pos)
 
 func has_gear(p: P, id: String) -> bool: return id in gear.get(p.name, []) or id in gear.get("*", [])
-func _bag(p: P) -> float: return Tiers.WORN.bag.reduce(func(r, k): return Data.GEAR[k].water if has_gear(p, k) else r, 1.0)
 func _craft(p: P, id: String) -> void:
-	var d: Dictionary = Data.GEAR.get(id, {}); if d.is_empty() or not d.has("tech") or not techs.has(d.tech) or has_gear(p, id) or d.has("after") and not has_gear(p, d.after): return
+	var d: Dictionary = Data.GEAR.get(id, {}); if d.is_empty() or not d.has("tech") or not techs.has(d.tech) or has_gear(p, id): return
 	if _at(p, "workshop") == null: return
 	if not can_afford(d.cost): toast("Not enough materials", "bad", p.peer); return
 	pay(d.cost); if not gear.has(p.name): gear[p.name] = []
@@ -994,13 +992,12 @@ func _players(dt: float) -> void:
 		if p.press != "" and p.press_t <= 0.0: refund({p.press: Data.PRESS_MAKES}); p.press = ""   # it goes on while you do something else
 		if p.dead > 0.0:
 			p.dead -= dt
-			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; let_go(p); p.pack = {}; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); parts.lazarus.risen(p)
+			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; let_go(p); p.pack = {}; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); parts.lazarus.risen(p)
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
-		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0) if p.water > 0.0 else p.hp; p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
-		var well := Data.PLAYER_HP if p.water > 0.0 else float(Data.WATER.weak_hp); if p.hp < well: p.hp = minf(well, p.hp + Data.LAND.mend * NativeLand.green(p.land) * dt)   # living land heals, also right after a blow
+		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0); p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
+		if p.hp < Data.PLAYER_HP: p.hp = minf(Data.PLAYER_HP, p.hp + Data.LAND.mend * NativeLand.green(p.land) * dt)   # living land heals, also right after a blow
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
-		_thirst(p, dt, sand)
 		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < pack_max(p):
 			var f := o + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0; var ore := terrain.ore_at(f)
 			if ore != "":
@@ -1013,32 +1010,11 @@ func _players(dt: float) -> void:
 			var w: Ent = ents.get(p.worm)
 			if w: p.pos = Vector3(w.pos.x, terrain.height(w.pos.x, w.pos.y) + 5.0, w.pos.y)
 
-func _thirst(p: P, dt: float, sand: bool) -> void:
-	if parts.dev.god.has(p.peer): p.water = 100.0; p.parched = 0; return
-	if p.well:
-		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
-		if p.water > 70.0: p.parched = mini(p.parched, 1)
-	elif afoot(p) and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run * mod("thirst") / _bag(p))   # the wind dries you, sun or not
-	elif exposed(p) and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * (1.0 - Data.LAND.water * NativeLand.green(p.land)) * mod("thirst") / _bag(p))
-	elif afoot(p) and not p.inside and NativeLand.dry(p.land) > 0.0 and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * Data.WATER.walk * NativeLand.dry(p.land) * mod("thirst") / _bag(p))   # withered land dries you in the shade and on rock, too
-	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp and not in_belly(p): p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak * mod("thirst"))
-	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
-	p.parched = now; toast(["", "The sun dries you out. Find shade, or wait for night", "Too thirsty to run. Drink at home or a dew lily", "Water gone: you weaken and stop healing"][now], "info" if now == 1 else "bad", p.peer)
-## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
-func shaded(at: Vector3) -> bool:
-	var d := Data.sun_dir(clock); if d.y <= 0.02: return true
-	var o := at + Vector3.UP * 1.2; var s := 1.5
-	while s < 90.0:
-		var q := o + d * s; var g := terrain.height(q.x, q.z); if g > q.y: return true
-		if s < 14.0: var b := fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b and g + Data.TOP.get(b.type, 2.0) > q.y: return true
-		s *= 1.25
-	return false
-## Sun and wells change slowly, so once a second is enough.
+## Who is indoors and how the land under them does: both change slowly, so once a second is enough.
 func _suits() -> void:
 	for p: P in players.values():
-		p.inside = fac.indoors(Factory.tile(p.pos)); p.shade = p.inside or shaded(p.pos); var s := fac.store_near(p.p2(), 3.0); p.well = s != null and s.kind == "hub"; if fac.count.get("shack", 0) and p.well and s.center().distance_to(p.p2()) < 6.0: p.inside = true
-		if not p.well: for b: Factory.B in fac.of("windtrap"): if b.center().distance_to(p.p2()) < Data.WATER.trap and fac.share(b) > 0.1: p.well = true; break   # not `fed`: that is 0.12 even where nothing gives power
-		if foul: p.well = false
+		p.inside = fac.indoors(Factory.tile(p.pos))
+		if fac.count.get("shack", 0): var h := fac.store_near(p.p2(), 3.0); if h and h.kind == "hub" and h.center().distance_to(p.p2()) < 6.0: p.inside = true
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
 ## Room there for the whole load, or for half of what it can hold at all.
@@ -1752,7 +1728,7 @@ func player_snapshot() -> Array:
 		r.append([p.peer, p.deck if e else p.pos, snappedf(p.yaw - turn, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look - turn, p.on, p.seat, p.arm, p.only])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
-func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
+func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), 100.0, p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "goals", "hoard", "rules", "folk", "stays", "salt", "covenant", "brought"]
@@ -1827,7 +1803,8 @@ static func from_save(d: Dictionary) -> Sim:
 	if not d.has("days"): s.days = maxi(0, roundi(s.time / 1440.0 + 0.30 - s.clock))
 	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
 	if not d.has("gear"):
-		s.gear = {"*": (Data.GEAR.keys() + ["blade2", "blade3"]).filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
+		s.gear = {"*": (Data.GEAR.keys() + ["blade2", "blade3"]).filter(func(k): return s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
+	for who in s.gear: s.gear[who] = s.gear[who].filter(func(k): return Data.GEAR.has(k) or k in ["blade2", "blade3"])   # what is made no more is taken off
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
 	if s.stats.get("rides", 0) > 0 and not s._kept.has("brood"): s.parts.brood.open = true   # somebody has ridden here before serpents had to be tamed

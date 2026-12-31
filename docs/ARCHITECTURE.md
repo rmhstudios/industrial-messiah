@@ -53,7 +53,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 `Solid.tris` takes the triangles of a model, `NativeSolid` (`native/src/solid.rs`) turns them into columns of 12.5 cm, once per game and behind the loading cover. Whoever changes a model changes its shape with it, there is nothing to set by hand. What no body can get to is filled, and a shape ends at the tiles of its building.
 
 - **What counts.** The part `body`, and those in `Data.BODY` that move only within their own shape. Leaves, flowers, cloth and flames are listed in `Data.SOFT`, by material, or by model and material where the same material is solid elsewhere. `thin` is for stalk and leaves in one surface: only pieces as thin as a leaf are left out.
-- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (shade, sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
+- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
 - **`Player.surface(p)`** gives `[height, building of the tile]`, and a third entry where no body can stand. `Player.slid` moves any body, `Solid.go` your own.
 - **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
 - Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
@@ -190,7 +190,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 ## Tiers
 
-`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires, `Tiers.WORN` for water skins. Tier I is the row of `Data.BUILDINGS`, number for number.
+`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires. Tier I is the row of `Data.BUILDINGS`, number for number.
 
 A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
 
@@ -257,7 +257,6 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
 | `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
 | `contracts` | Clocks of contracts | `_contracts_second` |
-| `thirst` | Water lost | `_thirst` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
 | `sun` | Light for sunflowers | `Sim.sunlight` |
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |

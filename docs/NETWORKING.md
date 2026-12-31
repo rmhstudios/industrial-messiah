@@ -61,7 +61,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | people, what they steer and what holds them (`Wire.pack_people`): 25 bytes each on foot, one more while they do what only their weapon can, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`), 17 to 30 bytes each | once per tick, 10 Hz | 1, unreliable |
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
-| host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
+| host to client | `me`: your health, pack | when it changes, up to 10 Hz | 0, reliable |
 | client to host, host to those who listen | voices, 40 ms each | 25 Hz while someone speaks | 5, unreliable, not in order |
 | host to client | `swift [part, bytes]`: what a part tells this player alone, see `Part.swift`. The beasts within 250 m (`Herd::rows`), 10 bytes each behind the herd's own milliseconds (u32), and at most 1194. Nothing is sent when there is nothing near, so the client forgets them by its own clock: after 1 s one that is no longer told of, after 2 s all when nothing comes. Until then they run on for half a second and catch up when the next word is there | every 2nd tick, 5 Hz | 6, unreliable ordered |
 | both | who listens to voices (`_listen`, `ears`) | when it changes | 0, reliable |

@@ -377,7 +377,7 @@ func _low_at(p: Vector3) -> float: var k: float = w.fac.deck(p); return maxf(w.t
 
 ## How fast you go at most.
 func _best(sneak: bool) -> float:
-	var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+	var run: bool = held("run") and not sneak and not bound and act == 0 and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
 	if run: for f: Feature in w.features.values(): sp *= f.pace()
 	return sp
 func _physics(dt: float) -> void:
@@ -408,7 +408,7 @@ var _yaw := 0.0; var _heavy := false; var _wade := 0.0; var _low_ := 0.0; var _w
 var _over := []              ## [from, to, seconds of it, how long, velocity after it, where you are] while you climb over something
 static func _new_gait() -> NativeGait: var g := NativeGait.new(); g.setup(Data.GAIT, Data.SWIM); return g
 ## Then there is only walking, jumping and climbing over things.
-func heavy() -> bool: return bound or pace < 1.0 or w.full() or w.mod("run") <= 0.0 or w.my_stat()[6] < Data.WATER.low
+func heavy() -> bool: return bound or pace < 1.0 or w.full() or w.mod("run") <= 0.0
 func _ask() -> int: return (NativeGait.LOW if held("sneak") else 0) | (NativeGait.HEAVY if _heavy else 0) | (NativeGait.FLOWN if launched else 0)
 ## Running as serpents hear it: fast on open ground, whatever the legs do. The leaps between two steps count, a wall or a slope one glides down does not.
 func _loud() -> bool:

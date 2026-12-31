@@ -199,7 +199,7 @@ func _fire(e: Sim.Ent, n: float, peer: int, imb: Array) -> void: var b: Array = 
 func _harm(e: Sim.Ent, n: float, p: Sim.P, imb: Array) -> void:
 	var at := e.pos; s.hurt_enemy(e, n, p.peer if p else 0)
 	if s.ents.has(e.id) or p == null: return
-	if "water" in imb: p.hp = minf(Data.PLAYER_HP, p.hp + A.water); p.water = minf(100.0, p.water + A.water)
+	if "water" in imb: p.hp = minf(Data.PLAYER_HP, p.hp + A.water)
 	if "furnace" in imb:
 		var near: Sim.Ent = null
 		for o: Sim.Ent in s.ents.values(): if Sim.on_foot(o) and o.pos.distance_to(at) <= A.fury_far and (near == null or o.pos.distance_to(at) < near.pos.distance_to(at)): near = o

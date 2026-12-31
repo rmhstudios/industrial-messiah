@@ -68,14 +68,13 @@ func test_breath_pips() -> void:
 ## Only what matters is on the picture, F1 brings the rest and then takes all away.
 func test_hud_what_matters() -> void:
 	var was: Array = [Settings.temp, Settings.v.hud, Settings.v.guide, Settings.profile.used.duplicate()]; Settings.temp = true; Settings.v.hud = 0; Settings.v.guide = false; Settings.profile.used = {}
-	var w := world(true); var h = w.hud; w.set_process(false); var p := w.player; p.control = true; p.grounded = true; p.weapon = 0; var me := w.my_stat(); me[2] = 100.0; me[3] = {}; me[6] = 80.0; h.refresh(); h._show_known(true)
-	ok(not h.r_wa.visible and not h.hp_box.visible and not h.r_pack.visible and not h.vit.visible, "fresh water, whole and empty-handed: no plate"); ok(not h.rank.visible and not h.pw_box.visible, "no rank and no power")
-	me[6] = 40.0; h._show_known(true); ok(h.r_wa.visible and h.vit.visible, "half the water gone"); me[6] = 80.0; h._show_known(false); ok(h.r_wa.visible, "it stays a moment")
+	var w := world(true); var h = w.hud; w.set_process(false); var p := w.player; p.control = true; p.grounded = true; p.weapon = 0; var me := w.my_stat(); me[2] = 100.0; me[3] = {}; h.refresh(); h._show_known(true)
+	ok(not h.hp_box.visible and not h.r_pack.visible and not h.vit.visible, "whole and empty-handed: no plate"); ok(not h.rank.visible and not h.pw_box.visible, "no rank and no power")
 	ok(h.hint.shows().contains("{build}"), "a key not known yet: %s" % h.hint.shows()); for i in Settings.LEARNT: Settings.learn("build")
 	h._hint(); ok(not h.hint.shows().contains("{build}") and h.hint.text.contains("{build}"), "used often enough it goes, and the row still says all")
 	p.weapon = 1; h._hint(); ok(h.hint_box.visible and h.hint.shows() == h.hint.text, "a sword explains itself"); for i in 100: h._fade_keys(0.1)
 	ok(not h.hint_box.visible, "for a while"); p.weapon = 0; h._hint(); p.weapon = 1; h._hint(); ok(h.hint_box.visible, "and again when it is drawn again"); p.weapon = 0
-	h.command("bare"); h._frame(0.02); ok(Settings.v.hud == 1 and h.r_wa.visible and h.rank.visible and h.pw_box.visible and h.hint.shows() == h.hint.text, "F1: everything")
+	h.command("bare"); h._frame(0.02); ok(Settings.v.hud == 1 and h.rank.visible and h.pw_box.visible and h.hint.shows() == h.hint.text, "F1: everything")
 	h.command("bare"); ok(not h.root.visible, "again: nothing"); h.command("bare"); ok(h.root.visible and Settings.v.hud == 0, "and back to what matters")
 	Settings.temp = was[0]; Settings.v.hud = was[1]; Settings.v.guide = was[2]; Settings.profile.used = was[3]; leave(w)
 
@@ -342,7 +341,7 @@ func test_gauge_colour() -> void:
 	for c: Color in [UI.BONE, UI.SPICE]:
 		var g := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 30), c); ok(g.m.get_shader_parameter("color") == c, "made in %s, drawn in %s" % [c, g.m.get_shader_parameter("color")])
 		g.color = UI.BAD; ok(g.m.get_shader_parameter("color") == UI.BAD, "then red"); g.color = c; ok(g.m.get_shader_parameter("color") == c, "and back"); g.free()
-	var w := world(); await frames(3); var h = w.hud; for k: String in ["r_hp", "r_sh", "r_pack", "r_wa", "bar", "obj_bar", "prompt_g"]: var g: UI.Gauge = h.get(k); ok(g.m.get_shader_parameter("color") == g.color, "%s is %s, drawn in %s" % [k, g.color, g.m.get_shader_parameter("color")])
+	var w := world(); await frames(3); var h = w.hud; for k: String in ["r_hp", "r_sh", "r_pack", "bar", "obj_bar", "prompt_g"]: var g: UI.Gauge = h.get(k); ok(g.m.get_shader_parameter("color") == g.color, "%s is %s, drawn in %s" % [k, g.color, g.m.get_shader_parameter("color")])
 	leave(w)
 ## Every message a host may send, to the world and what stands on the screen.
 func test_messages() -> void:
@@ -2366,8 +2365,7 @@ func test_trowel_build() -> void:
 		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and not q.disabled: q.pressed.emit(); return true
 		return false
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
-	# one water skin after the other
-	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)
+	f.chosen.clear(); leave(w)
 ## Held ground: the camp stands, the ghost says whose ground it is, {use} held at the banner cuts it, and spoils are walked up.
 func test_strongholds() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("strongholds"); var part = s.parts.strongholds; var p: Player = w.player; s.raid_t = 0.0   # over `never`, nobody would hold anything

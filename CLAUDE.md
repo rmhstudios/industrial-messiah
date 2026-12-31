@@ -102,7 +102,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `generator`, `reactor` | burning bush, pillar of fire |
 | `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
 | `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
-| `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `bile`, `tooth` | serpent gall, serpent scale |
 | `garage` | Ark, where harvesters come from |
 | `ark`, `hatch` (part `flood`) | gopher ark, always both words |
 | `track`, `beacon`, `stop` | golden track, signal lamp, chariot stop |

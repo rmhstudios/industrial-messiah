@@ -75,11 +75,10 @@ func test_gait_dash() -> void:
 	put(dry()); keys([]); p.command("roll"); ok(p.vel.dot(p.fwd()) < -12.0, "without a wish backwards"); go(0.45); p.command("roll"); go(0.45); p.command("roll"); ok(p.gait.breaths() < 0.3, "three"); go(0.45); p.command("roll"); ok(p.dodge_t <= 0.0, "no fourth"); go(4.0); p.command("roll"); ok(p.dodge_t > 0.0, "until a breath is back"); go(0.5)
 	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.1); p.command("roll"); ok(p.dodge_t > 0.0 and not p.grounded, "in the air as well"); go(0.43); var v := hv(); ok(not p.grounded and v < 9.0 and v > 7.5, "then as before: %.1f" % v); p.command("roll"); ok(p.dodge_t <= 0.0, "once"); go(1.0); p.command("roll"); ok(p.dodge_t > 0.0, "and again from the ground"); go(0.1); p.command("jump"); ok(absf(hv() - 13.0 * 0.85) < 0.3 and p.gait.breaths() < 0.5, "a jump out of it keeps most: %.1f m/s, %.2f" % [hv(), p.gait.breaths()])
 	# heavy
-	for how in ["tired", "bound", "thirst"]:
+	for how in ["tired", "bound"]:
 		put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); if how == "tired": p.pace = 0.7
 		if how == "bound": p.bound = true
-		if how == "thirst": w.my_stat()[6] = 10.0
-		p.command("roll"); ok(p.dodge_t <= 0.0, "%s: no dash" % how); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); p.vel = Vector3(0, 0, -14); go(0.05); ok(p.gait.mode() == NativeGait.GROUND, "%s: no slide" % how); keys([KEY_W, KEY_SHIFT]); go(0.6); p.vel.z = -20.0; p.command("jump"); ok(not p.grounded, "%s: but a jump" % how); go(0.5); ok(hv() < 6.5, "%s: and what is too fast wears off, %.1f m/s" % [how, hv()]); w.my_stat()[6] = 100.0; go(1.0)
+		p.command("roll"); ok(p.dodge_t <= 0.0, "%s: no dash" % how); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); p.vel = Vector3(0, 0, -14); go(0.05); ok(p.gait.mode() == NativeGait.GROUND, "%s: no slide" % how); keys([KEY_W, KEY_SHIFT]); go(0.6); p.vel.z = -20.0; p.command("jump"); ok(not p.grounded, "%s: but a jump" % how); go(0.5); ok(hv() < 6.5, "%s: and what is too fast wears off, %.1f m/s" % [how, hv()]); go(1.0)
 	close()
 
 ## The word of a blow comes late when its packet was lost. It is judged by how you stood when you saw it.
@@ -508,10 +507,6 @@ func test_swim_bound() -> void:
 	open(); var q := lake(9.0); into(q); go(0.3); p.bound = true; p.manner = Figures.CARRY; p.pace = Data.CARRY.help; keys([KEY_CTRL, KEY_W, KEY_SHIFT]); p.command("jump"); p.command("roll"); go(1.0)
 	ok(absf(under() - Sw.eyes) < 0.06 and p.anim == Figures.CARRY and absf(hv() - Sw.pace) < 0.05 and p.dodge_t == 0.0 and p.bound, "with a friend one stays on top, at the plain pace: %.2f, %.2f m/s" % [under(), hv()])
 	into(q, -6.0); p.bound = true; p.manner = Figures.CARRY; var most := [0.0]; go(3.0, 60.0, func(_t): most[0] = maxf(most[0], under())); ok(most[0] < 2.6 and absf(under() - Sw.eyes) < 0.1, "and falls in without going deep: %.2f" % most[0])
-	into(q); go(0.2); var st: Array = w.my_stat(); var had: float = st[6]; st[6] = Data.WATER.low - 5.0
-	if p.heavy(): keys([KEY_CTRL, KEY_W, KEY_SHIFT]); go(1.0); ok(absf(under() - Sw.eyes) < 0.06 and absf(hv() - Sw.pace) < 0.05, "who is thirsty, too: %.2f" % hv())
-	else: ok(false, "thirst makes heavy")
-	st[6] = had
 	# flung in there is no ground to hit
 	into(q); p.fling(Vector3(0, 6, 0), Vector3(q.x, w.garden.level + 4.0, q.y)); go(3.0); ok(not p.tumbling and p.swims and absf(under() - Sw.eyes) < 0.2, "flung in: %.2f" % under())
 	# and who is flung under water tumbles from there

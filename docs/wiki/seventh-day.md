@@ -19,7 +19,7 @@ The rest lasts 5 minutes.
 |---|---|
 | Streams, machines, harvesters, digging, chariots | Walking, building, sifting and mining by hand, [games](#games) |
 | [Serpents](serpents.md), raids, contracts | Olive groves healing the land |
-| Thirst, curses, the hour of the [scapegoat](scapegoat-and-chronicle.md) | |
+| Curses, the hour of the [scapegoat](scapegoat-and-chronicle.md) | |
 | Withering of the land, thorns, new storms | |
 
 A harvester with a serpent already near can still drive to rock. No ram's horn sounds, and nobody can call for the [flood](flood.md).

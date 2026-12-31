@@ -1206,7 +1206,7 @@ func _meadow(kind: String, n := 1) -> Dictionary:
 	var f: Feature = w.feature("beasts"); var b: Beasts = s.parts.beasts; b._open(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
 	r.see = func(sec: float, each := Callable()) -> void:
 		var last := [-1.0]; r.go.call(sec, func():
-			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w._on("me", [q.hp, q.pack, q.dead, q.shield_hp, q.water, q.seq])
+			if s.time - last[0] >= 0.19: last[0] = s.time; f.swift(b.swift(s.players[1])); var q: Sim.P = s.players[1]; w._on("me", [q.hp, q.pack, q.dead, q.shield_hp, 100.0, q.seq])
 			if each: each.call())
 	r.look = func(id: int, past := 0.0) -> void: var at: Vector3 = f._place_of(id) + Vector3.UP * 0.6; var to: Vector3 = at - (p.pos + Vector3.UP * 1.66); p.yaw = atan2(-to.x, -to.z) + deg_to_rad(past); p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 	r.id = b.bring(kind, p.p2() + Vector2(0, -4.5), n); r.f = f; r.b = b; r.said = said; r.see.call(1.0); return r

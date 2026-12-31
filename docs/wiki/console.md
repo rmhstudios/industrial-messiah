@@ -21,7 +21,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | `noclip` | fly through everything. Shift is faster |
 | `setpos x y z`, `setang pitch yaw`, `getpos` | `z` is the height. `getpos` prints a line that takes you back |
 | `give ITEM NUMBER`, `gear all`, `impulse 101` | into your pack, tools, everything at once |
-| `sethealth`, `hurtme`, `drink`, `kill` | `kill` needs no cheats |
+| `sethealth`, `hurtme`, `kill` | `kill` needs no cheats |
 | `shake`, `fadeout`, `fadein` | the picture only. A time and a colour may follow a fade |
 
 | For the world | |

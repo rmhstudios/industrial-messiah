@@ -97,7 +97,7 @@ func _apply() -> void:
 		"blood": for b: Factory.B in s.fac.of("windtrap"): on[b.id] = why
 	for id: int in _held: if on.get(id) != _held[id]: s.fac.hinder(id, _held[id], 1.0)
 	for id: int in on: if _held.get(id) != why: s.fac.hinder(id, why, D.locusts.gives if why == "locusts" else 0.0)
-	_held = on; s.foul = _is("blood"); s.fac.nat.forbid(Data.IDX.water, s.foul); s.fac.horn_anywhere = _is("locusts")
+	_held = on; s.fac.nat.forbid(Data.IDX.water, _is("blood")); s.fac.horn_anywhere = _is("locusts")
 	if _dark != _is("darkness"): _dark = not _dark; s.mods_changed()
 func mod(key: String) -> float:
 	if not _dark: return 1.0

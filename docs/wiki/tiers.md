@@ -250,10 +250,6 @@ Harvesters and manna spires are raised by research alone. Learn it once and ever
 
 <!-- /data -->
 
-## Water skins
-
-Water skins have three tiers as well. Each is made at the carpenter's shop after the one before it, and makes your water last longer. See [Gear](research.md#gear) and [Water](staying-alive.md#water).
-
 ## Tablets
 
 A [tablet](tablets.md) keeps the tier of every piece. A tier you have not learned, or cannot pay for, is laid lower.

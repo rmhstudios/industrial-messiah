@@ -75,7 +75,7 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 
 | What he does | How you see it coming | How you meet it |
 |---|---|---|
-| The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
+| The mark and three arrows | He raises his open hand, a drum beats and a red ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
 | Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
 | The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it, and a shield breaks with it |
 | The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |

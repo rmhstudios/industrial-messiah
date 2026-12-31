@@ -264,7 +264,7 @@ func _lift_hint(e: Dictionary) -> String:
 const RIDING := "Look to steer     {rein} hold it back     {use} leap off"   ## also with somebody in its belly, see Jonah
 func _hint() -> void:
 	var p := w.player; var t := ""; var sit := true; var k := []; var tips := []
-	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
+	var f := w.busy(); if f and (p.build == "" and not p.removing or f.id == "copy"): t = f.hint()
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
@@ -601,7 +601,7 @@ func _key() -> String:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
 		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
 		"map": return "%s%d" % [s.claims, s.level]
-		"stores": return w.feature("ledger").key() if stores_tab else "%d" % s.cap
+		"stores": return w.feature("ledger" if stores_tab == 1 else "alerts").key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
 		"workshop": return "%s%d,%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size(), Binds.version]
 		"deeds": return "%d" % Settings.achievements.size()
@@ -624,7 +624,7 @@ func _rebuild(anim := false) -> void:
 		"research": _research(c)
 		"market": _market(c)
 		"map": sz = Vector2(1192, 726); _map(c)
-		"stores": sz = Vector2(1040 if stores_tab else 876, 604); _stores(c)
+		"stores": sz = Vector2(1040 if stores_tab == 1 else 876, 604); _stores(c)
 		"deeds": _deeds(c)
 		"garage": sz = Vector2(940, 590); _garage(c)
 		"airfield": sz = Vector2(940, 630); _airfield(c)
@@ -796,9 +796,9 @@ func _house(i: int) -> Control:
 		y.text = "%s  %+d" % [Wrath.WHY[q[0]], q[1]] if q else ""; u.text = "Truce " + UI.clock(f.truce[i]) if f.truce and f.truce[i] > 0 else ""; o.text = "Send gift  ◎ " + UI.short(c); o.disabled = w.st.credits < c or x >= 100.0)
 	live.back().call(); return p
 func _stores(c: Control) -> void:
-	_head(c, "Stores", UI.tabs(["Stores", "Ledger"], stores_tab, func(i): stores_tab = i; _rebuild()))
+	_head(c, "Stores", UI.tabs(["Stores", "Ledger", "Marks"], stores_tab, func(i): stores_tab = i; _rebuild()))
 	if stores_tab == 0: var cap := _count("Capacity %s of each" % UI.short(w.st.cap)); var head_ := c.get_child(0); head_.add_child(cap); head_.move_child(cap, 3)
-	if stores_tab: w.feature("ledger").sheet(c); return
+	if stores_tab: w.feature("ledger" if stores_tab == 1 else "alerts").sheet(c); return
 	_press(c); var g := UI.grid(3, 10); _scroll(c, g, Vector2(796, 400))
 	_rows(Data.ITEMS.keys(), func(k): var p := UI.card(12); p.custom_minimum_size = Vector2(252, 60); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var l := UI.label("", 13, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 13); r.add_child(b); live.append(func(): var more: int = w._yard().get(k, 0); l.text = "%s%s   made %s" % [Data.fmt(w.st.storage.get(k, 0)), " + %s from friends" % Data.fmt(more) if more else "", UI.short(w.st.made.get(k, 0))]; b.visible = w.fac.store_near(w.player.p2()) != null and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.have(k) > 0 else 0.45); live.back().call(); g.add_child(p))
 func _deeds(c: Control) -> void:

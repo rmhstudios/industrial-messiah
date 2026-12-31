@@ -43,6 +43,7 @@ flowchart LR
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
 | [Ships](ships.md) | Trading goods with the gardens of friends |
 | [Tablets](tablets.md) | Copying what you built |
+| [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
 
 ## Machines that move
 

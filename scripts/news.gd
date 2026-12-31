@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["Pick up and set down", "X, then Q. Click a building or drag a frame, and set it down elsewhere with its goods, tier and settings. R turns it, for nothing."],
 		["Switch off a single machine", "Rest, in its window. Rest more paints it onto a row. It takes no power, and a sign says who did it."],
 		["Take down a whole area", "Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again."],

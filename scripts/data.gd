@@ -53,7 +53,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, temple = 1.0, grove = 3.6, lampstand = 2.0, cord = 4.5}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -106,7 +106,7 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "pad"]
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "pad", "temple"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -375,6 +375,7 @@ const BUILDINGS := {
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
+	temple = {name = "Temple of Solomon", cat = "Faith", size = 16, hp = 9999, power = 0, kind = "temple", safe = true, max = 1, place = "solid", cost = {plate = 200, steel = 100}, tech = "temple", desc = "Raised in seven stages. Each gives a lasting gift. It stays where you put it."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 }
 const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
@@ -448,6 +449,7 @@ const TECHS := {
 	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
 	harpoons = {name = "Great bows", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
+	temple = {name = "Temple of Solomon", level = 9, cost = 160000, items = {steel = 500, plate = 1000}, desc = "A house to build for many hours."},
 	express_belts = {name = "Rushing streams", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
 	blade3 = {name = "Flaming sword", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "It turns every way. Double damage. Made at a carpenter's shop."},
 	worm_teeth = {name = "Shed scales", level = 9, cost = 270000, items = {bile = 600, frame = 100}, desc = "Gather scales from serpents in the basket. Gently."},
@@ -537,7 +539,7 @@ const MEND_REACH := 14.0
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch", "temple"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
 ## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
@@ -558,6 +560,30 @@ const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel",
 const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call = 30.0, most = 50, each = 10, time = 720.0, rest = 180.0, pause = 10.0, foe = 40.0, alarm = 60.0,
 	gone = 0.35, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, told = 10.0, wave = 1.5, sing = Vector2(0.74, 0.88),
 	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, plague = 10.0, sold = -20.0, goat = -30.0}}
+## The temple of Solomon. stages: what each wants, for one person, see `temple_cost`. gifts: each is given once, in the order the crew chooses, and adds `gain` to 1 for its key in `MODS`. None of them may
+## touch a key that earns, or campaigns fall under 30 hours. Pilgrims who fetch: keep: of each good they leave in the stores, carry: items a second for each of them, most: how many go, every: seconds from one
+## walk to the next. stop: goods a second of each kind out of a chariot stop that touches it. reach: metres from the desk to use it, desk: where that is from the middle, ahead and right.
+const TEMPLE := {keep = 200, carry = 0.1, most = 100, every = 10.0, stop = 40, reach = 5.0, desk = Vector2(14.6, 5.0),
+	stages = [
+		{name = "The foundation", cost = {sand = 6000, steel = 800}},
+		{name = "The great court", cost = {plate = 5000, gear = 1200}},
+		{name = "The molten sea", cost = {wire = 4000, water = 3000}},
+		{name = "The porch", cost = {steel = 3000, frame = 150}},
+		{name = "The holy place", cost = {glass = 3000, canned = 1000}},
+		{name = "The inner house", cost = {circuit = 1500, essence = 400, core = 100}},
+		{name = "The golden roof", cost = {refined = 8000, frame = 300, elixir = 40}}],
+	gifts = {
+		strength = {name = "Strength", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
+		storehouse = {name = "The storehouse", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
+		feet = {name = "Feet like hinds'", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.05},
+		waters = {name = "Still waters", say = "You lose %d %% less water", key = "thirst", gain = -0.30},
+		pastures = {name = "Green pastures", say = "Withered land heals %d %% faster", key = "land_heal", gain = 0.50},
+		quiet = {name = "Quiet resting places", say = "Serpents hear %d %% less", key = "serpent_ears", gain = -0.15},
+		lamps = {name = "Lamps of gold", say = "Everything needs %d %% less power", key = "draw", gain = -0.10}}}
+static func temple_cost(stage: int, crew: int) -> Dictionary:
+	var r := {}; if stage >= 0 and stage < TEMPLE.stages.size(): for k in TEMPLE.stages[stage].cost: r[k] = int(snappedf(TEMPLE.stages[stage].cost[k] * lerpf(1.0, CREWS[crew].cost, 0.6), 5.0))
+	return r
+static func temple_says(gift: String) -> String: var g: Dictionary = TEMPLE.gifts[gift]; return g.say % roundi(absf(g.gain) * 100.0)
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
@@ -646,6 +672,7 @@ const ACHIEVEMENTS := {
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
+	solomon = {name = "Exceeding Magnifical", desc = "Finish the temple of Solomon."},
 	messiah = {name = "Keeper of Eden", desc = "Take as much as the garden held when you landed."},
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second garden."},
 	eight = {name = "Full Crew", desc = "Play with 8 people at once."},

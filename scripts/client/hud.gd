@@ -527,7 +527,7 @@ func _key() -> String:
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
 		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
-		"map": return "%s%d" % [s.claims, s.level]
+		"map": return "%s%d%s" % [s.claims, s.level, _deep()]
 		"stores": return "%d" % s.cap
 		"garage", "airfield": return _fleet_key()
 		"workshop": return "%s%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size()]
@@ -816,7 +816,7 @@ func _map(c: Control) -> void:
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(8); r.add_child(v)
 	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] in ["Crew", "Building"]): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
-	for f: Feature in w.features.values(): f.map_side(v)
+	for f: Feature in [w.features.caverns] if deep else w.features.values(): f.map_side(v)
 func _draw_map(m: Control) -> void:
 	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / 600.0); lm.set_shader_parameter("span", 1.0 / map_zoom); var sh := _sheet(lm); var k := 600.0 / sh.size.x; var P := func(p: Vector2) -> Vector2: return (p - sh.position) * k

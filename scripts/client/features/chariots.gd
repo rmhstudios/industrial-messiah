@@ -245,7 +245,7 @@ static func _sheet(v: PackedVector3Array, no: PackedVector3Array, u: PackedVecto
 func bodies() -> Array:
 	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], _at(v, k)])
 	return r
-## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free. Each is asked seven times a second, a few in every picture.
+## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free, or as Hues has it. Each is asked seven times a second, a few in every picture.
 var _posts_ := []; var _held := PackedByteArray(); var _next := 0
 func _posts(dt: float) -> void:
 	var m := _lamp.multimesh; if w.builds.posts_new:

@@ -109,7 +109,7 @@ func goal() -> Array: var t := _target(); return [t[0], t[1]] if t else []
 static func _still(c: Control) -> void: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; for q in c.get_children(): if q is Control: _still(q)
 static func _chips(cost: Dictionary, have: Dictionary, wide: float, size := 14) -> HFlowContainer:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 10); f.add_theme_constant_override("v_separation", 2); f.custom_minimum_size.x = wide
-	for k in cost: var q := UI.h(4); q.add_child(UI.Chip.make(k, size)); q.add_child(UI.label(UI.short(cost[k]), size, UI.BONE if have.get(k, 0) >= cost[k] else UI.BAD)); f.add_child(q)
+	for k in cost: var q := UI.h(4); q.add_child(UI.Chip.make(k, size)); q.add_child(UI.label(Hues.lack(UI.short(cost[k]), have.get(k, 0) < cost[k]), size, UI.BONE if have.get(k, 0) >= cost[k] else UI.BAD)); f.add_child(q)
 	return f
 ## The key that opens the report, where it has one for the device in hand. Else the map says it.
 func _hint_text() -> String:

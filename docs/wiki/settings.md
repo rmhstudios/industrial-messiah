@@ -32,6 +32,31 @@ A world that is open to others never stops, even while nobody else is in it. The
 
 If the picture stutters, choose a lower preset first. If hardware ray tracing cannot run, its row says why. Texture detail and low latency change at the next start.
 
+## Colours you can tell apart
+
+Two rows in *Settings*, page *Game*. Both take effect at once, and each works by itself.
+
+**Colours** has *Usual* and three sets for eyes that see red, green or blue poorly: *Red-blind*, *Green-blind*, *Blue-blind*. A set changes what tells things apart: what can and cannot be built, the lamps of the [golden track](chariots.md), the four [houses](houses-and-raids.md) on cloth and maps, and the numbers for enough and too little.
+
+**Patterns** says the same without colour:
+
+| Where | What you see |
+|---|---|
+| What cannot be built or raised | broad slanting stripes |
+| A signal lamp | dark level bands while it is held, plain while it is free |
+| Too few goods or talents, too little power | *!* before the number |
+| A pin below its low mark, above its high one | ▼, ▲ |
+| On the maps | enemies and serpents are diamonds, harvesters squares, watchmen triangles, the crew stays round |
+
+| House | On its cloth and flags | Round its fields on the map |
+|---|---|---|
+| Hiddekel | level stripes | a double line |
+| Gihon | upright stripes | dashes |
+| Pison | chequers | long and short |
+| Euphrates | spots | dots |
+
+![The map with patterns: each field has a line of its own round it, and the legend shows which house has which](img/patterns.jpg)
+
 ## All settings
 
 The page *Keys* is told of under [Controls](controls.md#changing-keys-and-buttons).
@@ -104,6 +129,8 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **Slow blows** | Time catches its breath when a sword lands. |
 | Game | **Drawn movement** | Poses change 12 times a second, like in a painted film. Off: as often as the picture. |
 | Game | **Interface size** |  |
+| Game | **Colours** |  |
+| Game | **Patterns** | On house cloth, signal lamps, the maps and what cannot be built, so that colour never speaks alone. |
 | Game | **Show performance** |  |
 | Game | **Developer console** | The key left of 1 opens it. |
 | Sound | **Master volume** |  |

@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform bool lamp = false; uniform bool leg = false;
 global uniform float dark;
+global uniform float signs; global uniform vec4 lamp_free; global uniform vec3 lamp_held_lo; global uniform vec3 lamp_held_hi;   // the signal lamps, see Hues
 varying vec3 at; varying vec4 fire;   // where in the model; how far along its tongue, what it is, heat, how much it flares
 varying flat vec2 mood;   // seed, held
 void vertex() {
@@ -55,6 +56,10 @@ void fragment() {
 	}
 	h = mix(h * 0.55 - 0.10, h, heat) + 0.18 * flare;
 	if (cut < 0.0) discard;
-	vec3 c = glow(clamp(h, 0.0, 1.0), heat); if (lamp) c = mix(c, mix(vec3(2.4, 0.20, 0.10), vec3(2.9, 1.0, 0.45), smoothstep(0.35, 0.9, h)), mood.y);
+	vec3 c = glow(clamp(h, 0.0, 1.0), heat); if (lamp) {
+		if (lamp_free.a > 0.0) c = lamp_free.rgb * mix(1.8, 3.6, smoothstep(0.35, 0.9, h)) + smoothstep(0.75, 1.0, h) * 0.4;
+		c = mix(c, mix(lamp_held_lo, lamp_held_hi, smoothstep(0.35, 0.9, h)), mood.y);
+		if (signs > 0.0 && mood.y > 0.5 && fract(at.y * 9.0) < 0.42) c *= 0.04;   // dark level bands across a held one
+	}
 	ALBEDO = c * mix(1.0, 0.25, dark); ROUGHNESS = 1.0;   // no pen draws round a flame, see ink.gdshader. The eye opens at night: what glows would burn out to white
 }

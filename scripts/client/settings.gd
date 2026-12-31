@@ -6,6 +6,7 @@ signal changed
 signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
+signal hues   ## other colours, or patterns on or off, see Hues
 const PATH := "user://settings.cfg"
 const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
@@ -74,6 +75,8 @@ const DEFS := {
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
 	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
+	hues = ["Colours", "Game", "opt", 0, ["Usual", "Red-blind", "Green-blind", "Blue-blind"], [], ""],
+	signs = ["Patterns", "Game", "bool", false, [], [], "On house cloth, signal lamps, the maps and what cannot be built, so that colour never speaks alone."],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
 	console = ["Developer console", "Game", "bool", true, [], [], "The key left of 1 opens it."],
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
@@ -167,6 +170,7 @@ func put(k: String, val) -> void:
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
+	elif k in ["hues", "signs"]: Hues.put(v.hues, v.signs, get_tree().root); hues.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: rests = false; _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand; rests = false
@@ -174,6 +178,7 @@ func use_preset(i: int, doit := true, by_hand := true) -> void:
 	if doit: apply(); save()
 
 func apply() -> void:
+	Hues.put(v.hues, v.signs, get_tree().root)
 	if DisplayServer.get_name() == "headless": changed.emit(); return
 	_step = first_step(v.scale) if auto else 0; _wait = 4.0; view(get_viewport()); if scene: view(scene)
 	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)

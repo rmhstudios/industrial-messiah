@@ -3,7 +3,8 @@ extends RefCounted
 ## Design system. A page of a picture book: cream paper with a thin plum line around it, round corners, a pastel band with
 ## the title in old book letters, coral for the one thing that matters. Soft motion. Everything visual comes from here.
 
-const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
+const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6")
+static var GOOD := Color("1b7a50"); static var BAD := Color("c92a50")   ## enough and too little, in the set of colours that is chosen, see Hues
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
 const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
@@ -116,7 +117,7 @@ static func outline(c: Control) -> Control: var m := ShaderMaterial.new(); m.sha
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); return e
 ## Rows that can be marked and copied, with figures and columns under each other, to stand in `lit`. SAYS: its tones, all of them readable on SUNK, which EYES is not.
-const SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
+static var SAYS := {"": BONE, "echo": DIM, "warn": AMBER, "bad": BAD, "good": GOOD, "dev": DIM}
 static func journal(size := 14) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.selection_enabled = true; r.context_menu_enabled = false; r.deselect_on_focus_loss_enabled = false; r.scroll_following = true; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.size_flags_vertical = Control.SIZE_EXPAND_FILL; r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.tab_stops = PackedFloat32Array([180, 144, 140, 100, 100, 100, 100, 100, 100, 100, 100, 100])   # how wide each column is, not where it stands: a name, a value, what it is
 	r.add_theme_font_override("normal_font", font("num", 500)); r.add_theme_font_size_override("normal_font_size", size); r.add_theme_color_override("default_color", BONE); r.add_theme_color_override("selection_color", MARK); r.add_theme_constant_override("line_separation", 0)
@@ -188,8 +189,8 @@ static func tabs(names: Array, i: int, f: Callable, size := 13) -> Control:
 	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
 	var r := h(10)
-	if solars > 0.0: r.add_child(label("◎ " + short(solars), 14, BONE if credits >= solars else BAD))
-	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(short(items[k]), 14, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
+	if solars > 0.0: r.add_child(label(Hues.lack("◎ " + short(solars), credits < solars), 14, BONE if credits >= solars else BAD))
+	for k in items: var q := h(4); q.add_child(Chip.make(k, 14)); q.add_child(label(Hues.lack(short(items[k]), have.get(k, 0) < items[k]), 14, BONE if have.get(k, 0) >= items[k] else BAD)); q.tooltip_text = Data.ITEMS[k].name; r.add_child(q)
 	return r
 static func short(n: float) -> String:
 	if absf(n) >= 1e6: return "%.2fM" % (n / 1e6)
@@ -259,11 +260,11 @@ class Sprig extends Control:
 	var alive := true
 	static func make(a: bool, s := 18.0) -> Sprig: var g := Sprig.new(); g.alive = a; g.custom_minimum_size = Vector2(s, s); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; return g
 	func _draw() -> void:
-		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c := GOOD if alive else RUST; var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
+		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c: Color = UI.GOOD if alive else RUST; var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
 		if alive:
 			var l := PackedVector2Array(); for i in 13: var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t - 0.30 * sin(t * PI), 0.82 - 0.76 * t - 0.24 * sin(t * PI)))
 			for i in range(11, 0, -1): var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t + 0.20 * sin(t * PI), 0.82 - 0.76 * t + 0.32 * sin(t * PI)))
-			draw_colored_polygon(l, c); draw_line(P.call(0.03, 0.98), P.call(0.24, 0.78), c, s * 0.09, true); draw_line(P.call(0.24, 0.78), P.call(0.74, 0.28), GOOD.lightened(0.55), s * 0.06, true)
+			draw_colored_polygon(l, c); draw_line(P.call(0.03, 0.98), P.call(0.24, 0.78), c, s * 0.09, true); draw_line(P.call(0.24, 0.78), P.call(0.74, 0.28), UI.GOOD.lightened(0.55), s * 0.06, true)
 		else:
 			var l := PackedVector2Array(); for i in 9: var t := i / 8.0; l.append(P.call(0.06 + 0.86 * t, 0.86 - 0.52 * t - 0.16 * sin(t * PI)))
 			draw_polyline(l, c, s * 0.11, true); for q in [[2, 0.02, -0.40], [4, 0.26, 0.26], [6, -0.12, -0.34]]: var a: Vector2 = l[q[0]]; var d: Vector2 = (l[q[0] + 1] - l[q[0] - 1]).normalized() * s * 0.10; draw_colored_polygon(PackedVector2Array([a - d, a + Vector2(q[1], q[2]) * s, a + d]), c)
@@ -302,7 +303,7 @@ class Gauge extends Control:
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 7.0)); m.set_shader_parameter("value", shown)
 
 ## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.
-const FACE := {a = GOOD, b = BAD, x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
+const FACE := {a = Color("1b7a50"), b = Color("c92a50"), x = EYES, y = Color("d99a1c")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
 static func glyph_w(b: String, h_: float) -> float: return h_ * (1.55 if b in CAPS.xbox else (1.3 if b in ["back", "start"] else 1.0))
 static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 	var W := glyph_w(b, h_); var m := at + Vector2(W * 0.5, 0); var r := h_ * 0.5; var t := maxf(1.4, h_ * 0.085); var ink := Color(INK, 0.92); var word := ""; var col := BONE
@@ -311,10 +312,10 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 			c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color(FACE[b], 0.55), t * 0.7, true); col = FACE[b]; var q := r * 0.44
 			if not Pad.sony: word = b.to_upper()
 			elif b == "a": c.draw_line(m - Vector2(q, q), m + Vector2(q, q), EYES, t, true); c.draw_line(m + Vector2(-q, q), m + Vector2(q, -q), EYES, t, true)
-			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, BAD, t, true)
+			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, FACE.b, t, true)
 			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("c96aa8"), false, t, true)
-			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), GOOD, t, true)
-			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
+			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), FACE.a, t, true)
+			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (FACE.a if b == "y" else FACE.b)), t * 0.7, true)
 		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
 		"up", "down", "left", "right", "sides":

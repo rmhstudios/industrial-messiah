@@ -70,7 +70,7 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 
 ## Orders
 
-![The page Harvesters: a switch for each field, and a harvester with its own field and pad](img/orders.jpg)
+![The page Harvesters: a switch for each field, and a harvester with its autopilot on, its own field and its own pad](img/orders.jpg)
 
 *Harvesters* on the map, or *Orders* at the Ark, lists every harvester and giant you own. Orders are for autopilots. Whoever drives does as they like.
 

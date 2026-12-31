@@ -150,6 +150,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
+| `vision` | the kind, as in `Data.VISIONS.time` | `who`: whoever knelt first |
+| `wall` | the house | `who`: the last to strike the wall that stood on clay |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |

@@ -197,7 +197,7 @@ func _dig(dt: float) -> void:
 	if d.dug < W.dig: return
 	var got := {}; for q: Array in W.gives: if s.level >= q[0]: got = q[1].duplicate()
 	for k in got: got[k] = maxi(1, roundi(got[k] * float(s.crew_def().reserve)))
-	signs.erase("wheels"); s.refund(got); s.toast("%s dug up jars: %s" % [_who, ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))], "good"); s.fx("jars", s.terrain.at(d.place)); s.happen("jars", _who)
+	signs.erase("wheels"); s.refund(got); s.toast("%s dug up jars: %s" % [_who, ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()]))], "good"); s.fx("jars", s.terrain.at(d.place))
 
 ## A blow at the wall that stands on clay. The machine of whoever strikes saw that it met.
 func request(p: Sim.P, act: String, _a: Array) -> bool:
@@ -224,7 +224,7 @@ func _climb() -> void:
 
 # ---------------------------------------------------------------- told and kept
 ## light: [x, z, kind, is it shown]. bones: [house, heading, by night]. wheels: [x, z, how far dug]. statue: [field, blows left, is it open]. writing: [what, for how long
-## it has been right, 0 to 1]. ladder: [x, z]. fast: hours left.
+## it has been right, 0 to 1]. ladder: [x, z, peer -> bed]. fast: hours left.
 func state() -> Dictionary:
 	var d := {}; if light: d.light = [snappedf(light.at.x, 0.1), snappedf(light.at.y, 0.1), light.kind, run > 0.0]
 	for k: String in signs:
@@ -234,7 +234,9 @@ func state() -> Dictionary:
 			"wheels": d.wheels = [q.place.x, q.place.y, snappedf(q.dug / V.wheels.dig, 0.05)]
 			"statue": d.statue = [q.field, q.blows, q.open]
 			"writing": d.writing = [q.what, snappedf(_good / V.writing.keep, 0.1)]
-			"ladder": d.ladder = [q.stone.x, q.stone.y]
+			"ladder":
+				var l := {}; for p: Sim.P in s.players.values(): if bed(p): l[p.peer] = bed(p).id
+				d.ladder = [q.stone.x, q.stone.y, l]
 	if fast > now(): d.fast = ceili((fast - now()) * 24.0)
 	return d
 func hello(_p: Sim.P) -> Dictionary: return state()

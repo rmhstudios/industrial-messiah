@@ -27,6 +27,9 @@ const CHOICES := {HAIR: HAIRS, BEARD: BEARDS, ROBE: ROBES, CROWN: CROWNS, LIGHT:
 static func plain() -> PackedByteArray:
 	var b := PackedByteArray(); b.resize(SIZE); for i in range(TALL, DYE): b[i] = MID
 	b[VER] = VERSION; b[WOOL] = 1; b[CORD] = 12; b[CLOAKC] = 4; b[BANDC] = 1; b[TRIMC] = 9; return b
+## One of the host of light, see the part `visions`.
+static func light() -> PackedByteArray:
+	var b := plain(); b[SKIN] = 9; b[HAIRC] = 7; b[WOOL] = 0; b[ROBE] = 3; b[CROWN] = 4; b[LIGHT] = 3; b[CLOAK] = 1; b[CORD] = 6; b[CLOAKC] = 6; b[BANDC] = 6; b[TRIMC] = 6; b[TALL] = 17; return b
 ## Whatever came in, as a look that exists. Never fails.
 static func clean(v: Variant) -> PackedByteArray:
 	var r := plain(); if not v is PackedByteArray or v.is_empty() or v[VER] > VERSION: return r

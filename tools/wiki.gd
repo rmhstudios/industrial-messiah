@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders}
+	jars = _jars, enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, ashore = _ashore, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works, wonders = _wonders}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -139,6 +139,7 @@ func _works() -> Array:
 	return _table(["Field", ">Health"] + D.pay.keys().map(func(k): return ">" + String(Data.ITEMS[k].name)), rows)
 func _gifts() -> Array: return _table(["Gift", "For good"], Data.FRUIT.gifts.values().map(func(d): return ["**%s**" % d.name, _gain(d.say, d.gain)]))
 func _curses() -> Array: return _table(["", "Curse", "While it lasts"], Data.FRUIT.curses.keys().map(func(k): var d: Dictionary = Data.FRUIT.curses[k]; return [_pic("curse_" + k, 32), "**%s**" % d.name, d.say]))
+func _jars() -> Array: return _table([">From rank", "In the jars"], Data.VISIONS.wheels.gives.map(func(q): return [_num(q[0]), _goods(q[1])]))
 func _wonders() -> Array: return _table(["", "Wonder", "Offering", ">Minutes"], Data.WONDERS.keys().map(func(k): var d: Dictionary = Data.WONDERS[k]; return [_pic("wonder_" + k), "**%s**" % d.name, _goods(d.cost), _num(d.last / 60.0)]))
 func _covenants() -> Array: return _table(["Covenant", "In the next garden"], Data.COVENANTS.values().map(func(d): return ["**%s**" % d.name, d.say]))
 func _beasts() -> Array: return _table(["", ">Group", ">Runs, m/s", "Once tame"], Data.BEASTS.keys().map(func(k): var d: Dictionary = Data.BEASTS[k]; return [_pic("beast_" + k, 72), "%d to %d" % d.group, _num(d.run), (d.say % "It").replace("It follows you. ", "")]))

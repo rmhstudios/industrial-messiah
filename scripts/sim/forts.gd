@@ -170,6 +170,8 @@ static func _along(house: int, p: Vector2) -> Vector2: var m: Vector2 = WEAK[hou
 static func weak(house: int, q: Array) -> bool:
 	if not WEAK.has(house) or not ("wall" in q[0] or "banner" in q[0]): return false
 	var d := _along(house, Vector2(q[1], q[2])); return absf(d.x) < WEAK[house][1] and absf(d.y) < WEAK[house][2]
+## The same for what stands at that place of the world.
+static func weak_at(ter: Terrain, field: int, n: String, p: Vector2) -> bool: var v := (p - ter.outposts[field]).rotated(heading(ter, field)); return weak(field % Data.HOUSES.size(), [n, v.x, v.y])
 ## Does somebody at p stand before it, or behind?
 static func at_weak(ter: Terrain, field: int, p: Vector2, reach: float) -> bool:
 	var house := field % Data.HOUSES.size(); if not WEAK.has(house): return false

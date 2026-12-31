@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Visions", "Some nights a light stands in the open. Kneel there: what you see is true, and it helps you until the next day is over."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
 		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],

@@ -82,6 +82,7 @@ flowchart LR
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
 | [Seventh day](seventh-day.md) | Rest, blessing, four games |
+| [Visions](visions.md) | A light in the night, five things it shows, and what holds afterwards |
 | [Signs and wonders](wonders.md) | The altar, and four wonders: a road through a river, a longer day, a spring, a cloud |
 | [Flood](flood.md) | Ending a garden and beginning the next |
 

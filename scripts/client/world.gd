@@ -69,6 +69,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
+	visions = "res://scripts/client/features/visions.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes
@@ -470,6 +471,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"objective": Sfx.play("objective")
 		"charter": Sfx.play("objective")
 		"launch": builds.throw(Vector2(p.x, p.z)); fx.burst("land", p); Sfx.play("catapult", p)
+		"light_up", "light_dust", "jars", "ladder": feature("visions").fx(n, p, x)
 
 ## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
 var beat := 0.0

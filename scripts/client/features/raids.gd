@@ -17,7 +17,7 @@ func state(d: Dictionary) -> void: low = d.get("low", []); if low: _was = low
 func step(dt: float) -> void:
 	_t += dt; var led := []; var helps := []; var covers := []; var foe := 0; var friend := 0
 	for e: Dictionary in w.ents.view.values():
-		if e.kind == "guard" and e.house >= 0: helps.append(_on(e, PENNON)); friend = e.house
+		if e.kind == "guard" and e.house >= 0 and e.sub != "light": helps.append(_on(e, PENNON)); friend = e.house
 		elif e.kind == "enemy" and Data.ENEMIES[e.sub].get("lead", false): led.append(_on(e, POLE)); foe = e.house
 		elif e.sub == "cover": covers.append(_stand(e)); foe = e.house
 	flag.show_(led, foe); pennon.show_(helps, friend); cover.show_(covers, foe); _dim(dt)

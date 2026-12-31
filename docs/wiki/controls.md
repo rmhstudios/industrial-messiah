@@ -83,6 +83,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
+| 8 | the [damage report](raids.md#what-they-broke) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |

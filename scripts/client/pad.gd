@@ -27,6 +27,7 @@ static var EXTRA := {
 	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
 	beckon = [KEY_5, "", false, "Look here"],
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
+	damage = [KEY_8, "", true, "Damage report"],
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""
 ## What a button does while View is held.

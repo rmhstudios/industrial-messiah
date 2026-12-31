@@ -78,7 +78,7 @@ func _says() -> bool:
 	return along[0] != "" and not (Data.BUILDINGS[last].kind == "port" and along[0] == str(Data.PORT_KEEP[1]))
 func _can() -> bool:
 	var p := w.player; return p.build != "" and p.build == last and _says() and p.hands() and p.stands() and p.on == 0 and not w.playing()
-func _aim() -> Factory.B: var b := under(w.player.cam.global_position, -w.player.cam.global_basis.z); return b if b and b.type == w.player.build else null
+func _aim() -> Factory.B: var r := w.player.sky.ray(); var b := under(r[0], r[1]); return b if b and b.type == w.player.build else null
 func busy() -> bool: return painting or _here != null and w.fac.all.get(_here.id) == _here and _can()
 func hint() -> String: return "{hit} paint, drag for more     {done} done" if busy() else ""
 func press() -> bool:

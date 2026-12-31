@@ -193,6 +193,18 @@ const CORDS := [Vector2i(-24, 26), Vector2i(-2, 25), Vector2i(20, 30), Vector2i(
 static func cords(s: Sim) -> void:
 	base(s); for t: Vector2i in CORDS: put(s, "cord", t); s.parts.cords.sync()
 	s.parts.cords.ties[Cords.key(CORDS[1], CORDS[3])] = true
+## A small base that runs, for the card about what one looks at: a fire that is fed, a hall that waits for glass, a pump, a chest, a burning bush and an
+## eye, each with room before it to the south. Round `c`, in tiles.
+const READOUT := {smelter = ["smelter", Vector2i(-8, 0)], hall = ["assembler", Vector2i(2, 0)], pump = ["sandpump", Vector2i(-9, 9)], chest = ["crate", Vector2i(-1, 9)], bush = ["generator", Vector2i(4, 9)], eye = ["turret", Vector2i(10, 9)]}
+static func readout(s: Sim, c: Vector2i) -> void:
+	var made := {}; var right := Factory.DIRS.find(Vector2i.RIGHT)
+	for k in READOUT: made[k] = put(s, READOUT[k][0], c + READOUT[k][1], 0, {smelter = "plate", hall = "circuit"}.get(k, ""))
+	for q in [["ore_fe", -12, 1, -9], ["wire", -2, 1, 1]]: var pt := put(s, "port", c + Vector2i(q[1], q[2])); if pt: s.fac.set_filter(pt, q[0]); belt(s, "belt1", c + Vector2i(q[1] + 1, q[2]), c + Vector2i(q[3], q[2]))
+	for q in [[-6, 1, -5], [-7, 10, -6]]: belt(s, "belt1", c + Vector2i(q[0], q[1]), c + Vector2i(q[2], q[1])); put(s, "crate", c + Vector2i(q[2] + 1, q[1]))
+	for x in [-10, -7, -4, -1]: put(s, "turbine", c + Vector2i(x, -6))
+	if made.chest: made.chest.inv = {plate = 120, wire = 44, glass = 18, gear = 7}
+	if made.bush: made.bush.inv = {fuel = 41}
+	if made.eye: made.eye.inv = {glass = 12}
 ## Two streams that meet, are parted and pass an eye, with a side that is first at both places. Round `c`, eleven tiles to the west and six to the other sides.
 static func flows(s: Sim, c: Vector2i) -> void:
 	for k in ["plate", "wire"]: s.storage[k] = 5000

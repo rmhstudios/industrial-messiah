@@ -33,6 +33,7 @@ func _sign(b: Factory.B) -> Transform3D:
 # ---------------------------------------------------------------- what flows
 func on(m: String, d: Variant) -> bool:
 	if m != "flow": return false
+	if d.size() > 2: w.hud.readout.take(d); return true   # of a machine, see Readout
 	if d[0] == _id: _read = d[1]; for i in range(2, _read.size()): _goods[int(_read[i])] = _now
 	return true
 func word(b: Factory.B) -> String:

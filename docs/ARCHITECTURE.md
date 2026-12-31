@@ -337,6 +337,7 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 - **Power** is given out group by group in `NativeFactory.power`, each at least 12 %. Never ask `fac.sat` how well a building is fed, that is the whole garden: ask `fac.fed(b)` on the host and `World.fed(b)` on a client, which hears of the three `shares` in `state`.
 - **Reading a stream.** The core keeps a `Meter` for each tile and answers with the mean of the stretch between two forks. A client that looks at one asks with `flow [id]`, nobody else is told.
+- **Reading a machine.** The same question about a machine is answered from `gauge` in the core: pace, power, progress and what is inside. `Readout` (`scripts/client/readout.gd`) shows it under the name. A kind it does not know shows what it holds and its power, so a new building needs nothing there unless it has more to say.
 
 ## Scarlet cords
 

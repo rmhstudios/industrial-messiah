@@ -114,7 +114,7 @@ impl NativeClayView {
     fn load(&self, shape: i32) -> PackedFloat32Array {
         let mut r = Vec::with_capacity(ROOM * 16);
         for q in self.all.iter().filter(|q| q.seen && q.item > 0 && self.shape.get(q.item as usize) == Some(&shape)).take(ROOM) {
-            let (s, c) = (q.yaw.sin() as f32, q.yaw.cos() as f32); let k = 0.92 * q.hold; let o = 0.46; let h = 0.72 + 0.10 * q.hold; let f = self.colour.get(q.item as usize).copied().unwrap_or(Color::WHITE);
+            let (s, c) = (q.yaw.sin() as f32, q.yaw.cos() as f32); let k = 0.58 * q.hold; let o = 0.42; let h = 0.58 + 0.12 * q.hold; let f = self.colour.get(q.item as usize).copied().unwrap_or(Color::WHITE);
             r.extend([c * k, 0.0, s * k, q.at.x - s * o, 0.0, k, 0.0, q.at.y + h, -s * k, 0.0, c * k, q.at.z - c * o, f.r, f.g, f.b, 1.0]);
         }
         r.resize(ROOM * 16, 0.0); PackedFloat32Array::from(r)

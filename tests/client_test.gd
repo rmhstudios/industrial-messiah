@@ -489,8 +489,28 @@ func test_market_above_full() -> void:
 		var row := l.get_parent(); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge):
 			seen += 1; ok(g.value <= 1.0, "%s: %.2f" % [l.text, g.value]); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "%s fits: %.0f of %.0f" % [l.text, row.get_combined_minimum_size().x, row.size.x])
 			if l.text == Data.ITEMS.plate.name: plain = g.size.x
-			else: ok(is_equal_approx(g.size.x, 225.0) and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
-	ok(seen == 2 and is_equal_approx(plain, 180.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
+			else: ok(absf(g.size.x - 112.5) < 1.0 and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
+	ok(seen == 2 and is_equal_approx(plain, 90.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
+## Numbers that are typed: how much of a good "All" leaves, and what a port leaves, beside its quick choices.
+func test_typed_numbers() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 500}; s.goals = [["build", "smelter", "Ada"]]; w.st = s.slow_state(); w.hud.market_tab = 0; w.hud.open("market"); await frames(40)
+	var need: int = s.cost_of("smelter").plate; var row: Control = w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS.plate.name)[0].get_parent(); var e: LineEdit = row.get_children().filter(func(q): return q is LineEdit)[0]; var all: Button = row.get_children().filter(func(q): return q is Button and q.text == "All")[0]
+	ok(e.text == "0" and "+%d" % need in row.find_children("*", "Label", true, false).map(func(l): return l.text), "what the goal takes stands beside it"); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "it fits: %.0f of %.0f" % [row.get_combined_minimum_size().x, row.size.x])
+	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.slow_state(); w.hud._live(); ok(all.disabled, "nothing to spare")
+	s.hoard = {plate = 7}; w.st = s.slow_state(); w.hud._live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
+	var b := s.fac.add("port", Vector2i(30, 30), 0); if not w.fac.all.has(b.id): w.fac.all[b.id] = b
+	var field := func() -> LineEdit: return w.hud.win.find_children("*", "LineEdit", true, false)[0]
+	w.hud.open_machine(b); await frames(3); e = field.call(); ok(e.text == str(Data.PORT_KEEP[1]), "as every new one"); e.grab_focus(); e.text = "345"; e.text_submitted.emit("345"); await frames(3); ok(Factory.keeps(b) == 345 and field.call().text == "345", "Enter: %d" % Factory.keeps(b))
+	var tabs: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "200"); ok(tabs.size() == 1, "the quick ones are still there"); e = field.call(); e.grab_focus(); e.text = "9"; tabs[0].pressed.emit(); await frames(3); ok(Factory.keeps(b) == 200 and field.call().text == "200", "the button counts, not what stood there half typed: %d" % Factory.keeps(b))
+	e = field.call(); e.grab_focus(); e.text = ""; e.text_submitted.emit(""); ok(Factory.keeps(b) == 200, "nothing typed is not 0"); e.grab_focus(); e.text = "77"; w.hud.close(); await frames(3); ok(Factory.keeps(b) == 77 and w.hud.win == null, "closing keeps it: %d" % Factory.keeps(b)); leave(w)
+## Goals from three windows, their order, and the card on the screen.
+func test_goal_list() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)
+	h._aim("tech", "refining"); h._aim("buy", "harvester"); h._aim("build", "study"); ok(s.goals.size() == 3 and h.pin_card.visible and Data.TECHS.refining.name in words.call(h.pin_card) and "Then Manna harvester, Scriptorium" in words.call(h.pin_card), "the first, and what comes then: %s" % [words.call(h.pin_card)])
+	h.open("research"); await frames(40); var press := func(t: String) -> void: h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)[-1].pressed.emit()
+	press.call("First"); ok(s.goals[0][1] == "study" and Data.BUILDINGS.study.name in words.call(h.pin_card), "to the front: %s" % [s.goals]); press.call("Drop"); ok(s.goals.map(func(g): return g[1]) == ["study", "refining"], "dropped: %s" % [s.goals]); h.close()
+	h._aim("build", "study"); h._aim("tech", "refining"); h._aim("buy", "harvester"); ok("Research %s first" % Data.TECHS.harvester.name in words.call(h.pin_card), "why it waits: %s" % [words.call(h.pin_card)]); h._aim("buy", "harvester"); ok(s.goals.is_empty() and not h.pin_card.visible, "none left")
+	h.cat = Data.CATS.find(Data.BUILDINGS.study.cat); h.open("build"); await frames(40); ok(h.win.find_children("*", "Button", true, false).any(func(q): return q.has_meta("also")), "flags: %s" % [h.cat]); var card: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("also"))[0]; card.get_meta("also").pressed.emit(); ok(s.goals.size() == 1 and s.goals[0][0] == "build" and h.win != null and card.get_meta("also").tooltip_text == "Drop goal", "the flag on a card, and the menu stays open: %s" % [s.goals]); h.close(); leave(w)
 ## The day is as long in the sky as with the host.
 func test_day_covenant() -> void:
 	for k: float in [1.0, 3.0]:

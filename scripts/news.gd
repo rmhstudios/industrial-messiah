@@ -15,6 +15,10 @@ const ALL := [
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],
 		["Rename, duplicate, export, import, delete", "Press the three dots beside a world. A save from elsewhere can be dropped on the window."],
+		["Line up your goals", "Research, buildings and vehicles, up to 8. The next one moves up by itself."],
+		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
+		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
+		["A wellhouse leaves any number", "Type it beside the quick choices."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

@@ -245,6 +245,7 @@ func _menu(b: String) -> void:
 	if view.board.visible and view.key(b): return
 	match b:
 		"a": _press()
+		"x": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("also"): at.get_meta("also").pressed.emit()   # a small button on a large one
 		"b": host.pad_back()
 		"lb": _tab(-1)
 		"rb": _tab(1)

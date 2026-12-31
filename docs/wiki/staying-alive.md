@@ -86,6 +86,6 @@ Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you al
 The world is 2,048 m across and you land in its middle. Eight manna fields lie around you. You can walk 1,000 m out and build up to 930 m out.
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
-- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
 
 [All pages](README.md) · [Getting started](getting-started.md) · [Serpents](serpents.md) · [Combat](combat.md) · [Pranks and rescue](pranks-and-rescue.md)

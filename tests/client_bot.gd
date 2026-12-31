@@ -107,7 +107,11 @@ func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
 		await get_tree().process_frame
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:
+	if w.player.sky.on(): await until(func(): return w.player.sky.up == 1.0, 1.0)
 	for i in 8: var d := to - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1, 1)); await get_tree().process_frame
+	if w.player.sky.points(): await point(w.player.cam.unproject_position(to))
+## The pointer goes there, in the picture.
+func point(at: Vector2) -> void: var q: Vector2 = get_viewport().get_final_transform() * at; var m := InputEventMouseMotion.new(); m.position = q; m.global_position = q; Input.parse_input_event(m); Input.flush_buffered_events(); await get_tree().process_frame
 ## The tile nearest to one where it may stand: the tree of the forbidden fruit is somewhere else in every world.
 func nearest(type: String, to: Vector2i) -> Vector2i:
 	var best := to; var far := INF

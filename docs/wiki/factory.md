@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd Data.HAND_ORE -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -88,7 +88,9 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 - **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit stays in your pack. A harvester keeps it in its hold.
 - What you take down comes back in full, also above the limit.
 
-All these numbers are for the first tier. **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
+All these numbers are for the first tier.
+
+**Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200, 1,000, or any number up to 99,999 that you type. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
 **Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute and one kind after the other, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone. [Servants of clay](servants.md) can empty it or keep it filled.
 
@@ -111,6 +113,19 @@ For talents, **Made** is what you earn and **Used** what you spend.
 - **A red point** marks a row that uses more than it makes. Those rows stand first.
 - **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
 - The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
+
+## Marks
+
+The third page of your stores window: press I, then **Marks**. It has a row for every good the crew has, has made or has marked. Type a number under **Low**, under **High**, or both. An empty field means no mark. **Low** must be below **High**.
+
+![The Marks page: a row for each good with its low and high mark, and the pinned goods under the compass](img/marks.jpg)
+
+- **The crew is told once** when a good falls below its low mark, and once when it reaches its high mark. Everybody hears it.
+- It is told again only after the stores have gone back over the mark by 5 %: above it for a low mark, below it for a high one.
+- Full stores count as reaching the high mark, however high you set it.
+- **On screen** pins a good under your compass, with what the stores hold. The number is red below the low mark and green at the high one. You can pin 6 goods. Pins show only on your screen, and you keep them from world to world.
+
+The marks are the same for the whole crew, and anybody can change them.
 
 ## Power
 

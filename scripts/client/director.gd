@@ -43,8 +43,9 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "tower", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
+	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n == "frames": Stage.shrines(s, 24, Vector2i(0, 60))
@@ -123,6 +124,7 @@ func start() -> void:
 	if a.shot in FRUIT: _fruit(); return
 	if a.shot in MERCHANTS: _merchants(); return
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
+	if a.shot == "damage": _damage(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "tiers": _tiers(); return
 	if a.shot == "sold": _sold(); return
@@ -144,6 +146,7 @@ func start() -> void:
 	if a.shot == "chariots": _chariots(); return
 	if a.shot in CROWD: _crowd(); return
 	if a.shot == "carve": _carving(); return
+	if a.shot == "aloft": _aloft(); return
 	if a.shot == "plagues": _plagues(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
@@ -164,6 +167,7 @@ func start() -> void:
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
 		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1); if a.has("mirror"): w.feature("tablets").command("mirror")
+		"plan": _half_built()
 		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
@@ -174,13 +178,54 @@ func start() -> void:
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
+func _plans() -> void:
+	var part = Net.sim.parts.plans; if part.list: return
+	for name_ in ["W".repeat(Data.TABLET.letters), "Forge"]:
+		var rows := []; var x := 0
+		for k: String in Data.BUILDINGS: if not k in Data.TABLET_NOT and Pattern.layer(k) < 0 and x + int(Data.BUILDINGS[k].size) <= 32: rows.append([k, x, 0, 0, "", ""]); x += int(Data.BUILDINGS[k].size)
+		var q: Dictionary = part._add({name = name_, by = "Sabri of the long river", at = Vector2i(0, 80), size = Vector2i(32, 8), rows = rows, left = PackedInt32Array(range(rows.size())), had = 1024}); q.hold = true; Net.sim.emit.call("plan", part._full(q), 0)
+## `--shot plan`: a house of five by five with forges beside it, laid as a plan and half built. A stream lies where one of its own goes.
+func _half_built() -> void:
+	var p := w.player; var part = Net.sim.parts.plans; var s := Net.sim; s.techs.merge(Data.TECHS); w.st.techs = s.techs.keys()
+	var rows := Stage.hall(5).filter(func(r): return r[0] != "rack"); for i in 3: rows.append(["smelter", 6, i * 3 - (i / 3), 0, "plate", ""])
+	for x in 9: rows.append(["belt1", x, 8, 0, "", ""])
+	rows = Pattern.order(rows); var at := Vector2i.ZERO; var states := PackedByteArray()
+	for i in 200:
+		at = Vector2i(-24, -14) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 3.0); Pattern.check(s.fac, s.techs, rows, at, states, 0, rows.size()); if states.count(Pattern.FREE) == rows.size(): break
+	var stone := s.fac.add("belt1", at + Vector2i(6, 8), 1); w.placed([stone.id, stone.type, stone.pos, stone.rot, stone.hp, "", ""], false)
+	var q: Dictionary = part._add({name = "Forge house", by = "Tahn", at = at, size = Vector2i(9, 9), rows = rows, left = PackedInt32Array(range(rows.size())), had = rows.size()}); s.emit.call("plan", part._full(q), 0)
+	for k in Data.ITEMS: s.storage[k] = 9000
+	for i in 57: var k: Array = part.next(Vector2.ZERO, INF); if k: part.put(k[0], k[1])
+	for k in Data.ITEMS: s.storage[k] = 0
+	for i in q.left: if rows[i][0] == "belt1" and rows[i][1] == 6: q.wait[i] = INF   # where the stray stream lies there is no room: that one is red
+	part._tell()
+	var mid := Vector2(at + Vector2i(4, 5)) * Data.TILE; p.pos = w.terrain.at(mid + Vector2(10, 9)); p.body_yaw = atan2(10.0, 9.0); var look := w.terrain.at(mid + Vector2(2, 1)) + Vector3.UP; var eye := look + Vector3(7, 11, 17)
+	if not a.has("eye"): a.eye = "%f,%f,%f,%f,%f,%f" % [eye.x, eye.y, eye.z, look.x, look.y, look.z]
+	print("SHOT plan at %s, %d of %d stand" % [at, q.had - q.left.size(), q.had])
+## `--shot aloft`: the free camera over the base. `--with belt1` draws a line of that, `--with remove` points at a machine to take down, `--with tablet` hangs one.
+func _aloft() -> void:
+	var p := w.player; var what := String(a.get("with", "")); p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.3; w.hud.visible = true; if what == "tablet": _tablet().hang(1)
+	else: p.command("overview")
+	if what == "remove": p.command("remove")
+	elif Data.BUILDINGS.has(what): p.set_build(what)
+	await _blind(14); for q in [Vector2(27, 45), Vector2(47, 45)] if Data.BUILDINGS.has(what) else [Vector2(41, 41) if what == "tablet" else Vector2(31, 33)]:
+		_point(w.terrain.at(q)); await _blind(4)
+		if Data.BUILDINGS.has(what) and p.drag.x == 9999: p._press()
+	for i in 6: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT aloft ", p.cursor); get_tree().quit()
+## Frames that nobody looks at are not drawn.
+func _blind(n: int) -> void:
+	RenderingServer.render_loop_enabled = false; for i in n: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+## The pointer goes where that place is in the picture.
+func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
 ## `--shot carve`: from above, a frame half drawn over the row of smelters.
 func _carving() -> void:
-	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true
+	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true; await _blind(14)
 	for q in [Vector2(15, 23), Vector2(67, 41)]:
-		for i in 12: var d := w.terrain.at(q) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await get_tree().process_frame
+		_point(w.terrain.at(q)); await _blind(4)
 		if not f._drawn: f.press()
-	for i in 20: await RenderingServer.frame_post_draw
+	for i in 6: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
 ## Three tablets in the list, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
@@ -355,11 +400,11 @@ const STATION := {
 static func _stations(s: Sim, n: String) -> void:
 	Stage.stations(s); var q: Array = STATION[n]
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
-	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.pin = ["hooks", "Ada"]; s.storage.steel = 24
+	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.goals = [["tech", "carryall", "Ada"], ["build", "refinery", "Ada"], ["buy", "harvester", "Tahn"]]; s.storage.steel = 24
 	if n.ends_with("_offer"):
 		s.level = 6; s.storage.brass = 90; s.storage.motor = 25; var o: Offering = s.parts.offering; o.given(); o._given = {brass = 60}; s.objective = Data.OBJECTIVES.size()
 		for k in Data.TECHS: if Data.TECHS[k].level <= 6: s.techs[k] = true
-		if n == "st_offer": s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[7].pct * 1.02; s.pin = []
+		if n == "st_offer": s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[7].pct * 1.02; s.goals = []
 	if q[1] == "garage": var b := s.fac.station("garage", Vector2.ZERO); var f := Vector2(Factory.DIRS[b.rot]); var e := s.spawn("harvester", b.center() + f * (6.0 if n != "st_garage_near" else 1.0)); e.maxhp = 600; e.hp = 600; e.yaw = atan2(-f.x, -f.y); e.state = "out"; e.to = b.center() + f * 26.0; e.cd = 1e9
 	if q[1] == "nest": var b := s.fac.station("nest", Vector2.ZERO); var e := s.spawn("dove", b.center()); e.maxhp = 120; e.hp = 120; e.yaw = 0.7; e.state = "idle"; e.y = s.fac.floor_at(e.pos, 0.0); var c := s.spawn("eagle", b.center() + Vector2(11, 5)); c.maxhp = 260; c.hp = 260; c.yaw = -0.5; c.state = "idle"; c.y = s.terrain.height(c.pos.x, c.pos.y)
 	if q[1] == "airfield": var b := s.fac.station("airfield", Vector2.ZERO); var e := s.spawn("thopter", b.center()); e.maxhp = 200; e.hp = 200; e.yaw = 0.6; e.state = "idle"; var c := s.spawn("airlifter", b.center() + Vector2(0, 60)); c.state = "away"; c.t = 0.0
@@ -458,6 +503,25 @@ func _beast() -> void:
 		var g: Array = w.ents._going; print("  %-7s %5.1f s  %s %.1f s  %s" % [q[0], t, v.get("state", "gone"), t - since.get(q[1], t), "" if g.is_empty() else "going: head %.1f over the sand, last ring %.1f" % [g[0].head.y - w.terrain.height(g[0].head.x, g[0].head.z), w.ents.worms.rings()[23].origin.y - w.terrain.height(w.ents.worms.rings()[23].origin.x, w.ents.worms.rings()[23].origin.z)]])
 		get_viewport().disable_3d = false; if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	print("SHOT beast"); get_tree().quit()
+## Raiders have been through `Stage.base`: smelters, guns and walls lie there, others stand broken.
+static func _wreck(s: Sim) -> void:
+	var broken := {}; for k: String in ["smelter", "turret", "wall", "turbine", "assembler", "belt1"]: broken[k] = {smelter = 4, turret = 3, wall = 5, turbine = 2, assembler = 1, belt1 = 8}[k]
+	for b: Factory.B in s.fac.all.values().duplicate(): if broken.get(b.type, 0) > 0 and b.pos.x > 7: broken[b.type] -= 1; s._kill_building(b, true)
+	for b: Factory.B in s.fac.all.values(): if b.type in ["refinery", "silo"]: b.hp = b.maxhp * 0.4; s._upd(b)
+	for i in 60: s._to_rubble(["wall", Vector2i(150 + i % 20, -120 + i / 20 * 6), 0, "", "", (Vector2(150 + i % 20, -120 + i / 20 * 6) + Vector2.ONE * 0.5) * Data.TILE])
+## `--shot damage`: the card after a raid, the page and the map, in pictures that end in _card.png, _page.png and _map.png.
+func _damage() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = true; cam = p.cam; var f := w.feature("damage"); var s := Net.sim; var out := String(a.out).trim_suffix(".png")
+	var at := w.terrain.at(Vector2(46, 34)); p.pos = w.terrain.at(Vector2(52, 52)); cam.fov = 55.0; cam.look_at_from_position(at + Vector3(10, 11, 22), at)
+	for i in 30: await get_tree().process_frame
+	var lost := {}; var bill := {}; for r: Array in s.ruins: lost[r[0]] = lost.get(r[0], 0) + 1; var c := Sim.mend_cost(r, s.covenant); for k: String in c: bill[k] = bill.get(k, 0) + c[k]
+	w._on("damage", [lost, bill]); await _snap(out + "_card")
+	w.hud.open("damage"); await _snap(out + "_page")
+	w.hud.open("map"); await _snap(out + "_map")
+	print("SHOT damage rubble %d, shown %d" % [f.rows.size(), f._rubble.multimesh.visible_instance_count]); get_tree().quit()
+func _snap(to: String) -> void:
+	for i in 14: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(to + ".png"); print("SHOT ", to.get_file())
 ## `--shot works`: every kind of machine in two rows, `--count` pictures `--step` seconds of clockwork apart. `--near miner,seller:1.5` goes close to one after the other, `--idle x` leaves them unfed, `--guns x` lets them fire, `--hurt x` has them half broken, `--grow x` shows them being built, `--wait 90` lets smoke rise first.
 static var tiered := {}   ## see Stage.tiers
 ## `--shot tiers`: every building that has tiers, tier I in front, group by group: from near and from 30 m, by day and by night. `--only works,guard/far`,
@@ -490,7 +554,7 @@ func _works() -> void:
 		var at := Vector3(0, w.terrain.height(0, 60), 60); var from := Vector3(0, 17, 40); cam.fov = 50; for b: Factory.B in w.fac.all.values(): if b.type == name.get_slice(":", 0): at = b.data.xf.origin + Vector3.UP * (b.size * 0.8 + 0.5); from = Vector3(1.2, 0.8, 2.0) * (b.size * 1.5 + 0.8) * (float(name.get_slice(":", 1)) if ":" in name else 1.0); cam.fov = 40; break
 		var kind := name.get_slice(":", 0); var k_ := float(name.get_slice(":", 1)) if ":" in name else 1.0; var found := w.statics.filter(func(q): return q[0] == kind)   # what the land itself has: veins, rock1, ribs, stones, rubble
 		if kind in ["ribs", "stones"]: for l in w.tv.lying: if l[3] == {ribs = 2, stones = 0}[kind] and l[1] > 0: found.append([kind, l[0].get_instance_transform(0).translated(l[4])])
-		if kind == "rubble": w.st.ruins = Net.sim.ruins; w._show_rubble()
+		if kind == "rubble": var f := w.feature("damage"); f.take([Net.sim.ruins, []]); f.step(0.0)
 		if kind == "rubble": for r in w.ruins(): found.append([kind, Transform3D(Basis(), w.terrain.at(r[5]))])
 		if kind == "thorn": var l := w.feature("land"); var on := w.fac.all.values().filter(func(b): return b.type == "belt1").slice(4, 9); l.on("thorns", [on.map(func(b): return b.id), []]); l._young.clear(); l.step(0.0); found.append([kind, on[2].data.xf])
 		if found: found.sort_custom(func(x, y): return x[1].origin.length() < y[1].origin.length()); at = found[0][1].origin + Vector3.UP * 0.6; from = Vector3(2.6, 1.7, 5.2) * k_; cam.fov = 45; p.pos = at + from * 1.4
@@ -1349,7 +1413,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1536,8 +1600,14 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, refiner = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small"]
+## Rubble of many kinds, the most a list of it takes up.
+func _rubble_for_ui() -> void:
+	var rows := []; var n := 0
+	for k: String in ["wall", "door", "panel", "belt1", "smelter", "assembler", "turret", "harpoon", "turbine", "generator", "refinery"]:
+		for i in 1200 if k == "belt1" else 3: rows.append([k, Vector2i(n % 60, 60 + n / 60), 0, "", "", Vector2(n % 60, 60 + n / 60) * Data.TILE]); n += 1
+	w.feature("damage").take([rows, []])
 ## The page of the ledger after ten minutes of the factory, with the row of plates open and some fires out of ore.
 func _ledger_page(s: Sim) -> void:
 	var dry := true   # one fire is left without ore, so that a machine stands still
@@ -1556,7 +1626,7 @@ func _ui() -> void:
 	elif DisplayServer.get_name() == "headless": pass
 	else: for i in 20: await RenderingServer.frame_post_draw
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
+	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true, got = 14}]; s.goals = [["buy", "behemoth", "Ilyra"], ["build", "reactor", "Sabri of the long river"], ["tech", "blade3", "Ada"], ["build", "turret", "Ada"]]; s.hoard = {plate = 300, gear = 80}; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
 	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
@@ -1573,7 +1643,7 @@ func _ui() -> void:
 			"sword", "jaw": p.control = true; p.grounded = true; p.weapon = 1 if q == "sword" else Figures.JAWBONE   # with every key these rows can have
 			"place", "place_calm": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
-			"tablets": _tablet()._back = 14.0
+			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"tablets_none": w.feature("tablets").heads = []
 			# `rest`: it began a while ago, so its great words are gone when a game is on
@@ -1594,6 +1664,7 @@ func _ui() -> void:
 			"wade":   # the usual row at its longest, and one key more
 				p.control = true; p.grounded = true
 				for x: Factory.B in w.fac.all.values(): if x.kind == "belt" and not w.feature("carry")._wet(p.pos): p.pos = w.terrain.at(x.center()); w.pool.anew(); for i in 4: w.pool.update(0.05, p.pos)
+		if q in ["damage", "map_damage", "report"]: _rubble_for_ui()
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout
 		h._step = -1; w.feature("wings").gauge.visible = false; h.refresh(); h._show_known(true)   # nothing stays up from the situation before
@@ -1636,8 +1707,9 @@ func _ui() -> void:
 			"blessed": await get_tree().process_frame; w.feature("sabbath").step(0.0)
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
+			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if UI_WINDOWS.has(q):
-			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = int(q == "ledger")
+			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = 1 if q == "ledger" else 2 if q == "marks" else 0
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
@@ -1651,6 +1723,7 @@ func _ui() -> void:
 				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
 				s.covenant = was[0]; w.st.level = was[1]; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
+			elif q == "map_damage": h.open("map")
 			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)
 			elif q == "chronicles": tale(q); h.open(q)
@@ -1672,10 +1745,11 @@ func _ui() -> void:
 				for frame in 60:
 					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
-		w.feature("votes").step(0.0); for l in _misfits(h) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
+		w.feature("votes").step(0.0); w.feature("damage").step(0.0); for l in _misfits(h) if not q.begins_with("console") else _misfits(h, Con.view.root): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if q.begins_with("console"): Con.close(); Con.wipe(); Con.place = Rect2(); p.control = false
 		if h.win: h.close()
+		if q in ["damage", "map_damage", "report"]: var f := w.feature("damage"); f.take([[], f.rows.keys()]); f.card.visible = false
 		if q == "reins": p.on = 0; p.seat = 0
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])

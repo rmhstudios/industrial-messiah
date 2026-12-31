@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.RUINS Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -27,7 +27,7 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 
 ## Take one like it
 
-Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A storage port also keeps its number. Beside the name in your hand you read what comes along.
+Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A wellhouse also keeps its number. Beside the name in your hand you read what comes along.
 
 - On empty ground you get the last thing you had in hand, with its settings.
 - It costs nothing until you place it.
@@ -37,6 +37,17 @@ Look at a building up to 60 m away and click the middle mouse button. One like i
 - On the [deck of the Behemoth](behemoth-village.md) it takes the pieces that stand up there.
 
 On a controller press X while taking down or with the trowel.
+
+## Paint settings onto machines
+
+Copy a machine that has a recipe or a chosen item. Then point at another of the same kind and click the left mouse button: it gets the same. Hold the button and sweep along a row to paint every one you touch. The machine you point at lights up.
+
+- It costs nothing. What the other machine was working on goes back into your stores.
+- A wellhouse also takes the number it leaves in your stores. One that was never set gives nothing.
+- It reaches 60 m, like building. Elsewhere the same button builds as usual.
+- It does not work on the back of the Behemoth.
+
+On a controller it is A, as for placing.
 
 ## Taking back
 
@@ -109,7 +120,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
-- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it.
+- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base

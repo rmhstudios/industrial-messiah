@@ -11,7 +11,7 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 const LAY := {rb = "undo", a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
 static var MAP := {
-	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "", lt = "done"}),
+	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror", right = "swap"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "", lt = "done"}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), soar = _with(SEAT, {ls = "wings", rt = "beat", lt = "stoop", a = "hit"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
@@ -27,6 +27,7 @@ static var EXTRA := {
 	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
 	beckon = [KEY_5, "", false, "Look here"],
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
+	damage = [KEY_8, "", true, "Damage report"],
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""
 ## What a button does while View is held.
@@ -82,7 +83,9 @@ func _plug(d: int, here: bool) -> void:
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
-func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+var _points := false   ## the pointer is free for the world itself, whatever windows say, see SkyEye
+func point(on_: bool) -> void: if on_ != _points: _points = on_; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free and not _points else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
 
 # ---------------------------------------------------------------- playing
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.
@@ -251,6 +254,7 @@ func _menu(b: String) -> void:
 	if view.board.visible and view.key(b): return
 	match b:
 		"a": _press()
+		"x": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("also"): at.get_meta("also").pressed.emit()   # a small button on a large one
 		"b": host.pad_back()
 		"lb": _tab(-1)
 		"rb": _tab(1)

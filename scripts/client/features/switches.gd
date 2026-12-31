@@ -3,6 +3,7 @@ extends Feature
 ## The rules are in the part of the same name.
 
 const NEAR := 18.0                 ## metres at which the sign shows the name, too
+const HIGH := [160.0, 48, 40.0]    ## from above: metres at which signs show, how many of them, and how near the pointer, in pixels, for the name
 var out := false                   ## the switch is in your hand
 var on_ := false                   ## it wakes them, else it puts them to rest
 var _drawing := false; var _done := {}; var _here: Factory.B
@@ -41,18 +42,20 @@ func window(c: Control, b: Factory.B, hud: Node) -> void:
 	var f := func() -> void:
 		var off: bool = w.fac.rested.has(b.id); var t := rests(b); l.text = t.left(1).to_upper() + t.substr(1); one.text = "Wake" if off else "Rest"; many.text = "Wake more" if off else "Rest more"
 	f.call(); hud.live.append(f)
-## The signs over them, the nearest first, twelve at most.
+## The signs over them, the nearest first, twelve at most. From above all in the picture, and a name where you point.
 func signs(c: Control) -> void:
-	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, c.size).grow(20.0)
+	for s in marked(c.size):
+		var q: Vector2 = s[1]; var a: float = s[3]; c.draw_circle(q, 15.0, Color(UI.AMBER, a), true, -1, true); c.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
+		for x in [-5.0, 1.5]: c.draw_rect(Rect2(q + Vector2(x, -6), Vector2(3.5, 12)), Color(UI.BONE, a))
+		if s[4]: w.hud._word(q + Vector2(0, 31), s[2], 13, UI.BONE)
+## [metres, where on screen, who, how clear, whether with the name]
+func marked(size: Vector2) -> Array:
+	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, size).grow(20.0); var high := w.player.sky.on(); var to: Vector2 = w.player.sky.point()
 	for i: int in w.fac.rested:
 		var b: Factory.B = w.fac.all.get(i); if b == null or not b.data.has("xf"): continue
-		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
-		var q := cam.unproject_position(at); if room.has_point(q): l.append([d, q, w.fac.rested[i]])
-	l.sort_custom(func(x, y): return x[0] < y[0])
-	for s in l.slice(0, 12):
-		var q: Vector2 = s[1]; var a := clampf(1.5 - s[0] / 32.0, 0.0, 1.0); c.draw_circle(q, 15.0, Color(UI.AMBER, a), true, -1, true); c.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
-		for x in [-5.0, 1.5]: c.draw_rect(Rect2(q + Vector2(x, -6), Vector2(3.5, 12)), Color(UI.BONE, a))
-		if s[0] < NEAR: w.hud._word(q + Vector2(0, 31), s[2], 13, UI.BONE)
+		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > (HIGH[0] if high else 42.0) or cam.is_position_behind(at): continue
+		var q := cam.unproject_position(at); if room.has_point(q): l.append([d, q, w.fac.rested[i], 1.0 if high else clampf(1.5 - d / 32.0, 0.0, 1.0), q.distance_to(to) < HIGH[2] if high else d < NEAR])
+	l.sort_custom(func(x, y): return x[0] < y[0]); return l.slice(0, HIGH[1] if high else 12)
 
 # ---------------------------------------------------------------- in your hand
 func busy() -> bool: return out

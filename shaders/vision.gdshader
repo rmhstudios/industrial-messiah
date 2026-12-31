@@ -8,5 +8,5 @@ uniform float come = 0.0;
 void vertex() {
 	at = VERTEX; own = 1.0; seed = 0.0;
 	if (many) { seed = INSTANCE_CUSTOM.y; own = spread > 0.0 ? smoothstep(0.0, spread, come - INSTANCE_CUSTOM.x) : INSTANCE_CUSTOM.x; if (spread > 0.0) { VERTEX.y -= (1.0 - own) * 0.8; } }
-	POSITION = before(PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
+	tall = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; POSITION = before(PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }

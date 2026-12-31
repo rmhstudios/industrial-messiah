@@ -1227,7 +1227,31 @@ func _plagues() -> void:
 ## `--shot visions` shows the five of them from behind whoever kneels, one picture each at its best second, `--only bones,wheels,statue,writing,ladder`. `--at 2,5,9`: at these seconds instead.
 ## `--eyes 1`: through their own eyes. `--hud 1`. `--only light,stone,jars,host,wall` shows what stands there before and afterwards. `--stay FILE`: goes on with whatever is written into it.
 const VISION := {bones = 7.9, wheels = 8.0, statue = 4.6, writing = 7.0, ladder = 7.5, light = 0.0, stone = 0.0, jars = 0.0, host = 0.0, wall = 0.0}
+## `--shot visions --reel 1`: how it goes. Somebody comes to the light and kneels, sees the wheels, and digs up the jars. Every frame is kept, so with `--fixed-fps 15`.
+func _visions_reel() -> void:
+	var s := Net.sim; var v: Visions = s.parts.visions; var p := w.player; var cam := p.cam; var out := String(a.out).trim_suffix(".png"); s.level = maxi(s.level, 5); s.raid_t = 1e9; s.storm_t = 1e9; s.parts.dev.still = true; s.clock = 0.86; w.st.clock = 0.86; w.sky.clock = 0.86
+	Settings.profile.look = Look.to_text(Look.any(3)); w.ents.dress(w.my_id); w.hud.visible = true; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; p.weapon = 0; var me: Sim.P = s.players[w.my_id]; me.pos = w.terrain.at(Vector2(0, 40)); var r := v._dice(int(a.get("dice", "3")))
+	var at := v._place(r); var d := {place = v._hoard(at, r)}; var way: Vector2 = w.feature("visions")._choose("wheels", at, d); var way3 := Vector3(way.x, 0, way.y); var side := way3.cross(Vector3.UP); p.hop(w.terrain.at(at - way * 8.0)); v.light = {at = at, kind = "wheels", data = d}
+	var n := [0]; var eye := [Vector3.ZERO, Vector3.ZERO]; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); await _blind(30)
+	var shoot := func(sec: float, walk: float, look: Vector3, back: float, up: float, rise: float, each: Callable) -> void:   # the camera goes after them, softly
+		for i in roundi(sec * 15.0):
+			p.yaw = atan2(-look.x, -look.z); p.body_yaw = p.yaw; p.pitch = rise; if walk > 0.0: _go(p, walk)
+			else: p.ground_speed = 0.0; p.vel = Vector3.ZERO
+			each.call(); me.pos = p.pos; me.stamp = s.time; var o := p.pos - look * back + look.cross(Vector3.UP) * 1.35; o.y = maxf(p.pos.y + up, w.terrain.height(o.x, o.z) + 0.8); var to := p.pos + look * 12.0 + Vector3.UP * (1.2 + 12.0 * tan(rise)); if eye[0] == Vector3.ZERO: eye[0] = o; eye[1] = to
+			eye[0] = eye[0].lerp(o, 0.16); eye[1] = eye[1].lerp(to, 0.10); cam.fov = 62.0; cam.look_at_from_position(eye[0], eye[1])
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "_%04d.jpg" % n[0], 0.95); n[0] += 1
+			if n[0] % 15 == 0: print("SHOT reel ", n[0], " ", w.feature("visions").kind, " ", snappedf(w.feature("visions").t, 0.1))
+	await shoot.call(2.7, 2.8, way3, 4.6, 2.3, 0.02, func(): pass)
+	await shoot.call(1.2, 0.0, way3, 4.6, 2.2, 0.05, func(): p.kneel_t = 1e9; me.anim = Figures.KNEEL)
+	await shoot.call(Data.VISIONS.time.wheels + 0.8, 0.0, way3, 4.8, 2.0, 0.26, func(): p.kneel_t = 1e9; me.anim = Figures.KNEEL)
+	await shoot.call(1.2, 0.0, way3, 4.6, 2.2, 0.0, func(): p.kneel_t = 0.0; me.anim = 0)
+	var hoard: Vector2 = d.place; way3 = Vector3(hoard.x - at.x, 0, hoard.y - at.y).normalized(); p.hop(w.terrain.at(hoard - Vector2(way3.x, way3.z) * 5.5)); me.pos = p.pos; eye[0] = Vector3.ZERO; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); await _blind(30)
+	await shoot.call(1.5, 2.8, way3, 4.0, 2.2, -0.12, func(): pass)
+	v.signs.get("wheels", {dug = 0.0}).dug = 2.0; await shoot.call(4.4, 0.0, way3, 4.0, 2.2, -0.16, func(): p.lmb = true; me.mine = true)
+	p.lmb = false; me.mine = false; await shoot.call(3.2, 0.0, way3, 4.2, 2.0, -0.12, func(): p.lmb = false; me.mine = false)
+	print("SHOT visions done"); get_tree().quit()
 func _visions() -> void:
+	if a.has("reel"): await _visions_reel(); return
 	var s := Net.sim; var v: Visions = s.parts.visions; var f := w.feature("visions"); var p := w.player; var cam := p.cam; var out := String(a.out).trim_suffix(".png"); s.level = maxi(s.level, 5); s.raid_t = 1e9; s.parts.dev.still = true; Settings.profile.look = Look.to_text(Look.any(3)); w.ents.dress(w.my_id); w.hud.visible = a.has("hud")
 	s.parts.strongholds._look(); await _blind(6); var seen := 0; var asked := a
 	while true:

@@ -10,9 +10,9 @@ const SKIES := {bones = ["a08088", "2f2238", "6f5a68", "20101f", 0.42, Vector2(3
 	writing = ["2e161e", "120a18", "3c1d22", "140812", 0.62, Vector2(12, 26), 0.0], ladder = ["cda88a", "5f64a4", "e6d2b8", "2e2342", 0.45, Vector2(30, 60), 0.35]}
 const FORE := ["wheels", "statue", "ladder"]   ## nothing of the world stands before these: they are seen, not there
 const FREE := 22.0   ## metres before it where nothing should stand
-const PITCH := {bones = -0.05, wheels = 0.26, statue = 0.24, writing = 0.06, ladder = 0.24}
+const PITCH := {bones = -0.05, wheels = 0.26, statue = 0.31, writing = 0.06, ladder = 0.24}
 const BONES := ["pelvis", "chest", "skull", "upperarm", "upperarm", "forearm", "forearm", "thigh", "thigh", "shin", "shin", "spear", "shield"]
-const RANKS := Vector2i(13, 8); const STEPS := 150; const ANGELS := 12; const HIGH := 13.0; const BIG := 1.6; const FAR := -52.0   ## the wheels hang, the statue's size and how far off
+const RANKS := Vector2i(13, 8); const STEPS := 150; const ANGELS := 12; const HIGH := 13.0; const BIG := 2.1; const FAR := -52.0   ## the wheels hang, the statue's size and how far off
 const FOUND := 25.0   ## seconds the jars stand there after they were dug up
 
 var now := {}                      ## what the part says
@@ -84,7 +84,7 @@ func _make_wheels(n: Node3D, l: Array) -> void:
 	var j := []; var J := _model("jars", j, {grain = 1.2, tone = "ff9c58", deep = "8a3a4a", body = 0.96}, {gold = {tone = "ffc24d", metal = 1.0}, cloth = {tone = "ffe9c8"}}); _bits.jar_mats = j; _bits.jars = _put(n, J.body[0]); (l as Array).append_array(j)
 func _make_statue(n: Node3D, l: Array) -> void:
 	var by := {gild = {tone = "e39a1e", deep = "8a3414", metal = 1.0}, steel = {tone = "9aa6c8", deep = "4a4a80", edge = "ffffff", metal = 1.0}, copper = {tone = "b8552c", deep = "6a2028", edge = "ffd9a0", metal = 1.0}, dark = {tone = "5b5670", deep = "4a3a66", edge = "cfc6ec", metal = 1.0}, brick = {tone = "c8694a", deep = "6a2a34", edge = "e8a07c", grit = 1.0}, white = {tone = "e9d8d0", deep = "8c6a86", grit = 0.55}}
-	var P := _model("statue", l, {grain = 0.35, body = 1.0}, by); var king := Node3D.new(); n.add_child(king); _bits.king = king; _bits.body = _put(king, P.body[0]); _bits.bits = []; _bits.rock = _put(n, P.rock[0]); king.scale = Vector3.ONE * BIG
+	var P := _model("statue", l, {grain = 0.35, body = 1.0, haze = "b8402fa0"}, by); var king := Node3D.new(); n.add_child(king); _bits.king = king; _bits.body = _put(king, P.body[0]); _bits.bits = []; _bits.rock = _put(n, P.rock[0]); king.scale = Vector3.ONE * BIG
 	var i := 0; for k: String in P:
 		if not (k.begins_with("p") and k.substr(1).is_valid_int()): continue
 		var m := _put(king, P[k][0], P[k][1]); m.visible = false; i += 1; var d := fmod(i * 0.618, 1.0); var e := fmod(i * 0.381 + 0.2, 1.0)
@@ -123,7 +123,7 @@ func _choose(k: String, at: Vector2, d: Dictionary) -> Vector2:
 		var v := Vector2.from_angle(i * TAU / 24.0); var off := 2.0 * (1.0 - v.dot(to)) * float(to != Vector2.ZERO)
 		for j in range(1, 9): for x: float in [-wide, 0.0, wide]: var q := at + v * j * (4.5 if k in ["bones", "wheels"] else 2.0) + v.orthogonal() * x; var y := w.terrain.height(q.x, q.y); off += absf(y - h) * 0.12 + 2.0 * float(w.terrain.wet(q.x, q.y))
 		if off >= best: continue
-		for x: float in [-2.5, 2.5]: var q := at + v * 2.0 + v.orthogonal() * x; var e: Vector3 = w.solid.slide(Vector3(q.x, h, q.y), Vector3(v.x, 0, v.y) * FREE, 0.4); off += maxf(0.0, FREE - 2.0 - Vector2(e.x, e.z).distance_to(q)) * 0.25   # no tree and no wall in between
+		for x: float in [-7.0, -2.5, 2.5, 7.0]: var q := at + v * 2.0 + v.orthogonal() * x; var e: Vector3 = w.solid.slide(Vector3(q.x, h, q.y), Vector3(v.x, 0, v.y) * FREE, 0.4); off += maxf(0.0, FREE - 2.0 - Vector2(e.x, e.z).distance_to(q)) * 0.25   # no tree and no wall in between
 		if off < best: best = off; r = v
 	return r
 func begin(k: String, at: Vector2, d: Dictionary, from := 0.0) -> void:
@@ -158,7 +158,7 @@ func _lay_wheels() -> void:
 	var y := _y(0, -24); _bits.hang.position = Vector3(0, y + HIGH, -24); _bits.beam.position = Vector3(0, y - 0.3 + HIGH * 0.5, -24); _bits.pool.position = Vector3(0, y + 0.6, -24); _bits.jars.position = Vector3(0, y, -24); _lamp.position = _set.transform * Vector3(0, y + 9.0, -24); _lamp.omni_range = 34.0
 func _lay_statue() -> void:
 	var y := maxf(_y(-6, FAR), -1.0); for i in range(1, 9): y = maxf(y, 1.6 + (_y(-5.0 * i / 8.0, FAR * i / 8.0) - 1.6) * 8.0 / i - 1.0)   # no rise of the ground hides the feet
-	_bits.king.position = Vector3(-6, minf(y, 9.0), FAR); _bits.crown.position = _bits.king.position + Vector3(0, 27, -4); _bits.blow.position = _bits.king.position + Vector3(0, 2.0, 5); _bits.chaff_at.position = _bits.king.position + Vector3(0, 14, 2); _lamp.position = _set.transform * Vector3(0, 6, -8); _lamp.omni_range = 26.0; _lamp.light_color = Color("ff9a6a")
+	_bits.king.position = Vector3(-6, minf(y, 9.0), FAR); var foot := where.y + minf(y, 9.0); _tell(_mats.statue, "haze_up", Vector2(foot, foot + 26.0)); _bits.crown.position = _bits.king.position + Vector3(0, 27, -4); _bits.blow.position = _bits.king.position + Vector3(0, 2.0, 5); _bits.chaff_at.position = _bits.king.position + Vector3(0, 14, 2); _lamp.position = _set.transform * Vector3(0, 6, -8); _lamp.omni_range = 26.0; _lamp.light_color = Color("ff9a6a")
 func _lay_writing() -> void: _all.writing.position.y = clampf(_y(0, -7), -1.0, 1.5) + 0.25; _lamp.omni_range = 11.0
 func _lay_ladder() -> void: _all.ladder.position.y = clampf(_y(0, -7), -1.5, 2.0); _lamp.position = _set.transform * Vector3(0, 4, -6); _lamp.omni_range = 24.0
 

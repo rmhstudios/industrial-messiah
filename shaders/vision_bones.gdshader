@@ -21,7 +21,7 @@ vec4 quat(mat3 m) {
 	return normalize(q);
 }
 vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
-void vertex() {
+void vertex() { tall = 0.0;
 	at = VERTEX; seed = INSTANCE_CUSTOM.y; float wait = INSTANCE_CUSTOM.x, k = float(part), s = (part % 2 == 1) ? -1.0 : 1.0;   // left first
 	float u = clamp((t - 2.2 - wait) / 2.8, 0.0, 1.0), go = ease((t - 8.4) / 0.9), ph = t * 5.6 + seed * 0.8, sw = sin(ph) * 0.42 * go, arm = ease((t - 6.7 - wait * 0.4) / 0.9);
 	mat3 one = mat3(1.0); mat4 pel = joint(ry(PI_ + (1.0 - go) * (seed - 0.5) * 0.7), vec3(0, 0.92 + 0.02 * abs(cos(ph)) * go, max(0.0, t - 8.4) * 0.95 * go)), che = pel * joint(rx(-0.04), vec3(0, 0.07, 0)), x = pel;

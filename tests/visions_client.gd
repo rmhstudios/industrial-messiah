@@ -29,7 +29,10 @@ func _after(r: Dictionary, kind: String) -> void:
 		"ladder": ok(f._stone.visible, "a stone"); r.go.call(0.2); ok("bed" in f.tip(), "it says where to"); _kneel(r, true); r.go.call(2.4); ok(p.pos.distance_to(w.terrain.at(f._bed())) < 4.0, "at the bed: %s" % p.pos); _kneel(r, false); r.go.call(0.2); ok("stone" in f.tip(), "and back")
 		"statue":
 			var field: int = f.now.statue[0]; var fort: Dictionary = w.feature("forts").forts[field]; var m: Vector2 = Forts.WEAK[field][0]; var out := Forts.out(w.terrain, field, m * (1.0 + 2.5 / m.length())); ok(fort.soft.size() > 0 and fort.soft[0].visible and not fort.open, "whole")
-			var shut := func() -> bool: var q := w.terrain.at(Forts.out(w.terrain, field, m)); return w.solid.caught(Vector3(q.x, fort.at.y, q.z), 0.4)
+			var shut := func() -> bool:   # does somebody who walks at it stay outside?
+				var q := Vector3(out.x, fort.at.y, out.y); var c := Forts.out(w.terrain, field, m); var on := (c - out).normalized() * 0.15
+				for i in 34: q = w.solid.slide(q, Vector3(on.x, 0, on.y), 0.4)
+				return Vector2(q.x, q.z).distance_to(out) < 3.0
 			var mid: bool = shut.call(); _to(r, out); r.go.call(0.4); ok("clay" in f.tip() and f._shines[1].visible, "it says so"); for i in 5: f.blow(p.pos, Vector3.FORWARD, 1); r.go.call(0.4)
 			ok(r.v.signs.statue.open and fort.open, "it is down"); r.go.call(2.5); ok(fort.soft.all(func(n): return not n.visible) and fort.near[0].visible, "that part alone"); ok(mid and not shut.call(), "nothing is solid there any more")
 			_to(r, Vector2(0, 20)); s.days += 2; s.clock = 0.4; r.go.call(1.4); ok(not fort.open and fort.soft[0].visible and shut.call(), "and stands again: %s" % [[fort.open, fort.soft[0].visible, shut.call(), r.v.signs]])

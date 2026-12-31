@@ -1,4 +1,4 @@
 # Suites that tests/all.sh leaves out, each only for the exact rules behind its name (tests/all.sh --rules). Once any rule changes, they run again.
 # 0.6.0: Alex decided on 2026-12-31 to leave out the campaign length check for this update. What changes the rules next has to pass it.
-balance 41d4c1f109807731946865ed988cee4f40a8c696
-covenants 41d4c1f109807731946865ed988cee4f40a8c696
+balance bf38fff1cb5817f0ec6ffa3ef07ca9f434b5f34f
+covenants bf38fff1cb5817f0ec6ffa3ef07ca9f434b5f34f

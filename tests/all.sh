@@ -39,11 +39,20 @@ load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd 
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
-# --changed BASE: what CI has to run for the difference to that commit, as a list for the matrix in .github/workflows/build.yml. Without BASE, or after a change to how suites are run, all of them.
+# Whether a suite is about something that differs from BASE. All of them are without one, or after a change to how suites are run.
+touched() { # BASE COMMAND PATHS
+	local -a p; read -ra p <<< "$3 $(grep -oE 'tests/[a-z]+\.sh' <<< "$2" | xargs)"
+	[ -z "$1" ] || ! git diff --quiet "$1" HEAD -- tests/all.sh tools/ci/import.sh tools/build_native.sh "${p[@]}"; }
+# --mine: runs what CI will run for this branch. Before the pull request is opened. Commit first.
+if [ "$1" = --mine ]; then
+	[ -z "$(git status --porcelain)" ] || { echo "Commit first: CI only sees what is committed"; exit 1; }
+	git fetch -q origin main; B=$(git merge-base origin/main HEAD); set --; while IFS='|' read -r n _ _ _ x w; do ! touched "$B" "$x" "$w" || set -- "$@" "$n"; done <<< "$SUITES"
+	[ $# != 0 ] || { echo "Nothing here that a test is about"; exit; }; echo "This branch touches: $*"
+fi
+# --changed BASE: the same as a list for the matrix in .github/workflows/build.yml.
 if [ "$1" = --changed ]; then
 	O=; while IFS='|' read -r n t _ k x w; do
-		read -ra p <<< "$w $(grep -oE 'tests/[a-z]+\.sh' <<< "$x" | xargs)"
-		if [ -n "${2:-}" ] && git diff --quiet "$2" HEAD -- tests/all.sh tools/ci/import.sh tools/build_native.sh "${p[@]}"; then continue; fi
+		touched "${2:-}" "$x" "$w" || continue
 		for i in $(seq "$k"); do if [ "$k" = 1 ]; then O+=",{\"name\":\"$t\",\"run\":\"$n\",\"half\":\"\"}"; else O+=",{\"name\":\"$t ($i/$k)\",\"run\":\"$n\",\"half\":\"$i\"}"; fi; done
 	done <<< "$SUITES"; echo "[${O#,}]"; exit
 fi

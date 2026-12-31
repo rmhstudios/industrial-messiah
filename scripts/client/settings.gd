@@ -8,7 +8,7 @@ signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
 signal hues   ## other colours, or patterns on or off, see Hues
 const PATH := "user://settings.cfg"
-const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
+const HUES := "res://scripts/client/hues.gd"; const BINDS := "res://scripts/client/keys.gd"   ## by their paths: they need Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -170,7 +170,7 @@ func put(k: String, val) -> void:
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
-	elif k in ["hues", "signs"]: Hues.put(v.hues, v.signs, get_tree().root); hues.emit()
+	elif k in ["hues", "signs"]: load(HUES).put(v.hues, v.signs, get_tree().root); hues.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: rests = false; _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand; rests = false
@@ -178,7 +178,7 @@ func use_preset(i: int, doit := true, by_hand := true) -> void:
 	if doit: apply(); save()
 
 func apply() -> void:
-	Hues.put(v.hues, v.signs, get_tree().root)
+	load(HUES).put(v.hues, v.signs, get_tree().root)
 	if DisplayServer.get_name() == "headless": changed.emit(); return
 	_step = first_step(v.scale) if auto else 0; _wait = 4.0; view(get_viewport()); if scene: view(scene)
 	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)

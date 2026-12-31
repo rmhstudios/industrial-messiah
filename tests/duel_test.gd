@@ -60,3 +60,16 @@ func test_duel_passed_on() -> void:
 	s.request(2, "duel_offer", [3]); s.request(3, "duel_take", [2]); ok(s.parts.duel.duels.size() == 1, "they cross blades")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2, 3])))); var eve := t.join(1, "Eve", EVE); var seth := t.join(2, "Seth", "00000000000000cc"); run(t, 0.3)
 	ok(t.parts.duel.state().is_empty(), "no duel over there"); seth.pos = eve.pos + Vector3(2, 0, 0); ok(t.may_fight(eve, seth), "and both still want one"); t.request(1, "duel_offer", [2]); t.request(2, "duel_take", [1]); ok(t.parts.duel.duels.size() == 1, "so they begin anew")
+
+class Anyone_ extends Bearer:
+	var fell := []
+	func foes(_a: Sim.P, _b: Sim.P) -> bool: return true
+	func yielded(a: Sim.P, b: Sim.P) -> void: fell.append([a.peer, b.peer])
+## Where a part lets friends strike each other they need no duel: the same blows, the same knees, and whoever is left alone is whole again.
+func test_duel_fray() -> void:
+	var s := pair_(); var D: Duel = s.parts.duel; var f := Anyone_.new(); f.s = s; f.id = "bearer"; s.parts.bearer = f; var b: Sim.P = s.players[2]
+	hit_(s, 3); ok(is_equal_approx(D.fray[2][0], 100.0 - 42.0 * Data.DUEL.harm) and D.duels.is_empty(), "struck without a duel: %s" % [D.fray]); run(s, Data.DUEL.whole + 0.2); ok(D.fray.is_empty(), "whole again")
+	s.rules.blades = false; hit_(s, 3); ok(D.fray.is_empty(), "not where the world forbids it"); s.rules.blades = true
+	for i in 4: hit_(s, 3)
+	ok(f.fell == [[1, 2]] and D.kneels(2) and b.hp == Data.PLAYER_HP and b.deaths == 0, "yields, and it cost nothing: %s" % [f.fell]); hit_(s, 3); ok(f.fell.size() == 1, "nobody strikes who kneels"); run(s, Data.DUEL.kneel); ok(D.fray.is_empty(), "stands again")
+	s.trust = true; s.join(3, "Cid").pos = b.pos; s.request(1, "duel_hit", [2, 0, 1]); s.request(3, "duel_hit", [2, 0, 1]); s.request(2, "duel_took", [1, ""]); s.request(2, "duel_took", [3, ""]); ok(is_equal_approx(D.fray[2][0], 100.0 - 36.0 * Data.DUEL.harm), "two at once both count: %s" % [D.fray])

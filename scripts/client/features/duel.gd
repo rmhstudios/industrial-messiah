@@ -4,7 +4,8 @@ extends Feature
 
 const D := Data.DUEL; const STONES := 44
 const STONE := Color(0.70, 0.66, 0.59)   ## pale limestone
-var duels := []; var offers := {}
+var duels := []; var offers := {}; var fray := {}   ## fray: whoever was struck outside a duel, as in the part
+var _foe := 0        ## whom you struck last there, or who struck you
 var _sent: Variant = null; var _hold := -1; var _t := 0.0; var _ring: UI.Ring; var _took := 0
 var _stones: MultiMeshInstance3D; var _laid := Vector2.INF; var _bars: Control; var _made := []; var _knelt := false
 
@@ -13,7 +14,7 @@ func _ready() -> void:
 	var mat := StandardMaterial3D.new(); mat.albedo_color = STONE; mat.roughness = 1.0; mat.emission_enabled = true; mat.emission = STONE; mat.emission_energy_multiplier = 0.1; m.material = mat   # a little of its own light, so that the ring is found by night
 	_stones = Mats.multi(m, STONES, false); _stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _stones.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); _stones.multimesh.visible_instance_count = 0; add_child(_stones)
 
-func state(d: Dictionary) -> void: duels = d.get("d", []); offers = d.get("o", {})
+func state(d: Dictionary) -> void: duels = d.get("d", []); offers = d.get("o", {}); fray = d.get("f", {})
 func on(m: String, d: Variant) -> bool:
 	if m == "duel": state(d); return true
 	if m != "duel_struck": return false
@@ -21,6 +22,9 @@ func on(m: String, d: Variant) -> bool:
 func mine() -> Dictionary:
 	for d: Dictionary in duels: if w.my_id in [d.a, d.b]: return d
 	return {}
+func _kneels(q: int) -> bool: return fray.has(q) and fray[q][2] > 0.0
+## May you strike them, though you have no duel with them? The mirror of Duel._fray.
+func foes(q: int) -> bool: return w.st.rules.get("blades", false) and mine().is_empty() and not _kneels(q) and not _kneels(w.my_id) and Duel.FRAYS.any(func(k): return w.feature(k).foes(q))
 func _name(peer: int) -> String: var p: Array = w.stat(peer); return String(p[1]).replace("{", "").replace("}", "") if p.size() > 1 else ""
 func _other(d: Dictionary) -> int: return d.b if d.a == w.my_id else d.a
 ## A weapon of the five in hand.
@@ -44,15 +48,17 @@ func released(_a: String) -> void: _hold = -1; if _ring: _ring.visible = false
 
 ## The blade came down: did it meet the one you duel?
 func blow(_at: Vector3, _way: Vector3, _most: int) -> void:
-	var d := mine(); var p := w.player; if d.is_empty() or d.phase != "fight" or not p.act in [Figures.LIGHT, Figures.HEAVY] or not _drawn(): return
-	var q := _other(d); var a: Dictionary = w.ents.people.get(q, {}); if not a.has("at") or absf(a.at.y - p.pos.y) > 2.0: return
+	var d := mine(); var p := w.player; if d and d.phase != "fight" or not p.act in [Figures.LIGHT, Figures.HEAVY] or not _drawn(): return
+	for q: int in ([_other(d)] if d else w.ents.people.keys().filter(func(o): return o != w.my_id and foes(o))): _met(q)
+func _met(q: int) -> void:
+	var p := w.player; var a: Dictionary = w.ents.people.get(q, {}); if not a.has("at") or absf(a.at.y - p.pos.y) > 2.0: return
 	var n: String = p.wielded(); var b := 3 if p.act == Figures.HEAVY else mini(p.stage, 2)
 	if not Arms.met(n, b, p.p2(), p.yaw, Vector2(a.at.x, a.at.z)): return
-	Net.send("duel_hit", [q, b, int(Data.WEAPONS[n].num)]); w.tempo.land(int(Data.WEAPONS[n].num), mini(b, 3)); w.fx.sparks(a.at + Vector3.UP * 1.2, 6); Pad.buzz(0.5, 0.9 if b >= 3 else 0.45, 0.1)
+	_foe = q; Net.send("duel_hit", [q, b, int(Data.WEAPONS[n].num)]); w.tempo.land(int(Data.WEAPONS[n].num), mini(b, 3)); w.fx.sparks(a.at + Vector3.UP * 1.2, 6); Pad.buzz(0.5, 0.9 if b >= 3 else 0.45, 0.1)
 ## Their blade reached you, by their eyes. What you did against it is yours to say.
 func _struck(by: int, from: Vector2, blow_: int) -> void:
 	var p := w.player; var how := "dodge" if p.dodge_t > 0.0 else p.guard(from)
-	Net.send("duel_took", [by, how])
+	_foe = by; Net.send("duel_took", [by, how])
 	if how == "dodge": return
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); return
 	Sfx.play("smite" if blow_ >= 3 and how == "" else "swing_heavy", p.pos + Vector3.UP); Pad.buzz(0.4 if how else 0.9, 0.4 if how else 0.9, 0.14)
@@ -74,12 +80,12 @@ func step(dt: float) -> void:
 		if _took != from and a.has("at") and _facing(a.at): _took = from; Net.send("duel_take", [from])
 	if not offers.has(w.my_id): _took = 0
 	var d := mine()
-	var kneel: bool = not d.is_empty() and d.phase == "kneel" and d.lost == w.my_id
+	var kneel: bool = not d.is_empty() and d.phase == "kneel" and d.lost == w.my_id or _kneels(w.my_id)
 	if kneel != _knelt:
 		_knelt = kneel
 		if kneel: p.unbind(); p.set_build(""); p.pad_let_go(); p.drop_deeds(); p.bound = true; p.pace = 0.0; p.manner = Figures.KNEEL; Sfx.play("cloth", p.pos)
 		else: p.unbind()
-	_lay(d if d else (duels[0] if duels else {})); _show(d)
+	_lay(d if d else (duels[0] if duels else {})); _show(d if d or not (fray.has(w.my_id) or fray.has(_foe)) or w.ents.people.get(_foe, {}).is_empty() else {a = w.my_id, b = _foe, hp = [w.my_id, _foe].map(func(q): return fray[q][0] if fray.has(q) else D.hp), won = [0, 0], of = 1})
 func _the_ring() -> UI.Ring:
 	if _ring == null: _ring = UI.Ring.new(64); _ring.color = UI.SPICE; _ring.visible = false; _ring.size = Vector2(64, 64); w.hud.overlay.add_child(_ring)
 	return _ring

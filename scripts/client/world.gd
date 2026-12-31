@@ -10,6 +10,7 @@ var titles := {}   ## peer -> [what stands over them instead of their name, metr
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
 	duel = "res://scripts/client/features/duel.gd",
+	bearer = "res://scripts/client/features/bearer.gd",
 	watchmen = "res://scripts/client/features/watchmen.gd",
 	votes = "res://scripts/client/features/votes.gd",
 	scapegoat = "res://scripts/client/features/scapegoat.gd",

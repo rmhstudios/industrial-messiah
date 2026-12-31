@@ -99,9 +99,9 @@ func test_update_newer() -> void:
 	for q in [["0.5.2", "0.5.2.0"], ["0.5.2.0", "0.5.2"], ["v0.5.3", "0.5.2"], ["0.5.3a", "0.5.2"], [".5.3", "0.5.2"], ["0.5.3.", "0.5.2"], ["0.5. 3", "0.5.2"], ["-1.0.0", "0.5.2"], ["+9.0.0", "0.5.2"], ["9,0,0", "0.5.2"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
 func test_update_file() -> void:
 	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
-	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
-	var line := RegEx.create_from_string("for f in (.*); do ln").search(ci); ok(line != null and [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]].all(func(q): return Update.file(q[0], "x86_64", q[1]) in line.get_string(1).split(" ")), "under the names games look for as well, not only those for people")
-	ok(ci.contains("UP+=(\"out/%s#" % Update.called("$1", "$f")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
+	var pack := FileAccess.get_file_as_string("res://tools/ci/pack.sh"); var up := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: var f: String = Update.file(q[0], "x86_64", q[1]); ok(pack.contains("\"$O/%s\"" % f), "pack.sh packs the file for %s" % [q])
+	var line := RegEx.create_from_string("for f in (.*); do ln").search(up); ok(line != null and [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]].all(func(q): return Update.file(q[0], "x86_64", q[1]) in line.get_string(1).split(" ")), "under the names games look for as well, not only those for people")
+	ok(up.contains("UP+=(\"out/%s#" % Update.called("$1", "$f")) and up.contains("called \"$1\"") and up.contains("version \"$V\""), "and calls it after its tag, as the game expects")
 	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
 func test_update_pick() -> void:
 	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); var bare := PackedStringArray(["--", "--nosave", "--fresh"]); ok(Update.onward(bare.duplicate(), "") == bare, "one that saves nothing has none to load"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
@@ -1611,7 +1611,7 @@ func _told_why(w: World, f, id: int) -> void:
 	c.load = {plate = 1}; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "not while it fills"); c.load = {plate = 800}; f.stops[f.stops.keys()[1]][1] = 1; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "nor with a stop that unloads")
 	c.say = "Burns low, 9 s"; for k: int in f.stops: f.stops[k][1] = 0
 	await get_tree().create_timer(0.7).timeout; ok(says.call("Burns low, 9 s"), "what the host says comes first"); var many := "%d / %d" % [Data.CHARIOT.max, Data.CHARIOT.max]
-	f.open(stop); await frames(3); ok(not says.call(many), "room for more"); for i in Data.CHARIOT.max: f.list[-100 - i] = {name = "X", load = {}, orders = [], at = 0, say = ""}
+	f.open(stop); await frames(3); ok(not says.call(many), "room for more"); for i in Data.CHARIOT.max: f.list[-100 - i] = {name = "X", load = {}, orders = [], at = 0, with = 0, say = ""}
 	await get_tree().create_timer(0.7).timeout; ok(says.call(many), "why there are no more"); w.hud.close(); f.list.clear(); f.list.merge(kept[0]); f.stops.clear(); f.stops.merge(kept[1]); f._asked = asked
 	var was := Pad.on; for on: bool in [false, true]:
 		Pad.on = on; w.hud._hint(); var t: String = w.hud.hint.text; ok("{walk} drive, steer" in t and "{auto} orders" in t and "{use} get out" in t, "all one can do at the reins: %s" % t); ok(w.hud.hint._rows.size() == 1, "in one line")
@@ -1763,6 +1763,40 @@ func test_chariots_seen() -> void:
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
 	await _turned_round(s, w, f, id)
 	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)
+
+## One list of orders for several chariots: taken and given up in the window, seen at once while the host says nothing, and asked in the order it was meant.
+func test_chariot_share_seen() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("chariots"); var c = s.parts.chariots; var pump := func(k: int) -> void: for i in k: Net._process(0.05); await get_tree().process_frame
+	var press := func(t: String) -> bool:
+		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and q.is_visible_in_tree() and not q.is_queued_for_deletion(): q.pressed.emit(); return true
+		return false
+	var says := func(t: String) -> bool: return w.hud.win.find_children("*", "Label", true, false).any(func(l): return l.text == t and l.is_visible_in_tree())
+	s.credits = 1e7; s.players[1].pos = w.terrain.at(Vector2(60, 86)); w.player.pos = s.players[1].pos
+	s.request(1, "line", ["track", range(40).map(func(i): return [Vector2i(10 + i, 40), 0])]); for x in [12, 42]: s.request(1, "build", ["stop", Vector2i(x, 36), 1])
+	for x in [20, 30]: s.request(1, "build", ["beacon", Vector2i(x, 40), 0])
+	await pump.call(30); s.request(1, "chariot_buy", [s.fac.at(Vector2i(12, 36)).id]); for x in [28, 38]: ok(s.fac.rails.put(s.next_ent, x, 40, 1), "room"); c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 1)
+	ok(c.list.size() == 3, "three"); if c.list.size() != 3: leave(w); return
+	var x: int = c.list[0].id; var y: int = c.list[1].id; var z: int = c.list[2].id; var a: int = s.fac.at(Vector2i(12, 36)).id; var b: int = s.fac.at(Vector2i(42, 36)).id
+	await pump.call(30); f.open(y); await frames(3); ok(not press.call("Copy orders"), "nobody has orders to give")
+	s.request(1, "chariot_orders", [x, [[a, 2, 5], [b, 2, 5]]]); await pump.call(30); f.open(y); await frames(3); ok(press.call("Copy orders"), "somebody has"); await frames(3); var mine: String = f.list[x].name
+	ok(says.call(mine) and says.call("Bethel, Shiloh") and not press.call("Add a stop"), "who, and where it goes, in place of the stops to add")
+	# seen at once, while the host says nothing
+	Net.hold = true; ok(press.call("Share"), "share"); await frames(3); ok(f.list[y].with == 1 and f.list[x].with == 1 and f.list[y].orders == f.list[x].orders and not is_same(f.list[y].orders, f.list[x].orders), "at once: %s" % f.list[y]); ok(says.call("Shared with " + mine) and not press.call("Copy orders"), "and said so, with nothing left to copy")
+	f._edit(y, func(rows): rows.remove_at(0)); ok(f.list[x].orders == [[b, 2, 5]] and f.list[y].orders == [[b, 2, 5]], "a change shows for both: %s" % [f.list[x].orders])
+	Net.hold = false; Net._ts = 1.0; await pump.call(30); ok(c.of(x).with == 1 and c.of(y).with == 1 and c.of(x).orders == [[b, 2, 5]] and c.of(y).orders == [[b, 2, 5]] and f.list[y].with == 1 and f.list[y].orders == [[b, 2, 5]] and f.list[y].at == c.of(y).at, "the host agrees: %s %s" % [c.of(y).orders, f.list[y]])
+	f.open(y); await frames(3); Net.hold = true; ok(press.call("Own orders"), "own"); await frames(3); ok(f.list[x].with == 0 and f.list[y].with == 0 and f.list[y].orders == [[b, 2, 5]], "on its own at once, and so is the other")
+	Net.hold = false; Net._ts = 1.0; await pump.call(30); ok(c.of(x).with == 0 and c.of(y).with == 0 and f.list[y].with == 0, "the host too")
+	f.open(z); await frames(3); press.call("Copy orders"); await frames(3); Net.hold = true; ok(press.call("Copy"), "copy"); await frames(3); ok(f.list[z].orders == [[b, 2, 5]] and f.list[z].with == 0, "a copy at once: %s" % [f.list[z].orders]); Net.hold = false; Net._ts = 1.0; await pump.call(30); ok(c.of(z).orders == [[b, 2, 5]] and c.of(z).with == 0, "and there")
+	w.hud.close()
+	# orders that wait for a stop's number are not overtaken, and do not overtake
+	var guess := Guess.TEMP + 7; f._new[guess] = Vector2i(1, 1); f.stops[guess] = ["", 0, ""]; var sent := Net.sent
+	f._order(x, [[a, 2, 30], [guess, 2, 30]]); f._copy(z, x, false); ok(f._later.map(func(q): return q[0]) == ["chariot_orders", "chariot_copy"] and Net.sent == sent, "the copy waits behind them: %s" % [f._later])
+	f._order(x, [[a, 1, 30]]); f._order(x, [[a, 0, 30]]); ok(f._later.map(func(q): return q[0]) == ["chariot_orders", "chariot_copy", "chariot_orders"] and f._later[2][1][1] == [[a, 0, 30]] and Net.sent == sent, "newer orders wait behind the copy, and only they replace each other: %s" % [f._later])
+	f._own(z); ok(f._later.size() == 4 and Net.sent == sent, "so does leaving"); f._named(); ok(f._later.is_empty() and Net.sent == sent + 4, "all go out"); await pump.call(30); ok(c.of(z).orders == [[a, 2, 30]] and c.of(x).orders == [[a, 0, 30]], "in the order they were asked: %s %s" % [c.of(z).orders, c.of(x).orders])
+	# the last word counts for all who share
+	f._copy(y, x, true); await pump.call(30); guess += 1; f._new[guess] = Vector2i(1, 1); f.stops[guess] = ["", 0, ""]; sent = Net.sent; f._order(x, [[b, 2, 30], [guess, 2, 30]]); f._order(y, [[b, 1, 30], [guess, 2, 30]]); ok(f._later.size() == 1 and f._later[0][1][0] == y, "the other's newer ones take their place: %s" % [f._later])
+	f._order(y, [[b, 0, 30]]); ok(f._later.is_empty() and Net.sent == sent + 1, "and newest ones that need not wait go at once"); await pump.call(30); ok(c.of(x).orders == [[b, 0, 30]] and c.of(y).orders == [[b, 0, 30]], "and stay: %s" % [c.of(x).orders])
+	leave(w)
 
 # ---------------------------------------------------------------- the multitude
 ## What they see somebody do, and which of their movements that is.

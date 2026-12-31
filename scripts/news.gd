@@ -7,6 +7,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],
 		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
 		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],

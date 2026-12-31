@@ -34,9 +34,9 @@ func _hand(type: String, with: Array) -> bool:
 	last = type; along = with; Sfx.play("click"); return true
 ## What was set on it, without the marks of a gift, see `Factory.mark`.
 func _settings(b: Factory.B) -> Array:
-	if not b.kind in ["crafter", "sorter", "port"]: return []
+	if not b.kind in ["crafter", "sorter", "port"] and not Factory.draws(b.type): return []
 	var r := str(Factory.keeps(b)) if b.kind == "port" else (b.recipe if Data.RECIPES.has(b.recipe) else "")
-	return [r, "" if b.filter == Factory.GIFT else b.filter]
+	return [r, b.filter.trim_prefix(Factory.GIFT)]
 
 ## The first building along the ray, or null: machines and streams by their field and height, pieces of a room where the ray goes through them.
 func under(o: Vector3, d: Vector3) -> Factory.B:
@@ -89,7 +89,7 @@ func release() -> void: painting = false
 func _paint(b: Factory.B) -> void:
 	if b == null or b.id >= Guess.TEMP or _done.has(b.id): return
 	_done[b.id] = true; var sent := false
-	if along[1] != "" and b.filter != along[1]: w.guess.act("filter", [b.id, along[1]]); w.fac.set_filter(b, along[1]); sent = true
+	if along[1] != "" and b.filter.trim_prefix(Factory.GIFT) != along[1]: w.guess.act("filter", [b.id, along[1]]); w.fac.set_filter(b, along[1]); sent = true
 	# a new item brings its own number to keep, so the number follows it
 	if along[0] != "" and (str(Factory.keeps(b)) != along[0] or sent if b.kind == "port" else b.recipe != along[0]): w.guess.act("recipe", [b.id, along[0]]); w.fac.set_recipe(b, along[0]); sent = true
 	if sent: w.player.gesture(Figures.PLACE); Sfx.play("click"); w.hud.refresh()
@@ -110,6 +110,7 @@ func ghost_word(type: String, _at: Vector2) -> String:
 	if type != last or along.is_empty(): return ""
 	var l := PackedStringArray()
 	if Data.RECIPES.has(along[0]): l.append(Data.ITEMS[Data.RECIPES[along[0]].output.keys()[0]].name)
-	if along[1] != "": l.append(Data.ITEMS[along[1]].name)
+	var goods := Factory.picks(along[1]).filter(func(k): return Data.ITEMS.has(k)).map(func(k): return Data.ITEMS[k].name)   # or a group of power, which is no good
+	if goods: l.append(("All but " if along[1].begins_with(Factory.BUT) else "") + ", ".join(goods))
 	if Data.BUILDINGS[type].kind == "port": l.append("keeps %s" % along[0])
 	return ", ".join(l)

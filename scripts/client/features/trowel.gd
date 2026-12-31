@@ -85,7 +85,7 @@ func caught_up(q: int) -> void:
 func reckon(ids: Array, tier: int) -> Dictionary:
 	var l := []; for id in ids: var b := _there(id); if b and b.id < Guess.TEMP: l.append(b)
 	l.sort_custom(func(x, y): return _far(x) < _far(y) if w.player.decked() else x.center().distance_squared_to(w.player.p2()) < y.center().distance_squared_to(w.player.p2()))
-	var stock: Dictionary = w.st.storage.duplicate(); var r := {rows = [], pay = {}, back = {}, all = 0}
+	var stock: Dictionary = w.stock().duplicate(); var r := {rows = [], pay = {}, back = {}, all = 0}
 	for b: Factory.B in l:
 		var t := aim_tier(b, tier); if t == 0 or Trowel.why(b, t, w.st.techs) != "" or _far(b) > _reach(): continue
 		var c := Trowel.bill(b, t, w.covenant, w.mod("build_cost")); r.all += 1
@@ -294,13 +294,13 @@ func card() -> Dictionary:
 func _show_card() -> void:
 	var d := card() if w.player.control and not w.hud.covered else {}
 	_card.visible = not d.is_empty(); if d.is_empty(): _card_key = 0; return
-	var key := hash([d, d.pay.keys().map(func(k): return w.st.storage.get(k, 0) >= d.pay[k])])
+	var key := hash([d, d.pay.keys().map(func(k): return w.have(k) >= d.pay[k])])
 	if key != _card_key:
 		_card_key = key; for c in _rows.get_children(): _rows.remove_child(c); c.queue_free()
 		var head := UI.h(12); head.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); head.add_child(pips_of(d.type, d.tier)); _rows.add_child(head)
 		if d.says != "": _rows.add_child(UI.label(d.says, 14, UI.DIM))
 		if d.pay or d.back:
-			var row := UI.cost(d.pay, w.st.storage)
+			var row := UI.cost(d.pay, w.stock())
 			for k in d.back: var q := UI.h(4); q.add_child(UI.Chip.make(k, 14)); q.add_child(UI.label("+%d" % d.back[k], 14, UI.GOOD)); row.add_child(q)
 			_rows.add_child(row)
 		if d.note != "": _rows.add_child(UI.label(d.note, 14, UI.BAD if d.note.contains("first") or d.note.contains("can be") else UI.DIM))

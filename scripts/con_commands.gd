@@ -141,8 +141,8 @@ const KEYS := {"space": KEY_SPACE, "tab": KEY_TAB, "enter": KEY_ENTER, "escape":
 const BUTTONS := {mouse1 = MOUSE_BUTTON_LEFT, mouse2 = MOUSE_BUTTON_RIGHT, mouse3 = MOUSE_BUTTON_MIDDLE, mouse4 = MOUSE_BUTTON_XBUTTON1, mouse5 = MOUSE_BUTTON_XBUTTON2, mwheelup = MOUSE_BUTTON_WHEEL_UP, mwheeldown = MOUSE_BUTTON_WHEEL_DOWN}
 const ALSO := {"kp_0": "kp_ins", "kp_1": "kp_end", "kp_2": "kp_downarrow", "kp_3": "kp_pgdn", "kp_4": "kp_leftarrow", "kp_6": "kp_rightarrow", "kp_7": "kp_home", "kp_8": "kp_uparrow", "kp_9": "kp_pgup", "kp_.": "kp_del", "~": "`", ";": "semicolon", "lshift": "shift", "lctrl": "ctrl", "lalt": "alt", "return": "enter", "delete": "del", "insert": "ins", "esc": "escape"}
 const NEVER := ["`", "escape"]         ## the console itself and the way out of everything
-## The game's own action for each pair, whose key of the moment is pressed, or a mouse button. 0: a view of its own.
-const PAIRS := {forward = "forward", back = "back", moveleft = "left", moveright = "right", jump = "jump", duck = "sneak", speed = "run", use = "use", attack = MOUSE_BUTTON_LEFT, attack2 = MOUSE_BUTTON_RIGHT, voicerecord = "talk", showscores = 0}
+## The game's own action for each pair, whose first key of the moment is pressed, key or mouse button. 0: a view of its own.
+const PAIRS := {forward = "forward", back = "back", moveleft = "left", moveright = "right", jump = "jump", duck = "sneak", speed = "run", use = "use", attack = "hit", attack2 = "guard", voicerecord = "talk", showscores = 0}
 const SEATED := {forward = "throttle", back = "rein", jump = "climb", duck = "descend"}   ## what they are at a wheel, on a mount or in a chariot
 static func _code_of(n: String) -> int:
 	if PAIRS[n] is int: return PAIRS[n]

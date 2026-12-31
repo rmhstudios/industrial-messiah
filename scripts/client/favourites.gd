@@ -63,7 +63,7 @@ func holder() -> Control:
 	return r
 func _number(b: Control) -> Label:
 	var l := UI.label("", 11, UI.STAMP, "body", 700); l.add_theme_stylebox_override("normal", UI.box(UI.STONE, 3, Vector2(4, 0))); l.position = Vector2(3, 3); b.add_child(l); return l
-## Right click, or X on a controller: keep it or let it go.
+## Right click, or Y on a controller: keep it or let it go.
 func _marks(b: Control, type: Callable) -> void:
 	var f := _flip_it.bind(type)
 	b.set_meta("mark", f); b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: b.accept_event(); f.call())
@@ -77,7 +77,7 @@ func _tell(k: String, l: Label) -> void: var i := of(k); l.visible = i >= 0; l.t
 ## Also asked twice a second, so it does nothing until something has changed.
 func refresh() -> void:
 	var l := all(); var may := l.map(func(k): return k != "" and h.may_here(k)); var now := hash([l, may, Pad.on]); if now == _had: return
-	_had = now; _say.text = "" if some() else (Pad.say("{x} on a building keeps it here") if Pad.on else "Point at a building and press 1 to 9 to keep it")
+	_had = now; _say.text = "" if some() else (Pad.say("{y} on a building keeps it here") if Pad.on else "Point at a building and press 1 to 9 to keep it")
 	for i in SLOTS: var b: Button = _slots[i]; var k: String = l[i]; var p: TextureRect = b.get_child(0); p.texture = load("res://assets/icons/%s.png" % k) if k != "" else null; p.modulate.a = 1.0 if may[i] else 0.35; b.disabled = k == ""; b.tooltip_text = Data.BUILDINGS[k].name if k != "" else ""
 	for q in _nums: _tell(q[0], q[1])
 ## The building under the mouse pointer, or "".

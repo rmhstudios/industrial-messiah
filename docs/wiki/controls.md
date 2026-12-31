@@ -1,4 +1,4 @@
-<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/voice.gd scripts/client/features/tablets.gd -->
+<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/voice.gd scripts/client/features/tablets.gd -->
 # Controls
 
 Every key and every controller button, by situation. Hints on screen follow the device you used last, and the keys you have chosen.
@@ -40,7 +40,26 @@ Your keys are kept with your settings on this computer and hold in every world. 
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
-| Tab | look from above |
+| Tab | [look from above](#from-above), and back |
+
+### From above
+
+Tab sends your view up into the air. Your body stays where it stands and can be hurt, so look after it. The mouse pointer is free: whatever it is on is what you build on, take down, frame or open. Carving and laying [tablets](tablets.md) take you up here by themselves and back down when you are done.
+
+| Key | |
+|---|---|
+| W A S D | fly |
+| Space, Ctrl | up, down |
+| Shift | faster |
+| Mouse wheel | towards what the pointer is on, or away from it |
+| Right mouse (hold and move) | turn and tilt the view |
+| Right mouse (short press) | done with the building or tablet in your hands |
+| Left mouse | place, take down, or open the machine you point at |
+| B, X, O, E and the other keys | as on foot |
+
+- You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
+- From above you cannot strike, guard, jump or dash. Press Tab first.
+- In a vehicle, on a mount or in a seat, Tab only moves the camera outside. The keys go on steering.
 
 ### Windows
 
@@ -74,7 +93,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 |---|---|
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
-| Right mouse or Esc | done |
+| Right mouse or Esc | done. [From above](#from-above) a short press |
 | 1 to 9 | build that [favourite](buildings.md#search-and-favourites) instead. A free number is sword, tool, hands or jawbone as ever |
 | X | take down: left mouse removes what you point at. X again, right mouse or Esc to stop |
 
@@ -98,7 +117,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O opens the tablets with *Take back*, right mouse or Esc ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -110,7 +129,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 | Button | |
 |---|---|
 | Left stick, press | walk, run until you stop |
-| Right stick, press | look, look from above |
+| Right stick, press | look, [look from above](#from-above) and back. Up there the left stick flies, A rises, RB sinks, and the middle of the screen is the pointer |
 | A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |
@@ -164,7 +183,8 @@ When taking down, A or RT removes and B or LT ends.
 |---|---|
 | D-pad or left stick | move, change a slider or option |
 | A, B | choose, back |
-| X | on a card in the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
+| X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
+| Y | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
 | LB, RB | tabs |
 | LT, RT | next window |
 | Right stick | scroll. On the map it zooms and the left stick moves. On *Your likeness* it turns the figure and comes closer |

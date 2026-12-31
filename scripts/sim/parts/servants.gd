@@ -189,7 +189,6 @@ func _supply(v: One, home: Factory.B) -> bool:
 	_not[[best.id, best.def.burn]] = s.time + C.again; return false
 const FIRST := {0: 0, 2: 1, 1: 2}   ## a floor before its walls, and those before their roof
 func _rubble(v: One, home: Factory.B) -> bool:
-	if not s.has_method("raise_ruin"): return false
 	var best := []; var bd := INF; var taken := {}
 	for l: Dictionary in _all_legs(): if l.do == "raise": taken[l.key] = true
 	for r: Array in s.ruins:
@@ -199,7 +198,6 @@ func _rubble(v: One, home: Factory.B) -> bool:
 	return best and _begin(v, best, [{do = "raise", b = 0, key = best, pos = best[1], size = Data.BUILDINGS[best[0]].size}])
 ## What is planned belongs to the part `plans`: it says what comes next, pays for it and puts it up.
 func _build(v: One, home: Factory.B) -> bool:
-	if not s.parts.has("plans"): return false
 	var skip := {}; for k: Variant in _not: if k is Array and k.size() == 2 and not _may(k): skip[k] = true
 	for l: Dictionary in _all_legs(): if l.do == "lay": skip[l.key] = true
 	var key: Array = s.parts.plans.next(home.center(), C.reach, skip); if key.is_empty(): return false
@@ -240,7 +238,7 @@ func _deed(v: One, home: Factory.B) -> bool:
 		"raise":
 			for r: Array in s.ruins:
 				if [r[0], r[1], r[2]] != l.key: continue
-				if s.call("raise_ruin", r) == "": return true
+				if s.raise_ruin(r) == "": return true
 				_not[l.key] = s.time + C.again; return false
 		"lay": if s.parts.plans.put(l.key[0], l.key[1]) == null: _not[l.key] = s.time + C.again; return false
 	return true

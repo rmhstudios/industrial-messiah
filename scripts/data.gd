@@ -658,6 +658,12 @@ const BARE_CAP := 60.0             ## what you can keep before anything is built
 const ROOM_H := 4.0                ## metres from foundation to roof
 const MEND := 0.5                  ## share of a building's price that mending or rebuilding it costs
 const MEND_REACH := 14.0
+const RUINS := {most = 4000}       ## so many broken buildings are remembered
+## Tablets laid as a plan, see the part `plans`. list: plans at a time. pace: pieces a second that all of them together put up by themselves. look: pieces
+## the stores are asked about in a second. again: seconds until one whose place is taken is asked about once more.
+const PLAN := {list = 8, pace = 2, look = 1024, again = 10.0}
+## Low and high marks of a good, see the part `alerts`. gap: share of the mark that the stores have to go back over it before it can be told of again. pins: goods on one screen.
+const ALERT := {gap = 0.05, pins = 6}
 ## Tablets, see Pattern. Side: tiles. Back: seconds in which a lay can be taken back. Tick: pieces laid at a time. Text and raw: the most a shared text
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another

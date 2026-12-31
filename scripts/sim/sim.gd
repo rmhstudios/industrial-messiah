@@ -395,7 +395,7 @@ func looks() -> Dictionary:
 	return r
 func slow_state() -> Dictionary:
 	var pr := {}
-	for k in glut.keys() + parts.years.moved(): pr[k] = snappedf(price(k), 0.001)
+	for k in glut.keys() + (parts.years.moved() if parts.has("years") else []): pr[k] = snappedf(price(k), 0.001)
 	var ps := []
 	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq, p.press, snappedf(p.press_t, 0.1), p.fair])
 	var ex := {}

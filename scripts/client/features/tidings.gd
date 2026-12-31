@@ -40,7 +40,7 @@ func page() -> Array: return [id, "News"]
 func page_size() -> Vector2: return Vector2(820, 640)
 func pick(i: int) -> void: _page = i; w.hud._rebuild()
 func draw_page(c: Control) -> void:
-	w.hud._head(c, "News", UI.tabs(PAGES, _page, pick)); var some := lines.filter(func(l): return _page == 0 or page_of(l) == _page); some.reverse()
+	w.hud._head(c, "News", UI.tabs(PAGES, _page, pick, 13, true)); var some := lines.filter(func(l): return _page == 0 or page_of(l) == _page); some.reverse()
 	if some.is_empty(): c.add_child(UI.label("Nothing yet", 15, UI.DIM)); return
 	var v := UI.v(6); w.hud._scroll(c, v, Vector2(760, 500)); w.hud._rows(some, func(l): v.add_child(_line(l)))
 func _line(l: Dictionary) -> Control:

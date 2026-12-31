@@ -15,7 +15,7 @@ const MODELS := ["chariot", "chariot_wheel", "steed", "steed", "cart", "chariot_
 enum {FULL, EMPTY, WAIT}
 enum {LOAD, UNLOAD}
 
-var list := {}                      ## id -> {name, load, orders, at, say}
+var list := {}                      ## id -> {name, load, orders, at, say, with}
 var _rise := []                     ## stops whose heap has not yet come to where its stock is
 var stops := {}                     ## id of the building -> [name, mode, item]
 var stock := {}                     ## id of the building -> item -> n
@@ -34,7 +34,8 @@ var _stood := {}                    ## id -> its row in the last picture, see `_
 var _turned := {}                   ## id -> {t, from: seat -> where it was, own: which of them is yours, walls: where fire stands, w the yaw and y metres over the ground, rows}: those that have just changed head and tail
 var _sat := {}                      ## id * 16 + seat -> where that was last. Whoever sits on a chariot that is gone stays there until the host lets go
 var _seen := {}                     ## the same -> `_clock` when it was asked for last
-var _adding := false; var _key := []
+var _adding := false; var _copying := false; var _key := []   ## which of the two choosers is open
+var _reveal := false                 ## the one for copying has just been opened, and the orders above may hide it
 var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _rein: MultiMeshInstance3D; var _twist: MultiMeshInstance3D; var _drawn: Array = []
 var _lights: Array[OmniLight3D] = []; var _trails := []; var _whirls: Array[GPUParticles3D] = []   ## four lights, three trails of dust and sparks and the sparks of two whirlwinds go to the nearest
 
@@ -70,7 +71,7 @@ func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
 func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4], q[5])
 func state(d: Dictionary) -> void:
 	_named(); stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
-	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
+	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5], with = c[6]}
 	stops.clear(); for id: int in d.get("s", {}): stops[id] = d.s[id].duplicate()
 	_rise = stops.keys()
 	for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: _rails().dress(id, float(_sum(list[id].load)) / maxf(1.0, e.house * D.cart), e.state == "low")
@@ -292,7 +293,7 @@ func says() -> Array:
 	return r
 
 # ---------------------------------------------------------------- the window
-func open(id := 0) -> void: at = id if id else at; _adding = false; var b: Factory.B = w.fac.all.get(at); _spot = b.pos if b else Vector2i.MAX; w.hud.open("chariots")
+func open(id := 0) -> void: at = id if id else at; _adding = false; _copying = false; var b: Factory.B = w.fac.all.get(at); _spot = b.pos if b else Vector2i.MAX; w.hud.open("chariots")
 ## What a stop is called. One that has just been built has no name yet.
 func called(b: Factory.B) -> String: return _called(b.id)
 func _called(id: int) -> String: var n: String = stops[id][0] if stops.has(id) else ""; return n if n else Data.BUILDINGS.stop.name
@@ -328,16 +329,24 @@ func _changed() -> void:
 	if not _here(): return
 	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
 	if _sign() != _key: w.hud._rebuild.call_deferred()
-func _sign() -> Array: var here := _building(at); return [at, here.tier if here else 0, _adding, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
+func _sign() -> Array: var here := _building(at); return [at, here.tier if here else 0, _adding, _copying, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, list[id].with, w.ents.view.get(id, {}).get("house", 0)])]
 func _ask(act: String, d: Array) -> void:
 	var wait := _guessed(d); if d[0] in wait and not _new.has(d[0]): return   # it was refused or taken down
 	if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
-	if act in ["stop_set", "chariot_orders"]: _later = _later.filter(func(a): return a[0] != act or a[1][0] != d[0])   # the last word counts, whichever goes out first
-	if wait.any(func(id): return _new.has(id)): _later.append([act, d])
+	if act == "stop_set": _later = _later.filter(func(a): return a[0] != act or a[1][0] != d[0])   # the last word counts, whichever goes out first
+	if act == "chariot_orders": _unsay(d[0])
+	var whole := ["chariot_copy", "chariot_own"]; var behind := whole if act == "chariot_orders" else whole + ["chariot_orders"] if act in whole else []   # these go out in the order they were asked
+	if wait.any(func(id): return _new.has(id)) or _later.any(func(a): return a[0] in behind): _later.append([act, d])
 	else: w.guess.act(act, d)
 	_asked = Net.sent; _again()
+## Orders that wait and that newer ones for the same chariot, or one that shares with it, make nothing of. Not from before a copy, which needs them.
+func _unsay(id: int) -> void:
+	var share: int = list.get(id, {}).get("with", 0)
+	for i in range(_later.size() - 1, -1, -1):
+		var a: Array = _later[i]; if a[0] in ["chariot_copy", "chariot_own"]: return
+		if a[0] == "chariot_orders" and (a[1][0] == id or share and list.get(a[1][0], {}).get("with", 0) == share): _later.remove_at(i)
 func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
-func _show(id: int) -> void: at = _real.get(id, id); _adding = false; _again()
+func _show(id: int) -> void: at = _real.get(id, id); _adding = false; _copying = false; _again()
 func draw_page(c: Control) -> void:
 	_find(); _key = _sign()
 	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", 16, UI.DIM)); return
@@ -388,11 +397,20 @@ func _chariot(v: Control, id: int) -> void:
 	var load := UI.h(12); v.add_child(load); var goods := _goods(func(): return list[id].load if list.has(id) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; load.add_child(goods)
 	if carts < D.carts: var due := Data.scaled(Data.chariot(w.covenant).cart_cost, w.mod("build_cost")); load.add_child(UI.cost(due, w.stock())); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(id) > 0.0); w.hud.live.back().call()
 	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [id, -1])); load.add_child(b); w.hud.live.append(func(): b.disabled = speed(id) > 0.0); w.hud.live.back().call()
-	v.add_child(UI.line()); var rows := UI.v(6)
-	if c.orders.is_empty() and not _adding: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))
+	v.add_child(UI.line()); var rows := UI.v(6); var choosing := _adding or _copying
+	var mates := Rules.group(list.values(), c).filter(func(q): return not is_same(q, c)).map(func(q): return q.name)
+	if mates:
+		var h := UI.h(12); v.add_child(h); var l := _clipped("Shared with %s" % ", ".join(mates), UI.EYES.darkened(0.35)); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ", ".join(mates); l.mouse_filter = Control.MOUSE_FILTER_PASS; h.add_child(l); h.add_child(UI.button("Own orders", _own.bind(id), false, 13))
+	if c.orders.is_empty() and not choosing: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))
 	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
 	if _adding: rows.add_child(_choose(id, c))
-	w.hud._scroll(v, rows, Vector2(656, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
+	var copies: Control = _copies(id) if _copying else null; if copies: rows.add_child(copies)
+	w.hud._scroll(v, rows, Vector2(656, 226 if mates else 270)); var sc: ScrollContainer = w.hud.scroller; if copies: w.hud.live.append(func(): if _reveal and copies.position.y > 0.0: _reveal = false; sc.scroll_vertical = int(copies.position.y))
+	var f := UI.h(12); v.add_child(f)
+	if _copying: f.add_child(UI.button("✕", func(): _copying = false; _again()))   # below the list, which may be long
+	if not choosing:
+		var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
+		if _givers(id): f.add_child(UI.button("Copy orders", func(): _copying = true; _reveal = true; _again()))
 	f.add_child(UI.gap()); var away := UI.button("Send away", func(): pass); away.pressed.connect(_away.bind(id, away)); f.add_child(away)
 ## What keeps it from being of use. That it goes to and fro with the same load the host does not mind.
 func _wrong(id: int) -> String:
@@ -403,23 +421,51 @@ func _wrong(id: int) -> String:
 func _away(id: int, b: Button) -> void:
 	if b.text != "Send away?" and list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)): b.text = "Send away?"; return
 	Net.send("chariot_away", [id]); at = 0
-func _order(id: int, c: Dictionary) -> void: _ask("chariot_orders", [id, c.orders.duplicate(true)])
+## New orders for a chariot and all that share with it, seen at once.
+func _order(id: int, rows: Array) -> void:
+	for q: Dictionary in Rules.group(list.values(), list[id]): _give(q, rows)
+	_ask("chariot_orders", [id, rows])
+## The same as the host does it: it goes on to the stop it was going to while that is still among them.
+static func _give(c: Dictionary, rows: Array) -> void: var i := Rules.going(c.orders, c.at, rows); c.orders = rows.duplicate(true); c.at = maxi(0, i)
+## A change in the orders of one, by `what`, which works on a copy of them.
+func _edit(id: int, what: Callable) -> void: var rows: Array = list[id].orders.duplicate(true); what.call(rows); _order(id, rows)
+## Takes the orders of another, once or from now on.
+func _copy(id: int, from: int, share: bool) -> void:
+	var c: Dictionary = list[id]; var q: Dictionary = list[from]; _copying = false
+	if not share:
+		for m: Dictionary in Rules.group(list.values(), c): _give(m, q.orders)
+	elif c.with == 0 or c.with != q.with: Rules.join(list.values(), c, q); _give(c, q.orders)
+	_ask("chariot_copy", [id, from, share])
+func _own(id: int) -> void: list[id].with = 0; Rules.lone(list.values()); _ask("chariot_own", [id])
+## Those that have orders to give to this one: none of those that have the same already because they share them.
+func _givers(id: int) -> Array:
+	var mine_: int = list[id].with; return _sorted(list).filter(func(k): return k != id and list[k].orders and not (mine_ and list[k].with == mine_))
+static func _clipped(t: String, c := UI.BONE, size := 15, weight := 400) -> Label: var l := UI.label(t, size, c, "body", weight); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
 func _row(id: int, c: Dictionary, i: int) -> Control:
 	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(_called(o[0]) if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if o[1] == WAIT:
 		for k in [["−", -5], ["", 0], ["+", 5]]:
 			if k[1] == 0: var s := UI.label("%d s" % o[2], 14); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue
-			var b := UI.button(k[0], func(): o[2] = clampi(o[2] + k[1], D.wait[0], D.wait[1]); _order(id, c), false, 13); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
-	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], func(k: int): o[1] = k; _order(id, c), 12))
-	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], func(): _trade(c, i, i + k[1]); _order(id, c), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
-	r.add_child(UI.button("✕", func(): _strike(c, i); _order(id, c), false, 12)); return p
-static func _trade(c: Dictionary, i: int, k: int) -> void: var o: Array = c.orders[i]; c.orders[i] = c.orders[k]; c.orders[k] = o; c.at = k if c.at == i else i if c.at == k else c.at
-static func _strike(c: Dictionary, i: int) -> void: c.orders.remove_at(i); if i < c.at or c.at >= c.orders.size(): c.at = maxi(0, c.at - 1)
+			var b := UI.button(k[0], _put.bind(clampi(o[2] + k[1], D.wait[0], D.wait[1]), 2, id, i), false, 13); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
+	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], _put.bind(1, id, i), 12))
+	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], _edit.bind(id, _trade.bind(i, i + k[1])), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
+	r.add_child(UI.button("✕", _edit.bind(id, func(rows): rows.remove_at(i)), false, 12)); return p
+## One thing in one order: `k` 1 how long, 2 the seconds.
+func _put(x: int, k: int, id: int, i: int) -> void: _edit(id, func(rows): rows[i][k] = x)
+static func _trade(rows: Array, i: int, k: int) -> void: var o: Array = rows[i]; rows[i] = rows[k]; rows[k] = o
 ## Which stop to add. What a stop is for says how long one stays there, until somebody changes it.
 func _choose(id: int, c: Dictionary) -> Control:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for s: int in _sorted(stops): f.add_child(UI.button(_called(s), func(): c.orders.append([s, FULL if stops[s][1] == LOAD else EMPTY, 30]); _adding = false; _order(id, c), true))
+	for s: int in _sorted(stops): f.add_child(UI.button(_called(s), func(): _adding = false; _edit(id, func(rows): rows.append([s, FULL if stops[s][1] == LOAD else EMPTY, 30])), true))
 	f.add_child(UI.button("✕", func(): _adding = false; _again())); return f
+## Whose orders to take: each with where it goes, in short.
+func _copies(id: int) -> Control:
+	var v := UI.v(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k: int in _givers(id):
+		var p := UI.card(5); var r := UI.h(8); p.add_child(r); r.add_child(Control.new()); var n := _clipped(list[k].name, UI.BONE, 15, 600); n.custom_minimum_size.x = 170; r.add_child(n)
+		var way := _clipped(", ".join(list[k].orders.map(func(o): return _called(o[0]))), UI.DIM, 14); way.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(way)
+		r.add_child(UI.button("Copy", _copy.bind(id, k, false), false, 13)); r.add_child(UI.button("Share", _copy.bind(id, k, true), false, 13)); v.add_child(p)
+	return v
 
 ## Seen once behind the loading cover: all seven kinds, the fire of a turn and the lamp, and a page with everything on it.
 func warm(stand: Node3D) -> void:
@@ -429,4 +475,4 @@ func rehearse(on: bool) -> void:
 	if not on: list = _kept[0]; stops = _kept[1]; at = _kept[2]; _sham = null; return
 	_kept = [list, stops, at]; list = {}; stops = {}
 	_sham = Factory.B.new(); _sham.id = -2; _sham.type = "stop"; _sham.def = Data.BUILDINGS.stop; _sham.kind = "stop"; stops[-2] = [Data.STOP_NAMES[0], LOAD, Data.ITEMS.keys()[0]]; at = -1
-	list[-1] = {name = Data.CHARIOT_NAMES[0], load = {Data.ITEMS.keys()[0]: 1}, orders = [[-2, FULL, 30], [-2, WAIT, 30]], at = 0, say = Data.STOP_NAMES[0]}
+	list[-1] = {name = Data.CHARIOT_NAMES[0], load = {Data.ITEMS.keys()[0]: 1}, orders = [[-2, FULL, 30], [-2, WAIT, 30]], at = 0, with = 0, say = Data.STOP_NAMES[0]}

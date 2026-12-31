@@ -66,6 +66,17 @@ A chariot that does not move says why above itself, once you are within 40 m:
 
 Without orders it stands until you give it a stop. *No stop unloads* in its window means that its carts are full and all its stops are set to *Load*.
 
+### Orders of another chariot
+
+Press *Copy orders* and pick a chariot:
+
+| Button | What it does |
+|---|---|
+| *Copy* | Takes its orders once. Later changes to either leave the other alone |
+| *Share* | From now on the two have one list. A change in any window changes it for all who share it, and more chariots can join |
+
+*Own orders* leaves the shared list and keeps the orders. Each chariot still goes through them at its own place. If you *Copy* into a chariot that shares, the whole shared list changes.
+
 ## Several chariots
 
 Signal lamps part the track into stretches, and each stretch has room for one chariot. Without any lamp the whole net holds one. A lamp glows gold while the track behind it is free and coral while a chariot has it ([other colours or bands](settings.md#colours-you-can-tell-apart)).

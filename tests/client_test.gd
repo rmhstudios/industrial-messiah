@@ -562,6 +562,54 @@ func test_tablet_mirrored_light() -> void:
 		var b: Factory.B = w.fac.at(to + Vector2i(r[1], r[2])); if b == null: continue
 		var is_: Transform3D = w.builds.transform_of(b) * hung[i][1]; var was: Transform3D = hung[i][0]; ok(flat.call(is_.origin).distance_to(flat.call(was.origin)) < 0.01 and range(3).all(func(j): return flat.call(is_.basis[j]).distance_to(flat.call(was.basis[j])) < 0.01), "%s stands as it hung: %s, %s" % [r[0], was, is_])
 	leave(w)
+func wipe_dir_(at: String) -> void:
+	if not DirAccess.dir_exists_absolute(at): return
+	for d in DirAccess.get_directories_at(at): wipe_dir_(at.path_join(d))
+	for f in DirAccess.get_files_at(at): DirAccess.remove_absolute(at.path_join(f))
+	DirAccess.remove_absolute(at)
+## The page: this garden and your own shelf. Keep, carve here, lay from the shelf, rename, move, search.
+func find_(w: World, text: String, under: Control = null) -> Array: return (under if under else w.hud.win).find_children("*", "Button", true, false).filter(func(b): return b.text == text and b.is_visible_in_tree())
+func slab_(w: World, name: String) -> Control:
+	for e: LineEdit in w.hud.win.find_children("*", "LineEdit", true, false):
+		if e.text != name: continue
+		var c: Control = e
+		while not c is PanelContainer: c = c.get_parent()
+		return c
+	return null
+func test_tablet_shelf_page() -> void:
+	var was := Shelf.dir; Shelf.dir = "user://test_page/"; wipe_dir_("user://test_page"); var w := world(true); await frames(3); var s: Sim = Net.sim; var f = w.feature("tablets"); f.shelf = Shelf.new(); f._tab = 0; f._folder = ""; var part = s.parts.tablets; for k in Data.ITEMS: s.storage[k] = 9000
+	var mill := {name = "Mill", size = Vector2i(3, 3), rows = [["belt1", 0, 0, 0, "", ""], ["belt1", 1, 0, 0, "", ""]]}; part._add(Pattern.sound(mill)[0], "Ada"); part._add(Pattern.sound({name = "Oven", size = Vector2i(2, 2), rows = [["belt1", 0, 0, 0, "", ""]]})[0], "Ada"); await seconds(3.0)
+	w.player.pos = w.terrain.at(Vector2(80, 80)); s.players[1].pos = w.player.pos; w.hud.open("tablets"); await seconds(0.6)
+	ok(find_(w, "Keep").size() == 2, "each can be kept: %d" % find_(w, "Keep").size()); find_(w, "Keep", slab_(w, "Mill"))[0].pressed.emit(); await frames(3)
+	ok(f.shelf.all().size() == 1 and FileAccess.file_exists("user://test_page/Mill.txt") and find_(w, "Kept", slab_(w, "Mill")).size() == 1 and find_(w, "Kept")[0].disabled, "kept: %s" % [f.shelf.all().map(func(e): return e.name)])
+	# searching
+	var search: LineEdit = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; search.grab_focus(); search.edit(); search.text = "ov"; search.text_changed.emit("ov"); await frames(2)
+	ok(not slab_(w, "Mill").visible and slab_(w, "Oven").visible and search.is_editing(), "only what fits, and you go on typing")
+	f._redraw(); await seconds(0.3); search = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; ok(search.text == "ov" and search.is_editing() and not slab_(w, "Mill").visible, "also when the page is made anew: %s %s" % [search.text, search.is_editing()])
+	search.text = ""; search.text_changed.emit(""); search.release_focus()
+	# the shelf
+	f._turn_to(1); await seconds(0.3); ok(slab_(w, "Mill") != null and slab_(w, "Oven") == null and find_(w, "Carve new").is_empty() and find_(w, "All").is_empty(), "your shelf: no folder yet, nothing to carve")
+	var here: Button = find_(w, "In this garden")[0] if find_(w, "In this garden") else null; ok(here != null and here.disabled, "the garden has the very same")
+	# renaming, and it is no longer the same
+	var name: LineEdit = slab_(w, "Mill").find_children("*", "LineEdit", true, false)[0]; name.text = "Press"; name.focus_exited.emit(); await seconds(0.3); ok(f.shelf.all()[0].name == "Press" and FileAccess.file_exists("user://test_page/Press.txt") and slab_(w, "Press") != null, "renamed: %s" % f.shelf.trouble)
+	ok(find_(w, "Carve here").size() == 1 and not find_(w, "Carve here")[0].disabled, "so the garden lacks it"); find_(w, "Carve here")[0].pressed.emit(); await seconds(0.3)
+	ok(part.list.size() == 3 and part.list[-1].name == "Press", "carved here: %s" % [part.heads()]); ok(find_(w, "In this garden").size() == 1, "and it says so")
+	# moving into a new folder
+	find_(w, "Move")[0].pressed.emit(); await frames(3); var into: LineEdit = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "folder")[0]; into.text_submitted.emit("Iron"); await seconds(0.3)
+	ok(f.shelf.folders() == ["Iron"] and FileAccess.file_exists("user://test_page/Iron/Press.txt") and find_(w, "All").size() == 1 and find_(w, "Iron").size() == 1, "in a folder of its own: %s %s" % [f.shelf.folders(), f.shelf.trouble])
+	find_(w, "Iron")[0].pressed.emit(); await frames(3); ok(f._folder == "Iron" and slab_(w, "Press") != null, "which can be opened")
+	search = w.hud.win.find_children("*", "LineEdit", true, false).filter(func(e): return e.get_meta("key", "") == "search")[0]; search.text = "iro"; search.text_changed.emit("iro"); ok(slab_(w, "Press").visible, "and found by the folder's name"); search.text = ""; search.text_changed.emit("")
+	# lay: the garden has none of it, so it is carved and hangs
+	s.request(1, "tablet_erase", [part.list[-1].id]); await seconds(1.5); ok(part.list.size() == 2 and find_(w, "Carve here").size() == 1, "gone from the garden")
+	find_(w, "Lay")[0].pressed.emit(); await seconds(1.0); ok(part.list.size() == 3 and f.mode == f.HANG and f._what == part.list[-1].id and w.hud.win == null, "carved here and hung: %d %d" % [part.list.size(), f.mode])
+	f.unhang(); w.hud.open("tablets"); await seconds(0.3); find_(w, "Lay")[0].pressed.emit(); await seconds(0.5); ok(part.list.size() == 3 and f.mode == f.HANG, "what is there is hung, not carved twice: %d" % part.list.size()); f.unhang()
+	# the garden's list: a new name, and a new pattern
+	f._tab = 0; w.hud.open("tablets"); await seconds(0.6); name = slab_(w, "Oven").find_children("*", "LineEdit", true, false)[0]; name.text = "Kiln"; name.focus_exited.emit(); await seconds(0.3); var oven: Dictionary = part.list[1]; ok(oven.name == "Kiln" and f._head_of(oven.id)[1] == "Kiln" and f.bodies[oven.id].name == "Kiln", "renamed in the garden")
+	var at := Vector2i(40, 40); for i in 3: s.fac.add("belt1", at + Vector2i(i, 0), 0); w.placed([9000 + i, "belt1", at + Vector2i(i, 0), 0, 40.0, "", ""], false)
+	w.player.pos = w.terrain.at(Vector2(at) * 2.0); s.players[1].pos = w.player.pos; w.hud.close(); f._carve_anew(oven.id); ok(f.mode == f.CARVE, "carving again"); f._rect = Rect2i(at, Vector2i(3, 1)); f._n = 3; f._drawn = true; w.player.control = true; f.release(); await frames(2)
+	ok(f.mode == f.NONE and w.hud.win != null and f.bodies[oven.id].rows.size() == 3 and f._head_of(oven.id)[5] == 3, "drawn anew, no name asked, seen at once"); await seconds(2.0); ok(part.list[1].n == 3 and part.list[1].name == "Kiln" and f.bodies[oven.id].rows.size() == 3 and not f._loose.has(oven.id), "and as the host has it")
+	w.hud.close(); f._carve_anew(oven.id); f.unhang(); ok(f._redraw_id == 0, "Esc leaves the old one"); await frames(2)
+	f._tab = 0; f.shelf = Shelf.new(); wipe_dir_("user://test_page"); Shelf.dir = was; leave(w)
 ## A lamp takes the place of a tile of track, and leaves it there again: both at once, and back as it was if the host will not have it.
 func test_guess_lamp() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; var at := Vector2i(40, 40); var n := 0; for x in range(36, 45): n += 1; w.placed([4700 + n, "track", Vector2i(x, 40), 0, 60.0, "", ""], true)

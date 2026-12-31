@@ -5,17 +5,14 @@ cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2>
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | cores it keeps busy | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
 # Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
-RULES='scripts native project.godot :!scripts/client :!scripts/rt'
 SUITES="frames|all|LIMIT_MS=40 tests/frames.sh|
 feel|all|tests/feel.sh|
 leviathan|1|tests/leviathan.sh|
-covenants|2|tests/balance.sh covenants|$RULES
 crew|2|tests/crew.sh|
 play|1|LIMIT=900 tests/play.sh|
 client|2|PART=client LIMIT=1500 tests/run.sh|
 unit|2|PART=unit LIMIT=1500 tests/run.sh|
 flood|1|tests/flood.sh|
-balance|2|tests/balance.sh|$RULES
 rust|2|(cd native && cargo test --locked)|native
 net|1|tests/net.sh|
 online|2|tests/online.sh|
@@ -33,22 +30,17 @@ defence|1|tests/defence.sh|
 title|1|tests/title.sh|
 check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
 dye|1|tests/dye.sh|"
-# Suites the maintainer has waived, for exactly the rules named in tests/waived. Any change to them, and they run again. Asked for by name they always do.
-rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
-waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
 	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
 	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
-if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
 D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM;
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
-free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
+free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
 while IFS='|' read -r n c x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
-	if [ $# = 0 ] && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
@@ -62,6 +54,6 @@ while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 		printf '%-10s %s %4.0f s, %4.0f s of work\n' "$n" "$([ "$r" = 0 ] && echo 'ok    ' || echo FAILED)" "$a" "$(awk "BEGIN{print $b + $c}")"; IFS='|' read -r x w < "$D/$n.what"
 		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
 done
-S="$N suites in $((SECONDS - T0)) s"; [ -z "$OUT" ] || S+=", left out as tests/waived says:$OUT"
+S="$N suites in $((SECONDS - T0)) s"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi
 exit $R

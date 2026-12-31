@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
@@ -55,6 +55,25 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 - Above the full price it sinks back by itself, as fast as a low price recovers.
 - They then move on, at least 250 m away, and do not take the same thing twice in a row.
 - Nothing can be built within 7 m of the camp.
+
+## Seven fat years, seven lean
+
+![The market in lean years: the dream on top, glass and gearsets marked famine at three times their price](img/famine.jpg)
+
+From rank 3 on you are now and then told a dream when you wake in bed. It hints at two goods that will be worth little for a while and then a great deal.
+
+1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after a fall or come into the world. Being called forth by a friend is not waking in bed.
+2. **Read it.** Each of the two goods has a riddle. The words stand in the market for the whole crew until it is all over.
+3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but do not sell: a number under *Keep* stops *All* from it.
+4. **Sell in the famine.** Then come the seven lean years, another 14 minutes in which both sell for three times their usual price, marked *famine*.
+
+- In the lean years the price falls sooner while you sell: alone the market takes half as much of these two as usual, with four of you a third, with eight about a quarter.
+- Only goods you have made at least 60 of can be meant, never ore, sand, water, manna residue, raw manna, fittings, cunning work or what fallen captains and serpents leave.
+- The next dream waits 90 to 130 minutes after the lean years. The first comes 15 to 30 minutes after rank 3.
+- Without a dreamer nothing happens, and nothing is lost.
+- The [day of rest](seventh-day.md) stops the clock. The [flood](flood.md) ends the years.
+- [Merchants](#merchants) raise the price of a good in plenty to half its full price at most, and in a famine only once it has sunk below 125 %.
+- [Contracts](#contracts) and the price of parts you buy stay as they are.
 
 ## Tower of Babel
 

@@ -63,7 +63,9 @@ func all() -> Array: return _list
 func folders() -> Array:
 	var r := {}; for e in _list: if e.folder: r[e.folder] = true
 	var l := r.keys(); l.sort_custom(func(a, b): return a.naturalnocasecmp_to(b) < 0); return l
-func has(t: Dictionary) -> bool: return _list.any(func(e): return same(e.tablet, t))
+func has(t: Dictionary) -> bool:   # the page asks for every tablet it shows, again and again
+	for e in _list: if e.name == t.name and same(e.tablet, t): return true
+	return false
 func find(file: String) -> Dictionary:
 	for e in _list: if e.file == file: return e
 	return {}

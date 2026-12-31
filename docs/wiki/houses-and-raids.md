@@ -31,7 +31,7 @@ A gift costs 200 talents at rank 0 and about twice as much with every rank. In a
 
 ## Contracts
 
-From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores.
+From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores, in as many parts as you like.
 
 A contract pays 1.6 times the base price, whatever the [market](trade.md) does at the time. Houses ask for goods from their own list that you have already made more than 30 of. If you make none of them, they ask for plates or gearsets.
 

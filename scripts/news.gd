@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
 		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
@@ -14,6 +15,7 @@ const ALL := [
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
+		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
@@ -34,6 +36,8 @@ const ALL := [
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
 		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],
+		["The map comes closer", "Turn the wheel, and pull the map with the left button. The keys that walk move it too."],
+		["North up, or turned with you", "The needle in the corner of the map, or 0. Settings, Game has the same for the compass."],
 	]],
 	["0.6.1", [
 		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],

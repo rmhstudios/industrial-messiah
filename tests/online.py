@@ -370,7 +370,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     for g, n in ((adam, 'Eden'), (eve, 'Nod')): s.ok(g('local', n) == '', n); s.ok(g('harbour', G), f'{n} has a harbour')
     see = lambda g: g('ships'); a = s.till(lambda: see(adam).get('code'), 30, 'Adam has a code'); s.till(lambda: see(eve).get('code'), 30, 'Eve too'); eve('send', 'ship_friend', ['nonsense']); time.sleep(1); s.ok(not see(eve)['friends'], 'a wrong code'); eve('send', 'ship_friend', [a.replace('-', ' ').lower()])
     f = s.till(lambda: see(adam)['friends'] and see(eve)['friends'], 20, 'friends on both sides'); to = see(adam)['friends'][0]['id']; frm = see(eve)['friends'][0]['id']; mine = lambda g, side: next((v for v in see(g)['voyages'] if v['side'] == side and v['id'] not in see(g)['landed']), None)
-    def total(k): return sum(sum(see(g)[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for g in (adam, eve))
+    def total(k): return sum(sum(q[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for q in (see(adam), see(eve)))   # one look at each: goods are carried from one place to the other all the time
     adam('send', 'ship_send', [to, dict(plate=300), dict(glass=200)]); s.till(lambda: see(adam)['storage']['plate'] == 700, 5, 'loaded'); v = s.till(lambda: (lambda v: v if v and v['wait'] == 0 else None)(mine(eve, 'to')), 40, 'it lies at Eve\'s quay'); s.ok(v['take'] == dict(plate=300), f'{v}')
     eve('send', 'ship_answer', [v['id'], v['rev'], 'offer', dict(plate=300), dict(glass=100)]); s.till(lambda: see(eve)['storage']['glass'] == 900, 5, 'she offers half and sets it aside'); v = s.till(lambda: (lambda v: v if v and v['turn'] == 'from' else None)(mine(adam, 'from')), 40, 'Adam reads it')
     s.site.gone = True; adam('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: see(eve)['lying'].get('plate', 0) + see(eve)['yard'].get('plate', 0) == 300, 40, 'agreed though the answer was lost: the plates are hers'); s.till(lambda: see(adam)['lying'].get('glass', 0) + see(adam)['yard'].get('glass', 0) == 100, 40, 'and the glass is his')
@@ -381,7 +381,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     eve('send', 'ship_answer', [v['id'], v['rev'], 'end', {}, {}]); s.till(lambda: see(adam)['storage']['wire'] == 1000, 40, 'sent back: all of it is in his stores again'); s.till(lambda: not s.site.ships, 40, 'and forgotten')
     # the save that knew of the last ship is undone: a copy of the world is opened
     adam('send', 'ship_send', [to, dict(wire=100), {}]); v = s.till(lambda: mine(eve, 'to'), 40, 'another gift'); s.till(lambda: mine(eve, 'to')['wait'] == 0, 20, 'there'); v = mine(eve, 'to'); eve('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: not s.site.ships, 60, 'taken'); s.ok(total('wire') == 2000 and total('plate') == 2000 and total('glass') == 2000, 'all is still there once')
-    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; time.sleep(8); s.site.down = False; s.ok(see(adam)['trouble'] != '', 'no line, and the window says so'); s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
+    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; s.till(lambda: see(adam)['trouble'] != '', 40, 'no line, and the window says so'); s.site.down = False; s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
 
 def away(s):
     adam, eve = s.crew('Adam', 'Eve'); s.ok(adam('local', 'Old garden') == '', 'a garden of his own'); adam('build', 'belt1', 12, 12); time.sleep(0.5); old = adam('state'); adam('stop')
@@ -398,7 +398,10 @@ if __name__ == '__main__':
             with lock:
                 if not todo: return
                 i, n = todo.pop(0)
-            s = Scene(n, port + 30 * i, top)
+            try: s = Scene(n, port + 30 * i, top)
+            except OSError as e:   # such as somebody else on its port
+                with lock: bad += 1; print(f'{n}: FAILED, it could not start: {e}', flush=True)
+                continue
             try: globals()[n](s)
             except Exception as e: import traceback; s.ok(False, f'broke off: {e!r}'); traceback.print_exc()
             s.end(); l = [x for x in s.said if not x.startswith('ok') or os.environ.get('LOUD')] 

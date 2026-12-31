@@ -7,8 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
-		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
 		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
@@ -20,6 +19,8 @@ const ALL := [
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
+		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],

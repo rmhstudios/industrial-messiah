@@ -101,8 +101,8 @@ func _ask(j: Dictionary, us: int) -> void:
 	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
 	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
 	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); if j.has("later") and free: jobs.erase(j); s.parts.plans.begin(j); return
-	var fit := Pattern.pick(rows, states, s.techs, s.storage, _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
-	for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
+	var fit := Pattern.pick(rows, states, s.techs, s.stocks(), _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
+	for k in cost: if s.stock(k) < cost[k]: short[k] = cost[k] - s.stock(k)
 	if free == 0 or short:
 		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
 		jobs.erase(j); _refuse(p, j.what, short); return

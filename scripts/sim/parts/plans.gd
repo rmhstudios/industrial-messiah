@@ -48,7 +48,7 @@ func second() -> void:
 ## The first piece that can be paid for and can stand, with its middle within `reach` metres of `at`: [plan, row], or [] for none. skip: such pairs, for which
 ## somebody is on the way already. They keep their goods.
 func next(at: Vector2, reach: float, skip := {}) -> Array:
-	var stock := s.storage.duplicate(); var free: bool = s.parts.dev.gratis(); var prices := {}; var poor := {}; var asks: int = Data.PLAN.look; var told := false; var out := []
+	var stock := s.stocks(); var free: bool = s.parts.dev.gratis(); var prices := {}; var poor := {}; var asks: int = Data.PLAN.look; var told := false; var out := []
 	for q: Dictionary in list.duplicate():
 		if q.hold: continue
 		for i: int in q.left:

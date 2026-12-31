@@ -124,7 +124,7 @@ func _report(lost: Dictionary, bill: Dictionary) -> void:
 	for t: String in kinds.slice(0, DEAREST): var q := UI.h(3); q.add_child(UI.icon(t, 30)); var l := UI.label("×%d" % lost[t], 15, UI.BONE, "num", 600); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.add_child(l); r.add_child(q)
 	var more := 0; for t: String in kinds.slice(DEAREST): more += lost[t]
 	if more: v.add_child(UI.label("and %d %s" % [more, "other" if more == 1 else "others"], 13, UI.DIM))
-	if bill: v.add_child(_chips(bill, w.st.storage, 236.0))
+	if bill: v.add_child(_chips(bill, w.stock(), 236.0))
 	card_hint = UI.Keys.make(_hint_text(), 13); v.add_child(card_hint); _still(card)
 	card_t = CARD; card.visible = true; card.reset_size(); card.modulate.a = 0.0; card.create_tween().tween_property(card, "modulate:a", 1.0, 0.3)
 ## It hangs under what stands in the right hand corner, and never lies on the keys at the bottom. Its time runs only while it is seen.
@@ -175,14 +175,14 @@ func _shown() -> bool: return w.hud != null and w.hud.win != null and w.hud.tab 
 ## Changes when the page has to be made anew: what is broken, what it costs and what of it the stores cannot pay.
 func _key() -> String:
 	var l := groups(); var all := total(l)
-	return "%s%s" % [l.map(func(g): return [g.type, g.rubble, g.n, g.cost]), all.keys().filter(func(k): return w.st.storage.get(k, 0) < all[k])]
+	return "%s%s" % [l.map(func(g): return [g.type, g.rubble, g.n, g.cost]), all.keys().filter(func(k): return w.have(k) < all[k])]
 func rehearse(on_: bool) -> void:
 	if on_: _real = rows.duplicate(); rows[["wall", Vector2i.ZERO, 0]] = ["wall", Vector2i.ZERO, 0, "", "", Vector2.ZERO]
 	else: rows = _real; _sig = ""; _low_of = []
 func draw_page(c: Control) -> void:
 	w.hud._head(c, "Damage"); var l := groups(); _sig = _key()
 	if l.is_empty(): c.add_child(UI.label("Nothing is broken", 16, UI.DIM)); return
-	var top := UI.h(14); c.add_child(top); var t := UI.label("All of it", 15, UI.STAMP, "body", 700); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(t); var all := _chips(total(l), w.st.storage, 700.0, 16); all.name = "Total"; top.add_child(all)
+	var top := UI.h(14); c.add_child(top); var t := UI.label("All of it", 15, UI.STAMP, "body", 700); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; top.add_child(t); var all := _chips(total(l), w.stock(), 700.0, 16); all.name = "Total"; top.add_child(all)
 	var list := UI.v(4); w.hud._scroll(c, list, Vector2(800, 420))
 	var head := [null]
 	w.hud._rows(l, func(g: Dictionary):
@@ -191,7 +191,7 @@ func draw_page(c: Control) -> void:
 func _row(g: Dictionary) -> PanelContainer:
 	var p := UI.card(6); var r := UI.h(12); p.add_child(r); r.add_child(UI.icon(g.type, 40))
 	var n := UI.label("%d × %s" % [g.n, Data.BUILDINGS[g.type].name], 15); n.custom_minimum_size.x = 230; n.clip_text = true; n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n)
-	var f := _chips(g.cost, w.st.storage, 340.0); f.size_flags_vertical = Control.SIZE_SHRINK_CENTER; f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f)
+	var f := _chips(g.cost, w.stock(), 340.0); f.size_flags_vertical = Control.SIZE_SHRINK_CENTER; f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(f)
 	var d := UI.label("", 14, UI.DIM, "num", 600); d.custom_minimum_size.x = 60; d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(d)
 	var b := UI.button("Show", lead.bind(g), false, 13); b.set_meta("what", "show_%s%s" % [g.type, "" if g.rubble else "_hurt"]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 	var live_ := func(): d.text = "%d m" % nearest(g)[1]

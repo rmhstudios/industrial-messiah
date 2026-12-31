@@ -222,7 +222,7 @@ func _add_up() -> void:
 	if planned:   # a plan raises each piece as far as is learnt when its turn comes, whatever the stores hold now
 		var high := PackedByteArray(); high.resize(rows.size()); for i in rows.size(): high[i] = Pattern.learnt(rows[i][0], Pattern.tier(rows[i]), w.st.techs)
 		_cost = Pattern.cost(rows, _states, _price, high); _show_card(); return
-	var fit := Pattern.pick(rows, _states, w.st.techs, w.st.storage, _price); _cost = fit[0]
+	var fit := Pattern.pick(rows, _states, w.st.techs, w.stock(), _price); _cost = fit[0]
 	for i in rows.size(): if _states[i] == Pattern.FREE and fit[1][i] < Pattern.tier(rows[i]): _lowered += 1
 	_show_card()
 ## Whether all of it was asked, about this way of laying it.
@@ -273,7 +273,7 @@ func _show_card() -> void:
 	var dry := false
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
-		var have: int = w.st.storage.get(k, 0); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
+		var have: int = w.have(k); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
 	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _as_plan.visible = planned; _offer.visible = dry and not planned; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return

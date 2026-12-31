@@ -36,6 +36,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	multitude = "res://scripts/client/features/multitude.gd",
 	flood = "res://scripts/client/features/flood.gd",
 	caravan = "res://scripts/client/features/caravan.gd",
+	harbour = "res://scripts/client/features/harbour.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
 	forts = "res://scripts/client/features/forts.gd",   # after `strongholds`, whose rows it goes by
@@ -266,9 +267,15 @@ func pack_load() -> int:
 	return n
 ## Whether the stores have room for any of it.
 func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
+## The mirror of Sim.stock, and all of it.
+func have(item: String) -> int: return maxi(0, st.storage.get(item, 0) + _yard().get(item, 0))
+func stock() -> Dictionary:
+	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
+	return d
+func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
-	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
+	for k in cost: if have(k) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
 	return ""
 ## The nearest good spice in a claimed field, on the side you come from.
 var _spot := Vector2.INF; var _spot_t := -1e9

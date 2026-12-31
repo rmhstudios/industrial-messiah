@@ -144,6 +144,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
+| `ship_sent` | [name of the garden] | `who` loaded a ship for a friend |
+| `ship_traded` | [name of the garden] | A trade with that garden is done. Nobody is named: it may have been agreed while nobody was here |
 | `robbed` | house | A party took a load of manna |
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
@@ -356,6 +358,14 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, but first who has a place to come down at once. Without one it hangs over where it rose and holds nothing, so that the others can move, and who stood in the ring goes on first. What comes free on its way is its own before anybody on the ground gets it. After a while it looks for a place beside its way too, but only where it could go on to its goal, forward or turned round. Only one hangs in a net: another one goes up only if it leaves the first one its place, or as the second when the first has hung for a minute. The place is looked at again in every tick. If it is torn or taken, the search begins anew, and only where no track is left at all it comes down as it is, broken. If no place on its way has come free after 5 seconds, it comes down where it rose as soon as that is free, whether or not it has a goal or a way to it. Its state is `fly`, `height(id, car)` says how far a car is up, and clients hear of the place with the way. It is saved where it will come down, or as hanging. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
 
 Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
+
+## Ships
+
+The part `harbour` decides which goods go where, the feature shows it, and `scripts/ships.gd` (autoload `Ships`) carries words between the part and RMH Studios. The part never waits and never calls the site. How nothing gets lost is told in "Ships between gardens" in `docs/NETWORKING.md`.
+
+- **Two places for goods of friends.** `lying` is at the quay, `yard` is ashore. `second` carries from one to the other for `Data.ashore(level, crew)` talents' worth a minute. Only `Sim.can_afford` and `Sim.pay` know of the yard, and `World.have` and `World.stock` on the client. So a rule that costs goods asks these and never `storage`. Selling, streams, withdrawing, offerings for a rank and loading ships look at `storage` alone.
+- **`place = "shore"`** asks for dry ground under all of it and open water at `Factory.berth`, along the length of a ship. `Factory.turns` says that such a building stays as it stands.
+- **The ship is a picture.** It lies there when a friend's offer waits or none of ours is out, and finds its way along the river by itself (`_course`).
 
 ## The multitude
 

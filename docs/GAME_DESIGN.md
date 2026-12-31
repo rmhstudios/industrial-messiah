@@ -153,6 +153,14 @@ Whoever is chosen wears horns until the next raid is over, an hour at most. Raid
 
 It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
 
+## Ships of Tarshish
+
+"For the king had at sea a navy of Tharshish with the navy of Hiram." Every garden used to be alone. A harbour lets friends who cannot play on the same evening do something for each other: one loads what they have too much of, the other finds a ship at the quay.
+
+- **It is an offer, not a parcel.** The other crew may agree, haggle or send it back. A gift is an offer that asks for nothing.
+- **It never costs the game its length.** Goods of friends come ashore at a pace that fits the rank, and are of use for building but not for money.
+- **Nobody is a stranger.** There is no list of gardens and no market for all. Whoever has the code is a friend.
+
 ## The multitude
 
 - Ten pilgrims live at every shrine, up to 240 are seen. They walk about, talk, sit, and sing at dusk with lights in their hands. When raiders or serpents come near they hide.

@@ -84,7 +84,7 @@ func lacking(q: Dictionary) -> Dictionary:
 		for i: int in q.open:
 			var r: Array = q.rows[i]; var k := [r[0], Pattern.learnt(r[0], Pattern.tier(r), w.st.techs)]; q.price[k] = q.price.get(k, 0) + 1
 	var need := {}; for k in q.price: var c: Dictionary = w.feature("tablets")._price(k[0], k[1]); for item in c: need[item] = need.get(item, 0) + c[item] * q.price[k]
-	var short := {}; for item in need: var n: int = need[item] - w.st.storage.get(item, 0); if n > 0: short[item] = n
+	var short := {}; for item in need: var n: int = need[item] - w.have(item); if n > 0: short[item] = n
 	return short
 func section(into: VBoxContainer) -> void:
 	_drawn = _seen(); var all := shown(); if all.is_empty(): return

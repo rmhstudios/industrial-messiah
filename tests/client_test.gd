@@ -5,6 +5,7 @@ func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 ## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
 var _now := 0.0
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world of a test waits
 func _process(dt: float) -> void: _now += dt / maxf(Engine.time_scale, 0.01)
 func now() -> int: return int(_now * 1000.0)
 func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < e: await get_tree().process_frame

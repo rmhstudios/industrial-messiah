@@ -78,7 +78,7 @@ For two players or more. It needs the world rule *Blades*. Whoever joins agrees 
 - Walk within 2 m of the other side's banner to take it. Bring it within 3 m of your own base for a point.
 - Strike the other side with [your weapons](combat.md). Whoever yields kneels for 4 seconds at their own base and loses nothing.
 - The banner goes back to its base if its carrier yields, leaves, falls, sits in a vehicle or is carried.
-- The first side with 3 points wins. After 8 minutes the side with more points wins, and even points win nothing.
+- The first side with 3 points wins. After 4 minutes the side with more points wins, and even points win nothing.
 - If everybody of a side leaves, the other wins.
 
 ## The wreath

@@ -124,7 +124,7 @@ func _flag_news(was: Dictionary) -> void:
 	if _brought >= 0.0 and now.points[s] > was.points[s]: _brought = -1.0; _took = -1.0
 	if now.bear[1 - s] == w.my_id: _took = -1.0
 	elif now.bear[1 - s] or was.bear[1 - s] == w.my_id: _took = -1.0; _brought = -1.0
-func _said_took(q: int, k: int) -> void: w.hud.toast("%s took the banner of %s" % ["You" if q == w.my_id else _name(q), Data.HOUSES[now.houses[k]].name], "good" if _side() >= 0 and k != _side() else "bad")
+func _said_took(q: int, k: int) -> void: w.hud.toast("%s took the banner of the %s" % ["You" if q == w.my_id else _name(q), Data.HOUSES[now.houses[k]].name], "good" if _side() >= 0 and k != _side() else "bad")
 func _told_found(id: int) -> void:
 	_got.erase(id); if _sure.has(id): return   # your own find, said long ago
 	w.hud.toast("You are found" if id == w.my_id else "%s is found" % _name(id), "bad" if id == w.my_id else "note")

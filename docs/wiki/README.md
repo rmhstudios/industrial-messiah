@@ -38,7 +38,7 @@ flowchart LR
 | [Items and recipes](items-and-recipes.md) | Every item, its price, what it is made of |
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
-| [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
+| [Trade](trade.md) | Prices, merchants, dreams of plenty and famine, contracts, the Tower of Babel |
 | [Tablets](tablets.md) | Copying what you built |
 
 ## Machines that move

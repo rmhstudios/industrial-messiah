@@ -141,8 +141,9 @@ const KEYS := {"space": KEY_SPACE, "tab": KEY_TAB, "enter": KEY_ENTER, "escape":
 const BUTTONS := {mouse1 = MOUSE_BUTTON_LEFT, mouse2 = MOUSE_BUTTON_RIGHT, mouse3 = MOUSE_BUTTON_MIDDLE, mouse4 = MOUSE_BUTTON_XBUTTON1, mouse5 = MOUSE_BUTTON_XBUTTON2, mwheelup = MOUSE_BUTTON_WHEEL_UP, mwheeldown = MOUSE_BUTTON_WHEEL_DOWN}
 const ALSO := {"kp_0": "kp_ins", "kp_1": "kp_end", "kp_2": "kp_downarrow", "kp_3": "kp_pgdn", "kp_4": "kp_leftarrow", "kp_6": "kp_rightarrow", "kp_7": "kp_home", "kp_8": "kp_uparrow", "kp_9": "kp_pgup", "kp_.": "kp_del", "~": "`", ";": "semicolon", "lshift": "shift", "lctrl": "ctrl", "lalt": "alt", "return": "enter", "delete": "del", "insert": "ins", "esc": "escape"}
 const NEVER := ["`", "escape"]         ## the console itself and the way out of everything
-## The game's own key for each pair, a mouse button below 16. 0: a view of its own.
-const PAIRS := {forward = KEY_W, back = KEY_S, moveleft = KEY_A, moveright = KEY_D, jump = KEY_SPACE, duck = KEY_CTRL, speed = KEY_SHIFT, use = KEY_E, attack = MOUSE_BUTTON_LEFT, attack2 = MOUSE_BUTTON_RIGHT, voicerecord = KEY_N, showscores = 0}
+## The action of the game for each pair, whose key is pressed for it. "": a view of its own.
+const PAIRS := {forward = "walk_on", back = "walk_back", moveleft = "walk_left", moveright = "walk_right", jump = "jump", duck = "sneak", speed = "run", use = "use", attack = "hit", attack2 = "guard", voicerecord = "talk", showscores = ""}
+static func _key_for(pair: String) -> int: var l := Binds.codes(PAIRS[pair]); return l[0] if l[0] else l[1]
 static var binds := {}                 ## key -> line
 static var _names := {}                ## physical code -> key, buttons as negative numbers
 static var _held := {}                 ## bound keys that are down -> [the line they ran, the pairs it began at once]
@@ -230,7 +231,7 @@ static func _sync() -> void:
 	if not now: _real.clear(); _mute.clear(); _owed.clear()   # what is let go meanwhile is not heard here
 	_played = now; var t := Engine.get_process_frames()
 	for n in PAIRS:
-		var x: bool = now and _want.has(n); var code: int = PAIRS[n]
+		var x: bool = now and _want.has(n); var code := _key_for(n)
 		if x != _out.has(n):
 			if x and _down(code): _real[code] = true
 			if x: _out[n] = t

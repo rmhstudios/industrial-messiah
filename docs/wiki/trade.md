@@ -1,17 +1,25 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/client/features/caravan.gd Data.CARAVAN Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS -->
 # Trade
 
-Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one.
+Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](houses-and-raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
 
 ## The mast
 
-Raise one trade mast and press P anywhere: buying and selling work from any distance, and nothing has to be carried. Without a mast you can neither sell nor buy by hand. Contracts, gifts, charters and the Tower of Babel need none.
+Raise one trade mast and press P anywhere, or E at the mast: buying and selling work from any distance, and nothing has to be carried. Without a mast the market does not open, so you also have no way to contracts, gifts and charters. A mast on the back of the [Behemoth](behemoth-village.md) will do. Merchants and the Tower of Babel need none.
+
+| Page | |
+|---|---|
+| Sell | 1, 50, 500 or all of what lies in your stores |
+| Fleet | What harvesters, wheels of eyes and giants cost. You buy them at the Ark and the landing flower |
+| Contracts | [Contracts](#contracts), and [your standing and gifts](#gifts-and-standing) |
+| Charters | [Fields](manna-and-ranks.md#fields) |
+| Buy parts | 10, 50 or 200 at a time, see [Buying](#buying) |
 
 ## Prices
 
 ![The market: each good with its stock, its price and a bar for how much of the full price is left](img/market.jpg)
 
-Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left.
+Every good has a price and a depth, listed under [Items](items-and-recipes.md#items). The bar in the market shows how much of the full price is left. Above the full price it grows longer.
 
 - **Falling.** Once you have sold as many as the depth, the price is down to 37 %. After twice as many it is at 14 %. It falls with every single piece, so selling in small lots brings no more than selling all at once.
 - **Recovering.** The market forgets 63 % of what you have sold every 9 minutes, all the time. Each good has its own price: selling plates does not hurt glass.
@@ -35,10 +43,29 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 2. Find the camp on the map (M), a green dot.
 3. Press **E** in front of them. The line shows the price before and after. If you carry several things, they take the one that gains the most.
 
-- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: with four it is 17 %.
+- Alone, the price rises to about 2.5 times what it is, but never above 125 % of the full price. The more people are in the world, the less one sample does: once the [world has grown](multiplayer.md#a-world-grows-with-its-crew) it adds 28 % with two of you and 15 % with four.
 - Above the full price it sinks back by itself, as fast as a low price recovers.
 - They then move on, at least 250 m away, and do not take the same thing twice in a row.
 - Nothing can be built within 7 m of the camp.
+
+## Seven fat years, seven lean
+
+![The market in lean years: the dream on top, glass and gearsets marked famine at three times their price](img/famine.jpg)
+
+From rank 3 on you are now and then told a dream when you wake in bed. It hints at two goods that will be worth little for a while and then a great deal.
+
+1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after a fall or come into the world. Being called forth by a friend is not waking in bed.
+2. **Read it.** Each of the two goods has a riddle. The words stand in the market for the whole crew until it is all over.
+3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but keep them.
+4. **Sell in the famine.** Then come the seven lean years, another 14 minutes in which both sell for three times their usual price, marked *famine*.
+
+- In the lean years the price falls sooner while you sell: alone the market takes half as much of these two as usual, with four of you a third, with eight about a quarter.
+- Only goods you have made at least 60 of can be meant, never ore, sand, water, manna residue or raw manna.
+- The next dream waits 90 to 130 minutes after the lean years. The first comes 15 to 30 minutes after rank 3.
+- Without a dreamer nothing happens, and nothing is lost.
+- The [day of rest](seventh-day.md) stops the clock. The [flood](flood.md) ends the years.
+- [Merchants](#merchants) raise the price of a good in plenty to half its full price at most, and in a famine only once it has sunk below 125 %.
+- [Contracts](#contracts) and the price of parts you buy stay as they are.
 
 ## Tower of Babel
 
@@ -58,8 +85,9 @@ From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a tim
 2. **Deliver** within 20 minutes. All of it has to lie in your stores at once, and you can deliver from anywhere.
 
 - A contract pays 1.6 times the full price of the goods and does not lower the market price. For a flooded good that is much more than the market gives.
-- Houses ask for what they want and you have already made, more of it the more you have made. If you have made none of that, they ask for plates or gearsets.
-- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8.
+- Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
+- It wants 20 pieces and 6 % of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
+- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8 and [angers the house](houses-and-raids.md#what-angers-them).
 
 ## Gifts and standing
 

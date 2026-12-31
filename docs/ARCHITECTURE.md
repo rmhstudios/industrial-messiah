@@ -111,7 +111,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
-| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
+| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the journal, which the pause menu opens. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
 
 **A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.
 
@@ -159,6 +159,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
+| `dreamed` | | `who` dreamed of fat and lean years |
+| `famine` | [both goods] | `who` is `""`. The lean years begin |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -423,13 +425,15 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
+**A key for the game itself**: one row in `Binds.ROWS` (`scripts/client/binds.gd`) and its name in `Player.command` or, if its kind is `WINDOW`, in `HUD.command`. That is all the page *Keys*, hints and settings files need. Never ask for a `KEY_`: the player may have chosen another. `Binds.of(event)` says which action a key or mouse button belongs to, `Player.key(a)` and `Player.held(a)` whether it is down. `ALSO` holds other names of the same key for hints, such as `climb` for `jump`. Only what the player has changed is saved, so a new default reaches everybody who has not. If they already use that key for something else, theirs wins and the new action starts without one.
+
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
 
 ```gdscript
 static var EXTRA := {
-	dye = [KEY_U, "x", false],      # U, or View + X
-	tablets = [KEY_O, "l3", true],  # opens a window, so it also counts while another is open
-	jawbone = [KEY_4, "swap", false],  # no button of its own: Y does it too, hints say Y
+	dye = [KEY_U, "x", false, "Dye your robe"],      # U, or View + X
+	tablets = [KEY_O, "l3", true, "Tablets"],  # opens a window, so it also counts while another is open
+	jawbone = [KEY_4, "swap", false, "Jawbone"],  # no button of its own: Y does it too, hints say Y
 }
 ```
 

@@ -171,23 +171,30 @@ func test_hush() -> void:
 	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
 	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
-## Settings of older versions: the paint used to be one option, then a switch.
-func test_old_paint() -> void:
-	var S = Settings.get_script(); var P := Settings.Paint
-	var olds := [[{brush = 0}, P.OFF, false], [{brush = 1}, P.WORLD, false], [{brush = 2}, P.WORLD, true], [{canvas = false, fine = true}, P.OFF, true], [{canvas = true, fine = false}, P.WORLD, false], [{brush = 0, canvas = true, fine = false}, P.WORLD, false], [{}, "none", "none"]]
-	for i: int in P.values(): olds.append([{canvas = i, fine = true}, i, true]); olds.append([{brush = 2, canvas = i, fine = false}, i, false])
-	for t in olds:
-		var c := ConfigFile.new(); for k in t[0]: c.set_value("options", k, t[0][k])
-		S._carry(c); var x = c.get_value("options", "canvas", "none"); ok(typeof(x) == typeof(t[1]) and x == t[1] and c.get_value("options", "fine", "none") == t[2], "%s becomes %s" % [t[0], c.encode_to_text()])
+## The calm picture is what everybody gets: no preset lays paint on, and nothing saved by an older version does.
+func test_calm() -> void:
+	var D: Dictionary = Settings.DEFS; ok(D.dabs[3] == Settings.Paint.OFF and D.dabs[5].all(func(x): return x == Settings.Paint.OFF), "no preset paints strokes"); ok(not D.has("canvas") and not D.has("brush"), "older choices are let go")
+	ok(D.wiggle[3] == false and D.wiggle[5].is_empty(), "outlines hold still unless somebody asks for it")
+	var w := world(); var kept := Settings.v.duplicate(); for on: bool in [false, true, false]: Settings.v.wiggle = on; Settings.apply(); await frames(2); ok(w.ink.get_shader_parameter("wiggle") == float(on), "the switch reaches the pen: %s" % on)
+	Settings.v = kept; Settings.apply(); leave(w)
+	for q: Array in [["ink", "beat"], ["post", "round_"]]:   # beat: only with the switch. round_: light under water
+		var lines := Array(FileAccess.get_file_as_string("res://shaders/%s.gdshader" % q[0]).split("\n")).filter(func(l): return "TIME" in l.get_slice("//", 0) and not q[1] in l); ok(lines.is_empty(), "%s holds still: %s" % [q[0], lines])
+## No preset shifts the picture from frame to frame, and whoever chose that keeps it only below full size.
+func test_still_edges() -> void:
+	var D: Dictionary = Settings.DEFS; ok(D.upscaler[5].all(func(x): return x < 2) and D.aa[5].all(func(x): return x != 3), "presets hold still"); var kept := Settings.v.duplicate(); var was := [Settings.auto, Settings.preset]; Settings.auto = false; Settings.v.dynres = false
+	var vp := SubViewport.new(); vp.size = Vector2i(320, 180); add_child(vp)
+	for q in [[2, 1.5, 0, Viewport.SCALING_3D_MODE_BILINEAR, 1.0, Viewport.SCREEN_SPACE_AA_SMAA], [2, 1.0, 1, Viewport.SCALING_3D_MODE_BILINEAR, 1.0, Viewport.SCREEN_SPACE_AA_FXAA], [2, 0.7, 0, Viewport.SCALING_3D_MODE_FSR2, 0.7, Viewport.SCREEN_SPACE_AA_DISABLED], [1, 0.77, 2, Viewport.SCALING_3D_MODE_FSR, 0.77, Viewport.SCREEN_SPACE_AA_SMAA], [0, 1.5, 0, Viewport.SCALING_3D_MODE_BILINEAR, 1.5, Viewport.SCREEN_SPACE_AA_DISABLED]]:
+		Settings.v.upscaler = q[0]; Settings.v.scale = q[1]; Settings.v.aa = q[2]; Settings.view(vp); ok(vp.scaling_3d_mode == q[3] and is_equal_approx(vp.scaling_3d_scale, q[4]) and vp.screen_space_aa == q[5] and not vp.use_taa, "%s: %s %s %s" % [q, vp.scaling_3d_mode, vp.scaling_3d_scale, vp.screen_space_aa])
+	vp.queue_free(); Settings.v = kept; Settings.auto = was[0]; Settings.preset = was[1]; Settings.apply()
 ## Paint texture, back and forth while playing: only `Screen` has the pass and its dabs, only `World` the strokes on things.
 func test_paint() -> void:
-	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.canvas = P.OFF; Settings.apply(); await frames(3)
+	var w := world(); var kept := Settings.v.duplicate(); var P := Settings.Paint; var seen := DisplayServer.get_name() != "headless"; Settings.v.rt = 0; Settings.v.post = 0.8; Settings.v.dabs = P.OFF; Settings.apply(); await frames(3)
 	for i: int in [P.OFF, P.SCREEN, P.WORLD, P.SCREEN, P.OFF, P.WORLD, P.OFF, P.SCREEN]:
-		Settings.v.canvas = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
+		Settings.v.dabs = i; Settings.apply(); await frames(3); var on := i == P.SCREEN; var m := w._pm; var c := get_viewport().get_camera_3d(); var name_: String = P.find_key(i)
 		ok(m.get_shader_parameter("paint") == (1.0 if on else 0.0) and m.get_shader_parameter("strength") == 0.8 and w.post.visible, "%s: painted on the screen %s" % [name_, m.get_shader_parameter("paint")])
 		ok((c.compositor != null and c.compositor.compositor_effects.has(w.daubs)) == on, "%s: dabs only on the screen" % name_); ok(Settings.strokes() == (0.8 if i == P.WORLD else 0.0), "%s: strokes on things %s" % [name_, Settings.strokes()])
 		ok((m.get_shader_parameter("held") == true) == (on and seen) and (m.get_shader_parameter("seeds_a") != null) == (on and seen), "%s: held %s" % [name_, m.get_shader_parameter("held")])   # without a screen nothing is ever laid out
-	for i: int in P.values(): Settings.v.canvas = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
+	for i: int in P.values(): Settings.v.dabs = i; Settings.v.post = 0.0; Settings.apply(); await frames(2); ok(Settings.strokes() == 0.0 and not w.post.visible and w._pm.get_shader_parameter("held") != true, "the bare picture has no strokes")
 	Settings.v = kept; Settings.apply(); leave(w)
 ## Speed and blows widen the view for a moment. Strokes on things keep the size the view at rest asks for, and the sky has the same lens as the ground.
 func test_paint_lens() -> void:
@@ -578,6 +585,35 @@ func test_market_covenant() -> void:
 			var k: Variant = Data.ITEMS.find_key(Data.ITEMS.values().filter(func(d): return d.name == l.text).pop_back()); if k == null: continue
 			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
 		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
+## A field and a table: how high the crops stand, what the use key says and does there, and a feast that shows and makes you quick.
+func test_farm() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("farm"); var p := w.player; p.control = true; p.dead = false; var at := Vector2i(60, 60); var id := 1 << 20; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes())
+	for q in [["field", at], ["hive", at + Vector2i(4, 0)], ["fold", at + Vector2i(7, 0)], ["table", at + Vector2i(0, 5)]]: id += 1; w.placed([id, q[0], q[1], 0, 9.0, "", ""], false)
+	var b: Factory.B = w.fac.of("field")[0]; var hive: Factory.B = w.fac.of("hive")[0]; var fold: Factory.B = w.fac.of("fold")[0]; var table: Factory.B = w.fac.of("table")[0]; var pack := func(x: Dictionary) -> void: w.my_stat()[3] = x
+	var row := func(o: Factory.B, high: int, ripe: int) -> PackedByteArray: var r := PackedByteArray(); r.resize(Farm.ROW); r.encode_u32(0, o.id); r[4] = high; r[5] = ripe; return r
+	ok(b.data.full == f.SOWN and is_equal_approx(w.builds._state(b.id).r, f.SOWN), "sown and low"); f.swift(row.call(b, 255, 7)); for i in 90: f.step(0.02)
+	ok(is_equal_approx(b.data.full, 1.0) and b.data.ripe == 7 and is_equal_approx(w.builds._state(b.id).r, 1.0), "it stands as high as the host says: %s" % b.data.full); f.swift(row.call(b, 250, 7)); ok(absf(b.data.full - 250.0 / 255.0) < 0.001, "small steps at once")
+	f.swift(PackedByteArray([1, 2, 3])); f.swift(row.call(table, 9, 9)); ok(table.data.get("full", 0.0) == 0.0 and not table.data.has("ripe"), "nonsense is passed over")
+	# what the key does there
+	p.pos = w.terrain.at(b.center()); pack.call({}); var t: Dictionary = f.offer(b); ok(t.get("use", "") == "tend" and t.text == "Harvest 7 wheat", "ripe: %s" % t); p.pos = w.terrain.at(b.center() + Vector2(30, 0)); ok(f.offer(b).is_empty() and f.word(b) == "7 ripe", "from afar one only sees it: %s" % f.word(b)); p.pos = w.terrain.at(b.center())
+	pack.call({plate = w.pack_max()}); ok(f.offer(b) == {text = "Wheat field   7 ripe, your pack is full"}, "no room: %s" % f.offer(b)); pack.call({plate = w.pack_max() - 3}); ok(f.offer(b).text == "Harvest 3 wheat", "room for three"); pack.call({plate = 5})
+	var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null   # as a guest
+	t = f.offer(b); t.b = b; ok(f.use(t) and w.my_stat()[3] == {plate = 5, wheat = 7}, "in the pack at once: %s" % w.my_stat()[3]); ok(f.offer(b).is_empty(), "once is enough"); f.swift(row.call(b, 255, 7)); ok(b.data.ripe == 0, "what the host said before counts no more")
+	for i in 90: f.step(0.02)
+	ok(is_equal_approx(b.data.full, f.SOWN), "cut: %s" % b.data.full); f.swift(row.call(b, 90, 0)); w.stuck = {b.id: Data.IDX.water}; ok(f.offer(b).get("text", "") == "Water", "dry: %s" % f.offer(b)); w.stuck = {}; w.builds.active = {b.id: true}; ok(f.offer(b).is_empty(), "it grows, there is nothing to do")
+	p.pos = w.terrain.at(fold.center()); w.stuck = {fold.id: Data.IDX.wheat}; w.st.storage.wheat = 0; ok(f.offer(fold).get("text", "") == "Feed", "out of the pack"); pack.call({}); ok(f.offer(fold).is_empty(), "nothing to feed them"); w.st.storage.wheat = 9; ok(f.offer(fold).get("use", "") == "tend", "out of the stores"); w.stuck = {}
+	ok(f.blossoms(hive) == 1 and f.word(hive) == "1 of 4 blossoms", "a hive says what it lacks: %s" % f.word(hive)); f.swift(row.call(hive, 80, 0)); ok(hive.data.full == 1.0 and f.hum(w.terrain.at(hive.center())).size() == 3, "bees about it"); w.gone(b.id, false); ok(f.word(hive) == "no blossoms within 20 m", "none left: %s" % f.word(hive)); f.swift(row.call(hive, 80, 0)); for i in 60: f.step(0.02)
+	ok(hive.data.full == 0.0 and f.hum(w.terrain.at(hive.center())).is_empty(), "they stay at home")
+	# a feast
+	p.pos = w.terrain.at(table.center() + Vector2(0, 4)); w.st.storage.merge({bread = 1, wine = 5, honey = 5}, true); ok(f.offer(table) == {text = "Feast table   needs 2 bread"}, "too little: %s" % f.offer(table)); w.st.storage.bread = 5; t = f.offer(table); ok(t.get("use", "") == "feast" and t.text == "Eat" and t.cost == Data.FEAST.cost, "there is enough")
+	t.b = table; f.use(t); ok(w.st.storage.bread == 3 and w.st.storage.wine == 4 and w.st.storage.honey == 4, "out of the stores at once: %s" % w.st.storage.bread); ok(f.offer(table) == {text = "You have eaten"}, "one meal each"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	var me: String = w.my_stat()[1]; ok(f.pace() == 1.0 and f.might() == 1.0 and not f._gauge.visible, "not yet"); ok(f.on("feast", [me, table.id, 1]) and table.data.full == 1.0, "the table is laid"); f.state({fed = {me: 600.0, "B": 9.0}, tables = [table.id]}); f.step(0.5)
+	ok(f._gauge.visible and w.hud.keep_vitals and f._left.text == "9:59" and f.pace() == Data.FEAST.pace and f.might() == Data.FEAST.might, "it does you good: %s" % f._left.text); f.state({fed = {me: 750.0}, tables = [table.id]}); f.step(0.0); ok(is_equal_approx(f._ring.value, 1.0), "more with a friend")
+	w.feature("fruit").state({curses = {toil = 50.0}}); w.feature("fruit").step(0.1); f.state({}); f.step(0.1); ok(not f._gauge.visible and w.hud.keep_vitals and f.pace() == 1.0 and table.data.full == 0.0, "over, the curse stays"); w.feature("fruit").state({}); w.feature("fruit").step(0.1); f.step(0.1); ok(not w.hud.keep_vitals, "nothing left on the sill")
+	f._t += 9.0; f.state({}); ok(f.offer(table).get("text", "") == "Eat", "and there may be another")
+	# with the real rules
+	var o: Factory.B = s.fac.add("vineyard", at + Vector2i(-6, 0), 0); w.placed([o.id, "vineyard", o.pos, 0, 9.0, "", ""], false); o.out = {grape = 9}; s.players[1].pos = w.terrain.at(o.center()); s.players[1].pack = {}; p.pos = s.players[1].pos; s.parts.farm._n = 0; f.swift(s.parts.farm.swift(s.players[1])); var v: Factory.B = w.fac.all[o.id]; pack.call({}); t = f.offer(v); t.b = v
+	ok(t.get("text", "").begins_with("Harvest 9 grapes"), "what is ripe there: %s" % t); f.use(t); ok(s.players[1].pack == {grape = 9} and o.out.is_empty() and o.inv.get("water", 0) == 3 * Data.FARM.tend, "picked and watered: %s %s" % [s.players[1].pack, o.inv]); leave(w)
 ## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
 func test_merchants() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); var till := func() -> void: for i in 300: if not part.at.is_finite(): part._look()   # one lot a second, flat rock that nobody holds is rare

@@ -7,12 +7,15 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes breath, which rock gives back while you hang still. Space leaps off, Ctrl lets go."],
 		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
 		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
 		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
+		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
+		["Feasts", "Whoever eats at the same table runs faster and strikes harder for a while, and longer with every guest."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
@@ -24,6 +27,8 @@ const ALL := [
 		["People and beasts move as often as the picture", "They changed their pose 12 times a second, like in a painted film. Drawn movement in the settings brings that back."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
+		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],

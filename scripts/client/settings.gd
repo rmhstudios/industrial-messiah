@@ -9,10 +9,10 @@ signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
-enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
+enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
 const DEFS := {
-	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
+	upscaler = ["Upscaling", "Display", "opt", 1, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 1, 1, 0], "FSR 2.2 and MetalFX Temporal make thin lines shimmer. MetalFX needs a Mac."],
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
@@ -21,7 +21,7 @@ const DEFS := {
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
-	aa = ["Edge smoothing", "Display", "opt", 0, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 0, 0, 0], "Leave off with FSR 2.2, which already does it."],
+	aa = ["Edge smoothing", "Display", "opt", 2, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 2, 2, 2], "Leave off with FSR 2.2, which already does it. TAA makes thin lines shimmer."],
 	bg = ["Limit to 15 fps in background", "Display", "bool", true, [], [], ""],
 	shadow = ["Shadow quality", "Lighting", "opt", 3, ["Off", "Low", "Medium", "High", "Ultra"], [0, 1, 2, 3, 4], ""],
 	shadow_dist = ["Shadow distance", "Lighting", "range", 260, [40, 600, 1], [60, 90, 160, 260, 420], ""],
@@ -46,7 +46,8 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Streams, partings of waters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
+	dabs = ["Paint texture", "World", "opt", Paint.OFF, ["Off", "Screen", "World"], [Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF], "Brush strokes over everything. Screen paints the whole picture, World the things themselves."],
+	wiggle = ["Wiggling outlines", "World", "bool", false, [], [], "Lines are drawn anew 8 times a second. Only on what is near, so nothing far away flashes."],
 	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
@@ -101,7 +102,6 @@ func _ready() -> void:
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
 	_known = _good or _read(c, PATH + ".bak"); if _known:
-		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
@@ -110,18 +110,15 @@ func _ready() -> void:
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
+	elif preset >= 0: use_preset(preset, false, false)   # what a preset means may have changed with the version
 	apply()
 
-## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while.
-static func _carry(c: ConfigFile) -> void:
-	var b = c.get_value("options", "brush", -1); var x = c.get_value("options", "canvas", -1)
-	if x is bool: c.set_value("options", "canvas", Paint.WORLD if x else Paint.OFF)
-	elif b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", Paint.WORLD if b > 0 else Paint.OFF); c.set_value("options", "fine", b > 1)
+## The paint texture was `brush` up to 0.5.1 and `canvas` up to 0.6.0, on by default: too restless a picture. What was saved under those names is let go on purpose, so that it is calm once for everybody.
 
 ## How the finished picture is painted, for every material of post.gdshader.
-func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.dabs == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
 ## How strongly things show strokes of their own: the global `strokes` of the surface shaders, see `apply`. Without the painter the picture stays bare.
-func strokes() -> float: return v.post if v.canvas == Paint.WORLD else 0.0
+func strokes() -> float: return v.post if v.dabs == Paint.WORLD else 0.0
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false
@@ -174,7 +171,6 @@ func put(k: String, val) -> void:
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand; rests = false
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
-	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
 
 func apply() -> void:
@@ -200,12 +196,14 @@ func rest(x: bool, why := "") -> void:
 func view(vp: Viewport) -> void:
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto or v.gen > 0); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
-	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if up > 0 or auto else v.scale)
+	# These two shift the picture by a part of a pixel from frame to frame and mix it with the ones before, but not where outlines are: those jump. At full size there is nothing to upscale, so nobody has to put up with that
+	var smooth: int = v.aa; if up in [2, 4] and v.scale >= 1.0 and not (auto or v.dynres): up = 0; smooth = 2 if smooth in [0, 3] else smooth
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if v.upscaler > 0 or auto else v.scale)
 	vp.fsr_sharpness = 0.3
-	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.aa] if v.aa < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.use_taa = v.aa == 3 and up != 2 and up != 4
-	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][v.aa - 4] if v.aa > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
+	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][smooth] if smooth < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = smooth == 3 and up != 2 and up != 4
+	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][smooth - 4] if smooth > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
 func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
 ## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame

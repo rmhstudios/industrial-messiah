@@ -34,6 +34,53 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## Milk and honey. On living land it grows, by hand or by stream, on withered land it does not.
+func farm_sim(rows: Array) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.parts.land.fix(1.0); s.storage = {}
+	for r in rows: s.fac.add(r[0], r[1], r[2] if r.size() > 2 else 0)
+	s._count_buildings(); s.parts.farm.second(); s.parts.land._feel(); return s
+func grow(s: Sim, seconds: float) -> void: for i in int(seconds * 10.0): s.fac.tick(0.1)
+func test_farm_tended() -> void:
+	var F := Data.FARM; var s := farm_sim([["field", Vector2i(10, 10)]]); var b: Factory.B = s.fac.of("field")[0]; var p: Sim.P = s.players[1]; p.pack = {}
+	grow(s, 40.0); ok(b.out.is_empty() and not b.active, "nothing without water"); p.pos = s.terrain.at(b.center() + Vector2(30, 0)); s.request(1, "tend", [b.id]); ok(b.inv.is_empty(), "not from afar")
+	p.pos = s.terrain.at(b.center() + Vector2(4, 0)); s.parts.plagues.now = {kind = "blood", on = true}; s.request(1, "tend", [b.id]); ok(b.inv.is_empty(), "nor with blood"); s.parts.plagues.now = {}
+	for a in [[], [null], ["x"], [9999]]: s.request(1, "tend", a)
+	p.pos = s.terrain.at(b.center() + Vector2(4, 0)); s.request(1, "tend", [b.id]); ok(b.inv.get("water", 0) == Data.RECIPES.wheat.input.water * F.tend, "watered"); s.request(1, "tend", [b.id]); ok(b.inv.water == 2 * F.tend, "and no more than that")
+	grow(s, 30.0 / F.alone + 1.0); ok(b.out.get("wheat", 0) == 4, "a harvest without bees takes longer: %s" % b.out); grow(s, 30.0 * 14 / F.alone); ok(b.out.wheat == b.def.cap, "it stands until somebody comes, %s" % b.out)
+	p.pack = {plate = s.pack_max(p) - 10}; s.request(1, "tend", [b.id]); ok(p.pack.wheat == 10 and b.out.wheat == b.def.cap - 10, "as much as they can carry"); p.pack = {}; s.request(1, "tend", [b.id]); ok(p.pack == {wheat = b.def.cap - 10} and b.out.is_empty(), "the rest")
+	p.dead = 3.0; b.out = {wheat = 5}; s.request(1, "tend", [b.id]); ok(b.out.wheat == 5, "not the dead"); p.dead = 0.0; b.out = {}
+	s.parts.land.fix(0.2); var had: float = b.prog; grow(s, 40.0); ok(b.prog == had and b.out.is_empty() and not b.active, "withered land bears nothing"); ok(Array(s.fac.nat.stuck()).has(-6), "and it says so")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.of("field")[0].inv == b.inv and is_equal_approx(t.fac.of("field")[0].prog, b.prog), "kept as it stands")
+	s.parts.land.fix(1.0); var f := farm_sim([["fold", Vector2i(10, 10)]]); var o: Factory.B = f.fac.of("fold")[0]; var q: Sim.P = f.players[1]; q.pos = f.terrain.at(o.center() + Vector2(5, 0)); q.pack = {wheat = 10}; f.storage = {wheat = 15}
+	f.request(1, "tend", [o.id]); ok(q.pack.is_empty() and f.storage.wheat == 0 and o.inv == {wheat = 25, water = 32}, "the flock eats from the pack, then from the stores: %s" % o.inv); grow(f, 21.0); ok(o.out.get("milk", 0) == 2, "milk")
+func test_farm_bees() -> void:
+	var s := farm_sim([["hive", Vector2i(10, 10)]]); var h: Factory.B = s.fac.of("hive")[0]; grow(s, 25.0); ok(h.out.is_empty(), "no blossom, no honey"); ok(s.fac.pace(h.id) == 0.0, "they stay at home")
+	s.fac.add("field", Vector2i(13, 10), 0); s.fac.add("grove", Vector2i(10, 13), 0); s.parts.farm.second(); s.parts.land._feel(); ok(s.fac.pace(h.id) == 0.5 and s.fac.pace(s.fac.of("field")[0].id) == 1.0, "two of four"); grow(s, 41.0); ok(h.out.get("honey", 0) == 1, "honey, %s" % h.out)
+	s.fac.add("solar", Vector2i(60, 60), 0); s.parts.farm.second(); ok(s.fac.pace(h.id) == 0.5, "not from afar"); s.fac.remove(h); s.parts.farm.second(); ok(s.fac.pace(s.fac.of("field")[0].id) == Data.FARM.alone, "without them it is slower")
+## Water comes by one stream, the harvest goes by another.
+func test_farm_streams() -> void:
+	var s := farm_sim([["field", Vector2i(10, 10)], ["belt1", Vector2i(8, 11)], ["belt1", Vector2i(9, 11)], ["belt1", Vector2i(13, 11)], ["crate", Vector2i(14, 11)]]); var c: Factory.B = s.fac.of("crate")[0]
+	var spring := s.fac.at(Vector2i(8, 11))
+	for i in 1400:
+		if spring.item == "": spring.item = "water"
+		s.fac.tick(0.1)
+	ok(c.inv.get("wheat", 0) >= 8, "nobody was there: %s" % c.inv); var bake := farm_sim([["bakehouse", Vector2i(10, 10)]]); ok(Factory._air(bake.fac.of("bakehouse")[0]) == 0.0, "an oven that does not wither")
+func test_feast() -> void:
+	var T := Data.FEAST; var s := farm_sim([["table", Vector2i(10, 10)]]); var b: Factory.B = s.fac.of("table")[0]; s.join(2, "B"); var a: Sim.P = s.players[1]; var c: Sim.P = s.players[2]; var got := []; s.emit = func(m, d, to = 0): if m == "ach": got.append([d, to])
+	var f: Farm = s.parts.farm; for p: Sim.P in [a, c]: p.pos = s.terrain.at(b.center() + Vector2(4, 0))
+	s.request(1, "feast", [b.id]); ok(f.fed.is_empty(), "nothing to eat"); s.storage = {bread = 6, wine = 6, honey = 6}; s.request(1, "feast", [b.id]); ok(f.fed == {A = T.time} and s.storage == {bread = 4, wine = 5, honey = 5}, "alone: %s" % f.fed)
+	s.request(1, "feast", [b.id]); ok(s.storage.bread == 4, "once"); ok(f.might(a) == T.might and f.might(c) == 1.0, "only who has eaten")
+	for i in 30: f.second()
+	s.request(2, "feast", [b.id]); ok(f.fed == {A = T.time + T.more, B = T.time + T.more} and ["feast", 1] in got and ["feast", 2] in got, "a second guest does both good")
+	for i in int(T.together) + 1: f.second()
+	ok(f.tables.is_empty() and not f.state().has("tables"), "the table is bare again"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.farm.fed == f.fed, "kept"); f.take({fed = {"A": "x", "B": INF, "C": -1.0, 4: 2.0}}); ok(f.fed.is_empty(), "nonsense is not believed")
+func test_farm_reckoned() -> void:
+	var p := Reckon.plan("bread", 12.0, 2.0); var q := Reckon.plan("bread", 12.0); var field := func(r): return r.made.filter(func(m): return m[1] == "field")[0][2]
+	ok(field.call(p) == field.call(q) and field.call(q) > 0.0, "crops do not hurry with the machines: %s %s" % [field.call(p), field.call(q)])
+func test_farm_told() -> void:
+	var s := farm_sim([["field", Vector2i(10, 10)], ["vineyard", Vector2i(200, 200)]]); var b: Factory.B = s.fac.of("field")[0]; s.players[1].pos = s.terrain.at(b.center()); b.out = {wheat = 7}; s.parts.farm._n = 0; var r: PackedByteArray = s.parts.farm.swift(s.players[1])
+	ok(r.size() == Farm.ROW and r.decode_u32(0) == b.id and r[4] == 255 and r[5] == 7, "only what is near"); ok(Farm.high(0, 0.0) < Farm.high(0, 0.5) and Farm.MOST * Farm.ROW <= 1200, "it grows")
+
 ## Ships to friends. The site is made up here, see tests/online.py for one that answers: `sea` is what it would say.
 func quay() -> Array:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "Ada"); s.level = 5; var b := s.fac.add("harbour", Vector2i(12, 12), 0); s._count_buildings(); s.players[1].pos = s.terrain.at(b.center()); var h: Harbour = s.parts.harbour; h.settle("own"); h.kept = h.serial
@@ -285,6 +332,18 @@ class Ear extends Part:
 	func _init(to: Array) -> void: l = to
 	func heard(what: String, who: String, data: Array) -> void: l.append([what, who, data])
 
+## Only parts that have an answer are asked. Whoever comes or goes is seen at once, also one that a test takes out by hand, or puts in the place of another.
+class Loud extends Ear:
+	func _init() -> void: super([])
+	func mod(key: String) -> float: return 3.0 if key == "sun" else 1.0
+func test_having() -> void:
+	var s := sim(); var all: Array = s.parts.values()
+	for what: StringName in [&"mod", &"tick", &"second", &"heard", &"noises", &"state", &"safe", &"spare", &"pack_room"]:
+		var l := s.having(what); ok(l == all.filter(func(q): return q in l) and l.size() < all.size(), "%s: %d of %d, in their order" % [what, l.size(), all.size()])
+		for q: Part in all: if not q in l: ok(not RegEx.create_from_string("(?m)^func %s\\(" % what).search((q.get_script() as Script).source_code), "%s has a %s of its own" % [q.id, what])
+	ok(not s.parts.land in s.having(&"mod") and s.parts.land in s.having(&"tick"), "the land ticks and has no mod")
+	var was := s.mod("sun"); var l := Loud.new(); s.add_part("loud", l); ok(l in s.having(&"mod") and l in s.having(&"heard") and not l in s.having(&"tick") and is_equal_approx(s.mod("sun"), was * 3.0), "a new one, and what it has from the one it is made of")
+	s.add_part("loud", Ear.new([])); ok(not s.having(&"mod").any(func(q): return q.id == "loud"), "another in its place"); s.add_part("loud", l); s.parts.erase("loud"); s.mods_changed(); ok(not l in s.having(&"mod") and s.mod("sun") == was, "and gone")
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share
@@ -6631,6 +6690,8 @@ func _works(n: Sim, b: Factory.B, had: Dictionary) -> bool:
 		"grove": n.parts.land.fix(0.5); n.parts.land.fix(-1.0); run(n, 120.0); return n.parts.land.at(c) > 0.55
 		"refinery": return made.call("refined", {raw_spice = 30})
 		"worm_pen": return made.call("bile", {feed = 10})
+		"field", "vineyard", "fold": n.parts.land.fix(1.0); b.inv = {water = 8, wheat = 8}; run(n, 45.0); return n.fac.made.get(Data.recipes_for(b.type)[0], 0) > 0
+		"bakehouse": return made.call("bread", {wheat = 8, water = 4})
 		"seller": n.fac.add("crate", b.pos + Vector2i(-6, 0), 0); b.inv = {plate = 50}; run(n, 20.0); return n.credits > had.credits
 		"solar": run(n, 1.0); return n.fac.gen > had.gen
 		"generator", "reactor": b.inv = {fuel = 10} if b.type == "generator" else {canned = 10}; run(n, 2.0); return n.fac.gen > had.gen
@@ -6855,7 +6916,7 @@ func test_console_complete() -> void:
 	ok(c.complete("toggle cl_fo") == [["toggle cl_fog", ""], ["toggle cl_fov", ""]] and c.complete("toggle cl_fog h") == [["toggle cl_fog high", ""]] and c.complete("unalias cl_foa") == [["unalias cl_foam", ""]] and c.complete("help cl_fork") == [["help cl_fork", ""]], "its own"); ok(c.complete("echo c") == [] and c.complete("nothing c") == [], "no arguments known")
 	for i in 600: c.add_var("%s_name_%d" % [["cl", "sv", "r", "mat"][i % 4], i], str(i), "Help", 0, {read = func(): return str(i)})
 	c.complete("c"); var worst := 0; for l in ["c", "s", "cl_name_1", "say x; mat_name_59", "toggle s", "zz"]: var best := 1000000; for i in 5: var t := Time.get_ticks_usec(); c.complete(l); best = mini(best, Time.get_ticks_usec() - t); worst = maxi(worst, best); if i == 4: print("  complete '%s': %d us, %d rows" % [l, best, c.complete(l).size()])
-	ok(worst < 3000, "in no time: %d us" % worst)   # a tenth of that by itself, but other tests run on the same cores
+	ok(worst < 30000, "in no time: %d us" % worst)   # a hundredth of that by itself. Only for what grows far too fast: machines and what else runs on them differ by ten times
 
 func test_console_flood() -> void:
 	var log := []; var c := cvars(log); var t := Time.get_ticks_msec()
@@ -7148,7 +7209,7 @@ func test_held_never() -> void:
 	s = held_(1, 5, "swords")[0]; run(s, 3); ok(s.parts.strongholds.state() == {} and s.fac.holder(s.terrain.outposts[1]) == "", "swords into plowshares")
 	s = held_()[0]; s.parts.sabbath.begin(); run(s, 0.3); ok(s.parts.strongholds.state().at.size() == 7, "the seventh day drives nobody out")
 func test_spoils() -> void:
-	var H := Data.HELD; ok(Data.SPOILS == ["blade_shard", "shroud", "quill", "ember", "seal", "fang"] and Data.ITEMS.keys().slice(-6).map(func(k): return String(k)) == Data.SPOILS, "the last six, so that no number of a thing has moved: %s" % [Data.ITEMS.keys().slice(-6)]); ok(H.leaves.keys().all(func(k): return Data.ENEMIES.has(k)), "of enemies there are")
+	var H := Data.HELD; ok(Data.SPOILS == ["blade_shard", "shroud", "quill", "ember", "seal", "fang"] and Data.ITEMS.keys().slice(Data.IDX.wheat - 7, Data.IDX.wheat - 1).map(func(k): return String(k)) == Data.SPOILS, "six in a row, and what came later is behind them, so that no number of a thing has moved"); ok(H.leaves.keys().all(func(k): return Data.ENEMIES.has(k)), "of enemies there are")
 	for k in Data.SPOILS:
 		ok(not k in Data.BUYABLE and Data.ITEMS[k].value <= 10.0 and Data.HOUSES.all(func(o): return not k in o.wants), "%s: nobody asks for it" % k); for r in Data.RECIPES: ok(not Data.RECIPES[r].input.has(k) and not Data.RECIPES[r].output.has(k), r)
 		for o: Dictionary in [Data.BUILDINGS, Data.TECHS]: for b in o: ok(not (o[b].get("cost", {}) is Dictionary and o[b].get("cost", {}).has(k)), "%s costs no %s" % [b, k])
@@ -7749,7 +7810,7 @@ func test_arms_table() -> void:
 	for k in Data.WEAPONS: for t in range(1, 6): var x := Arms.byte(k, t); ok(x < 256 and Arms.named(x & 31) == k and x >> 5 == t, "the byte of %s %d" % [k, t])
 	ok(Arms.byte("", 1) == 0 and Arms.named(0) == "" and Arms.named([]) == "", "none")
 	for d: Dictionary in Data.IMBUE.values() + Data.ARM_TIERS: for i in d.get("goods", {}): ok(Data.ITEMS.has(i), "needs " + i)
-	ok(Data.ITEMS.keys()[-1] == "fang" and "fang" in Data.SPOILS and not "fang" in Data.BUYABLE, "the tooth is last, and nobody sells it")
+	ok(Data.IDX.fang == Data.IDX.wheat - 1 and "fang" in Data.SPOILS and not "fang" in Data.BUYABLE, "only what came later is behind the tooth, and nobody sells it")
 func test_arms_state() -> void:
 	var s := sim(); s.gear = {}; var p := s.join(1, "Ada"); var a: Arms = s.parts.arms
 	ok(a.row("Ada") == {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []} and s.slow_state().parts.arms.Ada == a.row("Ada"), "everybody has the sword")
@@ -8030,7 +8091,7 @@ func test_reckon() -> void:
 		p = Reckon.plan(k, 7.0, 1.3); var sum := {k: -7.0}; for i in p.ores: sum[i] = sum.get(i, 0.0) + p.ores[i]; ok(p.ores[i] > 0.0 and not Data.RECIPES.has(i), "%s: %s is dug" % [k, i])
 		for i in p.over: sum[i] = sum.get(i, 0.0) - p.over[i]; ok(p.over[i] > 0.0, "%s leaves some %s" % [k, i])
 		for q in p.made:
-			var d: Dictionary = Data.RECIPES[q[0]]; ok(q[2] > 0.0 and q[1] == d.machine and near.call(q[2] * 60.0 / d.time * 1.3, q[3]), "%s: enough machines for %s" % [k, q[0]])
+			var d: Dictionary = Data.RECIPES[q[0]]; ok(q[2] > 0.0 and q[1] == d.machine and near.call(q[2] * 60.0 / d.time * (1.0 if Data.BUILDINGS[q[1]].kind == "grower" else 1.3), q[3]), "%s: enough machines for %s" % [k, q[0]])
 			for i in d.output: sum[i] = sum.get(i, 0.0) + q[3] * d.output[i]
 			for i in d.input: sum[i] = sum.get(i, 0.0) - q[3] * d.input[i]
 		ok(sum.values().all(func(x): return absf(x) < 0.01), "%s adds up: %s" % [k, sum])

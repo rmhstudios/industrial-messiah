@@ -23,7 +23,7 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download the game from [Releases](../../releases/latest). Whoever wants to try what is not finished takes [latest](../../releases/tag/latest), which is made anew with every change. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Continue*, *…*, *Earlier saves*.
+Download the game from [Releases](../../releases/latest). Whoever wants to try what is not finished takes [Latest build from main](../../releases?q=prerelease%3Atrue), which is made anew with every change. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Continue*, *…*, *Earlier saves*.
 
 - **Windows**: the `.exe` is the whole game, just run it. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: open the `.dmg` and pull the game into *Applications*. The first time macOS refuses, because the build is not signed. Allow it in *System Settings*, *Privacy & Security*, *Open Anyway*.
@@ -31,13 +31,13 @@ Download the game from [Releases](../../releases/latest). Whoever wants to try w
 
 **It keeps itself up to date.** A build from before that has no *Automatic updates* in its settings: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, 300 to 450 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
 
-The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have pulled the app out of the disk image, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
+The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have pulled the app out of the disk image, the title says *Get* and opens the page instead. Such an early build goes over to the next numbered version too. Steam updates its copy itself.
 
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it | B | build |
+| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it. Held at a high wall: go up hand over hand. Cliffs you climb by walking into them | B | build |
 | Ctrl | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
@@ -162,4 +162,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` puts builds for all three systems into the pre-release `latest`. To publish a version raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`, see rule 13 in CLAUDE.md: the merge that does it is released under that number, with the titles of the pull requests as its notes. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` puts builds for all three systems into the pre-release *Latest build from main*. To publish a version raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`, see rule 13 in CLAUDE.md: the merge that does it is released under that number, with the titles of the pull requests as its notes. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

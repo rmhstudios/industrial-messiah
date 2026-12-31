@@ -12,7 +12,7 @@ var cells := {}            ## "x,y,type" or "x,y,type,tier" -> {ids, xf, nodes, 
 var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
-	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2}
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
@@ -261,7 +261,7 @@ func _share_lamps(cam: Vector3) -> void:
 		if q.stay or q.k > 0.0 or want.is_empty(): continue
 		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
 ## Smoke of what works and of what is badly hit, near the player. A few plumes, made while loading and lent out: [emitter, building, seconds until free].
-const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(0, 5.5, 0), 0.4, "soft"], generator = [Vector3(0, 4.3, 0), 0.5, "thin"], reactor = [Vector3(0, 8.2, 0), 1.0, "thin"]}
+const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(0, 5.5, 0), 0.4, "soft"], bakehouse = [Vector3(1.72, 2.2, 0.85), 0.3, "soft"], generator = [Vector3(0, 4.3, 0), 0.5, "thin"], reactor = [Vector3(0, 8.2, 0), 1.0, "thin"]}
 const PLUME := 5.0; var plumes: Array = []; var _puff := 0.0
 func _plumes(dt: float, cam: Vector3) -> void:
 	var w := get_parent() as World; if w == null or Settings.v.particles < 0.05: return
@@ -335,6 +335,13 @@ func _act(id: int) -> void:
 	var b := _who(id); if b == null or not b.data.has("vi"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
 	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if not p in c.own else _own(id))
+## How high its crop stands, how much lies in it, whether anything is on it: 0 to 1. For the rays it is a picture that stands still, so they get few of them.
+func fill(b: Factory.B, k: float) -> void:
+	var was: float = b.data.get("full", 0.0); b.data.full = k; _act(b.id); if (ceilf(was * 8.0) != ceilf(k * 8.0)) and b.data.has("vk"): cells[b.data.vk].ver += 1; changes += 1
+## The same for the rays: 0 is not there.
+func stands(id: int, part: String) -> float:
+	if not Mats.ANIM.get(part, 0) in [34, 35]: return 1.0
+	var b := _who(id); return b.data.get("full", 0.0) if b else 0.0
 ## Stations come to life slowly while somebody uses them, and calm down after. id -> true while that changes.
 var _waking := {}
 func _wake(dt: float) -> void:

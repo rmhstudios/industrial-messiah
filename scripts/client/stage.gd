@@ -76,12 +76,17 @@ static func home(s: Sim, rooms := 5) -> void:
 ## The four stations round the shack, the garage, the airfield and the nest with their free ground, and somebody working at each.
 static func stations(s: Sim, busy := true) -> void:
 	home(s, 5)
-	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0]]:
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0], ["law", Vector2i(2, 9), 1, 0]]:
 		var n: int = Data.BUILDINGS[q[0]].size
 		for i in 1200:
 			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
+## Rules on the tables of stone, some of which apply.
+static func laws(s: Sim, n := 4) -> void:
+	var l: Law = s.parts.law; var all := [["over", "plate", 100, "make", "plate"], ["power", "", 0, "rest", "assembler"], ["under", "raw_spice", 120, "give", "raw_spice"], ["raid", "", 0, "rest", "smelter"], ["night", "", 0, "rest", "sandpump"], ["over", "canned", 1000000, "make", "canned"], ["under", "ore_cu", 500, "make", "wire"], ["over", "frame", 40, "give", "steel"], ["night", "", 0, "rest", "seller"], ["over", "tooth", 12500, "rest", "assembler"]]
+	l.take({laws = range(n).map(func(i): return [i + 1, all[i], ["Ada", "Tahn", "Ilyra"][i % 3]])}); l.second()
+
 ## A shaft that is open above the largest hall it can reach, a dug way with pillars, seams with diggers, and a hoist. -> the shaft, the hall, both ends of the way.
 static func caverns(s: Sim) -> Array:
 	var nat := s.terrain.nat; var halls := Array(nat.halls()); halls.sort_custom(func(a, b): return Vector2(a.x - Data.CAVERN.aside * 2.0, a.z).length() < Vector2(b.x - Data.CAVERN.aside * 2.0, b.z).length()); var b: Factory.B; var hall := Vector3.ZERO

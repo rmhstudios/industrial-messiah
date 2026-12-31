@@ -7,6 +7,12 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
+		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
+		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
+		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
+		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
 		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
 		["Feasts", "Whoever eats at the same table runs faster, strikes harder and thirsts less for a while, and longer with every guest."],
 		["Caverns below the rock", "Research steelwork, mark out a shaft and dig it together with your picks. Sapphire and onyx lie down there, and it is dark."],

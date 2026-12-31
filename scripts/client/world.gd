@@ -47,6 +47,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	trophies = "res://scripts/client/features/trophies.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
+	law = "res://scripts/client/features/law.gd",
 	recipes = "res://scripts/client/features/recipes.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
@@ -61,10 +62,13 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	beckon = "res://scripts/client/features/beckon.gd",
 	ledger = "res://scripts/client/features/ledger.gd",
 	wonders = "res://scripts/client/features/wonders.gd",
+	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
+	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
 	farm = "res://scripts/client/features/farm.gd",
+	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
@@ -84,9 +88,11 @@ func up(d: Dictionary) -> void:
 	var go := func():   # under a still picture nobody sees whether a frame is late, so then as many steps go into one as there is time for
 		one.call(); var end := Time.get_ticks_msec() + 30; while soft and Crossing.lies() and Time.get_ticks_msec() < end: one.call()
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
+## The manna of a garden before anybody took of it, laid out by the same numbers as at the host. d: as in `Sim.welcome`.
+static func field(d: Dictionary, land: Terrain) -> SpiceField: return SpiceField.new(land, Data.reserve(d.crew, d.planet, d.stats.rules), Data.COVENANTS.get(d.get("covenant", ""), {}).get("fields", []))
 func setup(d: Dictionary) -> void:
-	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
-	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1), Data.COVENANTS.get(covenant, {}).get("fields", []))
+	guess.w = self; over = d.get("over", false); looks = d.get("looks", {}); _untold = true; _tell_look()
+	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = field(d, terrain)
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	if soft: await _next
 	add_child(sky); add_child(tv); tv.setup(terrain, spice)
@@ -194,8 +200,8 @@ func full() -> bool: return player.armful != 0
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:
-	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
-	return null
+	var r := UI.h(16); for f: Feature in features.values(): var c := f.of_machine(b); if c: r.add_child(c)
+	return r
 ## What the features say of the place where you are about to build, see `Feature.ghost_word`.
 func ghost_word() -> String:
 	var t := ""; if player.path.is_empty(): return t
@@ -226,22 +232,31 @@ func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+## See `Sim.back`, `tech_items`, `psalm_items`.
+func kept() -> float: return minf(1.0, Data.measure(st.rules, "goods"))
+func back(cost: Dictionary) -> Dictionary: return Data.scaled(cost, kept())
+func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew, Data.measure(st.rules, "goods"))
+func offer(rank: int) -> Dictionary: return Data.offer(rank, crew, Data.measure(st.rules, "goods"))
+func psalm_items(id: String, had: int) -> Dictionary: return Data.psalm_items(id, had, crew, Data.measure(st.rules, "goods"))
 func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scaled(Data.build_cost(type, _gifts(), covenant), mod("build_cost"))
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## What fat or lean years make of it, as Sim.season.
+func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
 func line_cost(type: String, path: Array) -> Dictionary:
 	if gratis: return {}
 	var each := Data.scaled(Data.cost_in(type, covenant), mod("build_cost")); var free := int(st.gifts.get(type, 0)); if Data.BUILDINGS[type].kind != "belt": return Data.line_cost(type, path.slice(free), each, covenant)
 	var r := {}
-	for q in path.filter(func(t): var o := fac.at(t[0]); return o == null or o.type != type).slice(free): var due: Dictionary = fac.bill(type, q[0], each, covenant)[0]; for k in due: r[k] = r.get(k, 0) + due[k]
+	for q in path.filter(func(t): var o := fac.at(t[0]); return o == null or o.type != type).slice(free): var due: Dictionary = fac.bill(type, q[0], each, covenant, kept())[0]; for k in due: r[k] = r.get(k, 0) + due[k]
 	return r
+var over := false                 ## you came from the garden before this one
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 ## What a goal of the crew takes, see Sim.goals: goods, and talents.
-func goal_items(g: Array) -> Dictionary: return Data.tech_items(g[1], crew) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
+func goal_items(g: Array) -> Dictionary: return tech_items(g[1]) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
 func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
 func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
 ## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
@@ -290,6 +305,7 @@ func spot_of_spice() -> Vector2:
 func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
+	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"
@@ -501,6 +517,10 @@ func _keep_pace(real: float) -> float:
 	_span += real; if _span < 2.0: return pace
 	var seen: float = (ents._stamp - _from) / _span; pace = clampf(seen, 1.0, speed) if seen < speed * 0.9 else speed; _from = ents._stamp; _span = 0.0; return pace
 var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
+## Before a whirlwind: 0 to 1, how much is to be seen of it coming, and how much of a storm it is by then.
+var omen := 0.0; const HERALD := 0.12
+## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
+func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return
@@ -510,7 +530,8 @@ func _process(dt: float) -> void:
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
-	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
+	omen = move_toward(omen, float(st.get("omen", 0) > 0 or st.storm > 0.0), dt * 0.2); figs.turned = -2.4 * smoothstep(0.0, 1.0, omen)
+	sky.storm = lerpf(sky.storm, maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	_land()

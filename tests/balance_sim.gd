@@ -6,7 +6,7 @@ extends SceneTree
 ## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
 ## covenant=ear: the second garden of a crew that promised this, see `Data.COVENANTS`. Goes with reserve=1.7 for one person and reserve=3.4 for four.
 ## gold=38000: talents they begin with. storms=1: with whirlwinds, which are left out otherwise.
-## caravan=0: nobody goes to the merchants. plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
+## caravan=0: nobody goes to the merchants. years=0: nobody dreams of fat and lean years, years=2 .. draws other goods. deaf=1: they heed no dream and sell as ever. plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
 ## tiers=0: nobody raises anything with the trowel and nobody buys one of the eleven lessons for it, to compare with. tiers=2, tiers=3: up to II, up to III.
 ## grow=10: one person alone until this hour, then with a second, or with=4 for four in all, and the world becomes one for a group, see `Sim.grow`.
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
@@ -195,7 +195,7 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; years = int(c.get("years", 1.0)); deaf = c.has("deaf"); _luck.seed = hash([years, int(n)]); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while level + 1 < Data.PROPHECIES.size() and t < 60 * 150:
 		if c.has("grow") and crew == 0 and t >= int(c.grow * 60.0): _grow(c.get("with", 2.0))
 		_minute(); t += 1
@@ -262,8 +262,8 @@ func _gifts() -> void:
 		var q := minf(short_[k] - st.get(k, 0.0) - yard.get(k, 0.0), heap / float(Data.ITEMS[k].value)); if q > 0.0: yard[k] = yard.get(k, 0.0) + q; heap -= q * float(Data.ITEMS[k].value); gifts += q * float(Data.ITEMS[k].value)
 func sell(k: String, q: float) -> void:
 	if q <= 0.0: return
-	var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market"); var g: float = glut.get(k, 0.0)
-	var v: float = Data.ITEMS[k].value * f_("price") * (f_("scales") if k == "tooth" else 1.0) * d * (exp(-g / d) - exp(-(g + q) / d)); credits += v; earned += v; glut[k] = g + q; st[k] -= q
+	var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market") * _thin(k); var g: float = glut.get(k, 0.0)
+	var v: float = Data.ITEMS[k].value * f_("price") * (f_("scales") if k == "tooth" else 1.0) * _tide(k) * d * (exp(-g / d) - exp(-(g + q) / d)); credits += v; earned += v; glut[k] = g + q; st[k] -= q
 
 ## Fertile land, see `Data.FERTILE`. Modelled on the side of the shortest campaign: each field has a rich part and a rest, both as the
 ## map of a real world has them, the rich part is dug first, and a stronghold is broken the moment its charter is signed, so nothing is
@@ -319,6 +319,7 @@ func _minute() -> void:
 	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
 	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	if racks >= 9 and keep.values().any(func(v): return v > cap() * 0.7): trowel("rack")
+	if not rests: _dream()
 	_gifts(); _goals(); _wants(); _tend(); _offer(); _expand(); _raise(); _give(); if not rests: _market()
 	var f := ext / reserve
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001 and _owed().is_empty(): level += 1; given = {}; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
@@ -465,23 +466,47 @@ func _expand() -> void:
 const TRIP := 3.0; const TRIPS := 10   ## minutes one takes, there and back, and from one to the next
 var caravan := true; var _due := 0; var _last := ""
 func _worth(k: String) -> float: return Data.ITEMS[k].value * f_("price") * (f_("scales") if k == "tooth" else 1.0)
-func _deep(k: String) -> float: return Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market")
+func _deep(k: String) -> float: return Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market") * _thin(k)
 func _trip() -> void:
 	if not caravan or level < Data.CARAVAN.level or t < _due or labour < TRIP: return
-	var now := func(k): return _worth(k) * exp(-glut.get(k, 0.0) / _deep(k))
-	var k := Caravan.pick(st, _last, _worth, now, cm, int(n)); if k == "": return
-	var p: float = now.call(k); glut[k] = glut.get(k, 0.0) - _deep(k) * log(Caravan.lifted(p, _worth(k), cm, int(n)) / p); st[k] -= Data.CARAVAN.sample; _last = k; _due = t + TRIPS; labour -= TRIP
+	var now := func(k): return _worth(k) * _tide(k) * exp(-glut.get(k, 0.0) / _deep(k))
+	var most := func(q): return _worth(q) * minf(1.0, _tide(q))
+	var k := Caravan.pick(st, _last, most, now, cm, int(n)); if k == "": return
+	var p: float = now.call(k); glut[k] = glut.get(k, 0.0) - _deep(k) * log(Caravan.lifted(p, most.call(k), cm, int(n)) / p); st[k] -= Data.CARAVAN.sample; _last = k; _due = t + TRIPS; labour -= TRIP
+
+## They read every dream aright: from that night on they keep the two goods, as far as the stores hold them, and sell them in the lean years.
+## SLEEP: minutes from when a dream may come until somebody wakes from it.
+const SLEEP := 10; var years := 1; var deaf := false; var _phase := ""; var _left := -1.0; var _goods := []; var _luck := RandomNumberGenerator.new()
+func _tide(k: String) -> float: return Years.times(_phase) if k in _goods else 1.0
+func _thin(k: String) -> float: return Years.buys(int(n)) if _phase == "lean" and k in _goods else 1.0
+func _pour(k: float) -> void: for g in _goods: glut[g] = glut.get(g, 0.0) * k
+func _dream() -> void:
+	const Y := Data.YEARS
+	if years == 0 or level < Y.level: return
+	if _left < 0.0: _left = _luck.randf_range(Y.first.x, Y.first.y) / 60.0 + SLEEP
+	_left -= 1.0; if _left > 0.0: return
+	match _phase:
+		"":
+			var l := Data.ITEMS.keys().filter(func(k): return Verses.DREAMS.has(k) and made.get(k, 0.0) >= Y.made); var fresh := l.filter(func(k): return not k in _goods); if fresh.size() >= Y.goods: l = fresh
+			if l.size() < Y.goods: _left = 1.0; return
+			_goods = []; for i in Y.goods: _goods.append(l.pop_at(_luck.randi() % l.size()))
+			_phase = "told"; _left = Y.soon / 60.0; say("DREAM %s" % [_goods])
+		"told": _phase = "fat"; _left = Y.seven / 60.0
+		"fat": _phase = "lean"; _pour(Years.buys(int(n))); _left = Y.seven / 60.0; say("FAMINE %s, have %s" % [_goods, _goods.map(func(k): return int(st.get(k, 0.0)))])
+		"lean": _phase = ""; _pour(1.0 / Years.buys(int(n))); _left = _luck.randf_range(Y.rest.x, Y.rest.y) / 60.0 + SLEEP
 
 func _market() -> void:
 	_trip()
 	var budget := {}; var lift: float = (240.0 * (1 + level / 3)) if techs.has("orbital") else 160.0 * minf(n, 3.0)
-	var ks := st.keys(); ks.sort_custom(func(a, b): return Data.ITEMS[a].value > Data.ITEMS[b].value)
+	var ks := st.keys(); ks.sort_custom(func(a, b): return Data.ITEMS[a].value * _tide(a) > Data.ITEMS[b].value * _tide(b))
 	for k in ks:
 		if lift <= 0.0: break
+		var lean: bool = _phase == "lean" and k in _goods and not deaf; if not deaf and k in _goods and _phase in ["told", "fat"]: continue
 		if k in ["ore_fe", "ore_cu", "sand", "water", "residue"]: if st[k] < cap() * 0.95: continue
 		var hold: float = _own(k) * 1.05 + minf(cap() * 0.12, 160.0)
 		if k == "raw_spice": hold = 0.0 if not techs.has("refining") else (400.0 if mach.get("refined", 0) == 0 else cap() * 0.4)
 		if k in ["plate", "gear", "wire", "fuel"]: hold += cap() * 0.2
-		var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market"); var room: float = d * 1.1 - glut.get(k, 0.0)   # do not dump below a third of the price
+		if lean: hold = keep.get(k, 0) * 1.05
+		var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market") * _thin(k); var room: float = d * (1.1 + (log(Data.YEARS.lean) if lean else 0.0)) - glut.get(k, 0.0)   # do not dump below a third of the price
 		if k == "refined" and st[k] > cap() * 0.85 and (big.size() > 0 or want_of.get("residue", 0.0) > st.get("residue", 0.0)): room = INF   # full stores stop the digging and give no residue, so it goes for what it fetches
 		var q := minf(minf(st[k] - hold, room), lift); if q > 0.0: sell(k, q); lift -= q

@@ -23,7 +23,8 @@ jobs:
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
       - uses: actions/checkout@v4
-        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts\ntests" }
+      - run: tests/number.sh   # three seconds, and without a number nothing goes out
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -197,16 +198,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # Every test that needs neither Windows nor a Mac. On one machine it took an hour, so five share it.
+  # Only what nobody could play without, each check about one thing and done within ten minutes. Everything else in tests/all.sh is run by whoever touches it.
+  # Read "Checks in CI" in CLAUDE.md before you add one.
   test:
-    name: Tests (${{ matrix.part }})
+    name: ${{ matrix.name }}
     needs: [number, built]
     if: ${{ !cancelled() && needs.number.result == 'success' && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 10
     strategy:
       fail-fast: false   # whoever mends it wants to see all that is broken
-      matrix: { part: [1/5, 2/5, 3/5, 4/5, 5/5] }
+      matrix:
+        include:
+          - { name: Scripts load, run: tools/check.sh game }
+          - { name: Rust core works, run: cd native && cargo test --locked }
+          - { name: Rules (1/2), run: PART=unit HALF=1 LIMIT=540 tests/run.sh }
+          - { name: Rules (2/2), run: PART=unit HALF=2 LIMIT=540 tests/run.sh }
+          - { name: What the player sees (1/2), run: PART=client HALF=1 LIMIT=540 tests/run.sh }
+          - { name: What the player sees (2/2), run: PART=client HALF=2 LIMIT=540 tests/run.sh }
+          - { name: A new game starts, run: tests/title.sh && tests/opening.sh }
+          - { name: No world is lost, run: tests/saves.sh }
+          - { name: Playing together, run: tests/net.sh && tests/server.sh && tests/password.sh }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -221,8 +233,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
-      - run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
-      - run: tests/all.sh --part ${{ matrix.part }}
+      - run: tools/build_native.sh && tools/ci/import.sh
+      - run: ${{ matrix.run }}
 
   # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one
   # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.

@@ -81,7 +81,7 @@ func scene(w: World, dt: float) -> void:
 	for i in heard.size(): if heard[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, heard[i][0], null, 1.0, heard[i][1]]
 	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, glide = 1.0, cord = 0.6}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
-	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
+	_hold = maxf(_hold - 0.1, 0.0); var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else nightly() if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0
 
 ## The nearest water that runs, a river or a stream somebody laid: (x, z, metres).
@@ -92,7 +92,17 @@ func _water(w: World, c: Vector3) -> Vector3:
 		var q := b.center(); var d := q.distance_to(Vector2(c.x, c.z)); if d < best.z: best = Vector3(q.x, q.y, d)
 	return best
 
+## The night has two pieces, one of them sung, and they take turns: a new night has the other.
+const NIGHTS := ["night", "blessed"]; var _night := 0
+func nightly() -> String:
+	if track not in NIGHTS and _hold <= 0.0: _night = 1 - _night
+	return NIGHTS[_night]
+## A song that is sung once, from its first word to its last. Only a fight cuts it short. How long it lasts is `SONGS`.
+const SONGS := {throne = 142.0}
+func sing(n: String) -> void:
+	if track == "battle": return
+	music(n); _hold = SONGS[n]
 func music(n: String) -> void:
 	if muted or n == track: return
 	var path := "res://assets/audio/music_%s.ogg" % n; if not ResourceLoader.exists(path): return
-	track = n; var old = mus[cur]; cur = 1 - cur; var p = mus[cur]; var s: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(path); s.loop = n != "trailer"; p.stream = s; p.volume_db = -40.0; p.play(); var fade := 1.2 if n == "battle" else 5.0; var t := create_tween().set_parallel(); t.tween_property(p, "volume_db", -9.0, fade); t.tween_property(old, "volume_db", -60.0, fade * 1.2); t.chain().tween_callback(func(): if old != mus[cur]: old.stop())
+	track = n; var old = mus[cur]; cur = 1 - cur; var p = mus[cur]; var s: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(path); s.loop = n != "trailer" and not SONGS.has(n); p.stream = s; p.volume_db = -40.0; p.play(); var fade := 1.2 if n == "battle" else 5.0; var t := create_tween().set_parallel(); t.tween_property(p, "volume_db", -9.0, fade); t.tween_property(old, "volume_db", -60.0, fade * 1.2); t.chain().tween_callback(func(): if old != mus[cur]: old.stop())

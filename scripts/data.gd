@@ -420,6 +420,7 @@ const BUILDINGS := {
 const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
+const SUNG_RANK := 9   ## from this rank on each new one is answered by the song of the throne, see docs/wiki/songs.md
 const PROPHECIES := [
 	{pct = 0.0, title = "Dust of the Ground", text = "Nobody knows your name. The lilies do not care."},
 	{pct = 0.000012, title = "Gleaner", text = "You have learned what the garden is worth."},

@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd Data.HAND_ORE -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -16,7 +16,8 @@ Streams carry goods from machine to machine and into your stores. Everything you
 | Rushing stream | 600 | 10 |
 
 - A tile holds one item. There are no lanes: whatever joins a stream shares the same 120, 300 or 600.
-- A burrow passes 300 a minute, also on a rushing stream.
+- A burrow passes 300 a minute, also on a rushing stream. Its second [tier](tiers.md) passes 600.
+- The trowel makes a stream the next faster one and keeps what is on it.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
 - Partings, eyes and burrows in the way of a line stay as they are, and the stream goes on behind them. Begin the line beside one, not on it.
@@ -43,7 +44,7 @@ All three take goods straight from a machine only if they face away from it. A p
 
 - A machine takes goods from any stream that leads into it, on any side.
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
-- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned. If you change it, everything inside goes back to your stores, also above the limit: what it had taken in, the piece it was at and what was finished.
+- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. If you change it, everything inside goes back to your stores, also above the limit: what it had taken in, the piece it was at and what was finished.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
 - **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
 
@@ -61,6 +62,10 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 Refining makes one residue with every refined manna, and both leave on the same streams. When the residue has nowhere to go, the refinery stops at four pieces of it. Lead both into your cottage at first. Once the stores are full of residue the line stops, so use it up in fireforged steel, manna fuel or serpent feed, or lead it into a [Tower of Babel](trade.md#tower-of-babel).
 
+## Making machines better
+
+Miners, fires, halls, refineries, stores, flowers and more have higher [tiers](tiers.md). More of the first tier is cheaper in goods and power. A higher tier saves ground, streams, fuel and steps.
+
 ## Stores
 
 Your stores are one, wherever you are. The limit counts for each item by itself.
@@ -73,6 +78,8 @@ Your stores are one, wherever you are. The limit counts for each item by itself.
 | Granary | +1,500 |
 | Shelves on the back of the [Behemoth](behemoth-village.md) | +300 while it is at home |
 
+Shelves, granaries, chests and harvester pads grow with their [tier](tiers.md).
+
 A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
 
 - **Streams** put goods into your stores only at the cottage. A granary only adds room.
@@ -81,13 +88,35 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 - **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit stays in your pack. A harvester keeps it in its hold.
 - What you take down comes back in full, also above the limit.
 
+All these numbers are for the first tier.
+
 **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200, 1,000, or any number up to 99,999 that you type. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
 **Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute and one kind after the other, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
 
+## The ledger
+
+The second page of your stores window: press I, then **Ledger**. It counts for the whole crew, for every good you have ever made, used or stored, and for talents and power.
+
+![The ledger: iron ore is used and not made, and the row of iron plates is open with the fires that make them](img/ledger.jpg)
+
+| Column | |
+|---|---|
+| **Made** | Crafted, dug, pumped, and what harvesters and giants bring in from the fields. What you carry in by hand does not count |
+| **Used** | Taken by machines that craft, burnt as fuel, sold by sellers. Building, research and selling by hand do not count |
+| **Last minute**, **Last ten minutes** | A minute of each. Power shows the kW made and asked for right now |
+| **Stored** | What your stores hold |
+| The line | The last ten minutes, the newest at the right. Made is a whole line, used a broken one |
+
+For talents, **Made** is what you earn and **Used** what you spend.
+
+- **A red point** marks a row that uses more than it makes. Those rows stand first.
+- **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
+- The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
+
 ## Power
 
-There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is. It turns red when there is too little.
+There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
 - **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
@@ -117,7 +146,7 @@ Living land does not make these faster. There, up to 6 % of all pieces come out 
 
 ## Ratios
 
-At normal speed and with enough power:
+At normal speed, with enough power and in the first [tier](tiers.md):
 
 | To make, a minute | Machines | Fed by |
 |---|---|---|

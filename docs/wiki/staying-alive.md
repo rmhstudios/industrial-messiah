@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -27,7 +27,7 @@ You have 100 water and lose it in the sun on open ground.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
 - You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power. A full drink takes 7 seconds. In a [river of blood](plagues.md) nobody can drink.
-- A water skin from the carpenter's shop makes water last one and a half times as long.
+- A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times.
 
 Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count.
 
@@ -76,7 +76,7 @@ While a raider or a surfaced serpent is within 12 m, nobody can be raised where 
 [Serpents](serpents.md) do not surface in rock. The rock you land on reaches 135 m out, and every other field has a rock outpost about 40 m wide to each side, on the side towards your base.
 
 - Stay away from the edge: a serpent that surfaces bites up to 10 m around it, for 85 health.
-- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. The gauge *Serpent* shows how near one is to coming. Quiet lets it sink.
+- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The arc round the compass shows how near one is to coming. Quiet lets it sink.
 - From rank 4 on, rogue serpents come every 25 to 40 minutes and do cross the rock. They go for buildings, but come no closer than 70 m to its middle.
 
 Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along. In deep water you [swim](movement.md#swimming).
@@ -87,5 +87,17 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) on the map to send it home.
+
+### Pins
+
+![The map with the plate of a pin: its name and eight signs](img/pins.jpg)
+
+Press the ground on the map to set a pin there, with a sign and a name of up to 24 letters. Press a pin to change it, follow it or remove it. *Pins* on the map lists them all, and *Pin this place* there sets one where you stand.
+
+- *Crew* shows it to everybody, and anybody may change or remove it. *Only me* shows it to nobody else. Alone there is no such choice, and your pins are the crew's when friends join.
+- *Follow* puts its mark on the compass. It ends when you are within 10 m.
+- Radar and map show the pins, the names are only on the map.
+- A crew can have 40 pins, and each player 20 of their own. They are saved with the world.
 
 [All pages](README.md) · [Getting started](getting-started.md) · [Serpents](serpents.md) · [Combat](combat.md) · [Pranks and rescue](pranks-and-rescue.md)

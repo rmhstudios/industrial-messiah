@@ -17,7 +17,7 @@ func _begin(b) -> void:
 	await b.until(func(): return f.now.phase == "run", 6, "the start"); await _drive(b, _other.bind(b), func(): return not f._hit.is_empty(), 20.0, "they met"); await b.wait(0.1); b.ok(b.w.ents.view.values().filter(func(e): return e.sub == "lent").size() == 2, "both still in it")
 func _end(b, home: Vector2) -> void:
 	var f = _game(b); var p: Player = b.w.player; await b.until(func(): return not f.playing() and f.wreaths == ["Guest"], 30, "the guest to have won"); await b.until(func(): return p.vehicle == 0 and not b.w.ents.view.values().any(func(e): return e.sub == "lent"), 5, "the harvesters to be gone")
-	var g: int = b.friend() if b.sim else b.w.my_id; b.ok(f.crowns.ids == [g], "the wreath is on them"); await b.wait(0.5); b.ok(p.p2().distance_to(home) < 2.0, "back where they stood: %.1f m" % p.p2().distance_to(home))
+	var g: int = b.friend() if b.sim else b.w.my_id; b.ok(f.worn.ids == [g], "the wreath is on them"); await b.wait(0.5); b.ok(p.p2().distance_to(home) < 2.0, "back where they stood: %.1f m" % p.p2().distance_to(home))
 
 func host(b) -> void:
 	var home: Vector2 = b.w.player.p2(); b.sim.parts.sabbath.begin(); await b.until(b.w.resting, 5, "the rest"); await b.press(KEY_Y); await b.click_on("Call", "Harvester derby"); await b.press(KEY_Y); await b.wait_mark("in", 10); b.sim.parts.games.time_left = minf(b.sim.parts.games.time_left, 1.0)

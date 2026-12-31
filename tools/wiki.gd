@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, offering = _offering, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works}
+	enemies = _enemies, houses = _houses, bonds = _bonds, favour = _favour, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, temple = _temple, blessings = _blessings, deck = _deck, press = _press, settings = _settings, soil = _soil, tiers = _tiers, writings = _writings, fleet = _fleet, weapons = _weapons, armtiers = _armtiers, imbues = _imbues, works = _works}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -148,6 +148,9 @@ func _crews() -> Array:
 func _guide() -> Array:
 	var keys := {build = "B", hit = "left mouse", use = "E", market = "P", swap = "1", plant = "H", auto = "F"}
 	return _table([">Step", "Do", "Why"], range(Data.OBJECTIVES.size()).map(func(i): var d: Dictionary = Data.OBJECTIVES[i]; return [i + 1, d.text.format(keys), d.why.format(keys)]))
+func _temple() -> Array:
+	return _table([">", "Stage"] + PLAYED.map(func(c): return Data.CREWS[c].name), range(Data.TEMPLE.stages.size()).map(func(i): return [i + 1, "**%s**" % Data.TEMPLE.stages[i].name] + PLAYED.map(func(c): return _goods(Data.temple_cost(i, c)))))
+func _blessings() -> Array: return _table(["Gift", "For good"], Data.TEMPLE.gifts.keys().map(func(k): return ["**%s**" % Data.TEMPLE.gifts[k].name, Data.temple_says(k)]))
 func _ark() -> Array: return _table([">Storey", "Goods"], range(Data.ARK.storeys.size()).map(func(i): return [i + 1, _goods(Data.ARK.storeys[i])]))
 func _deck() -> Array: return ["", ", ".join(Data.DECK_MAY.map(func(k): return "%s %s" % [_pic(k, 28), Data.BUILDINGS[k].name])) + ".", ""]
 func _settings() -> Array:

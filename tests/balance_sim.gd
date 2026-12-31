@@ -96,6 +96,7 @@ func _wants() -> void:
 	if raising and techs.has("steelwork"): ask.brass = ask.get("brass", 0.0) + READY.brass * cm
 	if raising and top >= 3 and techs.has("frames") and (techs.has("veins3") or techs.has("works3") or techs.has("watch3")): ask.goldwork = ask.get("goldwork", 0.0) + READY.goldwork * cm
 	if raising and top >= 4 and techs.has("logic") and techs.has("works4"): ask.cunning = ask.get("cunning", 0.0) + READY.cunning * cm
+	var site := _site(); for k in site: ask[k] = ask.get(k, 0.0) + site[k]
 	for k in CHAIN: if ask.has(k): _need(k, ask[k])
 	for k in ask: if k not in CHAIN: _need(k, ask[k])
 	for k in owed: keep[k] = maxf(keep.get(k, 0), minf(owed[k], cap() * 0.5))
@@ -144,6 +145,11 @@ var temple := 0; var given_only := false; var stage := -1; var brought := {}; va
 func _t(key: String) -> float:
 	var k := 1.0; for i in maxi(stage, 0): var g: Dictionary = Data.TEMPLE.gifts[gifts[i]]; if g.key == key: k += g.gain
 	return k
+## What the stage at work still lacks, no more at once than the stores have room for. It is made on purpose, and no hall makes something else of it.
+func _site() -> Dictionary:
+	var r := {}; if temple == 0 or given_only or stage < 0: return r
+	var w := Data.temple_cost(stage, crew); for k in w: var q := minf(w[k] - brought.get(k, 0.0), cap() * 0.5); if q > 0.5: r[k] = q
+	return r
 func _temple() -> void:
 	if temple == 0 or not techs.has("temple") or stage >= Data.TEMPLE.stages.size(): return
 	if stage < 0:
@@ -355,6 +361,7 @@ func _work(room: float) -> void:
 		if st.get(k, 0.0) < keep[k]:
 			protect[k] = keep[k]
 			if Data.RECIPES.has(k): for i in Data.RECIPES[k].input: if i in ["residue", "steel", "refined", "bile", "circuit", "gear", "motor", "brass", "goldwork", "core", "essence"]: protect[i] = maxf(protect.get(i, 0.0), 1.0)
+	var site := _site(); for k in site: protect[k] = protect.get(k, 0.0) + site[k]
 	if sat < 0.9 and big.size() > 0: protect.fuel = 1500.0; protect.residue = 600.0   # short of power, fuel comes before steel
 	for r in ["ore_fe", "ore_cu", "sand", "water"]: util[r] = 1.0
 	var order: Array = ["refined"] + Data.RECIPES.keys().filter(func(r): return r != "refined" and r not in FITTINGS); var at := order.find("steel") + 1

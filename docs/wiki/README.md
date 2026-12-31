@@ -78,6 +78,7 @@ flowchart LR
 | [Land](land.md) | Living and withered land, groves, thorns, water |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
+| [Temple of Solomon](temple.md) | Seven stages, what they want, their gifts |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
 | [Seventh day](seventh-day.md) | Rest, blessing, four games |
 | [Flood](flood.md) | Ending a garden and beginning the next |

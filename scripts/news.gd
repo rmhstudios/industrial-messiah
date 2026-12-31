@@ -1,11 +1,13 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
-## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What players should hear of goes on top, into a row called "next". It collects until somebody raises `Data.VERSION`, and then gets that as its name.
-## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
+## update and under "What's new". The newest comes first.
+## What players should hear of goes to the end of the row "next", each on a line of its own. That row always stays on top, and a release does not touch it:
+## when a game is built, tools/ci/news.py sorts what is in it into the versions it came out with. What is in none yet is called "latest" in the pre-release.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],
 		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes stamina, which rock gives back while you hang still. Space leaps off, C lets go."],
@@ -192,3 +194,8 @@ const ALL := [
 		["The jawbone and the bells", ""],
 	]],
 ]
+
+## The rows as the menu shows them. In a game that is not built but run from the repository, "next" goes under the present number once that is out.
+static func rows(all: Array = ALL, version: String = Data.VERSION) -> Array:
+	var named := all.any(func(q): return q[0] == version)
+	return all.filter(func(q): return not q[1].is_empty()).map(func(q): return [version, q[1]] if q[0] == "next" and not named else q)

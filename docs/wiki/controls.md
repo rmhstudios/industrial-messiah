@@ -16,7 +16,7 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 - Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
 - *As it was* brings one key back, *All as they were* all of them.
 - The two side buttons of a mouse count as keys. The first of them talks as long as you give it nothing else.
-- The other mouse buttons, the wheel, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
+- The other mouse buttons, the wheel, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew or pick a favourite.
 
 With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
 
@@ -75,8 +75,9 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| F2 | news | Enter | write to the crew |
-| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | | |
+| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
+| F3 | news | | |
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
@@ -104,6 +105,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done. [From above](#from-above) a short press |
+| 1 to 9 | build that [favourite](buildings.md#search-and-favourites) instead. A free number does what it does without a building in hand |
 | Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
 | X | take down: left mouse removes what you point at, X again, right mouse or Esc to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
@@ -204,6 +206,7 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 | D-pad or left stick | move, change a slider or option |
 | A, B | choose, back |
 | X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
+| Y | on a card of the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
 | LB, RB | tabs |
 | LT, RT | next window |
 | Right stick | scroll. On the map it zooms and the left stick moves. On *Your likeness* it turns the figure and comes closer |

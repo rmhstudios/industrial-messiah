@@ -44,7 +44,7 @@ func until(f: Callable, limit: float, what := "something") -> bool:
 ## The scene is over for this side. When it went well the game stays until the other one is through with it too.
 func finish() -> void:
 	if over: return
-	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE, KEY_CTRL]: key(k, false)
+	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE, KEY_C, KEY_CTRL, KEY_ALT]: key(k, false)
 	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("_done" if good else "_gave_up")
 	if good: await super.until(func(): return heard("_done") or friend() == 0, LIMIT)
 	await wait(1.0); ended.emit(good)

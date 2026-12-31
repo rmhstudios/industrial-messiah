@@ -44,9 +44,9 @@ func _type(b, text: String) -> void:
 ## Kneels beside one of a kind until it is theirs. meanwhile: called when half of the time is over.
 func _win(b, kind: String, meanwhile := Callable()) -> void:
 	var f := _f(b); var had: Array = _wild(b, kind); if not b.ok(had != [], "a %s to kneel beside" % kind): return
-	var id: int = had[0]; await _stroll(b, func(): return f._place_of(id), 3.0); b.key(KEY_C, true); var t0: float = b.t
+	var id: int = had[0]; await _stroll(b, func(): return f._place_of(id), 3.0); b.key(KEY_ALT, true); var t0: float = b.t
 	if meanwhile.is_valid(): await b.wait(1.5); b.ok(f._t > 1.0, "kneeling for %.1f s" % f._t); meanwhile.call()
-	await b.until(func(): return f.mine != [], 6, "it to be yours"); b.key(KEY_C, false); b.ok(b.t - t0 >= Data.HERD.tame_time - 0.1, "after %.1f s on your knees" % (b.t - t0)); b.ok(f.mine == [id, kind], "the one you knelt beside: %s, %d" % [f.mine, id])
+	await b.until(func(): return f.mine != [], 6, "it to be yours"); b.key(KEY_ALT, false); b.ok(b.t - t0 >= Data.HERD.tame_time - 0.1, "after %.1f s on your knees" % (b.t - t0)); b.ok(f.mine == [id, kind], "the one you knelt beside: %s, %d" % [f.mine, id])
 	await b.until(func(): return b.w.my_stat()[3].get("raw_spice", 0) == 0, 2, "the manna to be gone"); b.mark("tame")
 ## Of whom which beast is, by what this game was told: its number, or 0.
 func _of(b, who: int) -> int: return b.w.st.get("parts", {}).get("beasts", {}).get("tame", {}).get(who, [0])[0]

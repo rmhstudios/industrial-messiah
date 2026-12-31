@@ -7,6 +7,11 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Hold Space to hop", "No timing any more. Turning in the air still wins speed."],
+		["A dash instead of the roll", "Now on Ctrl. 8 m any way you walk, also once in the air."],
+		["Second jump", "Press Space again in the air."],
+		["Stamina", "Three charges for dashes, second jumps and further jumps off a wall. One comes back every 4.5 seconds."],
+		["Broken steps, slide and dive are on C now, kneel on Alt", "Keys you chose yourself stay as they are."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],

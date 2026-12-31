@@ -47,7 +47,7 @@ func held(a: String) -> bool:
 		"kneel": return key("kneel") or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key("use") or control and Pad.held("use")
 		"climb": return key("jump") or control and Pad.held("jump")
-		"descend": return key("sneak") or control and Pad.held("sneak")
+		"descend": return key("descend") or control and Pad.held("sneak")
 		"hurry": return key("run") or control and _run
 	return Pad.EXTRA.has(a) and (key(a) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
@@ -89,14 +89,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey or e is InputEventMouseButton: _pressed(e)
 ## Keys and buttons of the mouse alike, see `Binds`. Two keys can hold one deed: the first to go down begins it, the last to come up ends it.
 var _by := {hit = {}, guard = {}}   ## deed -> the keys that hold it down -> did `Input` know of the press? Tests press without
+var _lone := 0   ## who builds dashes when Ctrl is let go and nothing was pressed with it: Ctrl+Z takes back what was built
 func _pressed(e: InputEvent) -> void:
 	var c: int = e.button_index if e is InputEventMouseButton else e.physical_keycode
 	if not e.pressed:   # by the bare code, whatever else is held by now
+		if _lone == c: _lone = 0; command("roll")
 		for a: String in _by: if (_by[a].erase(c) or c in Binds.codes(a)) and _by[a].is_empty(): _hand(a, false)
 		return
 	if e is InputEventKey:
 		if e.echo: return
-		_secret(c)
+		_lone = 0; _secret(c)
 	var deed := Binds.action(e)
 	match deed:
 		"hit", "guard":
@@ -105,6 +107,7 @@ func _pressed(e: InputEvent) -> void:
 		"closer": _away(0.9)
 		"farther": _away(1.1)
 		"copy": command(deed)
+		"roll" when c in Binds.PURE and (build != "" or removing or w.feature("trowel").out): _lone = c
 		_: _deed(deed)
 func _hand(a: String, down: bool) -> void:
 	if a == "guard":

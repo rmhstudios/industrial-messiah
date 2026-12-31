@@ -269,7 +269,7 @@ func _hint() -> void:
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s%s\n%s" % [w.feature("trowel").build_hint(), "     {favourite} favourites" if Favourites.some() and not Pad.on else "", w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
 	elif p.removing: t = "{hit} take down     {remove} done"
-	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {sneak} down     hold {tilt} look around")
+	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")

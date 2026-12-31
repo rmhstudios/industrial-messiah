@@ -5,24 +5,39 @@ Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you mo
 
 ## Hops
 
-1. Run and jump.
-2. Press Space again as you land: at most 0.10 s before your feet touch, or 0.06 s after. Then you lose no speed. Holding Space does nothing, each hop is a press of its own.
-3. In the air hold **A** or **D**, let go of W, and turn the view to the same side. A good turn wins about 1 m/s.
+1. Run and hold **Space**. You hop again each time you land, and lose no speed.
+2. In the air hold **A** or **D**, let go of W, and turn the view to the same side. A good turn wins about 1 m/s.
 
-W in the air wins nothing. S brakes. If you jump too late or stay down, the ground takes the extra speed off within a second. Wading in more than 0.25 m of water ends it at once. In [deep water](#swimming) you keep it longer.
+W in the air wins nothing. S brakes. If you let go of Space and stay down, the ground takes the extra speed off within a second. Wading in more than 0.25 m of water ends it at once. In [deep water](#swimming) you keep it longer.
+
+## Stamina
+
+You have 3 charges, and one comes back every 4.5 seconds. Three marks over your health show them while one is missing.
+
+| Move | Costs |
+|---|---|
+| [Dash](#dash), on the ground, in the air or in the water | 1 |
+| [Second jump](#second-jump) | 1 |
+| Jump out of a dash | 1 more |
+| [Jump off a wall](#along-walls) you do not run along | the first before you land nothing, each further one ½ |
+| Hops, slides, running along walls, climbing up ledges | nothing |
 
 ## Dash
 
-**Alt** throws you the way you are walking, or backwards if you stand still.
+**Ctrl** throws you 8 m the way you are walking, or backwards if you stand still.
 
-- It makes you 13 m/s fast, or keeps what you had if that was more. It lasts 0.42 s, and nothing hits you in that time.
-- You have 3 breaths. Each dash costs one, and one comes back every 4.5 seconds. Three marks over your health show them while one is missing.
+- On the ground you go 14.7 m/s, in the air 17 m/s, or as fast as you were if that was more. Nothing hits you for the first 0.42 seconds.
 - It works in the air too, once before you land.
-- Jump out of a dash and you keep 85 % of its speed, for one more breath.
+- Press Space during a dash and you jump out of it with 85 % of its speed. If you only keep Space held, you dash to the end and then hop.
+- While you build, take down or hold the trowel, you dash when you let go of Ctrl, so that Ctrl + Z does not throw you.
+
+## Second jump
+
+Press **Space** again in the air, once before you land. Two jumps take you 2.4 m high, one takes you 1.2 m. Beside a wall you jump off the wall instead.
 
 ## Slide
 
-Hold **Ctrl** while you are faster than 6 m/s. A slide gives you a push of 2 m/s, at most every 1.5 seconds and not beyond 11 m/s. Downhill you get faster all the way, uphill it ends soon. Jump out of it and you take the speed along. Below 4 m/s you are on [broken steps](serpents.md) again.
+Hold **C** while you are faster than 6 m/s. A slide gives you a push of 2 m/s, at most every 1.5 seconds and not beyond 11 m/s. Downhill you get faster all the way, uphill it ends soon. Jump out of it and you take the speed along. Below 4 m/s you are on [broken steps](serpents.md) again.
 
 ## Gliding along steep slopes
 
@@ -36,7 +51,7 @@ Slowly on foot you can still climb every slope.
 2. Keep W held. You run along it for 1.75 seconds, the first 0.8 of them without sinking.
 3. Press Space to jump off, away from the wall and up.
 
-After that you need another wall, or the ground: the same one does not hold you twice in one flight. You can also kick off a wall without running along it, three times in one flight.
+After that you need another wall, or the ground: the same one does not hold you twice in one flight. You can also jump off a wall without running along it. The first time before you land is free, each further one costs half a charge of [stamina](#stamina).
 
 ## Up ledges
 
@@ -47,9 +62,9 @@ Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the spe
 Where the water is deeper than 1.25 m you swim. Nobody drowns. To get across with dry feet, [part the waters](wonders.md#part-the-waters).
 
 - **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
-- **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
+- **C** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
 - **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself. Coming down you are in the water for a quarter of a second before the next leap, and it slows you. Press Space on the way in and you leap as soon as you can.
-- **Alt** dashes in the water too, for one of the same three breaths. Under water it goes where you look.
+- **Ctrl** dashes about 5 m in the water, for one charge of [stamina](#stamina). Under water it goes where you look.
 - **Falling in** does no harm. The faster you fall, the deeper you go under.
 - **Getting out:** swim to a shallow bank and you stand up. At an edge up to about 1.2 m over the water, swim towards it and press Space.
 

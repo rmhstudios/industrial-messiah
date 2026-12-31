@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 const FLAT := Vector2(40, 84); const Gd := Data.GAIT
 var w: World; var p: Player; var _due := [0.0]
 func key(k: Key, down := true) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
-func keys(l: Array) -> void: for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_CTRL, KEY_SPACE]: key(k, k in l)
+func keys(l: Array) -> void: for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_C, KEY_SPACE]: key(k, k in l)
 func open() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos
 	w = World.new(); add_child(w); w.setup(d); w.set_process(false); Net.set_process(false); p = w.player; p.control = true; p.first_person = true
@@ -96,7 +96,7 @@ func test_gait_dash() -> void:
 		put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); if how == "tired": p.pace = 0.7
 		if how == "bound": p.bound = true
 		if how == "thirst": w.my_stat()[6] = 10.0
-		p.command("roll"); ok(p.dodge_t <= 0.0, "%s: no dash" % how); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); p.vel = Vector3(0, 0, -14); go(0.05); ok(p.gait.mode() == NativeGait.GROUND, "%s: no slide" % how); keys([KEY_W, KEY_SHIFT]); go(0.6); p.vel.z = -20.0; p.command("jump"); ok(not p.grounded, "%s: but a jump" % how); go(0.5); ok(hv() < 6.5, "%s: and what is too fast wears off, %.1f m/s" % [how, hv()]); w.my_stat()[6] = 100.0; go(1.0)
+		p.command("roll"); ok(p.dodge_t <= 0.0, "%s: no dash" % how); keys([KEY_W, KEY_SHIFT, KEY_C]); p.vel = Vector3(0, 0, -14); go(0.05); ok(p.gait.mode() == NativeGait.GROUND, "%s: no slide" % how); keys([KEY_W, KEY_SHIFT]); go(0.6); p.vel.z = -20.0; p.command("jump"); ok(not p.grounded, "%s: but a jump" % how); go(0.5); ok(hv() < 6.5, "%s: and what is too fast wears off, %.1f m/s" % [how, hv()]); w.my_stat()[6] = 100.0; go(1.0)
 	close()
 
 ## The word of a blow comes late when its packet was lost. It is judged by how you stood when you saw it.
@@ -121,11 +121,11 @@ func slope(lo: float, hi: float, long: float) -> Array:
 	return []
 func test_gait_slide() -> void:
 	open(); for fps: float in [30.0, 60.0, 240.0]:
-		put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); var from := p.pos; keys([KEY_W, KEY_SHIFT, KEY_CTRL]); go(0.1, fps); ok(p.gait.mode() == NativeGait.SLIDE and p.anim & 31 == Figures.SLIDE and hv() > 9.0, "a slide, and it pushes: %.1f" % hv()); var t := go(6.0, fps, func(_t): return p.gait.mode() != NativeGait.SLIDE); ok(t > 1.0 and t < 3.0, "on level ground it ends: %.2f s, %.1f m" % [t, p.pos.distance_to(from)]); go(0.5, fps); ok(p.anim & 31 == Figures.SNEAK and hv() < 2.2, "in soft steps: %.1f" % hv())
-	put(dry()); keys([KEY_W, KEY_CTRL]); go(1.0); ok(p.anim & 31 == Figures.SNEAK and hv() < 2.2, "who is slow only treads softly")
-	put(dry() + Vector3.UP * 3.0, 0.0, Vector3(0, 0, -9), false); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); go(0.7); ok(p.grounded and p.gait.mode() == NativeGait.SLIDE, "held in the air it begins with the landing"); p.command("jump"); ok(not p.grounded and hv() > 8.5, "a jump keeps all of it: %.1f" % hv())
+		put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); var from := p.pos; keys([KEY_W, KEY_SHIFT, KEY_C]); go(0.1, fps); ok(p.gait.mode() == NativeGait.SLIDE and p.anim & 31 == Figures.SLIDE and hv() > 9.0, "a slide, and it pushes: %.1f" % hv()); var t := go(6.0, fps, func(_t): return p.gait.mode() != NativeGait.SLIDE); ok(t > 1.0 and t < 3.0, "on level ground it ends: %.2f s, %.1f m" % [t, p.pos.distance_to(from)]); go(0.5, fps); ok(p.anim & 31 == Figures.SNEAK and hv() < 2.2, "in soft steps: %.1f" % hv())
+	put(dry()); keys([KEY_W, KEY_C]); go(1.0); ok(p.anim & 31 == Figures.SNEAK and hv() < 2.2, "who is slow only treads softly")
+	put(dry() + Vector3.UP * 3.0, 0.0, Vector3(0, 0, -9), false); keys([KEY_W, KEY_SHIFT, KEY_C]); go(0.7); ok(p.grounded and p.gait.mode() == NativeGait.SLIDE, "held in the air it begins with the landing"); p.command("jump"); ok(not p.grounded and hv() > 8.5, "a jump keeps all of it: %.1f" % hv())
 	var s := slope(0.22, 0.6, 14.0); ok(s.size() == 2, "a hill"); if s:
-		var ends := []; for fps: float in [30.0, 60.0, 144.0, 240.0]: put(s[0], atan2(-s[1].x, -s[1].z), s[1] * 8.0); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); go(1.1, fps); ends.append(hv()); ok(p.gait.mode() == NativeGait.SLIDE, "down it goes on at %d" % fps)
+		var ends := []; for fps: float in [30.0, 60.0, 144.0, 240.0]: put(s[0], atan2(-s[1].x, -s[1].z), s[1] * 8.0); keys([KEY_W, KEY_SHIFT, KEY_C]); go(1.1, fps); ends.append(hv()); ok(p.gait.mode() == NativeGait.SLIDE, "down it goes on at %d" % fps)
 		print("  slides down the hill: %s m/s" % [ends]); ok(ends.min() > 11.5 and ends.max() / ends.min() < 1.05, "and gains, the same at every frame rate: %s" % [ends])
 		var foot: Vector3 = s[0] + s[1] * 12.0; foot.y = w.terrain.height(foot.x, foot.z); put(foot, atan2(s[1].x, s[1].z), s[1] * -8.0); var t := go(4.0, 60.0, func(t): return t > 0.1 and p.gait.mode() != NativeGait.SLIDE); ok(t < 1.0, "up it ends soon: %.2f s" % t)
 	close()
@@ -255,7 +255,7 @@ func test_gait_fast() -> void:
 	put(Vector3(960, w.terrain.height(999, 40) + 30.0, 40), -PI * 0.5, Vector3(60, 0, 0), false); keys([KEY_W, KEY_SHIFT]); go(1.5); ok(p.pos.x > Player.EDGE - 1.0 and p.pos.x <= Player.EDGE and absf(p.vel.x) < 1.0 and p.pos.is_finite(), "the end of the world: %s %s" % [p.pos, p.vel])
 	# over crests and through hollows, wherever it leads
 	var r := RandomNumberGenerator.new(); r.seed = 4; var deep := [0.0]; var rise := [0.0]; for i in 40:
-		var q := Vector2(r.randf_range(-800, 800), r.randf_range(-800, 800)); var a := r.randf() * TAU; put(w.terrain.at(q), a, Vector3(-sin(a), 0, -cos(a)) * 60.0); keys([KEY_W, KEY_SHIFT] if i % 2 else [KEY_W, KEY_SHIFT, KEY_CTRL]); var e0 := power()
+		var q := Vector2(r.randf_range(-800, 800), r.randf_range(-800, 800)); var a := r.randf() * TAU; put(w.terrain.at(q), a, Vector3(-sin(a), 0, -cos(a)) * 60.0); keys([KEY_W, KEY_SHIFT] if i % 2 else [KEY_W, KEY_SHIFT, KEY_C]); var e0 := power()
 		go(1.5, 60.0 if i % 3 else 25.0, func(_t): deep[0] = maxf(deep[0], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y); rise[0] = maxf(rise[0], power() - e0)); ok(p.pos.is_finite(), "somewhere: %s" % p.pos)
 	ok(deep[0] < 0.05, "never under the ground: %.2f" % deep[0]); ok(rise[0] < 150.0, "nor out of nothing up a hill: %.0f" % rise[0])
 	close()
@@ -369,7 +369,7 @@ func test_gait_deck() -> void:
 	from = f.q; p.command("jump"); play.call(0.2); ok(not p.grounded, "a jump"); play.call(0.8); ok(p.grounded and f.q.distance_to(from) < 0.05, "straight down again: %s" % (f.q - from))
 	keys([KEY_SPACE]); var ups := [0, 0.0]; play.call(1.6, func(): ups[0] += int(p.vel.y > 0.0 and ups[1] <= 0.0); ups[1] = p.vel.y); ok(ups[0] >= 2, "a held key hops up there: %d" % ups[0]); keys([]); play.call(0.8)
 	p.command("jump"); play.call(0.3); var breath: float = p.gait.breaths(); p.command("jump"); ok(p.vel.y > 6.0 and p.gait.breaths() < breath - 0.9, "and a jump out of the air"); play.call(1.2)
-	p.yaw = hull.call() + PI; keys([KEY_W, KEY_SHIFT]); play.call(0.4); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); play.call(0.2, func(): modes[p.gait.mode()] = 1); ok(p.gait.mode() == NativeGait.SLIDE and hv() > 8.0, "a slide: %.1f" % hv()); p.command("jump"); play.call(0.1); ok(not p.grounded and hv() > 8.0, "a jump out of it: %.1f" % hv()); keys([]); play.call(2.0)
+	p.yaw = hull.call() + PI; keys([KEY_W, KEY_SHIFT]); play.call(0.4); keys([KEY_W, KEY_SHIFT, KEY_C]); play.call(0.2, func(): modes[p.gait.mode()] = 1); ok(p.gait.mode() == NativeGait.SLIDE and hv() > 8.0, "a slide: %.1f" % hv()); p.command("jump"); play.call(0.1); ok(not p.grounded and hv() > 8.0, "a jump out of it: %.1f" % hv()); keys([]); play.call(2.0)
 	ok(not modes.has(NativeGait.WALL) and not modes.has(NativeGait.SURF), "no walls up there: %s" % [modes]); keys([]); Net.set_process(true); c.leave(w); c.queue_free()
 
 ## The picture leans, sinks and widens without a jolt, and upright it stays for whoever wants no shaking.
@@ -379,7 +379,7 @@ func test_gait_eyes() -> void:
 		Settings.v.shake = shake; put(Vector3(t.x * 2.0 + 0.8, at.y, at.z)); keys([KEY_W, KEY_SHIFT]); go(1.5, fps); p.pos.z = at.z; var x := {roll = 0.0, most = 0.0, fov = 0.0, wide = 0.0, y = 0.0, last = [p._bank.x, p.cam.fov, p.cam.global_position.y - p.pos.y]}
 		var look := func(_t) -> void:
 			var l := [p._bank.x, p.cam.fov, p.cam.global_position.y - p.pos.y]; x.roll = maxf(x.roll, absf(l[0] - x.last[0]) * fps); x.fov = maxf(x.fov, absf(l[1] - x.last[1]) * fps); x.y = maxf(x.y, absf(l[2] - x.last[2]) * fps); x.most = maxf(x.most, absf(l[0])); x.wide = maxf(x.wide, l[1]); x.last = l
-		p.command("jump"); go(0.6, fps, look); p.command("jump"); go(1.2, fps, look); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); go(1.0, fps, look); p.command("roll"); go(0.6, fps, look); p.vel = Vector3(0, 0, 50); go(0.6, fps, look)
+		p.command("jump"); go(0.6, fps, look); p.command("jump"); go(1.2, fps, look); keys([KEY_W, KEY_SHIFT, KEY_C]); go(1.0, fps, look); p.command("roll"); go(0.6, fps, look); p.vel = Vector3(0, 0, 50); go(0.6, fps, look)
 		print("  shake %d at %d: leans %.2f, %.2f a second at most, fov %.1f, %.0f a second, eye %.1f m/s" % [shake, fps, x.most, x.roll, x.wide, x.fov, x.y])
 		ok(x.most > 0.08 and x.most < 0.35 if shake else x.most < 0.001, "leans %.2f" % x.most); ok(x.roll < 2.0, "gently: %.1f" % x.roll); ok(x.fov < 90.0 and x.wide < float(Settings.v.fov) + 25.0, "wider, but not at once: %.0f a second, %.0f" % [x.fov, x.wide]); ok(x.y < 9.0, "the eye goes with the feet: %.1f m/s" % x.y)
 	Settings.v.shake = shook
@@ -432,20 +432,20 @@ func test_swim_fall() -> void:
 func test_swim_dive() -> void:
 	open(); var q := lake(8.0); var ends := []
 	for fps: float in [30.0, 60.0, 144.0]:
-		into(q); go(0.2, fps); keys([KEY_CTRL]); go(0.5, fps); var d := under(); ok(p.gait.dived() and d > 1.9 and p.anim == Figures.SWIM, "down: %.2f at %d" % [d, fps])
+		into(q); go(0.2, fps); keys([KEY_C]); go(0.5, fps); var d := under(); ok(p.gait.dived() and d > 1.9 and p.anim == Figures.SWIM, "down: %.2f at %d" % [d, fps])
 		keys([]); go(1.5, fps); ok(under() < d + 1.3 and p.vel.y > 0.3 and p.vel.y < 0.8, "without keys slowly up: %.2f from %.2f" % [under(), d]); d = under(); keys([KEY_W]); p.pitch = -0.6; var at := p.pos; go(1.0, fps); ok(under() > d + 0.7 and p.pos.z < at.z - 1.8, "where one looks, down: %s" % (p.pos - at))
 		at = p.pos; p.pitch = 0.9; go(0.8, fps); ok(p.pos.y > at.y + 0.8, "and up: %s" % (p.pos - at)); keys([KEY_SPACE]); p.pitch = 0.0; d = go(4.0, fps, func(_t): return not p.gait.dived()); ok(d < 1.8, "the key brings you up"); go(1.0, fps); ok(p.swims and absf(under() - Sw.eyes) < 0.25, "and leaves you there: %.2f" % under())
-		into(q); go(0.2, fps); keys([KEY_W, KEY_CTRL]); go(1.0, fps); keys([KEY_W]); p.pitch = 0.5; go(0.5, fps); ends.append([p.pos.z - q.y, under()])
+		into(q); go(0.2, fps); keys([KEY_W, KEY_C]); go(1.0, fps); keys([KEY_W]); p.pitch = 0.5; go(0.5, fps); ends.append([p.pos.z - q.y, under()])
 	print("  a dive ends at %s" % [ends]); for e in ends: ok(absf(e[0] - ends[2][0]) < 0.3 and absf(e[1] - ends[2][1]) < 0.3, "the same way at every rate: %s" % [ends])
 	# to the bed and along it: nobody goes through, nobody sticks
 	for fps: float in [30.0, 144.0]:
-		into(q); keys([KEY_CTRL]); var least := [INF]; go(4.0, fps, func(_t): least[0] = minf(least[0], p.pos.y - w.terrain.height(p.pos.x, p.pos.z))); ok(least[0] > -0.03 and p.pos.y - w.terrain.height(p.pos.x, p.pos.z) < 0.2, "on the bed: %.3f" % least[0]); var at := p.pos; keys([KEY_W, KEY_CTRL, KEY_SHIFT]); go(1.0, fps); ok(p.pos.distance_to(at) > 1.5, "along it: %.1f m" % p.pos.distance_to(at)); keys([]); go(0.5, fps); at = p.pos; go(1.0, fps); ok(p.pos.y > at.y + 0.3, "and off it")
+		into(q); keys([KEY_C]); var least := [INF]; go(4.0, fps, func(_t): least[0] = minf(least[0], p.pos.y - w.terrain.height(p.pos.x, p.pos.z))); ok(least[0] > -0.03 and p.pos.y - w.terrain.height(p.pos.x, p.pos.z) < 0.2, "on the bed: %.3f" % least[0]); var at := p.pos; keys([KEY_W, KEY_C, KEY_SHIFT]); go(1.0, fps); ok(p.pos.distance_to(at) > 1.5, "along it: %.1f m" % p.pos.distance_to(at)); keys([]); go(0.5, fps); at = p.pos; go(1.0, fps); ok(p.pos.y > at.y + 0.3, "and off it")
 	close()
 ## Whoever dived and opens a window, the chat or the console has no keys and drifts up as slowly as who lets go of them. They stay under.
 func test_swim_window() -> void:
 	open(); var q := lake(8.0)
 	for fps: float in [30.0, 60.0, 144.0]:
-		into(q); go(0.2, fps); keys([KEY_CTRL]); go(0.7, fps); p.control = false; go(0.6, fps); var d := under(); var fast := [0.0]; go(1.0, fps, func(_t): fast[0] = maxf(fast[0], p.vel.y)); ok(p.gait.dived() and p.swims and not p.dives() and fast[0] < Sw.rise + 0.02 and d - under() < Sw.rise + 0.05, "%.2f m/s up without keys at %d, from %.2f to %.2f" % [fast[0], fps, d, under()]); p.control = true; go(0.4, fps); ok(under() > d - 0.3, "and dives on: %.2f" % under())
+		into(q); go(0.2, fps); keys([KEY_C]); go(0.7, fps); p.control = false; go(0.6, fps); var d := under(); var fast := [0.0]; go(1.0, fps, func(_t): fast[0] = maxf(fast[0], p.vel.y)); ok(p.gait.dived() and p.swims and not p.dives() and fast[0] < Sw.rise + 0.02 and d - under() < Sw.rise + 0.05, "%.2f m/s up without keys at %d, from %.2f to %.2f" % [fast[0], fps, d, under()]); p.control = true; go(0.4, fps); ok(under() > d - 0.3, "and dives on: %.2f" % under())
 	close()
 func test_swim_leap() -> void:
 	open(); var q := lake(12.0)
@@ -453,10 +453,10 @@ func test_swim_leap() -> void:
 		into(q); keys([KEY_W, KEY_SHIFT]); go(1.0, fps); var v := hv(); p.command("jump"); var top := [INF, false]; go(0.9, fps, func(_t): top[0] = minf(top[0], under()); top[1] = top[1] or not p.swims and p.anim & 31 == Figures.FALL)
 		ok(top[0] < -0.2 and top[0] > -0.6 and top[1], "out like a fish, %.2f m over the water at %d" % [-top[0], fps]); ok(hv() > v - 0.8, "with the speed: %.1f of %.1f" % [hv(), v]); go(1.5, fps); ok(p.swims, "and in again")
 		# from below by speed alone; slowly one stays in it
-		into(q, 4.5); keys([KEY_SPACE, KEY_SHIFT]); go(0.1, fps); keys([KEY_CTRL]); go(0.1, fps); keys([KEY_SPACE, KEY_SHIFT]); top = [INF]; go(2.0, fps, func(_t): top[0] = minf(top[0], under())); ok(top[0] < 1.0, "comes out by speed: %.2f" % top[0])
+		into(q, 4.5); keys([KEY_SPACE, KEY_SHIFT]); go(0.1, fps); keys([KEY_C]); go(0.1, fps); keys([KEY_SPACE, KEY_SHIFT]); top = [INF]; go(2.0, fps, func(_t): top[0] = minf(top[0], under())); ok(top[0] < 1.0, "comes out by speed: %.2f" % top[0])
 		# a jump pressed a moment before the top counts
-		into(q, 3.0); keys([KEY_CTRL]); go(0.1, fps); keys([KEY_SPACE]); go(3.0, fps, func(_t): return under() < 1.6); p.command("jump"); go(0.2, fps); ok(not p.swims and p.vel.y > 3.0, "too early by a moment: %.1f" % p.vel.y)
-	into(q, 3.0); keys([KEY_CTRL]); go(0.1); keys([]); p.command("jump"); go(0.3); ok(p.swims and p.vel.y < 1.0, "from far below nobody leaps"); close()
+		into(q, 3.0); keys([KEY_C]); go(0.1, fps); keys([KEY_SPACE]); go(3.0, fps, func(_t): return under() < 1.6); p.command("jump"); go(0.2, fps); ok(not p.swims and p.vel.y > 3.0, "too early by a moment: %.1f" % p.vel.y)
+	into(q, 3.0); keys([KEY_C]); go(0.1); keys([]); p.command("jump"); go(0.3); ok(p.swims and p.vel.y < 1.0, "from far below nobody leaps"); close()
 ## From leap to leap as somebody does who knows how: in the air they turn with the strafe key, to the other side each time, and press jump again before they
 ## are in the water and as long as they are in it. The water costs more than the turns bring. -> [the fastest, how many leaps, the least seconds in the water]
 func chain(q: Vector2, fps: float, turn: float, early := false) -> Array:
@@ -482,7 +482,7 @@ func test_swim_dash() -> void:
 	open(); var q := lake(9.0)
 	for fps: float in [30.0, 60.0, 144.0]:
 		into(q); go(0.3, fps); var at := p.pos; var b := p.gait.breaths(); p.command("roll"); ok(p.dodge_t > 0.0 and p.gait.breaths() < b - 0.9, "a breath for a dash"); go(0.4, fps); ok(p.pos.z < at.z - 4.5 and absf(under() - Sw.eyes) < 0.1 and p.swims, "along the top: %s at %d" % [p.pos - at, fps]); go(0.1, fps); ok(p.dodge_t == 0.0, "unhurt no longer than it lasts")
-		into(q); go(0.2, fps); keys([KEY_CTRL]); go(0.5, fps); keys([KEY_W]); p.pitch = -0.5; at = p.pos; p.command("roll"); go(0.25, fps); var way := (p.pos - at).normalized(); ok(p.pos.distance_to(at) > 2.6 and absf(asin(way.y) + 0.5) < 0.12, "under water where one looks: %s" % (p.pos - at))
+		into(q); go(0.2, fps); keys([KEY_C]); go(0.5, fps); keys([KEY_W]); p.pitch = -0.5; at = p.pos; p.command("roll"); go(0.25, fps); var way := (p.pos - at).normalized(); ok(p.pos.distance_to(at) > 2.6 and absf(asin(way.y) + 0.5) < 0.12, "under water where one looks: %s" % (p.pos - at))
 	into(q); go(0.3); p.command("roll"); go(0.5); p.gait.spend(1.9); p.command("roll"); ok(p.dodge_t == 0.0, "not without breath"); go(4.5); ok(p.gait.breaths() > 1.0 and p.gait.breaths() < 1.3, "which comes back as fast as on land: %.2f" % p.gait.breaths())
 	# out of the water in the middle of one it goes on as one, and ends with it
 	into(q); go(0.2); p.command("roll"); go(0.1); p.be_held(0, 0, p.pos); p.unbind(); ok(p.dodge_t == 0.0, "who is taken elsewhere is not unhurt"); close()
@@ -499,7 +499,7 @@ func test_swim_banks() -> void:
 	print("  %d of 24 ways lead out, %d end at a cliff" % [outs, shut]); ok(outs >= 20 and worst > -0.05, "%d ways out, %.3f m in the ground" % [outs, worst])
 	# fast, down and into the bank
 	for fps: float in [30.0, 60.0]: for i in 16:
-		var d := Vector2.from_angle(i * TAU / 16.0); into(q, 1.3, Vector3(d.x, -0.4, d.y) * 20.0, atan2(-d.x, -d.y)); keys([KEY_W, KEY_CTRL]); var x := [0.0]; go(1.5, fps, func(_t): p.vel = p.vel if p.vel.length() > 12.0 or _t > 0.8 else p.vel.normalized() * 20.0; x[0] = minf(x[0], p.pos.y - w.terrain.height(p.pos.x, p.pos.z))); ok(x[0] > -0.08, "%.3f m into the ground at %d" % [x[0], fps])
+		var d := Vector2.from_angle(i * TAU / 16.0); into(q, 1.3, Vector3(d.x, -0.4, d.y) * 20.0, atan2(-d.x, -d.y)); keys([KEY_W, KEY_C]); var x := [0.0]; go(1.5, fps, func(_t): p.vel = p.vel if p.vel.length() > 12.0 or _t > 0.8 else p.vel.normalized() * 20.0; x[0] = minf(x[0], p.pos.y - w.terrain.height(p.pos.x, p.pos.z))); ok(x[0] > -0.08, "%.3f m into the ground at %d" % [x[0], fps])
 	close()
 ## Where the bed is as deep as it takes to swim, one does not change between wading and swimming with every bump of it.
 func test_swim_brink() -> void:
@@ -524,18 +524,18 @@ func test_swim_built() -> void:
 		into(c + Vector2(0, 1.6)); go(0.3, fps); keys([KEY_W]); go(0.5, fps); ok(p.swims, "not up by itself"); p.command("jump"); go(0.2, fps); keys([]); go(0.8, fps); ok(not p.swims and p.grounded and absf(p.pos.y - top) < 0.15, "onto it: %.2f of %.2f, %s" % [p.pos.y, top, p.swims])
 	close()
 func test_swim_bound() -> void:
-	open(); var q := lake(9.0); into(q); go(0.3); p.bound = true; p.manner = Figures.CARRY; p.pace = Data.CARRY.help; keys([KEY_CTRL, KEY_W, KEY_SHIFT]); p.command("jump"); p.command("roll"); go(1.0)
+	open(); var q := lake(9.0); into(q); go(0.3); p.bound = true; p.manner = Figures.CARRY; p.pace = Data.CARRY.help; keys([KEY_C, KEY_W, KEY_SHIFT]); p.command("jump"); p.command("roll"); go(1.0)
 	ok(absf(under() - Sw.eyes) < 0.06 and p.anim == Figures.CARRY and absf(hv() - Sw.pace) < 0.05 and p.dodge_t == 0.0 and p.bound, "with a friend one stays on top, at the plain pace: %.2f, %.2f m/s" % [under(), hv()])
 	into(q, -6.0); p.bound = true; p.manner = Figures.CARRY; var most := [0.0]; go(3.0, 60.0, func(_t): most[0] = maxf(most[0], under())); ok(most[0] < 2.6 and absf(under() - Sw.eyes) < 0.1, "and falls in without going deep: %.2f" % most[0])
 	into(q); go(0.2); var st: Array = w.my_stat(); var had: float = st[6]; st[6] = Data.WATER.low - 5.0
-	if p.heavy(): keys([KEY_CTRL, KEY_W, KEY_SHIFT]); go(1.0); ok(absf(under() - Sw.eyes) < 0.06 and absf(hv() - Sw.pace) < 0.05, "who is thirsty, too: %.2f" % hv())
+	if p.heavy(): keys([KEY_C, KEY_W, KEY_SHIFT]); go(1.0); ok(absf(under() - Sw.eyes) < 0.06 and absf(hv() - Sw.pace) < 0.05, "who is thirsty, too: %.2f" % hv())
 	else: ok(false, "thirst makes heavy")
 	st[6] = had
 	# flung in there is no ground to hit
 	into(q); p.fling(Vector3(0, 6, 0), Vector3(q.x, w.garden.level + 4.0, q.y)); go(3.0); ok(not p.tumbling and p.swims and absf(under() - Sw.eyes) < 0.2, "flung in: %.2f" % under())
 	# and who is flung under water tumbles from there
 	for fps: float in [30.0, 60.0, 144.0]:
-		into(q); go(0.2, fps); keys([KEY_CTRL]); go(0.8, fps); keys([]); var at_ := p.pos; var low := under(); p.fling(Vector3(4, 3, 0), at_); var x := {last = p.pos, far = 0.0}; go(3.0, fps, func(_t): x.far = maxf(x.far, p.pos.distance_to(x.last)); x.last = p.pos)
+		into(q); go(0.2, fps); keys([KEY_C]); go(0.8, fps); keys([]); var at_ := p.pos; var low := under(); p.fling(Vector3(4, 3, 0), at_); var x := {last = p.pos, far = 0.0}; go(3.0, fps, func(_t): x.far = maxf(x.far, p.pos.distance_to(x.last)); x.last = p.pos)
 		ok(low > 2.5 and x.far < 12.0 / fps, "from %.2f m under, %.2f m in a picture at %d" % [low, x.far, fps]); ok(not p.tumbling and p.swims and p.pos.y > w.terrain.height(p.pos.x, p.pos.z) - 0.05, "and swims again: %.2f" % under())
 	var s: Sim = Net.sim; var at := s.ground(w.terrain.at(q)); ok(absf(w.garden.level - at.y - Data.FLOOD.swim) < 0.01, "the host lays them there as well"); ok(absf(s.ground(dry()).y - dry().y) < 0.01, "and nobody else")
 	var me_: Sim.P = s.players[1]; me_.pos = w.terrain.at(Data.erg_center(0)); me_.moving = true; me_.run = true; me_.anim = 0; var loud := s.noises().size(); me_.anim = Figures.SWIM; ok(Sim.SWIMS == Figures.SWIM and s.noises().size() == loud - 1, "serpents do not hear it"); close()
@@ -550,7 +550,7 @@ func test_swim_eye() -> void:
 			else: x.near = 0
 			if not is_nan(x.last): x.step = maxf(x.step, absf(y - x.last)); x.side += int(signf(y) != signf(x.last))
 			x.last = y; x.low = minf(x.low, y)
-		go(0.5, fps, each); ok(x.long == 0 and x.last > 0.0, "above, %.2f m" % x.last); keys([KEY_CTRL]); go(1.0, fps, each); x.look = 0.6 if not own else 0.0; go(1.5, fps, each); ok(x.low < -0.3, "%s eye goes under: %.2f" % ["your" if own else "the", x.low])
+		go(0.5, fps, each); ok(x.long == 0 and x.last > 0.0, "above, %.2f m" % x.last); keys([KEY_C]); go(1.0, fps, each); x.look = 0.6 if not own else 0.0; go(1.5, fps, each); ok(x.low < -0.3, "%s eye goes under: %.2f" % ["your" if own else "the", x.low])
 		keys([KEY_SPACE]); go(4.0, fps, each); x.look = 0.0; go(0.8, fps, each); ok(x.last > 0.0 and x.side == 2, "and up again, %d times through it" % x.side); ok(x.long <= ceili(fps * 0.09) + 1, "never in it for long: %d pictures at %d" % [x.long, fps])
 		ok(x.step < 0.33 * 60.0 / minf(fps, 60.0), "and without a leap: %.2f m in a picture at %d" % [x.step, fps])
 	close()
@@ -561,7 +561,7 @@ func test_swim_any() -> void:
 	for q: Vector2 in wets:
 		var fps: float = [30.0, 60.0, 144.0][r.randi() % 3]; into(q, Sw.eyes, Vector3.ZERO, r.randf() * TAU); var x := {next = 0.0, last = p.pos, said = ""}
 		go(12.0, fps, func(t):
-			if t >= x.next: x.next = t + r.randf_range(0.1, 1.2); keys([KEY_W, KEY_A, KEY_D, KEY_S, KEY_SHIFT, KEY_CTRL, KEY_SPACE].filter(func(k): return r.randf() < (0.7 if k == KEY_W else 0.3))); p.yaw += r.randf_range(-1.0, 1.0); p.pitch = r.randf_range(-1.4, 1.2); if r.randf() < 0.4: p.command("roll")
+			if t >= x.next: x.next = t + r.randf_range(0.1, 1.2); keys([KEY_W, KEY_A, KEY_D, KEY_S, KEY_SHIFT, KEY_C, KEY_SPACE].filter(func(k): return r.randf() < (0.7 if k == KEY_W else 0.3))); p.yaw += r.randf_range(-1.0, 1.0); p.pitch = r.randf_range(-1.4, 1.2); if r.randf() < 0.4: p.command("roll")
 			if r.randf() < 2.0 / fps: p.command("jump")
 			var g: float = p.pos.y - w.terrain.height(p.pos.x, p.pos.z); var far: float = p.pos.distance_to(x.last); if g < -0.1 or far > 30.0 / fps + 0.35 or not p.pos.is_finite(): x.said = "%s: %.2f over the ground, %.2f m in a picture, mode %d, swims %s" % [p.pos, g, far, p.gait.mode(), p.swims]
 			most.low = minf(most.low, g); most.jerk = maxf(most.jerk, far); most.fast = maxf(most.fast, p.vel.length()); x.last = p.pos)

@@ -617,7 +617,7 @@ func status() -> bool:
 	await says("Just landed, no roof yet")
 	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
 	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
-	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_CTRL, true); await says("Treading softly in the First Meadow"); key(KEY_CTRL, false); await wait(0.3)
+	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_C, true); await says("Treading softly in the First Meadow"); key(KEY_C, false); await wait(0.3)
 	p.weapon = 2; mouse(true); await says("Sifting manna by hand in the First Meadow"); mouse(false); p.set_build("belt1"); await says("Building in the First Meadow"); p.set_build(""); await says("Sifting manna by hand in the First Meadow")   # still counts
 	Discord.it.seen.left = 0.0; w.hud.open("map"); await says("Reading the map"); w.hud.close()
 	var o = w.terrain.ores[0]; await put_at(o.pos); p.weapon = 2; p.pitch = -0.6; mouse(true); await says("Digging %s by hand .*" % Data.ITEMS[o.item].name.to_lower()); mouse(false); await wait(0.3); Discord.it.seen.left = 0.0

@@ -114,6 +114,23 @@ func test_feast() -> void:
 	s.request(2, "feast", [b.id]); ok(f.fed == {A = T.time + T.more, B = T.time + T.more} and ["feast", 1] in got and ["feast", 2] in got, "a second guest does both good")
 	for i in int(T.together) + 1: f.second()
 	ok(f.tables.is_empty() and not f.state().has("tables"), "the table is bare again"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.farm.fed == f.fed, "kept"); f.take({fed = {"A": "x", "B": INF, "C": -1.0, 4: 2.0}}); ok(f.fed.is_empty(), "nonsense is not believed")
+	s.storage = {bread = 6, wine = 6, honey = 6, fish = 3}; f.fed = {}; s.request(1, "feast", [b.id]); s.request(2, "feast", [b.id]); ok(s.storage.fish == 1 and s.storage.bread == 2 and f.fed == {A = T.time + T.more + T.longer, B = T.time + T.more + T.longer}, "fish for one is good for both: %s %s" % [s.storage, f.fed])
+## Shoals: the same on every machine, fewer fish where the land does not live, what is taken comes back, and what the host allows a hand.
+func test_fish() -> void:
+	var F := Data.FISH; var s := farm_sim([]); var part: Fish = s.parts.fish; var p: Sim.P = s.players[1]; var nat := part.shoals(); s.techs.fishing = true; p.pack = {}; var said := []; s.emit = func(m, d, _to = 0): if m == "fish": said.append(d)
+	var other := NativeFish.new(); other.setup(s.terrain.nat, s.terrain.level); ok(nat.len() > 100 and other.len() == nat.len() and range(0, nat.len(), 7).all(func(i): return other.at(i) == nat.at(i) and nat.find(nat.cell(i)) == i and s.terrain.wet(nat.at(i).x, nat.at(i).y)), "%d shoals, all in the water" % nat.len()); ok(nat.find(-5) == -1, "none there")
+	ok(range(nat.len()).filter(func(i): return nat.at(i).length() < 300.0 and nat.lies(i).y < 12.0).size() > 8, "some near home and near a bank")
+	ok(Fish.room(1.0) == F.full and Fish.room(0.45) == roundi(F.full * F.least) and Fish.room(0.0) == 0, "as many as the land lets live")
+	var c := nat.cell(3); var at := nat.at(3); p.pos = s.terrain.at(at + Vector2(3, 0)); s.request(1, "fish", [c, 4, at, false]); ok(p.pack == {fish = 4} and part.many(c) == F.full - 4 and said[-1] == [1, c, 4, at, false, 4.0], "a net: %s %s" % [p.pack, said])
+	s.request(1, "fish", [c, 99, at, true]); ok(p.pack.fish == 5, "a line takes one"); s.request(1, "fish", [c, 99, at, false]); s.request(1, "fish", [c, 99, at, false]); ok(p.pack.fish == F.full and part.many(c) == 0, "no more than there are")
+	for i in int(F.back) + 1: part.second()
+	ok(part.many(c) == 1, "one is back after a minute"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.fish.low == part.low, "kept"); part.take({low = {"x": 1.0, 4: NAN, 5: -1.0, 6: 99.0}}); ok(part.low == {6: float(F.full)}, "nonsense is not believed: %s" % part.low); part.take({})
+	var had: int = p.pack.fish; for bad: Array in [[], [c], [c, 2, at], ["a", 2, at, false], [c, 2, Vector2(NAN, 0), false], [-9, 2, at, false], [c, -3, at, false]]: s.request(1, "fish", bad); s.request(1, "angle", bad)
+	ok(p.pack.fish == had and part.lines.is_empty(), "nonsense catches nothing"); p.pack = {fish = s.pack_max(p) - 1}; s.request(1, "fish", [c, 3, at, false]); ok(p.load() == s.pack_max(p), "no more than one can carry"); p.pack = {}
+	s.request(1, "angle", [c, at]); ok(part.state().lines == {1: [c, at]}, "others see the line"); p.pos = s.terrain.at(at + Vector2(200, 0)); s.request(1, "fish", [c, 3, at, false]); part.second(); ok(p.pack.is_empty() and part.state().is_empty(), "not from afar, and the line is in")
+	p.pos = s.terrain.at(at); s.parts.plagues.now = {kind = "blood", on = true}; s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor out of blood"); s.parts.plagues.now = {}; s.techs.erase("fishing"); s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor before one has learnt it")
+	s.techs.fishing = true; var pond: int = range(nat.len()).filter(func(i): return s.terrain.still(nat.at(i)) and part.many(nat.cell(i)) > 0)[0]; at = nat.at(pond); c = nat.cell(pond); p.pos = s.terrain.at(at + Vector2(3, 0))
+	s.terrain.freeze(true); s.request(1, "fish", [c, 1, at, false]); var none := p.pack.is_empty(); s.terrain.freeze(false); s.request(1, "fish", [c, 1, at, false]); ok(none and p.pack == {fish = 1}, "nor through ice")
 func test_farm_reckoned() -> void:
 	var p := Reckon.plan("bread", 12.0, 2.0); var q := Reckon.plan("bread", 12.0); var field := func(r): return r.made.filter(func(m): return m[1] == "field")[0][2]
 	ok(field.call(p) == field.call(q) and field.call(q) > 0.0, "crops do not hurry with the machines: %s %s" % [field.call(p), field.call(q)])
@@ -1740,7 +1757,7 @@ func test_features() -> void:
 	for a: String in P.ACTIONS: ok(P.ACTIONS[a][1] in P.GROUPS and (a in P.POLLED or src.contains('"%s"' % a)), "somebody answers the key of %s" % a)
 	for a in P.EXTRA:
 		var q: Array = P.EXTRA[a]; ok(q.size() in [3, 4] and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a)
-		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a == "damage" or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map: no button is free for it
+		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a in ["damage", "wiki"] or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map and the wiki from the journal: no button is free for them
 		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
@@ -2935,7 +2952,7 @@ func test_wordings() -> void:
 	ok(all > 5000, "%d lines" % all)
 	for c in Data.FRUIT.curses: var name: String = Data.FRUIT.curses[c].name; ok(not Verses.what("ate", ["", c]).contains(name.left(1) + name.substr(1)), "small letters: " + name)
 	var book := "\n".join(Verses.ROWS.values().map(func(q): return "\n".join(q[1])))
-	for q in ["There was neither hammer nor axe nor any tool of iron heard in the house, while it was in building;", "Behold, the half was not told me:", "And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "As an eagle stirreth up her nest, fluttereth over her young, spreadeth abroad her wings, taketh them, beareth them on her wings:", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;", "As cold waters to a thirsty soul, so is good news from a far country.", "behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh"]: ok(book.contains(q), "as it is written: " + q)
+	for q in ["There was neither hammer nor axe nor any tool of iron heard in the house, while it was in building;", "Behold, the half was not told me:", "And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "Go thou to the sea, and cast an hook, and take up the fish that first cometh up; and when thou hast opened his mouth, thou shalt find a piece of money.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder;", "behold, the mountain was full of horses and chariots of fire", "As an eagle stirreth up her nest, fluttereth over her young, spreadeth abroad her wings, taketh them, beareth them on her wings:", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;", "As cold waters to a thirsty soul, so is good news from a far country.", "behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh"]: ok(book.contains(q), "as it is written: " + q)
 ## The row a line was made from.
 func kind_of(line: String) -> String:
 	for k in Verses.ROWS: for t: String in Verses.ROWS[k][1]:
@@ -7830,6 +7847,30 @@ func test_undo_deeds() -> void:
 	var n := s.fac.shell.size(); for t in ["floor", "panel", "roof"]: s.request(1, "build", [t, Vector2i(20, 30), 0])
 	ok(s.fac.shell.size() == n + 3, "a corner: %d" % s.fac.shell.size()); had[0] = stand_(s); s.request(1, "remove", [s.fac.piece(Vector2i(20, 30), 2).id]); ok(s.fac.shell.size() == n + 1, "the roof fell with the wall"); back.call("a wall with its roof")
 
+## A whole area in a frame: what goes, that everybody hears of it once, and that one undo brings all of it back.
+func test_undo_area() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = q[2]; var u: Undo = s.parts.undo
+	var pick := func(r: Rect2i, far := 60.0) -> Array: return Region.clear(s.fac, r, p.p2(), far).map(func(b): return b.id)
+	s.request(1, "build", ["room", Vector2i(20, 24), 0]); s.request(1, "build", ["smelter", Vector2i(14, 14), 0, 3]); s.request(1, "line", ["belt1", range(6).map(func(i): return [Vector2i(12 + i, 20), 0])]); s.request(1, "build", ["crate", Vector2i(20, 24), 0])
+	s.request(1, "build", ["track", Vector2i(12, 22), 0]); s.request(1, "build", ["beacon", Vector2i(12, 22), 0]); s.request(1, "build", ["bed", Vector2i(21, 25), 0]); ok(s.fac.at(Vector2i(21, 25)) != null and s.fac.at(Vector2i(20, 24)) != null, "in the room")
+	var chest := s.fac.at(Vector2i(20, 24)); chest.inv = {plate = 40}; s.storage.plate -= 40; var smelter := s.fac.at(Vector2i(14, 14)); smelter.hp = smelter.maxhp * 0.5
+	var all := Rect2i(10, 10, 30, 30); var had := stand_(s); var ids: Array = pick.call(all); ok(ids.size() == s.fac.all.values().filter(func(b): return b.type != "hub" and all.has_point(b.pos)).size() and ids.size() > 30, "all of it: %d" % ids.size())
+	said.clear(); s.request(1, "clear", [ids]); ok(ids.all(func(id): return not s.fac.all.has(id)) and s.fac.shell.is_empty() and s.fac.at(Vector2i(12, 22)) == null, "gone, the lamp with its track"); ok(told_(said, "bunlay").size() == 1 and told_(said, "bdel").size() == 1, "one word for all but the lamp: %s" % [said.map(func(x): return x[0])])
+	var word: Array = told_(said, "cleared"); ok(word.size() == 1 and word[0][2] == 1 and ids.all(func(id): return id in word[0][1][1]), "whoever asked hears which"); ok(u.deeds[1][-1].kind == "removed" and u.summary(1)[-1][0] == "removed", "one deed")
+	s.emit.call("clear_mark", [], 0); said.clear(); s.request(1, "undo", []); ok(stand_(s) == had, "one undo brings all back: %s" % spent_(had[1], s)); ok(told_(said, "blay").size() == 1 and told_(said, "badd").size() <= 1, "told of together: %s" % [said.map(func(x): return x[0])]); ok(s.fac.belts == 6, "streams run")
+	# a floor stays under what stays, a roof goes with its last wall
+	var floors: Array = Region.clear(s.fac, Rect2i(20, 24, 2, 2), p.p2(), 60.0).map(func(b): return b.type); ok(not "floor" in Region.clear(s.fac, Rect2i(20, 24, 1, 1), p.p2(), 60.0).map(func(b): return b.type), "a floor under what stays"); ok("crate" in floors and "floor" in floors and floors.find("crate") < floors.find("floor"), "a floor after what stood on it: %s" % [floors])
+	s.request(1, "remove", [chest.id if s.fac.all.has(chest.id) else 0]); s.request(1, "undo", [])
+	var n := s.fac.shell.size(); for t in ["floor", "panel", "roof"]: s.request(1, "build", [t, Vector2i(30, 32), 0])
+	ok(s.fac.shell.size() == n + 3, "a corner"); had = stand_(s); var edge: int = s.fac.piece(Vector2i(30, 32), 2).id; ids = [edge]; said.clear(); s.request(1, "clear", [ids]); ok(s.fac.piece(Vector2i(30, 32), 1) == null and s.fac.piece(Vector2i(30, 32), 0) != null, "the roof fell"); s.request(1, "undo", []); ok(stand_(s) == had, "both are back")
+	ok(s.fac.piece(Vector2i(30, 32), 2) != null and s.fac.shell.values().all(func(b): return s.fac.shell[Factory.key(b.type, b.pos, b.rot)] == b), "asking changed nothing")
+	# what is not in reach, not there, not a number, the hub
+	ok(pick.call(all, 1.0).is_empty(), "nothing out of reach"); had = stand_(s); var hub: int = s.fac.all.values().filter(func(b): return b.type == "hub")[0].id; said.clear()
+	for bad in [[], [[]], [[hub]], [["a", null, 1 << 40]], ["x"], [{}]]: s.request(1, "clear", bad)
+	ok(stand_(s) == had and told_(said, "cleared").size() == 6 and u.deeds[1][-1].seq != p.seq, "nothing of that does anything"); var here := p.pos; p.pos = s.terrain.at(Vector2(40, 260)); s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor from afar"); p.pos = here
+	p.dead = 5.0; s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor who is dead"); p.dead = 0.0
+	s.fac.all[edge].data.stays = true; s.request(1, "clear", [[edge]]); ok(s.fac.all.has(edge), "nor what stays"); s.fac.all[edge].data.erase("stays")
+
 func test_undo_rules() -> void:
 	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var a: Sim.P = q[2]; var u: Undo = s.parts.undo; var at := func(x: int) -> Factory.B: return s.fac.at(Vector2i(x, 14))
 	var last := func() -> String: var l: Array = told_(said, "toast"); return l[-1][1][0] if l else ""
@@ -8420,3 +8461,63 @@ func test_ice_build() -> void:
 	var c2 := (Vector2(next) + Vector2(0.5, 0.5)) * Data.TILE; if t.frozen(c2): ok(s.fac.can_place("crate", next) == "Not on ice", "nothing is built on ice: %s" % s.fac.can_place("crate", next))
 	var p := still_spot(t); ok(s.fac.can_place("crate", Vector2i((p / Data.TILE).floor())) == "Not on ice", "nor out on the pond: %s" % s.fac.can_place("crate", Vector2i((p / Data.TILE).floor())))
 	t.freeze(false); ok(s.fac.can_place("crate", next) == was, "and in summer as before: %s" % s.fac.can_place("crate", next)); s.forget(); u.forget()
+
+## Every page of the wiki is read into blocks without markdown left over, and all its links and pictures lead somewhere.
+func test_wiki_pages() -> void:
+	var ids: Array = []; for g in Wiki.groups(): ids.append_array(g[1])
+	ok(ids.size() >= 45 and ids.size() == DirAccess.get_files_at(Wiki.DIR).size() - 1, "%d pages in README" % ids.size())
+	for id: String in ids:
+		var p := Wiki.page(id); ok(p.get("title", "") != "" and p.says != "" and p.blocks, "%s: title, words beside it, blocks" % id)
+		var pieces: Array = []; var links: Array = p.foot.map(func(f): return f[1]); var pics: Array = []
+		for b: Dictionary in p.blocks:
+			if b.k == "img": pics.append(b.src)
+			if b.k in ["p", "li", "h"]: pieces.append(b.runs)
+			if b.k == "table":
+				for row: Array in [b.head] + b.rows: pieces.append_array(row)
+		for l: Array in pieces:
+			var t := ""
+			for r: Dictionary in l:
+				if r.has("url"): links.append(r.url)
+				if r.has("img"): pics.append(r.img)
+				if not r.has("c"): t += r.t
+			for bad in ["**", "](", "<img", "<!--", "<details", "`"]: ok(not t.contains(bad), "%s: %s left in: %s" % [id, bad, t])
+		for u: String in links:
+			var to := Wiki.link(id, u)
+			if to[0] == "page": ok(Wiki.page(to[1]) and (to[2] == "" or Wiki.page(to[1]).blocks.any(func(b): return b.k == "h" and b.slug == to[2])), "%s: link %s" % [id, u])
+		for src: String in pics: ok(Wiki.picture(src) != null, "%s: picture %s" % [id, src])
+
+func test_wiki_parse() -> void:
+	var p := Wiki.parse("<!-- from: x -->\n# A `b`\n\nsee **[the *x*](a.md#b) `**`** and\nmore\n\n## Twice\n## Twice\n\n|  |  |\n|---|--:|\n| `a|b` | c\\|d |\n\n<details><summary>Boo</summary>\n\n1. one\n\n</details>\n\n[All pages](README.md) · [B](b.md)\n")
+	var b: Array = p.blocks; ok(p.title == "A b" and p.foot == [["B", "b.md"]] and b.size() == 5, "%s" % [p])
+	ok(Wiki.plain(b[0].runs) == "see the x ** and more" and b[0].runs[1] == {t = "the ", b = true, url = "a.md#b"} and b[0].runs[2].i, "%s" % [b[0].runs])
+	ok(b[1].slug == "twice" and b[2].slug == "twice-1", "repeated headings")
+	ok(b[3].head == [] and b[3].right == [false, true] and b[3].rows[0].size() == 2 and Wiki.plain(b[3].rows[0][0]) == "a|b" and Wiki.plain(b[3].rows[0][1]) == "c|d", "%s" % [b[3]])
+	ok(b[4].k == "li" and b[4].n == 1 and b[4].hide == "Boo", "%s" % [b[4]])
+	var f: Dictionary = Wiki.parse("```mermaid\nflowchart LR\n  A[Gather] --> B[Sell]\n  B --> A\n```\n").blocks[0]
+	ok(f.nodes == {A = "Gather", B = "Sell"} and f.edges == [["A", "B"], ["B", "A"]], "%s" % [f])
+	ok(Wiki.link("a", "#c") == ["page", "a", "c"] and Wiki.link("a", "../SERVER.md#x") == ["web", Wiki.REPO + "blob/main/docs/SERVER.md#x"] and Wiki.path("../../media/x.jpg") == "res://media/x.jpg", "links")
+
+func test_wiki_search() -> void:
+	var dash := Wiki.search("dash")
+	ok(dash.slice(0, 2).any(func(r): return r.page == "movement" and r.slug == "dash"), "dash: %s" % [dash.slice(0, 3)])
+	var a := Wiki.search("serpent basket"); var b := Wiki.search("basket SERPENT"); ok(a and b and a.any(func(r): return r.slug == "serpent-baskets") and b.any(func(r): return r.slug == "serpent-baskets"), "any order")
+	ok(Wiki.search("qqzzxv").is_empty() and Wiki.search("").is_empty() and Wiki.search("a").is_empty(), "nothing")
+	ok(Wiki.search("Fell the most raiders").is_empty(), "spoilers stay unsaid: %s" % [Wiki.search("Fell the most raiders")])
+	for r: Dictionary in a: ok(r.say.length() <= 96, r.say)
+
+func test_wiki_about() -> void:
+	var there := func(kind: String, what: String) -> void:
+		var q := Wiki.about(kind, what); var p: Dictionary = Wiki.page(q[0]) if q else {}
+		ok(p and (q[1] == "" or p.blocks.any(func(b): return b.k == "h" and b.slug == q[1])), "%s %s: %s" % [kind, what, q])
+		if q and q[2] != "" and p: ok(Wiki._has_row(p, q[1], q[2]), "%s %s: no row %s in %s#%s" % [kind, what, q[2], q[0], q[1]])
+	for k in Data.BUILDINGS: there.call("building", k)
+	for k in Data.ITEMS: there.call("item", k)
+	for k in Data.ENEMIES.keys() + Wiki.THINGS.keys(): there.call("thing", k)
+	for k in Data.BEASTS: there.call("beast", k)
+	for k in Wiki.WINDOWS: there.call("window", k)
+	for k in Wiki.FEATURES: there.call("feature", k)
+	ok(Wiki.about("building", "nothing") == [] and Wiki.about("item", "nothing") == [], "unknown")
+func test_wiki_shapes() -> void:
+	for src in ["img/works.jpg", "img/ledger.jpg", "../../media/worm.jpg"]: var i := Wiki.picture(src); ok(i != null and absf(Wiki.shape(src) - float(i.get_height()) / i.get_width()) < 0.001, "%s: %s" % [src, Wiki.shape(src)])
+	var i := Image.create(960, 596, false, Image.FORMAT_RGB8); var f := FileAccess.open("user://shape.jpg", FileAccess.WRITE); f.store_buffer(i.save_webp_to_buffer(true, 0.8)); f.close()   # as addons/wiki packs them
+	ok(absf(Wiki.shape_of("user://shape.jpg") - 596.0 / 960.0) < 0.001, "WebP under the name of a jpg: %s" % Wiki.shape_of("user://shape.jpg")); DirAccess.remove_absolute("user://shape.jpg")

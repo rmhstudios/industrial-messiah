@@ -15,3 +15,5 @@ Each captain of the [keeps](keeps.md) leaves one thing for your home when he fir
 - Nothing hurts them: no raider, serpent or plague.
 - They make nothing and nobody stronger.
 - What you have won goes with you into the next garden after the [flood](flood.md).
+
+[All pages](README.md) · [Keeps](keeps.md) · [The crooked serpent](crooked-serpent.md) · [Angels](angels.md)

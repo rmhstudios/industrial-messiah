@@ -37,7 +37,7 @@ const ALL := [
 		["The banner of a house", "Break its stronghold with friends who have Blades on, take up the banner, and hold it against them to win its sash."],
 		["Fortresses of the houses", "On the rocks beside the first three fields. Find the way in, fell the guards and cut the banner."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
-		["Your own keys", "Settings, Keys. Every hint on screen follows. The side buttons of a mouse count as keys. Buttons of a controller can be moved there too."],
+		["Your own keys", "Settings, Keys. Every hint on screen follows. Every action takes a second key, and mouse buttons and the wheel count as keys. Buttons of a controller can be moved there too."],
 		["Take it back", "Ctrl+Z undoes what you built, raised or took down, up to ten times. What you paid comes back."],
 		["Take one like it", "The middle mouse button takes the building you point at into your hand, with its tier and what is set in it."],
 		["Look here", "Hold 5, or View and RB, point and let go. Your crew sees a light there."],

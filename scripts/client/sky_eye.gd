@@ -1,14 +1,14 @@
 class_name SkyEye extends RefCounted
 ## The free camera: looking from above, carving a tablet and laying one all go through it. Your body stays where it stands, the eye flies, and the
-## pointer is free, so that everything on the ground is built, taken down, framed and opened where it points. Holding the right button
-## turns the view. A short press of it still means "enough", as everywhere else, see `Player._enough`. With a controller there is no pointer: the middle of the picture counts.
+## pointer is free, so that everything on the ground is built, taken down, framed and opened where it points. Holding the
+## guard, the right mouse button as the game comes, turns the view. A short press of it still means "enough", as everywhere else, see `Player._enough`. With a controller there is no pointer: the middle of the picture counts.
 
 const SLIP := 5.0            ## pixels the mouse may move with it held and still be a press
 var p: Player; var w
 var at := Vector3.INF        ## where the eye is. INF: it starts anew, behind and above you
 var last := Vector3.ZERO     ## where it was seen last, so that the picture can glide home from there
 var look := Basis(); var up := 0.0   ## up: how far the picture has gone from your body to the eye, 0 to 1
-var turns := false           ## the right button is held and turns the view. The pointer is away meanwhile
+var turns := false           ## the key of the guard is held and turns the view. The pointer is away meanwhile
 var _tilts := false; var _slid := 0.0; var _from := Vector2.ZERO; var _v := Vector3.ZERO; var _pos := Vector3.ZERO; var _before := []   ## _before: where you looked when it began
 
 func _init(who: Player) -> void: p = who
@@ -32,7 +32,9 @@ func input(e: InputEvent) -> bool:
 		if _tilts and not turns: _slid += e.relative.length(); turns = _slid > SLIP; if turns: Pad.point(false)
 		if turns: p.turn_by(e.relative)
 		return true
-	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT): return false
+	if not (e is InputEventMouseButton or e is InputEventKey) or e.is_echo(): return false
+	if not e.is_pressed() and not (_tilts and (e.button_index if e is InputEventMouseButton else e.physical_keycode) in Binds.codes("guard")): return false   # what was held before the eye went up ends with the hands
+	if e.is_pressed() and Binds.action(e) != "guard": return false
 	if e.is_pressed(): _tilts = true; _slid = 0.0; _from = p.get_viewport().get_mouse_position(); return true
 	var short := _tilts and not turns; let_go(); if short: p.enough()
 	return true

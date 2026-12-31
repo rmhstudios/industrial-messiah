@@ -107,8 +107,8 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
-| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
-| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]`, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
+| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend. The map can be closer and turned (`Chart`, `scripts/client/chart.gd`): what lies on the ground is drawn in metres between `Chart.ground` and `Chart.done`, a picture of all of it with `Chart.sheet`. Names and signs go to `to_map` and stay upright |
+| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]` with the pixels from there to the mark as a fourth entry where they differ, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
 | `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
 | `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
@@ -212,7 +212,7 @@ The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id,
 
 A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
 
-**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
+**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh` and `test_every_tier`.
 
 The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
 
@@ -475,7 +475,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 |---|---|
 | No line, GitHub does not answer, the line is cut | Five tries without a byte, then again in an hour. What has come is kept, also when the game ends |
 | The file is not what GitHub says it is | Thrown away. The next start of the game tries again |
-| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. The menu says *Get* |
+| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. What the system still holds after a minute goes at the next look. The menu says *Get* |
 | The folder may not be written, or macOS runs the app from a hidden copy (`AppTranslocation`) | Nothing is loaded. The menu says *Get* and opens the page |
 | Disk nearly full | Three times the size has to be free, else nothing is loaded |
 | Another game or server runs from the same folder | No swap: it would read its new `.pck` at the old places. The next start tries again |
@@ -502,7 +502,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 
 **Something that can go aboard the ark**: `cargo` and `unload` in its part, see "The flood". What belongs to a person and needs no place: `follow`.
 
-**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. Then `tests/balance.sh covenants`. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
+**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. `tests/balance.sh covenants` compares them, if you want to know how one changes the hours. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 

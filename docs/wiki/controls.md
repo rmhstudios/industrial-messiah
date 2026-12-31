@@ -85,6 +85,15 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
+### On the map
+
+| Key | |
+|---|---|
+| Mouse wheel, = and - | closer, farther |
+| Left mouse (hold and pull), W A S D | move the map |
+| Left mouse (short press) | [set a pin](staying-alive.md#pins), or open what is there |
+| 0 | [turn the map with you](staying-alive.md#the-world-and-the-map), or keep north up |
+
 ### Always
 
 | Key | |

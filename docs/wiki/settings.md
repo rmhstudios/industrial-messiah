@@ -79,6 +79,8 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
+| Game | **Compass turns with you** |  |
+| Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |
 | Controls | **Invert look** |  |
 | Controls | **Run** | Press: until you stop or press it again. |

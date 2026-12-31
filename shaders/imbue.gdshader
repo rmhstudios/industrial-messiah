@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://shaders/tints.gdshaderinc"
 // What the imbuements give off, one batch for everybody, see ImbueFx. What is in the steel itself is shaders/imbued.gdshaderinc.
-// Instance: the origin is where it began, the first column its speed, or the blade from guard to tip. The second: birth, life, size. The third, of a glow: half the width of the blade.
+// Instance: the origin is where it began, the first column its speed, or the blade from guard to tip. The second: birth, life, size. The third, of a glow: half the width of the blade, and its seed says how far the middle is bowed out.
 // Custom: kind (1 to 12 the imbuements, 13 venom, 14 a halo broken), a seed, what it is (0 a mote, 2 the glow round a blade, 3 a fork of lightning, 4 a wisp), strength.
 uniform float now;
 varying flat float kind; varying flat float seed; varying flat float way; varying float fade; varying flat vec4 box; varying flat float old;
@@ -24,8 +24,8 @@ void vertex() {
 	} else {   // from end to end, turned to the eye
 		vec3 p0 = (VIEW_MATRIX * vec4(o, 1.0)).xyz, ax = (VIEW_MATRIX * vec4(v, 0.0)).xyz; float l = max(length(ax), 0.001); ax /= l; vec3 n = normalize(cross(ax, -p0)); float d = length(p0);
 		if (way < 2.5) {
-			vec3 side = (VIEW_MATRIX * vec4(MODEL_MATRIX[2].xyz, 0.0)).xyz; float w = max(abs(dot(side, n)), 0.007), m = size * clamp(d / 5.0, 1.0, 2.2);   // as wide as the blade is seen from here, and the light around it
-			box = vec4(l, w, m, 0.0); c = vec4(p0 + ax * (VERTEX.x * (l + 2.0 * m) + 0.5 * l) + n * VERTEX.y * 2.0 * (w + m), 1.0); c.xyz *= 1.0 + 0.012 / max(d, 0.1);   // behind the steel, so that the steel stays clean
+			vec3 side = (VIEW_MATRIX * vec4(MODEL_MATRIX[2].xyz, 0.0)).xyz; float bow = seed * dot(side, n) / max(length(side), 1e-4), w = max(abs(dot(side, n)), 0.007), m = size * clamp(d / 5.0, 0.6, 2.2);   // as wide as the blade is seen from here, and the light around it
+			box = vec4(l, w, m, bow); c = vec4(p0 + ax * (VERTEX.x * (l + 2.0 * m) + 0.5 * l) + n * VERTEX.y * 2.0 * (w + m + abs(bow)), 1.0); c.xyz *= 1.0 + 0.012 / max(d, 0.1);   // behind the steel, so that the steel stays clean
 		} else {
 			float w = size * clamp(d / 8.0, 1.0, 3.0); fade *= 1.0 - a * a; if (a > 1.0 || a < 0.0) { w = 0.0; }
 			box = vec4(l, w, 0.0, 0.0); c = vec4(p0 + ax * (VERTEX.x + 0.5) * l + n * VERTEX.y * w, 1.0); c.z += 0.08; if (w <= 0.0) { c.xyz = vec3(0.0); }
@@ -49,9 +49,9 @@ void fragment() {
 		else { float core = smoothstep(0.40, 0.18, r); a = max(core, 0.35 * smoothstep(1.0, 0.2, r)); col = mix(tint * 1.3, vec3(2.0), core * 0.6); over = 0.5; }   // a spark
 		a *= min(fade, 1.0);
 	} else if (way < 2.5) {   // the glow: it keeps to the outline of the blade, brightest where it touches
-		float l = box.x, w = box.y, m = box.z, x = (UV.x - 0.5) * (l + 2.0 * m) + 0.5 * l, y = abs(UV.y - 0.5) * 2.0 * (w + m), s = x / l; float here = w * sqrt(clamp((1.0 - s) * 4.5, 0.0, 1.0));
+		float l = box.x, w = box.y, m = box.z, x = (UV.x - 0.5) * (l + 2.0 * m) + 0.5 * l, s = x / l, y = abs((UV.y - 0.5) * -2.0 * (w + m + abs(box.w)) - box.w * 4.0 * s * (1.0 - s)); float here = w * sqrt(clamp((1.0 - s) * 4.5, 0.0, 1.0));
 		float d = length(max(vec2(x - l, y - here), vec2(0.0))) / m, breath = 0.88 + 0.12 * sin(now * 2.1 + x * 5.0); float near = exp(-d * 9.0), wide = pow(max(1.0 - d, 0.0), 2.5);
-		a = (0.60 * near + 0.42 * wide) * smoothstep(0.0, 0.14, s) * fade * breath; col = mix(tint * 1.25, tint * 0.6 + 0.9, near * 0.45); over = 0.7;
+		a = (0.50 * near + 0.30 * wide) * smoothstep(0.0, 0.14, s) * fade * breath; col = mix(tint * 1.25, tint * 0.6 + 0.9, near * 0.45); over = 0.7;
 	} else {   // lightning, in jags that jump: a white thread with its light around it
 		float tick = floor(now * 18.0 + seed * 31.0), n = max(4.0, box.x * 6.0), u = UV.x * n, i = floor(u), a0 = fract(sin((i + tick * 13.0) * 12.9898) * 43758.5) - 0.5, a1 = fract(sin((i + 1.0 + tick * 13.0) * 12.9898) * 43758.5) - 0.5;
 		float y = abs((UV.y - 0.5) * 2.0 - mix(a0, a1, fract(u)) * 1.1 * smoothstep(0.0, 0.08, UV.x) * smoothstep(1.0, 0.92, UV.x)), thread = smoothstep(0.085, 0.045, y), light_ = pow(max(1.0 - y / 0.45, 0.0), 2.2);

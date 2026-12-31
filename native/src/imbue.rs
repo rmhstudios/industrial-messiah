@@ -52,16 +52,16 @@ impl NativeImbue {
         self.buf = vec![0.0; (self.held + self.loose) * F]; self.upload();
     }
     #[func] fn walk_on(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
-    /// who: (id, imbuement in the blade, the second or 0) for each, blades: guard, tip and half the width for each. foes: (x, z, bits, id). eyes: (x, z).
+    /// who: (id, imbuement in the blade, the second or 0) for each, blades: as NativeFigures.blade gives them, four for each. foes: (x, z, bits, id). eyes: (x, z).
     #[func]
     fn step(&mut self, now: f32, dt: f32, cam: Vector3, share: f32, who: PackedInt32Array, blades: PackedVector3Array, foes: PackedVector4Array, eyes: PackedVector2Array) {
         self.now = now; let before = self.used; self.used = 0;
         let mut tips = HashMap::with_capacity(who.len() / 3);
-        for (h, e) in who.as_slice().chunks_exact(3).zip(blades.as_slice().chunks_exact(3)) {
+        for (h, e) in who.as_slice().chunks_exact(3).zip(blades.as_slice().chunks_exact(4)) {
             let (id, first, second) = (h[0], h[1] as i64, h[2] as i64); let (a, b) = (e[0], e[1]); let v = b - a; let far = cam.distance_to(a);
             let from = self.tip.get(&id).copied().unwrap_or(b); let moved = b - from; let swung = (moved.length() / dt.max(0.001)).min(30.0); tips.insert(id, b);
             let outer = if second > 0 { second } else { first }; // the glow has the colour of the line along the edge
-            let at = self.used; self.ride(outer, a, v, 0.055, 0.0, GLOW, 1.0);
+            let at = self.used; self.ride(outer, a, v, 0.055, e[3].dot(e[2]) / e[2].length().max(1e-4), GLOW, 1.0);
             if let (true, Some(q)) = (self.used > at, self.buf.get_mut(at * F..at * F + F)) { (q[2], q[6], q[10]) = (e[2].x, e[2].y, e[2].z); }
             if far > self.full || share < 0.05 { continue; }
             // at rest one now and then; a swing leaves a train of them, most from near the tip, that goes on a little the way the blade went

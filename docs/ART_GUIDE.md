@@ -63,6 +63,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
 | `table` | linen on marble for eight, cushions, candles at the corners, a fig tree at each end (Psalm 23:5). All that is eaten is the part `dishes`, there only while a feast lasts | Feast table |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
+| `law` | two round-headed tables of marble with a gilt rim, as tall as a man, on a step in a small paved court. Beside them the pot of manna, the rod that budded (Hebrews 9:4) and an old olive. The game writes on their fronts, so these stay bare between 0.45 and 1.95 m | Tables of stone |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
 | `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
 

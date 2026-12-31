@@ -7,6 +7,12 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
+		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
+		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
+		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
+		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
 		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
 		["Feasts", "Whoever eats at the same table runs faster, strikes harder and thirsts less for a while, and longer with every guest."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
@@ -27,6 +33,7 @@ const ALL := [
 		["A raid waits for you", "To save and open the world again no longer ends it."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
 		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],

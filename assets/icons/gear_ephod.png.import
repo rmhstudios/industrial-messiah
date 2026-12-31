@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3esnifmk5lf6"
-path.s3tc="res://.godot/imported/gear_bag3.png-a3681b87e92c89d00531ea90dd8d3fd3.s3tc.ctex"
-path.etc2="res://.godot/imported/gear_bag3.png-a3681b87e92c89d00531ea90dd8d3fd3.etc2.ctex"
+uid="uid://b6f1rjglxedvx"
+path.s3tc="res://.godot/imported/gear_ephod.png-f6aa431ae9eb0fbe0eb80686c29ba48a.s3tc.ctex"
+path.etc2="res://.godot/imported/gear_ephod.png-f6aa431ae9eb0fbe0eb80686c29ba48a.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/icons/gear_bag3.png"
-dest_files=["res://.godot/imported/gear_bag3.png-a3681b87e92c89d00531ea90dd8d3fd3.s3tc.ctex", "res://.godot/imported/gear_bag3.png-a3681b87e92c89d00531ea90dd8d3fd3.etc2.ctex"]
+source_file="res://assets/icons/gear_ephod.png"
+dest_files=["res://.godot/imported/gear_ephod.png-f6aa431ae9eb0fbe0eb80686c29ba48a.s3tc.ctex", "res://.godot/imported/gear_ephod.png-f6aa431ae9eb0fbe0eb80686c29ba48a.etc2.ctex"]
 
 [params]
 

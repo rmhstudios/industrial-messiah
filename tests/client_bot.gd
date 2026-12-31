@@ -6,7 +6,7 @@ extends Node
 ## `--bot feel` measures what a player on a bad line notices: how long actions take and how evenly others move.
 
 var w: World; var mode := ""; var out := ""; var log_: Array = []; var t := 0.0
-func _ready() -> void: call_deferred("run")
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; call_deferred("run")   # goes on while the world stands still
 func _process(dt: float) -> void: t += minf(dt, 1.0 / 30.0) if mode == "flood" else dt   # there it waits for others whose machine is as slow, so it counts its pictures
 func run() -> void:
 	var ok := false
@@ -342,7 +342,7 @@ func raid() -> bool:
 		var house := int(a.house) if int(a.house) >= 0 else k % 4; seed(int(a.seed) * 1000 + k * 10 + house); s.rng.seed = int(a.seed) * 1000 + k * 10 + house
 		for q: Array in works: if s.fac.at(q[1]) == null: var b := s.fac.add(q[0], q[1], 0); w.placed([b.id, q[0], q[1], 0, b.hp, "", ""], false)
 		s._count_buildings()
-		me.hp = 100.0; me.water = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		me.hp = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(house); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0; _stuck = 0.0; _side = 0.0; var stood := s.fac.all.size()
 		while not s.raid.is_empty() and not p.dead and t - from < 160.0:
 			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()
@@ -618,7 +618,7 @@ func status() -> bool:
 	await says("Just landed, no roof yet")
 	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
 	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
-	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_CTRL, true); await says("Treading softly in the First Meadow"); key(KEY_CTRL, false); await wait(0.3)
+	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_C, true); await says("Treading softly in the First Meadow"); key(KEY_C, false); await wait(0.3)
 	p.weapon = 2; mouse(true); await says("Sifting manna by hand in the First Meadow"); mouse(false); p.set_build("belt1"); await says("Building in the First Meadow"); p.set_build(""); await says("Sifting manna by hand in the First Meadow")   # still counts
 	Discord.it.seen.left = 0.0; w.hud.open("map"); await says("Reading the map"); w.hud.close()
 	var o = w.terrain.ores[0]; await put_at(o.pos); p.weapon = 2; p.pitch = -0.6; mouse(true); await says("Digging %s by hand .*" % Data.ITEMS[o.item].name.to_lower()); mouse(false); await wait(0.3); Discord.it.seen.left = 0.0

@@ -62,20 +62,20 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
 | 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
-| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
+| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
-| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
+| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Shaft, Pillar, Hoist, Fireforged steel, Brass fittings, Ephod. Residue has a use after all. |
 | 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 4 | **Vines and bees** | 18,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
-| 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Large water skin. Miners, whelk pumps and dew lilies can be raised to II. |
+| 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Miners, whelk pumps and dew lilies can be raised to II. |
 | 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
 | 5 | **Signs and wonders** | 24,000 | 40 pot of manna, 100 glass | Altar. Part the river, stop the sun, bring water out of a rock, or walk under a cloud. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
@@ -98,9 +98,10 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 8 | **Great bows** | 110,000 | 40 heavy frame, 80 motor | Great bow. Fight back against rogue serpents. |
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
 | 9 | **Not consumed** | 90,000 | 60 heavy frame, 300 circuit | Bushes and pillars of fire can be raised to II. |
-| 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
+| 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Servants of clay** | 160,000 | 600 water, 200 circuit, 40 heavy frame | Potter's house. Build a potter's house and wake them there. |
+| 9 | **Temple of Solomon** | 160,000 | 500 fireforged steel, 1,000 iron plate | Temple of Solomon. A house to build for many hours. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |
@@ -111,7 +112,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 11 | **Boughs over the wall** | 180,000 | 20 logic core, 200 motor | Wind flowers and sunflowers can be raised to III. |
 | 11 | **Watch in the night** | 200,000 | 30 logic core, 100 heavy frame | The third tier of eyes, bows, balms and watchmen. An eye or a bow becomes far-seeing or fierce. |
 | 11 | **Behemoth** | 600,000 | 350 heavy frame, 300 motor, 60 logic core | Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back. |
-| 11 | **Living water** | 680,000 | 800 manna essence, 60 serpent scale, 100 logic core | Living water. Whoever drinks shall never thirst. Mostly they see rushing streams. |
+| 11 | **Living water** | 680,000 | 800 manna essence, 60 serpent scale, 100 logic core | Living water. Whoever drinks it sees rushing streams. |
 | 12 | **Pillar of fire** | 540,000 | 400 heavy frame, 120 logic core | Pillar of fire. To give them light, by day and night. |
 | 13 | **Light of the camp** | 180,000 | 60 logic core, 100 manna essence | Bushes and pillars of fire can be raised to III. |
 | 13 | **Perfect works** | 200,000 | 80 logic core, 120 manna essence | Fires, halls and refineries can be raised to IV, serpent baskets to III. |
@@ -150,10 +151,8 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 
 |  | Gear | Cost | Research, rank |  |
 |---|---|---|---|---|
-| <img src="../../assets/icons/gear_bag.png" width="48" alt=""> | **Water skin** | 10 glass, 10 copper wire | [Dew lilies](research.md), 3 | Your water lasts half as long again |
-| <img src="../../assets/icons/gear_bag2.png" width="48" alt=""> | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
-| <img src="../../assets/icons/gear_bag3.png" width="48" alt=""> | **Water skin of the wilderness** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
+| <img src="../../assets/icons/gear_ephod.png" width="48" alt=""> | **Ephod** | 2 onyx, 12 sapphire | [Fireforged steel](research.md), 4 | Bad air in the caverns does you no harm |
 | <img src="../../assets/icons/gear_jawbone.png" width="48" alt=""> | **Jawbone of an ass** | 20 gearset, 10 fireforged steel | [Tempered blade](research.md), 2 | Sends friends and raiders flying. Press 4 to take it in hand |
 
 <!-- /data -->

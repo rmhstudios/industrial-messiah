@@ -6,12 +6,12 @@ extends Node3D
 signal changed(b: Factory.B, there: bool)   ## it came, turned or got another neighbour. there: false when it goes, it is still in the factory then
 const CELL := 32
 const TRACKS := ["", "track_end", "track", "track_curve", "track_switch", "track_cross"]   ## by the kind of `NativeRails.shape`
-const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port", "track", "track_end", "track_curve", "track_switch", "track_cross"]
+const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "hoist", "wall", "port", "track", "track_end", "track_curve", "track_switch", "track_cross"]
 var fac: Factory; var t: Terrain
 var cells := {}            ## "x,y,type" or "x,y,type,tier" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
 var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
-const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
+const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sapphire = 1, onyx = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
 	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2}
 
 func setup(f: Factory, terrain: Terrain) -> void:
@@ -353,7 +353,7 @@ func _wake(dt: float) -> void:
 func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
 	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
-	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
+	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, hoist = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
 ## The host slows a stream there, see `Factory.hinder`. Without knowing it the view would guess its goods in the wrong places.
 func hinder(id: int, by: String, factor: float) -> void:
 	fac.hinder(id, by, factor); var b: Factory.B = fac.all.get(id); if b and Factory.beltlike(b): belt_view.slow(id, fac.pace(id))

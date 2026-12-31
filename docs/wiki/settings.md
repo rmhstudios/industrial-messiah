@@ -9,7 +9,11 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 
 ## The menu in a world
 
-Esc opens it.
+Esc opens it, or Menu on a controller.
+
+While you play alone, the world stands still as long as it is open, also in *Settings*, *Crew* and *Journal* and in what you only read there: *Deeds*, *Chronicles*, *Recipes* and *News*. Every other window lets it go on, and so do these when you open them with their own key. A controller that comes loose opens the menu too.
+
+A world that is open to others never stops, even while nobody else is in it. The title of the menu says which it is: *Paused* or *Menu*.
 
 | | |
 |---|---|

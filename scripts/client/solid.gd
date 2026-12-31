@@ -9,7 +9,8 @@ const NONE := ["belt", "track", "cord", "shell", "kit"]   ## kinds one walks ove
 
 # ---------------------------------------------------------------- the shapes
 static var _all: NativeSolid; static var _left := []
-static func kinds() -> Array: return Data.BUILDINGS.keys().filter(func(k): return not Data.BUILDINGS[k].kind in NONE)
+## The temple is so wide that its shape takes longer than many others together, and it changes as it grows: its feature makes it where there is one.
+static func kinds() -> Array: return Data.BUILDINGS.keys().filter(func(k): return not Data.BUILDINGS[k].kind in NONE and k != "temple")
 ## One more shape. False once all are there.
 static func next() -> bool:
 	if _all == null: _all = NativeSolid.new(); _left = kinds()

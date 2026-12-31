@@ -58,6 +58,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `nest` | a bowl of woven boughs in a ring of marble full of small windows, a tower for the doves (Isaiah 60:8) | Nest |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
+| `temple` | the house of Solomon in seven pieces, `temple1` to `temple7`, that are drawn over each other, and `temple_works1` to `temple_works7`, the scaffolding of each (1 Kings 6 and 7). Marble with cedar and gold, its porch in lilac, brass in `copper`. `temple` is the staked-out site with the desk. All from `tools/blender/temple.py`, whose numbers on top say where doors and floors are | Temple of Solomon |
 | `field` `vineyard` | six ridges of wheat in a frame of loose stones with a runnel of water before them; three rows of vines on wires between posts of marble, grapes under the leaves and in baskets. The part `crop` is as high as it has grown | Wheat field, Vineyard |
 | `hive` `fold` | three hives of coiled straw on a bench of marble among lavender, honey running over a lip of gold into a jar, and the part `bees`, big enough to be counted from 10 m; a yard of dry stone, its gate ajar, a roof of straw and five sheep | Beehives, Sheepfold |
 | `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
@@ -115,7 +116,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Two halves.** `walk` owns hips and legs, `upper` owns torso, arms and weapon. So every action works while walking, sideways and backwards. Only the actions in `whole` move all of the body.
 - **Eyes lead.** `look` turns head and torso first, `yaw` turns the body.
 - **Every change blends.** `Blend` keeps the motion of the old action and fades it. `quick` sets how fast: short for a cut, long for kneeling.
-- **Legs start where they were.** A leap, a roll or a fall takes over the real pose of the legs, not the one planned for them.
+- **Legs start where they were.** A leap, a dash or a fall takes over the real pose of the legs, not the one planned for them.
 - **Weight.** `squat` is how far the knees give: a landing pushes it, standing up again starts from it.
 - **Nobody moves alike.** `habit` gives each person their own stride, swing and stoop. Use it for anything a crowd would do in step.
 - **Two hands.** `second_hand` puts the left hand on the handle, so an action only has to pose the right one.
@@ -125,7 +126,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
 - **Swift feet have their own.** All of them go by the way the body really moves, so give them the true position every frame.
-  - `DODGE` (7) is a low lunge to whichever side they go, on the ground and in the air.
+  - `DODGE` (7) is a dash, upright: the body leans into the way, one leg is driven out, the other trails, and the feet skim the ground. The hips keep facing where they look. In the air the legs are tucked.
   - `SLIDE` (27) lies on one hip, on the side of the hill, and tilts with the ground. It serves for steep slopes too.
   - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
   - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.
@@ -235,8 +236,8 @@ Pages of an illuminated book, not a computer.
 
 - **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
 - **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
-- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
-- **A thing is on screen only while it matters.** Water under half, health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
+- Manna is grain in a hopper. The serpent is an arc that comes round the compass. Health is a tally of blocks. See `UI.Gauge`.
+- **A thing is on screen only while it matters.** Health while hurt or armed, a key until it is known. F1 shows everything (`HUD.whole`). A new gauge or plate says when it matters, in `_show_known`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
 - **Letters.** Forum for titles and the words of the menu, the letters of the name of the game. Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
 - **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.

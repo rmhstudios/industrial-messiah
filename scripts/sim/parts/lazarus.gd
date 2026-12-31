@@ -54,7 +54,7 @@ func unpack(p: Sim.P, d: Dictionary) -> void: var t := Passing.num(d.get("linen"
 func raise(who: Sim.P, by: Sim.P, how: int) -> void:
 	if who.on < 0: var p: Sim.P = s.players[-who.on]; if not s.parts.village.set_down(who, p): s.let_go(who, _before(p))
 	if how == 2: for k in who.pack.keys(): who.pack[k] = floori(who.pack[k] * L.share); if who.pack[k] == 0: who.pack.erase(k)
-	who.dead = 0.0; who.hp = L.hp if how == 1 else L.hp_here; who.water = maxf(50.0, who.water); who.parched = 0; s.emit.call("spawn", who.pos, who.peer); if who.on: s.emit.call("aboard", [who.on, who.deck], who.peer)
+	who.dead = 0.0; who.hp = L.hp if how == 1 else L.hp_here; s.emit.call("spawn", who.pos, who.peer); if who.on: s.emit.call("aboard", [who.on, who.deck], who.peer)
 	if how == 1: linen[who.peer] = L.linen; s.toast("%s, come forth." % who.name, "faith")
 	else: s.toast("%s raised %s up" % [by.name, who.name], "good")
 	s.happen("called", by.name, [who.name]); risen(who, how, by.peer)

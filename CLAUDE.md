@@ -44,7 +44,7 @@ tests/discord.sh               # the Discord status in every situation, with rea
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `readout` what is said of machines you look at, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -104,7 +104,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `generator`, `reactor` | burning bush, pillar of fire |
 | `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
 | `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
-| `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `bile`, `tooth` | serpent gall, serpent scale |
 | `garage` | Ark, where harvesters come from |
 | `ark`, `hatch` (part `flood`) | gopher ark, always both words |
 | `track`, `beacon`, `stop` | golden track, signal lamp, chariot stop |
@@ -130,6 +130,8 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
 13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, together with `config/version` in `project.godot`: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players. Who raises `Data.VERSION` calls that row by the new number, and the menu shows it once after the update.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
+
+15. **Lists that many add to have one entry on each line**, by the alphabet: `TOP`, `NOT_ALONE` and `TABLET_NOT` in `data.gd`, `PLAYED` and `UI_OF` in `director.gd`, the row `"next"` in `news.gd`. Put yours in its place, never at the end: two features that both add there would conflict. The same goes for any list you see growing with every feature, and where the order matters, as in `UI_WINDOWS`, put yours beside what it belongs to.
 
 ## The wiki
 
@@ -157,11 +159,15 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Small, and whole in itself.** One feature, one fix or one step of a feature, off a fresh `origin/main` and back into `main` as soon as it is done, best on the same day. A pull request that changes the rules and also tidies up elsewhere is two.
 - **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
-- **Test before you open it.** Commit, then `tests/all.sh --mine`: it runs here exactly those tests that CI will run for your branch, and none twice that passed with the same files. Open the pull request once all of them pass, and say so in it. The same before every later push. CI is there to confirm, not to find out: each red run costs everybody machines and you another commit.
+- **Open it only when you are certain that CI will be green.** Its run is a formality: it confirms what you already know. Never open one, a draft neither, to find out what CI says. The same holds for every later push. You are certain once all of this is true:
+  - `tests/all.sh --mine` passed, whole, on the very commit you push. It runs those tests that CI will run for your branch, and none twice that passed with the same files. Some tests picked by hand, or a full run from before your last edit or merge, are not enough.
+  - What it cannot run is looked after as well. New Rust maths: `tools/ci/mac_core.sh`. Export, packing or the updater: an export with `tools/export.sh`, and `tests/update.sh` on it. For what only a real Windows or Mac can show, say in the pull request what it is and why you expect it to pass.
+  - No failure is explained away. "Only on this machine", "only when it is busy" and "`main` has it too" are red in CI as well. If `main` has it, mend that first, in a pull request of its own. If luck decides, mend the test. If your machine cannot run it, mend the machine.
+- **Red all the same?** Then something was missed. Read the log, get the same failure on your machine, mend it, and be certain again before you push. No push to try something out, no second run in the hope of better luck. If `--mine` could not have found it, mend that too: the row in `tests/all.sh`, or the list above.
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
 - **Merging is putting it into the merge queue.** Once `ci-passed` is green and nothing conflicts: `gh api -X PUT repos/rmhstudios/industrial-messiah/pulls/N/ccr/auto_merge -f merge_method=merge`, or the button *Merge when ready*. The queue builds and tests `main` with your change and with those ahead of it, and `main` then moves to exactly that. Every other way is refused. Look afterwards whether it is in: a pull request that fails there drops out, and then it does not get along with what came in before it. Mend that, do not just queue it again.
 - **`main` has moved? That alone is no reason to do anything.** The queue tests the mix. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
-- **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.
+- **Something is broken in `main` all the same?** Then no test sees it. The mend brings the test that would have, or the missing file in the row of one that is there.
 
 ## Checks in CI
 
@@ -176,8 +182,8 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Releases
 
 - **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
-- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. Its merge builds, tests and publishes the version, and puts the tag `v1.2.3` on that commit by itself. If that number has no tag after the run on `main` is through, look at why before anything is tagged by hand.
-- **A tag pushed by hand publishes to every player at once.** So only when the maintainer asks for it, and only on a commit that is in `main`, never on one of a branch.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. It goes through the merge queue like any other. Once it is in, *Publish* puts the files that were built and tested there on the Releases page, a few minutes later, and the tag `v1.2.3` on that commit. Nothing is built or tested again. If that number has no tag after the run of *Publish*, look there for why.
+- **No tag by hand.** It publishes nothing, and it keeps that number from ever going out.
 - **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 
 ## Who does the work

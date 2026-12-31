@@ -49,7 +49,7 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) pays twice 
 
 ### Breath
 
-The feather beside your water shows the breath of the bird.
+The feather at the bottom of the screen shows the breath of the bird.
 
 ![Seen from the back of the dove: its reins with three dials, the feather at the bottom left, the keys at the bottom right](img/dove_view.jpg)
 

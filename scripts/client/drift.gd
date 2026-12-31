@@ -19,7 +19,7 @@ var _far := Vector2i.ZERO   ## where the burrow comes up
 static func start(fac: Factory, p: Vector2) -> Drift:
 	var b := fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE))); if b == null or not _open(b): return null
 	var d := Drift.new(); d._fac = fac; d._lie(b, p); return d
-static func _open(b: Factory.B) -> bool: return Factory.beltlike(b) and b.kind != "tunnel"
+static func _open(b: Factory.B) -> bool: return Factory.beltlike(b) and b.kind not in ["tunnel", "hoist"]
 func _lie(b: Factory.B, p: Vector2) -> void:
 	_came = false; _onto(b, Factory.DIRS[b.rot]); _s = clampf((p - b.center()).dot(Vector2(_in)) * 0.5 + 0.5, 0.0, 1.0); _show()
 
@@ -47,7 +47,7 @@ func step(dt: float, look: Vector2) -> int:
 			if _way == Vector2i.ZERO: _show(); return OUT
 		else:
 			if n == MOST: break
-			n += 1; _show(); var q := _fac.at(_b.pos + _way); if q == null: return OUT
+			n += 1; _show(); var q := _fac.at(_b.pos + _way); if q == null or q.kind == "hoist": return OUT   # its bucket is no place for anybody
 			if not Factory.beltlike(q): into = q; return SOLD if q.kind == "seller" else SPIT
 			if _shut(q, _way): return OUT
 			_came = true; _onto(q, _way)

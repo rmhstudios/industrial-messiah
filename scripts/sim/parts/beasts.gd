@@ -199,10 +199,9 @@ func _rest(p: Sim.P, id: int, night: bool) -> void:
 	var at := b.center(); for d: Vector2i in Factory.DIRS: var t := b.pos + d; if s.fac.at(t) == null and s.fac.edge(b.pos, t) == null: at += Vector2(d) * 1.4; break
 	if _abed.get(p.peer) != at: _abed[p.peer] = at; herd.bed(id, at)
 func pack_room(p: Sim.P) -> int: return G.ass if helper(p, "ass") else 0
-## Not above what thirst leaves them, like everything else that mends.
 func _mend(p: Sim.P, id: int, dt: float) -> void:
-	var well := Data.PLAYER_HP if p.water > 0.0 else float(Data.WATER.weak_hp); if p.moving or p.hp >= well or not afoot(p) or _at(id).distance_to(p.p2()) > G.lamb.near: return
-	p.hp = minf(well, p.hp + G.lamb.mend * dt)
+	if p.moving or p.hp >= Data.PLAYER_HP or not afoot(p) or _at(id).distance_to(p.p2()) > G.lamb.near: return
+	p.hp = minf(Data.PLAYER_HP, p.hp + G.lamb.mend * dt)
 ## The dove flies to the richest manna near its person.
 func _scout(p: Sim.P) -> void:
 	var id := helper(p, "dove"); if id == 0 or s.time - _looked.get(p.peer, -1e9) < G.dove.every: return

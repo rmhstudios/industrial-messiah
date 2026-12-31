@@ -39,6 +39,8 @@ Goods come in by stream on the left and leave by stream on the right, 300 items 
 
 Press **E** to give a stop a name and to choose *Load* or *Unload*, and *Anything* or one item. If raiders break a stop, it keeps its name and its place in the orders until you mend it.
 
+A stop set to *Unload* that touches the [temple of Solomon](temple.md#bringing-goods) also hands over what the temple wants.
+
 ## Orders
 
 A chariot has up to 12 orders and goes through them again and again. Each one is a stop and how long to wait there:
@@ -63,6 +65,17 @@ A chariot that does not move says why above itself, once you are within 40 m:
 | *Burns low, 42 s* | Wait. A serpent bit it |
 
 Without orders it stands until you give it a stop. *No stop unloads* in its window means that its carts are full and all its stops are set to *Load*.
+
+### Orders of another chariot
+
+Press *Copy orders* and pick a chariot:
+
+| Button | What it does |
+|---|---|
+| *Copy* | Takes its orders once. Later changes to either leave the other alone |
+| *Share* | From now on the two have one list. A change in any window changes it for all who share it, and more chariots can join |
+
+*Own orders* leaves the shared list and keeps the orders. Each chariot still goes through them at its own place. If you *Copy* into a chariot that shares, the whole shared list changes.
 
 ## Several chariots
 

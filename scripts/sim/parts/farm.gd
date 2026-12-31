@@ -44,7 +44,7 @@ static func visit(b: Factory.B, room: int, pack: Dictionary, stores: Dictionary)
 		var o := clampi(stores.get(k, 0), 0, n - m); if o > 0: ours[k] = o
 	return [got, water, mine, ours]
 func _tend(p: Sim.P, b: Factory.B) -> void:
-	var blood: bool = s.foul; var v := visit(b, maxi(0, s.pack_max(p) - p.load()), p.pack, s.storage); var nat := s.fac.nat
+	var blood: bool = s.parts.plagues._is("blood"); var v := visit(b, maxi(0, s.pack_max(p) - p.load()), p.pack, s.storage); var nat := s.fac.nat
 	if s.parts.dev.gratis(): v[3] = {}
 	for k: String in v[0]: nat.put_out(b.id, Data.IDX[k], -v[0][k]); p.pack[k] = p.pack.get(k, 0) + v[0][k]
 	if v[1] > 0 and not blood: nat.put_inv(b.id, Data.IDX.water, v[1])
@@ -65,7 +65,6 @@ func second() -> void:
 	_count(); for id in tables.keys(): tables[id].t -= 1.0; if tables[id].t <= 0.0 or not s.fac.all.has(id): tables.erase(id)
 	if not s.resting(): for k: String in fed.keys(): fed[k] -= 1.0; if fed[k] <= 0.0: fed.erase(k)
 func might(p: Sim.P) -> float: return T.might if fed.has(p.name) else 1.0
-func water(p: Sim.P) -> float: return T.water if fed.has(p.name) else 1.0
 
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary:

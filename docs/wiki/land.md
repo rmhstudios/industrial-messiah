@@ -17,7 +17,6 @@ Every place has its own share of life. Above 65 % you get all that living land g
 | [Fields, vines, bees, sheep](farming.md) | Grow | Bear nothing |
 | Dew lilies, wind flowers | 20 % more | 20 % less |
 | Emptied manna fields | Come back 25 % faster | |
-| Your water | The sun takes half as much | By day you thirst in the shade and on rock too |
 | Your health | 1 more a second, even right after a blow | |
 | Pilgrim shrine | 10 [pilgrims](pilgrims.md) | 5 |
 | Streams | | Thorns grow over them |
@@ -55,7 +54,6 @@ About 7.5 % of the open ground lies under water.
 
 - Wading slows you, by up to 42 % where it is 1 m deep. The current pushes you along.
 - In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest place of a garden has 6 to 7 m of water.
-- A river does not fill your water. The cottage does, and so does a dew lily within 9 m. See [Staying alive](staying-alive.md).
 - [Golden tracks](chariots.md) cannot lie in water, and beasts keep out of it.
 - Two of the [plagues](plagues.md) are ended at the water.
 

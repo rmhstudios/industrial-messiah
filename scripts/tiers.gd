@@ -50,8 +50,6 @@ const OF := {
 const ROADS := ["belt1", "belt2", "belt3"]
 ## What a whole crew learns at once, and every one of them has it from then on: one lesson for each tier.
 const FLEET := {harvester = ["harvester", "harvester2", "harvester3"], derrick = ["derricks", "deep_drill"]}
-## What one has on, each made at the carpenter's shop: the names in Data.GEAR.
-const WORN := {bag = ["bag", "bag2", "bag3"]}
 
 static var _rows := {}
 static func has(type: String) -> bool: return OF.has(type) or type in ROADS

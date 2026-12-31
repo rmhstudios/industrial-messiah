@@ -327,12 +327,22 @@ fn p3(v: Vector3) -> P3 { [v.x, v.y, v.z] }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeSolid { s: Space, base: Base<RefCounted> }
+pub struct NativeSolid { s: Space, soon: Option<(String, std::thread::JoinHandle<Option<Shape>>)>, base: Base<RefCounted> }
 #[godot_api]
 impl NativeSolid {
     /// Makes the shape of a model for a square of `size` tiles: three points a triangle, y up, its middle at 0, 0. Says how many cells of the square
     /// are solid at any height. 0: nothing to collide with, and then nothing is kept.
     #[func] fn shape(&mut self, name: GString, size: i64, tris: PackedVector3Array) -> i64 { let t: Vec<P3> = tris.as_slice().iter().map(|v| p3(*v)).collect(); self.s.shape(&name.to_string(), size.clamp(0, 99) as usize, &t) }
+    /// Begins to make one on a thread of its own, for a shape that changes while people play: the largest take a third of a second. Until `made` takes it
+    /// over the old one of that name stays. One at a time: a second `begin` forgets the first. Not on the WorkerThreadPool, see `NativeTerrain::begin`.
+    #[func] fn begin(&mut self, name: GString, size: i64, tris: PackedVector3Array) {
+        let (t, n) = (tris.to_vec(), size.clamp(0, 99) as usize); self.soon = Some((name.to_string(), std::thread::spawn(move || { let t: Vec<P3> = t.into_iter().map(p3).collect(); Shape::new(n, &t) })));
+    }
+    /// Whether what was begun is there now. True once, and from then on `put` stands it there by its name. `wait`: until it is.
+    #[func] fn made(&mut self, wait: bool) -> bool {
+        if !self.soon.as_ref().is_some_and(|q| wait || q.1.is_finished()) { return false; } let (name, q) = self.soon.take().unwrap();
+        match q.join().ok().flatten() { Some(s) => { self.s.shapes.insert(name, Arc::new(s)); } None => { self.s.shapes.remove(&name); } } true
+    }
     /// `shape` for several at once, the triangles of each in `tris`.
     #[func] fn shapes(&mut self, names: PackedStringArray, size: i64, tris: Array<PackedVector3Array>) -> PackedInt64Array {
         let all: Vec<(String, Vec<P3>)> = names.as_slice().iter().zip(tris.iter_shared()).map(|(n, t)| (n.to_string(), t.as_slice().iter().map(|v| p3(*v)).collect())).collect();

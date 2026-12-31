@@ -32,6 +32,18 @@ func test_gait_ground() -> void:
 		put(at); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); ok(absf(hv() - Player.RUN) < 0.01, "a run at %d: %.2f" % [fps, hv()]); keys([KEY_S, KEY_SHIFT]); var t := go(1.0, fps, func(_t): return p.vel.z > -0.2); ok(t <= 0.121, "the opposite key stops it at once: %.3f s at %d" % [t, fps])
 		put(at); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); keys([]); t = go(1.0, fps, func(_t): return hv() < 0.05); ok(t > 0.2 and t < 0.6, "let go it slides out: %.2f s" % t)
 	close()
+## A stream takes you along. Who crouches in it is hardly moved, and can walk against the fastest.
+func test_gait_brace() -> void:
+	open(); var o := Factory.tile(dry()) + Vector2i(0, -6); var d := BuildView.dirv(1); var against := atan2(d.x, d.z)
+	for type: String in ["belt1", "belt2", "belt3"]:
+		for i in 12: w._on("badd", [4000 + i, type, o + Vector2i(Factory.DIRS[1]) * i, 1, 40.0, "", ""])
+		var from := w.terrain.at((Vector2(o + Vector2i(Factory.DIRS[1]) * 5) + Vector2(0.5, 0.5)) * 2.0); put(from); await get_tree().process_frame; w.pool.update(0.05, from); var full: float = Data.BUILDINGS[type].speed * 10.0
+		var drift := func(l: Array) -> float: put(from, against); p.pos.y = p.surface(from)[0]; keys(l); go(0.5); var r := (p.pos - from).dot(d) / 0.5; keys([]); return r
+		var free: float = drift.call([]); var held: float = drift.call([KEY_C]); var up: float = drift.call([KEY_C, KEY_W])
+		ok(absf(free - full) < full * 0.15, "%s takes you along: %.2f of %.2f m/s" % [type, free, full]); ok(held > 0.0 and held < full * 0.12, "crouching hardly: %.2f" % held); ok(up < -0.4, "and one gets on against it: %.2f" % up)
+		put(from, against + PI, d * 9.0); p.pos.y = p.surface(from)[0]; keys([KEY_C]); p.tick(1.0 / 60.0); ok(p.gait.mode() == NativeGait.SLIDE and absf(p.push.length() - full) < 0.01, "in a slide nothing holds: %.2f" % p.push.length()); keys([])
+		for i in 12: w._on("bdel", [4000 + i, false])
+	close()
 ## A cliff of this steepness that goes on for so many metres with room above and below: [a place on its face, the way along it]. right: it stands to the right of who goes that way.
 func cliff(lo: float, hi: float, long: float, right := false, skip := 0) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = 7; var nat := w.terrain.nat

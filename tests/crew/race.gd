@@ -20,5 +20,5 @@ func _race(b) -> void:
 		var to: Vector2 = f.goal()[0] - p.vpos; p.yaw = rotate_toward(p.yaw, atan2(-to.x, -to.y), 0.12); await b.get_tree().process_frame
 	b.ok(maxi(f._times.size(), back.max()) == Data.GAMES.race.gates, "through all of them in %.1f s, from %s" % [b.t - t0, from]); var sorted := back.duplicate(); sorted.sort(); b.ok(back == sorted, "and through none twice: %s" % [back])
 	await b.until(func(): return not f.playing() and p.worm == 0 and f.wreaths.size() == 1, 8, "the end"); var won: String = f.wreaths[0]; b.mark("won_" + won); await b.wait_mark("won_" + won, 5); b.ok(true, "%s has won, on both machines" % won)
-	var id: int = b.w.st.players.filter(func(q): return q[1] == won)[0][0]; await b.until(func(): return f.crowns.ids == [id] and f.crowns._all[0][0].visible_instance_count >= 1 - int(id == b.w.my_id), 3, "the wreath on them")
+	var id: int = b.w.st.players.filter(func(q): return q[1] == won)[0][0]; await b.until(func(): return f.worn.ids == [id] and f.worn._all[0][0].visible_instance_count >= 1 - int(id == b.w.my_id), 3, "the wreath on them")
 	await b.wait(0.5); b.ok(p.p2().distance_to(home) < 2.0, "back where they stood: %.1f m" % p.p2().distance_to(home)); await b.until(func(): return not _young(b), 5, "the serpents to be gone")

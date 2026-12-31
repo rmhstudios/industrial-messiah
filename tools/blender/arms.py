@@ -10,7 +10,7 @@ from mathutils import Vector, Matrix, Quaternion, noise
 from mathutils.bvhtree import BVHTree
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/models/arms'); REG = {}
 X, Y, Z = Vector((1,0,0)), Vector((0,1,0)), Vector((0,0,1)); ALL = (1, 5)
-for k, c in dict(sea=(.45,.68,.9)).items(): kit.COL.setdefault(k, c)
+for k, c in dict(sea=(.45,.68,.9), feather=(.9,.88,.84), lilac=(.82,.76,1.), worm=(.56,.86,.8), scale=(.52,.86,.75), laurel=(.56,.77,.54), drupe=(.43,.35,.55)).items(): kit.COL.setdefault(k, c)
 def model(f): REG[f.__name__] = f; return f
 def soft(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
 def curve(pts):
@@ -29,7 +29,7 @@ def spread(a, b, n): return [a+(b-a)*i/(n-1) for i in range(n)]
 class Arm:
     """edge: y where the edge that cuts begins and ends. half(y): half the width there. hot(v): alpha of a corner, unless the weapon cuts elsewhere."""
     def __init__(s, name, edge, half, hot=None):
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.edge = edge; s.half = half; s.L = []; s.mats = []; s.hot = hot or s._hot; s.note = {}
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.edge = edge; s.half = half; s.L = []; s.mats = []; s.hot = hot or s._hot; s.note = {}; s.mid = lambda y: 0.   # mid: where the middle of a blade that is bent lies
     def _hot(s, v): y0, y1 = s.edge; w = max(s.half(v.y), 1e-3); return soft(y0-.02, y0+(y1-y0)*.22, v.y)*(.25+.75*soft(.25, 1., abs(v.x)/w)) if v.y > y0-.02 else 0.
     def mi(s, m):
         if m not in s.mats: s.mats.append(m)
@@ -69,7 +69,7 @@ class Arm:
             for f in bm.faces:
                 for l in f.loops:
                     v = l.vert; r, g, b = info[i][v.index]; k = (v[vt] if vt else 1.)*((f[ft] or 1.) if ft else 1.); a = s.hot(v.co); a = 0. if a < .04 or cold else min(a, 1.)
-                    l[col] = (unlit(lit(r)*k), max(min(g+max(k-1, 0)*2.2, 1), 0), b, a); l[uv].uv = ((v.co.y-y0)/(y1-y0), 1-max(min(v.co.x/max(s.half(v.co.y), .004), 1), -1)); l[uv2].uv = (t[0], 1-t[1])   # an export turns the second number round
+                    l[col] = (unlit(lit(r)*k), max(min(g+max(k-1, 0)*2.2, 1), 0), b, a); l[uv].uv = ((v.co.y-y0)/(y1-y0), 1-max(min((v.co.x-s.mid(v.co.y))/max(s.half(v.co.y), .004), 1), -1)); l[uv2].uv = (t[0], 1-t[1])   # an export turns the second number round
             me = bpy.data.meshes.new('t'); bm.to_mesh(me); al.from_mesh(me); bpy.data.meshes.remove(me); bm.free()
         for n in ('tone',):
             for lay in (al.verts.layers.float, al.faces.layers.float):
@@ -205,7 +205,7 @@ _h, _v = .20, .165; H = lambda a, b, y, w=_h: (a, y, b, y, w); V = lambda x, a, 
 ABC = {'א': (.80, [(.06,.97,.74,.03,.20), (.70,1.,.54,.44,.16), (.24,.66,.08,.0,.17)]), 'ב': (.88, [H(.04,.68,.9), V(.60,.1,.9), H(0,.88,.1)]), 'ג': (.66, [H(.12,.43,.9), V(.35,.42,1.), (.35,.52,.57,.0,.165), (.37,.40,.07,.0,.15)]), 'ד': (.84, [H(0,.84,.9), V(.57,0,.9)]),
     'ה': (.76, [H(0,.72,.9), V(.62,0,.9), V(.12,0,.60)]), 'ו': (.36, [V(.24,0,1.), H(.02,.32,.9)]), 'ח': (.78, [H(0,.78,.9), V(.10,0,.9), V(.67,0,.9)]), 'ט': (.80, [V(.09,.1,1.), H(.01,.76,.1), V(.69,.1,.9), H(.44,.77,.9), V(.47,.56,.9)]),
     'י': (.34, [V(.22,.48,1.), H(.02,.30,.9)]), 'כ': (.68, [H(0,.46,.9), (.36,.94,.62,.66,.18), V(.585,.27,.73), (.62,.34,.36,.06,.18), H(0,.46,.1)]), 'ך': (.68, [H(0,.48,.9), (.38,.94,.62,.68,.18), V(.585,-.32,.75)]), 'ל': (.66, [V(.09,.8,1.38), H(.01,.64,.82), (.57,.86,.52,.46,.16), (.54,.50,.24,-.02,.17)]),
-    'נ': (.50, [V(.36,.1,1.), H(.14,.44,.9), H(0,.44,.1)]), 'ן': (.36, [V(.24,-.32,1.), H(.02,.32,.9)]), 'ס': (.78, [H(0,.76,.9), (.10,.9,.12,.36,.16), (.12,.42,.32,.06,.16), (.66,.9,.64,.36,.16), (.64,.42,.44,.06,.16), H(.28,.50,.08)]),
+    'נ': (.50, [V(.36,.1,1.), H(.14,.44,.9), H(0,.44,.1)]), 'מ': (.78, [(.06,.0,.22,.66,.17), (.03,1.,.30,.66,.16), H(.20,.66,.9), V(.61,.1,.9), H(.34,.72,.1)]), 'ן': (.36, [V(.24,-.32,1.), H(.02,.32,.9)]), 'ס': (.78, [H(0,.76,.9), (.10,.9,.12,.36,.16), (.12,.42,.32,.06,.16), (.66,.9,.64,.36,.16), (.64,.42,.44,.06,.16), H(.28,.50,.08)]),
     'ע': (.76, [(.12,1.,.36,.20,.17), (.68,1.,.58,.40,.17), (.60,.46,.02,.00,.18)]), 'פ': (.76, [H(.04,.68,.9), V(.61,.1,.9), H(0,.68,.1), V(.12,.48,.9), H(.10,.38,.52,.15)]), 'צ': (.72, [(.08,1.,.60,.12,.18), (.62,1.,.36,.52,.16), H(0,.70,.1)]),
     'ץ': (.62, [V(.28,-.32,.62), (.06,1.,.28,.50,.17), (.56,1.,.28,.46,.16)]), 'ר': (.68, [H(0,.48,.9), (.38,.94,.62,.68,.18), V(.585,0,.75)]), 'ש': (.96, [(.08,1.,.20,.06,.165), (.50,1.,.36,.10,.15), (.87,1.,.80,.06,.165), H(.12,.87,.1)]), 'ת': (.88, [H(.10,.84,.9), V(.75,0,.9), V(.28,.1,.9), H(0,.36,.1)])}
 def write(text, put, size, room, face):
@@ -379,6 +379,7 @@ def shaft(A, a, b, r, seed):
     A.add(rod(pts, lambda i: (thick(of(i)),)*2, 10, tone=lambda i, q: grain(of(i), q)), 'leather', ALL, 50, .3, sky=.5)
 def fork(A):
     """What holds the leaf to the wood, the red cord under it, and what is wound where the hands go."""
+    A.add(turned([(.0200,1.196),(.0300,1.202),(.0305,1.214),(.0250,1.224),(.0225,1.270),(.0270,1.282),(.0190,1.310),(.0165,1.345),(.0135,1.362)], 14), 'gild', (3,5), 40)   # its socket is sheathed in gold, so the tier tells from afar
     A.add(turned([(.0200,1.205),(.0225,1.212),(.0215,1.235),(.0180,1.300),(.0150,1.345),(.0125,1.372),(.004,1.40)], 8, 1, spin=.3), 'copper', (1,1), 20); A.add(turned([(.0195,1.200),(.0235,1.204),(.0235,1.216),(.0205,1.224),(.0178,1.300),(.0158,1.345),(.0120,1.380),(.004,1.41)], 14), 'copper', (2,5), 40)
     A.add(wound(1.060, 1.196, .0180, .0130, .0050, 12, 1., ((0,0),(.25,.9),(.75,.9))), 'house', ALL, 40); [A.add(rod([(.0,1.128,0),(.020,1.130,.008*s),(.030,1.120,.012*s),(.034,1.100,.012*s)], lambda u: (.0040,.0040), 7), 'house', ALL, 60) for s in (1,)]
     tassel(A, (.033,1.108,.012), (.10,-1,.02), .130, (1,2), cap='copper', r=.0120); tassel(A, (.033,1.108,.012), (.10,-1,.02), .175, (3,5), r=.0145); tassel(A, (-.024,1.075,-.008), (-.12,-1,-.02), .150, (5,5), r=.0125); A.note['tassel'] = (.033,1.108,.012)
@@ -477,6 +478,91 @@ def cracks(A, S, tree):
             net(bm, R, closed=False)
         bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.dot(Vector((0, f.calc_center_median().y-HY, f.calc_center_median().z))) < 0]; A.add(bm, m, t, 50, .3, False, sky=.6)
 
+# ---------------------------------------------------------------- the fifth: a tooth
+FW = [(.045,.0235),(.075,.0245),(.12,.0235),(.17,.0205),(.22,.0165),(.265,.0120),(.295,.0078),(.320,.0)]   # half its width
+FX = [(.045,.0),(.085,-.0060),(.14,-.0085),(.19,-.0030),(.235,.0120),(.275,.0350),(.300,.0535),(.320,.0740)]   # its middle: a belly, then the hook. The hollow of the hook looks along +x, the way of a blow
+FD = [(.045,.0125),(.09,.0112),(.18,.0085),(.26,.0055),(.320,.0008)]
+class Tooth(Blade):
+    """A tooth is not two halves alike: a round back along -x, the edge ground along the hollow of its hook, and the groove the venom ran in."""
+    def __init__(s, k=1.): s.half = curve([(y, w*k) for y, w in FW]); s.cx = curve(FX); s.deep = curve(FD)
+    def cut(s, t): return max(1-t**2*.80, 0)**.5*(1 if t > -.999 else 0) if t < .1 else (1-((t-.1)/.9)**1.5)*(1-.01*.80)**.5
+    def __call__(s, t, y, side=1, off=0.):
+        h = s.deep(y)*s.cut(t); k = soft(.062,.085,y)*soft(.285,.235,y); h -= .0034*k*max(0, 1-((t+.45)/.17)**2)
+        return Vector((s.cx(y)+s.half(y)*t, y, side*(h+off) if side else 0))
+    def t(s, q): return (q.x-s.cx(q.y))/max(s.half(q.y), 1e-4)
+FCOLS = (0,.12,.28,.36,.45,.53,.62,.80,1)
+def clearing(A, bm, y):
+    """Milk, dulled at the root by the cloud of its tone, and towards the point it grows clear: the light comes through. Each passes into the next ragged, along the grain."""
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        c = f.calc_center_median(); v = c.y+.018*noise.noise(Vector((c.x*170, c.z*260, 2.))); f.material_index = A.mi('tooth' if v < y else 'feather' if v < .283 else 'lilac')
+    return bm
+def hoop_at(A, c, R, r, m, tiers, seg=8, n=25, turn=0.):
+    """A ring that lies in the plane of the weapon."""
+    A.add(rod([Vector(c)+Vector((sin(a)*R, cos(a)*R, 0)) for a in spread(0, tau, n)], lambda u: (r, r), seg, (0,0), turn=turn), m, tiers, 50, cold=True)
+def scales(y0, y1, r, rows, around=9, flat=.80):
+    """The skin of a serpent: scales that lie over each other, their free ends to the butt."""
+    bm = bmesh.new()
+    for i in range(rows):
+        y = y0+(y1-y0)*(i+.5)/rows
+        for k in range(around):
+            a = (k+.5*(i % 2))/around*tau; e = Vector((cos(a), 0, sin(a)*flat)); n = Vector((cos(a), 0, sin(a)/flat)).normalized(); w = tau*r/around*.60
+            add(bm, leaf(e*r+Vector((0, y+(y1-y0)/rows*.8, 0)), -Y+n*.16, n, (y1-y0)/rows*1.65, w*(.62+.38*abs(cos(a))), .0016, 0., rows=(0,.3,.62,1), shape=lambda t: (1-t**2.4*.94)*(.55+.45*soft(0,.35,t))))
+    return bm
+FVERSE = ('המחצבת רהב', 'מחוללת תנין')   # Isaiah 51:9. That hath cut Rahab, and wounded the dragon: a line for each face
+@model
+def fang(A=None):
+    """Rahab's Fang (Isaiah 51:9): one tooth of a great serpent, its root wound in cord and in the serpent's own skin, a ring at the butt. No guard."""
+    B = Tooth(); A = Arm('fang', (.075, .320), B.half, lambda v: soft(.062,.10,v.y)*(.12+.88*soft(.15,.95,B.t(v)))); A.mid = B.cx; ys = spread(.045,.27,24)+[.280,.290,.299,.307,.314,.320]
+    cloud = lambda q: .76+.24*soft(.06,.21,q.y)+.05*soft(.6,1.,abs(B.t(q)))
+    # 1: as it came out of the jaw: stained at the root, pitted, its edge not yet ground
+    rough = lambda q, t, side: Vector((-.0016*max(noise.noise(Vector((q.y*85, 3., 1.))), 0) if t > .99 else 0, 0, side*.0011*noise.noise(Vector((q.x*120, q.y*55, side*4.)))))
+    A.add(clearing(A, B.body(ys[::2]+[.320], (0,.28,.45,.62,1), jag=rough, cloud=lambda q: (.70+.30*soft(.06,.23,q.y))*(.94+.12*noise.noise(Vector((q.x*140, q.y*60, q.z*90))))), .262), None, (1,1), 30, .5, False)
+    # 2 on: polished, and the grain inside it comes up: long faint lines that run to the point
+    grain = water([(0,.12),(.45,.53),(.62,.80)], 3., .085)
+    A.add(clearing(A, B.body(ys, FCOLS, grain, lambda k, y, side: {0: .86, 4: .84, 6: .90}.get(k, 1.), cloud=cloud), .232), None, (2,5), 32, .25, False)
+    # the groove, with what is left of the venom in it
+    yg = spread(.066,.262,18); gw = lambda y: .085*soft(.066,.09,y)*soft(.262,.21,y)+.004
+    for m, t, o in (('strut', (1,1), .0003), ('drupe', (2,3), .0004), ('laurel', (4,4), .0005), ('glowblue', (5,5), .0005)):
+        A.add(B.skin(A, yg, (lambda y: -.45-gw(y), lambda y: -.45+gw(y)), (m,), o if t[0] < 5 else .0004, mirror=False, tones=(.80,) if t[0] < 4 else None), None, t, 40, 0., False)
+    # the edge ground along the hollow: it takes the light
+    A.add(B.skin(A, [y for y in ys if .07 < y < .316], (lambda y: 1-.17*soft(.07,.11,y)-.01, .995), ('pearl',), .0003, mirror=False), None, (2,5), 40, 0., False)
+    # 4: its verse, cut into the flat and filled with gold. 5: it burns
+    yb = spread(.064,.232,14); bed = lambda k: (lambda y: .22+k*soft(.064,.078,y)*soft(.232,.205,y))
+    A.add(B.skin(A, yb, (bed(-.43), bed(.43)), ('strut',), .0003, mirror=False, tones=(.92,)), None, (4,5), 40, 0., False)
+    A.add(B.skin(A, yb, (bed(.45), bed(.53)), ('gild',), .0007, mirror=False), None, (4,5), 40, 0., False)
+    for m, t in (('gild', (4,4)), ('halo', (5,5))):
+        for side, text, y0, y1 in ((1, FVERSE[0], .075, .218), (-1, FVERSE[1], .072, .222)):
+            put = lambda s, u, side=side, y0=y0: (lambda y: B(max(min(.22+side*(u-.5)*.0150/B.half(y), .9), -.9), y, side, .0009))(y0+s)
+            A.add(write(text, put, .0150, y1-y0, (0,0,side)), m, t, 10, 0., False, sky=.9)
+    # the grip: the root of the tooth, the serpent's skin round it
+    r = lambda y: .0148+.0022*sin(pi*soft(-.070,.050,y))+.0016*soft(-.02,-.062,y)
+    A.add(rod([(0,y,0) for y in spread(-.066,.056,9)], lambda u: (r(-.066+.122*u)*.98, r(-.066+.122*u)*.80), 14), 'tooth', ALL, 50)
+    # 1: rough cord, wound crosswise, the ends hanging
+    for m, back, ph in (('twig', False, 0), ('leather', True, 1)): A.add(wound(-.062, .050, lambda y: r(y)*(1.07+.03*ph), .0250, .0026, 11, .80, ((0,0),(.18,1),(.46,.8),(.52,0)), back=back), m, (1,1), 40)
+    A.add(rod([(.012,-.060,.010),(.021,-.072,.012),(.022,-.096,.011),(.018,-.112,.012)], lambda u: (.0026, .0026), 6), 'twig', (1,1), 60)
+    # 2 on: the skin, and scarlet-dyed cord at both ends of it
+    A.add(rod([(0,y,0) for y in spread(-.060,.048,9)], lambda u: (r(-.060+.108*u)*1.05, r(-.060+.108*u)*.87), 16), 'worm', ALL, 50)
+    A.add(scales(-.040, .030, .0174, 7), 'worm', (2,3), 40, .4); A.add(scales(-.040, .030, .0174, 7), 'scale', (4,5), 40, .4)
+    for a, b in ((-.064,-.040), (.030,.053)):
+        for m, t in (('leather', (2,4)), ('house', (5,5))): A.add(wound(a, b, lambda y: r(y)*1.09, .0072, .0028, 12, .82), m, t, 40)
+    for m, t in (('gild', (4,5)),): A.add(rod([(cos(a)*r(y)*1.20, y, sin(a)*r(y)*1.20*.82) for a, y in ((u*tau*2.5, -.038+.066*u) for u in spread(0,1,41))], lambda u: (.0013, .0013), 5), m, t, 60, cold=True)
+    # where tooth and grip meet: cord, then a collar of gold with claws that hold the tooth like a stone
+    A.add(wound(.050, .066, lambda y: B.half(y)*1.07+.0008, .0062, .0030, 16, .60), 'twig', (1,2), 40)
+    A.add(turned([(.0215,.046),(.0258,.049),(.0272,.056),(.0262,.062),(.0238,.065)], 18, .60, (0,0,0)), 'gild', (3,5), 40)
+    bm = bmesh.new()
+    for side in (1, -1):
+        for t, L in ((-.72,.030), (0,.022), (.60,.026)): p = B(t, .062, side, .0008); add(bm, leaf(p, (t*.12, 1, -side*.10), (0,0,side), L, .0055, .0022, 0., rows=(0,.35,.7,1), shape=lambda u: 1-u**1.5*.96))
+    A.add(bm, 'gild', (3,5), 40, cold=True); [seat(A, 1, (0,.056,s*.0158), Z*s, .0072, (3,5), stone='tooth') for s in (1, -1)]
+    # the butt: a ring, of horn, then of gold
+    c = (0,-.0840,0)
+    for m, t, q, R in (('twig', (1,1), .0042, .0140), ('tooth', (2,2), .0044, .0145), ('gild', (3,5), .0044, .0150)): hoop_at(A, c, R, q, m, t, 8, 25)
+    for m, t in (('strut', (1,2)), ('gild', (3,5))): A.add(turned([(.0150,-.060),(.0188,-.063),(.0196,-.067),(.0150,-.070),(.0080,-.074)], 16, .82), m, t, 40)
+    # 5: a second place in the eye of the ring, and new cloth
+    hoop_at(A, c, .0068, .0022, 'gild', (5,5), 6, 17); [seat(A, 2, (0,-.0840,s*.0012), Z*s, .0062, (5,5), stone='tooth', claws=4) for s in (1, -1)]
+    tassel(A, (0,-.101,0), (.28,-1,0), .085, (5,5), r=.0105); tassel(A, (-.009,-.098,0), (-.30,-1,0), .066, (5,5), r=.0085)
+    return A
+
 # ---------------------------------------------------------------- the same from some metres on. What shows in the outline is there, what is written is a line of light
 def wide(pts, k): return curve([(y, w*k) for y, w in pts])   # a little broader than it is, or it is a hair at 20 m
 def edge_of(A, W, D, ys, m, bed, tone=.96, flat=None):
@@ -536,6 +622,18 @@ def breaker_far():
             q = [bm.verts.new((x, HY+y, s*(b+.0015))) for x, y, b in ((.128,-.085,.107),(.138,-.02,.108),(.126,.085,.107),(.120,.0,.1065))]; bm.faces.new(q if s > 0 else q[::-1])
         A.add(bm, m, t, 40, 0., False, sky=.9)
     [A.add(turned([(0,.02),(.012,.05),(.018,.13),(0,.135)], 5, at=(0,-.52,0), axis=(s*.16,-1,.05*s)), 'house', (5,5), 50) for s in (-1, 1)]; return A
+
+@model
+def fang_far():
+    B = Tooth(1.14); A = Arm('fang_far', (.075, .320), B.half, lambda v: soft(.062,.10,v.y)*(.12+.88*soft(.15,.95,B.t(v)))); A.mid = B.cx; ys = [.045,.09,.14,.19,.232,.262,.29,.308,.320]
+    A.add(clearing(A, B.body(ys, (0,.45,1), cloud=lambda q: .72+.28*soft(.06,.23,q.y)), .262), None, (1,1), 35, .4, False)
+    A.add(clearing(A, B.body(ys, (0,.45,1), cloud=lambda q: .86+.14*soft(.07,.2,q.y)), .232), None, (2,5), 35, .3, False)
+    A.add(rod([(0,y,0) for y in (-.066,-.01,.056)], lambda u: (.0190, .0155), 6), 'worm', ALL, 70); A.add(wound(-.050,.030, lambda y: .0192, .025, .002, 6, .82), 'twig', (1,1), 70)
+    for m, t in (('leather', (2,4)), ('house', (5,5))): A.add(rod([(0,.030,0),(0,.054,0)], lambda u: (.0208, .0170), 6), m, t, 70)
+    A.add(turned([(.021,.046),(.0285,.056),(.023,.066)], 8, .62), 'gild', (3,5), 50)
+    for m, t in (('strut', (1,2)), ('gild', (3,5))): hoop_at(A, (0,-.0840,0), .0145, .0050, m, t, 4, 9, pi/4)
+    for q, i in (('gild', (4,4)), ('halo', (5,5))): A.add(B.skin(A, [.072,.09,.16,.205,.225], (lambda y: .22-.20*(.075 < y < .22), lambda y: .22+.20*(.075 < y < .22)), (q,), .0012, mirror=False), None, i, 40, 0., False)
+    A.add(turned([(0,.0),(.006,.03),(.0125,.082),(0,.085)], 5, at=(.004,-.100,0), axis=(.28,-1,0)), 'house', (5,5), 50); return A
 
 if __name__ == '__main__':
     for n in ([q for a in sys.argv[1:] for q in ((a,) if a.endswith('_far') else (a, a+'_far'))] or REG):

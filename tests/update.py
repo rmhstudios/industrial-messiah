@@ -1,7 +1,7 @@
 """Stands in for GitHub in tests/update.sh. update.py DIR: serves DIR/IndustrialMessiah-* as version 99.0.0 and writes its address to DIR/address and every
 request to DIR/asked. DIR/how may say `wrong` (another SHA-256 than the file has) or `cut` (the line breaks once in the middle, the next one is told to go on).
 As there, a file lies behind an address that is good for one request only."""
-import hashlib, http.server, json, os, socket, sys, urllib.parse
+import hashlib, http.server, json, os, socket, socketserver, sys, urllib.parse
 D = sys.argv[1]; signed = set(); cut = set(); sums = {}
 def how(): return open(D+'/how').read().split() if os.path.exists(D+'/how') else []
 def sha(p):
@@ -36,4 +36,5 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if end < size: self.connection.shutdown(socket.SHUT_RDWR); self.close_connection = True
 class Server(http.server.ThreadingHTTPServer):
     def handle_error(self, *a): pass   # who has heard enough hangs up
+    def server_bind(self): socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address   # without asking the network for the name of this machine, which can take long on Windows
 s = Server(('127.0.0.1', 0), Hub); open(D+'/address.new', 'w').write('http://127.0.0.1:%d/latest' % s.server_port); os.replace(D+'/address.new', D+'/address'); s.serve_forever()

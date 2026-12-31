@@ -16,6 +16,7 @@ var _late := {}           ## those that found no room, first come first served
 var _mm: MultiMeshInstance3D; var _now := 0.0
 static var _lit := false  ## the map shows the land
 var _map: ImageTexture; var _old := true; var _switch: UI.Switch
+var legend: HBoxContainer; var keys: HBoxContainer   ## its row under the legend of the map, which fertile land shares: the window has no room for another
 
 func _ready() -> void: _mm = Mats.multi(Mats.model("thorn")[0].mesh, MOST); _mm.multimesh.visible_instance_count = 0; add_child(_mm); w.builds.changed.connect(_stream)
 func warm(stand: Node3D) -> void:
@@ -91,11 +92,14 @@ func word(b: Factory.B) -> String: var s := [] if b.kind == "crafter" else _says
 
 # ---------------------------------------------------------------- the map
 func map_side(v: VBoxContainer) -> void:
-	var r := UI.h(8); v.add_child(r); r.add_child(UI.label("Land", 13, UI.DIM)); r.add_child(UI.gap())
-	for q in [["Alive", true], ["Withered", false]]: r.add_child(UI.Ground.make(q[1])); r.add_child(UI.label(q[0], 13, UI.DIM)); r.add_child(UI.gap())
-	_switch = UI.toggle(_lit, func(on: bool): _lit = on); r.add_child(_switch)
+	var r := UI.h(8); legend = r; v.add_child(r); r.add_child(UI.label("Land", 13, UI.DIM)); r.add_child(UI.gap()); keys = UI.h(8); r.add_child(keys)
+	for q in [["Alive", true], ["Withered", false]]: keys.add_child(UI.Ground.make(q[1])); keys.add_child(UI.label(q[0], 13, UI.DIM)); keys.add_child(UI.gap())
+	_switch = UI.toggle(_lit, _turn); r.add_child(_switch)
 ## The same without a hand, for staged pictures.
-func light(on: bool) -> void: _lit = on; _switch.on = on; _switch.k = float(on); _switch.queue_redraw()
+func light(on: bool) -> void:
+	_turn(on); if is_instance_valid(_switch): _switch.on = on; _switch.k = float(on); _switch.queue_redraw()
+## Its layer and that of fertile land would hide each other: one at a time.
+func _turn(on: bool) -> void: _lit = on; if on: w.feature("fertile").light(false)
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _old: _picture()
 	if _lit and _map: m.draw_texture_rect(_map, Rect2(to_map.call(Vector2(-1024, -1024)), Vector2.ONE * 2048.0 * k), false)

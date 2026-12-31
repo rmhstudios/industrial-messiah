@@ -7,6 +7,7 @@ signal sound   ## only volumes changed, or whether anybody is looking
 signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
+const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -49,6 +50,7 @@ const DEFS := {
 	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
+	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
@@ -59,6 +61,8 @@ const DEFS := {
 	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
 	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
+	scenes = ["Entrance scenes", "Game", "bool", true, [], [], ""],
+	blades = ["Blades", "Game", "bool", false, [], [], "Friends may fight you, and you them."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
@@ -81,7 +85,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], look = "", seen = "", worlds = {}}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}}
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
@@ -94,9 +98,10 @@ func _ready() -> void:
 	_known = _good or _read(c, PATH + ".bak"); if _known:
 		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
-		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {}); Binds.own = Binds.clean(c.get_value("options", "keys", {}))
+		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 		for k in card: card[k] = c.get_value("card", k, card[k])
+		load(BINDS).read(c)
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
@@ -126,6 +131,11 @@ func me() -> String:
 	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
 	return profile.id
 
+## A key of the usual row is shown until it has been used this often.
+const LEARNT := 3
+func learn(a: String) -> void: if profile.used.get(a, 0) < LEARNT: profile.used[a] = profile.used.get(a, 0) + 1; save()
+func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
+
 ## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
@@ -137,7 +147,8 @@ func _write() -> void:
 	_save_in = -1.0; if temp: return
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
-	c.set_value("options", "auto", auto); c.set_value("options", "keys", Binds.own); for k in card: c.set_value("card", k, card[k])
+	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
+	load(BINDS).write(c)
 	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
 func _exit_tree() -> void:
 	_heavy(); if auto and not temp: _write()
@@ -155,11 +166,6 @@ func put(k: String, val) -> void:
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
-## Gives an action another key, see `Binds.put`. a = "": all of them as they came.
-func bind(a: String, i := 0, code := 0) -> String:
-	var b := ""; if a == "": Binds.own = {}
-	else: b = Binds.put(a, i, code)
-	save(); labels.emit(); return b
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]

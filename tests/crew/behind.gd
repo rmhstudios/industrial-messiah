@@ -8,7 +8,7 @@ func _said(what: String) -> bool: return toasts.any(func(q): return what in q)
 
 func host(b) -> void:
 	Net.message.connect(_hear); var s: Sim = b.sim; var p: Player = b.w.player; var g: int = b.friend(); var q: Sim.P = s.players[g]
-	s.techs.hooks = true; s.gear["*"] = ["hooks"]; var c := Data.erg_center(0); await b.put_at(c); var w: Sim.Ent = s.spawn_worm(c); w.pos = c; w.state = "circle"; w.t = 0.0; w.yaw = atan2(-c.x, -c.y); p.yaw = w.yaw;   # away from the plateau, which it cannot enter
+	s.techs.hooks = true; s.gear["*"] = ["hooks"]; var c := Data.erg_center(0); await b.put_at(c); var w: Sim.Ent = s.spawn_worm(c, false, false, "brood"); w.pos = c; w.state = "circle"; w.t = 0.0; w.yaw = atan2(-c.x, -c.y); p.yaw = w.yaw;   # away from the plateau, which it cannot enter
 	await b.until(func(): return b.w.ents.view.has(w.id), 3, "the serpent"); Net.send("mount", [w.id]); await b.until(func(): return p.worm == w.id, 3, "its back"); b.key(KEY_S, true)
 	await b.wait(1.0); b.keep("way", [p.vpos, p.vyaw]); b.mark("worm"); await b.wait_mark("sits", 25); await _rides(b, g, w.id, func(): p.yaw += 0.15 * b.w.passed); b.ok(b.w.ents.view[w.id].spd < Data.VILLAGE.slow, "held back"); b.key(KEY_S, false); await b.wait(0.5)
 	await b.until(func(): p.yaw = p.vyaw + 1.5; return q.on == 0, 8, "a hard turn to throw them"); await b.until(func(): return _said("shook"), 3, "the line about it"); b.ok(p.worm == w.id, "still on it"); b.key(KEY_S, true); await b.wait_mark("landed", 10); _same(b, 1.5)

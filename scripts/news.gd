@@ -1,13 +1,14 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
-## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What players should hear of goes on top, into a row called "next", each in its place by the alphabet: at the end every new one would be in the way
-## of the others. Whoever raises the number puts the best first. It collects until somebody raises `Data.VERSION`, and then gets that as its name.
-## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
+## update and under "What's new". The newest comes first.
+## What players should hear of goes into the row "next", each on a line of its own and in its place by the alphabet: at the end every new one would be in the
+## way of the others. That row always stays on top, and a release does not touch it: when a game is built, tools/ci/news.py sorts what is in it into the versions
+## it came out with. What is in none yet is called "latest" in the pre-release.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
@@ -197,3 +198,8 @@ const ALL := [
 		["The jawbone and the bells", ""],
 	]],
 ]
+
+## The rows as the menu shows them. In a game that is not built but run from the repository, "next" goes under the present number once that is out.
+static func rows(all: Array = ALL, version: String = Data.VERSION) -> Array:
+	var named := all.any(func(q): return q[0] == version)
+	return all.filter(func(q): return not q[1].is_empty()).map(func(q): return [version, q[1]] if q[0] == "next" and not named else q)

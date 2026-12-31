@@ -135,7 +135,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
-- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
+- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base
@@ -158,6 +158,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/law.png" width="48" alt=""> | **Tables of stone** | 2×2 | 40 iron plate, 20 glass |  | 400 | [The law](research.md), 4 | Carve up to ten rules that your machines keep. Raiders leave them alone. |
 | <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
 | <img src="../../assets/icons/trophy_bed.png" width="48" alt=""> | **Og's bed** | 2×2 | free |  | 100 |  | You wake here after a fall. |
 | <img src="../../assets/icons/trophy_veils.png" width="48" alt=""> | **The veils of Agag** | 3×3 | free |  | 100 |  |  |

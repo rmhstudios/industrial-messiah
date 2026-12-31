@@ -1,7 +1,10 @@
 //! The way of a servant of clay over the tiles between buildings, see scripts/sim/parts/servants.gd. What stands where is known to
 //! factory.rs, which asks here with three questions: what a step onto a tile costs, whether a wall bars the edge between two, and where to.
 use rustc_hash::FxHashMap;
-use std::collections::BinaryHeap;
+use crate::terrain::NativeTerrain;
+use crate::track::{NativeBeat, turn};
+use godot::prelude::*;
+use std::collections::{BinaryHeap, VecDeque};
 
 type T = (i32, i32);
 const MOST: usize = 6000; // tiles looked at before it counts as no way
@@ -49,6 +52,63 @@ pub fn corners(from: T, tiles: &[T], cost: impl Fn(T) -> i32, barred: impl Fn(T,
     let mut r = vec![]; let mut at = from; let mut i = 0;
     while i < tiles.len() { let mut j = i; while j + 1 < tiles.len() && straight(at, tiles[j + 1]) { j += 1; } at = tiles[j]; r.push(at); i = j + 1; }
     r
+}
+
+// ---------------------------------------------------------------- how they are shown
+const ROW: usize = 10; // bytes of one, see `swift` in scripts/sim/parts/servants.gd
+const ROOM: usize = 160; // drawn at once
+const LAG: f64 = 0.25; const FORGET: f64 = 0.9; const SILENT: f64 = 2.0; // seconds: how late they are shown, after which one is gone that is not told of any more, and all when nothing is told
+const LEG: f32 = 0.42; // metres from hip to sole, as in tools/blender/eden.py
+struct Told { t: f64, at: Vector2, yaw: f64, state: u8 }
+/// step: share of a whole stride, on: how far they stride, 0 to 1. pose: what their arms do, 0 hanging, 1 carrying, 2 at work.
+struct Shown { id: u16, way: VecDeque<Told>, heard: f64, item: u8, wet: f32, at: Vector3, yaw: f64, step: f32, on: f32, hold: f32, work: f32, grown: f32, seen: bool }
+
+/// The servants near one player, played back a quarter of a second behind what the host has told.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct NativeClayView { all: Vec<Shown>, beat: Gd<NativeBeat>, last: u32, time: f64, now: f64, word: f64, /// Height of open water.
+    #[var] level: f32, base: Base<RefCounted> }
+#[godot_api]
+impl IRefCounted for NativeClayView {
+    fn init(base: Base<RefCounted>) -> Self { let mut beat = NativeBeat::new_gd(); { let mut b = beat.bind_mut(); b.least = LAG; b.lag = LAG; } Self { all: vec![], beat, last: 0, time: -1.0, now: 0.0, word: 0.0, level: -1e9, base } }
+}
+#[godot_api]
+impl NativeClayView {
+    #[constant] const ROOM: i64 = ROOM as i64;
+    #[func]
+    fn heard(&mut self, b: PackedByteArray) {
+        let b = b.as_slice(); if b.len() < 4 + ROW || (b.len() - 4) % ROW != 0 { return; }
+        let ms = u32::from_le_bytes([b[0], b[1], b[2], b[3]]); let by = ms.wrapping_sub(self.last) as i32;
+        if self.time < 0.0 { self.time = 0.0; } else if by > 0 { self.time += by as f64 * 0.001; } else if by > -1000 { return; } else { self.time = 0.0; self.all.clear(); } // another host
+        self.last = ms; self.word = self.now; self.beat.bind_mut().heard(self.time);
+        for r in b[4..].chunks_exact(ROW) {
+            let id = u16::from_le_bytes([r[0], r[1]]); let u = |i: usize| i16::from_le_bytes([r[i], r[i + 1]]) as f32 / 28.0; let at = Vector2::new(u(2), u(4));
+            let i = self.all.iter().position(|q| q.id == id).unwrap_or_else(|| { self.all.push(Shown { id, way: VecDeque::new(), heard: 0.0, item: 0, wet: 1.0, at: Vector3::ZERO, yaw: 0.0, step: id as f32 * 0.37 % 1.0, on: 0.0, hold: 0.0, work: 0.0, grown: 0.0, seen: false }); self.all.len() - 1 });
+            let q = &mut self.all[i]; q.heard = self.now; q.item = r[8]; q.wet = (r[9] as f32 - 100.0) / 100.0; let yaw = r[6] as f64 / 256.0 * std::f64::consts::TAU; let yaw = q.way.back().map_or(yaw, |l| l.yaw + turn(l.yaw, yaw));
+            q.way.push_back(Told { t: self.time, at, yaw, state: r[7] }); if q.way.len() > 6 { q.way.pop_front(); }
+        }
+    }
+    #[func]
+    fn step(&mut self, dt: f32, terrain: Gd<NativeTerrain>) {
+        self.now += dt as f64; let (now, word) = (self.now, self.word); self.all.retain(|q| now - q.heard < if q.heard == word { SILENT } else { FORGET }); self.beat.bind_mut().step(dt as f64); let t = self.beat.bind().t; let land = terrain.bind();
+        for q in &mut self.all {
+            q.seen = t >= q.way[0].t; if !q.seen { continue; } let w = &q.way; let mut i = w.len() - 1; while i > 0 && w[i].t > t { i -= 1; } let a = &w[i]; let (mut at, mut yaw) = (a.at, a.yaw);
+            if let Some(b) = w.get(i + 1) { let k = ((t - a.t) / (b.t - a.t).max(0.001)).clamp(0.0, 1.0); if a.at.distance_to(b.at) < 6.0 { at = a.at.lerp(b.at, k as f32); } yaw = a.yaw + (b.yaw - a.yaw) * k; }
+            let far = Vector2::new(q.at.x, q.at.z).distance_to(at); let far = if far > 4.0 { 0.0 } else { far }; let pace = far / dt.max(0.001); let ease = 1.0 - (-dt * 9.0).exp();
+            q.at = Vector3::new(at.x, land.height(at.x, at.y).max(self.level - LEG), at.y); q.yaw = yaw; q.on += ((pace / 4.0).min(1.0).sqrt() - q.on) * ease; if pace > 0.05 { q.step = (q.step + far / (4.0 * LEG * (0.62 * q.on.max(0.3)).sin())).fract(); }
+            let to = |v: &mut f32, y: bool| *v += (y as i32 as f32 - *v) * ease; to(&mut q.hold, q.item > 0); to(&mut q.work, a.state == 2); q.grown = (q.grown + dt * 2.5).min(1.0);
+        }
+    }
+    #[func] fn count(&self) -> i64 { self.all.iter().filter(|q| q.seen).count().min(ROOM) as i64 }
+    /// Three rows of their place, then the custom data: see case 37 of clockwork() in shaders/surf.gdshaderinc.
+    #[func]
+    fn buffer(&self) -> PackedFloat32Array {
+        let mut r = Vec::with_capacity(ROOM * 16);
+        for q in self.all.iter().filter(|q| q.seen).take(ROOM) { let (s, c) = (q.yaw.sin() as f32, q.yaw.cos() as f32); let g = 0.35 + 0.65 * q.grown; r.extend([c * g, 0.0, s * g, q.at.x, 0.0, g, 0.0, q.at.y, -s * g, 0.0, c * g, q.at.z, q.step, q.on, q.hold + 2.0 * (q.work * 100.0).round(), if q.wet < 0.0 { 1.0 - q.wet } else { 1.0 - q.wet.min(1.0) }]); }
+        r.resize(ROOM * 16, 0.0); PackedFloat32Array::from(r)
+    }
+    /// [number, x, y, z, yaw, what is in their hands, 0 to 1 how far the hands are up, state] of each.
+    #[func] fn seen(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.all.iter().filter(|q| q.seen).take(ROOM).flat_map(|q| [q.id as f32, q.at.x, q.at.y, q.at.z, q.yaw as f32, q.item as f32, q.hold, q.way.back().map_or(0, |l| l.state) as f32]).collect::<Vec<_>>()) }
 }
 
 #[cfg(test)]

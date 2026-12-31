@@ -50,7 +50,8 @@ func _mark(id_: int, m: Array) -> void:
 	s.emit.call("clay_mark", [id_, m], 0)
 func _wake(b: Factory.B) -> One:
 	var v := One.new(); v.id = _next; _next = _next % 65000 + 1; v.at = _door(b); v.wait = 1.0; house(b).all.append(v); return v
-static func _door(b: Factory.B) -> Vector2: return (Vector2(b.pos) + Vector2(b.size * 0.5, b.size + 0.5)) * Data.TILE
+static func _sill(b: Factory.B) -> Vector2i: return b.pos + Vector2i.ONE * (b.size / 2) + Factory.DIRS[b.rot] * (b.size / 2 + 1)   ## the tile before its door
+static func _door(b: Factory.B) -> Vector2: return (Vector2(_sill(b)) + Vector2.ONE * 0.5) * Data.TILE
 
 # ---------------------------------------------------------------- ten times a second
 func tick(dt: float) -> void:
@@ -92,7 +93,7 @@ func _drop(v: One) -> void:
 
 func _flee(v: One, b: Factory.B, dt: float, scared: bool) -> void:
 	if v.state == INSIDE: return
-	if v.legs.is_empty() or v.legs[0].do != "hide": v.legs = [_leg("hide", b)]; v.t = 0.0; if not _way(v): v.state = INSIDE; v.legs = []; return
+	if v.legs.is_empty() or v.legs[0].do != "hide": v.legs = [_leg("hide", b, {pos = _sill(b), size = 1})]; v.t = 0.0; if not _way(v): v.state = INSIDE; v.legs = []; return
 	if _walk(v, dt, C.haste if scared else C.pace): v.state = INSIDE; v.legs = []
 	else: v.state = RUN if scared else WALK
 func _live(v: One, b: Factory.B, h: Dictionary, dt: float) -> void:
@@ -112,7 +113,7 @@ func _live(v: One, b: Factory.B, h: Dictionary, dt: float) -> void:
 		else: v.t = C.work
 
 # ---------------------------------------------------------------- walking
-static func _leg(what: String, b: Factory.B, more := {}) -> Dictionary: return {do = what, b = b.id, pos = b.pos, size = b.size}.merged(more)
+static func _leg(what: String, b: Factory.B, more := {}) -> Dictionary: return {do = what, b = b.id, pos = b.pos, size = b.size}.merged(more, true)
 func _now() -> Array: return [s.fac.next_id, s.fac.all.size()]
 ## Finds the way to the first leg. False: there is none.
 func _way(v: One) -> bool:
@@ -155,7 +156,7 @@ func _seek(v: One, b: Factory.B, h: Dictionary) -> bool:
 	if h.bits & RUBBLE and _rubble(v, b): return true
 	if h.bits & BUILD and _build(v, b): return true
 	if h.bits & HAUL and _haul(v, b): return true
-	if Factory.gap(b, v.at) > 3.0: return _begin(v, 0, [_leg("home", b)])
+	if Factory.gap(b, v.at) > 3.0: return _begin(v, 0, [_leg("home", b, {pos = _sill(b), size = 1})])
 	return false
 func _all_legs() -> Array:
 	var r := []; for h: Dictionary in houses.values(): for v: One in h.all: r.append_array(v.legs)
@@ -255,15 +256,15 @@ func state() -> Dictionary:
 	return r
 func hello(_p: Sim.P) -> Dictionary: return {marks = marks.duplicate(true)} if marks else {}
 const NEAR := 170.0; const ROW := 10; const MOST := 119
-## Those near somebody, ten bytes each: number, place, where they look, what they do, what is in their hands, how wet they are.
+## The moment in milliseconds, then those near somebody, ten bytes each: number, place, where they look, what they do, what is in their hands, how wet they are.
 func swift(p: Sim.P) -> PackedByteArray:
-	var r := PackedByteArray(); var n := 0
+	var r := PackedByteArray(); var n := 0; r.resize(4); r.encode_u32(0, int(s.time * 1000.0) & 0xffffffff)
 	for h: Dictionary in houses.values():
 		for v: One in h.all:
 			if v.state == INSIDE or n >= MOST or v.at.distance_to(p.p2()) > NEAR: continue
-			r.resize((n + 1) * ROW); var i := n * ROW; n += 1; r.encode_u16(i, v.id); r.encode_s16(i + 2, roundi(v.at.x * 28.0)); r.encode_s16(i + 4, roundi(v.at.y * 28.0))
+			r.resize(4 + (n + 1) * ROW); var i := 4 + n * ROW; n += 1; r.encode_u16(i, v.id); r.encode_s16(i + 2, roundi(v.at.x * 28.0)); r.encode_s16(i + 4, roundi(v.at.y * 28.0))
 			r[i + 6] = posmod(roundi(v.yaw / TAU * 256.0), 256); r[i + 7] = v.state; r[i + 8] = Data.IDX[v.item] if v.n > 0 else 0; r[i + 9] = roundi(clampf(v.wet if v.crack <= 0.0 else -v.crack, -1.0, 1.0) * 100.0) + 100
-	return r
+	return r if n else PackedByteArray()
 func keep() -> Dictionary:
 	var l := {}; for id_: int in houses: l[id_] = [houses[id_].bits, houses[id_].all.map(func(v): return [v.at, v.wet, v.crack, v.item, v.n])]
 	return {houses = l, marks = marks.duplicate(true)} if l or marks else {}

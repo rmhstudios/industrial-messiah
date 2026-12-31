@@ -50,7 +50,7 @@ func test_clay_hide() -> void:
 	s.ents.erase(e.id); run(s, Data.CLAY.calm + 1.5); ok(v.state != Servants.INSIDE, "out again"); v.at = b.center() + Vector2(0, 16); e = s.spawn("enemy", v.at + Vector2(0.5, 0), "raider"); run(s, 0.5); ok(clay_(s).size() == 1, "a raider who has one breaks it"); s.ents.erase(e.id)
 func test_clay_saved() -> void:
 	var s := potter_([], 3); var b := home_(s); var c := s.fac.add("crate", Vector2i(12, 2), 0); s.request(1, "clay_jobs", [b.id, 5]); s.parts.servants._mark(c.id, ["gear", 80]); run(s, 6.0); clay_(s)[0].wet = 0.5
-	var held: Array = clay_(s).map(func(v): return v.n); var sw: PackedByteArray = s.parts.servants.swift(s.players[1]); ok(sw.size() == 30, "ten bytes each: %d" % sw.size())
+	var held: Array = clay_(s).map(func(v): return v.n); var sw: PackedByteArray = s.parts.servants.swift(s.players[1]); ok(sw.size() == 34, "ten bytes each: %d" % sw.size())
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(clay_(t).size() == 3 and clay_(t).map(func(v): return v.n) == held and is_equal_approx(clay_(t)[0].wet, 0.5), "all there again"); ok(t.parts.servants.marks == {c.id: ["gear", 80]} and t.parts.servants.house(home_(t)).bits == 5, "with their orders")
 	for bad: Variant in [{houses = 3, marks = "x"}, {houses = {b.id: [1, [[Vector2.INF, 1, 1, "", 0], ["x"], 5]], "a": 1}, marks = {c.id: [4, 4], 77: ["gear", 1]}}]: t.parts.servants.take(bad)
 	ok(clay_(t).is_empty() and t.parts.servants.marks.is_empty(), "nonsense is let go"); run(t, 1.0)

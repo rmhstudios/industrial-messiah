@@ -25,7 +25,7 @@ func _act(what: String, a: Array) -> Variant:
 			Account.step.connect(note); var r: Dictionary = await Online.enter(a[0]); Account.step.disconnect(note); r = r.duplicate(); r.said = said.keys(); return r
 		"stands": return await Account.until(plays, int(a[0]))
 		"go": w.player.pos = w.terrain.at(Vector2(a[0], a[1])) + Vector3.UP * 0.1; w.player.yaw = a[2]; w.player.pitch = a[3]; await Account.wait(400); return true
-		"send": return Net.send(a[0], a[1])
+		"send": return Net.send(a[0], a[1].map(func(x): return int(x) if x is float and x == floorf(x) else x))
 		"give": for p: Sim.P in Net.sim.players.values(): if p.name == a[0]: p.pack[a[1]] = int(a[2])
 		"build": w.guess.act("build", [a[0], Vector2i(a[1], a[2]), 0]); return true
 		"leave": await Online.leave(); Net.failed.emit(""); return true
@@ -42,7 +42,17 @@ func _act(what: String, a: Array) -> Variant:
 		"rows": return Cloud.rows().map(func(q): q.copies = Saves.copies(q.name).size() if q.state != "there" else 0; q.sha = Cloud.sha(Cloud._here(q.name)); q.older = Saves.copies(q.name).map(func(c): return Cloud.sha(FileAccess.get_file_as_bytes(c.file))) if q.state != "there" else []; q.link = Cloud._link(q.name); return q)
 		"saves": return Saves.list().map(func(q): return q.name)
 		"state": return state()
+		"harbour":   # one built on the nearest shore, with somebody at it, and goods for it in the stores
+			for i in range(200, 20000):
+				var t := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.9); var rot := range(4).filter(func(q): return Net.sim.fac.can_place("harbour", t, q) == ""); if rot: Net.sim.fac.add("harbour", t, rot[0]); break
+			for t in Data.TECHS: Net.sim.techs[t] = true
+			for k in Data.ITEMS: Net.sim.storage[k] = 0
+			for k in a[0]: Net.sim.storage[k] = int(a[0][k])
+			Net.sim._count_buildings(); return _at_harbour()
+		"ships": _at_harbour(); var p: Harbour = Net.sim.parts.harbour; return p.known.merged({storage = Net.sim.storage, yard = p.yard, lying = p.lying, landed = p.landed.map(func(l): return l[0]), trouble = p.trouble, friends = [], voyages = [], waits = p.say})
 	return null
+func _at_harbour() -> bool:
+	var b: Factory.B = Net.sim.fac.of("harbour")[0]; main.world.player.pos = Net.sim.terrain.at(b.center()) + Vector3.UP; Net.sim.raid_t = 1e9; b.timer = 5.0; return true
 func state() -> Dictionary:
 	var w: World = main.world; var r := {part = Online._part, folk = main.world.st.players.map(func(p): return Online.who(p[0])) if main.world and main.world.st else [], epoch = Online._epoch, world = Online.world, busy = Online.busy, account = Account.state, menu = main.menu != null, menus = menus, plays = plays(), gaps = gaps, party = Net.party, note = main.menu.note.text if main.menu else "", debts = Online._debts(), sent = Net.sent}
 	if w and not w.st.is_empty():

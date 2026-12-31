@@ -57,8 +57,8 @@ func _sits(id: String) -> String:
 func look() -> void:
 	if not visible or w.hud == null: return
 	var goods := {}
-	for c: Dictionary in Data.ARM_TIERS.map(func(t): return t.goods) + Data.IMBUE.values().map(func(d): return d.get("goods", {})): for k: String in c: goods[k] = w.st.storage.get(k, 0)
-	goods.fang = w.st.storage.get("fang", 0)
+	for c: Dictionary in Data.ARM_TIERS.map(func(t): return t.goods) + Data.IMBUE.values().map(func(d): return d.get("goods", {})): for k: String in c: goods[k] = w.have(k)
+	goods.fang = w.have("fang")
 	var sig := str([pick, mark, row(), goods, w.st.level, w.st.techs.size(), w.hud.off("workshop"), Data.WEAPONS.keys().filter(known), w.gratis])
 	if sig == _sig: return
 	_sig = sig; _draw_list(); _draw_weapon(); _draw_imbues(); _offer_first()
@@ -108,7 +108,7 @@ func _draw_weapon() -> void:
 		var here: bool = w.hud.off("workshop") == 0.0
 		var b := _button(why if why else "Make" if t == 0 else "Raise", "act", _work.bind("arm_make" if t == 0 else "arm_raise", n, cost), true)
 		b.disabled = why != "" or here and w.cant_afford(cost) != ""; _act.add_child(b)
-		var c := UI.cost(cost, w.st.storage); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _act.add_child(c)
+		var c := UI.cost(cost, w.stock()); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _act.add_child(c)
 	_act.add_child(UI.gap())
 	if t:
 		var hold: Array = row().hold
@@ -137,7 +137,7 @@ func _draw_imbues() -> void:
 	_foot.add_child(_quiet(UI.label(d.say, 14)))
 	_foot.add_child(UI.gap())
 	if not got:
-		var c := UI.cost(d.goods, w.st.storage); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _foot.add_child(c)
+		var c := UI.cost(d.goods, w.stock()); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _foot.add_child(c)
 		var b := _button("Make", "imbue", _work.bind("imbue_make", mark, d.goods), true); b.disabled = here and w.cant_afford(d.goods) != ""; _foot.add_child(b); return
 	var t := tier(pick); var at := _sits(mark)
 	if at == pick: return   # its place above takes it out

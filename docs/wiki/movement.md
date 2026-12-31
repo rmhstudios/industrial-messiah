@@ -24,6 +24,10 @@ W in the air wins nothing. S brakes. If you jump too late or stay down, the grou
 
 Hold **Ctrl** while you are faster than 6 m/s. A slide gives you a push of 2 m/s, at most every 1.5 seconds and not beyond 11 m/s. Downhill you get faster all the way, uphill it ends soon. Jump out of it and you take the speed along. Below 4 m/s you are on [broken steps](serpents.md) again.
 
+## In a stream
+
+A [stream](factory.md#streams) takes you along: 2 m/s, a fast one 5 m/s, a rushing one 10 m/s. Hold **Ctrl** and it moves you at only a tenth of that, so you can work there or walk against any of them. In a slide nothing holds you. A river takes you along whether you crouch or not.
+
 ## Gliding along steep slopes
 
 A slope too steep to stand on carries you if you come fast or out of the air. Hold the key **towards** the slope, A if it is on your left, D if it is on your right, and look where you want to go. Let go of the key and you sink faster and win speed. Jump off, or glide over the edge and fly on.
@@ -44,7 +48,7 @@ Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the spe
 
 ## Swimming
 
-Where the water is deeper than 1.25 m you swim. Nobody drowns.
+Where the water is deeper than 1.25 m you swim. Nobody drowns. To get across with dry feet, [part the waters](wonders.md#part-the-waters).
 
 - **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
 - **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.

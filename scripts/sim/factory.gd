@@ -256,6 +256,13 @@ static func worth(b: B, covenant := "") -> Dictionary:
 	var r := (Tiers.step(b.type, 1, b.tier, covenant) if given(b) else price(b, covenant)).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
+## What it takes to build this here, and what is left over: [items, items]. Drawn over a stream of another kind, that one counts towards the price.
+func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Array:
+	var o := at(pos); if o == null or o.kind != "belt" or Data.BUILDINGS[type].kind != "belt" or o.type == type: return [cost, {}]
+	var due := cost.duplicate(); var left := worth(o, covenant)
+	for k in left.keys(): var n: int = mini(left[k], due.get(k, 0)); left[k] -= n; if n: due[k] -= n
+	for d: Dictionary in [due, left]: for k in d.keys(): if d[k] <= 0: d.erase(k)
+	return [due, left]
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
 ## Stonework that a room gets for free at this tile: [model, where]. See BuildView.
 func stonework(p: Vector2i) -> Array:
@@ -377,6 +384,11 @@ func stop_tile(b: B) -> Vector2i:
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 
+## Whether it may be turned where it stands. A harbour looks at the water.
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore"
+## Where the ship lies that belongs to a harbour there: its middle, seen from above. It lies along the quay.
+static func berth(pos: Vector2i, rot: int, n: int) -> Vector2: return (Vector2(pos) + Vector2(n, n) * 0.5 + Vector2(DIRS[posmod(rot, 4)]) * (n * 0.5 + 2.2)) * Data.TILE
+
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -415,6 +427,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"solid":
 			if sand > 0: return "Needs solid rock"
 			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
+		"shore":
+			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
+			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"

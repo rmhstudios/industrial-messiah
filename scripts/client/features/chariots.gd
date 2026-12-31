@@ -378,7 +378,7 @@ func _stop(v: Control, id: int) -> void:
 	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
 	var goods := _goods(func(): return stock.get(id, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
 	var f := UI.h(12); v.add_child(f); var cost := Rules.price(w.mod("build_cost"), w.covenant)
-	var price: float = Data.chariot(w.covenant).price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], 15, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
+	var price: float = Data.chariot(w.covenant).price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], 15, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.stock(), price, w.st.credits)); f.add_child(UI.gap())
 	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max; full.visible = list.size() >= D.max); w.hud.live.back().call()
 	f.add_child(UI.button("Rotate", func(): _ask("rotate", [id]))); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
 
@@ -386,7 +386,7 @@ func _chariot(v: Control, id: int) -> void:
 	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))
 	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = _wrong(id)); w.hud.live.back().call()
 	var load := UI.h(12); v.add_child(load); var goods := _goods(func(): return list[id].load if list.has(id) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; load.add_child(goods)
-	if carts < D.carts: var due := Data.scaled(Data.chariot(w.covenant).cart_cost, w.mod("build_cost")); load.add_child(UI.cost(due, w.st.storage)); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(id) > 0.0); w.hud.live.back().call()
+	if carts < D.carts: var due := Data.scaled(Data.chariot(w.covenant).cart_cost, w.mod("build_cost")); load.add_child(UI.cost(due, w.stock())); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(id) > 0.0); w.hud.live.back().call()
 	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [id, -1])); load.add_child(b); w.hud.live.append(func(): b.disabled = speed(id) > 0.0); w.hud.live.back().call()
 	v.add_child(UI.line()); var rows := UI.v(6)
 	if c.orders.is_empty() and not _adding: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))

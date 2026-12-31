@@ -607,3 +607,10 @@ func test_swim_any() -> void:
 			most.low = minf(most.low, g); most.jerk = maxf(most.jerk, far); most.fast = maxf(most.fast, p.vel.length()); x.last = p.pos)
 		ok(x.said == "", "%s at %d: %s" % [q, fps, x.said])
 	print("  any keys in 24 waters: %.3f m in the ground, %.2f m in a picture, %.1f m/s at most" % [most.low, most.jerk, most.fast]); close()
+
+## Whoever joins levels the ground under the keeps before anything is made from it. Else all of that is made twice, which is half of the time it takes.
+func test_joined_keeps() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var up: Array = d.parts.get("keep", {}).get("k", []); ok(up.size() == 4, "keeps stand there: %s" % [up])
+	Terrain._cache.erase(5); w = World.new(); add_child(w); w.setup(d); w.set_process(false); Net.set_process(false); p = w.player   # another machine has a land of its own
+	ok(w.terrain != s.terrain and w.terrain.levelled.size() == up.size() and w.terrain.walls.size() == s.terrain.walls.size(), "level under all of them, and their walls stand: %s" % [w.terrain.levelled.keys()]); ok(w.terrain.nat.heights_bytes() == s.terrain.nat.heights_bytes(), "the same ground as at the host")
+	ok(not w.tv._stale, "and nothing has to be made again"); close()

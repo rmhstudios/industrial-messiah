@@ -93,6 +93,7 @@ func setup(d: Dictionary) -> void:
 	guess.w = self; over = d.get("over", false); looks = d.get("looks", {}); _untold = true; _tell_look()
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = field(d, terrain)
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
+	KeepWalls.ground(terrain, d.get("parts", {}).get("keep", {}))   # before anything is made from it, or all of that is made twice
 	if soft: await _next
 	add_child(sky); add_child(tv); tv.setup(terrain, spice)
 	if soft: await _next

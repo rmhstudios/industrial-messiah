@@ -11,6 +11,10 @@ const ALL := [
 		["News to read again", "F2 keeps the news and chat of the session. Show leads you to where it happened."],
 		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
 		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

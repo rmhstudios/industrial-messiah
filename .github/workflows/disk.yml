@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { filter: 'blob:none', sparse-checkout: tools/ci }
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
+          tools/ci/apt.sh xorriso
           curl -fsSL --retry 5 -o mac.zip https://github.com/$GITHUB_REPOSITORY/releases/download/latest/IndustrialMessiah-latest-macos.zip
           tools/ci/dmg.sh mac.zip build/game.dmg
       - uses: actions/upload-artifact@v4

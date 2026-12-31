@@ -21,7 +21,7 @@ Every keep shows you who lives there: a scene when you first come to its gate, a
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
 - The second time in the same garden you see only the last 3 seconds.
-- It does not begin while an enemy is near you, a raid is on or a window is open. The one at the gate waits and begins when you next stand before the gate with nothing in the way. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
+- It does not begin while an enemy is near you, a raid is on or a window is open. The keep's own guard does not count as long as they stand at their posts and are not after you. The one at the gate waits and begins when you next stand before the gate with nothing in the way. [Settings](settings.md), *Game*, *Entrance scenes* turns them off.
 
 ## Inside
 
@@ -75,7 +75,7 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 
 | What he does | How you see it coming | How you meet it |
 |---|---|---|
-| The mark and three arrows | He raises his open hand, a drum beats and an ochre ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
+| The mark and three arrows | He raises his open hand, a drum beats and a red ring stands over one of you | Go behind a wall or a shield on wheels: the mark is gone. In the open, step aside, or parry: a parried arrow flies back and staggers him |
 | Rain, on whoever hides from the mark | He shoots straight up, and a ring lies on the ground and closes | Leave the ring, you have 2 seconds |
 | The long arrow | He kneels and draws | Step aside or get behind a wall or a shield. No guard and no parry holds it, and a shield breaks with it |
 | The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |

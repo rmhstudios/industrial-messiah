@@ -18,7 +18,7 @@ var id := ""; var t := 0.0
 var data := {}; var at := Transform3D.IDENTITY; var who := 0
 var holds: Callable = func() -> bool: return Binds.down("use") or Pad.held("use")   ## the use key, asked although nothing else of yours is
 var _held := 0.0; var _free := false; var _leave := -1.0; var _from := []   ## _free: the key was up since it began
-var _due := {}; var _shade: ColorRect; var _g := 0.0; var _doused := {}   ## _due: keep -> gate, the scene not yet played. _doused: lamp -> how bright it was
+var _due := {}; var _shade: ColorRect; var _g := 0.0; var _doused := []   ## _due: keep -> gate, the scene not yet played. _doused: [lamp, how bright it was]
 var _at_pos := Vector3.ZERO; var _hurt := 0.0; var _down := {}; var _eye := Vector3.INF; var _fov := 70.0
 var _ui: Control; var _title: Control; var _ring: UI.Ring; var _woke := {}; var _dark := false
 
@@ -51,8 +51,22 @@ func _quiet(far: float) -> bool:
 	for e: Dictionary in w.ents.view.values():
 		if e.kind == "worm" and e.get("sub", "") != "young" and e.get("state", "") in ["approach", "emerge"]:
 			for q: int in w.ents.people: var a: Dictionary = w.ents.people[q]; if a.has("at") and Vector2(a.at.x, a.at.z).distance_to(e.pos) < 80.0: return false
-		if e.kind == "enemy" and not e.get("sub", "") in Keeps.IDS and e.pos.distance_to(p.p2()) < far and KeepWalls.clear(w.terrain, p.pos, e.pos): return false
+		if e.kind == "enemy" and not e.get("sub", "") in Keeps.IDS and e.pos.distance_to(p.p2()) < far and KeepWalls.clear(w.terrain, p.pos, e.pos) and not _asleep(e): return false
 	return true
+
+## A keep's own garrison that is after nobody: one of its house, standing idle on a post of its map, see KeepRules. Whoever has someone to go for has left
+## it or is winding up. A shooter stands where he is: he is after you if, as the host judges it, his chamber goes for whoever is where you are.
+func _asleep(e: Dictionary) -> bool:
+	if not e.get("state", "") in ["walk", "idle"]: return false
+	var id := Keeps.here(w.terrain, e.pos); if id == "" or int(e.get("house", -1)) != Keeps.IDS.find(id): return false
+	var of := KeepRules.plan(id); var on := func(t: Vector2i) -> bool: return KeepRules.spot(w.terrain, id, t).distance_to(e.pos) < 1.5
+	var c := -1
+	for q: Dictionary in [of.posts, of.shots]:
+		for n: int in q: if q[n].any(on): c = n
+	for q: Array in of.keepers: if on.call(q[1]): c = q[0]
+	if c < 0: return false
+	var me := w.player.p2(); var far: float = Data.ENEMIES[e.sub].range; if far <= 6.0 or e.pos.distance_to(me) >= far: return true
+	var r := KeepRules.room(w.terrain, id, me); return r != c and not of.near.get(c, {}).has(r)
 
 ## The scene `name_` in the frame `at_`, where a keep stands in its place. folk: [the captain], else he is looked for. False: not now.
 func begin(name_: String, at_: Transform3D, folk: Array = []) -> bool:
@@ -140,11 +154,20 @@ static func along(d: Dictionary, s: float) -> Array:
 	o.append(lerpf(b[3], c[3], smoothstep(0.0, 1.0, u))); return o
 ## Before `Player` works out its view: its own lens back.
 func before() -> void: w.player.cam.fov = _fov
+## You stand where the scene's eye looks past: then it goes on along its own line until you are behind it, and nobody's back hides the captain. Smoothly,
+## however near the line you are: you stand still and it moves. eye, look, feet of the body -> where the eye is.
+static func past(eye: Vector3, look: Vector3, body: Vector3) -> Vector3:
+	var a := Vector2(look.x - eye.x, look.z - eye.z); var b := Vector2(body.x - eye.x, body.z - eye.z); var l := a.length(); if l < 0.5: return eye
+	var u := b.dot(a) / (l * l); if u <= -0.2 or u >= 0.85: return eye
+	var v := clampf(u, 0.0, 1.0); var off := (b - a * v).length(); var under := lerpf(eye.y, look.y, v) - 0.5 * v * l - (body.y + 1.9)   # how far the line's lower view passes over your head
+	var w_ := (1.0 - smoothstep(1.0, 2.0, off)) * (1.0 - smoothstep(-0.4, 0.4, under)) * smoothstep(-0.2, 0.0, u) * (1.0 - smoothstep(0.6, 0.85, u))
+	return eye.lerp(look, clampf(u + 0.4 / l, 0.0, 0.7) * w_)
+
 ## After it: the scene laid over your view, wholly in the middle and not at all at either end.
 func shoot(_dt: float) -> void:
 	var cam := w.player.cam; var mine := cam.global_transform; _fov = cam.fov
 	var q := along(data, t); var pos: Vector3 = at * q[0]; var look: Vector3 = at * q[1]; var fov: float = q[2]
-	pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z) + 0.35)
+	pos = past(pos, look, w.player.pos); pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z) + 0.35)
 	var theirs := Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
 	var k := smoothstep(0.0, 1.0, t / float(data.enter)) * smoothstep(0.0, 1.0, (float(data.len) - t) / float(data.out))
 	if _leave >= 0.0:
@@ -155,7 +178,7 @@ func shoot(_dt: float) -> void:
 		if k < 0.999:   # on the way from your head or back to it no wall comes between
 			out.origin = KeepWalls.eye(w.terrain, mine.origin, out.origin)
 		elif _eye.is_finite():   # and on its own way it stops short of one
-			var by := out.origin - _eye; var l := by.length(); if l > 0.001 and walls.reach(_eye, by / l, l) < l: out.origin = _eye
+			var by := out.origin - _eye; var l := by.length(); if l > 0.001 and l < 1.5 and walls.reach(_eye, by / l, l) < l: out.origin = _eye   # left far behind it goes on: better through a veil than stuck at your neck
 	_eye = out.origin; cam.global_transform = out; cam.fov = lerpf(_fov, fov, k); cam.near = 0.05 if k > 0.02 else cam.near
 	_last = out; _lens = cam.fov
 	w.player.filmed = k > 0.15
@@ -174,9 +197,10 @@ func _light(k: float) -> void:
 ## Its flames out is not yet dark while its lamps still shine: they are turned down, and up again. The keep lights them by these rows.
 func _douse(v: KeepView, on: bool) -> void:
 	if on and v:
-		for l: Array in v.lamps: if l[4] != "angel" and not _doused.has(l): _doused[l] = l[3]; l[3] = 0.0
+		if _doused.is_empty(): for l: Array in v.lamps: if l[4] != "angel": _doused.append([l, l[3]])   # not by the row as a key: it changes
+		for q: Array in _doused: q[0][3] = 0.0
 	elif not on:
-		for l: Array in _doused.keys(): l[3] = _doused[l]
+		for q: Array in _doused: q[0][3] = q[1]
 		_doused.clear()
 ## How black a "dark" row has made it: and a blow on the iron shows all of it for a moment.
 func _gloom() -> float:

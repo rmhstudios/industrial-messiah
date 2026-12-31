@@ -2,7 +2,7 @@ extends CaptainShow
 ## What is seen and heard of Nimrod alone, see `CaptainShow`: the string of his bow, the arrows, the sign over the marked one, the rings of his rain, and
 ## the dark after half. His arrows are judged by the feature like every blow (lines with a speed, walls and shields stop them), his rain is judged here.
 
-const OCHRE := Color(0.86, 0.56, 0.18)
+const OCHRE := Color(0.72, 0.07, 0.04)   ## of the sign and the rings of his rain: red, for ochre was lost on the trodden earth of his court
 const ARROWS := ["arrow1", "arrow2", "arrow3", "long"]
 var flying: Array = []   ## {node, from, way, far, gone, speed}
 var rain: Array = []     ## {at, left, ring, shut, falls}

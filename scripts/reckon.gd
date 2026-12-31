@@ -4,13 +4,13 @@ class_name Reckon
 
 const DIGS := {ore_fe = "miner", ore_cu = "miner", sand = "sandpump", water = "windtrap"}   ## what brings goods nobody makes. Raw manna comes with harvesters
 
-## The recipes that give this good, also beside another one.
+## The recipes that give this good, also beside another one. The usual one comes first, writings after it: the sums go by the first.
 static func makes(item: String) -> Array: return Data.RECIPES.keys().filter(func(r): return Data.RECIPES[r].output.has(item)).map(func(r): return String(r))
-## {recipes, burns, builds}: recipes that eat it, buildings that burn it, and those that cost some of it.
+## {recipes, burns, builds, raises}: recipes that eat it, buildings that burn it, those that cost some of it, and those that take it when they are raised.
 static func uses(item: String) -> Dictionary:
 	var B := Data.BUILDINGS
 	var of := func(l: Dictionary, f: Callable) -> Array: return l.keys().filter(func(k): return f.call(l[k])).map(func(k): return String(k))
-	return {recipes = of.call(Data.RECIPES, func(r): return r.input.has(item)), burns = of.call(B, func(b): return b.get("burn", "") == item), builds = of.call(B, func(b): return b.cost.has(item))}
+	return {recipes = of.call(Data.RECIPES, func(r): return r.input.has(item)), burns = of.call(B, func(b): return b.get("burn", "") == item), builds = of.call(B, func(b): return b.cost.has(item)), raises = of.call(Tiers.OF, func(t): return t.up.any(func(u): return u.cost.has(item)))}
 ## What one machine makes of it a minute.
 static func each(item: String) -> float:
 	var l := makes(item); if l: return 60.0 / Data.RECIPES[l[0]].time * Data.RECIPES[l[0]].output[item]

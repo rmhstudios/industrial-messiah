@@ -2,19 +2,27 @@
 //! per item, it lives here. Decisions that happen once a second stay in GDScript.
 use godot::prelude::*;
 
+mod arms;
 mod belts;
 mod cloth;
+mod crooked;
 mod crowd;
 mod discord;
 mod factory;
+mod fertile;
 mod figures;
+mod captain;
 mod foes;
+mod fort;
 mod gait;
 mod garden;
 mod herd;
+mod imbue;
 mod install;
+mod keep;
 mod land;
 mod leaves;
+mod ledger;
 mod mac_rays;
 mod mic;
 mod noise;

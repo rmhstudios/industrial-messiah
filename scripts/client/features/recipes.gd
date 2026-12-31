@@ -44,6 +44,8 @@ func _fill() -> void:
 	if Reckon.DIGS.has(item): _page.add_child(_dug(Reckon.DIGS[item]))
 	elif item == "raw_spice": _page.add_child(UI.wrap(UI.label("Lies in the fields. Take it by hand, with a harvester or with a %s." % Data.BUILDINGS.derrick.name.to_lower(), 15), WIDE - 30.0))
 	if item in LEFT_BY: _page.add_child(UI.label("Felled serpents leave it, too.", 14, UI.DIM))
+	if item in Data.SPOILS:   # no machine makes them or takes them
+		_page.add_child(UI.label("Every grown serpent put to flight leaves one." if item == "fang" else "A fallen %s leaves it." % Data.ENEMIES[Data.HELD.leaves.find_key(item)].name.to_lower(), 15)); _part("Goes into"); _page.add_child(UI.label("Weapons, at the %s" % Data.BUILDINGS.workshop.name.to_lower(), 15)); return
 	_part("Reckoner"); var r := UI.h(10)
 	if amount == "": amount = num(Reckon.each(item))
 	var e := UI.edit(amount, "", func(x): amount = x; _reckon(), 96); e.max_length = 7; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; r.add_child(e); r.add_child(UI.label("a minute take", 15)); _page.add_child(r)
@@ -59,7 +61,7 @@ func _good(k: String, before := "", behind := "") -> Button:
 static func _house(k: String, s: float, note := "") -> Button:
 	var b := Button.new(); b.disabled = true; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(s, s); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.tooltip_text = Data.BUILDINGS[k].name + note; for q in ["normal", "disabled"]: b.add_theme_stylebox_override(q, UI.clear_box(Vector2.ZERO))
 	var i := UI.icon(k, s); i.set_anchors_preset(Control.PRESET_FULL_RECT); b.add_child(i); return b
-func _lacks(d: Dictionary, known: bool) -> Label: return UI.label("" if known or not d.has("tech") else "Needs research: " + Data.TECHS[d.tech].name, 13, UI.BAD)
+func _lacks(d: Dictionary, known: bool) -> Label: return UI.label("" if known else "Needs the writing: " + d.name if d.has("writ") else "" if not d.has("tech") else "Needs research: " + Data.TECHS[d.tech].name, 13, UI.BAD)
 func _recipe(k: String) -> Control:
 	var d: Dictionary = Data.RECIPES[k]; var p := UI.card(8); var v := UI.v(0); p.add_child(v); var r := UI.h(4); v.add_child(r)
 	for i in d.input: r.add_child(_good(i, str(d.input[i])))
@@ -73,8 +75,9 @@ func _dug(k: String) -> Control:
 	return p
 func _uses() -> void:
 	var u := Reckon.uses(item); if u.values().all(func(l): return l.is_empty()): return
-	_part("Goes into"); var goods := []; for k in u.recipes: var o: String = Data.RECIPES[k].output.keys()[0]; goods.append(_good(o, "", Data.ITEMS[o].name))
+	_part("Goes into"); var goods := []; var seen := []; for k in u.recipes: var o: String = Data.RECIPES[k].output.keys()[0]; if not o in seen: seen.append(o); goods.append(_good(o, "", Data.ITEMS[o].name))   # a writing makes what another recipe makes, too
 	_flow(goods + u.burns.map(func(k): return _house(k, 44, ", %s a minute" % num(Data.BUILDINGS[k].burn_rate)))); _flow(u.builds.map(func(k): return _house(k, 40, ", %d" % Data.BUILDINGS[k].cost[item])))
+	if u.raises: _part("Raises"); _flow(u.raises.map(func(k): return _house(k, 40)))
 func _flow(l: Array) -> void:
 	if l.is_empty(): return
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 4); _page.add_child(f)
@@ -84,6 +87,7 @@ func _flow(l: Array) -> void:
 static func num(x: float) -> String: return Data.fmt(x) if x >= 100.0 else String.num(snappedf(x, 0.1), 1).trim_suffix(".0")
 static func read(t: String) -> float: var x := t.replace(",", ".").strip_edges(); return clampf(x.to_float(), 0.0, 1e6) if x.is_valid_float() else 0.0
 func _reckon() -> void:
+	if item in Data.SPOILS: return
 	_clear(_sums); var p := Reckon.plan(item, read(amount), _was[0]); if p.made.is_empty() and p.ores.is_empty(): return
 	for q in p.made: var o: String = item if Data.RECIPES[q[0]].output.has(item) else Data.RECIPES[q[0]].output.keys()[0]; _sum(q[1], q[2], o, q[3] * Data.RECIPES[q[0]].output[o])
 	for i in p.ores:
@@ -92,7 +96,7 @@ func _reckon() -> void:
 	for i in p.over: _line(null, "Left over. It has to go somewhere, or the machine stops", "", i, p.over[i])
 	if p.power <= 0.0: return
 	var r := UI.h(8); r.custom_minimum_size.y = 34; r.add_child(UI.label("Power", 15, UI.BONE, "body", 600)); r.add_child(UI.gap()); r.add_child(UI.label("%s kW" % num(p.power * _was[1]), 15, UI.BONE, "body", 600)); r.add_child(_air(8)); _sums.add_child(r)
-	_sums.add_child(UI.label("Pilgrims, and the land a machine stands on, can lower the numbers.", 14, UI.DIM))
+	_sums.add_child(UI.label("Raised machines do more. Pilgrims and the land can lower the numbers.", 14, UI.DIM))
 static func _air(x: float) -> Control: var c := Control.new(); c.custom_minimum_size.x = x; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 func _sum(house: String, n: float, k: String, per: float) -> void: var all := Reckon.whole(n); _line(_house(house, 36), "%s %s" % [Data.fmt(all), Data.BUILDINGS[house].name], "" if all - n < 0.05 else num(n), k, per)
 func _line(pic: Control, t: String, exact: String, k: String, per: float) -> void:

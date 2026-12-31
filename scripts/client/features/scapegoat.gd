@@ -4,11 +4,11 @@ extends Feature
 
 const NEAR := 0.16; const TIPS := Vector3(0.5, 0.7, 0.5); const PEEP := 0.0995   ## at the camera of who wears them: how far before it, how large, and how far the middle is above the edge of the picture. Slim, and between the plates at the upper edge
 const ARC := 0.8; const LIES := 6.0; const FADE := 0.7         ## seconds they fall, lie and take to vanish
-var crowns: Crowns; var own := Mats.node("horns"); var shed := Mats.node("horns")
+var worn: Crowns; var own := Mats.node("horns"); var shed := Mats.node("horns")
 var who := ""; var _new := true; var _fell := 99.0; var _from := Transform3D(); var _to := Transform3D();
 
 func _ready() -> void:
-	crowns = Crowns.new(w, "horns"); add_child(crowns); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(TIPS)   # over the head and down into the picture
+	worn = Crowns.new(w, "horns"); add_child(worn); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(TIPS)   # over the head and down into the picture
 	for m: MeshInstance3D in own.get_children(): m.visible = m.name == "tips"; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _peer(name: String) -> int:
 	for r in w.st.players: if r[1] == name: return r[0]
@@ -20,8 +20,8 @@ func state(d: Dictionary) -> void:
 	var g: String = d.get("goat", ""); if g != who:
 		if g != "" and not _new: Sfx.play("bleat", _head(_peer(g)))
 		elif g == "" and w.ents.people.has(_peer(who)): _drop()   # whoever left took them along
-		who = g; crowns.wear([_peer(g)] if g != "" else [])
-	elif g != "": crowns.wear([_peer(g)])   # who comes back is somebody else to the net
+		who = g; worn.wear([_peer(g)] if g != "" else [])
+	elif g != "": worn.wear([_peer(g)])   # who comes back is somebody else to the net
 	_new = false
 func _head(peer: int) -> Vector3: var p: Dictionary = w.ents.people.get(peer, {}); return p.get("at", p.get("pos", w.player.pos)) + Vector3.UP * 1.7
 ## Over the shoulder and into the grass.
@@ -36,7 +36,7 @@ func _lie(t: float) -> void:
 	for m: MeshInstance3D in shed.get_children(): m.transparency = gone
 
 func step(dt: float) -> void:
-	crowns.step(); own.visible = who != "" and w.player.inside() and w.player._in > 0.5 and who == w.my_stat()[1]
+	worn.step(); own.visible = who != "" and w.player.inside() and w.player._in > 0.5 and who == w.my_stat()[1]
 	if own.visible: own.position = Vector3(0, NEAR * tan(deg_to_rad(w.player.cam.fov) * 0.5) + PEEP, -NEAR)
 	if _fell < 90.0: _fell += dt; _lie(_fell); if not shed.visible: _fell = 99.0
 ## A pair that fades is drawn another way than one that does not.

@@ -1961,6 +1961,7 @@ const UI_WINDOWS := {
 	living = 0,
 	withered = 0,
 	map_land = 0,
+	map_idle = 0,
 	map_fertile = 0,
 	orders = 0,
 	orders_none = 0,
@@ -2210,6 +2211,7 @@ func _ui() -> void:
 			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
 			elif q == "map_damage": h.open("map")
 			elif q == "map_land": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)   # closer and turned
+			elif q == "map_idle": _idle_page(true); Settings.profile.hidden = []; h.open("map"); h.chart.zoom = 7.0; h.chart.at = w.fac.machines[0].center(); h.chart.fit()
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)
 			elif q in ["orders", "orders_none"]:
 				var f := w.feature("orders"); if q == "orders_none": s.techs.erase("autopilot")

@@ -61,7 +61,7 @@ All three take goods straight from a machine only if they face away from it. You
 - **Its power.** In red when it gets less than it asks for. Flowers and fires show what they give, fires also how long their fuel lasts.
 - **Whether something slows it**, such as a plague.
 
-Chests, chariot stops, harvester pads and supplied defences show what they hold, and a wellhouse how much of its good is in your stores.
+Fields, vineyards, beehives and sheepfolds show the same. Chests, chariot stops, harvester pads and supplied defences show what they hold, and a wellhouse how much of its good is in your stores.
 
 ![A craftsmen's hall that needs glass. The card below the name shows copper wire and glass turned into circuits, 0 of 17 a minute, 9 wire and no glass inside, power 2 kW](img/readout.jpg)
 

@@ -32,7 +32,7 @@ func frame(hud: Object, off: Vector2, dt: float) -> void:
 ## True if there is anything to say.
 func _fill(w: World, b: Factory.B) -> bool:
 	var g: PackedFloat32Array = _d[1] if _d else PackedFloat32Array(); var inv := _counts(2); var out := _counts(3)
-	var rc: Dictionary = Data.RECIPES.get(b.recipe, {}) if b.kind == "crafter" else {}
+	var rc: Dictionary = Data.RECIPES.get(b.recipe, {}) if b.kind in ["crafter", "grower"] else {}
 	# what it makes
 	var goods: Array = []; var nums: Array = []; var rate := ""
 	if not g.is_empty() and g[1] > 0.0: rate = "%d a minute" % roundi(g[1]) if absf(g[0] - g[1]) < 1.0 else "%d of %d a minute" % [roundi(g[0]), roundi(g[1])]
@@ -70,7 +70,7 @@ func _fill(w: World, b: Factory.B) -> bool:
 		_say(_power, ("Power %s of %s kW" % [_kw(-g[2] * g[3]), _kw(-g[2])] if short else "Power %s kW" % _kw(-g[2])) if takes else "Gives %s kW" % _kw(g[2]), UI.BAD if short else UI.BONE)
 	_fuel.visible = has and b.kind == "burner"
 	if _fuel.visible: _say(_fuel, "Fuel for %s" % UI.clock(g[6]))
-	_slow.visible = has and g[5] < 0.999 and w.feature("law").rests(b) == ""   # a commandment is named behind the name already
+	_slow.visible = has and g[5] < 0.999 and b.kind != "grower" and w.feature("law").rests(b) == ""   # a commandment and what a field lacks are said behind the name already
 	if _slow.visible: _say(_slow, "Held still" if g[5] <= 0.0 else "Slowed to %d %%" % roundi(g[5] * 100.0), UI.AMBER)
 	return [_make, _held, _power, _fuel, _slow].any(func(c): return c.visible)
 

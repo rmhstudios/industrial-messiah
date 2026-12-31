@@ -11,10 +11,10 @@ Four houses buy your goods, and the fields are theirs. What you do there changes
 
 | House | Wants | Sends most |
 |---|---|---|
-| **House of Hiddekel** | refined manna, pot of manna, fireforged steel | raider 67 %, champion of wrath 22 %, dart gunner 11 % |
+| **House of Hiddekel** | refined manna, pot of manna, fireforged steel, bread | raider 67 %, champion of wrath 22 %, dart gunner 11 % |
 | **House of Gihon** | glass, circuit, logic core | shrouded duelist 50 %, raider 38 %, saboteur 13 % |
-| **House of Pison** | pot of manna, manna essence, living water | dart gunner 63 %, raider 38 % |
-| **House of Euphrates** | water, serpent gall, motor | saboteur 56 %, raider 33 %, shrouded duelist 11 % |
+| **House of Pison** | pot of manna, manna essence, living water, wine | dart gunner 63 %, raider 38 % |
+| **House of Euphrates** | water, serpent gall, motor, honey cake | saboteur 56 %, raider 33 %, shrouded duelist 11 % |
 
 <!-- /data -->
 

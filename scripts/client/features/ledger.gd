@@ -56,7 +56,7 @@ func _makes(b: Factory.B, row: int) -> bool:
 	if row == talents(): return b.kind == "seller"
 	var k: String = Data.KEYS[row]
 	match b.kind:
-		"crafter": return Data.RECIPES.has(b.recipe) and Data.RECIPES[b.recipe].output.has(k)
+		"crafter", "grower": return Data.RECIPES.has(b.recipe) and Data.RECIPES[b.recipe].output.has(k)
 		"miner": return b.data.get("item", "") == k
 		"derrick", "pad": return k == "raw_spice"
 	return false

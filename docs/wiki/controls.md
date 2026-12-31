@@ -65,6 +65,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | Right mouse (hold and move) | turn and tilt the view |
 | Right mouse (short press) | done with the building or tablet in your hands |
 | Left mouse | place, take down, or open the machine you point at |
+| X, then drag with the left mouse | [take down a whole area](buildings.md#take-down-an-area) |
 | B, X, O, E and the other keys | as on foot |
 
 - You can fly 70 m from your body and build within 60 m of it. Walk on to get further.

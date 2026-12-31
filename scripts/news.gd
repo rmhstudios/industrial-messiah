@@ -31,6 +31,7 @@ const ALL := [
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["Joining says whose line fails", "Yours, the host's or the server that connects you. The host is told too."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],

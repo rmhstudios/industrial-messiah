@@ -3279,7 +3279,7 @@ func test_wiki_subject() -> void:
 	var was := WikiView.here; var w := world(true); await frames(3); var h = w.hud; var f = w.feature("wiki"); var p := w.player
 	p.build = "splitter"; ok(f.subject()[1].begins_with("parting"), "in hand: %s" % [f.subject()]); p.build = ""
 	p.target = {b = w.fac.all.values()[0], text = ""}; ok(f.subject() == Wiki.about("building", w.fac.all.values()[0].type), "looked at"); p.target = {}
-	h.open("research"); ok(f.subject()[0] == "research", "a window"); h.stores_tab = 1; h.open("stores"); ok(f.subject() == ["factory", "the-ledger", ""], "and its page: %s" % [f.subject()]); h.stores_tab = 0
+	h.open("research"); ok(f.subject()[0] == "research", "a window"); h.stores_tab = 1; h.open("stores"); ok(f.subject() == ["factory", "the-ledger", ""], "and its page: %s" % [f.subject()]); h.stores_tab = 0; ok(f.TABS.stores.size() == h.STORES.size(), "every page of the stores has its heading")
 	h.open("market"); f.command("wiki"); await frames(3); ok(h.tab == "wiki" and WikiView.here[0] == "trade", "it opens there"); h.close()
 	for k: String in Data.BUILDINGS: ok(not Wiki.page(Wiki.about("building", k)[0]).is_empty(), "a page for %s" % k)
 	for q in [["worm", ""], ["worm", "old"], ["enemy", "gunner"], ["harvester", ""], ["harvester", "behemoth"], ["dove", ""], ["wreck", ""]]: w.ents.view[-7] = {id = -7, kind = q[0], sub = q[1]}; ok(not f._thing(-7).is_empty(), "a page for %s" % [q])

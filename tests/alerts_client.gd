@@ -104,3 +104,30 @@ func test_paint_ports() -> void:
 	await aim.call(spot(w, w.fac.all[ports[1].id])); p._press(); await aim.call(spot(w, w.fac.all[ports[2].id])); p._release(); await frames(3)
 	for i in [1, 2]: var b: Factory.B = s.fac.all[ports[i].id]; ok(b.filter == "glass" and Factory.keeps(b) == Data.PORT_KEEP[3], "port %d: %s %s" % [i, b.filter, b.recipe])
 	leave(w)
+
+# ---------------------------------------------------------------- what stands still
+func test_idle_page() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var f = w.feature("idle"); var p := w.player; w.stuck = {}
+	var ids := [9000]; var put := func(type: String, at: Vector2i) -> int: ids[0] += 1; w.placed([ids[0], type, at, 0, 100.0, "", ""], false); return ids[0]
+	var says := func() -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(q): return q.is_visible_in_tree()).map(func(q): return q.text)
+	p.unbind(); p.pos = w.terrain.at(Vector2(140, 140)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos
+	w.hud.open("stores"); w.hud.stores_tab = 3; w.hud._rebuild(); await seconds(0.5); ok("Everything is at work." in says.call(), "nothing stands still: %s" % [says.call()])
+	var full: Array = range(3).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 36))); var hungry: Array = range(2).map(func(i): return put.call("smelter", Vector2i(36 + i * 3, 40)))
+	var fire: int = put.call("generator", Vector2i(36, 44)); var pen: int = put.call("worm_pen", Vector2i(46, 44))
+	for i in full: w.stuck[i] = -1
+	for i in hungry: w.stuck[i] = Data.IDX.ore_fe
+	w.stuck[fire] = Data.IDX.fuel; w.stuck[pen] = Data.IDX.feed; await seconds(2.5)
+	var causes: Array = f.order().map(func(q): return q[0]); ok(causes == ["Needs %s" % Data.ITEMS.feed.name.to_lower(), "Needs %s" % Data.ITEMS.fuel.name.to_lower(), "Needs iron ore", "Output is full"], "the worst first, plenty last: %s" % [causes])
+	ok("2 × Refiner's fire" in says.call() and "3 × Refiner's fire" in says.call() and causes[0] in says.call(), "how many of what: %s" % [says.call()])
+	# another number changes in its place, another cause makes the page anew
+	var win: Control = w.hud.win; w.stuck.erase(full[2]); w.stuck.erase(full[1]); await seconds(1.6); w.hud._live(); ok(w.hud.win == win and "1 × Refiner's fire" in says.call(), "counted on: %s" % [says.call()])
+	w.stuck.erase(pen); await seconds(2.5); ok(f.order().size() == 3 and not causes[0] in says.call(), "mended, it is gone")
+	# Show goes to the nearest one that still stands
+	var near: Factory.B = w.fac.all[hungry[1]]; p.pos = w.terrain.at(near.center() + Vector2(30, 0)); await frames(2)
+	var b: Control = named(w, "idleNeeds iron oresmelter"); ok(b != null, "a button"); b.pressed.emit(); await frames(3); ok(w.hud.win == null and w.hud.goal() == [near.center(), near.def.name], "it leads there: %s" % [w.hud.goal()])
+	# harvesters are on it as well
+	w.feature("ledger").mark = 0; w.stuck = {}; var e := s.spawn("harvester", Vector2(200, 60)); e.maxhp = 600.0; e.hp = 600.0; e.state = "idle"; e.auto = false; e.hopper = s.harv().cap; await seconds(1.0)
+	w.hud.open("stores"); await seconds(1.5); ok(f.order().any(func(q): return q[0] == "Hopper full" and q[1] == ["/"]), "a full harvester: %s" % [f.order()])
+	b = named(w, "idleHopper full/"); if b: b.pressed.emit()
+	await frames(3); var g: Array = w.hud.goal(); ok(b != null and f.follow == e.id and g and g[0].distance_to(e.pos) < 3.0, "led to it: %s" % [g])
+	p.pos = w.terrain.at(e.pos + Vector2(4, 0)); await frames(3); ok(f.follow == 0, "until you are there"); leave(w)

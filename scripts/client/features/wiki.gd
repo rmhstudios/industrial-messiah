@@ -2,7 +2,7 @@ extends Feature
 ## The wiki in a window, see WikiView, and its key: it opens the page on what you look at, hold, drive or have a window of. It is only a window: no Part.
 
 const KIND := preload("res://scripts/sim/parts/beckon.gd")
-const TABS := {market = ["prices", "buying", "contracts", "", "buying"], stores = ["stores", "the-ledger", "marks"]}   ## headings for the pages of a window
+const TABS := {market = ["prices", "buying", "contracts", "", "buying"], stores = ["stores", "the-ledger", "marks", "what-stands-still"]}   ## headings for the pages of a window
 var view: WikiView
 
 func page() -> Array: return [id, "Wiki"]
@@ -10,7 +10,7 @@ func page_size() -> Vector2: return Vector2(1156, 704)
 func draw_page(c: Control) -> void: w.hud._head(c, "Wiki"); view = WikiView.new(576.0); c.add_child(view)
 func rehearse(on: bool) -> void: if on: Wiki.ready_()
 func command(a: String) -> bool:
-	if a != id: return false
+	if a != "wiki": return false
 	var to := subject(); var open_: bool = w.hud.win != null and w.hud.tab == id
 	if open_ and to.is_empty(): w.hud.close(); return true
 	if open_: view.go(to[0], to[1], to[2]); return true
@@ -35,7 +35,7 @@ func _of_window(h) -> Array:
 	if h.tab == id: return []
 	if h.tab == "machine" and h.machine: return Wiki.about("building", h.machine.type)
 	if h.tab == "build" and h._shelf() and h._shelf().pointed(): return Wiki.about("building", h._shelf().pointed())
-	var to := Wiki.about("window", h.tab); var part: String = "" if not TABS.has(h.tab) else TABS[h.tab][h.market_tab if h.tab == "market" else h.stores_tab]
+	var to := Wiki.about("window", h.tab); var parts: Array = TABS.get(h.tab, []); var i: int = h.market_tab if h.tab == "market" else h.stores_tab; var part: String = parts[i] if i < parts.size() else ""
 	if h.tab == "market" and h.market_tab == 3: return ["manna-and-ranks", "fields", ""]
 	if part: to[1] = part
 	return to

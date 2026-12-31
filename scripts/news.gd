@@ -13,6 +13,12 @@ const ALL := [
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
+		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
+		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
+		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

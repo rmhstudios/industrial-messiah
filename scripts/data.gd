@@ -820,7 +820,7 @@ const ACHIEVEMENTS := {
 	first_harvester = {name = "Heavy Machinery Licence", desc = "Drive a harvester."},
 	full_hopper = {name = "Topped Off", desc = "Fill a hopper to the brim by hand."},
 	eaten = {name = "Business Expense", desc = "Lose a harvester to a serpent."},
-	leviathan_eaten = {name = "Material Write-Off", desc = "Lose a leviathan to an old serpent."},
+	leviathan_eaten = {name = "Material Write-Off", desc = "Lose a giant to the old serpent."},
 	close_call = {name = "Not Today", desc = "Get a harvester to rock with a serpent right behind."},
 	autopilot = {name = "Look, No Hands", desc = "Put a harvester on autopilot."},
 	fleet = {name = "Convoy", desc = "Run 10 harvesters at once."},

@@ -160,6 +160,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
+| `temple` | [how many stages stand] | Another stage of the temple stands. `who` is `""` |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
 
@@ -241,7 +242,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. `Sim.kept_as` is the name it found, which can have a number behind it, and that is what everybody reads. Nothing else in the flood may touch a save.
 - **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
 - **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
-- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
+- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole, but never what is in `Flood.STAYS`: the hub and the temple.
 - **Whatever drives** stands still in more than `FLOOD.stall`, giants too (`Sim.stalled`). `Sim.swamped` lets go of whoever sits under water, or walks on a deck so deep in it that they swim, and `hold` takes nobody back there. The village stays behind: only what the ark has a place for goes along. The keel is never laid under the Behemoth.
 - **Cargo.** A part offers rows in `cargo`. Buildings that do nothing by themselves are in `Data.NOT_ALONE` and are not offered. `test_aboard_alone` fails for any other that cannot be used without its technology. `id` tells those of one part apart, `data` never goes to a client. Goods are paid for when they go aboard and paid back when they are taken out. When the door shuts, each row is read once more. `Flood.heir()` makes the new `Sim`, calls `follow` on every part and `unload` for each row. A row whose part no longer exists stays behind.
 - **Landing.** `Sim.hush` for 3 s, then `Sim.heir` is there and `Net.pass_on` takes everybody over, see "Passing over into another world" in `docs/NETWORKING.md`. Alone in a `Sim`, as in tests, nothing comes of it: whoever drives it looks at `heir`.
@@ -298,6 +299,15 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 **In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
+
+## The temple
+
+One building, `temple`, whose part `scripts/sim/parts/temple.gd` keeps how many stages stand, what lies there for the next one, and the gifts. Numbers: `Data.TEMPLE`, and `Data.temple_cost(stage, crew)` for what a crew needs.
+
+- **Goods come four ways**, and none can bring more than is missing. By stream: the core takes what `NativeFactory.set_want` names, and the part collects it once a second. Out of chariot stops that unload and touch it side by side (`Temple.touches`). Out of a pack at the plans (`Temple.desk`). And on the shoulders of pilgrims, out of what the stores hold over `keep` and over what the pinned technology costs.
+- **Pilgrims who haul** are a sum, not people: so many a second for each that the shrines count. `temple_haul` says every 10 s how many set out, and `NativeCrowd.haul` shows them on every client.
+- **It stays.** `b.data.begun`, once anything lies there, stops it from being turned (`Factory.turns`). `b.data.stays`, from the first stage on, stops it from being taken down (`Factory.held`). Before that, taking it down pays everything back. The feature sets both on the client's building from the state.
+- **Gifts** go through `Sim.mod` like everything else that changes the world. Under water nothing is brought. It is no cargo: another garden begins without it.
 
 ## What a client is told about machines
 

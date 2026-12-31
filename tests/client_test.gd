@@ -2094,3 +2094,73 @@ func test_con_names() -> void:
 	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
+
+# ---------------------------------------------------------------- the temple of Solomon
+## A world in which it stands so far, with everything of it there.
+func temple_(stage: int, of := 0.0, rot := 2) -> World:
+	var w := world(true); w.player.control = false; await frames(2); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; s.rules.plagues = false; var b := Stage.temple(s, stage, of, Vector2i(30, 30), rot); ok(b != null, "there is room for it"); if b == null: return w
+	w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); w.stat(2); w.feature("temple").hello(s.parts.temple.state()); await frames(2); return w
+func test_temple_rises() -> void:
+	var w: World = await temple_(0); var s: Sim = Net.sim; var f := w.feature("temple"); var p := w.player; var t: Temple = s.parts.temple; var b: Factory.B = f.site(); var told := func() -> void: f.state(t.state())
+	var till := func(q: Callable, limit := 12.0) -> bool:
+		var e := now() + int(limit * 1000.0); while now() < e and not q.call(): await frames(1)
+		return q.call()
+	ok(b != null and b.data.get("firm", false) and f.visible and f._up.is_empty() and not f._works.visible and not f._rise.visible, "a bare site, firm at once"); ok(not b.data.stays and not b.data.begun and w.fac.held(b) == "" and Factory.turns(b), "that can go and turn"); ok(f.bodies().is_empty(), "nothing for the rays")
+	for n in f._tri: ok(not f._tri[n].is_empty() and load("res://assets/models/%s.glb" % n).instantiate().has_meta("firm"), "%s brings what is firm of it, see tools/firm_import.gd" % n)
+	for i in range(1, 8): for n in ["temple%d", "temple_works%d"]: var q: Node = load("res://assets/models/%s.glb" % (n % i)).instantiate(); ok(q.has_meta("firm"), n % i); q.free()
+	# half of the goods: walls as high as that, firm in steps, and not a floor of the finished thing
+	var c := Data.temple_cost(0, s.crew); for k in c: t.have[k] = int(c[k] * 0.6)
+	t._look(); told.call(); ok(b.data.begun and not b.data.stays and not Factory.turns(b), "begun: it keeps its place"); await frames(2); ok(f._works.visible and f._shown < 0.1, "scaffolding at once, walls slowly"); var was: float = f._shown; ok(await till.call(func(): return absf(f._shown - 0.6 * f.OPEN) < 0.01), "up to where the goods are: %.2f" % f._shown); ok(was < f._shown, "they rose")
+	ok(await till.call(func(): return f._firm == [0, 2, true]), "firm so far: %s" % [f._firm]); var top := -INF; var o: Vector3 = b.data.xf.origin; for x in range(-14, 15): for z in range(-14, 15): var g: float = w.solid.ground(o + Vector3(x, 90, z), 0.0).x; if g < o.y + f._high(0.5) + 0.02: top = maxf(top, g)
+	ok(absf(top - o.y - f._high(0.5)) < 0.05, "as high as half of it: %.2f of %.2f" % [top - o.y, f._high(0.5)]); ok(f.bodies().size() == 1, "rays see the scaffolding")
+	# somebody stands on the site as the floor comes
+	var in_: Vector3 = b.data.xf * Vector3(0, 0, 4); ok(f.word(b) == "%s  %d %%" % [Data.TEMPLE.stages[0].name, floori(f.share() * 100.0)], f.word(b)); put_(w, in_); p.pos.y = w.solid.ground(in_ + Vector3.UP * 9.0, 0.0).x; p.grounded = true; p.feet.loose = 0
+	t.next = "feet"; for k in c: t.have[k] = c[k]
+	t._look(); ok(t.stage == 1, "it stands"); ok(f.stage == 1 and f._joy, "told at once"); told.call(); ok(await till.call(func(): return f._up.size() == 1 and f._firm == [1, 0, false]), "drawn and firm: %s" % [f._firm]); ok(not f._works.visible and f._at == 1, "its scaffolding is gone")
+	await seconds(1.0); ok(p.feet.loose == 0 and p.surface(p.pos).size() == 2 and p.pos.y > in_.y + 0.4, "who stood there stands on it: %.2f %d" % [p.pos.y - in_.y, p.feet.loose]); ok(b.data.stays and w.fac.held(b) != "", "and it stays"); ok(f.bodies()[0][0] == "temple1", "rays see it")
+	for k: String in Data.TEMPLE.gifts: if k not in t.given: t.next = k; t.have = Data.temple_cost(t.stage, s.crew); t._look()
+	told.call(); ok(t.done() and f._joy, "all of it"); ok(await till.call(func(): return f._firm == [7, 0, false] and f._joy.is_empty(), 25.0), "stands and was praised: %s" % [f._firm]); ok(f._rise == null and f._works == null and f._up.size() == 7 and f.bodies().size() == 7, "nothing is left of the work")
+	f.state({}); await frames(2); ok(not f.visible and f.bodies().is_empty(), "and a world without one shows none"); leave(w)
+func test_temple_plans() -> void:
+	var w: World = await temple_(2); var s: Sim = Net.sim; var f := w.feature("temple"); var p := w.player; var t: Temple = s.parts.temple; var b: Factory.B = f.site(); var h = w.hud; p.control = true; p.first_person = true; p._in = 1.0
+	var at := Temple.desk(b); var from := at + (at - b.center()).normalized() * 2.2; p.pos = w.terrain.at(from); s.players[1].pos = p.pos; await frames(3); var d := (Vector3(at.x, b.data.xf.origin.y + 1.1, at.y) - p.cam.global_position).normalized(); p.yaw = atan2(-d.x, -d.z); p.pitch = asin(d.y); await frames(3)
+	ok(p.target.get("text", "") == "Read the plans", "at the desk: %s" % p.target); p.command("use"); ok(h.win != null and h.tab == "temple", "its window"); if h.win == null: leave(w); return
+	var says := func(x: String) -> Array: return h.win.find_children("*", "Label", true, false).filter(func(l): return l.text == x and l.is_visible_in_tree())
+	var card := func(k: String) -> Button: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.get_meta("what", "") == k)[0]
+	var give: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Hand over your pack")[0]; var c := Data.temple_cost(2, s.crew); await frames(4)
+	for q in Data.TEMPLE.stages: ok(says.call(q.name).size() == 1, q.name)
+	for k in c: ok(says.call("0 of %s" % Data.fmt(c[k])).size() >= 1, "wants %s" % k)
+	for k: String in Data.TEMPLE.gifts: ok(card.call(k).disabled == (k in t.given), "%s can be chosen once" % k)
+	ok(give.disabled, "nothing to give"); s.players[1].pack = {wire = 30, plate = 5}; w.my_stat()[3] = {wire = 30, plate = 5}; f.page_.fresh(); ok(not give.disabled, "now there is"); give.pressed.emit(); ok(t.have.get("wire") == 30 and f.have.get("wire") == 30 and s.players[1].pack == {plate = 5}, "handed over: %s %s" % [t.have, s.players[1].pack]); ok(says.call("30 of %s" % Data.fmt(c.wire)).size() == 1, "and shown")
+	card.call("quiet").pressed.emit(); ok(t.next == "quiet" and f.next == "quiet", "chosen"); await frames(3); f.carry(true); ok(t.haul and f.haul, "they carry")
+	t.next = ""; for k in c: t.have[k] = c[k]
+	f._mine.clear(); f.state(t.state()); await frames(4); ok(says.call("Everything is there. Choose the gift, and it stands").size() == 1 and says.call("Hand over your pack").is_empty(), "only the gift is missing"); card.call("lamps").pressed.emit(); await frames(4); ok(t.stage == 3 and f.stage == 3 and h.win != null, "it stands")
+	ok(card.call("lamps").disabled, "and has given that"); for k: String in Data.TEMPLE.gifts: if k not in t.given and not t.done(): t.next = k; for i in Data.temple_cost(t.stage, s.crew): t.have[i] = Data.temple_cost(t.stage, s.crew)[i]
+	t._look(); h.close(); t.stage = 7; t.given = Data.TEMPLE.gifts.keys(); f.state(t.state()); h.open("temple"); await frames(3); for k: String in Data.TEMPLE.gifts: ok(says.call(Data.temple_says(k)).size() == 1, "all stand: %s" % k)
+	ok(h.win.find_children("*", "Button", true, false).size() == 1, "nothing left to do"); h.close(); ok(f.word(b) == "", "and its name is enough"); leave(w)
+## Goes through all of these places one after the other, in the frame of the building, on foot and without a jump. -> where they got no further, or "".
+func through_(w: World, x: Transform3D, way: Array) -> String:
+	var p := w.player; put_(w, x * (way[0] as Vector3)); p.pos.y = w.terrain.height(p.pos.x, p.pos.z) if way[0].y == 0.0 else x.origin.y + way[0].y; for i in 4: pace_(w, Vector3.ZERO)
+	for q: Vector3 in way.slice(1):
+		var to := x * q; var n := 0; while n < 260 and Vector2(to.x - p.pos.x, to.z - p.pos.z).length() > 0.35: n += 1; pace_(w, (to - p.pos) * Vector3(1, 0, 1) / maxf(0.01, Vector2(to.x - p.pos.x, to.z - p.pos.z).length()) * Player.WALK)
+		var at := x.affine_inverse() * p.pos; if n == 260 or absf(at.y - q.y) > 0.3: return "to %s, but came to %s" % [q, at.snappedf(0.01)]
+	return ""
+func test_temple_walks() -> void:
+	const C := 0.9; const H := 1.8; const AHEAD := [Vector3(0, 0, -21), Vector3(0, C, -11)]   # floors of court and house
+	const WAYS := {
+		1: {"up the stair and onto the floor of the house" = AHEAD + [Vector3(0, H, -5), Vector3(0, H, 8)]},
+		2: {"through the left gate, along both cloisters, out on the right" = [Vector3(-21, 0, 0), Vector3(-10, C, 0), Vector3(-10, C, 5), Vector3(-13.6, C, 5), Vector3(-13.6, C, -5), Vector3(-10, C, -5), Vector3(-6.2, C, -8.4), Vector3(-6, C, -11), Vector3(5.4, C, -11), Vector3(5.6, C, -8.4), Vector3(10, C, -6), Vector3(10, C, 5), Vector3(13.6, C, 5), Vector3(13.6, C, -5), Vector3(10, C, -5), Vector3(10, C, 0), Vector3(16.6, 0, 0)]},
+		3: {"past the altar and behind the sea" = AHEAD + [Vector3(-6.2, C, -10), Vector3(-9.6, C, -6.6), Vector3(0, C, -9.4), Vector3(5.6, C, -10), Vector3(9, C, -6.8), Vector3(12.2, C, -10)]},
+		4: {"through the porch" = AHEAD + [Vector3(0, H, -7), Vector3(0, H, -3), Vector3(0, H, 3)]},
+		5: {"round the hall and through its far door" = AHEAD + [Vector3(0, H, -3), Vector3(-1.6, H, 1), Vector3(-1.6, H, 5), Vector3(1.6, H, 5), Vector3(1.6, H, 1), Vector3(0, H, 5), Vector3(0, H, 8.4)]},
+		6: {"before the cherubim" = AHEAD + [Vector3(0, H, 5), Vector3(0, H, 9.4), Vector3(-2, H, 9.4), Vector3(2, H, 9.4), Vector3(0, H, 9.4), Vector3(0, H, 3)]}, 7: {}}
+	var w := await temple_(1); var f := w.feature("temple"); var p := w.player; var t: Temple = Net.sim.parts.temple; var x: Transform3D = f.site().data.xf; var done_ := {}
+	for i in range(1, 8):
+		done_.merge(WAYS[i]); for of: float in ([0.0, 0.7] if i < 7 else [0.0]):   # and with the next one half up between its scaffolding: the way into the house stays open, in the yards lie heaps to walk round
+			t.stage = i; t.given = Data.TEMPLE.gifts.keys().slice(0, i); t.have = {}; var c := Data.temple_cost(i, Net.sim.crew); for k in c: if of > 0.0: t.have[k] = int(c[k] * of)
+			f.hello(t.state()); ok(f._firm == [i, 2 if of > 0.0 else 0, of > 0.0], "%d and %.1f: %s" % [i, of, f._firm])
+			for n: String in done_: if of == 0.0 or not n in WAYS[2] and not n in WAYS[3]: var bad := through_(w, x, done_[n]); ok(bad == "", "%d stand, %.1f of the next: %s %s" % [i, of, n, bad])
+	# inside, seen from behind: the picture stays between the walls
+	p.first_person = false; for q: Vector3 in [Vector3(0, H, 3), Vector3(0, H, 9.6), Vector3(0, H, -3), Vector3(-13.6, C, 3)]:
+		for yaw in 8: put_(w, x * q + Vector3.UP * 0.05); p.yaw = yaw * TAU / 8.0; p.pitch = -0.1; await frames(12); var cam := x.affine_inverse() * p.cam.global_position; var side := p.cam.global_basis.x; ok(cam.y > q.y and [0.0, 0.6, -0.6].any(func(k: float) -> bool: var eye := p.pos + Vector3.UP * 1.5 + side * k; var way := p.cam.global_position - eye; return w.solid.reach(eye, way, way.length()) >= way.length() - 0.02), "from %s, %d: picture from %s" % [q, yaw, cam.snappedf(0.1)])
+	leave(w)

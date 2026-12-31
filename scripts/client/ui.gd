@@ -193,7 +193,7 @@ class Chip extends Control:
 const SIGNS := {
 	rename = "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4", duplicate = "M9 9h11v11H9zM15 9V4H4v11h5", export = "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", import = "M12 3v12M7 10l5 5 5-5M4 14v6h16v-6",
 	delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
-	saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
+	check = "M5 12.5l4.5 4.5L19 7", saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
 	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9"}
 const CLOUD := "M7 19a4.7 4.7 0 0 1-.4-9.4A6 6 0 0 1 18.2 10a4.5 4.5 0 0 1-.7 9z"
 static var _signs := {}

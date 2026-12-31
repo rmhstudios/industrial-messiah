@@ -6,18 +6,20 @@
 # grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # all: every order of fruit for every crew and way, with and without the rest, some 20 minutes on 4 cores. Prints the shortest of each, to be
 # written into the lists below.
+# temple=1: they raise the temple of Solomon beside it, which has to stay a choice: it may cost ranks, but never bring them early.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
 # up to 5 %. Each has to land between 30 and 90 hours, and on average none may be over 15 % away from the first garden, which is as it was.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
-C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=2" "1 players=2 fruit=7" "1 players=4 fruit=6" "1 players=8 fruit=20"
-	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=8 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1"
-	"0 grow=1" "0 grow=10" "0 grow=20" "0 grow=1 with=4" "0 grow=10 with=4" "0 grow=20 with=4" "0 grow=1 with=1" "0 grow=10 with=1")
+C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=7" "1 players=2 fruit=3" "1 players=4 fruit=19" "1 players=8 fruit=36"
+	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=5 sabbath=1" "1 players=2 fruit=3 sabbath=1" "1 players=4 fruit=18 sabbath=1" "1 players=8 fruit=18 sabbath=1"
+	"0 grow=1" "0 grow=10" "0 grow=20" "0 grow=1 with=4" "0 grow=10 with=4" "0 grow=20 with=4" "0 grow=1 with=1" "0 grow=10 with=1"
+	"0 temple=1" "1 players=2 temple=1" "1 players=4 temple=1" "1 players=8 temple=1" "1 players=8 fruit=36 temple=1" "1 players=8 fruit=22 land=dress temple=1")
 SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow giants ear swords vine tongues); PLAYS=("" " fruit=1" " fruit=2" " fruit=3" " fruit=4"); VOW=; [ "${1:-}" = covenants ] && { VOW=1; shift; }
 [ $# -gt 0 ] || [ "$VOW" ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done
-	C+=("0 fruit=1 land=dress" "0 fruit=2 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=9 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=45 land=dress" "1 players=8 fruit=14 land=subdue"
-		"0 fruit=8 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=2 land=dress sabbath=1" "1 players=2 fruit=2 land=subdue sabbath=1" "1 players=4 fruit=18 land=dress sabbath=1" "1 players=4 fruit=21 land=subdue sabbath=1" "1 players=8 fruit=48 land=dress sabbath=1" "1 players=8 fruit=13 land=subdue sabbath=1"
-		"1 players=8 land=mixed" "1 players=8 fruit=38 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=36 land=mixed sabbath=1"); }
+	C+=("0 fruit=6 land=dress" "0 fruit=8 land=subdue" "1 players=2 fruit=3 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=18 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=25 land=dress" "1 players=8 fruit=2 land=subdue"
+		"0 fruit=2 land=dress sabbath=1" "0 fruit=4 land=subdue sabbath=1" "1 players=2 fruit=7 land=dress sabbath=1" "1 players=2 fruit=2 land=subdue sabbath=1" "1 players=4 fruit=14 land=dress sabbath=1" "1 players=4 fruit=14 land=subdue sabbath=1" "1 players=8 fruit=45 land=dress sabbath=1" "1 players=8 fruit=34 land=subdue sabbath=1"
+		"1 players=8 land=mixed" "1 players=8 fruit=45 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=18 land=mixed sabbath=1"); }
 ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.

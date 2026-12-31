@@ -375,7 +375,7 @@ const BUILDINGS := {
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
-	temple = {name = "Temple of Solomon", cat = "Faith", size = 16, hp = 9999, power = 0, kind = "temple", safe = true, max = 1, place = "solid", cost = {plate = 200, steel = 100}, tech = "temple", desc = "Raised in seven stages. Each gives a lasting gift. It stays where you put it."},
+	temple = {name = "Temple of Solomon", cat = "Faith", size = 16, hp = 9999, power = 0, kind = "temple", safe = true, max = 1, place = "solid", even = 0.6, cost = {plate = 200, steel = 100}, tech = "temple", desc = "Raised in seven stages. Each gives a lasting gift. It stays where you put it."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 }
 const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
@@ -565,13 +565,13 @@ const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call =
 ## walk to the next. stop: goods a second of each kind out of a chariot stop that touches it. reach: metres from the desk to use it, desk: where that is from the middle, ahead and right.
 const TEMPLE := {keep = 200, carry = 0.1, most = 100, every = 10.0, stop = 40, reach = 5.0, desk = Vector2(14.6, 5.0),
 	stages = [
-		{name = "The foundation", cost = {sand = 6000, steel = 800}},
-		{name = "The great court", cost = {plate = 5000, gear = 1200}},
-		{name = "The molten sea", cost = {wire = 4000, water = 3000}},
-		{name = "The porch", cost = {steel = 3000, frame = 150}},
-		{name = "The holy place", cost = {glass = 3000, canned = 1000}},
-		{name = "The inner house", cost = {circuit = 1500, essence = 400, core = 100}},
-		{name = "The golden roof", cost = {refined = 8000, frame = 300, elixir = 40}}],
+		{name = "The foundation", cost = {sand = 15000, steel = 2500}},
+		{name = "The great court", cost = {plate = 25000, gear = 8000}},
+		{name = "The molten sea", cost = {wire = 20000, water = 20000}},
+		{name = "The porch", cost = {steel = 8000, frame = 1500}},
+		{name = "The holy place", cost = {glass = 30000, canned = 12000}},
+		{name = "The inner house", cost = {circuit = 18000, essence = 10000, core = 5000}},
+		{name = "The golden roof", cost = {refined = 60000, frame = 5000, motor = 5000}}],
 	gifts = {
 		strength = {name = "Strength", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
 		storehouse = {name = "The storehouse", say = "Stores hold %d %% more", key = "stores", gain = 0.20},

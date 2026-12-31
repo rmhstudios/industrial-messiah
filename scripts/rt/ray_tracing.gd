@@ -61,6 +61,7 @@ func _frame() -> void:
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var flood: Feature = w.feature("flood"); if flood: for q in flood.bodies(): _node(dyn, q[0], q[1])
+	var temple: Feature = w.feature("temple"); if temple: for q in temple.bodies(): _node(dyn, q[0], q[1])
 	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.sea = w.fac.water if not w.player.within else -INF; fx.submit(_cells, names, dyn, w.sky)

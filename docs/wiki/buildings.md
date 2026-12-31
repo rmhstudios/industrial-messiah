@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -12,7 +12,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Place | Left mouse, up to 60 m away |
 | Rotate before placing | R, Shift+R for the other way |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
-| Rotate what stands | E on a machine, *Rotate* |
+| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Stop | Right mouse |
 
@@ -38,7 +38,7 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 | Everything else | Any ground that is not too steep |
 
 - A building stands on a floor with all of its tiles or with none, and no wall may run through it.
-- Nothing may stand right beside the [forbidden tree](forbidden-fruit.md).
+- Nothing may stand within 7 m of the [forbidden tree](forbidden-fruit.md) or the [merchants](trade.md#merchants).
 - An Ark needs open rock in front of its gate, or the harvester is set down elsewhere.
 
 There are four veins of iron and three of copper on the rock where you land. In front of every other field lies a rock with one of each.

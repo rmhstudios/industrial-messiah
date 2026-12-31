@@ -1,9 +1,21 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/voice.gd scripts/client/features/tablets.gd -->
 # Controls
 
-Every key and every controller button, by situation. Hints on screen follow the device you used last.
+Every key and every controller button, by situation. Hints on screen follow the device you used last, and the keys you have chosen.
 
-Keys go by their place on an English keyboard. They cannot be changed.
+This page names the keys as they come, by their place on an English keyboard.
+
+## Change a key
+
+Open *Settings, Keys*, in the title menu or in a world. Press the button beside an action, then the key or mouse button you want. Each action has room for two.
+
+- If the key belonged to something else, the two change places. The line above the list says what moved.
+- **Esc**, or a click anywhere else, cancels. **Backspace** leaves the place empty.
+- *Reset all* brings back every key on this page.
+- The mouse wheel only takes what happens at one press, so nothing you hold. The left and right mouse button do not open windows.
+- Esc, the key left of 1, the digits that answer a question, and the controller stay as they are.
+
+Your keys are kept with your settings on this computer and hold in every world. The [console](console.md#keys) can put commands on keys as well.
 
 ## Keyboard and mouse
 
@@ -38,7 +50,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| Esc | close, or the menu | Enter | write to the crew |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
 ### Always
 
@@ -50,8 +62,10 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | 1 to 9 | answer a question put to the crew |
 | F1 | hide everything on screen |
 | F11 | window or full screen |
-| F12 | save a picture |
+| F12 | save a picture, in the folder `shots` of the [game's user folder](console.md#files) |
 | the key left of 1 | [developer console](console.md) |
+
+The world goes on while a window or the menu is open, also when you play alone.
 
 ### Building
 
@@ -60,7 +74,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
-| X | take down: left mouse removes what you point at, X again to stop |
+| X | take down: left mouse removes what you point at. X again, right mouse or Esc to stop |
 
 ### Vehicles and mounts
 
@@ -68,7 +82,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|---|
 | Harvester | W S A D | left mouse digging on or off, F autopilot, L cherub for giants, E get out |
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
-| Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
+| Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
 | Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
@@ -82,7 +96,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, right mouse ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O opens the tablets with *Take back*, right mouse or Esc ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -129,7 +143,7 @@ Tapped alone, View opens the map.
 | X, Y | turn, turn back |
 | B or LT | done |
 
-With a tablet in hand, LT mirrors it and only B ends it.
+While a tablet's plan hangs, LT mirrors it and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
 When taking down, A or RT removes and B or LT ends.
 
@@ -150,7 +164,8 @@ When taking down, A or RT removes and B or LT ends.
 | A, B | choose, back |
 | LB, RB | tabs |
 | LT, RT | next window |
-| Right stick | scroll. On the map it zooms and the left stick moves |
+| Right stick | scroll. On the map it zooms and the left stick moves. On *Your likeness* it turns the figure and comes closer |
+| View, Menu | the map, close |
 
 A on a text field opens letters to choose from. If the controller drops out while you play alone, the world waits.
 

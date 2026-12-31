@@ -13,7 +13,7 @@ Open *Settings, Keys*, in the title menu or in a world. Press the button beside 
 - **Esc**, or a click anywhere else, cancels. **Backspace** leaves the place empty.
 - *Reset all* brings back every key on this page.
 - The mouse wheel only takes what happens at one press, so nothing you hold. The left and right mouse button do not open windows.
-- Esc, the key left of 1, the digits that answer a question, and the controller stay as they are.
+- Esc, the key left of 1, the digits that answer a question or pick a favourite, and the controller stay as they are.
 
 Your keys are kept with your settings on this computer and hold in every world. The [console](console.md#keys) can put commands on keys as well.
 
@@ -50,6 +50,7 @@ Your keys are kept with your settings on this computer and hold in every world. 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
+| F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
 ### Always
@@ -74,6 +75,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
+| 1 to 9 | build that [favourite](buildings.md#search-and-favourites) instead. A free number is sword, tool, hands or jawbone as ever |
 | X | take down: left mouse removes what you point at. X again, right mouse or Esc to stop |
 
 ### Vehicles and mounts
@@ -162,6 +164,7 @@ When taking down, A or RT removes and B or LT ends.
 |---|---|
 | D-pad or left stick | move, change a slider or option |
 | A, B | choose, back |
+| X | on a card in the build menu: make it a [favourite](buildings.md#search-and-favourites), or take it out |
 | LB, RB | tabs |
 | LT, RT | next window |
 | Right stick | scroll. On the map it zooms and the left stick moves. On *Your likeness* it turns the figure and comes closer |

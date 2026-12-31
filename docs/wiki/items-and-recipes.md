@@ -1,7 +1,24 @@
-<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
+<!-- from: scripts/reckon.gd scripts/client/features/recipes.gd scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
 # Items and recipes
 
-Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md).
+Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md). Rest the mouse on the picture of a good in any window to read its name.
+
+## The book of recipes
+
+Press F2, or open *Journal, Recipes* in the menu. With the mouse on the picture of a good, in any window, F2 opens the book at that good.
+
+![The book of recipes: goods on the left, and what ten motors a minute take on the right](img/recipes.jpg)
+
+Choose a good on the left. On the right you see how it is made, what it goes into and which buildings cost it. Click any other good there to go on to it.
+
+**The reckoner** tells what an amount a minute takes. Type the amount and read:
+
+- how many machines each step needs. The pale number behind is the exact one, where a machine is not busy all the time,
+- how much ore, sand, water and raw manna, and the miners, pumps and lilies for it,
+- the power with all of them at work. Manna spires are not in it, since harvesters can bring the manna,
+- what is left over, such as residue. Give it somewhere to go, or the refinery stops.
+
+It counts with full power, the [Psalm of Labour](research.md#psalms), the seventh day's blessing, and what a covenant or the fruit does to machines. [Pilgrims](pilgrims.md) and the [land](land.md) a machine stands on can lower the numbers.
 
 ## Items
 

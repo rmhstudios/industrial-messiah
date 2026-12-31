@@ -92,7 +92,7 @@ func _reckon() -> void:
 	for i in p.over: _line(null, "Left over. It has to go somewhere, or the machine stops", "", i, p.over[i])
 	if p.power <= 0.0: return
 	var r := UI.h(8); r.custom_minimum_size.y = 34; r.add_child(UI.label("Power", 15, UI.BONE, "body", 600)); r.add_child(UI.gap()); r.add_child(UI.label("%s kW" % num(p.power * _was[1]), 15, UI.BONE, "body", 600)); r.add_child(_air(8)); _sums.add_child(r)
-	_sums.add_child(UI.label("Pilgrims and living land make machines faster still.", 14, UI.DIM))
+	_sums.add_child(UI.label("Pilgrims, and the land a machine stands on, can lower the numbers.", 14, UI.DIM))
 static func _air(x: float) -> Control: var c := Control.new(); c.custom_minimum_size.x = x; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 func _sum(house: String, n: float, k: String, per: float) -> void: var all := Reckon.whole(n); _line(_house(house, 36), "%s %s" % [Data.fmt(all), Data.BUILDINGS[house].name], "" if all - n < 0.05 else num(n), k, per)
 func _line(pic: Control, t: String, exact: String, k: String, per: float) -> void:

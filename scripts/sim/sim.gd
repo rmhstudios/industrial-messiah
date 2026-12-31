@@ -116,7 +116,7 @@ static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and
 ## Or at the head of a serpent, where sun and raiders reach them just as well.
 func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
 ## How high the water stands there. On the road through it there is none.
-func tide(at: Vector2) -> float: return -INF if parts.wonders.dry(at) else maxf(fac.water, terrain.level)
+func tide(at: Vector2) -> float: return -INF if parts.has("wonders") and parts.wonders.dry(at) else maxf(fac.water, terrain.level)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
 func _over_head(at: Vector2) -> bool: return tide(at) - terrain.height(at.x, at.y) > Data.SWIM.head
 ## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.

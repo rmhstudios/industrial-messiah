@@ -52,6 +52,7 @@ class Hall:
 	func full() -> bool: return false
 	func strike(_k: int) -> void: pass
 	func gasps() -> void: pass
+	func dry(_at: Vector3) -> bool: return false
 ## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
 func test_held_ride() -> void:
 	var s := Sim.new(5); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var net = Net.get_script().new(); net.sim = s; var at := s.terrain.at(Vector2(70, 70)); for p: Sim.P in [a, b, c]: p.pos = at

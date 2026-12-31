@@ -464,8 +464,7 @@ var _dust := 0.0             ## metres since the last cloud
 func _scrape(dt: float, sand: bool) -> void:
 	_dust += ground_speed * dt; if _dust < 1.1: return
 	_dust = 0.0; w.fx.burst("step", pos); w.tv.stamp(pos, atan2(-vel.x, -vel.z), 0.5, 1.2, 0.07, 0.04); Sfx.play("sift" if sand else "cloth", pos, 0.4)
-## How high open water stands, that of the flood too. -INF: there is none. What runs in belts is another thing.
-## How high the water stands there. -INF: on the road through it.
+## How high open water stands, that of the flood too. -INF: there is none, or `at` is on the dry road through it. What runs in belts is another thing.
 func water(at := pos) -> float: return -INF if w.dry(at) else maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
 ## In deep water. low: how high the ground is there, or the roof. Says whether you swim: then nothing else moves you, and your hands are busy.
 func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:

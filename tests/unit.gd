@@ -6057,6 +6057,9 @@ func _works(n: Sim, b: Factory.B, had: Dictionary) -> bool:
 		"barracks": run(n, 40.0); return n.ents.values().any(func(e): return e.kind == "guard" and e.home == b.id)
 		"dock": var h := n.spawn("harvester", Data.erg_center(0)); return n._carryall(h)
 		"shrine": n.parts.land.fix(1.0); return n.parts.land.pilgrims() == 10
+		"altar":
+			for i: String in Data.WONDERS.rock.cost: n.storage[i] = 10000
+			n.request(1, "offer", ["rock"]); return n.parts.wonders.ready.has("rock")
 		"catapult", "statue": return true   # one is climbed into, whoever built it, and the other one stands there
 	return false
 

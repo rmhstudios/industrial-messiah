@@ -44,5 +44,5 @@ func heard(what: String, _who: String, data: Array) -> void:
 func keep() -> Dictionary: return {lost = lost.duplicate(), bill = _bill.duplicate()} if lost else {}
 func take(d: Dictionary) -> void: lost = _counts(d.get("lost"), Data.BUILDINGS); _bill = _counts(d.get("bill"), Data.ITEMS)
 static func _counts(d: Variant, known: Dictionary) -> Dictionary:
-	var r := {}; if d is Dictionary: for k in d: if k is String and known.has(k) and (d[k] is int or d[k] is float) and d[k] > 0: r[k] = d[k]
+	var r := {}; if d is Dictionary: for k in d: if (k is String or k is StringName) and known.has(k) and (d[k] is int or d[k] is float) and d[k] > 0: r[String(k)] = d[k]
 	return r

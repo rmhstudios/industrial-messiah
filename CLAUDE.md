@@ -10,7 +10,7 @@ tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
-tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit: CI only builds, this writes into the pull request that the tests pass. Not again only because main has moved, see "Pull requests"
+tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. By name: what your change can break, to know sooner. CI runs all of it on every pull request, so do not run the whole of it here
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for one person and groups of 2, 4 and 8, must stay 30 to 75 h
@@ -140,7 +140,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it.
 4. **Never write down by hand what `data.gd` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
 5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
-6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh`, which `tests/all.sh` runs before every merge, fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
+6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh`, which CI runs on every pull request, fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
 
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 
@@ -157,7 +157,8 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Small, and whole in itself.** One feature, one fix or one step of a feature, off a fresh `origin/main` and back into `main` as soon as it is done, best on the same day. A pull request that changes the rules and also tidies up elsewhere is two.
 - **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
-- **`main` has moved? That alone is no reason to do anything.** Green, tests passed and no conflict: merge as it is. Merge `main` in and test again only if GitHub reports a conflict, or if what came in changes the very thing you build on. `main` tests every new mix of files by itself before it publishes them.
+- **`ci-passed` decides.** It is green only once all builds, all tests and the tries on Windows are. Nothing is merged without it, and no other check has to be read. What may be skipped, and why, stands in that job in `.github/workflows/build.yml`. No check may fail: mend it, or take it out together with its reason to be.
+- **`main` has moved? That alone is no reason to do anything.** Green and no conflict: merge as it is. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
 - **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.
 
 ## Releases

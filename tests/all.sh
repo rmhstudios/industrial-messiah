@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
-# CI only builds, and tries what needs a real Windows. So whoever wants to merge runs this, best while CI builds: neither waits for the other.
-# All of them on a commit without other changes: the pull request says so in the last line of its description, and "running" from the start. main publishes nothing without
-# that line: it waits while they are running, and runs this script itself where nobody has, see tools/ci/tested.sh. No pull request yet: --sign writes it afterwards.
-# The line is about these very files. If main has moved since, it tests the mix by itself: no reason to merge main in and run this again, see "Pull requests" in CLAUDE.md.
+# CI runs all of them on every pull request, on five machines, and nothing gets into main without. Here one runs those that a change can break, by name, to know sooner.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
-# --part 2/5: the second of five shares of all of them, about the same work in each, for as many machines. Only all shares together are all. The pull request is not told.
+# --part 2/5: the second of five shares of all of them, about the same work in each, for as many machines. Only all shares together are all.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | cores it keeps busy | seconds of work on GitHub's machines, only to share them out | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
 # Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
@@ -46,23 +43,14 @@ files() { # COMMAND PATHS
 	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
 	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
-say() { # passed|running|failed TEXT: one line in the pull request, for tools/ci/tested.sh. Without one, or before this commit is pushed, nothing happens
-	local r h n; r=$(git remote get-url origin | sed -E 's#(\.git)?/?$##; s#.*[:/]([^/]+/[^/]+)$#\1#'); h=$(git rev-parse HEAD)
-	n=$(gh api "repos/$r/pulls?state=all&head=${r%/*}:$(git branch --show-current)&per_page=1" --jq ".[] | select(.head.sha == \"$h\") | .number" 2> /dev/null); [ -n "$n" ] || return 1
-	gh api "repos/$r/pulls/$n" --jq '.body // ""' | tr -d '\r' | sed '/^Tests: .* on `[0-9a-f]*`$/d' > "$KEEP/body" && [ -z "$(tail -n 1 "$KEEP/body")" ] || echo >> "$KEEP/body"
-	echo "Tests: $1, $2, on \`$TREE\`" >> "$KEEP/body"; gh api -X PATCH "repos/$r/pulls/$n" -F body=@"$KEEP/body" > /dev/null 2>&1; }
-clean() { [ -z "$(git status --porcelain)" ]; }
-TREE=$(git rev-parse 'HEAD^{tree}')
 if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
-if [ "$1" = --sign ]; then [ -f "$KEEP/$TREE" ] && say passed "$(cat "$KEEP/$TREE")" && echo "Signed" && exit; echo "These files have not passed here, or no pull request has this commit"; exit 1; fi
-D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say failed "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=; PART=
+D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; PART=
 # The longest first, each to the share that has the least so far.
 if [ "$1" = --part ]; then
 	PART=$2; [[ $PART =~ ^([1-9])/([1-9])$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "--part 1/5 is the first of five"; exit 1; }
 	read -ra names <<< "$(sort -t '|' -k3,3nr -k1,1 <<< "$SUITES" | awk -F '|' -v k="${PART%/*}" -v n="${PART#*/}" '{ b = 1; for (i = 2; i <= n; i++) if (w[i] < w[b]) b = i; w[b] += $3; if (b == k) printf "%s ", $1 }')"
 	set -- "${names[@]}"; echo "Part $PART: $*"
 fi
-[ $# != 0 ] || ! clean || { WHOLE=1; say running "since $(date -u +%H:%M) UTC"; }
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
 free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
 while IFS='|' read -r n c _ x w; do
@@ -71,7 +59,7 @@ while IFS='|' read -r n c _ x w; do
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
-[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; [ -z "$WHOLE" ] || say failed "does not build"; WHOLE=; exit 1; }
+[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
@@ -83,8 +71,4 @@ while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 done
 S="$N suites in $((SECONDS - T0)) s"; [ -z "$OUT" ] || S+=", left out as tests/waived says:$OUT"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi
-if [ "$WHOLE" ]; then
-	WHOLE=; if ! clean || [ "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]; then say failed "the files changed meanwhile"; echo "The files changed meanwhile, so it says nothing about this commit"; exit 1; fi
-	if [ $R = 0 ]; then echo "$S" > "$KEEP/$TREE"; say passed "$S" || echo "No pull request has this commit yet. Once one does: tests/all.sh --sign"; else say failed "${BAD# }"; fi
-fi
 exit $R

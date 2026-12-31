@@ -15,6 +15,7 @@ const ALL := [
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
+		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],

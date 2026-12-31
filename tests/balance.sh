@@ -2,7 +2,7 @@
 # Balance gate: solo and groups of 2, 4 and 8 must land between 30 and 75 hours. Each plain and with fruit, where somebody eats at every
 # rank, in the order of gifts that came out shortest (docs/BALANCE.md), and all of it once more with a rest every seventh day. Extra args go to
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
-# subdue take over 12 % longer than the other. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
+# subdue take over 12 % longer than the other. With what an altar does when the sun stands still every day. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
 # to need at least 10 % longer, whatever their hours.
 # ships=1: friends of a finished world send whatever is short, as much as comes ashore. It has to hold with that, too.
 # all: every order of fruit for every crew and way, with and without the rest, some 40 minutes on 4 cores. Prints the shortest of each, to be
@@ -20,7 +20,8 @@ SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow gi
 	C+=("0 fruit=5 land=dress" "0 fruit=1 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=14 land=dress" "1 players=4 fruit=23 land=subdue" "1 players=8 fruit=59 land=dress" "1 players=8 fruit=16 land=subdue"
 		"0 fruit=2 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=8 land=dress sabbath=1" "1 players=2 fruit=6 land=subdue sabbath=1" "1 players=4 fruit=8 land=dress sabbath=1" "1 players=4 fruit=6 land=subdue sabbath=1" "1 players=8 fruit=59 land=dress sabbath=1" "1 players=8 fruit=4 land=subdue sabbath=1"
 		"1 players=8 land=mixed" "1 players=8 fruit=62 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=9 land=mixed sabbath=1"
-		"0 houses=1" "0 houses=-1" "1 players=4 houses=1" "1 players=4 houses=-1" "1 players=8 fruit=62 land=mixed houses=1" "1 players=8 fruit=62 land=mixed houses=-1"); }
+		"0 houses=1" "0 houses=-1" "1 players=4 houses=1" "1 players=4 houses=-1" "1 players=8 fruit=62 land=mixed houses=1" "1 players=8 fruit=62 land=mixed houses=-1"
+		"0 fruit=4 wonders=1" "1 players=2 fruit=4 wonders=1" "1 players=4 fruit=23 wonders=1" "1 players=8 fruit=43 wonders=1" "1 players=8 land=mixed wonders=1" "1 players=8 fruit=62 land=mixed wonders=1" "1 players=8 fruit=9 land=mixed sabbath=1 wonders=1"); }
 ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.

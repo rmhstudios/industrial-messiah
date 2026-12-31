@@ -283,6 +283,8 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
+**A way through the water**: `Sim.tide(at)` says on the host how high the water stands at a place, `Player.water(at)` on clients. Both know the dry road of the part `wonders`, so ask them and never `Terrain.level` or `Factory.water` when somebody might stand there. What is drawn follows `World.road`, which is as wide as the walls of water stand apart at that moment: `Depths.covers` asks it, `NativeGarden.part` tells the living water, and the river's plane and its underside get a hole there (`WonderView._cut`). Whoever calls a wonder sees it at once, the host answers `wonder` to all or `wonder_no` to them.
+
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
 
 ## The flood

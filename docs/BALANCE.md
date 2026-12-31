@@ -141,6 +141,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
 | Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
+| An altar | `cost` and `last` in `WONDERS`. `wonders=1` lets the sun stand still every day, the only wonder that makes goods. It costs about what it gives, so the hours hardly feel it |
 | Plagues | `every` in `PLAGUE`. The hours hardly feel them, but a pay for them they would |
 | What a covenant is worth | its row in `COVENANTS`, and its `say` with it |
 | What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |

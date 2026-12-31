@@ -56,6 +56,7 @@ const ROWS := {
 	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
 	ship_sent = [12, ["Cast thy bread upon the waters: for thou shalt find it after many days.", "And {who} laded a ship for {other}, and stood upon the quay until there was nothing to be seen.", "And {who} sent forth a ship with that which they had too much of, and called it a kindness.", "And a ship went down the river, and the garden was the lighter."]],   # Eccl 11:1
 	ship_traded = [18, ["Once in three years came the navy of Tharshish, bringing gold, and silver, ivory, and apes, and peacocks.", "And there was peace between them and {other}, and much writing of lists.", "And a ship came in from {other}, and there were no apes in it, and some were sorry.", "And a ship came in, and all found that they had need of what was in it."]],   # 1 Kings 10:22
+	wonder = [38, ["And {who} stretched out a hand; and, behold, {what}.", "And {who} called, and it was so; and they that stood by said that they had meant to do it themselves.", "What manner of man is this? And {who} knew not either, but was pleased.", "And all men saw {what} in the {day} day, and no man had his dinner in time."]],
 	sample = [12, ["As cold waters to a thirsty soul, so is good news from a far country.", "And, behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh; and {who} gave them {what} besides.", "And {who} stood among the merchants, and praised {what} until the evening.", "And the merchants spake of {what} in every city, and of {who} in none."]],   # Prov 25:25, Gen 37:25
 	anointed = [14, ["And {who} anointed {what}, and wrote upon the blade.", "Gird thy sword upon thy thigh, O most mighty: and {who} girded it, and looked about.", "And {who} took {what} from the bench, and everybody in the shop stood back.", "And there was a smell of hot iron from the bench, and the men of the houses slept ill."]],   # Ps 45:3
 	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
@@ -114,6 +115,7 @@ static func what(key: String, data: Array) -> String:
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
 		"sample": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
+		"wonder": return {waters = "a dry way in the midst of the waters", sun = "light when it should have been evening", rock = "water out of the rock", cloud = "a cloud that went before them"}.get(str(x), "that which no man had looked for")
 		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:

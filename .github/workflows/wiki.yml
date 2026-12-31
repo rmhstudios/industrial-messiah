@@ -1,0 +1,29 @@
+# Copies docs/wiki into the wiki on GitHub whenever it changes on main, or by hand. Only in this direction: what is changed over there is written over.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**', tools/ci/wiki.py, .github/workflows/wiki.yml]
+  workflow_dispatch:
+concurrency:
+  group: wiki   # one after the other, the newest last
+permissions:
+  contents: write   # the wiki is a repository of its own, and this is what lets the token push to it
+
+jobs:
+  copy:
+    name: Copy to the wiki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: "docs/wiki\ntools/ci", persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: '${{ github.repository }}.wiki', path: build/wiki }
+      - run: |
+          python3 tools/ci/wiki.py build/wiki "$GITHUB_REPOSITORY"
+          cd build/wiki; git add -A; if git diff --cached --quiet; then echo "Nothing new"; exit; fi
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "docs/wiki as of $GITHUB_REPOSITORY@${GITHUB_SHA::9}"; git push
+          git show --stat --format= | tee -a "$GITHUB_STEP_SUMMARY"

@@ -2624,7 +2624,7 @@ func buttons_(c: Control) -> Dictionary:
 func test_pins_seen() -> void:
 	var w := world(true); await frames(2); var h = w.hud; var f: Feature = w.feature("pins"); var at := Vector2(200, -150); h.open("map"); await frames(3)
 	var m: Control = h.win.find_children("*", "Control", true, false).filter(func(c): return c.custom_minimum_size == Vector2(600, 600))[0]
-	var press := func(q: Vector2) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = (q + Vector2(1024, 1024)) * 600.0 / 2048.0; m.gui_input.emit(e)
+	var press := func(q: Vector2) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = h.chart.spot(q); m.gui_input.emit(e); e = e.duplicate(); e.pressed = false; m.gui_input.emit(e)
 	var buttons := buttons_
 	press.call(at); await frames(2); ok(is_instance_valid(h.over) and h.pad_root() == h.over, "a press on the ground asks")
 	var e: LineEdit = h.over.find_children("*", "LineEdit", true, false)[0]; e.text = "Ore"; var b: Dictionary = buttons.call(h.over); ok(not b.has("Only me") and not b.has("Follow"), "alone nobody asks for whom: %s" % [b.keys()]); b.Star.pressed.emit(); b.Set.pressed.emit(); await frames(2)
@@ -2635,6 +2635,29 @@ func test_pins_seen() -> void:
 	f.put(0, Vector2(300, 0), "Far", "flag", false); h.open("pins"); await frames(4); b = buttons.call(h.win); ok(b.has("Pin this place") and b.has("Follow") and b.has("Remove"), "the page: %s" % [b.keys()]); b.Follow.pressed.emit(); await frames(3); b = buttons.call(h.win); ok(b.has("Stop following"), "says what you follow")
 	b["Pin this place"].pressed.emit(); await frames(2); var win: Control = h.win; f.put(0, Vector2(310, 0), "New", "flag", false); await frames(3); ok(h.win == win and is_instance_valid(h.over), "nothing is pulled from under the plate"); h.lift(); await frames(4); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text == "New"), "but afterwards it is there")
 	h.close(); w.player.pos = w.terrain.at(Vector2(295, 0)); f.step(0.1); ok(f.follow == 0, "there"); leave(w)
+
+## The large map comes closer at the pointer, is pulled along, and turns with you if you like. A pull sets no pin.
+func test_map_moves() -> void:
+	var was: Dictionary = Settings.v.duplicate(); var pad := Pad.on; Pad.on = false; Settings.v.map_turn = false; Settings.v.compass_turn = true; var w := world(true); await frames(2); var h = w.hud; var c: Chart = h.chart; w.player.yaw = 0.0; h.open("map"); await frames(3)
+	var m: Control = h.win.find_children("*", "Control", true, false).filter(func(q): return q.custom_minimum_size == Vector2(600, 600))[0]
+	var hit := func(b: int, down: bool, at: Vector2) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = at; m.gui_input.emit(e)
+	var glide := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = at; e.button_mask = MOUSE_BUTTON_MASK_LEFT; m.gui_input.emit(e)
+	ok(c.place(Vector2.ZERO).distance_to(Vector2(-1024, -1024)) < 0.1 and c.place(Vector2(600, 600)).distance_to(Vector2(1024, 1024)) < 0.1, "all of it, north up")
+	hit.call(MOUSE_BUTTON_WHEEL_DOWN, true, Vector2(100, 100)); ok(c.zoom == 1.0 and c.at == Vector2.ZERO, "no farther than all of it")
+	var px := Vector2(420, 200); var p := c.place(px); for i in 4: hit.call(MOUSE_BUTTON_WHEEL_UP, true, px)
+	ok(c.zoom > 2.0 and c.place(px).distance_to(p) < 0.5, "closer, and what the pointer is on stays there: %.1f x, %s" % [c.zoom, c.place(px) - p])
+	hit.call(MOUSE_BUTTON_LEFT, true, px); glide.call(px + Vector2(-30, 40)); ok(c.place(px + Vector2(-30, 40)).distance_to(p) < 0.5, "it hangs on the pointer"); hit.call(MOUSE_BUTTON_LEFT, false, px + Vector2(-30, 40)); await frames(2); ok(not is_instance_valid(h.over), "and asks for no pin")
+	hit.call(MOUSE_BUTTON_LEFT, true, px); glide.call(px + Vector2(2, 1)); hit.call(MOUSE_BUTTON_LEFT, false, px + Vector2(2, 1)); await frames(2); ok(is_instance_valid(h.over), "a hand that shakes a little still presses")
+	var o := c.at; key_(KEY_D, true); await frames(4); ok(c.at == o, "nothing moves under the plate"); h.lift(); await frames(4); key_(KEY_D, false); ok(c.at.x > o.x and is_equal_approx(c.at.y, o.y), "D goes east"); var z := c.zoom; key_(KEY_EQUAL, true); await frames(4); key_(KEY_EQUAL, false); ok(c.zoom > z, "a key for closer")
+	z = c.zoom; key_(KEY_MINUS, true); await frames(4); key_(KEY_MINUS, false); ok(c.zoom < z, "and for farther"); for i in 40: hit.call(MOUSE_BUTTON_WHEEL_UP, true, px)
+	ok(c.zoom == Chart.NEAR, "there is an end to it"); w.player.pos = w.terrain.at(Vector2(300, -200)); buttons_(h.win).values().filter(func(b): return b.tooltip_text == "Where you are")[0].pressed.emit(); ok(c.spot(w.player.p2()).distance_to(Vector2(300, 300)) < 0.5, "you in its middle"); w.player.pos = w.terrain.at(Vector2(320, -200)); await frames(2); ok(c.spot(w.player.p2()).distance_to(Vector2(300, 300)) < 0.5, "and it goes along")
+	w.player.yaw = 0.9; var ahead := w.player.p2() + Vector2(-sin(0.9), -cos(0.9)) * 20.0; await frames(2); ok(c.yaw == 0.0 and c.spot(ahead).x < 290.0, "north stays up"); await tap_(KEY_0); await frames(2); ok(Settings.v.map_turn and absf(c.spot(ahead).x - 300.0) < 0.5 and c.spot(ahead).y < 299.0, "turned: what is ahead of you is up: %s" % c.spot(ahead))
+	ok(c.place(c.spot(Vector2(77, -55))).distance_to(Vector2(77, -55)) < 0.1, "there and back"); p = c.place(px); hit.call(MOUSE_BUTTON_LEFT, true, px); glide.call(px + Vector2(50, 20)); hit.call(MOUSE_BUTTON_LEFT, false, px + Vector2(50, 20)); ok(c.place(px + Vector2(50, 20)).distance_to(p) < 0.5 and not c.with_me, "pulled while it is turned")
+	var f: Feature = w.feature("pins"); f.put(0, c.place(Vector2(200, 300)), "Ore", "star", false); await frames(2); ok(h._spot_at(Vector2(200, 288)).size() > 0 and h._spot_at(Vector2(200, 288))[1] == "Ore", "the head of a pin is above its foot, however the map lies")
+	for i in 60: hit.call(MOUSE_BUTTON_WHEEL_DOWN, true, px)
+	for q in [Vector2(-1024, -1024), Vector2(1024, 1024), Vector2(1024, -1024)]: c.move(c.spot(q) - Vector2(300, 300)); ok(Rect2(0, 0, 600, 600).has_point(c.spot(q)), "every corner can be reached: %s" % c.spot(q))
+	Settings.v.map_turn = false; await frames(2); ok(c.yaw == 0.0 and c.zoom == 1.0 and c.at == Vector2.ZERO, "north up again, and nothing outside")
+	h.close(); await frames(2); var disc: ShaderMaterial = h.disc.material; ok(is_equal_approx(disc.get_shader_parameter("yaw"), 0.9), "the compass turns"); Settings.v.compass_turn = false; await frames(4); ok(disc.get_shader_parameter("yaw") == 0.0, "or does not"); Settings.v = was; Pad.on = pad; leave(w)
 
 ## A guest sees their own pin before the host has answered, and an older word does not take it away.
 func test_pins_guess() -> void:

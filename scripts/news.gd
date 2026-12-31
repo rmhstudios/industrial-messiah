@@ -7,6 +7,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["The map comes closer", "Turn the wheel, and pull the map with the left button. The keys that walk move it too."],
+		["North up, or turned with you", "The needle in the corner of the map, or 0. Settings, Game has the same for the compass."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],

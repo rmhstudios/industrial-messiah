@@ -76,6 +76,15 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
+### On the map
+
+| Key | |
+|---|---|
+| Mouse wheel, = and - | closer, farther |
+| Left mouse (hold and pull), W A S D | move the map |
+| Left mouse (short press) | [set a pin](staying-alive.md#pins), or open what is there |
+| 0 | [turn the map with you](staying-alive.md#the-world-and-the-map), or keep north up |
+
 ### Always
 
 | Key | |

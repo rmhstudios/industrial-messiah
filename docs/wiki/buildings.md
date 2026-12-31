@@ -64,7 +64,7 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 3. Its light hangs at the pointer. R turns it, Z mirrors it. What finds no room is red.
 4. Click to set it down. The right mouse button leaves it where it stands.
 
-![Three ovens glow blue where they stand. Their light hangs over the grass below, with the streams that feed them and the main stream](img/move.jpg)
+![Three machines glow blue where they stand. Their light hangs over the grass below, with the streams that feed them and the main stream](img/move.jpg)
 
 - It costs nothing, and everything comes along: goods, what lies on streams, tier, recipe, filter, damage, and whether it [rests](factory.md#rest-a-machine).
 - All of it finds room, or none of it moves. It may overlap where it stood.

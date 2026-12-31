@@ -547,7 +547,7 @@ func _beside_wall(aside := false, hands := false) -> Vector3:
 var _rock := false           ## it is land and not built
 ## How high the roof of a room over that place is, for whoever is below it. Buildings: `NativeSolid.head`.
 func _ceiling(p: Vector3) -> float:
-	if w.fac.shell.is_empty(): return INF
+	if w.fac.shell.is_empty() or Data.below(p.x): return w.terrain.nat.ceiling(p.x, p.z)
 	var r: Factory.B = w.fac.piece(Factory.tile(p), 1); return r.level + Data.ROOM_H if r and p.y + 0.55 < r.level + Data.ROOM_H else INF
 ## The same with whatever hangs or stands there.
 func _above(p: Vector3) -> float: return minf(_ceiling(p), solid.head(p))
@@ -593,7 +593,7 @@ func _grips(wd: Vector3) -> bool:
 	else:
 		if gait.mode() not in [NativeGait.AIR, NativeGait.WALL] or vel.y > Data.GAIT.climb_catch or not held("jump") or pos.y - surface(pos)[0] < 0.2: return false
 		_wall = _beside_wall(false, true); if _wall == Vector3.ZERO or way.dot(_wall) > -0.7: return false
-	if not gait.grab(_rock): return false
+	if _rock and Data.below(pos.x) or not gait.grab(_rock): return false   # the rock of the caverns is there to be dug
 	grounded = false; _climbed = held("jump"); drop_work(); Sfx.play("cloth", pos); return true
 var _reached := 0.0          ## metres since the last hold
 var _out_by := 0.45            ## metres from the wall. Under a ledge the body hangs out as far as the arms go, to get past it
@@ -717,7 +717,7 @@ func slid(from: Vector3, mv: Vector3) -> Array: return _past(KeepWalls.body(w.te
 ## Round what grows and stands about.
 func _past(r: Array) -> Array:
 	var at: Vector3 = r[0]; var free: Vector3 = r[1]; var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
-	return [Vector3(clampf(past.x, -EDGE, EDGE), at.y, clampf(past.y, -EDGE, EDGE)), free]
+	past = w.terrain.nat.hem(past, EDGE); return [Vector3(past.x, at.y, past.y), free]
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
@@ -1027,7 +1027,7 @@ func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
 	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
-	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
+	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or not overview and w.terrain.nat.ceiling(n.x, n.z) < n.y + 0.3 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2

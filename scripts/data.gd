@@ -60,7 +60,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
+const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, shaft = 0.5, pillar = 2.7, hoist = 1.4, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -134,7 +134,7 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "law", "hive", "table"]
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "law", "hive", "table", "shaft", "pillar", "hoist"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -359,6 +359,8 @@ const ITEMS := {
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
 	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
 	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
+	sapphire = {name = "Sapphire", value = 30.0, depth = 80.0, color = Color("2f5fe0"), stack = 100, hard = 0.2},   # hard: how much of the usual ore a miner or a hand gets out of a vein of it
+	onyx = {name = "Onyx", value = 42.0, depth = 60.0, color = Color("3a3350"), stack = 100, hard = 0.2},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -439,7 +441,10 @@ const BUILDINGS := {
 	belt3 = {name = "Rushing stream", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute.", panel = "Where streams meet, one side can go first."},
 	splitter = {name = "Parting of waters", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "splitter", speed = 1.0, cost = {plate = 4}, desc = "Shares items evenly between up to three exits, or fills one of them first.", panel = "The first exit gets all it can take. The others share the rest."},
 	sorter = {name = "Discerning eye", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "sorter", speed = 1.0, cost = {plate = 4, gear = 2}, tech = "sorting", desc = "Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides."},
+	shaft = {name = "Shaft", cat = "Production", size = 2, hp = 600, power = 0, kind = "shaft", safe = true, cost = {plate = 40, gear = 10}, tech = "steelwork", place = "solid", desc = "The way into the caverns. Once it is marked out, all of you dig it with the pick."},
+	pillar = {name = "Pillar", cat = "Production", size = 1, hp = 300, power = 0, kind = "pillar", cost = {plate = 6}, tech = "steelwork", desc = "Holds up the rock within 7 m."},
 	tunnel = {name = "Burrow", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
+	hoist = {name = "Hoist", cat = "Logistics", size = 1, hp = 120, power = 0, kind = "hoist", speed = 0.5, cost = {steel = 6, gear = 6}, tech = "steelwork", desc = "Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above."},
 	crate = {name = "Treasure chest", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
@@ -623,6 +628,7 @@ const GEAR := {
 	bag3 = {name = "Water skin of the wilderness", tech = "veins3", after = "bag2", cost = {glass = 40, frame = 1}, say = "Your water lasts three times as long", water = 3.0},
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
 	hooks = {name = "Shepherd's crook", say = "A serpent of the brood lets you climb on"},   # nobody researches it, see Brood
+	ephod = {name = "Ephod", tech = "steelwork", cost = {onyx = 2, sapphire = 12}, say = "Bad air in the caverns does you no harm"},
 	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
 ## What the two blades of worlds from before the weapons are worth. Only for those who ask what a crew's steel is like, see `Arms`.
@@ -754,8 +760,22 @@ const ALERT := {gap = 0.05, pins = 6}
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch", "shaft", "pillar", "hoist"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
+## The caverns, see the part `caverns`. aside: tiles they lie beside the planet, half: metres from their middle to the edge. may: what can be built down there.
+## shaft: blows of a pick until it is open, for all of you together. blows: until a tile of rock is gone, dark: what one counts where no lamp burns, reach: metres to the rock.
+## hold: metres of rock around a pillar that stay up, fall: seconds dug rock stands without one, creak: how long before that one hears it, crush: what it does to whoever is under it.
+## air: metres around a shaft or a hoist in which one can breathe, choke: health a second beyond. lit: metres a lampstand lights. seams: how many there are.
+const CAVERN := {aside = 1536, half = 128.0,
+	may = ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "hoist", "crate", "miner", "assembler", "lampstand", "pillar", "wall"],
+	shaft = 60, blows = 4.0, dark = 0.5, reach = 5.0,
+	hold = 7.0, fall = 90, creak = 20, crush = 45.0,
+	air = 45.0, choke = 2.5, lit = 11.0, seams = 8}
+## Is that place in the caverns? See native/src/caverns.rs.
+static func below(x: float) -> bool: return x > 2048.0
+## Straight up from there, or straight down.
+static func across(p: Vector2) -> Vector2: return p - Vector2(CAVERN.aside * TILE, 0) * (1.0 if below(p.x) else -1.0)
+static func other_end(t: Vector2i) -> Vector2i: return t - Vector2i(CAVERN.aside, 0) * (1 if below(t.x * TILE) else -1)
 ## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
 ## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.
 ## speed, slow: m/s along it and at least uphill, for whoever came slower. pull, wear: how quickly they are that fast, and lose what they have more. turn, brake: degrees to the next cord at a post at most, m/s² of

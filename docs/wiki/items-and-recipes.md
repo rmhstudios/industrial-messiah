@@ -85,6 +85,8 @@ Some goods have a use that the table does not show:
 | Bread | 5 | 180 |  | House of bread | honey cake |
 | Wine | 12 | 180 |  | House of bread |  |
 | Honey cake | 32 | 180 |  | House of bread |  |
+| Sapphire | 30 | 80 |  |  |  |
+| Onyx | 42 | 60 |  |  |  |
 
 <!-- /data -->
 

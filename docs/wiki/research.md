@@ -68,7 +68,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
-| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
+| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Shaft, Pillar, Hoist, Fireforged steel, Brass fittings, Ephod. Residue has a use after all. |
 | 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
@@ -154,6 +154,7 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 | <img src="../../assets/icons/gear_bag2.png" width="48" alt=""> | **Large water skin** | 20 glass, 5 fireforged steel | [Deeper veins](research.md), 5 | Your water lasts twice as long |
 | <img src="../../assets/icons/gear_bag3.png" width="48" alt=""> | **Water skin of the wilderness** | 40 glass, 1 heavy frame | [Deepest veins](research.md), 9 | Your water lasts three times as long |
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
+| <img src="../../assets/icons/gear_ephod.png" width="48" alt=""> | **Ephod** | 2 onyx, 12 sapphire | [Fireforged steel](research.md), 4 | Bad air in the caverns does you no harm |
 | <img src="../../assets/icons/gear_jawbone.png" width="48" alt=""> | **Jawbone of an ass** | 20 gearset, 10 fireforged steel | [Tempered blade](research.md), 2 | Sends friends and raiders flying. Press 4 to take it in hand |
 
 <!-- /data -->

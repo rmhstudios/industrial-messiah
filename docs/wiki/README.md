@@ -45,6 +45,7 @@ flowchart LR
 | [Tablets](tablets.md) | Copying what you built |
 | [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
 | [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
+| [Caverns](caverns.md) | Shafts, digging, sapphire and onyx, air, hoists |
 
 ## Machines that move
 

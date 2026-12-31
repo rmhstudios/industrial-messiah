@@ -26,6 +26,46 @@ func test_blows() -> void:
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
 		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 
+## A shaft that is dug by blows, on the first place near home where it can be, and whoever came down it.
+func below_(s: Sim) -> Array:
+	s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var b: Factory.B; for i in 400: if b == null: var t := Vector2i(8, 8) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if s.fac.can_place("shaft", t) == "": s.request(1, "build", ["shaft", t, 0]); b = s.fac.at(t)
+	p.pos = s.terrain.at(b.center() + Vector2(0, 2.5)); for i in Data.CAVERN.shaft: s.time += 1.0; s.request(1, "sink", [b.id])
+	return [b, p, Factory.tile(s.terrain.at(Data.across(b.center())))]
+## The way down is dug, below it one builds only what belongs there, and rock without a pillar comes down.
+func test_caverns() -> void:
+	var s := sim(); var C := Data.CAVERN; var c: Caverns = s.parts.caverns; var nat: NativeTerrain = s.terrain.nat; ok(nat.dug().is_empty() and c.keep().is_empty(), "nothing is dug to begin with")
+	s.raid_t = 1e9; s.join(1, "A"); var p: Sim.P = s.players[1]; var far := s.fac.add("shaft", Vector2i(8, 9), 0); p.pos = s.terrain.at(far.center() + Vector2(0, 30)); s.request(1, "sink", [far.id]); ok(int(far.recipe) == 0, "not from afar"); s._kill_building(far, false)
+	var q := below_(s); var b: Factory.B = q[0]; p = q[1]; var o: Vector2i = q[2]; ok(Caverns.open(b) and nat.hollow(o) and nat.dug().size() > 0, "%d blows and it is open" % C.shaft)
+	for t in ["generator", "hub", "port", "room", "track", "turret", "shaft"]: if Data.BUILDINGS.has(t): ok(s.fac.can_place(t, o + Vector2i(2, 0)) != "", t + " has no place below")
+	ok(s.fac.can_place("pillar", Vector2i(20, 20)) != "" and s.fac.can_place("lampstand", o) == "The ladder stands here", "a pillar only below, and nothing on the ladder")
+	# a tile of rock, from far, too fast, and as it should be
+	var t := o; while nat.hollow(t): t.x += 1
+	p.pos = s.terrain.at(Caverns_mid(t) - Vector2(30, 0)); s.time += 1.0; s.request(1, "delve", [t]); ok(nat.solid(t), "nobody digs 30 m away"); p.pos = s.terrain.at(Caverns_mid(t) - Vector2(2, 0)); s.time += 1.0; s.request(1, "delve", [t + Vector2i(3, 0)]); ok(nat.solid(t + Vector2i(3, 0)), "nor behind the rock")
+	for bad in [null, "x", Vector2i(0, 0), Vector2i(1 << 30, -5)]: s.request(1, "delve", [bad])
+	for i in 6: s.time += 1.0; p.pos = s.terrain.at(Caverns_mid(t) - Vector2(2, 0)); s.request(1, "delve", [t]); t.x += 1
+	t.x -= 1; ok(nat.hollow(t), "six tiles of a way")
+	while nat.firm(t) or Caverns_mid(t).distance_to(Data.across(b.center())) <= C.hold: t.x += 1; s.time += 1.0; p.pos = s.terrain.at(Caverns_mid(t) - Vector2(2, 0)); s.request(1, "delve", [t])
+	c.second(); ok(c.dug[t] < 1e3 and c.dug[o] == INF, "the end of it hangs loose, the foot of the shaft does not"); s.request(1, "build", ["pillar", t - Vector2i(1, 0), 0]); c.second(); ok(c.dug[t] == INF, "a pillar holds it")
+	var had: PackedInt32Array = nat.dug(); var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(u.terrain.nat.dug() == had and u.parts.caverns.dug.size() == c.dug.size(), "kept in the save")
+	s.take_down(s.fac.at(t - Vector2i(1, 0))); s.request(1, "build", ["crate", t, 0]); p.hp = 100.0; p.pos = s.terrain.at(Caverns_mid(t)); for i in C.fall + 2: c.second()
+	ok(nat.solid(t) and s.fac.at(t) == null and p.hp <= 100.0 - C.crush and p.dead <= 0.0, "without it the rock comes down on what is there: %.0f" % p.hp)
+	# who stands below is out of the sun and unheard, and the ladder stays
+	p.pos = s.terrain.at(Caverns_mid(o)); s._suits(); ok(not s.exposed(p) and p.inside and s.terrain.is_rock(p.pos.x, p.pos.z), "no sun, no raiders, and no serpent hears a step"); ok(s.take_down(b) != "", "nobody pulls up the ladder")
+	p.pos = s.terrain.at(Caverns_mid(o) + Vector2(C.air + 9.0, 0)); p.hp = 50.0; s.gear = {}; c._breathe(p); var hurt: float = p.hp; s.gear = {A = ["ephod"]}; c._breathe(p); ok(hurt < 50.0 and p.hp == hurt, "far from the shaft the air is bad, but not with an ephod")
+	p.pos = s.terrain.at(Vector2(0, 24)); ok(s.take_down(b) == "", "empty, it can be taken down"); Sim.new(5); ok(nat.dug().is_empty(), "another world on the same planet begins whole")
+func Caverns_mid(t: Vector2i) -> Vector2: return (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
+## Two ends, one building: it lifts what a stream brings it, a seam gives less than ore above, and nothing below harms land or calls serpents.
+func test_hoist() -> void:
+	var s := sim(); var q := below_(s); var p: Sim.P = q[1]; var o: Vector2i = q[2]; var cost: Dictionary = Data.BUILDINGS.hoist.cost; ok(s.fac.can_place("hoist", Vector2i(60, 60)) == "Nothing is dug below it" or not s.terrain.nat.solid(Data.other_end(Vector2i(60, 60))), "not over whole rock")
+	var h := Vector2i.MAX; for i in 200: if h == Vector2i.MAX: var t := o + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if range(4).all(func(k): return s.fac.can_place("hoist" if k == 3 else "belt1", t + Vector2i(k - 3, 0)) == ""): h = t
+	var had: int = s.storage.steel; p.pos = s.terrain.at(Caverns_mid(h)); s.request(1, "build", ["hoist", h, 0]); var up := s.fac.at(Data.other_end(h)); ok(up != null and up.kind == "hoist" and had - s.storage.steel == cost.steel, "one price for both ends")
+	for k in 3: s.fac.add("belt1", h + Vector2i(k - 3, 0), 0)
+	var box := s.fac.add("crate", up.pos + Vector2i(1, 0), 0) if s.fac.can_place("crate", up.pos + Vector2i(1, 0)) == "" else null; ok(box != null, "a chest above")
+	s.fac.at(h - Vector2i(3, 0)).item = "sapphire"; run(s, 8.0); ok(s.fac.nat.fetch(box.id, Data.IDX.sapphire, 5) == 1, "it comes up"); s._kill_building(up, true); ok(s.fac.at(h) == null and s.fac.at(up.pos) == null, "raiders who break one end break both"); p.pos = s.terrain.at(up.center()); s._mend(p); up = s.fac.at(up.pos); ok(up != null and s.fac.at(h) != null, "mended, both stand again"); had = s.storage.steel; s.request(1, "remove", [up.id]); ok(s.fac.at(h) == null and s.storage.steel - had <= cost.steel, "both go, one price back")
+	var seams := s.terrain.ores.filter(func(v): return Data.below(v.pos.x)); ok(seams.size() == Data.CAVERN.seams and seams.any(func(v): return v.item == "onyx") and seams.any(func(v): return v.item == "sapphire"), "%d seams" % seams.size())
+	for v in seams: ok(s.terrain.ore_at(v.pos) == v.item, "%s at %s" % [v.item, v.pos])
+	for seed_ in range(1, 12): var n := Terrain.new(seed_); var l := n.ores.filter(func(v): return Data.below(v.pos.x)); ok(l.size() == Data.CAVERN.seams and l.all(func(v): return n.nat.hollow(Vector2i((v.pos * 0.5).floor()))), "garden %d: every seam lies in a hall" % seed_)
+
 ## A verse costs more every time, does what it says and is still there when the world is opened again.
 func test_psalms() -> void:
 	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.level = 5; s.credits = 1e9; s.trust = true; var b := s.fac.add("study", Vector2i(12, 12), 0); s.players[1].pos = s.terrain.at(b.center() + Vector2(4, 0))
@@ -8096,6 +8136,7 @@ func test_reckon() -> void:
 	ok(near.call(p.over.refined, 10.0) and not p.over.has("residue") and near.call(p.ores.raw_spice, 30.0) and near.call(p.ores.ore_fe, 120.0) and not p.pits.has("raw_spice"), "steel wants residue, and refined manna is left: %s" % p)
 	p = Reckon.plan("core", 5.0); ok(near.call(p.ores.raw_spice, 45.0) and near.call(p.over.residue, 10.0) and not p.over.has("refined"), "both of one refinery: %s" % p)
 	p = Reckon.plan("refined", 30.0); ok(near.call(p.over.residue, 30.0), "residue comes along"); p = Reckon.plan("ore_fe", 60.0); ok(p.made.is_empty() and near.call(p.pits.ore_fe, 1.0) and near.call(p.power, 4.0), "ore is only dug: %s" % p)
+	p = Reckon.plan("onyx", 24.0); ok(near.call(p.pits.onyx, 2.0) and near.call(Reckon.each("onyx"), 12.0), "a seam in the caverns gives a fifth: %s" % p)
 	for x in [0.0, -3.0]: p = Reckon.plan("elixir", x); ok(p.made.is_empty() and p.ores.is_empty() and p.power == 0.0, "nothing for nothing")
 	ok(Reckon.makes("wire") == ["wire", "iron_wire"] and Reckon.plan("wire", 60.0).made[0][0] == "wire", "the usual recipe goes before a writing"); ok("smelter" in Reckon.uses("goldwork").raises and Reckon.uses("sand").raises.is_empty(), "what raises machines")
 	for k in Data.ITEMS:

@@ -240,6 +240,13 @@ func held(b: B) -> String: return "The temple stays" if b.data.get("stays", fals
 static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
+## Everything that is in it: goods to be used, goods that are done, what the piece it is at was begun with, and what lies on a stream.
+static func goods(b: B) -> Dictionary:
+	if b.kind == "shell" or b.kind in RAILS: return {}
+	if beltlike(b): return {b.item: 1} if b.item != "" else {}
+	var r := b.inv.duplicate(); var from: Array = [b.out]; if b.kind == "crafter" and Data.RECIPES.has(b.recipe) and b.nat.mstate(b.id)[0] > 0.5: from.append(Data.RECIPES[b.recipe].input)
+	for q: Dictionary in from: for k in q: r[k] = r.get(k, 0) + q[k]
+	return r
 ## The same, of what is given back: never more than there was.
 static func part_down(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: var n := floori(cost[k] * f + 0.0001); if n > 0: r[k] = n

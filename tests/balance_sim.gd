@@ -207,7 +207,7 @@ func _work(room: float) -> void:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
 		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
 		for k in rc.input:
-			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 600.0) else 0.0)) / rc.input[k]   # keep parts back for building
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 600.0 or techs.has("law")) else 0.0)) / rc.input[k]   # keep parts back for building. Gearsets may take the last plates, until a commandment says no
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
 			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
 			q = minf(q, a)

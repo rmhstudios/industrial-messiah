@@ -4,7 +4,7 @@ extends Node
 
 signal changed
 signal sound   ## only volumes changed, or whether anybody is looking
-signal labels   ## other names for controller buttons
+signal labels   ## other names for controller buttons, or other keys
 signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
@@ -94,7 +94,7 @@ func _ready() -> void:
 	_known = _good or _read(c, PATH + ".bak"); if _known:
 		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
-		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
+		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {}); Binds.own = Binds.clean(c.get_value("options", "keys", {}))
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 		for k in card: card[k] = c.get_value("card", k, card[k])
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
@@ -137,7 +137,7 @@ func _write() -> void:
 	_save_in = -1.0; if temp: return
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
-	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
+	c.set_value("options", "auto", auto); c.set_value("options", "keys", Binds.own); for k in card: c.set_value("card", k, card[k])
 	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
 func _exit_tree() -> void:
 	_heavy(); if auto and not temp: _write()
@@ -155,6 +155,11 @@ func put(k: String, val) -> void:
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
+## Gives an action another key, see `Binds.put`. a = "": all of them as they came.
+func bind(a: String, i := 0, code := 0) -> String:
+	var b := ""; if a == "": Binds.own = {}
+	else: b = Binds.put(a, i, code)
+	save(); labels.emit(); return b
 func use_preset(i: int, doit := true, by_hand := true) -> void:
 	preset = i; auto = auto and not by_hand
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]

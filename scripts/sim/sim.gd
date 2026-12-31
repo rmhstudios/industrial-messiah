@@ -169,7 +169,7 @@ var gear := {}   ## name -> what this person made at a workshop, see Data.GEAR. 
 ## The station they stand at. If there is none within reach it says where to go and gives null.
 func _at(p: P, type: String) -> Factory.B:
 	var b := fac.station(type, p.p2()); var n: String = Data.BUILDINGS[type].name.to_lower()
-	if b == null: toast("Build a%s %s first" % ["n" if n[0] == "a" else "", n], "bad", p.peer); return null
+	if b == null: toast("Build %s%s first" % ["" if type == "law" else "an " if n[0] == "a" else "a ", n], "bad", p.peer); return null
 	var d := Factory.gap(b, p.p2()); if d > Factory.use(b) + (20.0 if trust else 0.0): toast("Go to the %s, %d m away" % [n, d], "bad", p.peer); return null   # a bad line never says no to someone who stands there
 	b.timer = 5.0; return b
 ## Open ground for a delivery, as close to the wanted spot as it gets.

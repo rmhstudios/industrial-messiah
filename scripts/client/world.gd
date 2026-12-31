@@ -51,6 +51,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	recipes = "res://scripts/client/features/recipes.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
+	reach = "res://scripts/client/features/reach.gd",
 	offering = "res://scripts/client/features/offering.gd",
 	fertile = "res://scripts/client/features/fertile.gd",
 	wings = "res://scripts/client/features/wings.gd",

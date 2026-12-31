@@ -92,6 +92,8 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 - The compass turns with you. *Compass turns with you* in the [settings](settings.md#all-settings), page Game, keeps north up there too.
 - Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) or [great eagle](birds.md#the-nest) on the map to send it home.
 
+![The map closer and turned: the needle in its corner points north, below it the buttons for closer, farther and where you are](img/map_turned.jpg)
+
 ### Pins
 
 ![The map with the plate of a pin: its name and eight signs](img/pins.jpg)

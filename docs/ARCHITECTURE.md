@@ -189,6 +189,14 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
+**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms and chariots (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
+
+**News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
+
+**Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
+
+**Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.
+
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
 ## Tiers

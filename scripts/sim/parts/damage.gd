@@ -35,7 +35,7 @@ func heard(what: String, _who: String, data: Array) -> void:
 		"lost":
 			if s.raid.is_empty(): return
 			lost[data[0]] = lost.get(data[0], 0) + 1
-			if s.ruins and s.ruins[-1][0] == data[0]: var c := Sim.mend_cost(s.ruins[-1], s.covenant); for k in c: _bill[k] = _bill.get(k, 0) + c[k]
+			if s.ruins and s.ruins[-1][0] == data[0]: var c := Sim.mend_cost(s.ruins[-1], s.covenant, s.kept()); for k in c: _bill[k] = _bill.get(k, 0) + c[k]
 		"raid_won", "raid_lost":
 			if lost: s.emit.call("damage", [lost, _bill], 0)
 			lost = {}; _bill = {}

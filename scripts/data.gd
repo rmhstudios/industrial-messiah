@@ -7,6 +7,7 @@ const VERSION := "0.6.1"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
+const STORM_WARN := 60.0           ## seconds before one in which it is seen coming
 const LEGEND := 0.05              ## share of RESERVE for every step after the last rank. There is no last step
 const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
@@ -71,6 +72,18 @@ static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", 
 const RULE_HELP := {blades = "Friends may fight. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+
+## How hard a world is: beside the switches in `Sim.rules`, by the word chosen. usual: what every other number here was made for. raids and serpents: how
+## strong they are, none: none comes by itself. manna: how much the fields hold and a rank asks for. goods: what building and research take.
+const MEASURES := {
+	raids = {name = "Raids", steps = {none = 0.0, weak = 0.5, usual = 1.0, strong = 1.5}},
+	serpents = {name = "Serpents", steps = {none = 0.0, weak = 0.5, usual = 1.0, strong = 1.5}},
+	manna = {name = "Manna for a rank", steps = {less = 0.6, usual = 1.0, more = 1.5}},
+	goods = {name = "Goods to build and learn", steps = {less = 0.5, usual = 1.0, more = 1.5}},
+}
+## How much manna a garden holds.
+static func reserve(crew: int, planet: int, rules: Dictionary) -> float: return RESERVE * float(CREWS[crew].reserve) * pow(1.7, planet - 1) * measure(rules, "manna")
+static func measure(rules: Dictionary, k: String) -> float: return MEASURES[k].steps[rules.get(k, "usual")]
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
@@ -559,8 +572,8 @@ const PSALMS := {
 }
 const PSALM_GROWTH := 1.38
 static func psalm_cost(id: String, had: int, crew: int) -> float: return snappedf(float(PSALMS[id].cost) * float(CREWS[crew].cost) * pow(PSALM_GROWTH, had), 1000.0)
-static func psalm_items(id: String, had: int, crew: int) -> Dictionary:
-	var r := {}; for k in PSALMS[id].items: r[k] = int(snappedf(PSALMS[id].items[k] * pow(1.0 + (PSALM_GROWTH - 1.0) * 0.5, had) * lerpf(1.0, CREWS[crew].cost, 0.6), 5.0))
+static func psalm_items(id: String, had: int, crew: int, k := 1.0) -> Dictionary:
+	var r := {}; for i in PSALMS[id].items: r[i] = maxi(5, int(snappedf(PSALMS[id].items[i] * pow(1.0 + (PSALM_GROWTH - 1.0) * 0.5, had) * lerpf(1.0, CREWS[crew].cost, 0.6) * k, 5.0)))
 	return r
 static func psalm(sung: Dictionary, id: String) -> float: return 1.0 + float(sung.get(id, 0)) * float(PSALMS[id].gain)
 
@@ -770,9 +783,9 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 ## What a crew has to give, besides digging, for this rank: see the part `offering`.
-static func offer(rank: int, crew: int) -> Dictionary:
+static func offer(rank: int, crew: int, k := 1.0) -> Dictionary:
 	var r := {}; if rank < 1 or rank >= PROPHECIES.size(): return r
-	for k in PROPHECIES[rank].get("offer", {}): r[k] = int(snappedf(PROPHECIES[rank].offer[k] * float(CREWS[crew].cost), 5.0))
+	for i in PROPHECIES[rank].get("offer", {}): r[i] = maxi(5, int(snappedf(PROPHECIES[rank].offer[i] * float(CREWS[crew].cost) * k, 5.0)))
 	return r
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
@@ -996,17 +1009,17 @@ static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant :=
 static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:
 	var r := {}; for q in path: var c := tile_cost(type, q[0], cost, covenant); for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
-## The same, dearer. Never cheaper, because taking a building down gives back its full price.
+## The same, dearer or cheaper. Whoever makes building cheaper has to give back less as well, see `Sim.back`.
 static func scaled(cost: Dictionary, k: float) -> Dictionary:
-	if k <= 1.0: return cost
+	if k == 1.0: return cost
 	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
 	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
-static func tech_items(id: String, crew: int) -> Dictionary:
+static func tech_items(id: String, crew: int, k := 1.0) -> Dictionary:
 	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)
-	for k in TECHS[id].items: r[k] = int(ceil(TECHS[id].items[k] * m))
+	for i in TECHS[id].items: r[i] = ceili(ceilf(TECHS[id].items[i] * m) * k)
 	return r
 
 static func recipes_for(machine: String) -> Array:

@@ -21,10 +21,11 @@ static func missing(type: String, to: int, techs: Variant) -> String:
 	return r
 static func holds(b: Factory.B) -> int: return [b.inv, b.out, b.data.get("chest", {})].reduce(func(a, d): return a + d.values().reduce(func(x, n): return x + n, 0), 0)
 ## [what has to be paid, what is given back] to make one out of the other. dearer: Sim.mod("build_cost"), which nobody gets back. A worn one gives less.
-static func bill(b: Factory.B, to: int, covenant := "", dearer := 1.0) -> Array:
+## kept: how much of the usual price comes back, where goods are cheaper in this world.
+static func bill(b: Factory.B, to: int, covenant := "", dearer := 1.0, kept := 1.0) -> Array:
 	var pay := {}; var back := {}; var d := Tiers.step(b.type, Tiers.at(b.type, b.tier), to, covenant)
 	for k in d: (pay if d[k] > 0 else back)[k] = absi(d[k])
-	return [Data.scaled(pay, dearer), Factory.part_down(back, 1.0 - Data.MEND * (1.0 - b.hp / b.maxhp))]
+	return [Data.scaled(pay, dearer), Factory.part_down(back, kept * (1.0 - Data.MEND * (1.0 - b.hp / b.maxhp)))]
 
 ## "raise" [ids, tier]: the nearest first, as many as there are goods for. tier 0: the next step of each, the first way where there are two.
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -46,7 +47,7 @@ func work(p: Sim.P, fac: Factory, l: Array, tier: int) -> Array:
 			var n := Tiers.next(b.type, Tiers.at(b.type, b.tier)); if n.is_empty(): continue
 			to = n[0]
 		var w := why(b, to, s.techs); if w != "": no = w; continue
-		var c := bill(b, to, s.covenant, s.mod("build_cost")); if not s.can_afford(c[0]): short = true; continue
+		var c := bill(b, to, s.covenant, s.mod("build_cost"), s.kept()); if not s.can_afford(c[0]): short = true; continue
 		s.pay(c[0]); s.refund(c[1]); deed.append([b.id, Tiers.at(b.type, b.tier), to, {} if s.parts.dev.gratis() else c[0], c[1], b.hp / b.maxhp]); fac.refit(b, to); done.append([b.id, to])
 	if deed and fac == s.fac: s.parts.undo.raised(p, deed)   # not on the back of the Behemoth
 	if short: s.toast("Not enough materials", "bad", p.peer)

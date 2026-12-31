@@ -693,7 +693,10 @@ func test_market_sums() -> void:
 	ok(s.price("plate") < s.value("plate") * (1.0 - Data.MARKET_BACK), "not yet"); for i in 30: s._second()
 	ok(s.price("plate") >= s.value("plate") * (1.0 - Data.MARKET_BACK), "back when it was said: %f" % s.price("plate"))
 	s.storage = {}; w.st = s.slow_state(); w.hud._live(); ok(sells.call("plate").all(func(b): return b.disabled) and said.call("plate") == ["", "", "", ""] and back.call("plate") == "", "nothing to sell: %s" % [said.call("plate")])
-	ok(row.call("plate").get_combined_minimum_size().x <= row.call("plate").size.x + 0.5, "it fits"); leave(w)
+	ok(row.call("plate").get_combined_minimum_size().x <= row.call("plate").size.x + 0.5, "it fits")
+	y.goods = ["elixir", "steel"]; y.phase = "lean"; y.time_left = 500.0; f.state(y.state()); s.storage = {elixir = 99999, steel = 99999, plate = 99999}; s.goals = [["build", "smelter", "Ada"]]; s.hoard = {elixir = 99999, plate = 99999}; w.st = s.slow_state(); w.hud._rebuild(); await seconds(0.5)
+	var rows: Control = w.hud.scroller.get_child(0); var room: float = 976.0 - w.hud.scroller.get_v_scroll_bar().get_combined_minimum_size().x
+	ok(rows.get_combined_minimum_size().x <= room, "nor in lean years with the longest of everything: %.0f of %.0f" % [rows.get_combined_minimum_size().x, room]); leave(w)
 ## Goals from three windows, their order, and the card on the screen.
 func test_goal_list() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)

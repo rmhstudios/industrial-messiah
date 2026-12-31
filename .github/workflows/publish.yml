@@ -1,0 +1,84 @@
+name: Publish
+# main only ever holds what `ci-passed` in build.yml is green for. So nothing is built or tested here: the files which that run packed go to the Releases page.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: publish   # one after the other. Of those that wait only the newest is published, and a new number is in that one, too
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: '4.8'
+
+jobs:
+  find:
+    name: Find the tested build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, actions: read }
+    outputs: { run: '${{ steps.find.outputs.run }}', version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+      - id: v
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - id: find
+        env: { GH_TOKEN: '${{ github.token }}', WAIT: '900' }
+        run: |
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ steps.v.outputs.version }}-${{ steps.v.outputs.news }}); echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          if [ "$RUN" ]; then echo "Built and tested by run $RUN" | tee -a "$GITHUB_STEP_SUMMARY"; exit; fi
+          # A version came out while the queue was at this one, so it carries the number of that one. The next merge makes the next pre-release.
+          M="No run has passed with exactly these files under this number, so nothing is published. Run Build on main by hand, then this."
+          if [ ${{ steps.v.outputs.news }} = latest ]; then echo "::warning::$M"; else echo "::error::$M"; exit 1; fi
+
+  # Data.VERSION above all that is published: a version of its own, with the tag on this commit. And always the pre-release from main.
+  release:
+    name: Publish release
+    needs: find
+    if: needs.find.outputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pack, path: pack, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.find.outputs.version }}', LAST: '${{ needs.find.outputs.last }}' }
+        run: tools/ci/release.sh
+
+  # Pull requests and the merge queue only see what they kept themselves and what main has kept.
+  keep:
+    name: Keep for later runs
+    needs: find
+    if: needs.find.outputs.run
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "core=$(git ls-files -s native tools/ci/mac_* | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-windows, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-windows-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-mac, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-mac-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - run: rm -rf native/bin
+      - uses: actions/download-artifact@v4
+        with: { name: native-linux, path: native/bin, run-id: '${{ needs.find.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/cache/save@v4
+        with: { path: native/bin, key: 'core-linux-${{ steps.key.outputs.core }}', enableCrossOsArchive: true }
+      - uses: actions/cache@v4
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - uses: actions/cache@v4
+        with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
+      - run: tools/ci/godot.sh $GODOT_VERSION
+      - run: tools/ci/import.sh

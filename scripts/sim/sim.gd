@@ -53,7 +53,7 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", tally = "res://scripts/sim/parts/tally.gd", wonders = "res://scripts/sim/parts/wonders.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", tally = "res://scripts/sim/parts/tally.gd", orders = "res://scripts/sim/parts/orders.gd", pins = "res://scripts/sim/parts/pins.gd", recall = "res://scripts/sim/parts/recall.gd", wonders = "res://scripts/sim/parts/wonders.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -936,6 +936,7 @@ func _takes(b: Factory.B, load: float) -> bool:
 	var most: float = _cap if b.kind == "hub" else float(b.def.cap); return most - (storage.get("raw_spice", 0) if b.kind == "hub" else fac.nat.out_of(b.id, 1)) >= minf(load, most * 0.5)
 ## Where it unloads: a pad, or the cottage while no pad has room or none stands. sure: only what takes the load. Null if there is nothing.
 func _haven(e: Ent, sure: bool) -> Factory.B:
+	var own: Factory.B = parts.orders.pad(e); if own: return own if not sure or _takes(own, e.hopper) else null
 	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
@@ -963,7 +964,10 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.chain or stalled(e): e.dig = false; return
 	if mod("harvesters") <= 0.0 and e.state != "away" and hunter(e) == null: e.t = maxf(0.0, e.t - dt); return   # only from a serpent that was on its way before does it still run
 	var h := harv(); var pad: Factory.B = fac.all.get(e.pad)
+	var own: Factory.B = parts.orders.pad(e)
 	if e.auto:
+		if e.state in ["go", "dig"] and not parts.orders.may(e, e.target): e.state = "seek"; e.dig = false; e.cd = 0.0
+		if own and e.pad != own.id and e.hopper > 1.0 and e.state in ["home", "unload", "wait"]: e.state = "home"; e.pad = 0; pad = null; e.cd = 0.0
 		var hunts: bool = e.state != "away" and not terrain.is_rock(e.pos.x, e.pos.y) and (hunter(e) != null or parts.wrath.near(e))
 		if hunts: e.state = "away"; e.dig = false; e.target = _shore(e); e.cd = 12.0   # nobody at the wheel who could be brave: it runs for the rock and waits there
 		match e.state:
@@ -974,10 +978,10 @@ func _harvester(e: Ent, dt: float) -> void:
 				elif e.cd <= 0.0:
 					var avoid := []
 					for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.auto: avoid.append(o.target)
-					var k := spice.seek(e.pos, avoid); if k < 0: k = spice.seek(e.pos, [])
+					var k: int = parts.orders.seek(e, avoid)
 					if k < 0: e.state = "home" if e.hopper > 1.0 else "idle"; e.cd = 5.0   # the hud says why it is idle or waits
 					else: e.target = SpiceField.center(k); e.state = "go"
-			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, 7.0, dt): e.state = "dig"
+			"go": e.dig = spice.amount_at(e.pos) > 0.0 and parts.orders.may(e, e.pos); if _drive(e, e.target, 7.0, dt): e.state = "dig"
 			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.nat.rich_at(e.target) < 0.03: e.state = "seek"; e.dig = false
 			"home":
 				e.dig = false
@@ -997,10 +1001,10 @@ func _harvester(e: Ent, dt: float) -> void:
 	e.t = maxf(0.0, e.t - dt)
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
-			if b.center().distance_to(e.pos) < 7.0:
+			if (own == null or b == own) and b.center().distance_to(e.pos) < 7.0:
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n
-		if fac.home() and e.pos.distance_to(home()) < 16.0:
+		if own == null and fac.home() and e.pos.distance_to(home()) < 16.0:
 			var n := clampf(minf(e.hopper, dt * 60.0), 0.0, maxf(0.0, floorf(_cap) - storage.get("raw_spice", 0) - e.dist)); e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 			e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01:
@@ -1038,7 +1042,7 @@ func _call_lifter(e: Ent, to := Vector2.INF) -> void:
 	if e.call > 0.0 or e.lift > 0.0: return
 	if not to.is_finite(): to = _yard(Data.GIANTS[e.sub]) if not terrain.is_rock(e.pos.x, e.pos.y) else _field(e)
 	if not to.is_finite():
-		if e.said <= 0.0: e.said = 12.0; toast("No manna left on your fields" if terrain.is_rock(e.pos.x, e.pos.y) else _no_place(e), "bad")
+		if e.said <= 0.0: e.said = 12.0; toast(parts.orders.why(e) if terrain.is_rock(e.pos.x, e.pos.y) else _no_place(e), "bad")
 		return
 	var o := lifted(); e.to = to; var by := _pilot()
 	if by: if e.queue <= 0.0: e.queue = time + 1.0; toast("The %s needs the cherub. %s is flying it" % [e.sub, by.name], "bad")
@@ -1056,7 +1060,7 @@ func _next_lift() -> void:
 ## A little into the field from the nearest rich cell, so that it does not come down on the rocks beside it. Not where the other one works.
 func _field(e: Ent) -> Vector2:
 	var avoid := []; for o: Ent in giants(): if o != e: avoid.append(o.to if o.lift > 0.0 else o.pos)
-	var k := spice.seek(e.pos, avoid); if k < 0: k = spice.seek(e.pos, []); if k < 0: return Vector2.INF
+	var k: int = parts.orders.seek(e, avoid); if k < 0: return Vector2.INF
 	var c := SpiceField.center(k); c += (Data.erg_center(spice.erg_at(c)) - c).limit_length(18.0)
 	for i in 60: var q := c + Vector2.from_angle(i * 2.4) * sqrt(i) * 9.0; if not terrain.is_rock(q.x, q.y) and _lands(q, _across(q), Data.GIANTS[e.sub], false, e): return q
 	return Vector2.INF
@@ -1141,7 +1145,10 @@ func _giant(e: Ent, dt: float) -> void:
 	if e.lift > 0.0 and _flown(e) or e.lift <= 0.0 and parts.dev.still: return
 	if e.lift > 0.0:
 		if e.lift < 0.3 and e.cd <= 0.0:   # somebody built there in the meantime: another place, or it waits in the air
-			e.cd = 2.0; var rocky := terrain.is_rock(e.to.x, e.to.y)
+			e.cd = 2.0; if not parts.orders.may(e, e.to):   # its goal was closed while it hung in the air
+				var other := _field(e); if not other.is_finite(): other = _yard(d, Vector2.INF, e)
+				if other.is_finite(): e.from = e.pos; e.to = other; e.lift = 0.8; e.span = 10.0 + e.pos.distance_to(other) / Data.AIRLIFTER.fly; return
+			var rocky := terrain.is_rock(e.to.x, e.to.y)
 			if not _lands(e.to, _across(e.to), d, rocky, e):
 				var to := _yard(d, Vector2.INF, e) if rocky else _field(e)
 				if to.is_finite(): e.from = e.pos; e.to = to; e.lift = 0.8; e.span = 10.0 + e.pos.distance_to(to) / Data.AIRLIFTER.fly
@@ -1155,6 +1162,7 @@ func _giant(e: Ent, dt: float) -> void:
 	if mod("harvesters") <= 0.0 and e.call <= 0.0 and hunter(e) == null: return   # the cherub that was called still comes
 	var rock := terrain.is_rock(e.pos.x, e.pos.y); var full: bool = e.hopper >= d.cap * 0.97 or d.home and e.hp < e.maxhp * 0.5; var top := pace(e.sub, e.hp / e.maxhp)
 	if e.queue > 0.0 and rock and terrain.is_rock(e.to.x, e.to.y): e.queue = 0.0   # it came home by itself
+	if not parts.orders.may(e, e.to): e.call = 0.0; e.queue = 0.0; e.to = e.pos if parts.orders.may(e, e.pos) else home(); if e.state != "unload": e.state = "seek"; e.cd = 0.0   # nobody fetches it for a field it may not work on
 	if e.queue > 0.0: _next_lift()
 	if e.call > 0.0:
 		e.call -= dt
@@ -1162,16 +1170,17 @@ func _giant(e: Ent, dt: float) -> void:
 	elif e.auto:
 		var o := hunter(e); var flee: bool = o != null and o.pos.distance_to(e.pos) < d.see or not rock and parts.wrath.near(e); if flee and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
 		if flee and e.queue > 0.0 and not rock: e.state = "home"   # nobody comes yet: stop digging, and drive if it can
+		if e.state in ["go", "dig"] and not parts.orders.may(e, e.target): e.state = "seek"; e.cd = 0.0
 		match e.state:
 			"seek", "idle":
 				e.dig = false
 				if full: e.state = "home"
 				elif e.cd <= 0.0 and e.queue <= 0.0:
 					e.cd = 5.0; var to := _field(e)
-					if not to.is_finite(): e.state = "home" if e.hopper > 0.0 and not rock else "idle"
+					if not to.is_finite(): e.state = "home" if (e.hopper > 0.0 or parts.orders.binds(e)) and not rock else "idle"
 					elif rock or to.distance_to(e.pos) > 90.0: _call_lifter(e, to)
 					else: e.target = to; e.state = "go"
-			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, top * 0.7, dt): e.state = "dig"; e.t = 1.0
+			"go": e.dig = spice.amount_at(e.pos) > 0.0 and parts.orders.may(e, e.pos); if _drive(e, e.target, top * 0.7, dt): e.state = "dig"; e.t = 1.0
 			"dig": e.dig = true; if e.t <= 0.0: e.state = "seek"
 			"home":
 				e.dig = false

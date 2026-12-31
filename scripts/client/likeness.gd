@@ -45,11 +45,19 @@ func _page() -> void:
 			_choices("Crown", Look.CROWN); if look[Look.CROWN] >= 5 and not look[Look.DYE]: _colours("Cloth", Look.BANDC)   # dyed, it goes with the robe
 			elif look[Look.CROWN] == 1: _colours("Cord", Look.CORD)
 			_choices("Light", Look.LIGHT); if Look.LIGHTS[look[Look.LIGHT]][0]: _colours("Colour", Look.LIGHTC)
-func _said(t: String, of: String) -> void:
-	var r := UI.h(10); r.custom_minimum_size.y = 24; r.add_child(UI.label(t, 15, UI.BONE, "body", 700)); r.add_child(UI.label(of, 15, UI.DIM)); body.add_child(r)
+func _said(t: String, of: String) -> Label:
+	var r := UI.h(10); r.custom_minimum_size.y = 24; r.add_child(UI.label(t, 15, UI.BONE, "body", 700)); var l := UI.label(of, 15, UI.DIM); r.add_child(l); body.add_child(r); return l
 func _choices(t: String, i: int, across := 7) -> void:
-	var l: Array = Look.CHOICES[i]; _said(t, l[look[i]][1]); var g := UI.grid(across, 6); body.add_child(g); var s := floorf((536.0 - 6.0 * (across - 1)) / across)
-	for k in l.size(): g.add_child(_picture(i, k, l[k][1], look[i] == k, _choose.bind(i, k), Vector2(s, s)))
+	var l: Array = Look.CHOICES[i]; var said := _said(t, l[look[i]][1]); var g := UI.grid(across, 6); body.add_child(g); var s := floorf((536.0 - 6.0 * (across - 1)) / across)
+	for k in l.size():
+		if not _locked(i, k): g.add_child(_picture(i, k, l[k][1], look[i] == k, _choose.bind(i, k), Vector2(s, s))); continue
+		# Not to be had yet: it can be pointed at and pressed, with a controller too, and says why
+		var tell := func(): said.text = LOST
+		var b := _picture(i, k, "%s. %s" % [l[k][1], LOST], false, tell, Vector2(s, s)); (b.get_child(0) as Control).modulate.a = 0.3; b.mouse_entered.connect(tell); b.mouse_exited.connect(func(): said.text = l[look[i]][1]); b.set_meta("locked", true)
+		var lock := UI.Lock.make(22); lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER); lock.offset_left = -11; lock.offset_top = -11; lock.offset_right = 11; lock.offset_bottom = 11; b.add_child(lock); g.add_child(b)
+## Choices that have to be earned, see `Look.LOCKED`. Whoever wears one keeps it.
+const LOST := "Lies in the lost treasury"
+func _locked(i: int, k: int) -> bool: var a: String = Look.LOCKED.get(i, {}).get(k, ""); return a != "" and look[i] != k and not a in Settings.achievements
 func _picture(i: int, k: int, t: String, on: bool, f: Callable, s: Vector2) -> Button:
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = s; b.tooltip_text = t; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; UI.faces(b, on); b.pressed.connect(func(): Sfx.play("click"); f.call())
 	var p := TextureRect.new(); p.texture = Look.picture(i, k); p.set_anchors_preset(Control.PRESET_FULL_RECT); p.offset_left = 4; p.offset_top = 4; p.offset_right = -4; p.offset_bottom = -4; p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(p); return b
@@ -74,6 +82,7 @@ func _put(i: int, v: int, slides := false) -> void:
 	if not slides or _last != i or _still > 1.5: _keep()   # one drag of a slider is one step back
 	_last = i if slides else -1; _still = 0.0; look[i] = v; _show()
 func _choose(i: int, v: int) -> void:
+	if _locked(i, v): return
 	if look[Look.DYE] and i == Look.robe(look): _keep(); _last = -1; look = Look.undyed(look); look[i] = v; _show(); _page()   # a colour for the robe takes the dye out
 	elif look[i] != v: _put(i, v); _page()
 func _keep() -> void:

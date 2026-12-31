@@ -116,6 +116,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	damage = "res://scripts/sim/parts/damage.gd",
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
+	scrolls = "res://scripts/sim/parts/scrolls.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -1837,7 +1838,8 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
-const FORMAT := 8
+## 9 after 0.6.2: the golden pot of manna, which the treasury of the scrolls brings home, is a new building.
+const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.
 const SHAPES := {psalms = TYPE_DICTIONARY, glut = TYPE_DICTIONARY, days = TYPE_INT, storming = TYPE_BOOL, great = TYPE_BOOL, raids_won = TYPE_INT, contracts = TYPE_ARRAY, rep = TYPE_ARRAY, finished = TYPE_BOOL, next_ent = TYPE_INT, ruins = TYPE_ARRAY, beds = TYPE_DICTIONARY, wrecks = TYPE_DICTIONARY, gifts = TYPE_DICTIONARY, gear = TYPE_DICTIONARY, pin = TYPE_ARRAY, goals = TYPE_ARRAY, hoard = TYPE_DICTIONARY, made = TYPE_DICTIONARY, parts = TYPE_DICTIONARY}

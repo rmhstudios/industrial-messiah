@@ -3,6 +3,7 @@ class_name Writings extends Part
 ## A writing belongs to the crew as research does: it is kept in `Sim.techs` under the recipe's own name, so saves and messages are as they were.
 ## The stronghold of a field holds its writings, a captain's keep the others: they are found when he falls for the first time. Where nobody can be driven out, in a
 ## world with *Swords into plowshares* or on ground that was settled before there were camps, they are learned at the scriptorium instead.
+## One marked `lost` is none of these: it has no field and lies in the lost treasury alone, see the part `scrolls`.
 
 var _fallen := {}   ## tower id -> seconds one of its watchmen has been missing while it is supplied and an enemy is near
 
@@ -27,15 +28,15 @@ func learn(id: String, by := "") -> bool:
 	return true
 ## The stronghold beside that field has fallen. 0, the squatters, hold none.
 func field(f: int) -> void:
-	for id in ids(): if Data.RECIPES[id].field == f and not Data.RECIPES[id].has("keep"): learn(id)
+	for id in ids(): if Data.RECIPES[id].get("field") == f and not Data.RECIPES[id].has("keep"): learn(id)
 
 ## The keep that holds a writing. The four stand beside the fields after those of the strongholds, in the same order.
 func _keep(id: String) -> KeepRules.Held:
-	var i: int = Data.RECIPES[id].field - Data.HELD.fields.size() - 1; var l: Array = s.parts.keep.list; return l[i] if Data.RECIPES[id].has("keep") and i >= 0 and i < l.size() else null
+	var i: int = Data.RECIPES[id].get("field", 0) - Data.HELD.fields.size() - 1; var l: Array = s.parts.keep.list; return l[i] if Data.RECIPES[id].has("keep") and i >= 0 and i < l.size() else null
 ## Those that the scriptorium teaches in this world, whatever the rank.
 func taught() -> Array:
 	var peace: bool = s.promise().get("mods", {}).get("raids", 1.0) <= 0.0
-	return ids().filter(func(id): return not s.techs.has(id) and (peace or (_keep(id) != null and _keep(id).never if Data.RECIPES[id].has("keep") else _settled(Data.RECIPES[id].field))))
+	return ids().filter(func(id): return not s.techs.has(id) and not Data.RECIPES[id].has("lost") and (peace or (_keep(id) != null and _keep(id).never if Data.RECIPES[id].has("keep") else _settled(Data.RECIPES[id].field))))
 func _settled(f: int) -> bool: return s.parts.strongholds.list.any(func(h): return h.q.id == Data.HELD.squat.size() + f - 1 and h.free == 2)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "writ": return false

@@ -152,6 +152,7 @@ func _obstacles() -> Array:
 	for p: Sim.P in s.players.values(): add.call(p.p2(), 1.5, 3.0)
 	for e: Sim.Ent in s.ents.values(): if e.kind in Data.DRIVEN or e.kind == "wreck": for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
 	for q: Vector2 in s.terrain.landmarks.values(): add.call(q, 8.0, 20.0)
+	if s.parts.has("scrolls"): for q: Array in s.parts.scrolls.held(): add.call(q[0], q[1], 20.0)
 	return l
 func _load(g: Rect2i, no: Array) -> float:
 	var r := Rect2(g); var n := 0.0; for q in no: if q[0].intersects(r): n += q[1]

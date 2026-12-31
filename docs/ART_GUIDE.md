@@ -102,7 +102,7 @@ A building of a higher tier keeps its body, its room and its shape to walk again
 
 ## Movement
 
-Drawn like an animated film: **poses change on twos**, twelve times a second, while the camera and the body's path stay smooth. Never put the camera, the ground under a foot or your own aim on twos.
+Poses change as often as the picture. *Drawn movement* in the settings puts them **on twos**, twelve times a second as in an animated film, while the camera and the body's path stay smooth. It is off by default: players took it for a low frame rate. So do not step new movement by `floor(TIME * 12.0)` either. Never put the camera, the ground under a foot or your own aim on twos.
 
 People have no recorded clips. `native/src/figures.rs` works out every pose from what the body is doing.
 
@@ -174,7 +174,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 - **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
 - **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
-- **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter on twos (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
+- **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
 - **Trees make way for giants.** They bow aside, fold up small and open again behind a harvester, a behemoth or a serpent. `Garden.GIANT` says how wide and long each is. People slide round trunks (`Garden.BOLE`, `NativeGarden.round`).
 - **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.
 - **Rivers** follow the slope. `NativeGarden.stream` works out the flow around banks once, `river.gdshader` drags strokes and foam along it.

@@ -10,12 +10,15 @@ var sub: SubViewport; var eye: Camera3D; var sheet: CanvasLayer; var mat: Shader
 var _k := 0; var _sum := 0.0; var _since := 0.0; var _span := 0.016; var fresh := true
 var _at := Transform3D.IDENTITY; var _was := Transform3D.IDENTITY; var _hub := Vector3.ZERO; var _hub_was := Vector3.ZERO
 var _look := Basis.IDENTITY; var _look_was := Basis.IDENTITY; var _yaw := 0.0; var _carry := 0.0   ## where the mouse points at each painting, and how far the world's last step turned that along: in a vehicle
+var pace := Pace.new(); var _last := 0; var _asked := 0   ## when the last drawn picture was begun, in µs, and the options it is all measured with
 
 func _ready() -> void:
 	process_priority = 90; Settings.changed.connect(_opts); _opts()
 func _exit_tree() -> void: _off(false)
 func _opts() -> void:
-	var to: int = 1 if w.title or DisplayServer.get_name() == "headless" else 1 + int(Settings.v.gen)
+	var h: int = Settings.v.hash(); if h != _asked: _asked = h; pace.reset(Settings.rests)   # a rest changes no option
+	var to: int = 1 if w.title or DisplayServer.get_name() == "headless" else 1 + Settings.made()
+	if to != n: _last = 0
 	if to > 1 and sub == null: _on()
 	elif to < 2: _off()
 	n = to; _k = n; Settings.shown = n
@@ -25,7 +28,7 @@ func _on() -> void:
 	var root := get_viewport(); sub = SubViewport.new(); sub.world_3d = root.find_world_3d(); sub.render_target_update_mode = SubViewport.UPDATE_DISABLED; sub.audio_listener_enable_3d = false; sub.gui_disable_input = true; sub.handle_input_locally = false; sub.size = wide(root.size); add_child(sub)
 	eye = Camera3D.new(); sub.add_child(eye); eye.current = true; fx = Flow.new(); eye.compositor = Compositor.new(); w.post_layer.reparent(sub)
 	sheet = CanvasLayer.new(); sheet.layer = 0; add_child(sheet); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; mat = ShaderMaterial.new(); mat.shader = load("res://shaders/between.gdshader"); r.material = mat; sheet.add_child(r)
-	mat.set_shader_parameter("pic", sub.get_texture()); root.disable_3d = true; Settings.scene = sub; _was = Transform3D.IDENTITY; _span = 0.016
+	mat.set_shader_parameter("pic", sub.get_texture()); root.disable_3d = true; Settings.scene = sub; Settings.world_ms = 0.0; _was = Transform3D.IDENTITY; _span = 0.016
 func _off(back := true) -> void:
 	if sub == null: return
 	Settings.scene = null; Settings.shown = 1; if is_inside_tree(): get_viewport().disable_3d = false
@@ -39,14 +42,27 @@ func across(x: float) -> float: return x if n < 2 else 0.5 + (x - 0.5) * get_vie
 
 ## Whether the world moves on in this frame, and by how much. Below 0: only the view does.
 func step(dt: float) -> float:
-	if n < 2: return dt
+	if n < 2:
+		if Settings.v.gen > 0: _judge()   # resting: it is still watched
+		return dt
 	_sum += dt; _k += 1; w.player.turn(dt); if sub.size != wide(get_viewport().size): _k = n
 	fresh = _k >= n; if not fresh: return -1.0
-	_k = 0; _yaw = w.player.yaw; var all := _sum; _sum = 0.0; return all
+	_k = 0; _judge(); _yaw = w.player.yaw; var all := _sum; _sum = 0.0; return all
+## Once for each drawn picture, by the clock on the wall: `dt` is slowed and hurried by `Engine.time_scale`. See `Pace`.
+func _judge() -> void:
+	if w.director or w.title or Settings.temp or Settings.away or Settings.calm or Settings.trying or (n < 2) != Settings.rests or DisplayServer.get_name() == "headless": pace.pause(); _last = 0; return
+	if pace.resting != Settings.rests: pace.reset(Settings.rests)   # a changed option has ended it, or it began in the world before
+	var now := Time.get_ticks_usec(); var ms := (now - _last) / 1000.0; var first := _last == 0; _last = now; if first: return
+	var hz := DisplayServer.screen_get_refresh_rate(); var beat := 1000.0 / (hz if hz > 0.0 else 60.0); var capped := Engine.max_fps > 0 and 1000.0 / Engine.max_fps > beat; if capped: beat = 1000.0 / Engine.max_fps
+	var want := 1 + int(Settings.v.gen); var took := Settings.world_ms if n > 1 else RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var say := pace.feed(ms, want, beat, took, capped); if say == 0: return
+	var why := ""
+	if say == 1: why = "drawn every %.1f ms, the screen wants %d pictures in %.1f ms" % [pace.seen, want, want * beat] if pace.seen > (want + 0.5) * beat else "the world takes %.1f ms, the frame rate limit gives a picture %.1f ms" % [pace.world, beat]
+	Settings.rest.call_deferred(say == 1, why)   # it frees nodes that this frame still uses
 ## After everything has moved: either the world is drawn once more, or the last painting follows the eye.
 func _process(dt: float) -> void:
 	if n < 2: return
-	if Settings.v.dynres or Settings.auto or w.director: _clock()
+	_clock()
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	if fresh: _draw(c, dt)
 	else: _follow(c, dt)

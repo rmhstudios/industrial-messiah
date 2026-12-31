@@ -52,7 +52,7 @@ func _place_of(id_: int) -> Vector3:
 	for i in range(0, near.size(), 6): if int(near[i]) == id_: return _at(i)
 	return Vector3.INF
 func step(dt: float) -> void:
-	_now += dt; view.twos = 12.0 if Settings.v.get("twos", true) else 0.0; _bits = view.step(dt, w.terrain.nat); near = view.seen(); var out: bool = not w.player.within
+	_now += dt; view.twos = 12.0 if Settings.v.drawn else 0.0; _bits = view.step(dt, w.terrain.nat); near = view.seen(); var out: bool = not w.player.within
 	for i in _mms.size():
 		var m := _mms[i]
 		m.visible = out and _bits >> i & 1 == 1; if m.visible: m.multimesh.buffer = view.buffer(i); m.multimesh.visible_instance_count = view.count(i)

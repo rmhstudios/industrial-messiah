@@ -12,8 +12,8 @@ tools/ready.sh                 # after adding a shader or kind of material: writ
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit with main merged in: CI only builds, this writes into the pull request that the tests pass
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
-tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd. What needs a world, windows, settings or the network: tests/client_test.gd
-tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
+tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
+tests/balance.sh               # campaign length for one person and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
@@ -22,7 +22,7 @@ tests/pad.sh                   # the same with a made-up controller, from the ma
 tests/ui.sh                    # opens every window without a screen, in seven sizes: nothing cut off, no letters over each other
 tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, a newer version, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
-tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
+tests/raid.sh                  # two bots alone against raids. The one that only swings wins the first and loses most from rank 5 on, the one that guards and parries wins 4 of 5. 2 minutes. `all`: every rank, judged strictly, 6 minutes: after a change to raids, raiders or blades. RANKS, WHO, HOUSES, TRIES, JOBS
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
@@ -67,7 +67,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `native/src/gait.rs`, `Player._physics` | How feet, momentum and slopes make a speed: hops, slides, dashes, ramps, walls. Numbers in `Data.GAIT`, tests in `tests/gait_test.gd`. Read "Swift feet" in `docs/ARCHITECTURE.md` |
 | `scripts/client/solid.gd`, `native/src/solid.rs` | Where bodies and the camera meet buildings: shapes made from the models. What counts as leaf or cloth: `Data.SOFT`. See "Buildings are solid where their models are" in `docs/ARCHITECTURE.md` |
-| `scripts/client/binds.gd`, `scripts/client/keys_page.gd` | Every key and mouse button by the name of its action, and the page where players choose their own. New key: one row in `ROWS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
+| `scripts/client/keys.gd`, `scripts/client/keys_page.gd` | `Binds`: every key by the name of its action, and the page where players choose their own. New key: one row in `ACTIONS`, never a `KEY_` in the game's code. Read "A key for the game itself" in `docs/ARCHITECTURE.md` |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/console.gd`, `scripts/cvars.gd`, `scripts/con_commands.gd`, `scripts/sim/parts/dev.gd` | The developer console: its window and keys, its language, what it does on this machine, what the host lets it do. Read "The console" in `docs/ARCHITECTURE.md` before adding a command |
 | `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
@@ -93,6 +93,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
 | `thopter` | wheel of eyes |
+| `dove`, `eagle`, `nest` (part `wings`) | silver dove, great eagle, nest. Never "ornithopter", and never only "dove": that is a beast players name |
 | `carryall`, `dock` | seraph, seraph perch |
 | `airlifter`, `lifter` | cherub, which carries the giants |
 | `orbital`, `seller` | Tower of Babel |
@@ -152,7 +153,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 ## Who does the work
 
 - **Opus plans and orchestrates.** It reads the code, writes the plan, splits the work, checks what comes back and commits.
-- **Subagents implement.** Those that work at the same time never share a file.
+- **Subagents on Sonnet 5.6 implement.** Say so when starting one (`model: sonnet`), else it runs on the model of whoever starts it. Those that work at the same time never share a file.
 - **Fable 5.2 helps with hard edge cases** and with problems that the others struggle to solve.
 
 ## Traps that have bitten us

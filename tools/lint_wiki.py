@@ -22,7 +22,7 @@ for f, t in text.items():
     elif os.path.basename(f) != 'README.md': bad.append(f'{f}: the first line must say what it was written from')
     if m:
         for s in m[1].split():
-            if not s.startswith('Data.') and not os.path.exists(s): bad.append(f'{f}: written from {s}, which is gone')
+            if not s.startswith(('Data.', 'Tiers.')) and not os.path.exists(s): bad.append(f'{f}: written from {s}, which is gone')
     for u in re.findall(r'\]\(([^)\s]+)\)', t) + re.findall(r'(?:src|href)="([^"]+)"', t):
         if re.match(r'[a-z]+:', u): continue
         path, _, a = u.partition('#'); q = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
@@ -41,5 +41,7 @@ bad += [f'{f}: no page shows it' for f in sorted(glob.glob(W + '/img/*')) if os.
 bad += [f'{p}: no page of {W} is written from it' for p in sorted(glob.glob('scripts/sim/parts/*.gd')) if p not in told.split()]
 names = re.findall(r'^(?:const|static var) ([A-Z][A-Z_]+)\b', open('scripts/data.gd', encoding='utf-8').read(), re.M)
 bad += [f'Data.{n}: no page of {W} is written from it' for n in names if n not in SKIP and n not in ('KEYS', 'IDX') and f'Data.{n}' not in told.split()]
+numbers = re.findall(r'^const ([A-Z][A-Z_]+)\b', open('scripts/tiers.gd', encoding='utf-8').read(), re.M)
+bad += [f'Tiers.{n}: no page of {W} is written from it' for n in numbers if f'Tiers.{n}' not in told.split()]
 for b in bad: print(b)
 print(f'wiki ok ({len(text)} pages)' if not bad else f'{len(bad)} faults in the wiki'); sys.exit(bool(bad))

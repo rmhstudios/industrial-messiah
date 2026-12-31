@@ -58,7 +58,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 |---|---|---|---|
 | client to host | `send_state`: position, view, pose, flags, what is steered, time, and last (index 12, 0 for none) the id of the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
-| host to client | people, what they steer and what holds them (`Wire.pack_people`): 24 bytes each on foot, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
+| host to client | people, what they steer and what holds them (`Wire.pack_people`): 25 bytes each on foot, one more while they do what only their weapon can, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`), 17 to 30 bytes each | once per tick, 10 Hz | 1, unreliable |
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
 | host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
@@ -80,11 +80,12 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `ate [name, gift, curse, seconds]`: whose bite was first. The slower one only hears that nothing was left | when it happens | 0, reliable |
 | client to host | carrying: `lift [peer]`, `set_down [pos]`, `throw [from, v, peer]`, both places in the frame of the hull from up on the Behemoth, `kick []`, `lay []`, `sell [tower]`. See `scripts/sim/parts/carry.gd` | on use | 0, reliable |
 | host to client | carrying: `kicked [peer, n]`, `loose [peer]`, `thrown [peer, by or 0, from, v]`, `sold [peer, by, tower]`. Only to whom it concerns: `missed [peer]`, the throw came too late, and `spat [tower]` | when it happens | 0, reliable |
+| both ways | birds: a client asks `dove []`, `eagle []`, `seize [raider, or minus the peer of a friend]`, `loose [m/s they go on with]`. The host says `borne [peer, by]` to all and `flung [m/s, by]` to the friend who falls. A raider in the claws has `state` "seized", and the slow state of the part `wings` says which eagle holds whom. See `scripts/sim/parts/wings.gd` | when it happens | 0, reliable |
 | client to host | jawbone: `smite [yaw, peers, ids]`, whom the swing met, friends and raiders. `smitten_as [by, "" or "parry"]`: how it went for you. See `scripts/sim/parts/jawbone.gd` | on use | 0, reliable |
 | host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
 | client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
-| client to host | games of the seventh day: `game_call [race, derby or hide]`, `game_join []`, `game_leave []`, `gate [i, seconds]`, `derby_out []`, `found [peer, seconds since]`, and `work_on []` to end the rest. See `scripts/sim/parts/games.gd` | on use. `gate`, `derby_out` and `found` again every half second until the host agrees | 0, reliable |
+| client to host | games of the seventh day: `game_call [race, derby, hide or contest]`, `game_join []`, `game_leave []`, `gate [i, seconds]`, `derby_out []`, `found [peer, seconds since]`, `flag_take [seconds since]`, `flag_home [seconds since]`, and `work_on []` to end the rest. See `scripts/sim/parts/games.gd` | on use. `gate`, `derby_out`, `found` and the two of the flag again every half second until the host agrees | 0, reliable |
 | host to client | `game [{id, phase, left, spot, seeker, who}]`: the game as it stands, `{}` when there is none. `who`: `[peer, score, out]` of everybody in it | when the phase, a player or a score changes | 0, reliable |
 | host to client | `gate_no [i]`: you cannot have been at that gate, as the host sees it. Only to whoever said so | when it happens | 0, reliable |
 | host to client | `game_end [id, names, seconds]`: who has won. Seconds only for a race that somebody finished, else 0 | when it ends | 0, reliable |

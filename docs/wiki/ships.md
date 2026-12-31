@@ -61,7 +61,7 @@ Goods from friends lie at the quay and are carried ashore bit by bit. How much a
 
 What was not used of that while no goods waited is made up for, up to 30 minutes of it. Goods you cannot use yet wait at the quay until you have the [research](research.md).
 
-What came ashore is for building, crafting by hand, research and vehicles, and is used before your own. The [stores](factory.md) show it behind your stock. You cannot sell it, put it on streams or send it on. Your own goods that come home go straight into your stores.
+What came ashore is for building, crafting by hand, research and vehicles, and is used before your own. The [stores](factory.md) show it behind your stock. You cannot sell it, put it on streams, send it on or give it as an offering for a [rank](manna-and-ranks.md). Your own goods that come home go straight into your stores.
 
 When you go over into [another garden](flood.md) your friends come along once you build a harbour there. Goods at the quay and ashore stay behind, and ships that still wait for an answer turn round and find you there.
 

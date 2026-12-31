@@ -54,7 +54,7 @@ func _without(there: Array) -> String:
 	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
 	if l.is_empty(): return "Somebody who has played here for an hour has to agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
 	var says := l if l.size() <= 3 else l.slice(0, 2); var here := s.players.values().map(func(p): return p.name.to_lower()); var twin := says.filter(func(n): return n.to_lower() in here)
-	return "Not without %s: the whole crew has to agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". That %s played here on another computer" % twin[0] if twin else "")
+	return "Not without %s: all must agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". %s played here on another PC" % twin[0] if twin else "")
 ## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
 func _answered(_i: int, v: Vote, who: String) -> void:
 	if phase != NONE or not s.finished: return
@@ -68,7 +68,7 @@ func _answered(_i: int, v: Vote, who: String) -> void:
 	_begin(keel, who); if s.kept_as != "": _tell_kept()
 ## Where the old garden is: with whoever runs the world, and a guest has it nowhere.
 func _tell_kept() -> void:
-	if s.dedicated: s.toast("Whoever runs the server keeps the old garden as \"%s\"" % s.kept_as, "faith"); return
+	if s.dedicated: s.toast("The server keeps the old garden as \"%s\"" % s.kept_as, "faith"); return
 	for p: Sim.P in s.players.values(): s.toast(("The old garden is kept as \"%s\"" if p.peer == 1 else s.players[1].name.replace("%", "%%") + " keeps the old garden as \"%s\"") % s.kept_as, "faith", p.peer)
 ## Nobody is asked while they fight.
 func heard(what: String, _who: String, _data: Array) -> void: if what == "raid": s.parts.votes.drop(KEY)
@@ -148,9 +148,9 @@ func _taken(no: Array) -> PackedInt32Array:
 ## [square of tiles, what it weighs]: people, vehicles, what one comes to look at, and ground that is kept.
 func _obstacles() -> Array:
 	var l := []; var add := func(c: Vector2, half: float, k: float) -> void: l.append([Rect2(c / Data.TILE - Vector2.ONE * half / Data.TILE, Vector2.ONE * half), k])
-	for k in s.fac.keep_out: add.call(k[0], k[1], NEVER)
+	for k in s.fac.keep_out: if k.size() < 4: add.call(k[0], k[1], NEVER)   # whoever holds ground is gone before the water comes
 	for p: Sim.P in s.players.values(): add.call(p.p2(), 1.5, 3.0)
-	for e: Sim.Ent in s.ents.values(): if e.kind in ["harvester", "thopter", "airlifter", "wreck"]: for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
+	for e: Sim.Ent in s.ents.values(): if e.kind in Data.DRIVEN or e.kind == "wreck": for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
 	for q: Vector2 in s.terrain.landmarks.values(): add.call(q, 8.0, 20.0)
 	return l
 func _load(g: Rect2i, no: Array) -> float:
@@ -180,7 +180,7 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
 	else: s.refund(Factory.price(b, s.covenant))
 	var on := b.item if Factory.beltlike(b) else ""; if on != "": s.refund({on: 1})
 	if not Factory.beltlike(b) and b.kind != "shell" and not b.kind in Factory.RAILS: s.refund(b.inv); s.refund(b.out)
@@ -286,7 +286,7 @@ func roam(e: Sim.Ent, dt: float) -> void:
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
 	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
-func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it is coming for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
+func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
 func _shun() -> void:
 	if s.level >= R.hunts or not s.promise().get("roam", false): return

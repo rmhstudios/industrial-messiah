@@ -53,7 +53,7 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", tally = "res://scripts/sim/parts/tally.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", tally = "res://scripts/sim/parts/tally.gd", caverns = "res://scripts/sim/parts/caverns.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -69,7 +69,8 @@ var foul := false                  ## nobody can drink: the waters are blood, se
 
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
-	terrain = Terrain.of(s); spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
+	terrain = Terrain.of(s); if terrain.nat.dug(): terrain.nat.dig_all(PackedInt32Array())   # another world on the same planet dug there
+	spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
 	for i in Data.ERGS.size(): claims.append(i == 0)
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	storage = {plate = 100, gear = 10}
@@ -113,8 +114,8 @@ func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q 
 func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
 ## On the ground or on the deck of the Behemoth, held by nothing: free to walk there, or where they fell. The numbers are those of `hold`.
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
-## Or at the head of a serpent, where sun and raiders reach them just as well.
-func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
+## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns nothing does.
+func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.below(p.pos.x)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
 func _over_head(at: Vector2) -> bool: return maxf(fac.water, terrain.level) - terrain.height(at.x, at.y) > Data.SWIM.head
 ## Whoever swims, or is anywhere above such water, is nobody to them. So no raid waits for somebody it cannot get at.
@@ -561,6 +562,7 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 ## Gives back what it cost and what lay in it. Why it has to stay, or "". Nobody takes down the hub or a hatch.
 func take_down(b: Factory.B) -> String:
 	if fac.held(b) != "": return fac.held(b)
+	if b.kind == "shaft" and parts.caverns.needed(b): return "Somebody is still down there"
 	if b.type == "track" and fac.rails.over(b.pos.x, b.pos.y): return "%s stands on it" % parts.chariots.of(fac.rails.over(b.pos.x, b.pos.y)).get("name", "")
 	if b.type in ["hub", "hatch"]: return ""
 	if Factory.given(b): gifts[b.type] = gifts.get(b.type, 0) + 1
@@ -574,12 +576,13 @@ func _built(b: Factory.B, count := true) -> void:
 	if b.kind == "thumper" and calm(): b.timer = 0.0
 	if b.type == "worm_pen": ach("worm_pen"); fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, -Data.PEN.empty, 0]))   # its worm moves in with the first feed, until then nothing can starve
 	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
+	if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.built(b)
 	if count: _count_buildings()
 func _count_buildings(known := true) -> void:
 	_pil = parts.land.pilgrims() + parts.multitude.home; _cap = hub_cap(); if known and _pil >= 50: ach("pilgrims")
 func _kill_building(b: Factory.B, violent := true) -> void:
 	if violent and b.type not in ["worm_pen", "thumper"]: ruins.append([b.type, b.pos, b.rot, b.recipe, b.filter, b.center()]); if ruins.size() > 80: ruins.pop_front()
-	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings()
+	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings(); if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.gone(b)
 	if b.type == "beacon": var o := fac.add("track", b.pos, 0); emit.call("badd", [o.id, o.type, o.pos, o.rot, o.hp, "", ""], 0)   # it stood on one
 	if violent:
 		stats.lost = stats.get("lost", 0) + 1; if not raid.is_empty(): raid.lost = raid.get("lost", 0) + 1
@@ -877,7 +880,7 @@ func _players(dt: float) -> void:
 		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < pack_max(p):
 			var f := o + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0; var ore := terrain.ore_at(f)
 			if ore != "":
-				p.macc += Data.HAND_ORE * dt
+				p.macc += Data.HAND_ORE * float(Data.ITEMS[ore].get("hard", 1.0)) * dt
 				if p.macc >= 1.0: p.macc -= 1.0; p.pack[ore] = p.pack.get(ore, 0) + 1; _obj("ore", 1); fx("chip", terrain.at(f))
 			elif sand:
 				var n := extract(f, Data.HAND_RATE * dt, 5.0); p.macc += n
@@ -909,7 +912,7 @@ func shaded(at: Vector3) -> bool:
 ## Sun and wells change slowly, so once a second is enough.
 func _suits() -> void:
 	for p: P in players.values():
-		p.inside = fac.indoors(Factory.tile(p.pos)); p.shade = p.inside or shaded(p.pos); var s := fac.store_near(p.p2(), 3.0); p.well = s != null and s.kind == "hub"; if fac.count.get("shack", 0) and p.well and s.center().distance_to(p.p2()) < 6.0: p.inside = true
+		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.below(p.pos.x); p.shade = p.inside or shaded(p.pos); var s := fac.store_near(p.p2(), 3.0); p.well = s != null and s.kind == "hub"; if fac.count.get("shack", 0) and p.well and s.center().distance_to(p.p2()) < 6.0: p.inside = true
 		if not p.well: for b: Factory.B in fac.of("windtrap"): if b.center().distance_to(p.p2()) < Data.WATER.trap and fac.sat > 0.1: p.well = true; break
 		if foul: p.well = false
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())

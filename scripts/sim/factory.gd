@@ -4,7 +4,7 @@ extends RefCounted
 ## The server ticks it. Clients keep an un-ticked mirror for placement checks and belt order.
 
 const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
-const LOGISTICS := ["belt", "splitter", "sorter", "tunnel"]
+const LOGISTICS := ["belt", "splitter", "sorter", "tunnel", "hoist"]
 const RAILS := ["track"]               ## kinds that carry chariots. Thousands of tiles, so they are no machines: nothing walks over them in a loop
 
 ## One building. Fast-changing numbers are read through to the native core on demand.
@@ -66,6 +66,7 @@ var worn := {}                         ## ids of what could be mended
 var struck := {}                       ## id -> B: hit since the crew was last told
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
+var vents := {}                         ## id -> hoist that stands in the caverns: air comes down through it
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
 var keep_out: Array = []              ## [middle, metres] or [middle, metres, why]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
 var water := -INF                      ## how high the flood stands, on both sides. What lies deeper than DROWN under it stands still, and nothing is built there
@@ -322,6 +323,26 @@ func stop_tile(b: B) -> Vector2i:
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 
+## Why it may not stand in the caverns, or may not lead there. "" if nothing of them is against it.
+func _cave(type: String, pos: Vector2i, deep: bool) -> String:
+	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	if deep and not type in Data.CAVERN.may: return "Not under the rock"
+	if not deep and type == "pillar": return "Only under the rock"
+	for y in n: for x in n:
+		var t := pos + Vector2i(x, y); var o := Data.other_end(t); var c := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE; var there := at(o)
+		if deep:
+			if not nat.hollow(t): return "Dig here first"
+			if nat.ceiling(c.x, c.y) - sim.terrain.height(c.x, c.y) < Data.TOP.get(type, 2.0): return "The rock is too low"
+			if there and there.kind == "shaft": return "The ladder stands here"
+		if type == "shaft":
+			if not nat.solid(o) and not nat.hollow(o): return "Too far from your landing"
+			if there: return "Something stands below it"
+		elif type == "hoist":
+			if not deep and not nat.hollow(o): return "Nothing is dug below it"
+			if there: return "Something stands %s it" % ("above" if deep else "below")
+			if deep: var no := _barred((Vector2(o) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
+			if deep and sim.terrain.wet(c.x - Data.CAVERN.aside * Data.TILE, c.y): return "Water stands above it"
+	return ""
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -331,13 +352,14 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): some = true; if q[0] == "floor": var no := can_shell("floor", q[1], 0); if no != "": return no
 		return "" if some else "Something is already here"
 	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
-	var decks := 0; var under := 0.0
+	var decks := 0; var under := 0.0; var deep := Data.below(pos.x * Data.TILE)
+	if deep or def.kind in ["shaft", "pillar", "hoist"]: var no := _cave(type, pos, deep); if no: return no
 	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
-		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
+		if not deep and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var no := _barred(p); if no: return no
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
@@ -374,7 +396,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
 	b.maxhp = b.def.hp; b.hp = b.maxhp
 	if id == 0: id = next_id
-	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO
+	b.id = id; next_id = maxi(next_id, id + 1); var out_: bool = b.def.get("safe", false) or Data.below(pos.x * Data.TILE); var keep := Vector2.ZERO
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
 		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear()
@@ -384,10 +406,11 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b)]))
+	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or out_ else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if Data.below(pos.x * Data.TILE) else _air(b)]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
+	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
 	if beltlike(b): belts += 1
 	elif b.kind in RAILS: rails.lay(pos.x, pos.y, type == "beacon")
 	else:
@@ -422,7 +445,7 @@ func remove(b: B) -> void:
 	if b.kind == "shell": nat.drop_wall(b.id); var k := key(b.type, b.pos, b.rot); nat.piece(k.x, k.y, k.z, false, false); shell.erase(k); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
-	if beltlike(b): belts -= 1
+	if beltlike(b): belts -= 1; vents.erase(b.id)
 	elif b.kind in RAILS: rails.lift(b.pos.x, b.pos.y)
 	else:
 		machines.erase(b); for k in [b.kind] if b.kind == b.type else [b.kind, b.type]: lists[k].erase(b)

@@ -12,13 +12,18 @@ const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Rail, Stop, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Rail, Stop, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "track" => Rail, "stop" => Stop, _ => Other } }
-    fn belt(self) -> bool { (self as u8) < 4 }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "track" => Rail, "stop" => Stop, _ => Other } }
+    fn belt(self) -> bool { (self as u8) < 5 }
+    /// Two of them with nothing between that anybody sees: a burrow goes along the ground, a hoist up out of the caverns.
+    fn pair(self) -> bool { matches!(self, Kind::Tunnel | Kind::Hoist) }
     /// Fills its tile and does nothing by itself.
     fn bare(self) -> bool { self.belt() || self == Kind::Rail }
 }
+
+/// A tile of the caverns, see caverns.rs.
+fn deep(x: i32) -> bool { crate::caverns::below(x as f32 * 2.0) }
 
 struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
 
@@ -112,6 +117,7 @@ impl NativeFactory {
                 for k in 1..7 { let o = self.at(b.x + d.0 * k, b.y + d.1 * k);
                     if o != NONE && self.b[o as usize].kind == Kind::Tunnel && self.b[o as usize].rot == b.rot && self.b[o as usize].link == NONE { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; break; } }
             }
+            if b.kind == Kind::Hoist { let o = self.at(b.x - crate::caverns::ASIDE, b.y); if o != NONE && self.b[o as usize].kind == Kind::Hoist { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; } }
             if b.kind.belt() { self.b[s as usize].next = self.at(b.x + d.0, b.y + d.1); }
         }
         for mi in 0..self.m.len() {
@@ -127,7 +133,7 @@ impl NativeFactory {
         let mut seen = vec![false; self.b.len()]; let mut chain = vec![];
         for &s in &ids {
             let mut c = s; chain.clear();
-            while c != NONE && self.b[c as usize].kind.belt() && !seen[c as usize] { seen[c as usize] = true; chain.push(c); let q = &self.b[c as usize]; c = if q.kind == Kind::Tunnel && self.entry[c as usize] { q.link } else { q.next }; }
+            while c != NONE && self.b[c as usize].kind.belt() && !seen[c as usize] { seen[c as usize] = true; chain.push(c); let q = &self.b[c as usize]; c = if q.kind.pair() && self.entry[c as usize] { q.link } else { q.next }; }
             self.order.extend(chain.iter().rev());
         }
     }
@@ -137,7 +143,7 @@ impl NativeFactory {
             let b = &self.b[i]; if b.item != 0 { return false; }
             match k {
                 Kind::Belt => if from != NONE && b.next == from && self.b[from as usize].kind.belt() && self.b[from as usize].next == s { return false; },
-                Kind::Tunnel => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
+                Kind::Tunnel | Kind::Hoist => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
                 _ => {}
             }
             let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; return true;
@@ -176,7 +182,7 @@ impl NativeFactory {
             let (item, next, rot, x, y) = (b.item, b.next, b.rot as i32, b.x, b.y);
             let ok = match b.kind {
                 Kind::Belt => next != NONE && self.accept(next, item, s),
-                Kind::Tunnel => { let l = self.b[i].link; if self.entry[i] { self.accept(l, item, s) } else { next != NONE && self.accept(next, item, s) } }
+                Kind::Tunnel | Kind::Hoist => { let l = self.b[i].link; if self.entry[i] { self.accept(l, item, s) } else { next != NONE && self.accept(next, item, s) } }
                 Kind::Splitter => { let from = self.b[i].from; let rr = self.rrs[i] as i32; let mut done = false;
                     for k in 0..4 { let d = (rr + k) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
                         if o == NONE || o == from || (self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { continue; }
@@ -263,8 +269,8 @@ impl NativeFactory {
     #[func] fn hinder(&mut self, id: i64, factor: f32) { let f = factor.clamp(0.0, 1.0); if let Some(m) = self.mach(id) { self.m[m].hinder = f; } else if let Some(&s) = self.slot_of.get(&id) { self.slow[s as usize] = f; } }
     /// No crafter begins anything that takes this item. What it holds of it stays, and what is under way gets done.
     #[func] fn forbid(&mut self, item: i64, on: bool) { if let Some(v) = self.no.get_mut(item.max(0) as usize) { *v = on; } }
-    /// Streams with something on them.
-    #[func] fn laden(&self) -> PackedInt32Array { PackedInt32Array::from((0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && self.b[i].item != 0).map(|i| self.id_of[i] as i32).collect::<Vec<_>>()) }
+    /// Streams with something on them, but for those in the caverns.
+    #[func] fn laden(&self) -> PackedInt32Array { PackedInt32Array::from((0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && self.b[i].item != 0 && !deep(self.b[i].x)).map(|i| self.id_of[i] as i32).collect::<Vec<_>>()) }
     /// The stream nearest to a place that is none of `but`, 0: there is none.
     #[func] fn stream_by(&self, x: f32, z: f32, but: PackedInt32Array) -> i64 {
         let far = |i: usize| ((self.b[i].x * 2 + 1) as f32 - x).powi(2) + ((self.b[i].y * 2 + 1) as f32 - z).powi(2); let but = but.as_slice();
@@ -286,7 +292,7 @@ impl NativeFactory {
     fn dry_streams(&mut self, land: Gd<NativeLand>, below: f32, part: i64, of: i64) -> PackedInt32Array {
         if self.topo { self.rebuild(); } let l = land.bind(); let r = l.reach().powi(2); let (n, of) = (self.b.len(), of.max(1) as usize); let part = (part.max(0) as usize).min(of - 1); let mut v = vec![];
         for i in n * part / of..n * (part + 1) / of {
-            let b = &self.b[i]; if !self.live[i] || b.kind != Kind::Belt { continue; } let (x, z) = ((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32);
+            let b = &self.b[i]; if !self.live[i] || b.kind != Kind::Belt || deep(b.x) { continue; } let (x, z) = ((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32);
             if l.life_at(x, z) < below && !self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= r) && !self.rooms.indoors(b.x, b.y) { v.push(self.id_of[i] as i32); }
         }
         PackedInt32Array::from(v)

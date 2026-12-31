@@ -82,6 +82,23 @@ static func stations(s: Sim, busy := true) -> void:
 			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
+## A shaft that is open above the largest hall it can reach, a dug way with pillars, seams with diggers, and a hoist. -> the shaft, the hall, both ends of the way.
+static func caverns(s: Sim) -> Array:
+	var nat := s.terrain.nat; var halls := Array(nat.halls()); halls.sort_custom(func(a, b): return Vector2(a.x - Data.CAVERN.aside * 2.0, a.z).length() < Vector2(b.x - Data.CAVERN.aside * 2.0, b.z).length()); var b: Factory.B; var hall := Vector3.ZERO
+	for h: Vector3 in halls:
+		for i in 400:
+			var t := Data.other_end(Factory.tile(h)) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.4); if b == null and s.fac.can_place("shaft", t) == "": b = s.fac.add("shaft", t, 0); hall = h
+		if b: break
+	b.recipe = Caverns.OPEN; s.parts.caverns._cut(Caverns.room(b)); var o := Factory.tile(Vector3(hall.x, 0, hall.z)); var t := o; var from := Vector2.ZERO; var pits := 0
+	for i in 40:
+		t.x += 1; if not nat.solid(t): continue
+		if from == Vector2.ZERO: from = Vector2(t) * 2.0 + Vector2(-3, 1)
+		s.parts.caverns._cut([t, t + Vector2i(0, 1)]); pits += 1; if pits % 4 == 0: put(s, "pillar", t)
+		if pits > 16: break
+	for v in s.terrain.ores: if Data.below(v.pos.x) and Vector2(hall.x, hall.z).distance_to(v.pos) < hall.y: put(s, "miner", Factory.tile(Vector3(v.pos.x, 0, v.pos.y)) - Vector2i.ONE)
+	for q in [[-2, 3], [3, -3], [0, -5]]: put(s, "lampstand", o + Vector2i(q[0], q[1]))
+	for q in [[-4, 0], [4, 2], [-1, 5], [5, -2], [-5, -3]]: if put(s, "hoist", o + Vector2i(q[0], q[1])): break
+	s._count_buildings(); return [b, hall, from, Vector2(t) * 2.0]
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
 	while true:

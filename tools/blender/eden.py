@@ -6,7 +6,7 @@ import kit, bmesh, models
 from kit import Model
 from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
-from detail import frustum, lamp, ladder, pipe
+from detail import frustum, lamp, ladder, pipe, ladder as rungs
 from mathutils import Vector, Matrix, noise, Quaternion
 from numpy import abs as np_abs, sin as np_sin, minimum as np_min, clip as np_clip, arctan2 as np_atan2
 kit.COL.update(scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
@@ -1061,6 +1061,36 @@ def tunnel(M):
         a = rng.uniform(.15, pi-.15); b = rng.uniform(-.9,.35); n = Vector((cos(a), b, sin(a))).normalized(); p = Vector((n.x*.95, -.32+n.y*.65, -.30+n.z*1.50)); x = side(n); y = n.cross(x)
         for k in range(5): q = k/5*tau+i; petal(M, ('sail','white','hull','lilac')[i % 4], p, x*cos(q)+y*sin(q)+n*.35, n, .17, .13, .15, .2, .3, 3, 2, .012)
         M.ball('sun', p+n*.03, .045, seg=6)
+@model
+def shaft(M):
+    """The mouth of a shaft: kerb stones round a dark well, three posts with a wheel over it, and the head of the ladder."""
+    M.fine = .5; M.floor = .4
+    for k in range(12): a = k*tau/12; M.box('marble' if k % 3 else 'concrete2', (1.52*cos(a),1.52*sin(a),-.35), (.42,.80,.72+.05*(k % 2)), rot=(0,0,math.degrees(a)), bevel=.05)
+    M.lathe('dark', (0,0,0), [(1.36,-.3),(1.36,.22),(1.30,.22),(1.26,-.28),(.02,-.29)], 28); rungs(M, (0,1.12,-.28), (0,1.36,1.25), .56, 'bark', (1,0,0))
+    top = Vector((0,0,3.05))
+    for k in range(3): a = k*tau/3+pi/6; f = Vector((1.62*cos(a),1.62*sin(a),-.4)); M.tube('barkwhite', [f, f.lerp(top, .5), top+(top-f)*.05], .085, 9, .065); M.lathe('gild', f+Vector((0,0,.45)), [(.02,0),(.14,.0),(.15,.06),(.11,.14)], 12)
+    M.tube('cloth2', [(.12*cos(q*.9),.12*sin(q*.9),2.84+q*.012) for q in range(24)], .028, 6); M.ball('gild', (0,0,3.24), .11, seg=12)
+    flywheel(M, (0,0,2.45), .26, .09, 'gild', 6); M.tube('cloth2', [(0,.26,2.45),(0,.26,-.25)], .022, 6); M.tube('cloth2', [(0,-.26,2.45),(0,-.26,.5)], .022, 6); M.lathe('leather', (0,-.26,.12), [(.02,0),(.17,.01),(.21,.34),(.18,.34),(.02,.06)], 16)
+@model
+def shaft_ladder(M):
+    """What hangs down into the hall: the ladder, with daylight falling round it."""
+    M.fine = .5; M.floor = .5; rungs(M, (0,.10,-.1), (0,-.34,4.6), .56, 'bark', (1,0,0)); [M.tube('cloth2', [(s*.28-.05,.10-.44*z/4.7,z),(s*.28+.05,.14-.44*z/4.7,z+.04)], .042, 6) for s in (-1,1) for z in (.6,1.5,2.4,3.3)]
+    for k in range(7): a = k*tau/7+.2; M.box('concrete2', (.62*cos(a),.62*sin(a),-.12), (.34,.30,.20), rot=(0,0,math.degrees(a)+13*k), bevel=.05)
+@model
+def pillar(M):
+    """1 Kings 7:15: a short pillar of brass on a stone, with lily work and a beam of cedar under the rock."""
+    M.fine = .4; M.floor = .35; frustum(M, 'concrete2', (0,0), (.52,.52), (.46,.46), -.4, .16, .03)
+    M.lathe('copper', (0,0,.14), [(.38,0),(.40,.06),(.31,.12),(.28,.20),(.255,1.95),(.30,2.0),(.30,2.05),(.24,2.10),(.02,2.10)], 24, lobes=12, depth=.05)
+    for z in (.36,2.12): M.lathe('gild', (0,0,z), [(.27,-.04),(.32,-.02),(.32,.02),(.27,.04)], 24)
+    [petal(M, 'gild', (.20*cos(k*tau/8),.20*sin(k*tau/8),2.16), (cos(k*tau/8),sin(k*tau/8),1.1), (-cos(k*tau/8),-sin(k*tau/8),1), .40, .22, .3, .45, .3, 5, 3, .02) for k in range(8)]
+    M.box('bark', (0,0,2.42), (1.70,.34,.20), bevel=.03); M.box('bark', (0,0,2.60), (.34,1.50,.18), bevel=.03); [M.box('gild', (s*.70,0,2.41), (.07,.37,.23), bevel=.01) for s in (-1,1)]
+@model
+def hoist(M):
+    """A bucket on a rope that runs through a ring of stone: the same at both ends."""
+    M.fine = .3; M.floor = .35; frustum(M, 'marble', (0,0), (.94,.94), (.90,.90), -.5, .20, .02); M.lathe('dark', (0,0,.18), [(.62,0),(.62,.05),(.50,.05),(.46,.01),(.02,.0)], 24); ring_(M, 'gild', (0,0,.24), (0,0,1), .60, .05, 28, 7)
+    for s in (-1,1): M.box('bark', (s*.78,0,.18), (.15,.24,1.10), taper=(1,.8), bevel=.02); M.lathe('gild', (s*.78,0,1.22), [(.13,-.06),(.14,.0),(.10,.08),(.02,.11)], 12)
+    M.tube('bark', [(-.80,0,1.14),(.80,0,1.14)], .055, 9); flywheel(M, (0,0,1.14), .20, .10, 'gild', 5); [M.tube('cloth2', [(0,y,1.14),(0,y,.2)], .02, 5) for y in (-.20,.20)]
+    M.lathe('leather', (0,-.20,.26), [(.02,0),(.14,.01),(.18,.28),(.15,.28),(.02,.05)], 14); ring_(M, 'gild', (0,-.20,.52), (0,0,1), .18, .018, 18, 5)
 @model
 def wall(M):
     M.box('marble', (0,0,-.8), (1.98,1.98,3.3), taper=(1,.52), bevel=.06); M.box('copper', (0,0,2.46), (1.98,1.26,.20), bevel=.05); M.box('marble', (0,0,2.64), (1.98,.80,.24), taper=(1,.6), bevel=.05); G = [Vector((-.99+1.98*k/10, .74, 1.92-.42*sin(k/10*pi))) for k in range(11)]; M.tube('stem', G, .075, 6)   # a garland that goes on from one piece to the next

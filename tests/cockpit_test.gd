@@ -80,9 +80,9 @@ func test_held_ride() -> void:
 
 ## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
 func test_online_words() -> void:
-	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
-	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/im/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
-	ok(Online.link("ABCD-EFGH") == Account.site + "/im/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
+	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/join/ABCD-EFGH", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
+	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
+	ok(Online.link("ABCD-EFGH") == Account.site + "/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
 	var word := "0f1e2d"; var sign_ := func(t: String, k: String) -> String: return t + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), t.to_utf8_buffer()))
 	var made := func(d: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(d).to_utf8_buffer()), k)
 	var d := {w = "w1", e = 3, u = "u1", i = "00ff00ff00ff00ff", n = "Zoë of Ur", x = 2000}; var t: String = made.call(d); ok(Online.vouch(t, word, "w1", 3, 1000.0) == {u = "u1", n = "Zoë of Ur", i = "00ff00ff00ff00ff"}, "a good ticket: %s" % Online.vouch(t, word, "w1", 3, 1000.0))

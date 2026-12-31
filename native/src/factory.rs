@@ -9,6 +9,9 @@ use rustc_hash::FxHashMap;
 const DIRS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 const ROOM_H: f32 = 4.0; // Data.ROOM_H
 const NONE: u32 = u32::MAX;
+const EVEN: u8 = 4; // no side of a stream comes first
+const FLOOR: f32 = 0.12; // however little power there is, nothing stands quite still, or what brings the fuel would never start again
+const WHILE: f32 = 100.0; // ticks over which the flow of a stream is told
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -33,7 +36,7 @@ struct Bld { prog: f32, speed: f32, next: u32, link: u32, from: u32, x: i32, y: 
 #[derive(Default)]
 struct Mach {
     slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
-    acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32, prey: f32, lure: f32, safe: bool,
+    acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32, prey: f32, lure: f32, safe: bool, group: u8,
     air: f32, pace: f32, gift: f32, luck: f32, hinder: f32,
     raised: bool,
 }
@@ -43,6 +46,31 @@ impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> 
         let lacks = rc.input.iter().any(|q| no[q.0 as usize] || self.inv[q.0 as usize] < q.1); if lacks { self.idle += dt; }
         if lacks || rc.output.iter().any(|q| self.out[q.0 as usize] >= (q.1 * 2).max(4)) { self.active = false; self.acc = 0.0; return false; }
         for q in &rc.input { self.inv[q.0 as usize] -= q.1; } self.busy = true; true
+    }
+}
+/// What a sorter sends straight on: these goods, a bit for each, or all but these.
+#[derive(Clone, Copy, Default)]
+struct Pick { these: u128, but: bool }
+impl Pick { fn takes(self, item: u8) -> bool { (self.these >> item & 1 == 1) != self.but } }
+/// What went over a conveyor of late. at: when the last one left, gap: ticks between it and the one before, came: when the one that lies there now got on.
+/// rate: goods a tick, below zero while there was but one. full: for what part of the time something lay there.
+#[derive(Clone, Copy)]
+struct Meter { rate: f32, full: f32, gap: f32, at: u32, came: u32, item: u8 }
+impl Default for Meter { fn default() -> Self { Meter { rate: -1.0, full: 0.0, gap: 0.0, at: 0, came: 0, item: 0 } } }
+impl Meter {
+    /// Each stretch between two goods counts for as long as it was, so an even flow reads the same at every moment.
+    fn mix(&self, gap: f32, busy: f32) -> (f32, f32) { let k = (-gap / WHILE).exp(); (self.rate * k + (1.0 - k) / gap, self.full * k + (1.0 - k) * (busy / gap).min(1.0)) }
+    fn pass(&mut self, now: u32, item: u8) {
+        let gap = (now - self.at) as f32; let busy = (now - self.came) as f32;
+        if self.item == 0 || gap > 3.0 * WHILE { *self = Meter { at: now, item, ..Default::default() }; return; }
+        (self.rate, self.full) = if self.rate < 0.0 { (1.0 / gap.max(1.0), (busy / gap.max(1.0)).min(1.0)) } else { self.mix(gap.max(1.0), busy) }; self.gap = gap; self.at = now; self.item = item;
+    }
+    /// Goods a tick and how full, as of now. here: something lies there.
+    fn read(&self, now: u32, here: bool) -> (f32, f32) {
+        let gap = (now - self.at) as f32; let busy = if here { (now - self.came) as f32 } else { 0.0 };
+        if self.item == 0 || gap > 3.0 * WHILE { return (0.0, here as i32 as f32); }
+        if self.rate < 0.0 { return (1.0 / gap.max(WHILE), if here { 1.0 } else { 0.0 }); }
+        if gap > self.gap { self.mix(gap, busy) } else { (self.rate, self.full) }
     }
 }
 /// Machines by place, for whoever keeps away from them: those that touch a square of 16 m. [x, z of the middle, half a side].
@@ -65,10 +93,10 @@ struct Wall { id: i64, level: f32, x: f32, z: f32 }
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeFactory {
-    b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>,
+    b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>, first: Vec<u8>, pick: Vec<Pick>, meter: Vec<Meter>, now: u32,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
-    dearer: f32, skill: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
+    dearer: f32, skill: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, share: [f32; 3], spice: Option<Gd<NativeSpice>>, used: Vec<i64>, pumped: i64,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
 }
@@ -145,11 +173,12 @@ impl NativeFactory {
         if k.belt() {
             let b = &self.b[i]; if b.item != 0 { return false; }
             match k {
+                Kind::Belt if self.yields(i, s, from) => return false,
                 Kind::Belt => if from != NONE && b.next == from && self.b[from as usize].kind.belt() && self.b[from as usize].next == s { return false; },
                 Kind::Tunnel | Kind::Hoist => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
                 _ => {}
             }
-            let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; return true;
+            let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; self.meter[i].came = self.now; return true;
         }
         if k == Kind::Rail || k == Kind::Stop && (from == NONE || !self.left_of(i, from as usize) || ![0, item].contains(&self.b[i].filter)) { return false; }
         let m = &mut self.m[self.mach_of[i] as usize]; let it = item as usize;
@@ -167,6 +196,41 @@ impl NativeFactory {
             _ => false,
         }
     }
+    fn beside(&self, i: usize, d: u8) -> u32 { let d = DIRS[(d & 3) as usize]; self.at(self.b[i].x + d.0, self.b[i].y + d.1) }
+    /// Whether what lies on conveyor `f` would go to `to`.
+    fn sends(&self, f: u32, to: u32) -> bool {
+        let i = f as usize; let b = &self.b[i];
+        match b.kind {
+            Kind::Belt => b.next == to, Kind::Tunnel | Kind::Hoist => if self.entry[i] { b.link == to } else { b.next == to },
+            Kind::Splitter => b.from != to && (0..4).any(|d| self.beside(i, d) == to),
+            Kind::Sorter => if self.pick[i].takes(b.item) { b.next == to } else { self.beside(i, b.rot + 1) == to || self.beside(i, b.rot + 3) == to },
+            _ => false,
+        }
+    }
+    /// Something lies on conveyor `f` that wants to go to `to` in this very tick.
+    fn presses(&self, f: u32, to: u32) -> bool { let i = f as usize; let b = &self.b[i]; b.item != 0 && self.slow[i] > 0.0 && b.prog + b.speed * self.slow[i] >= 0.999 && self.sends(f, to) }
+    /// Another side of this conveyor comes first, and something waits there.
+    fn yields(&self, i: usize, s: u32, from: u32) -> bool { if self.first[i] >= EVEN { return false; } let f = self.beside(i, self.b[i].rot + self.first[i]); f != NONE && f != from && self.b[f as usize].kind.belt() && self.presses(f, s) }
+    /// The exit of a splitter that comes first is on the move. What came waits for it, unless more is pressing in behind: then that would hold up the others.
+    fn bides(&self, i: usize, s: u32, o: u32) -> bool {
+        let q = &self.b[o as usize]; q.kind.belt() && q.item != 0 && q.prog < 1.0 && self.slow[o as usize] > 0.0 && !(0..4).any(|d| { let f = self.beside(i, d); f != NONE && f != o && if self.b[f as usize].kind.belt() { self.presses(f, s) } else { f == self.b[i].from } })
+    }
+    /// How many bring goods onto this conveyor, and the one conveyor that does, if it is only one.
+    fn feeders(&self, s: u32) -> (usize, u32) {
+        let i = s as usize; let (mut n, mut one) = (0, NONE); if self.b[i].kind.pair() && !self.entry[i] && self.b[i].link != NONE { return (1, self.b[i].link); }
+        for d in 0..4 {
+            let f = self.beside(i, d); if f == NONE || self.b[i].next == f { continue; } let q = &self.b[f as usize];
+            let gives = match q.kind { Kind::Belt | Kind::Tunnel | Kind::Hoist => q.next == s && !self.entry[f as usize], Kind::Splitter => true, Kind::Sorter => q.rot != d, _ => { let m = self.mach_of[f as usize]; m != NONE && self.m[m as usize].outs.contains(&s) } };
+            if gives { n += 1; one = if q.kind.belt() { f } else { NONE }; }
+        }
+        (n, if n == 1 { one } else { NONE })
+    }
+    /// The stretch of stream around a conveyor in which everything that goes in at one end comes out at the other.
+    fn stretch(&self, s: u32) -> Vec<u32> {
+        let plain = |s: u32| matches!(self.b[s as usize].kind, Kind::Belt | Kind::Tunnel | Kind::Hoist); let mut v = vec![s]; if !plain(s) { return v; }
+        let mut c = s; while v.len() < 24 { c = self.feeders(c).1; if c == NONE || !plain(c) || v.contains(&c) { break; } v.push(c); }
+        let mut c = s; while v.len() < 48 { let i = c as usize; c = if self.entry[i] { self.b[i].link } else { self.b[i].next }; if c == NONE || !plain(c) || v.contains(&c) || self.feeders(c).0 != 1 { break; } v.push(c); } v
+    }
     /// Whether a conveyor lies on the left of a stop that looks at its track.
     fn left_of(&self, stop: usize, belt: usize) -> bool {
         let (a, b) = (&self.b[stop], &self.b[belt]); let n = self.m[self.mach_of[stop] as usize].size; b.kind.belt() && match (a.rot + 3) % 4 { 0 => b.x == a.x + n, 1 => b.y == a.y + n, 2 => b.x == a.x - 1, _ => b.y == a.y - 1 }
@@ -178,6 +242,7 @@ impl NativeFactory {
     }
     fn flush(&mut self, mi: usize, item: u8) { while self.m[mi].out[item as usize] > 0 && self.emit(mi, item) { self.m[mi].out[item as usize] -= 1; } }
     fn belts(&mut self) {
+        self.now += 1;
         for oi in 0..self.order.len() {
             let s = self.order[oi]; let i = s as usize; let b = &mut self.b[i];
             let slow = self.slow[i]; if b.item == 0 || slow == 0.0 { continue; }
@@ -186,32 +251,36 @@ impl NativeFactory {
             let ok = match b.kind {
                 Kind::Belt => next != NONE && self.accept(next, item, s),
                 Kind::Tunnel | Kind::Hoist => { let l = self.b[i].link; if self.entry[i] { self.accept(l, item, s) } else { next != NONE && self.accept(next, item, s) } }
-                Kind::Splitter => { let from = self.b[i].from; let rr = self.rrs[i] as i32; let mut done = false;
-                    for k in 0..4 { let d = (rr + k) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
+                Kind::Splitter => { let from = self.b[i].from; let rr = self.rrs[i] as i32; let mut done = false; let mut bides = false;
+                    if self.first[i] < EVEN { let d = (rot + self.first[i] as i32) % 4; let o = self.beside(i, d as u8);
+                        if o != NONE && o != from && !(self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { done = self.accept(o, item, s); bides = !done && self.bides(i, s, o); } }
+                    if !done && !bides { for k in 0..4 { let d = (rr + k) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
                         if o == NONE || o == from || (self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { continue; }
-                        if self.accept(o, item, s) { self.rrs[i] = ((d + 1) % 4) as u8; done = true; break; } }
+                        if self.accept(o, item, s) { self.rrs[i] = ((d + 1) % 4) as u8; done = true; break; } } }
                     done }
-                Kind::Sorter => if item == self.b[i].filter { next != NONE && self.accept(next, item, s) } else { let rr = self.rrs[i] as i32; let mut done = false;
+                Kind::Sorter => if self.pick[i].takes(item) { next != NONE && self.accept(next, item, s) } else { let rr = self.rrs[i] as i32; let mut done = false;
                     for k in 0..2 { let d = (rot + if (rr + k) % 2 == 0 { 1 } else { 3 }) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
                         if o == NONE || (self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { continue; }
                         if self.accept(o, item, s) { self.rrs[i] = ((rr + k + 1) % 2) as u8; done = true; break; } }
                     done },
                 _ => false,
             };
-            if ok { let b = &mut self.b[i]; b.item = 0; b.prog = 0.0; }
+            if ok { let b = &mut self.b[i]; b.item = 0; b.prog = 0.0; self.meter[i].pass(self.now, item); }
         }
     }
     fn power(&mut self, dt: f32, storm: f32, sun: f32) {
-        let (mut g, mut d) = (0f32, 0f32);
+        let (mut g, mut need) = (0f32, [0f32; 3]);
         for m in &mut self.m {
             if m.stands() { m.active = false; continue; }
             match self.b[m.slot as usize].kind {
                 Kind::Wind => g += m.power * (1.0 + storm * 0.8) * m.go(), Kind::Solar => g += m.power * sun * m.hinder,
                 Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; self.used[m.burn as usize] += 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0); g += m.power * m.hinder; } }
-                k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { d -= m.power * if m.active || matches!(k, Kind::Other | Kind::Supplied) { 1.0 } else { 0.2 } },
+                k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { need[m.group as usize] -= m.power * if m.active || matches!(k, Kind::Other | Kind::Supplied) { 1.0 } else { 0.2 } },
             }
         }
-        d *= 1.0 + self.dearer; self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(0.12) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
+        // Each group takes what it needs before the next one gets any. With all of them in one it is as if there were none.
+        let mut left = g; for k in 0..3 { need[k] *= 1.0 + self.dearer; self.share[k] = if need[k] <= left { 1.0 } else { left / need[k] }; left = (left - need[k]).max(0.0); }
+        let d: f32 = need.iter().sum(); self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(FLOOR) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
         for m in &mut self.m { m.load = l; }
     }
     fn craft(&mut self, mi: usize, dt: f32) {
@@ -226,6 +295,7 @@ impl NativeFactory {
             m.luck += m.gift; if m.luck >= 1.0 { m.luck -= 1.0; if let Some(q) = rc.output.first() { m.out[q.0 as usize] += 1; self.made[q.0 as usize] += 1; } }
         }
     }
+    fn power_to(&self, mi: usize) -> f32 { self.share[self.m[mi].group as usize].max(FLOOR) }
     fn mach(&self, id: i64) -> Option<usize> { self.slot_of.get(&id).map(|&s| self.mach_of[s as usize]).filter(|&m| m != NONE).map(|m| m as usize) }
 }
 
@@ -236,7 +306,7 @@ impl NativeFactory {
     /// recipes: [[seconds, [item, n, item, n], [item, n]], ...] with 1-based item indices.
     #[func]
     fn setup(&mut self, items: i64, recipes: VarArray, spice: Gd<NativeSpice>, raw: i64) {
-        self.items = items as usize + 1; self.spice = Some(spice); self.raw_item = raw; self.sat = 1.0; self.storage = vec![0; self.items]; self.no = vec![false; self.items]; self.made = vec![0; self.items]; self.sold = vec![0; self.items]; self.used = vec![0; self.items];
+        self.items = items as usize + 1; self.spice = Some(spice); self.raw_item = raw; self.sat = 1.0; self.share = [1.0; 3]; self.storage = vec![0; self.items]; self.no = vec![false; self.items]; self.made = vec![0; self.items]; self.sold = vec![0; self.items]; self.used = vec![0; self.items];
         let pairs = |v: PackedInt32Array| v.as_slice().chunks(2).map(|c| (c[0] as u8, c[1])).collect::<Vec<_>>();
         self.recipes = recipes.iter_shared().map(|r| { let r = r.to::<VarArray>(); Recipe { time: r.at(0).to::<f64>() as f32, input: pairs(r.at(1).to()), output: pairs(r.at(2).to()) } }).collect();
     }
@@ -245,11 +315,11 @@ impl NativeFactory {
     fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
         let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
         let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: rot as u8, filter: 0 };
-        let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.b.len() as u32 - 1 };
-        let i = s as usize; self.slow[i] = 1.0; self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
+        let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.first.push(EVEN); self.pick.push(Pick::default()); self.meter.push(Meter::default()); self.b.len() as u32 - 1 };
+        let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.bare() {
             self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, raised: n.get(11).is_some_and(|v| *v > 0.0) });
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0) });
         }
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
@@ -319,6 +389,36 @@ impl NativeFactory {
     #[func] fn id_at(&self, x: i64, y: i64) -> i64 { let s = self.at(x as i32, y as i32); if s == NONE { 0 } else { self.id_of[s as usize] } }
     #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
+    /// What a sorter sends straight on, or what it does not.
+    #[func] fn set_pick(&mut self, id: i64, items: PackedInt32Array, but: bool) { if let Some(&s) = self.slot_of.get(&id) { self.pick[s as usize] = Pick { these: items.as_slice().iter().filter(|&&i| i > 0 && i < 128).fold(0, |a, &i| a | 1u128 << i), but }; } }
+    /// The side that comes first, in quarter turns to the right of where it runs: of a splitter an exit, of a conveyor where goods come in. -1: none.
+    #[func] fn set_first(&mut self, id: i64, side: i64) { if let Some(&s) = self.slot_of.get(&id) { self.first[s as usize] = if (0..4).contains(&side) { side as u8 } else { EVEN }; } }
+    /// The sides on which conveyors and machines bring goods onto this one, or of a splitter those on which something takes them, a bit for each, as in `set_first`.
+    #[func] fn sides_of(&mut self, id: i64) -> i64 {
+        if self.topo { self.rebuild(); } let Some(&s) = self.slot_of.get(&id) else { return 0 }; let i = s as usize; let b = &self.b[i]; let mut r = 0;
+        for k in 0..4u8 {
+            let d = (b.rot + k) % 4; let o = self.beside(i, d); if o == NONE { continue; } let q = &self.b[o as usize];
+            let yes = if b.kind == Kind::Splitter { if q.kind.belt() { q.rot != (d + 2) % 4 } else { matches!(q.kind, Kind::Hub | Kind::Crate | Kind::Seller | Kind::Crafter | Kind::Burner | Kind::Stop) } }
+                else { b.next != o && match q.kind { Kind::Belt | Kind::Tunnel | Kind::Hoist => q.next == s && !self.entry[o as usize], Kind::Splitter => true, Kind::Sorter => q.rot != d, _ => false } };
+            if yes { r |= 1 << k; }
+        }
+        r
+    }
+    /// Which group of three gets its power before the others: 0 first, 2 last.
+    #[func] fn set_group(&mut self, id: i64, group: i64) { if let Some(m) = self.mach(id) { self.m[m].group = group.clamp(0, 2) as u8; } }
+    /// How much of what it needs each group gets.
+    #[func] fn shares(&self) -> PackedFloat32Array { PackedFloat32Array::from(&self.share[..]) }
+    /// What flows there: goods a minute, how full it is from 0 to 1, and then every kind of good, the most frequent first. Told of the whole stretch without a fork.
+    #[func] fn reading(&mut self, id: i64) -> PackedFloat32Array {
+        if self.topo { self.rebuild(); } let Some(&s) = self.slot_of.get(&id) else { return PackedFloat32Array::new() }; if !self.b[s as usize].kind.belt() { return PackedFloat32Array::new(); }
+        let all = self.stretch(s); let (mut rate, mut full) = (0.0, 0.0); let mut n = vec![0; self.items];
+        for &c in &all {
+            let (b, m) = (&self.b[c as usize], &self.meter[c as usize]); let q = m.read(self.now, b.item != 0); rate += q.0; full += q.1;
+            if b.item != 0 { n[b.item as usize] += 1; } if m.item != 0 && self.now - m.at < WHILE as u32 { n[m.item as usize] += 1; }
+        }
+        let k = 1.0 / all.len() as f32; let mut goods: Vec<usize> = (1..self.items).filter(|&i| n[i] > 0).collect(); goods.sort_by_key(|&i| std::cmp::Reverse(n[i]));
+        let mut v = vec![rate * k * 600.0, full * k]; v.extend(goods.iter().map(|&i| i as f32)); PackedFloat32Array::from(v)
+    }
     /// A port leaves this many of its item in the hub.
     #[func] fn set_keep(&mut self, id: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].cap = n.max(0) as i32; } }
     /// All of it asks for so many times the power.
@@ -376,10 +476,9 @@ impl NativeFactory {
     fn tick(&mut self, dt: f32, stock: PackedInt32Array, cap: i64, boost: f32, storm: f32, sun: f32, drill: f32) -> PackedInt32Array {
         if self.topo { self.rebuild(); }
         self.storage = dict_vec(&stock, self.items); self.cap = cap as i32; self.belts(); self.power(dt, storm, sun);
-        let k = self.sat * boost; let spice = self.spice.clone(); let raw = self.raw_item as usize;
+        let spice = self.spice.clone(); let raw = self.raw_item as usize;
         for mi in 0..self.m.len() {
-            let slot = self.m[mi].slot as usize; if self.m[mi].stands() { continue; }
-            let k = if self.m[mi].raised { k * (1.0 + self.skill) } else { k };
+            let slot = self.m[mi].slot as usize; if self.m[mi].stands() { continue; } let sat = self.power_to(mi); let k = sat * boost * if self.m[mi].raised { 1.0 + self.skill } else { 1.0 };
             match self.b[slot].kind {
                 Kind::Crafter => { let m = &self.m[mi]; let quick = if m.rate > 0.0 { m.rate } else { 1.0 }; self.craft(mi, dt * k * m.go() * quick) } // the first tier has no rate
                 Kind::Miner => {
@@ -401,7 +500,7 @@ impl NativeFactory {
                 }
                 Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > self.m[mi].cap && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }
                 Kind::Seller => {
-                    let sat = self.sat; let items = self.items; let m = &mut self.m[mi]; m.timer = (m.timer + dt * 10.0 * sat).min(4.0); m.active = m.total > 0;
+                    let items = self.items; let m = &mut self.m[mi]; m.timer = (m.timer + dt * 10.0 * sat).min(4.0); m.active = m.total > 0;
                     while m.timer >= 1.0 { m.timer -= 1.0; if m.total == 0 { continue; } for q in 0..items { let it = (m.rr as usize + q) % items; if m.inv[it] > 0 { m.inv[it] -= 1; m.total -= 1; m.rr = (it as u32 + 1) % items as u32; self.sold[it] += 1; self.used[it] += 1; self.auto_sold += 1; break; } } }
                 }
                 _ => {}

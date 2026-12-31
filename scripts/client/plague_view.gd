@@ -224,7 +224,7 @@ func kindle(id: int) -> void: _find = 0.0; _kindled[id] = 0.0; var at: Vector3 =
 
 ## Those that burn, by their number, the nearest first, as many as there are flames for.
 func _burning(c: Vector3) -> Dictionary:
-	var l := []; if w.st.get("sat", 1.0) > 0.3: for b: Factory.B in w.fac.of("lamp"): if b.data.has("xf") and not w.builds.young.has(b.id) and f.burns(b.id): l.append([b.data.xf.origin.distance_squared_to(c), b.data.xf, b.id])
+	var l := []; for b: Factory.B in w.fac.of("lamp"): if w.fed(b) > 0.3 and b.data.has("xf") and not w.builds.young.has(b.id) and f.burns(b.id): l.append([b.data.xf.origin.distance_squared_to(c), b.data.xf, b.id])
 	var up: Dictionary = w.feature("village").lamps(); for i: int in up: if f.burns(i): l.append([up[i].origin.distance_squared_to(c), up[i], i])
 	l.sort_custom(func(x, y): return x[0] < y[0]); var r := {}; for x in l.slice(0, FIRES): r[x[2]] = x[1]
 	return r

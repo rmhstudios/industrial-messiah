@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -52,7 +52,18 @@ All three take goods straight from a machine only if they face away from it. You
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
 - Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. If you change it, everything inside goes back to your stores, also above the limit: what it had taken in, the piece it was at and what was finished.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
-- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Sapphire and onyx in the [caverns](caverns.md) come at a fifth of that. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+
+**Reading a machine.** Look at it from close by, or point at it from above. A card under its name shows:
+
+- **What it makes** from what, and how many a minute out of how many it could with full power and all its goods. The number is the mean of the last 20 seconds, so it follows a change slowly.
+- **What is inside**, on the left what it takes in, on the right what waits to leave. A red number is too little for the next piece.
+- **Its power.** In red when it gets less than it asks for. Flowers and fires show what they give, fires also how long their fuel lasts.
+- **Whether something slows it**, such as a plague.
+
+Fields, vineyards, beehives and sheepfolds show the same. Chests, chariot stops, harvester pads and supplied defences show what they hold, and a wellhouse how much of its good is in your stores.
+
+![A craftsmen's hall that needs glass. The card below the name shows copper wire and glass turned into circuits, 0 of 17 a minute, 9 wire and no glass inside, power 2 kW](img/readout.jpg)
 
 A sign floats over a machine that has stood still for a few seconds, and looking at it says why:
 

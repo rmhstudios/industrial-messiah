@@ -70,7 +70,7 @@ func joined(_p: Sim.P) -> void: _look()
 ## Did the crew build there before the works came?
 func _built(w: Works) -> bool:
 	var r := int(D.room / Data.TILE); var m := Vector2i((w.q.at / Data.TILE).floor())
-	for y in range(-r, r + 1): for x in range(-r, r + 1): if x * x + y * y <= r * r and s.fac.nat.id_at(m.x + x, m.y + y): return true
+	if s.fac.nat.first_in(m.x, m.y, r): return true
 	return s.fac.shell.keys().any(func(k): return k.z == 0 and Vector2(k.x - m.x, k.y - m.y).length() <= r)
 func _people(at: Vector2, far: float) -> int: return s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(at) < far).size()
 

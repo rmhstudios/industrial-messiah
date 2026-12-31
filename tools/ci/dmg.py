@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dmg.py IN OUT.dmg : packs a raw disk image as macOS does (UDZO): pieces of 256 KB, each deflated for itself, then a list of them, then 512 bytes that say where it is.
 A Mac opens it only if those say that it is one volume (kind 2) and the list calls it number 0, and it stumbles over the short form for an empty piece. So every piece is deflated.
-Made here because Macs at GitHub are often not to be had, and a release must not wait for one. Whether a real one opens it: .github/workflows/disk.yml."""
+Made here because Macs at GitHub are often not to be had, and a release must not wait for one. Whether a real one opens it: `disk` in .github/workflows/build.yml."""
 import hashlib, plistlib, struct, sys, zlib
 from concurrent.futures import ThreadPoolExecutor
 from itertools import islice

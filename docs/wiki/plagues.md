@@ -40,7 +40,7 @@ Frogs sit on your streams, and a stream with a frog on it stands still. They com
 
 ![A swarm of locusts round the wind flowers](img/locusts.jpg)
 
-The swarm sits on wind flowers, great sunflowers and dew lilies. Those under it, in a circle of 20 m, give a tenth of what they give otherwise. After 40 seconds it goes to the next place. If you have no such flowers, this plague does not come.
+The swarm sits on wind flowers, great sunflowers, dew lilies, wheat fields and vineyards. Those under it, in a circle of 20 m, give a tenth of what they give otherwise. After 40 seconds it goes to the next place. If you have none of these, this plague does not come.
 
 Once the swarm has sat for 5 seconds, any of these drives it off:
 
@@ -62,7 +62,7 @@ Seven lampstands have to burn at once within 60 m of home, and they need power. 
 
 ![A river in the plague of blood: clear round a healed spring, red beyond](img/blood.jpg)
 
-Nobody can drink, dew lilies give no water, and machines that need water stand still. Serpents in a basket get no hungrier meanwhile. Three springs in the river nearest home are marked. Each needs 10 bitter wood.
+Dew lilies give no water, and machines that need water stand still. Serpents in a basket get no hungrier meanwhile. Three springs in the river nearest home are marked. Each needs 10 bitter wood.
 
 1. Get the wood. Press **E** at any tree for 10 pieces, once from each tree. Or buy 10 at a trade mast for 600 talents, more for a bigger crew. You can carry 30.
 2. Go within 6 m of a spring and cast the wood in.

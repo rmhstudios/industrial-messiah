@@ -17,7 +17,7 @@ var sim: Sim; var dedicated := false; var online := false; var save_name := ""; 
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var _nth := 0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## a world for artwork, tools/trailer/still.gd: never saved, never open to others
-var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
+var halt := false   ## Time stands still. Only alone: while the menu is open, see `hud.alone`, or by the console
 ## Set while we are in a world that lives on the site, or on the way into one: Online. It decides then who comes in, what becomes of a dead line and what
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""
@@ -252,7 +252,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 9
+const WIRE := 10
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
@@ -323,13 +323,13 @@ func _over(id: int, act: String, args: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p: p.seq += 1
 func send(act: String, args := []) -> int:
 	sent += 1
-	if sim: sim.request(1, act, args); _soon = true
+	if sim: sim.request(1, act, args); _soon = _soon or act != "flow"   # to look at something changes nothing, so nobody needs a new state for it
 	elif _linked(): _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
 	if sim == null: return
 	var id := multiplayer.get_remote_sender_id(); if _deaf.has(id): _over(id, act, args); return
-	sim.request(id, act, args); _soon = true
+	sim.request(id, act, args); _soon = _soon or act != "flow"
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
 ## the Behemoth on whose deck they walk or 0, and if they like the weapon in hand (`Arms.byte`) and what only it is doing]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.
@@ -470,7 +470,9 @@ func _process(dt: float) -> void:
 	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if keeper and keeper.stands_still(): return
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
-	if halt and not online: _said(saver.poll()); return
+	if halt and not online:   # what stands in an open window follows all the same: who has signed in, a rule just changed
+		_said(saver.poll()); _ts += dt; if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state()
+		return
 	if _rest(): _said(saver.poll()); _beacon(real); return
 	var most := maxi(4, ceili(Engine.time_scale * 0.7))   # ticks in one frame. More with `host_timescale`, or a host at the 15 pictures a second of a window in the background would do 6 times where everybody's clock does 10
 	Probe.go(); _acc = minf(_acc + dt, (most + 1) * Data.TICK); var t := Time.get_ticks_usec(); var n := 0
@@ -519,7 +521,7 @@ func _swifts() -> void:
 			elif _sees(id): _swift.rpc_id(id, q.id, b)
 func _beacon(dt: float) -> void:
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), my_port, Data.VERSION]))
-## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.
+## A server with nobody on it saves and waits, so that no raid comes and nothing happens while the crew is asleep. --awake x keeps it going.
 var resting := false; var awake := false
 func _rest() -> bool:
 	var r := dedicated and not awake and sim.players.is_empty()

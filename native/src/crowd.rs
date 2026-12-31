@@ -213,7 +213,11 @@ impl Lead {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Does { Lives, Returns, Follows, Brings(Vector2) }
+enum Does { Lives, Returns, Follows, Brings(Vector2), Hauls(Vector2) }
+impl Does {
+    /// Where they put down what is in their basket.
+    fn load(self) -> Option<Vector2> { if let Does::Brings(to) | Does::Hauls(to) = self { Some(to) } else { None } }
+}
 
 /// s: shrine, m: which one of its people. lost: they fell too far behind. caught: they have been in their row. late: they walk until they are there exactly.
 struct Person {
@@ -257,7 +261,7 @@ impl Person {
         if lay.dark && !self.fresh && !first { if self.hop >= 0.0 { self.hop += dt; if self.hop > HOP + 0.2 { self.hop = -1.0; } else { return (JUMP, self.yaw, 0.0); } } return (Self::halts(self.act), self.yaw, 0.0); }
         let was = self.at; if self.lost && lead.at.is_some_and(|a| a.distance_to(was) < FOUND) { self.lost = false; }
         let row = self.slot.filter(|_| !self.lost).and_then(|j| lead.rows.get(j / COLUMNS).map(|r| (j, *r)));
-        match (self.does, row) { (Does::Lives | Does::Returns, Some(_)) => { self.does = Does::Follows; self.caught = false; self.late = true; self.told = STAND; } (Does::Follows | Does::Brings(_), None) => self.does = Does::Returns, _ => {} }
+        match (self.does, row) { (Does::Lives | Does::Returns | Does::Hauls(_), Some(_)) => { self.does = Does::Follows; self.caught = false; self.late = true; self.told = STAND; } (Does::Follows | Does::Brings(_), None) => self.does = Does::Returns, (Does::Hauls(_), None) if lay.alarm || lay.up(self.s, now) > 0 => self.does = Does::Returns, _ => {} }
         if self.fresh { (self.at, _, self.yaw) = self.goal(lay, now); }
         let sudden = self.fresh || first; if let (true, Some((j, r))) = (sudden, row) { self.at = self.place(lay, j, &r); self.yaw = r.yaw; self.caught = true; }
         let (mut act, mut yaw) = (STAND, self.yaw);
@@ -275,6 +279,7 @@ impl Person {
                 if r.act == JUMP && self.told != JUMP && self.hop < 0.0 { self.hop = 0.0; } self.told = r.act;
             },
             Does::Brings(to) => { let (far, hit) = self.go(lay, to, HOME, dt); act = CARRY; if far < 1.0 || hit && far < 9.0 { self.does = Does::Follows; self.caught = false; self.late = true; } }
+            Does::Hauls(to) => { let (far, hit) = self.go(lay, to, HOME, dt); act = CARRY; if far < 1.0 || hit && far < 9.0 { self.does = Does::Returns; } }
         }
         let moved = self.at - was; let l = if sudden { 0.0 } else { moved.length() }; if l > 0.3 * dt { yaw = yaw_of(moved); } if act == WALK && l > RUNS[(self.act != RUN) as usize] * dt { act = RUN; }
         if self.hop >= 0.0 { self.hop += dt; if self.hop > HOP + 0.2 { self.hop = -1.0; } else { act = JUMP; } }
@@ -297,7 +302,7 @@ impl Person {
             let w = if f.dir != Vector2::ZERO { let r = Vector2::new(-f.dir.y, f.dir.x); let x = d.dot(r); r * ((ASIDE - x.abs()).max(0.0) * if x.abs() < 0.02 { (self.own & 1) as f32 * 2.0 - 1.0 } else { x.signum() }) } else { (if l > 0.01 { d / l } else { Vector2::RIGHT }) * (ASIDE - l).max(0.0) };
             let w = if !lay.solid.on(self.at + w) { w } else if !lay.solid.on(self.at - w) { -w } else { Vector2::ZERO }; if w.length_squared() > want.length_squared() { want = w; }
         }
-        self.aside += (crowd - self.aside) * (1.0 - (-dt * 0.693 / 0.35).exp()); if self.aside.length_squared() < 1e-6 { self.aside = Vector2::ZERO; } let push = self.aside * if let Does::Brings(to) = self.does { ((self.at.distance_to(to) - 1.5) / 2.0).clamp(0.0, 1.0) } else { 1.0 }; if !lay.solid.on(self.at + want + push) { want += push; }   // slower than for somebody who comes running: they shuffle, and get to where they put it down
+        self.aside += (crowd - self.aside) * (1.0 - (-dt * 0.693 / 0.35).exp()); if self.aside.length_squared() < 1e-6 { self.aside = Vector2::ZERO; } let push = self.aside * if let Some(to) = self.does.load() { ((self.at.distance_to(to) - 1.5) / 2.0).clamp(0.0, 1.0) } else { 1.0 }; if !lay.solid.on(self.at + want + push) { want += push; }   // slower than for somebody who comes running: they shuffle, and get to where they put it down
         if want == Vector2::ZERO && self.off.length_squared() + self.vel.length_squared() < 1e-8 { self.off = want; self.vel = want; return; }
         let y = 0.693 / 0.12; let j0 = self.off - want; let j1 = self.vel + j0 * y; let e = (-y * dt).exp(); self.off = want + (j0 + j1 * dt) * e; self.vel = (self.vel - j1 * (y * dt)) * e;   // the same spring as in figures.rs
     }
@@ -316,7 +321,7 @@ impl Person {
     }
     /// As far as it can be told from the rest of the body: 20 numbers, see `Crowd::picture`.
     fn numbers(&self, lay: &Lay) -> [f32; 20] {
-        let (s, c) = self.yaw.sin_cos(); let q = self.at + self.off; let basket = matches!(self.does, Does::Brings(_)); let light = lay.sing && !lay.alarm && matches!(self.does, Does::Lives | Does::Returns);
+        let (s, c) = self.yaw.sin_cos(); let q = self.at + self.off; let basket = self.does.load().is_some(); let light = lay.sing && !lay.alarm && matches!(self.does, Does::Lives | Does::Returns);
         let d = self.drawn(); let k = 1.0 - self.gone; let (s, c) = (s * k, c * k); [c, 0.0, s, q.x, 0.0, k, 0.0, self.y + self.high(), -s, 0.0, c, q.y, self.robe as f32 / 12.0, 0.9 + 0.2 * rnd(self.own, 0, 13), basket as i32 as f32 * 0.25 + light as i32 as f32 * 0.5, 0.92 + 0.14 * rnd(self.own, 0, 14), d[0], d[1], d[2], 0.0]
     }
     /// Another body, or none. Whoever had one keeps it for this picture, since the new place knows nothing yet of the last one, and motion would be wrong. now: there was no last picture worth anything.
@@ -405,6 +410,13 @@ impl Crowd {
     /// The last ones of those who walk along and have nothing in their hands go there with a basket.
     pub fn bring(&mut self, n: i64, to: Vector2) {
         if !to.is_finite() { return; } let mut l: Vec<usize> = (0..self.p.len()).filter(|&i| self.p[i].does == Does::Follows).collect(); l.sort_by_key(|&i| std::cmp::Reverse(self.p[i].slot)); for i in l.into_iter().take(n.max(0) as usize) { let p = &mut self.p[i]; p.does = Does::Brings(to); p.stuck = 0.0; }
+    }
+    /// From their shrines, whoever is at home there and nearest to that place first, with a basket, and back again by themselves. Whoever follows somebody does not go, and nobody
+    /// during an alarm, in the darkness or once the flood has driven them out.
+    pub fn haul(&mut self, n: i64, to: Vector2) {
+        if !to.is_finite() || n <= 0 || self.lay.alarm || self.lay.dark { return; } let far = |p: &Person| p.at.distance_squared_to(to);
+        let mut l: Vec<usize> = (0..self.p.len()).filter(|&i| { let p = &self.p[i]; p.does == Does::Lives && p.slot.is_none() && !p.fresh && self.lay.up(p.s, self.now) == 0 }).collect();
+        l.sort_unstable_by(|&a, &b| far(&self.p[a]).total_cmp(&far(&self.p[b])).then(a.cmp(&b))); for i in l.into_iter().take(n as usize) { let p = &mut self.p[i]; p.does = Does::Hauls(to); p.stuck = 0.0; }
     }
     pub fn step(&mut self, dt: f32, now: f64, leader: Vector3, yaw: f32, act: i64, people: &[Vector3], ground: &dyn Fn(f32, f32) -> f32) {
         let dt = if dt.is_finite() { dt.clamp(0.0, 1.0) } else { 0.0 }; if now.is_finite() { self.now = now.clamp(-1e9, 1e9); } let young = self.t == 0.0; let beat = (self.t * RATE as f64) as i64; self.t += dt as f64; let beat = (self.t * RATE as f64) as i64 != beat;
@@ -505,6 +517,8 @@ impl NativeCrowd {
     #[func] fn alarm(&mut self, on: bool) { self.c.alarm(on); }
     #[func] fn dark(&mut self, on: bool) { self.c.dark(on); }
     #[func] fn sing(&mut self, on: bool) { self.c.sing(on); }
+    /// Up to n who are at their shrine carry something there and go home again.
+    #[func] fn haul(&mut self, n: i64, to: Vector2) { self.c.haul(n, to); }
     #[func] fn bring(&mut self, n: i64, to: Vector2) { self.c.bring(n, to); }
     /// now: the host's time in seconds. leader: where the one they follow is as you see them, act: what they do, one of the acts above. people: everybody on foot, you first.
     #[func] fn step(&mut self, dt: f32, now: f64, leader: Vector3, yaw: f32, act: i64, people: PackedVector3Array) { let land = self.land.as_ref().map(|l| l.bind()); self.c.step(dt, now, leader, yaw, act, people.as_slice(), &|x, z| land.as_ref().map_or(0.0, |l| l.height(x, z).max(self.level - WADE))); }
@@ -667,6 +681,22 @@ mod tests {
         c.bring(20, to); assert_eq!(away(&c).len(), 40, "others go, not the same again"); assert_eq!(c.p.iter().filter(|p| p.does == Does::Follows).count(), 10); c.bring(20, to); assert_eq!(away(&c).len(), 50);
         let mut near = [f32::MAX; 50]; for _ in 0..3600 { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[NONE], &flat); for i in 0..50 { near[i] = near[i].min(xz(c.place(i)).distance_to(to)); } } assert!(near.iter().all(|d| *d < 1.1), "{near:?}"); for i in 0..50 { assert!(xz(c.place(i)).distance_to(home[i]) < 0.1, "{i} is not back in its row"); assert_eq!(c.act_of(i), STAND); }
     }
+    /// Up to so many from the shrines nearest to it, with a basket there and without one back. An alarm or a call to follow somebody ends it, darkness only holds them.
+    #[test] fn crowd_haul() {
+        let shrines = [Vector2::ZERO, Vector2::new(300.0, 0.0), Vector2::new(0.0, -140.0)]; let to = Vector2::new(40.0, 4.0); let made = || { let mut c = Crowd::new(5, WAVE); c.gather(30, 240, &shrines); let t = stay(&mut c, 500.0, 1.0, Vector2::new(900.0, 0.0), 0); (c, t) };
+        let away = |c: &Crowd| (0..c.count()).filter(|&i| matches!(c.p[i].does, Does::Hauls(_))).collect::<Vec<_>>(); let out = Vector2::new(900.0, 0.0);
+        let (mut c, t) = made(); c.haul(6, to); let l = away(&c); assert_eq!(l.len(), 6); assert!(l.iter().all(|&i| c.p[i].s == 0), "the nearest shrine first"); let t = stay(&mut c, t, 1.0, out, 0); assert!(l.iter().all(|&i| c.act_of(i) == CARRY)); let v = c.picture(); for i in 0..30 { assert_eq!(v[i * 20 + 14], if l.contains(&i) { 0.25 } else { 0.0 }); }
+        c.haul(100, to); let all = away(&c); assert!(all.len() > 20 && l.iter().all(|i| all.contains(i)), "everybody at home, and nobody twice"); let mut near = [f32::MAX; 30]; let mut t = t; for _ in 0..(120.0 / DT) as i32 { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[], &flat); for i in 0..30 { near[i] = near[i].min(xz(c.place(i)).distance_to(to)); } }
+        for &i in &all { if c.p[i].s != 1 { assert!(near[i] < 1.5, "{i} came to {} m", near[i]); assert!(!matches!(c.p[i].does, Does::Hauls(_)) && c.act_of(i) != CARRY); } } t = stay(&mut c, t, 400.0, out, 0); assert!(away(&c).is_empty() && (0..30).all(|i| xz(c.place(i)).distance_to(shrines[c.p[i].s]) < 20.0), "and home again");
+        c.haul(-3, to); c.haul(9, Vector2::new(f32::NAN, 0.0)); assert!(away(&c).is_empty()); c.alarm(true); c.haul(9, to); assert!(away(&c).is_empty(), "nobody goes out in an alarm"); let _ = t;
+        let (mut c, t) = made(); c.haul(6, to); let t = stay(&mut c, t, 3.0, out, 0); c.dark(true); let at = c.place(away(&c)[0]); let k = away(&c)[0]; let t = stay(&mut c, t, 5.0, out, 0); assert!(c.place(k).distance_to(at) < 0.05 && c.act_of(k) == CARRY && away(&c).len() == 6, "held by the darkness"); c.haul(9, to); assert_eq!(away(&c).len(), 6); c.dark(false);
+        let t = stay(&mut c, t, 1.0, out, 0); assert!(c.place(k).distance_to(at) > 0.5); c.alarm(true); stay(&mut c, t, 0.1, out, 0); assert!(away(&c).is_empty(), "they flee"); c.alarm(false);
+        let (mut c, t) = made(); c.haul(6, to); let t = stay(&mut c, t, 1.0, out, 0); c.follow(1, &[0]); let t = stay(&mut c, t, 1.0, Vector2::new(5.0, 0.0), 0); assert!(away(&c).is_empty() && c.p.iter().filter(|p| p.does == Does::Follows).count() == 10, "whoever is called goes"); c.haul(30, to); assert!(away(&c).iter().all(|&i| c.p[i].s != 0)); let _ = t;
+        // the flood drives them out of their shrine: then nobody has a basket
+        let (mut c, t) = made(); c.haul(6, to); c.flood(1.0, t, &[(0.0, -2.0), (1.0, 5.0)], None, &flat); stay(&mut c, t, 4.0, out, 0); assert!(away(&c).is_empty(), "up from the water"); c.haul(6, to); assert!(away(&c).is_empty());
+        // round what stands there, up to a place right before a wall
+        let (mut c, t) = made(); c.solid(&[20, -6, 16]); let to = Vector2::new(38.5, 4.0); c.haul(10, to); stay(&mut c, t, 60.0, out, 0); assert!(away(&c).is_empty());
+    }
     #[test] fn crowd_alarm() {
         let (mut c, t) = behind(); c.follow(0, &[]); c.alarm(true); let mut fast = 0; let mut t = t; let mut last: Vec<_> = (0..50).map(|i| c.place(i)).collect();
         for _ in 0..1200 { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[], &flat); for i in 0..50 { let p = c.place(i); fast += (c.act_of(i) == RUN) as i32; assert!(p.distance_to(last[i]) < 5.6 * DT); last[i] = p; } } assert!(fast > 5000, "they run: {fast}");
@@ -681,7 +711,7 @@ mod tests {
     #[test] fn crowd_finite() {
         let ok = |c: &Crowd| c.picture().iter().all(|v| v.is_finite()) && c.choir().is_finite() && (0..c.count()).all(|i| c.place(i).is_finite()); let nan = Vector3::new(f32::NAN, 0.0, f32::INFINITY); let bad = |_: f32, _: f32| f32::NAN;
         let mut c = Crowd::new(0, WAVE); c.step(0.0, 0.0, nan, f32::NAN, -7, &[nan], &flat); assert!(ok(&c) && c.count() == 0); c.gather(240, 240, &[]); c.follow(1, &[0, 5, -1]); c.bring(9, Vector2::ZERO); c.step(1.0, f64::NAN, nan, 0.0, 99, &[nan], &flat); assert!(ok(&c)); assert_eq!(c.place(77), Vector3::ZERO);
-        c.gather(-5, 240, &grid(3, 10.0)); assert_eq!(c.count(), 0); c.gather(30, 240, &[Vector2::ZERO, Vector2::ZERO, Vector2::new(f32::NAN, 1.0)]); c.solid(&[0, 0, i32::MAX, i32::MIN, i32::MAX, -4, 3]); c.follow(1, &[0, 0, 1, 900]); c.bring(-3, Vector2::new(f32::NAN, 0.0)); c.bring(i64::MAX, Vector2::new(5.0, 5.0));
+        c.gather(-5, 240, &grid(3, 10.0)); assert_eq!(c.count(), 0); c.gather(30, 240, &[Vector2::ZERO, Vector2::ZERO, Vector2::new(f32::NAN, 1.0)]); c.solid(&[0, 0, i32::MAX, i32::MIN, i32::MAX, -4, 3]); c.follow(1, &[0, 0, 1, 900]); c.bring(-3, Vector2::new(f32::NAN, 0.0)); c.bring(i64::MAX, Vector2::new(5.0, 5.0)); c.haul(i64::MAX, Vector2::new(5.0, 5.0));
         for (k, dt) in [0.0f32, 1.0, 0.016, f32::NAN, -1.0, 1e9, 0.0].into_iter().cycle().take(200).enumerate() { let p = if k % 3 == 0 { nan } else { Vector3::new(k as f32, 0.0, 0.0) }; if k == 90 { c.sing(true); } if k == 130 { c.alarm(true); } c.step(dt, [k as f64, f64::INFINITY, -1e30, 1e30][k % 4], p, if k % 5 == 0 { f32::NAN } else { 1.0 }, k as i64 % 14 - 1, &[p, nan], if k % 7 == 0 { &bad } else { &flat }); assert!(ok(&c), "step {k}"); }
     }
     #[test] fn crowd_choir() {

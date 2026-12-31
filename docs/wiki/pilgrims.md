@@ -11,6 +11,7 @@ Pilgrims come to live at pilgrim shrines. Every one of them makes all your machi
 - One shrine houses 10 pilgrims. It needs no power.
 - Each pilgrim makes machines 0.5 % faster, up to 50 % in all. Ten full shrines reach the limit, and more add nothing.
 - This multiplies with the Psalm of Labour, the gifts of the [forbidden fruit](forbidden-fruit.md) and the blessing of the [seventh day](seventh-day.md).
+- They carry goods to the [temple of Solomon](temple.md#bringing-goods), if you want them to.
 
 ## When they stay away
 

@@ -4,7 +4,7 @@ extends CaptainShow
 
 const MOST := 48
 var fires: Array = []   ## [x, z, metres, seconds left, seconds until it burns]
-var hot := 0.0; var wet := 0.0; var bite := 0.0; var spit := 0.0; var who := 0; var knocks := 0; var smoke := 0.0
+var hot := 0.0; var wet := 0.0; var bite := 0.0; var spit := 0.0; var who := 0; var knocks := 0; var poured := 0; var smoke := 0.0
 var _mm: MultiMeshInstance3D; var _flame: MultiMeshInstance3D; var _light: OmniLight3D; var _tongs: MeshInstance3D; var _used := false
 
 func _glow(c: Color) -> StandardMaterial3D:
@@ -23,12 +23,12 @@ func anvil() -> Vector3:
 func on(a: Array) -> void:
 	match a[0]:
 		"hot": hot = a[1]
-		"wet": wet = a[1]; if w: w.fx.burst("puff", anvil() + Vector3.UP); Sfx.play("gulp", anvil(), 0.8)
+		"wet": wet = a[1]; poured += int(w != null and a[2] == w.my_id); if w: w.fx.burst("puff", anvil() + Vector3.UP); Sfx.play("gulp", anvil(), 0.8)
 		"fire": fires.append([a[1], a[2], a[3], a[4], a[5]]); if fires.size() > MOST: fires.pop_front()
 		"knock": knocks = a[1]; Sfx.play("clang", anvil(), 0.7 + 0.08 * knocks); if w: w.fx.sparks(anvil() + Vector3.UP, 12 + 2 * knocks)
-		"over": fires = []; hot = 0.0; wet = 0.0; knocks = 0
-func state(d: Dictionary) -> void: hot = d.get("h", 0.0); wet = d.get("w", 0.0); knocks = d.get("k", 0); fires = d.get("f", []).duplicate(true)
-func gone(_c: Dictionary) -> void: fires = []; hot = 0.0; knocks = 0; _draw()
+		"over": fires = []; hot = 0.0; wet = 0.0; knocks = 0; poured = 0
+func state(d: Dictionary) -> void: hot = d.get("h", 0.0); wet = d.get("w", 0.0); knocks = d.get("k", 0); fires = d.get("f", []).duplicate(true); poured = d.get("n", {}).get(w.my_id, 0) if w else 0
+func gone(_c: Dictionary) -> void: fires = []; hot = 0.0; knocks = 0; poured = 0; _draw()
 func smashed() -> bool: return knocks >= int(Data.CAPTAINS.tubal.knocks)
 func pace(c: Dictionary) -> float: return float(Data.CAPTAINS.tubal.angry) if smashed() and (c.act.begins_with("beat") or c.act.begins_with("hot")) else 1.0
 ## By the anvil while he fights and it still stands.
@@ -36,7 +36,7 @@ func _by_anvil(far: float) -> bool: return f.list.has(who) and f.list[who].who =
 func aim(dir: Vector3) -> Dictionary:
 	if wet > 0.0 or w.player.dead or not _by_anvil(3.3): return {}
 	var d := anvil() - w.player.pos; if Vector2(dir.x, dir.z).angle_to(Vector2(d.x, d.z)) ** 2 > 0.8: return {}
-	if w.my_stat()[6] < float(Data.CAPTAINS.tubal.pour): return {use = "", text = "Not enough water"}
+	if poured >= int(Data.CAPTAINS.tubal.pour): return {use = "", text = "No water left"}
 	return {use = "pour", text = "Pour water on the anvil"}
 func use(t: Dictionary) -> void: if t.use == "pour": ask(["water"])
 ## A slow blow that meets the anvil counts against it.

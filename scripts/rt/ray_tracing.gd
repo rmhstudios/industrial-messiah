@@ -49,7 +49,8 @@ func _process(_d: float) -> void:
 	if on and fx.failed != "": RT.broken = fx.failed; Settings.changed.emit()   # back to ordinary shadows, for this session
 	if on: Probe.go(); _frame(); Probe.lap("ray tracing")
 func _frame() -> void:
-	var c := w.cam_pos(); var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
+	var c := w.cam_pos(); fx.enabled = not Data.below(c.x); if not fx.enabled: return   # its sky knows nothing of the rock over the caverns
+	var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
 		if e.get("node") and (e.kind != "worm" or e.node.visible): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
@@ -62,6 +63,7 @@ func _frame() -> void:
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var flood: Feature = w.feature("flood"); if flood: for q in flood.bodies(): _node(dyn, q[0], q[1])
+	var temple: Feature = w.feature("temple"); if temple: for q in temple.bodies(): _node(dyn, q[0], q[1])
 	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.sea = w.fac.water if not w.player.within else -INF; fx.submit(_cells, names, dyn, w.sky)
@@ -83,7 +85,7 @@ func _statics(c: Vector3) -> Array:
 	for k: String in w.builds.cells:
 		var b: Dictionary = w.builds.cells[k]; var n := k.split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 32.0; if d > (NEAR_BELT if n[2] in BuildView.SMALL or n[2].begins_with("corner") else NEAR_BUILD): continue
 		near.append([d, k]); if _sent.get(k) == b.ver: continue
-		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for x in b.xf: L.append([m, x * p.xf])
+		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for i in b.xf.size(): var high := w.builds.stands(b.ids[i], n[2] + "/" + p.name); if high > 0.0: L.append([m, b.xf[i] * p.xf.scaled_local(Vector3(1.0, high, 1.0))])
 		out[k] = L
 	for k: String in w.garden.trees:   # fields of trees, see Garden
 		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 45.0; if d > NEAR_TREE: continue

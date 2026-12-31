@@ -33,6 +33,7 @@ func _sign(b: Factory.B) -> Transform3D:
 # ---------------------------------------------------------------- what flows
 func on(m: String, d: Variant) -> bool:
 	if m != "flow": return false
+	if d.size() > 2: w.hud.readout.take(d); return true   # of a machine, see Readout
 	if d[0] == _id: _read = d[1]; for i in range(2, _read.size()): _goods[int(_read[i])] = _now
 	return true
 func word(b: Factory.B) -> String:
@@ -44,7 +45,7 @@ func _say(b: Factory.B) -> String:
 	for i in _goods.keys(): if _now - _goods[i] > KEEP: _goods.erase(i)
 	var l := _goods.keys().map(func(i): return Data.ITEMS[Data.KEYS[i]].name); if l.is_empty(): return "empty"
 	var t := ", ".join(l.slice(0, NAMES)) + (" and %d more" % (l.size() - NAMES) if l.size() > NAMES else ""); var n := roundi(_read[0])
-	return t + ("   %d of %d a minute   %d %% full" % [n, roundi(b.def.speed * 600.0), roundi(_read[1] * 100.0)] if b.kind in ["belt", "tunnel"] else "   %d a minute" % n)
+	return t + ("   %d of %d a minute   %d %% full" % [n, roundi(b.def.speed * 600.0), roundi(_read[1] * 100.0)] if b.kind in ["belt", "tunnel", "hoist"] else "   %d a minute" % n)
 
 # ---------------------------------------------------------------- what one chooses
 ## Two streams meet on it, or it parts them: one side can come first.

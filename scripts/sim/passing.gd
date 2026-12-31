@@ -20,7 +20,7 @@ static func of(s: Sim, p: Sim.P) -> Dictionary:
 	var own := {}; for q: Part in s.parts.values(): var d := q.luggage(p); if d: own[q.id] = d
 	if own: r.parts = own
 	if p.dead > 0.0: return r   # they rise in their bed over there, and nobody has to look for them
-	r.hp = p.hp; r.water = p.water; r.parched = p.parched; r.shield = p.shield; r.shield_hp = p.shield_hp
+	r.hp = p.hp; r.shield = p.shield; r.shield_hp = p.shield_hp
 	var e: Sim.Ent = s.ents.get(p.vehicle); if e and e.sub not in Data.LENT and e.lift <= 0.0: r.vehicle = e.id; r.y = e.y
 	if p.on > 0 and p.seat == Sim.WALKS: r.deck = p.deck
 	r.pos = p.pos if p.on == 0 and p.worm == 0 and p.vehicle == 0 else s._footing(p) if p.worm == 0 else s.ground(p.pos); return r
@@ -39,8 +39,8 @@ static func goods(r: Dictionary) -> Dictionary:
 	return g
 ## They are back: `p` has just come in as anybody does, and stands by their bed.
 static func back(s: Sim, p: Sim.P, r: Dictionary) -> void:
-	p.pack = pack(r.get("pack")); p.press = press(r.get("press")); p.press_t = num(r.get("press_t"), 0.0, Data.PRESS_TIME, Data.PRESS_TIME); p.hp = num(r.get("hp"), 1.0, Data.PLAYER_HP, Data.PLAYER_HP); p.water = num(r.get("water"), 0.0, 100.0, 100.0)
-	p.parched = int(num(r.get("parched"), 0.0, 3.0, 0.0)); p.deaths = int(num(r.get("deaths"), 0.0, 1e6, 0.0)); if r.get("guise") is PackedByteArray and r.guise: p.guise = Look.clean(r.guise)
+	p.pack = pack(r.get("pack")); p.press = press(r.get("press")); p.press_t = num(r.get("press_t"), 0.0, Data.PRESS_TIME, Data.PRESS_TIME); p.hp = num(r.get("hp"), 1.0, Data.PLAYER_HP, Data.PLAYER_HP)
+	p.deaths = int(num(r.get("deaths"), 0.0, 1e6, 0.0)); if r.get("guise") is PackedByteArray and r.guise: p.guise = Look.clean(r.guise)
 	p.out = r.get("out") is bool and r.out; p.shield = r.get("shield") is bool and r.shield and s.has_gear(p, "shield"); p.shield_hp = num(r.get("shield_hp"), 0.0, 60.0, 0.0) if p.shield else 0.0
 	if r.get("parts") is Dictionary: for q: Part in s.parts.values(): if r.parts.get(q.id) is Dictionary: q.unpack(p, r.parts[q.id])
 	if s.parts.flood.phase > Flood.RAIN or not r.get("pos") is Vector3: return   # the ark has them already

@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq5v6ixowp04e"
-path.s3tc="res://.godot/imported/gear_bag.png-10d383619d9a9cc45db55acf7aac1b86.s3tc.ctex"
-path.etc2="res://.godot/imported/gear_bag.png-10d383619d9a9cc45db55acf7aac1b86.etc2.ctex"
+uid="uid://hw0a1eb43w7n"
+path.s3tc="res://.godot/imported/vineyard.png-ec1c77c35b45911999b36ce0fe0477dc.s3tc.ctex"
+path.etc2="res://.godot/imported/vineyard.png-ec1c77c35b45911999b36ce0fe0477dc.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/icons/gear_bag.png"
-dest_files=["res://.godot/imported/gear_bag.png-10d383619d9a9cc45db55acf7aac1b86.s3tc.ctex", "res://.godot/imported/gear_bag.png-10d383619d9a9cc45db55acf7aac1b86.etc2.ctex"]
+source_file="res://assets/icons/vineyard.png"
+dest_files=["res://.godot/imported/vineyard.png-ec1c77c35b45911999b36ce0fe0477dc.s3tc.ctex", "res://.godot/imported/vineyard.png-ec1c77c35b45911999b36ce0fe0477dc.etc2.ctex"]
 
 [params]
 

@@ -14,7 +14,7 @@ Research opens buildings, recipes, vehicles and gear for the whole crew. It is b
 
 ![The scriptorium: jars full of scrolls, an open book and rings of gold round a basin](img/scriptorium.jpg)
 
-Anywhere else, or while something is missing, the card says *Set goal*, see [Goals](#goals).
+Anywhere else, or while something is missing, the card says *Set goal*, see [Goals](#goals). Psalms cannot be a goal.
 
 Learning a building does not pay for it, and gear and vehicles still have to be made or bought at their station:
 
@@ -117,7 +117,7 @@ Psalms are research without an end. Each can be learned again and again at the s
 
 - Every verse costs 1.38 times the talents and 1.19 times the goods of the one before. The fifth costs 3.6 times the talents of the first.
 - Verses add up: five verses of Labour make machines 20 % faster.
-- Labour speeds up miners and everything that crafts. Manna spires count with Harvest instead.
+- Labour speeds up miners, whelk pumps, dew lilies and everything that crafts. Manna spires count with Harvest instead.
 
 ## Gear
 

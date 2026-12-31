@@ -736,7 +736,7 @@ func test_flood_page() -> void:
 	w.hud.scroller.scroll_vertical = 110; await frames(2); await load_.call(all[2]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[2]) == null); await frames(3); ok(w.hud.scroller.scroll_vertical == 110 and f.page_.group == "item", "where you were: %d %s" % [w.hud.scroller.scroll_vertical, f.page_.group])
 	# a controller stands on the ninth
 	w.hud.scroller.scroll_vertical = 0; var was := [Pad.host, Pad.on]; Pad.host = w.hud; Pad.on = true; await frames(3); Pad._focus(card.call(all[9])); await load_.call(all[3]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[3]) == null); await frames(3); ok(Pad.at != null and Pad.at == card.call(all[9]), "still on the same thing: %s" % [Pad.at])
-	Pad._press(); await frames(3); ok(f._row(all[9][0], all[9][2]) >= 0, "and that is what goes aboard: %s" % [f.rows.map(func(r): return r[1])]); await frames(6); ok(is_instance_valid(Pad.at) and Pad.at != null, "then on the next one"); Pad.host = was[0]; Pad.on = was[1]
+	Pad._press(); await frames(3); ok(f._row(all[9][0], all[9][2]) >= 0, "and that is what goes aboard: %s" % [f.rows.map(func(r): return r[1])]); await until.call(func(): return is_instance_valid(Pad.at)); ok(is_instance_valid(Pad.at), "then on the next one"); Pad.host = was[0]; Pad.on = was[1]
 	# few cards are there at once, not after some frames. That click must arrive, too
 	s.parts.flood.rows = []; for k in s.storage: s.storage[k] = 0
 	for q in all.slice(0, 3): s.storage[q[2]] = 100000

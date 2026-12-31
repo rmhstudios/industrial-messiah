@@ -6,9 +6,11 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 `shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. *Paint texture* says where the patterned part comes from: dabs, relief, canvas and chalk.
 
-- **Off:** nowhere. Colours and lines stay
+- **Off:** nowhere. Colours and lines stay. The normal choice on every preset: strokes on everything are a restless picture
 - **Screen:** this pass lays it over the whole picture. Whatever hides behind a stroke need not be drawn finely
-- **World:** the pass leaves it out, and surface shaders show strokes of their own, as strong as the global `strokes` says (0 to 1, set in `Settings.apply`). The normal choice on every preset but Potato
+- **World:** the pass leaves it out, and surface shaders show strokes of their own, as strong as the global `strokes` says (0 to 1, set in `Settings.apply`).
+
+**The picture holds still.** Players got headaches from it. While nothing moves, no pixel changes: the pen has one even line with no wobble, there is no film grain that changes from picture to picture, and no drawing changes in steps of its own. Far things are only a few pixels wide, so there anything of that kind flips whole houses on and off. Judge a change to `ink.gdshader` or `post.gdshader` with `--shot clear --still 8 --walk 8`, never by one picture. `test_calm` keeps the clock out of both.
 
 **With *Screen*, dabs still keep to the world.** `Daubs` (`scripts/client/daubs.gd`, `shaders/daubs.glsl`) remembers for every dab the place in the world it was set down on, and says each picture where that is seen now. So strokes stay on the ground, a wall or a passing harvester while you walk, and near ones go by faster than far ones.
 
@@ -115,7 +117,7 @@ Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac
 
 What it has found so far, and the rules that follow:
 
-- **Outlines read whole pixels.** `ink.gdshader` compares depths. `snap` puts every sample in the middle of a pixel, `lean` is how the surface itself falls away. Without them a floor or wall seen at a low angle is one long edge and turns black, in patches that change 8 times a second
+- **Outlines read whole pixels.** `ink.gdshader` compares depths. `snap` puts every sample in the middle of a pixel, `lean` is how the surface itself falls away. Without them a floor or wall seen at a low angle is one long edge and turns black
 - **`pow` needs a base of at least 0, `normalize` a length above 0.** `1 - abs(dot(NORMAL, VIEW))` may round to just below 0. Use `max(..., 0.0)`, and `unit` in `surf.gdshaderinc`. On Apple chips the result is not a number, and one such pixel becomes a black dab
 - **The paint and the tracer's memory refuse broken pixels** with `bad`, which reads the bits. `isnan` may be optimized away
 - **Do not turn `NORMAL` round on back faces.** With `cull_disabled` the engine has done so already. Only a direction worked out in the fragment part itself needs it
@@ -124,7 +126,7 @@ What it has found so far, and the rules that follow:
 
 ## Upscaling
 
-FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
+FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. No preset uses it, nor MetalFX Temporal or TAA: they shift the picture by a part of a pixel from frame to frame, and outlines, which are drawn after the solid things, jump with it. With the camera still 2.4 % of a distant view changed by more than 30 of 255 from one picture to the next, 0.6 % with SMAA. At full size `Settings.view` takes SMAA in their place. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
 
 ## Frame generation
 

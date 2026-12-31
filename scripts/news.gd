@@ -24,6 +24,8 @@ const ALL := [
 		["People and beasts move as often as the picture", "They changed their pose 12 times a second, like in a painted film. Drawn movement in the settings brings that back."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
+		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],

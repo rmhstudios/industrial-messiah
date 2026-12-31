@@ -23,7 +23,7 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 
 ## The painter
 
-`shaders/post.gdshader` softens the colours and adds plum lines. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. *Paint texture* sets where strokes come from: with *World* surfaces show their own, with *Screen* the painter lays strokes and canvas over the whole picture, with *Off* there are none. Colours and lines always stay.
+`shaders/post.gdshader` softens the colours and adds plum lines. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. *Paint texture* sets where strokes come from: with *World* surfaces show their own, with *Screen* the painter lays strokes and canvas over the whole picture, with *Off* there are none. Colours and lines always stay. *Off* is what everybody starts with. **Calm before pretty:** the picture gave players headaches, so surfaces are plain, edges are clear and unbroken, and nothing blinks, twinkles or is drawn anew unless it means something. *Wiggling outlines* is there for who wants it.
 
 - Fine texture is wasted: with *Screen* a stroke swallows it. Put the work into colour and silhouette.
 - It holds bright greens back a little. Do not make up for that in a material.

@@ -2,9 +2,16 @@ class_name CaptainWay extends RefCounted
 ## The tricks of one captain, one object for each fight. `Captains` does what all of them have in common: rows, turning, walking, the blows of Data.CAPTAINS, the
 ## parry, his health. What a captain has beyond that he overrides here, in parts/captains/ID.gd.
 
-var part: Captains; var s: Sim; var f: Captains.Fight
+## The part holds the fight and the fight holds this. It does not hold them in turn, or a fight and its world would never go out of memory.
+var part: Captains:
+	get: return _part.get_ref()
+var s: Sim:
+	get: return _part.get_ref().s
+var f: Captains.Fight:
+	get: return _f.get_ref()
+var _part: WeakRef; var _f: WeakRef
 
-func _init(p: Captains, f_: Captains.Fight) -> void: part = p; s = p.s; f = f_
+func _init(p: Captains, f_: Captains.Fight) -> void: _part = weakref(p); _f = weakref(f_)
 func row(r: Array) -> Array: return r                        ## a row is about to begin: what he does instead
 func risen() -> void: pass                                     ## he stands and the fight begins
 func begun(_act: String) -> void: pass                         ## an act has just begun and was told

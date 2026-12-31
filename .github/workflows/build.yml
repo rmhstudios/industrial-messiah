@@ -4,6 +4,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  merge_group:   # main with a pull request in it, tested by the merge queue before main moves to exactly that
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}
@@ -22,31 +23,29 @@ jobs:
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
       - uses: actions/checkout@v4
-        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts\ntests" }
+      - run: tests/number.sh   # three seconds, and without a number nothing goes out
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
-  # This builds, and tries what needs a real Windows or a Mac. All other tests run where the change is made: tests/all.sh, which says so in the pull request.
-  # A merge into main usually has exactly the files its pull request was built with. Then `run` is the id of that run: nothing below is built again, the
-  # release takes the builds from there. Merged before that run was through: it is waited for. Empty: everything is built here. `tested`: the tests have
-  # passed on these files, else `test` runs them before anything is published.
+  # Everything is built and tested before it gets into main. Where a pull request already had main in it, the merge queue and main find exactly the same files: then
+  # `run` is the id of the run that passed with them, nothing below is done again, and the release takes the builds from there. Empty: everything is done here.
   built:
     name: Already built
     needs: number
-    if: github.ref == 'refs/heads/main'   # everywhere else it is skipped, and nobody waits for it
+    if: github.ref == 'refs/heads/main' || github.event_name == 'merge_group'   # everywhere else it is skipped, and nobody waits for it
     runs-on: ubuntu-latest
     timeout-minutes: 50   # tools/ci/built.sh waits up to 45
-    permissions: { contents: read, actions: read, pull-requests: read }
-    outputs: { run: '${{ steps.find.outputs.run }}', tested: '${{ steps.find.outputs.tested }}' }
+    permissions: { contents: read, actions: read }
+    outputs: { run: '${{ steps.find.outputs.run }}' }
     steps:
       - uses: actions/checkout@v4
         with: { filter: 'blob:none', sparse-checkout: tools/ci }   # only the names of the files are needed
       - id: find
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ needs.number.outputs.version }} || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
-          BY=$(tools/ci/tested.sh || true); echo "tested=$BY" >> "$GITHUB_OUTPUT"; echo "Tested in pull request: ${BY:-none, so it is tested now}" | tee -a "$GITHUB_STEP_SUMMARY"
+          RUN=$(tools/ci/built.sh "$(git rev-parse 'HEAD^{tree}')" ${{ needs.number.outputs.version }} || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built and tested by run: ${RUN:-none, so it is done now}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Most changes leave the Rust core alone: then the finished library comes from an earlier run, of this pull request or of main, see `keep`.
   core:
@@ -84,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
       - id: tree   # tells main later which files this run was about, and which number they have, see tools/ci/built.sh
-        if: matrix.name == 'linux' && github.event_name == 'pull_request'
+        if: matrix.name == 'linux' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
         run: T=$(git rev-parse 'HEAD^{tree}')-${{ needs.number.outputs.version }}; echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree
         uses: actions/upload-artifact@v4
@@ -199,16 +198,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # Only on main, and only if nobody has said that these files pass. On one machine it took an hour, so five share it.
+  # Only what nobody could play without, each check about one thing and done within ten minutes. Everything else in tests/all.sh is run by whoever touches it.
+  # Read "Checks in CI" in CLAUDE.md before you add one.
   test:
-    name: Tests nobody ran (${{ matrix.part }})
-    needs: built
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && !needs.built.outputs.tested }}
+    name: ${{ matrix.name }}
+    needs: [number, built]
+    if: ${{ !cancelled() && needs.number.result == 'success' && !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 10
     strategy:
       fail-fast: false   # whoever mends it wants to see all that is broken
-      matrix: { part: [1/5, 2/5, 3/5, 4/5, 5/5] }
+      matrix:
+        include:
+          - { name: Scripts load, run: tools/check.sh game }
+          - { name: Rust core works, run: cd native && cargo test --locked }
+          - { name: Rules (1/2), run: PART=unit HALF=1 LIMIT=540 tests/run.sh }
+          - { name: Rules (2/2), run: PART=unit HALF=2 LIMIT=540 tests/run.sh }
+          - { name: What the player sees (1/2), run: PART=client HALF=1 LIMIT=540 tests/run.sh }
+          - { name: What the player sees (2/2), run: PART=client HALF=2 LIMIT=540 tests/run.sh }
+          - { name: A new game starts, run: tests/title.sh && tests/opening.sh }
+          - { name: No world is lost, run: tests/saves.sh }
+          - { name: Playing together, run: tests/net.sh && tests/server.sh && tests/password.sh }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -223,18 +233,33 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
-      - run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
-      - run: tests/all.sh --part ${{ matrix.part }}
+      - run: tools/build_native.sh && tools/ci/import.sh
+      - run: ${{ matrix.run }}
+
+  # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one
+  # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.
+  ci-passed:
+    name: ci-passed
+    needs: [number, built, core, export, whole, one-file, mac, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35   # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          # built: only the merge queue and main look for an earlier run. mac: the builds lack no shader. The rest: that earlier run has done it all.
+          allowed-skips: >-
+            ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' && 'built,' || '' }}
+            ${{ needs.whole.outputs.missing == '0' && 'mac,' || '' }}
+            ${{ needs.built.outputs.run && 'core, export, whole, one-file, mac, test' || '' }}
 
   # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
   # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
-    if: |
-      !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
-      (needs.built.outputs.tested || needs.test.result == 'success') &&
-      (needs.built.outputs.run || (needs.whole.result == 'success' && needs.one-file.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
-    needs: [number, built, test, whole, one-file, mac]
+    needs: [number, built, ci-passed]
+    if: ${{ !cancelled() && needs.ci-passed.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write, actions: read }

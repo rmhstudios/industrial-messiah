@@ -114,8 +114,8 @@ How hard the world is, pranks, plagues and who may eat the forbidden fruit are r
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
 - *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
 - *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.
-- *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. The counts begin with the first save of this version.
-- There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. A name may have any letters and signs.
+- *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. If an older version saved the world last, the counts begin with its next save.
+- There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. On this computer the files go to the bin of your system, if it has one. A name may have any letters and signs.
 - *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. Whoever imports it needs the same version of the game or a newer one.
 - A new expedition never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.

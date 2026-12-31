@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN -->
+<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/crossing_line.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd scripts/client/hud.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -9,7 +9,7 @@ A world lies either **on your computer** or **online**. An online world belongs 
 
 ## Sign in
 
-Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser opens. Say yes there and go back to the game. *Sign out* is on the same page.
+Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser opens. Say yes there within 5 minutes and go back to the game. *Sign out* is on the same page.
 
 ## Join a world
 
@@ -38,6 +38,7 @@ To put a world online that you are playing, open the pause menu, *Crew, Invite f
 
 *Manage* beside one of your worlds:
 
+- *Open to*, *Name* and *Password* can be changed. A new name or password counts once you choose *Save*. *Remove password* lets everybody in without one.
 - *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
 - *Save a copy* puts the world on your computer, under *Continue*.
@@ -78,8 +79,14 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 | Message | Meaning |
 |---|---|
 | Wrong password | Ask the owner. Capitals count |
+| This crew has a password | Type it below the address |
 | This crew is full | 8 players are in |
 | Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
+| No way was found to the host of that garden | The two computers could not be connected. Try again |
+| That garden is changing hands | Another computer is taking it over. Try again in a moment |
+| The owner of this garden has shut you out | It holds for this world only |
+| You and the host both have the same version, but not the same build of it | Both should get the newest one |
+| You came in again from somewhere else | Your account is in this world on another computer, and that one goes on |
 | No answer, by address | The server is off, or a router or firewall blocks UDP port 24545 |
 
 Nobody has to forward a port for an online world, and no player ever learns the address of another. The world runs on the host's computer, and RMH Studios passes on what the games tell each other.
@@ -92,11 +99,12 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 
 | What | Key | Controller |
 |---|---|---|
-| Talk | hold **N** or a thumb button of the mouse | View + right trigger |
+| Talk | hold **N** or the rear thumb button of the mouse | View + right trigger |
 | Tongue of angels | **K** | View + B |
 | Chat | **Enter** | View + A |
 
-- Voices are at full loudness up to 9 m and fade until 42 m. Beyond that you hear them faintly on the wind. In the same vehicle you always hear each other well.
+- Voices are at full loudness up to 9 m and fade until 42 m. Beyond that you hear them faintly on the wind. Two in the same serpent hear each other at full loudness. If only one of you is inside one, or somebody sits at a wheel, the voice is half as loud and fades within 17 m.
+- A chat line has up to 160 letters.
 - Up to 4 people are heard at once. Whoever speaks shines.
 - With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
@@ -104,11 +112,11 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. They can also be chosen under *New expedition*. All switches are on at first.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
 
 | Rule | Off means |
 |---|---|
-| Pranks | Nobody can carry, throw or strike a friend. See [Pranks and rescue](pranks-and-rescue.md) |
+| Pranks | Nobody can carry, throw or strike a friend, and nobody is made the [scapegoat](scapegoat-and-chronicle.md). See [Pranks and rescue](pranks-and-rescue.md) |
 | Plagues | No [plagues](plagues.md) come |
 | Anyone may eat of the forbidden fruit | Only the host may eat. See [Forbidden fruit](forbidden-fruit.md) |
 
@@ -130,14 +138,14 @@ The host can also rename [beasts](beasts.md) that others have named. On a dedica
 
 ## Votes
 
-A question appears at the left edge. Press the number of your answer. After that the number keys are for tools again. To change your answer, open any window and click another one. With a controller hold View and press B.
+A question appears at the left edge. Press the number of your answer. After that the number keys are for tools again. Only one question is asked at a time. To change your answer, open any window and click another one. With a controller hold View and press B.
 
 A vote ends when everybody has answered or the time is up. Then you see for 6 seconds who chose what.
 
 | Question | Time | Decided by |
 |---|---|---|
 | Keep the [seventh day](seventh-day.md) | 60 seconds | More yes than no |
-| Work on during the rest | 60 seconds | More yes than no |
+| Work on during the rest | 60 seconds | More yes than no, silence is a no |
 | Who shall bear the blame, see [Scapegoat](scapegoat-and-chronicle.md) | 30 seconds | Most votes, a tie means nobody |
 | Let the [flood](flood.md) come | 60 seconds | Everybody has to agree |
 | Covenant for the next garden | 30 seconds | Most votes, a tie or silence takes the first one |
@@ -145,6 +153,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 ## Coming and going
 
 - Join and leave at any time. You arrive at your bed, or at the cottage if you have none.
+- A name has up to 20 letters. A second player of the same name gets a number behind it. Online you have the name of your account.
 - When you leave, your pack goes into the stores.
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.
 - If the host of a world on their own computer leaves, it ends for everybody. An online world [goes on](#when-the-host-leaves).

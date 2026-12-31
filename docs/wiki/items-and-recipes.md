@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP -->
+<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
 # Items and recipes
 
 Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md).
@@ -10,6 +10,14 @@ Every good, what it sells for and what it is made of. How to join machines into 
 - **Market sells at**: what one costs when you buy it, four times its price. The market sells only these four goods, so that nobody gets stuck.
 
 Refined manna, pots of manna, manna essence and living water are what the market is for. Machine parts have shallow markets: make them to build with.
+
+Some goods have a use that the table does not show:
+
+| | |
+|---|---|
+| Manna fuel | Burns in burning bushes, 12 a minute |
+| Pots of manna | Burn in pillars of fire, 6 a minute |
+| Raw manna | Tames [beasts](beasts.md) |
 
 <!-- data:items -->
 
@@ -41,7 +49,7 @@ Refined manna, pots of manna, manna essence and living water are what the market
 
 <!-- /data -->
 
-You carry up to 120 items in your pack, of any kinds. What lies in your stores has a limit for each item, see [Stores](factory.md#stores).
+You carry up to 120 items in your pack, of any kinds, and 60 more with a tame [ass](beasts.md). By hand you dig 90 manna or 54 ore a minute. What lies in your stores has a limit for each item, see [Stores](factory.md#stores).
 
 ## Recipes
 
@@ -73,7 +81,7 @@ You carry up to 120 items in your pack, of any kinds. What lies in your stores h
 
 - One machine makes one thing at a time. Choose it with E.
 - Refining gives residue as well, and stops when that has nowhere to go: see [Residue](factory.md#residue).
-- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods.
+- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods. Refining gives no second residue then.
 - A felled [serpent](serpents.md) leaves gall and scales, too.
 
 [All pages](README.md) · [Factory](factory.md) · [Trade](trade.md) · [Research](research.md)

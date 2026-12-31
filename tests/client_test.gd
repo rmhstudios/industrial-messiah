@@ -2094,3 +2094,39 @@ func test_con_names() -> void:
 	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
+
+# ---------------------------------------------------------------- the commandments
+## A late world with the tables beside you. -> [world, feature]
+func law_(at := true) -> Array:
+	var w := world(true); await frames(3); var s := Net.sim; var f = w.feature("law"); w.st.techs = s.techs; if at: var b := s.fac.add("law", Factory.tile(w.player.pos) + Vector2i(2, 2), 0); w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); w.player.pos = w.terrain.at(b.center() + Vector2(0, -3)); s.players[1].pos = w.player.pos; await frames(3)
+	return [w, f]
+func menu_(w: World, what: String) -> Control:
+	for c in Pad._targets(w.hud.win): if c.get_meta("what", "") == what: return c
+	return null
+func pick_(o: OptionButton, says: String) -> void:
+	for i in o.item_count: if o.get_item_text(i) == says: o.select(i); o.item_selected.emit(i); return
+	ok(false, "%s is in the menu" % says)
+func reads_(w: World) -> Array: return w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+func test_law_window() -> void:
+	var q := await law_(); var w: World = q[0]; var f = q[1]; var h = w.hud; var l: Law = Net.sim.parts.law; h.open("law"); await frames(3)
+	ok(f.page() == ["law", "Commandments"], "in the menu while they stand"); ok(menu_(w, "law_what") != null and h.win.get_meta("first") == menu_(w, "law_what"), "the sentence is there at once")
+	pick_(menu_(w, "law_what"), "copper wire"); ok(f._r == ["over", "wire", 500, "make", "wire"], "what is made follows the good: %s" % [f._r]); ok(menu_(w, "law_many").get_item_text(0) == "is over", "one is, many are")
+	var n: LineEdit = menu_(w, "law_n"); n.text = "1a2 3,45"; n.text_changed.emit(n.text); ok(n.text == "12345" and f._r[2] == 12345, "digits only: %s" % n.text); n.text = "99999999"; n.text_changed.emit(n.text); ok(n.text == "1000000", "no more than the most"); n.text = "750"; n.text_changed.emit(n.text)
+	menu_(w, "law_carve").pressed.emit(); await frames(3); ok(l.laws.size() == 1 and l.laws[0][1] == ["over", "wire", 750, "make", "wire"], "carved: %s" % [l.laws]); ok(reads_(w).has("When copper wire is over 750, thou shalt not make copper wire") and reads_(w).has("1 / 10"), "and read: %s" % [reads_(w)])
+	pick_(menu_(w, "law_what"), "a raid cometh"); ok(not menu_(w, "law_n"), "nothing to count in a raid"); pick_(menu_(w, "law_act"), "rest the"); pick_(menu_(w, "law_aim"), "whelk pumps"); menu_(w, "law_carve").pressed.emit(); await frames(3); ok(l.laws.size() == 2 and l.laws[1][1] == ["raid", "", 0, "rest", "sandpump"], "a second: %s" % [l.laws])
+	pick_(menu_(w, "law_what"), "a raid cometh"); pick_(menu_(w, "law_act"), "rest the"); pick_(menu_(w, "law_aim"), "whelk pumps"); for i in 40: await get_tree().process_frame
+	ok(menu_(w, "law_carve").disabled, "not twice the same"); menu_(w, "change2").pressed.emit(); await frames(3); ok(f._at == 2 and reads_(w).has("II") and not menu_(w, "change2"), "the row becomes the menus"); pick_(menu_(w, "law_what"), "it is night"); menu_(w, "law_carve").pressed.emit(); await frames(3); ok(l.laws[1][0] == 2 and l.laws[1][1][0] == "night", "other words, the same place")
+	menu_(w, "break1").pressed.emit(); ok(l.laws.size() == 2, "asks first"); menu_(w, "break1").pressed.emit(); await frames(3); ok(l.laws.size() == 1 and l.laws[0][0] == 2, "broken")
+	w.player.pos.x += 60.0; for i in 40: await get_tree().process_frame
+	ok(menu_(w, "law_carve").disabled and menu_(w, "break2").disabled, "only at the tables"); leave(w)
+## Somebody else carves while you write: your words, your letters and your place in them stay.
+func test_law_others() -> void:
+	var q := await law_(); var w: World = q[0]; var f = q[1]; var a := ["over", "plate", 9, "make", "plate"]; w.hud.open("law"); await frames(3); pick_(menu_(w, "law_what"), "glass"); var n: LineEdit = menu_(w, "law_n"); n.grab_focus(); n.text = "42"; n.text_changed.emit("42"); n.caret_column = 1
+	f.on("law", [[[5, a, "Eve"]], []]); await frames(4); n = menu_(w, "law_n"); ok(n.text == "42" and n.has_focus() and n.caret_column == 1 and f._r[1] == "glass", "what you write stays"); ok(reads_(w).has("Eve") and not reads_(w).has("In force"), "and theirs is there"); var win = w.hud.win
+	f.on("law", [[[5, a, "Eve"]], [5]]); for i in 40: await get_tree().process_frame
+	ok(w.hud.win == win and reads_(w).has("In force"), "what applies says so, in the same window"); menu_(w, "change5").pressed.emit(); await frames(3); f.on("law", [[], []]); await frames(4); ok(f._at == 0 and f._r == a, "broken meanwhile: it may be carved anew"); leave(w)
+func test_law_stone() -> void:
+	var q := await law_(false); var w: World = q[0]; var f = q[1]; ok(not f.stone.visible and f.page() == [], "no tables, no letters"); var b := stand_(w, "law", Factory.tile(w.player.pos) + Vector2i(2, 2)); await frames(2); ok(f.stone.visible and f.stone.position.distance_to(b.data.xf.origin) < 0.01, "they stand on the stone")
+	f.on("law", [[[1, ["night", "", 0, "rest", "smelter"], "Eve"], [2, ["raid", "", 0, "make", "gear"], "Eve"]], [2]]); ok(f._txt[1].text == "When a raid cometh, thou shalt not make gearsets" and f._txt[2].text == "" and f._num[9].text == "X", "written"); ok(f._txt[1].modulate != f._txt[0].modulate, "what applies glows")
+	var m := stand_(w, "assembler", Factory.tile(w.player.pos) + Vector2i(8, 2)); w.fac.set_recipe(m, "gear"); ok(w.trouble(m) == "rests by commandment II", "a machine says why: %s" % w.trouble(m)); w.hud.machine = m; w.hud.open("machine"); await frames(2); ok(reads_(w).has("rests by commandment II"), "in its window too"); w.hud.close()
+	w.fac.set_recipe(m, "motor"); ok(not w.trouble(m).begins_with("rests"), "another recipe is free"); w.gone(b.id, false); await frames(2); ok(not f.stone.visible, "gone with the stone"); leave(w)

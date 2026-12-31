@@ -176,7 +176,7 @@ func _where(m: String) -> Array:
 		"ore_fe", "ore_cu":
 			n = Data.ITEMS[m].name
 			for v in w.terrain.ores: if v.item == m and v.pos.length() < at.length(): at = v.pos
-		"study", "garage", "airfield", "workshop": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
+		"study", "garage", "airfield", "workshop", "law": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
 		"miner", "smelter", "pad", "port": for b: Factory.B in w.fac.machines: if b.type == m and b.center().distance_to(p) < at.distance_to(p): at = b.center(); n = b.def.name
 		"harvester":
 			for e in w.ents.view.values(): if e.kind == "harvester" and e.sub not in Data.LENT and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
@@ -860,7 +860,7 @@ func off(type: String) -> float:
 func go_to(type: String) -> void:
 	close(); if off(type) < 0.0: w.player.set_build(type)
 	elif off(type) > 0.0: way = type
-func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build a%s %s" % ["n" if n[0] == "A" else "", n.to_lower()]
+func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build %s%s" % ["" if type == "law" else "an " if n[0] == "A" else "a ", n.to_lower()]   # the tables are two
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.
 func _place(type: String) -> Button:
 	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]

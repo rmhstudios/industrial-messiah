@@ -160,6 +160,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
+| `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
 
@@ -222,6 +223,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `draw` | Power that everything asks for | `NativeFactory.draw_by` |
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
+
+**The commandments.** The part `law` keeps up to ten rules that the crew carves. A rule is `[when, good, amount, act, aim]`, and `Law.sound` says whether something is one, `Law.says` puts it into words, `Law.aims` whether it is about a machine: host and clients ask the same. Once a second it stops what has to stand with `Factory.hinder(id, "law", 0.0)`. For power it asks only `fac.gen` and `fac.draw`, so whatever divides the power that is there gets along with it. A new kind of machine that may be told to rest goes into `Data.LAW.rest`.
 
 **Lent for a game.** Serpents and harvesters whose `sub` is in `Data.LENT` belong to a game of the seventh day. They go over the wire like any other, but nobody owns them. Whatever counts, saves, hears, tows, bites or sells animals and vehicles leaves them out, on the client too.
 

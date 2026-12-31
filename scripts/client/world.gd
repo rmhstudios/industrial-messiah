@@ -129,8 +129,8 @@ func full() -> bool: return player.armful != 0
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:
-	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
-	return null
+	var r := UI.h(16); for f: Feature in features.values(): var c := f.of_machine(b); if c: r.add_child(c)
+	return r
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:
@@ -198,6 +198,7 @@ func spot_of_spice() -> Vector2:
 	_spot = c; return c
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
+	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"

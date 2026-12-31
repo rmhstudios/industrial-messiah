@@ -100,7 +100,7 @@ If another house is your ally, 2 to 4 of its fighters come 20 seconds after the 
 
 1. A horn sounds. The top of the screen names the house and counts down 45 seconds. Gihon sends no horn, and Pison asks for its toll before.
 2. The raiders appear about 215 m from the landing, on one side, Euphrates on several. The side is different each time.
-3. The top of the screen shows how many are left.
+3. The top of the screen shows how many are left, and red arcs round its middle point to them.
 4. After 40 seconds, or once the first are down, a second band follows if two or more of you stand within 120 m of home. It is a third as strong as the first for every player beyond one.
 5. The raid ends when all of them are down, when the cottage falls, at dawn after an ambush, or after 7 minutes.
 
@@ -118,7 +118,7 @@ Nobody who [swims](movement.md#swimming) or is over water deeper than 1.7 m coun
 
 Raiders step over streams and golden track. They beat down bulwarks and the walls of houses that stand in their way, and doors do not let them in. They never touch beds, shelves, the scriptorium, the Ark, the carpenter's shop or the landing flower.
 
-A saboteur does 90 damage to a building with every blow, where a common raider does 20. Each such blow costs him 25 of his own health. Dart gunners do half damage to buildings.
+A saboteur does 90 damage to a building with every blow, where a common raider does 11. Each such blow costs him 25 of his own health. Dart gunners do half their damage to buildings, 4 with each dart. All of it grows with rank as above.
 
 You do not have to kill them all by hand. [Watching eyes and watchmen](defence.md), the bite of a [serpent](serpents.md), a serpent you ride and a [chariot](chariots.md) at speed all harm raiders.
 
@@ -131,6 +131,6 @@ You are paid talents for every raider that falls, whoever or whatever killed him
 - **The cottage falls:** they take 8 % of your talents and leave. The cottage stands again with half its health.
 - **7 minutes pass, or the day breaks after an ambush:** the raiders are gone and you get no final sum.
 
-Buildings that were destroyed lie there as rubble. Stand within 14 m and use "Mend everything near" (E) to raise them again for half their price. Only the last 80 are kept.
+Buildings that were destroyed lie there as rubble. Stand within 6 m of some and press **E**, "Mend everything near". It raises all rubble within 14 m again for half its price. Only the last 80 are kept. Serpent baskets and ram's horns leave no rubble.
 
 [All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Defence](defence.md)

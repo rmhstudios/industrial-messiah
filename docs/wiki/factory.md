@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd Data.HAND_ORE -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -20,8 +20,11 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - The trowel makes a stream the next faster one and keeps what is on it.
 - Streams need no power, and nothing that speeds up machines speeds up streams. They run through walls.
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
-- Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
-- Two streams cannot cross. A line drawn across another takes over the tile where they meet. Go under it with a burrow.
+- Partings, eyes and burrows in the way of a line stay as they are, and the stream goes on behind them. Begin the line beside one, not on it.
+- To turn a tile that lies there, point at it with the same stream in hand, rotate with R and click. That is free.
+- Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay the full price and get nothing back for the old one.
+- Two streams cannot cross. A line drawn across another or against it is not laid. Go under it with a burrow.
+- [Thorns](land.md#thorns) halve the speed of a stream on withered land.
 
 **Merging.** A stream takes goods from behind and from both sides, never from the front. When both lines are full, one goes first and the other waits. They do not take turns.
 
@@ -35,20 +38,22 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - **Discerning eye**: press E and choose an item. That item goes straight on, everything else leaves by the two sides in turn. If the way of the item in front is blocked, all wait. With nothing chosen, everything leaves by the sides.
 - **Burrow**: place two that face the same way, the second at most six tiles further on. The first is the way in, the second the way out.
 
+All three take goods straight from a machine only if they face away from it. A parting shows no arrow, so put a tile of stream between it and the machine.
+
 ## Machines
 
 - A machine takes goods from any stream that leads into it, on any side.
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
-- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. The goods it had taken in go back to your stores.
+- Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. The goods it had taken in go back to your stores as far as there is room, the rest is lost. So is the piece it was working on.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
-- **Ore miners** stand on a vein, 60 ore a minute. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
 
 A sign floats over a machine that has stood still for a few seconds, and looking at it says why:
 
 | Sign | Meaning |
 |---|---|
 | A dot in the colour of a good | It waits for that good |
-| Three bars | No room for what it makes |
+| Three bars | No room for what it makes. On a manna spire also: no manna left within reach |
 | → | No stream leads away |
 | ? | Nothing chosen yet |
 | … | A wellhouse that has come down to what it leaves in your stores |
@@ -71,20 +76,21 @@ Your stores are one, wherever you are. The limit counts for each item by itself.
 | Cottage | 400 |
 | Shelves | +300 |
 | Granary | +1,500 |
+| Shelves on the back of the [Behemoth](behemoth-village.md) | +300 while it is at home |
 
 Shelves, granaries, chests and harvester pads grow with their [tier](tiers.md).
 
 A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice that room. The gift of Increase adds to it, see [Forbidden fruit](forbidden-fruit.md).
 
 - **Streams** put goods into your stores only at the cottage. A granary only adds room.
-- **By hand** you unload with E within 13 m of the middle of the cottage or 6 m of shelves. There you also take goods out and use the hand press. A granary does not count.
+- **By hand** you unload with E within 13 m of the middle of the cottage or 6 m of shelves. There you also take goods out, 20 at a time, and use the [hand press](getting-started.md#the-hand-press). A granary does not count.
 - **Building, research and trade** take from the stores at any distance.
 - **When an item is full**, the cottage refuses it, and the stream stops with everything behind it. By hand, what does not fit stays in your pack. A harvester keeps it in its hold.
 - What you take down comes back in full, also above the limit.
 
 All these numbers are for the first tier. **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200 or 1,000. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
-**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
+**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute and one kind after the other, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
 
 ## The ledger
 
@@ -108,10 +114,10 @@ For talents, **Made** is what you earn and **Used** what you spend.
 
 ## Power
 
-There are no cables. All sources feed all machines.
+There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
 - **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on.
-- A machine that waits draws a fifth of its power. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
+- A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.
 
 | Source | kW | |
@@ -134,7 +140,7 @@ The last two burn less when less power is asked for, down to 15 % of their fuel.
 | A kept [seventh day](seventh-day.md) | 8 % until the next one |
 | [Withered land](land.md) | Up to 12 % for fires, halls, refineries and baskets |
 
-Living land gives no speed. There, up to 6 % of all pieces come out double. Faster machines eat more, so check that the streams keep up. The Tower of Babel sells at the same speed whatever you have learned, it only needs its power.
+Living land does not make these faster. There, up to 6 % of all pieces come out double. Dew lilies are the other way round: up to 20 % more water on living land, up to 20 % less on withered. Faster machines eat more, so check that the streams keep up. The Tower of Babel sells at the same speed whatever you have learned, it only needs its power.
 
 ## Ratios
 

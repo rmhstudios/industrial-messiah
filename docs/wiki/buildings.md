@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -13,7 +13,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 | Rotate before placing | R, Shift+R for the other way |
 | Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
-| Rotate what stands | E on a machine, *Rotate* |
+| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
@@ -21,7 +21,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
-**Taking down** also brings back the goods inside and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+**Taking down** also brings back the goods inside, and all that its tiers cost, but not what floats on a stream. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
 
@@ -75,7 +75,7 @@ Many buildings can be made better where they stand, see [Tiers](tiers.md). The t
 | Everything else | Any ground that is not too steep |
 
 - A building stands on a floor with all of its tiles or with none, and no wall may run through it.
-- Nothing may stand right beside the [forbidden tree](forbidden-fruit.md).
+- Nothing may stand within 7 m of the [forbidden tree](forbidden-fruit.md) or the [merchants](trade.md#merchants).
 - An Ark needs open rock in front of its gate, or the harvester is set down elsewhere.
 
 There are four veins of iron and three of copper on the rock where you land. In front of every other field lies a rock with one of each. Four of the veins and three of the rocks are [held by others](held-ground.md) until you drive them out.

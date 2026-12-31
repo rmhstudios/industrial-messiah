@@ -2537,7 +2537,7 @@ func test_beckon_look() -> void:
 ## Every action on another key: the game goes by it, every hint says so, and only what was moved is kept.
 func test_keys_moved() -> void:
 	var was := Pad.on; Pad.on = false; var w := world(); await frames(3); var p := w.player; var h = w.hud
-	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): free.append(k)
+	var free := [KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10]; for k in range(KEY_A, KEY_Z + 1): if not k in [KEY_W, KEY_B]: free.append(k)   # those two are to do nothing further down
 	for k in range(KEY_KP_0, KEY_KP_9 + 1): free.append(k)
 	free.append_array([KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BACKSLASH, KEY_MINUS, KEY_EQUAL, KEY_INSERT, KEY_DELETE, KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT])
 	var given := {}; var n_ := 0; for a: String in Binds.all(): while free[n_] == Binds.first(a): n_ += 1
@@ -2548,7 +2548,7 @@ func test_keys_moved() -> void:
 	for a: String in Binds.HELD:
 		key_(given[a], true); await frames(1); ok(Binds.down(a), "%s is held by its new key" % a); key_(given[a], false); await frames(1)
 	key_(given.forward, true); await frames(2); ok(p.wish().length() > 0.5, "walks by it"); key_(given.forward, false); key_(KEY_W, true); await frames(2); ok(p.wish() == Vector3.ZERO, "and no more by W"); key_(KEY_W, false)
-	await tap_(given.build); ok(h.win != null and h.tab == "build", "its window opens"); h.close(); await tap_(KEY_B); ok(h.win == null, "B is a letter like any other")
+	await tap_(given.build); ok(h.win != null and h.tab == "build", "its window opens: %s by %s" % [h.tab if h.win else "none", Binds.text(given.build)]); h.close(); await tap_(KEY_B); ok(h.win == null, "B is a letter like any other")
 	await tap_(given.sword); ok(p.weapon == 1, "the sword"); await tap_(given.hands); ok(p.weapon == 0, "and away")
 	var c := ConfigFile.new(); Binds.write(c); ok(c.get_section_keys("keys").size() == given.size() and not c.has_section("pad"), "what was moved is written: %d" % c.get_section_keys("keys").size())
 	Binds.as_it_was(); c = ConfigFile.new(); Binds.write(c); ok(not c.has_section("keys") and Pad.say("{build}") == "B", "and as it was, nothing"); Pad.on = was; leave(w)
@@ -2731,3 +2731,48 @@ func test_keys_page() -> void:
 	Binds.pad_as_it_was(); h.close(); h.set_tab = 0; Pad.on = false; leave(w)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); m.go("settings", false); m.hud_tools.set_tab = 6; m.redo_settings(); await frames(3)
 	page = m.panel.find_children("*", "KeysPage", true, false)[0]; page.rows.use.key.pressed.emit(); await tap_(KEY_F6); ok(Binds.code("use") == KEY_F6 and page.rows.use.key.text == "F6", "and in the title menu"); Binds.as_it_was(); m.hud_tools.set_tab = 0; m.free(); Pad.on = was
+
+# ---------------------------------------------------------------- the build menu: search and favourites
+func test_favourites() -> void:
+	var was: Variant = Settings.profile.favourites; var F := Favourites; Settings.profile.favourites = []; ok(F.all().size() == 9 and not F.some() and F.at(-1) == "" and F.at(9) == "", "nine, and all free")
+	F.put(2, "belt1"); ok(F.at(2) == "belt1" and F.of("belt1") == 2 and F.some(), "kept"); F.put(4, "belt1"); ok(F.at(2) == "" and F.of("belt1") == 4, "moved, not doubled"); F.put(4, "miner"); ok(F.at(4) == "miner" and F.of("belt1") == -1, "another takes its place"); F.put(4, "miner"); ok(not F.some(), "said again it is out")
+	ok(F.flip("wall") and F.of("wall") == 0 and F.flip("wall") and F.of("wall") == -1, "onto the first free one, and out"); var l := ["belt1", "belt2", "belt3", "wall", "miner", "smelter", "crate", "port", "bed"]; for k in l: F.flip(k)
+	ok(F.all() == l and not F.flip("door") and F.of("door") == -1, "no more than nine"); F.put(0, "nothing"); F.put(0, "hub"); F.put(12, "door"); ok(F.all() == l, "only what can be built, and only on nine keys")
+	for x in [null, 7, "belt1", {}, [1, null, ["a"], "gone", "hub", "wall", "wall"] + range(20)]: Settings.profile.favourites = x; ok(F.all().size() == 9 and F.all().filter(func(k): return k != "") == (["wall"] if x is Array else []), "a file with nonsense: %s" % [x])
+	var may := func(k): return k != "belt1"
+	var kinds := Data.BUILDINGS.keys().filter(F.known); ok(F.search(kinds, " STREAM ", may) == ["belt1", "belt2", "belt3"] and F.search(kinds, "eam", may) == ["belt2", "belt3", "belt1"], "the name that begins with it comes first: %s" % [F.search(kinds, "stream", may)])
+	ok(F.search(kinds, "gear", may) == ["smelter", "assembler"] and "smelter" in F.search(kinds, "glass", may) and "miner" in F.search(kinds, "ore", may), "a good leads to its machine"); ok(F.search(kinds, "xyz", may).is_empty() and F.matches("wall", " ") == -1, "nothing for nothing"); Settings.profile.favourites = was; await frames(1)
+func _tap(code: int, down := true) -> void:
+	var e: InputEvent; if code < 16: e = InputEventMouseButton.new(); e.button_index = code; e.position = Vector2(-50, -50)
+	else: e = InputEventKey.new(); e.physical_keycode = code
+	e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+func _hover(at: Vector2, press := 0) -> void:
+	var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; get_viewport().push_input(m, true)
+	if press: for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = press; e.pressed = down; e.position = at; e.global_position = at; get_viewport().push_input(e, true)
+## Without the guide: its next step makes the window anew, whenever that comes.
+func test_build_search() -> void:
+	var was: Variant = Settings.profile.favourites; Settings.profile.favourites = []; var on := Pad.on; Pad.on = false; var guide: bool = Settings.v.guide; Settings.v.guide = false; var w := world(true); await frames(3); var h = w.hud; var p := w.player; p.control = true; h._state(); await frames(40); h.open("build"); await seconds(0.8); var s: Favourites = h._shelf(); var win: Control = h.win
+	ok(s._say.text != "" and s._tab.visible and s._cards.is_empty(), "it says how, and no card is made for nothing"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(s.edit.is_editing() and s.edit.text == "", "ready to type")
+	s.edit.text = "gran"; s.look("gran"); await frames(20); ok(s.list == ["silo"] and s._cards.keys() == ["silo"] and s.found.visible and not s._tab.visible and h.win == win, "one card, in the same window: %s" % [s.list]); var card: Control = s._cards.silo
+	s.look("wa"); await frames(20); ok(s.list[0] == "panel" and not card.visible and s.found.get_child(0) == s._cards.panel, "the best first: %s" % [s.list]); s.look("gran"); await frames(2); ok(s._cards.silo == card and card.visible, "kept, not made again"); s.look("zzz"); ok(s._none.visible, "nothing is called that")
+	s.edit.text = "gran"; s.look("gran"); await frames(3); _hover(card.get_global_rect().get_center()); await frames(1); ok(s.pointed() == "silo", "points at it: %s" % get_viewport().gui_get_hovered_control()); _tap(KEY_5); _tap(KEY_5, false); ok(Favourites.at(4) == "silo" and s.edit.text == "gran", "a digit in the field keeps what is pointed at"); await frames(35); ok(s._say.text == "" and not s._slots[4].disabled and s._slots[4].tooltip_text == "Granary", "it is in the row")
+	_hover(card.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT); ok(Favourites.of("silo") == -1, "right click lets go"); _hover(card.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT); ok(Favourites.of("silo") == 0, "and takes the first free one"); card.get_meta("mark").call(); ok(not Favourites.some(), "the mark of a card")
+	s.edit.text = "gran"; s.type(); h._rebuild(); h.kept.clear(); h.cur.key = "old"; h._state(); await seconds(0.4); s = h._shelf(); ok(h.win != win and s.edit.text == "gran" and s.edit.is_editing() and s.list == ["silo"], "made anew under your hands"); s.edit.text_submitted.emit("gran"); ok(h.win == null and p.build == "silo", "Enter takes it: " + p.build); p.set_build(""); Favourites.put(0, "wall"); Favourites.put(1, "smelter"); h.open("build"); await frames(3); s = h._shelf(); ok(s.edit.text == "" and s._tab.visible, "opened again it is empty")
+	_hover(Vector2(2, 2)); _tap(KEY_2); _tap(KEY_2, false); ok(h.win == null and p.build == "smelter", "its number builds it: " + p.build); p.control = true; p.weapon = 2; _tap(KEY_1); _tap(KEY_1, false); ok(p.build == "wall" and p.weapon == 2, "and the next, while placing"); _tap(KEY_3); _tap(KEY_3, false); ok(p.weapon == 0, "a free number is what it was"); h._hint(); ok("{favourite}" in h.hint.text, "told while placing")
+	p.set_build(""); _tap(KEY_1); _tap(KEY_1, false); ok(p.weapon == 1 and p.build == "", "with nothing in hand it is the sword"); w.st.techs = []; w.st.gifts = {}; Favourites.put(2, "silo"); p.set_build("wall"); _tap(KEY_3); _tap(KEY_3, false); ok(p.build == "wall", "not what nobody has learnt")
+	h.open("build"); await frames(40); Pad.on = true; await frames(3); Pad._focus(h.win.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("building", "") == "shack")[0]); Pad._menu("y"); ok(Favourites.at(3) == "shack", "Y on a controller: %s" % [Favourites.all()]); ok("{y}" in Pad.view._says(h.win), "and it is told"); Pad._menu("y"); ok(Favourites.of("shack") == -1, "out again")
+	Pad.on = on; h.close(); await frames(1); Settings.profile.favourites = was; Settings.v.guide = guide; leave(w)
+## The picture of a good says its name wherever it is, and does not stand in the way of the button under it.
+func test_chip_name() -> void:
+	var on := Pad.on; Pad.on = false; var hits := []; var b := UI.button("", func(): hits.append(1)); b.size = Vector2(80, 80); var top := CanvasLayer.new(); top.layer = 99; add_child(top); top.add_child(b); var row := UI.h(4); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.set_anchors_preset(Control.PRESET_FULL_RECT); b.add_child(row); var c := UI.Chip.make("gear", 40); row.add_child(c); await frames(3)
+	_hover(c.get_global_rect().get_center()); await frames(1); ok(get_viewport().gui_get_hovered_control() == c and UI.Chip.under(get_viewport()) == "gear" and c.get_tooltip() == "Gearset", "it says what it is: %s" % get_viewport().gui_get_hovered_control()); ok(b.is_hovered(), "the button lights up as well")
+	_hover(c.get_global_rect().get_center(), MOUSE_BUTTON_LEFT); await frames(1); ok(hits.size() == 1, "the click goes through"); c.item = "wire"; ok(c.tooltip_text == "Copper wire", "another good, another name"); top.queue_free(); Pad.on = on; await frames(1)
+## The book of recipes: opened on a good from another window, by click, by typing, and what it says when machines get faster.
+func test_recipes_page() -> void:
+	var w := world(true); await frames(3); var h = w.hud; var f = w.feature("recipes"); f.ask("elixir"); await frames(6); var row: Control = f._rows.elixir; ok(h.tab == "recipes" and f._list.get_global_rect().grow(1.0).encloses(row.get_global_rect()), "opens on it, and the list shows it: %s in %s" % [row.get_global_rect(), f._list.get_global_rect()])
+	var says := func() -> Array: return f._sums.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+	var win: Control = h.win; f._rows.plate.pressed.emit(); await frames(4); ok(f.item == "plate" and h.win == win and f.amount == "30" and "1 Refiner's fire" in says.call() and "10 kW" in says.call(), "a click leads there: %s" % [says.call()])
+	var e: LineEdit = f._page.find_children("*", "LineEdit", true, false).filter(func(q): return q.is_visible_in_tree())[0]; e.text = "90,0"; e.text_changed.emit("90,0"); await frames(2); ok("3 Refiner's fire" in says.call() and "3 Ore miner" in says.call() and "30 kW" in says.call() and is_instance_valid(e) and e.is_visible_in_tree(), "typed, and the field stays: %s" % [says.call()])
+	e.text_changed.emit("x"); await frames(2); ok(says.call().is_empty(), "nothing for nonsense"); e.text_changed.emit("90"); w.st.psalms = {labour = 10}; w.st.techs = w.st.techs.duplicate(); var fast: float = Data.psalm(w.st.psalms, "labour"); for q in h.live: q.call()
+	await frames(2); ok("%d Refiner's fire" % ceili(3.0 / fast - 0.0001) in says.call(), "faster machines, fewer of them (%s): %s" % [fast, says.call()]); f.ask("shroud"); await frames(3); w.st.psalms = {labour = 20}; for q in h.live: q.call()
+	ok(f._page.find_children("*", "LineEdit", true, false).filter(func(q): return q.is_visible_in_tree()).is_empty() and f._page.find_children("*", "Label", true, false).any(func(l): return "duelist" in l.text), "what the fallen leave is not reckoned"); f.ask("motor"); await frames(3); ok(f.item == "motor" and h.win == win, "another good in the open book"); f.ask(); ok(h.win == null, "and closed"); leave(w)

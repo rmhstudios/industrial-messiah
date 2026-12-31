@@ -161,7 +161,7 @@ static func past(eye: Vector3, look: Vector3, body: Vector3) -> Vector3:
 	var u := b.dot(a) / (l * l); if u <= -0.2 or u >= 0.85: return eye
 	var v := clampf(u, 0.0, 1.0); var off := (b - a * v).length(); var under := lerpf(eye.y, look.y, v) - 0.5 * v * l - (body.y + 1.9)   # how far the line's lower view passes over your head
 	var w_ := (1.0 - smoothstep(1.0, 2.0, off)) * (1.0 - smoothstep(-0.4, 0.4, under)) * smoothstep(-0.2, 0.0, u) * (1.0 - smoothstep(0.6, 0.85, u))
-	return eye.lerp(look, clampf(u + 0.7 / l, 0.0, 0.7) * w_)
+	return eye.lerp(look, clampf(u + 0.4 / l, 0.0, 0.7) * w_)
 
 ## After it: the scene laid over your view, wholly in the middle and not at all at either end.
 func shoot(_dt: float) -> void:
@@ -178,7 +178,7 @@ func shoot(_dt: float) -> void:
 		if k < 0.999:   # on the way from your head or back to it no wall comes between
 			out.origin = KeepWalls.eye(w.terrain, mine.origin, out.origin)
 		elif _eye.is_finite():   # and on its own way it stops short of one
-			var by := out.origin - _eye; var l := by.length(); if l > 0.001 and walls.reach(_eye, by / l, l) < l: out.origin = _eye
+			var by := out.origin - _eye; var l := by.length(); if l > 0.001 and l < 1.5 and walls.reach(_eye, by / l, l) < l: out.origin = _eye   # left far behind it goes on: better through a veil than stuck at your neck
 	_eye = out.origin; cam.global_transform = out; cam.fov = lerpf(_fov, fov, k); cam.near = 0.05 if k > 0.02 else cam.near
 	_last = out; _lens = cam.fov
 	w.player.filmed = k > 0.15

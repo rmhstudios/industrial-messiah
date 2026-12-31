@@ -81,6 +81,7 @@ flowchart LR
 |---|---|
 | [Land](land.md) | Living and withered land, groves, thorns, water |
 | [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
+| [Fishing](fishing.md) | Finding shoals, the net and the line |
 | [Scrolls in jars](scrolls.md) | Riddles that lead from jar to jar, and to a lost treasury |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |

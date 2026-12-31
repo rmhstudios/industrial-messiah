@@ -273,7 +273,7 @@ func _lift_hint(e: Dictionary) -> String:
 const RIDING := "Look to steer     {rein} hold it back     {use} leap off"   ## also with somebody in its belly, see Jonah
 func _hint() -> void:
 	var p := w.player; var t := ""; var sit := true; var k := []; var tips := []
-	var f := w.busy(); if f and (p.build == "" and not p.removing or f.id == "copy"): t = f.hint()
+	var f := w.busy(); if f and (p.build == "" and not p.removing or f.id in ["copy", "clear"]): t = f.hint()
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass

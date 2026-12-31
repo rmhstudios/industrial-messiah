@@ -229,6 +229,13 @@ func held(b: B) -> String: return "Take down what stands on it first" if b.kind 
 static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
+## Everything that is in it: goods to be used, goods that are done, what the piece it is at was begun with, and what lies on a stream.
+static func goods(b: B) -> Dictionary:
+	if b.kind == "shell" or b.kind in RAILS: return {}
+	if beltlike(b): return {b.item: 1} if b.item != "" else {}
+	var r := b.inv.duplicate(); var from: Array = [b.out]; if b.kind == "crafter" and Data.RECIPES.has(b.recipe) and b.nat.mstate(b.id)[0] > 0.5: from.append(Data.RECIPES[b.recipe].input)
+	for q: Dictionary in from: for k in q: r[k] = r.get(k, 0) + q[k]
+	return r
 ## What it cost where it stands.
 static func price(b: B, covenant := "") -> Dictionary: return Data.tile_cost(b.type, b.pos, Data.cost_in(b.type, covenant), covenant)
 ## What taking it down gives back: its price, less what mending it would cost.

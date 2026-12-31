@@ -7,6 +7,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
+		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],
@@ -17,6 +19,9 @@ const ALL := [
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],
 		["Rename, duplicate, export, import, delete", "Press the three dots beside a world. A save from elsewhere can be dropped on the window."],
+		["Machines keep nothing back", "Choose another recipe or take one down, and all that was in it is in your stores, however full they are."],
+		["Watchmen fall one at a time", "A single blow or dart used to strike every watchman near the raider."],
+		["Two may press Deliver at once", "The second press used to fill the next contract in the list."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

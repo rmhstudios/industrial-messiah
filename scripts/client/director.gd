@@ -42,7 +42,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "tower", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
@@ -134,6 +134,7 @@ func start() -> void:
 	if a.shot == "chariots": _chariots(); return
 	if a.shot in CROWD: _crowd(); return
 	if a.shot == "carve": _carving(); return
+	if a.shot == "aloft": _aloft(); return
 	if a.shot == "plagues": _plagues(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
@@ -164,13 +165,30 @@ func start() -> void:
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
+## `--shot aloft`: the free camera over the base. `--with belt1` draws a line of that, `--with remove` points at a machine to take down, `--with tablet` hangs one.
+func _aloft() -> void:
+	var p := w.player; var what := String(a.get("with", "")); p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.3; w.hud.visible = true; if what == "tablet": _tablet().hang(1)
+	else: p.command("overview")
+	if what == "remove": p.command("remove")
+	elif Data.BUILDINGS.has(what): p.set_build(what)
+	await _blind(14); for q in [Vector2(27, 45), Vector2(47, 45)] if Data.BUILDINGS.has(what) else [Vector2(41, 41) if what == "tablet" else Vector2(31, 33)]:
+		_point(w.terrain.at(q)); await _blind(4)
+		if Data.BUILDINGS.has(what) and p.drag.x == 9999: p._press()
+	for i in 6: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT aloft ", p.cursor); get_tree().quit()
+## Frames that nobody looks at are not drawn.
+func _blind(n: int) -> void:
+	RenderingServer.render_loop_enabled = false; for i in n: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+## The pointer goes where that place is in the picture.
+func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
 ## `--shot carve`: from above, a frame half drawn over the row of smelters.
 func _carving() -> void:
-	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true
+	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true; await _blind(14)
 	for q in [Vector2(15, 23), Vector2(67, 41)]:
-		for i in 12: var d := w.terrain.at(q) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await get_tree().process_frame
+		_point(w.terrain.at(q)); await _blind(4)
 		if not f._drawn: f.press()
-	for i in 20: await RenderingServer.frame_post_draw
+	for i in 6: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
 ## Three tablets in the list, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
@@ -1300,7 +1318,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

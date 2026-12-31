@@ -247,12 +247,15 @@ func _tablet() -> Feature:
 		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4], q[1] != "Tahn"])
 	return f
 ## The window of the chariots: 0 a chariot with many orders and a fault, 1 one that gets its first, 2 a stop, 3 before there is any, 4 a stop when there can be
-## no more of them, 5 a full one with nowhere to unload. Its id.
+## no more of them, 5 a full one with nowhere to unload, 6 choosing whose orders to copy and 7 sharing them, both with as many of long names as there can be. Its id.
 func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
 	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
 	if how >= 4: f._asked = 1 << 40   # what the host says of them would put it right again
-	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, say = ""}
+	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, with = 0, say = ""}
+	if how >= 6: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = "Kibroth-hattaavah %d" % (i + 3), load = {}, orders = q.orders.duplicate(true), at = 0, with = 0, say = ""}
+	if how == 7: for k: int in [q.id, -9, -10, -11]: f.list[k].with = 1
+	f._copying = how == 6; f._reveal = f._copying
 	if how == 5: f.list[q.id].merge({say = "", load = {plate = Data.CHARIOT.cart * Data.CHARIOT.carts}}, true); for k: int in f.stops: f.stops[k][1] = 0
 	return q.id
 func _mouse(at: Vector2, b: MouseButton) -> void:
@@ -1618,9 +1621,66 @@ func _beasts() -> void:
 		look.call(c, 0.7, c + Vector2(0, -4), 0.45, 44.0); for i in 6: await play.call([["hart", c + Vector2(1.7, -5.0), PI * 0.5, 2, 1.3, 0.0], ["lion", c + Vector2(-0.4, -4.4), PI * 0.5, 2, 1.0, 0.0], ["lamb", c + Vector2(1.6, -3.4), PI * 0.5, 2, 0.7, 0.0]], 1.0 + i * 0.133); await snap.call("step%d" % i)
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
+## Shots that a function of their own plays from beginning to end.
+const PLAYED := [
+	"aloft",
+	"along",
+	"banner",
+	"beast",
+	"beasts",
+	"beasts_night",
+	"bells",
+	"belly",
+	"blink",
+	"bow",
+	"bulge",
+	"cab",
+	"camp",
+	"carve",
+	"caverns",
+	"chains",
+	"chariots",
+	"chronicle",
+	"cords",
+	"damage",
+	"depths",
+	"desert",
+	"dove",
+	"dream",
+	"drive",
+	"drum",
+	"duel",
+	"dye",
+	"eagle",
+	"eyes",
+	"flows",
+	"friends",
+	"glide",
+	"grove",
+	"horns",
+	"leaf",
+	"linen",
+	"naming",
+	"people",
+	"plagues",
+	"ride",
+	"river",
+	"seize",
+	"servants",
+	"smite",
+	"sold",
+	"spoils",
+	"stream",
+	"swift",
+	"tiers",
+	"tower",
+	"ui",
+	"wonders",
+	"works",
+]
 func tick(dt: float) -> void:
 	if a.shot == "clear": t += dt; return
-	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "caverns", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in PLAYED + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	if a.shot == "farm": t += dt; return
@@ -1809,7 +1869,154 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_farm = 3, build_far = 9, build_found = 0, recipes = 0, recipes_long = 0, recipes_spoil = 0, research = 0, market = 0, famine = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, law = 0, law_none = 0, law_full = 0, law_change = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, harbour = 0, harbour_load = 0, harbour_haggle = 0, harbour_new = 0, harbour_none = 0, writings = 0, damage = 0, map_damage = 0, away = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, tidings = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, temple = 0, temple_done = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_WINDOWS := {
+	build = 0,
+	build_farm = 3,
+	build_far = 9,
+	build_found = 0,
+	recipes = 0,
+	recipes_long = 0,
+	recipes_spoil = 0,
+	research = 0,
+	market = 0,
+	famine = 0,
+	fleet = 1,
+	contracts = 2,
+	charters = 3,
+	buy = 4,
+	map = 0,
+	stores = 0,
+	ledger = 0,
+	marks = 0,
+	idle = 0,
+	idle_none = 0,
+	workshop = 0,
+	workshop_hidden = 0,
+	workshop_gear = 0,
+	deeds = 0,
+	tablets = 0,
+	tablets_name = 0,
+	tablets_none = 0,
+	law = 0,
+	law_none = 0,
+	law_full = 0,
+	law_change = 0,
+	games = 0,
+	games_call = 0,
+	chariots = 0,
+	chariots_stop = 0,
+	chariots_new = 0,
+	chariots_none = 0,
+	chariots_full = 0,
+	chariots_idle = 0,
+	chariots_copy = 0,
+	chariots_shared = 0,
+	harbour = 0,
+	harbour_load = 0,
+	harbour_haggle = 0,
+	harbour_new = 0,
+	harbour_none = 0,
+	writings = 0,
+	damage = 0,
+	map_damage = 0,
+	away = 0,
+	refiner = 0,
+	crafter = 0,
+	port = 0,
+	eye = 0,
+	parting = 0,
+	meeting = 0,
+	power = 0,
+	living = 0,
+	withered = 0,
+	map_land = 0,
+	map_fertile = 0,
+	orders = 0,
+	orders_none = 0,
+	pins = 0,
+	pins_none = 0,
+	pin_plate = 0,
+	pause = 0,
+	journal = 0,
+	rules = 0,
+	tidings = 0,
+	chronicles = 0,
+	beasts = 0,
+	flood = 0,
+	flood_raft = 0,
+	temple = 0,
+	temple_done = 0,
+	invite = 0,
+	invite_in = 0,
+	invite_online = 0,
+	crew = 0,
+	crew_online = 0,
+	like0 = 0,
+	like1 = 1,
+	like2 = 2,
+	like3 = 3,
+	like4 = 4,
+	like5 = 5,
+	set0 = 0,
+	set1 = 1,
+	set2 = 2,
+	set3 = 3,
+	set4 = 4,
+	set5 = 5,
+	set6 = 6,
+	set_pad = 6,
+	set_asks = 6,
+}
+## Pictures of a window that has another name than the picture.
+const UI_OF := {
+	build_far = "build",
+	build_farm = "build",
+	build_found = "build",
+	buy = "market",
+	chariots_copy = "chariots",
+	chariots_full = "chariots",
+	chariots_idle = "chariots",
+	chariots_new = "chariots",
+	chariots_none = "chariots",
+	chariots_shared = "chariots",
+	chariots_stop = "chariots",
+	charters = "market",
+	contracts = "market",
+	crew_online = "crew",
+	famine = "market",
+	fleet = "market",
+	games_call = "games",
+	harbour_haggle = "harbour",
+	harbour_load = "harbour",
+	harbour_new = "harbour",
+	harbour_none = "harbour",
+	invite_in = "invite",
+	invite_online = "invite",
+	law_change = "law",
+	law_full = "law",
+	law_none = "law",
+	like0 = "likeness",
+	like1 = "likeness",
+	like2 = "likeness",
+	like3 = "likeness",
+	like4 = "likeness",
+	like5 = "likeness",
+	recipes_long = "recipes",
+	recipes_spoil = "recipes",
+	set0 = "settings",
+	set1 = "settings",
+	set2 = "settings",
+	set3 = "settings",
+	set4 = "settings",
+	set5 = "settings",
+	set6 = "settings",
+	set_asks = "settings",
+	set_pad = "settings",
+	tablets_name = "tablets",
+	tablets_none = "tablets",
+	workshop_gear = "workshop",
+	workshop_hidden = "workshop",
+}
 const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
@@ -1826,6 +2033,18 @@ func _ledger_page(s: Sim) -> void:
 		if n % 10 == 0: s.parts.ledger.tick(1.0); s.parts.ledger.second()
 	w.hud.open("stores"); var f := w.feature("ledger"); await get_tree().create_timer(1.6).timeout
 	f.toggle(Data.IDX.plate); await get_tree().create_timer(0.6).timeout; for x in w.hud.toasts.get_children(): x.queue_free()
+## The page of what stands still: every cause there is, some of them for many machines, or none at all.
+func _idle_page(some: bool) -> void:
+	w.stuck = {}; var n := 0; if not some: return
+	for b: Factory.B in w.fac.machines:
+		var why := 0
+		match b.kind:
+			"crafter": why = [Data.IDX.ore_fe, -1, Data.IDX.wire, Data.IDX.ore_fe, 0, -3, Data.IDX.gear][n % 7]
+			"miner": why = [-1, -2, 0][n % 3]
+			"burner": why = Data.IDX[b.def.burn]
+			"port": why = -4 if n % 2 else 0
+		if why: w.stuck[b.id] = why
+		n += 1
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -1874,7 +2093,7 @@ func _ui() -> void:
 			"withered": s.parts.land.fix(0.0)
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 			"reins": p.on = _staged(0); p.seat = 8
-			"chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle": _staged(["chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle"].find(q))
+			"chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle", "chariots_copy", "chariots_shared": _staged(["chariots", "chariots_new", "chariots_stop", "chariots_none", "chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"].find(q))
 			"fruit": s.parts.fruit.plant(); s.parts.fruit.hang = ["discernment", "toil", 2]; p.target = {by = "fruit", use = "bite", text = "Eat (hold)"}
 			"curses": p.weapon = 1; m[2] = 44.0; m[3] = {raw_spice = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}
 			"fed": p.weapon = 1; m[2] = 44.0; m[3] = {wheat = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}; s.parts.farm.fed = {m[1]: 1650.0}; p.target = {use = "feast", text = "Join the feast", cost = Data.FEAST.cost}
@@ -1938,7 +2157,7 @@ func _ui() -> void:
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 			"report": w._on("damage", [{wall = 118, smelter = 24, belt1 = 260, turret = 16, assembler = 3, turbine = 2}, {plate = 98000, steel = 12400, gear = 310, circuit = 96, wire = 4000, motor = 12}])
 		if UI_WINDOWS.has(q):
-			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = 1 if q == "ledger" else 2 if q == "marks" else 0
+			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i; h.stores_tab = {ledger = 1, marks = 2, idle = 3, idle_none = 3}.get(q, 0)
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
@@ -1956,6 +2175,7 @@ func _ui() -> void:
 				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
 				s.covenant = was[0]; w.st.level = was[1]; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
+			elif q in ["idle", "idle_none"]: _idle_page(q == "idle"); h.open("stores")
 			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
 			elif q == "map_damage": h.open("map")
 			elif q == "map_land": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)   # closer and turned
@@ -1982,7 +2202,7 @@ func _ui() -> void:
 				var f := w.feature("temple"); f.page_.rehearse(true); m[3] = {gear = 26}; if q == "temple_done": f.stage = 7; f.given = Data.TEMPLE.gifts.keys()
 				h.open("temple")
 			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
-			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", law_none = "law", law_full = "law", law_change = "law", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", workshop_hidden = "workshop", workshop_gear = "workshop", harbour_load = "harbour", harbour_haggle = "harbour", harbour_new = "harbour", harbour_none = "harbour", build_far = "build", build_farm = "build", famine = "market", build_found = "build", recipes_long = "recipes", recipes_spoil = "recipes", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings", set6 = "settings", set_pad = "settings", set_asks = "settings"}.get(q, q))
+			else: h.open(UI_OF.get(q, q))
 			if q in ["harbour_load", "harbour_haggle"]:
 				var f := w.feature("harbour"); f._go(f.friends[0].id if q == "harbour_load" else f.voyages[0].id); f.left = {plate = 300, wire = 150, gear = 40}; f.right = {steel = 100}; h._rebuild()
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
@@ -2006,7 +2226,7 @@ func _ui() -> void:
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
-		if q in ["chariots_full", "chariots_idle"]: w.feature("chariots")._asked = 0
+		if q in ["chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"]: w.feature("chariots")._asked = 0; w.feature("chariots")._copying = false
 		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false
 		if q == "map_fertile": w.feature("fertile").light(false)
 		if q == "withered": s.parts.land.fix(-1.0)

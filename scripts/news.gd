@@ -1,12 +1,15 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What players should hear of goes on top, into a row called "next". It collects until somebody raises `Data.VERSION`, and then gets that as its name.
+## What players should hear of goes on top, into a row called "next", each in its place by the alphabet: at the end every new one would be in the way
+## of the others. Whoever raises the number puts the best first. It collects until somebody raises `Data.VERSION`, and then gets that as its name.
 ## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
+		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 		["While you were away", "Come back to a shared garden after 10 minutes or more and a page tells you what was researched, built and lost, how the raids went and who did what."],
 	]],
 	["0.6.2", [

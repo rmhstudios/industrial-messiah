@@ -6,6 +6,12 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
@@ -37,7 +43,7 @@ const ALL := [
 		["The banner of a house", "Break its stronghold with friends who have Blades on, take up the banner, and hold it against them to win its sash."],
 		["Fortresses of the houses", "On the rocks beside the first three fields. Find the way in, fell the guards and cut the banner."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
-		["Your own keys", "Settings, Keys. Every hint on screen follows. Every action takes a second key, and mouse buttons and the wheel count as keys. Buttons of a controller can be moved there too."],
+		["Your own keys", "Settings, Keys. Every hint on screen follows. The side buttons of a mouse count as keys. Buttons of a controller can be moved there too."],
 		["Take it back", "Ctrl+Z undoes what you built, raised or took down, up to ten times. What you paid comes back."],
 		["Take one like it", "The middle mouse button takes the building you point at into your hand, with its tier and what is set in it."],
 		["Look here", "Hold 5, or View and RB, point and let go. Your crew sees a light there."],

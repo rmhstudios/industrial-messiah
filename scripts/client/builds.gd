@@ -101,7 +101,7 @@ func _leave(b: Factory.B) -> void:
 ## shader works out from them where every wheel stands, so nothing here runs per frame or per machine.
 const LAG := 1.7; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
 var turn := {}   ## machines to start or stop, a few a frame
-var gear := {}; var clock := 0.0; var wind := 0.0; var sat := 1.0; var _tilt := 0.42; var _az := 0.0   ## id -> Color(turned, speeds, what, since), wound back every 17 minutes to stay exact
+var gear := {}; var clock := 0.0; var wind := 0.0; var shares := PackedFloat32Array(); var _tilt := 0.42; var _az := 0.0   ## id -> Color(turned, speeds, what, since), wound back every 17 minutes to stay exact
 static func pack(now: float, then: float) -> float: return roundf(clampf(now, 0.0, 1.0) * 250.0) * 256.0 + roundf(clampf(then, 0.0, 1.0) * 250.0)
 ## How fast it turns right now, and how far it has turned.
 func _pace(g: Color, lag: float) -> Vector2:
@@ -113,16 +113,17 @@ func _state(id: int) -> Color:
 	if b.kind == "station": return Color(b.data.get("life", 0.0), 0, 1.0 + 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0), -99)
 	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(b.data.get("full", 0.0), 0, 1.0 + harm, -99)   # full: how much lies in a stop
-	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if sat < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
+	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if _fed(b) < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
+func _fed(b: Factory.B) -> float: return 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
 func _spin(id: int, on: bool) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
 	if b == null or not b.kind in WORKS: return
-	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, sat)) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
+	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, _fed(b))) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
 	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); _act(id)
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
-		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04: sat = s; for id in active: turn[id] = true
+		storm = w.sky.storm; var s: PackedFloat32Array = w.st.get("shares", PackedFloat32Array()); if shares.size() != s.size() or range(s.size()).any(func(k): return absf(s[k] - shares[k]) > 0.04): shares = s.duplicate(); for id in active: turn[id] = true
 		var d := w.sky.sun_dir(); var up := smoothstep(0.02, 0.25, d.y); var k := 1.0 - exp(-dt * 0.4); _tilt = lerpf(_tilt, 0.4189 * up * clampf(1.6 - d.y, 0.0, 1.0), k); if up > 0.0: _az = lerp_angle(_az, atan2(d.x, d.z), k)
 	if not turn.is_empty(): var n := 12; for id: int in turn.keys(): turn.erase(id); _spin(id, active.has(id)); n -= 1; if n == 0: break
 	clock += dt; wind = fposmod(wind + dt * (1.1 + storm * 2.5), TAU * 20.0)
@@ -161,10 +162,10 @@ static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.si
 func _guns(dt: float, cam: Vector3) -> void:
 	if guns.is_empty(): return
 	_scan -= dt; if _scan <= 0.0:
-		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
+		_scan = 0.2; _prey = []; var w := get_parent() as World; if w: for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
 		for id: int in guns.keys():
 			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
-			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
+			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty() or _fed(b) < 0.15: continue
 			if b.data.has("xf") and (b.data.xf as Transform3D).origin.distance_squared_to(cam) > 40000.0: continue   # nobody sees it turn
 			var o := b.center(); var near: float = pow(b.def.range * w.mod("sight") * 1.25, 2.0); var kind := "worm" if g.big else "enemy"; for q in _prey: if q[2] == kind: var d: float = o.distance_squared_to(q[1]); if d < near: near = d; g.prey = q[0]
 	for id: int in guns:
@@ -175,7 +176,7 @@ func _guns(dt: float, cam: Vector3) -> void:
 			var d: Vector2 = g.prey.pos - b.center(); var most := (1.3 if big else 4.5) * dt; g.yaw += clampf(angle_difference(g.yaw, atan2(-d.x, -d.y) - yaw(b.rot)) * (1.0 - exp(-dt * (4.0 if big else 12.0))), -most, most); g.from = g.yaw; g.to = g.yaw; g.since = clock - 9.0; g.wait = 2.0; _aim(id)
 		else:
 			g.wait -= dt; if g.wait > 0.0: continue
-			if sat < 0.15: g.wait = 1.0; continue
+			var b: Factory.B = fac.all.get(id); if b and _fed(b) < 0.15: g.wait = 1.0; continue
 			g.from = g.yaw if g.hot else _turned(g, clock); g.hot = false; g.from = wrapf(g.from, -PI, PI); g.to = clampf(g.from + randf_range(-1.1, 1.1), -1.7, 1.7); g.since = clock; g.wait = randf_range(3.0, 8.0) * (1.6 if big else 1.0); _aim(id)
 ## A gun fired. p: where its shot was said to start, at: what it hit. -> where the shot leaves the barrel.
 func fired(p: Vector3, at: Vector3) -> Vector3:

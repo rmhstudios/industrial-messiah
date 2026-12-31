@@ -1183,18 +1183,19 @@ func test_room_part() -> void:
 ## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
 func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
-	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0); ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
+	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0); var keys: String = read.call("binds"); var B := GDScript.new(); B.source_code = "enum {TAP, HOLD, WINDOW}\n" + keys.substr(keys.find("const PARTS"), keys.find("static var own") - keys.find("const PARTS")); ok(B.reload() == OK, "the keys read"); ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
-	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "the voices")
+	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and B.ROWS.talk[3] == KEY_N and B.ROWS.tongue[3] == KEY_K, "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
 	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a) or P.EXTRA.has(a), "somebody answers %s" % a)   # the five are read straight from sticks and triggers. Those of features come below
-	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
-	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
+	var given := {}; for a in B.ROWS: for c in B.ROWS[a].slice(3): if c: ok(not given.has(c) and not c in B.NEVER, "one thing on %s: %s" % [c, a]); given[c] = a
+	for a in B.ROWS: ok(B.ROWS[a].size() == 5 and B.ROWS[a][1] < B.PARTS.size() and not B.ALSO.has(a) and not B.SEVERAL.has(a), "a whole row for %s" % a); ok(src.contains('"%s"' % a) or a == "talk" and read.call("voice").contains('"talk"'), "somebody answers the key for %s" % a)
+	for a in B.ALSO: ok(B.ROWS.has(B.ALSO[a]), "%s is another name for %s" % [a, B.ALSO[a]])
 	# a key for a feature is one row, and there is one only while something answers it
 	var feats := ""; if DirAccess.dir_exists_absolute("res://scripts/client/features"): for f in DirAccess.get_files_at("res://scripts/client/features"): if f.ends_with(".gd"): feats += FileAccess.get_file_as_string("res://scripts/client/features/" + f)
 	for a in P.EXTRA:
-		var q: Array = P.EXTRA[a]; var k := OS.get_keycode_string(q[0]); ok(q.size() == 3 and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a); ok(not "KEY_" + k.to_upper() in arms and not k.to_upper() in P.KEYS.values() and not P.KEYS.has(a) and P.EXTRA.values().filter(func(o): return o[0] == q[0]).size() == 1, "%s for %s is free" % [k, a])
-		if P.KEYS.has(q[1]): continue   # done with the button of that one
+		var q: Array = P.EXTRA[a]; var k := OS.get_keycode_string(q[0]); ok(q.size() == 4 and q[2] is bool and q[3] != "" and feats.contains('"%s"' % a), "a feature answers %s" % a); ok(not given.has(q[0]) and not B.ROWS.has(a) and not B.ALSO.has(a) and P.EXTRA.values().filter(func(o): return o[0] == q[0]).size() == 1, "%s for %s is free" % [k, a])
+		if B.ROWS.has(q[1]) or B.ALSO.has(q[1]): continue   # done with the button of that one
 		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f

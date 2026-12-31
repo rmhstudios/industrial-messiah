@@ -28,9 +28,9 @@ Whoever has been in a world once needs neither code nor password again, until th
 | Password | Asked of everybody who comes in for the first time, also in the list |
 | Begin with | A new garden or one of your own saves. The save itself stays as it is |
 
-To put a world online that you are playing, open the pause menu, *Invite friends*, *Put this world online*.
+To put a world online that you are playing, open the pause menu, *Crew, Invite friends*, *Put this world online*.
 
-**Invite:** the pause menu, *Invite friends*, shows the code. *Copy link* copies an address of the website that does the same.
+**Invite:** the pause menu, *Crew, Invite friends*, shows the code. *Copy link* copies an address of the website that does the same.
 
 ![Invite friends in an online world: the code and a button that copies the link](img/invite.jpg)
 
@@ -53,7 +53,7 @@ If the host's game or line breaks off, the world goes on from its last save, whi
 
 ## Without an account
 
-- **Same network:** in a world on your computer open the pause menu, *Invite friends*, *Only your network*, *Open*. You can set a password. The others find it under *Worlds*. It ends when you leave.
+- **Same network:** in a world on your computer open the pause menu, *Crew, Invite friends*, *Only your network*, *Open*. You can set a password. The others find it under *Worlds*. It ends when you leave.
 - **A [dedicated server](#dedicated-server):** *Worlds*, then type its address, such as `203.0.113.9:24545`. If you are signed in, the field is behind *By address*.
 
 ## A world grows with its crew
@@ -104,7 +104,7 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu at any time, and everybody is told. All are on at first.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All are on at first.
 
 | Rule | Off means |
 |---|---|

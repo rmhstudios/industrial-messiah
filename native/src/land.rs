@@ -13,7 +13,7 @@ const SLICES: usize = 20;
 const PASS: f32 = 2.0; // seconds in which every cell gets its turn
 const NEITHER: f32 = 0.45; // here the land gives nothing and takes nothing
 const TOLD: f32 = 0.04; // guests hear of a change once it is larger
-const WATER: f32 = 0.075; // share of the land under water, the same as in Garden.setup
+pub const WATER: f32 = 0.075; // share of the land under water, the same as in Garden.setup
 
 /// How far the gifts of living land have come in there, and those of withered land. Never both. The limits stand in `Data.LAND` too.
 pub fn green(v: f32) -> f32 { smooth(NEITHER, 0.65, v) }

@@ -1344,6 +1344,7 @@ func _mesa() -> Vector3:
 ## `--shot wild`: the land beyond the settled square, which nobody has touched. `--only`: some of WILD, or map, far_map. --clock: another time of day.
 const WILD := {   # where one stands, where one looks, metres above the ground, how far up one looks, time of day
 	old_rim = [Vector2(700, 560), Vector2(1100, 700), 14.0, -2.0, 0.40], meadow = [Vector2(1300, 420), Vector2(1500, 300), 1.8, 1.0, 0.36], ride = [Vector2(300, -1300), Vector2(420, -1500), 2.4, 0.0, 0.44],
+	dusk = [Vector2(-1096, 6), Vector2(-1500, 30), 3.0, 4.0, 0.745], harbour = [Vector2(-1060, 90), Vector2(-1260, -20), 22.0, -14.0, 0.40], haven = [Vector2(-1560, -330), Vector2(-1690, -430), 30.0, -10.0, 0.42], coast = [Vector2(-1250, 640), Vector2(-1500, 1100), 60.0, -45.0, 0.38], sea = [Vector2(-1960, 500), Vector2(-2100, 505), 1.7, 0.0, 0.42], arm = [Vector2(1640, -420), Vector2(1760, -900), 40.0, -30.0, 0.44],
 	rim = [Vector2(1650, 300), Vector2(1950, 380), 2.0, 12.0, 0.42], sky = [Vector2(820, -900), Vector2(1400, -1400), 170.0, -120.0, 0.45]}
 func _wild() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; p.control = false; p.puppet = true; s.worm_cd = 1e9; s.raid_t = 1e9; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)

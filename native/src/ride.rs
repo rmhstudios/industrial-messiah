@@ -1,5 +1,6 @@
 //! How vehicles move. Small fixed steps, so the feel does not depend on the frame rate.
 //! Crawlers have mass, limited grip and four sprung track units. Flyers carry their momentum through a turn. Birds have to win their height and speed.
+use crate::noise::smooth;
 use crate::terrain::{NativeTerrain, HALF};
 use godot::prelude::*;
 use rustc_hash::FxHashMap;
@@ -65,6 +66,8 @@ fn grip(loose: &mut f32, rock: bool) -> f32 {
 // ---------------------------------------------------------------- birds that beat their wings
 const CEIL: f32 = 260.0;
 const EDGE: f32 = HALF - 39.0;
+/// `v` after a step of `d` metres. Towards the end of the world the steps get ever smaller: nobody meets a wall in the air.
+fn on(v: f32, d: f32, end: f32) -> f32 { (v + if v * d > 0.0 { d * smooth(end, end - 90.0, v.abs()) } else { d }).clamp(-end, end) }
 const STEEP: f32 = 1.35; // radians: no path goes straight up or down
 const FALL: f32 = 4.0; // m/s it sinks at most below its slowest speed, wings spread
 
@@ -156,7 +159,7 @@ impl Bird {
             let rise = air.rise(ground, self.x, self.z, self.y) * (1.0 - 0.8 * r.brake.max(self.fold)) * (high / 4.0).min(1.0); self.lift += (rise - self.lift) * 4.0 * H;
             self.y += ((was + self.v) * 0.5 * self.path.sin() + self.lift) * H;
         }
-        let on = (was + self.v) * 0.5 * if self.stands { 1.0 } else { self.path.cos() }; self.x = (self.x + fx * on * H).clamp(-EDGE, EDGE); self.z = (self.z + fz * on * H).clamp(-EDGE, EDGE);
+        let on = (was + self.v) * 0.5 * if self.stands { 1.0 } else { self.path.cos() }; self.x = crate::ride::on(self.x, fx * on * H, EDGE); self.z = crate::ride::on(self.z, fz * on * H, EDGE);
         let g = under(self.x, self.z); if self.y > CEIL { self.y = CEIL; self.path = self.path.min(0.0); }
         if self.stands { if self.y > g + 0.5 { self.stands = false; self.path = 0.0; } else { self.y = g; self.lift = 0.0; } }
         else if self.y < g || self.y < g + 0.01 && (self.path <= 0.0 || self.v < w.slow * 0.5) {
@@ -198,7 +201,7 @@ impl NativeRide {
             let turn = steer * 0.75 * small * (v.abs() * 0.4 + 0.25).min(1.0) * if v < -0.3 { -1.0 } else { 1.0 }; self.spin += (turn - self.spin) * (4.5 * H); self.yaw += self.spin * H;
             // Too steep or built up: stop before it, leaving the way back open.
             let ahead = v.signum() * reach; let climb = l.height(self.x + fx * ahead, self.z + fz * ahead) - l.height(self.x, self.z); if (!free || climb > steep) && v * throttle >= 0.0 { v = 0.0; }
-            self.vx = fx * v + rx * s; self.vz = fz * v + rz * s; self.x = (self.x + self.vx * H).clamp(65.0 - EDGE, EDGE - 65.0); self.z = (self.z + self.vz * H).clamp(65.0 - EDGE, EDGE - 65.0);
+            self.vx = fx * v + rx * s; self.vz = fz * v + rz * s; self.x = on(self.x, self.vx * H, EDGE - 65.0); self.z = on(self.z, self.vz * H, EDGE - 65.0);
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos()][..])
     }
@@ -216,7 +219,7 @@ impl NativeRide {
             let climb = lift * (15.0 - 2.5 * load) + if v > 8.0 { pitch * v * 0.55 * k } else { 0.0 }; self.up += (climb - self.up) * (2.4 * k.sqrt() * H);
             if self.up < 0.0 { self.up = self.up.max(-high * 1.6 - 0.7); } // the cushion of air under the wings
             self.y = (self.y + self.up * H).clamp(g, 260.0); if self.y <= g { self.up = self.up.max(0.0); }
-            (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s); self.x = (self.x + self.vx * H).clamp(-EDGE, EDGE); self.z = (self.z + self.vz * H).clamp(-EDGE, EDGE);
+            (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s); self.x = on(self.x, self.vx * H, EDGE); self.z = on(self.z, self.vz * H, EDGE);
             if air { bank = ((v * self.spin - b * 0.6) / G).atan().clamp(-0.9, 0.9); nose = (a / G * 0.28).clamp(-0.35, 0.35); }
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos(), self.y, bank, nose][..])
@@ -369,7 +372,7 @@ mod tests {
     }
     #[test] fn nothing_breaks_a_bird() {
         for w in both() {
-            let mut b = up_there(w.glide, 100.0); for _ in 0..60 { fly(&mut b, &w, Reins { beat: 1.0, pitch: 0.2, ..STILL }, &flat, &Air::default(), 5.0); b.breath = 1.0; assert!(b.x.abs() <= EDGE && b.z.abs() <= EDGE && b.y <= CEIL); } assert_eq!((b.z, b.y), (-EDGE, CEIL));
+            let mut b = up_there(w.glide, 100.0); for _ in 0..60 { fly(&mut b, &w, Reins { beat: 1.0, pitch: 0.2, ..STILL }, &flat, &Air::default(), 5.0); b.breath = 1.0; assert!(b.x.abs() <= EDGE && b.z.abs() <= EDGE && b.y <= CEIL); } assert!(b.z < 12.0 - EDGE && b.y == CEIL, "{} {}", b.z, b.y);
             let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1e30, -1e30, 0.0, 1.0]; let mut n = 11; let mut b = up_there(f32::NAN, f32::NAN); b.at(f32::NAN, f32::INFINITY, f32::NAN, f32::NAN);
             for _ in 0..3000 { let mut any = || bad[(dice(&mut n) * 7.0) as usize]; let r = Reins::of([any(), any(), any(), any(), any(), any(), any(), any()], b.yaw); let o = b.soar(&w, &r, &flat, &updraft(vec![]), any()); assert!(o.iter().all(|x| x.is_finite()) && o[4] <= CEIL && o[0].abs() <= EDGE && o[1].abs() <= EDGE, "{o:?}"); }
         }

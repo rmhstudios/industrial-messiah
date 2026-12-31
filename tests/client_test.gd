@@ -650,6 +650,11 @@ func test_swim_lake() -> void:
 	p.gait.spend(9.0); w.hud._gasp = 0.0; press.call(KEY_ALT, true); await frames(1); ok(p.dodge_t == 0.0 and w.hud._gasp > 0.5, "without breath no dash, and the pips say so: %.2f" % w.hud._gasp); press.call(KEY_ALT, false); await frames(40); p.gait.spend(-9.0); press.call(KEY_ALT, true); await frames(1); ok(p.dodge_t > 0.0 and w.hud._gasp == 0.0, "with it there is one: %.2f" % w.hud._gasp); press.call(KEY_ALT, false)
 	p.dead = true; await frames(4); ok(me.act == Figures.FLOAT and absf(me.at.y - y) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - y)); p.dead = false
 	var s: Sim = Net.sim; ok(absf(y - s.ground(w.terrain.at(low)).y - Data.FLOOD.swim) < 0.01, "for the host, too"); p.enter(0, low, 0.0); ok(p.pos.y > y - 1.3, "nobody gets out onto the bed: %.2f" % (p.pos.y - y)); leave(w)
+## The open sea is much deeper than any river.
+func test_swim_sea() -> void:
+	var w := world(); await frames(3); var p := w.player; var y: float = w.garden.level; Net.sim.worm_cd = 1e9; var at := Vector2(-1800, -700); var deep := y - w.terrain.height(at.x, at.y); ok(deep > 10.0, "%.1f m of water" % deep)
+	p.first_person = true; p.pos = Vector3(at.x, y - 0.5, at.y); p.vel = Vector3.ZERO; p.control = true; await seconds(2.5); ok(p.swims and absf(p.pos.y - y + Data.SWIM.eyes) < 0.05, "you swim: %.2f" % (p.pos.y - y)); ok(p.p2().distance_to(at) < 0.5, "and it carries you nowhere: %.2f m" % p.p2().distance_to(at))
+	p.pos = Vector3(-2016, y - 0.5, 600); await seconds(4.0); ok(p.pos.x > -2006.0 and p.swims, "at its end it brings you back: %.1f" % p.pos.x); leave(w)
 ## The table, the ark one climbs aboard, and its window. What you do shows before the host has said anything.
 func test_flood_ark() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); w.stat(2); for i in 90: if f._table == null: await frames(1)

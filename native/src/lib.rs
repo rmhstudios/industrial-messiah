@@ -30,6 +30,7 @@ mod rails;
 mod ride;
 mod rooms;
 mod sand;
+mod sea;
 mod saves;
 mod solid;
 mod spice;

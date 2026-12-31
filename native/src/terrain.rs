@@ -16,7 +16,7 @@ impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).m
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeTerrain {
-    seed: i64,
+    pub seed: i64,
     pub h: Vec<f32>,
     pub rock: Vec<u8>,
     ahead: Option<std::thread::JoinHandle<Land>>,
@@ -79,7 +79,8 @@ fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> C
 /// Shapes the ground of a named place outside the settled square: the last word on every point of a new planet. `y` is its height in metres and `rock` 0 to 1
 /// how much of it is rock (above 0.43 nothing burrows or grows there), both as the plain land has them. What it returns takes their place. Called once for each
 /// of the 4 million points on all cores, so whoever adds a place asks for the distance first and returns early. Same seed, same answer, on every machine.
-/// Inside `INNER` it must return what it was given: old worlds stand there. Water stands where the land lies below `sea`, which goes by the settled square alone.
+/// It is asked beyond `INNER` only: old worlds stand inside. Water stands wherever the land lies below the level of the settled square's river. The sea is
+/// dug before this, see sea.rs, so a place can close it or open it further.
 fn region(_seed: i64, _x: f32, _z: f32, y: f32, rock: f32) -> (f32, f32) { (y, rock) }
 
 fn ledges(h: f32, step: f32, k: f32) -> f32 { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) }
@@ -93,6 +94,8 @@ fn rim(seed: i64, x: f32, z: f32, half: f32) -> Option<(f32, f32)> {
     let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(&cut, x * 0.6 + 40.0, z * 0.6) * -22.0;
     Some((ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(&cut, x * 2.1, z * 2.1) * 5.0, smooth(0.03, 0.3, wl)))
 }
+/// Height and rock of a point as they were when the world ended at `INNER`.
+pub fn was(h: &[f32], rock: &[u8], seed: i64, k: usize, x: f32, z: f32) -> (f32, u8) { rim(seed, x, z, INNER).map_or((h[k], rock[k]), |(up, r)| (h[k] + up, rock[k].max((r * 255.0) as u8))) }
 /// The points the world had when it ended at `INNER`, every `step`th of the rows in one line as they lay then: (where in `h`, x, z).
 pub fn settled(step: usize) -> impl Iterator<Item = (usize, f32, f32)> {
     const M: usize = 1025; const O: usize = (N - M) / 2; (0..M * M).step_by(step).map(|k| { let (i, j) = (k % M, k / M); ((j + O) * N + i + O, i as f32 * STEP - INNER, j as f32 * STEP - INNER) })
@@ -155,12 +158,19 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
             }
             if flat > 0.0 { y = lerp(y, plateau_h, flat); rm = rm.max(smooth(0.25, 0.6, flat)); }
             y += fine.at(x, z) * 0.16 * (1.0 - flat);
-            let (y, rm) = region(seed, x, z, y, rm); hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
+            hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
         }
         (hs, rs)
     };
     let rows: Vec<Land> = if all_cores { (0..N).into_par_iter().map(row).collect() } else { (0..N).map(row).collect() };
     let mut out = (Vec::with_capacity(N * N), Vec::with_capacity(N * N)); for (a, b) in rows { out.0.extend(a); out.1.extend(b); }
+    // How high the water stands is known only now. Then the sea is dug, and the places have the last word.
+    let level = crate::garden::water_line(&out.0, &out.1, seed, crate::land::WATER);
+    let wild = |(j, (hs, rs)): (usize, (&mut [f32], &mut [u8]))| { let z = j as f32 * STEP - HALF; for i in 0..N {
+        let x = i as f32 * STEP - HALF; if x.abs().max(z.abs()) <= INNER { continue; } let (was, r) = (hs[i], rs[i] as f32 / 255.0);
+        let (y, rm) = crate::sea::sea(seed, x, z, was, r, level); let (y, rm) = region(seed, x, z, y, rm); if y != was || rm != r { hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0).round() as u8; }
+    } };
+    if all_cores { out.0.par_chunks_mut(N).zip(out.1.par_chunks_mut(N)).enumerate().for_each(wild); } else { out.0.chunks_mut(N).zip(out.1.chunks_mut(N)).enumerate().for_each(wild); }
     out
 }
 
@@ -197,8 +207,6 @@ impl NativeTerrain {
     fn was_rock(&self, x: f32, z: f32) -> bool {
         let q = |v: f32| ((v.clamp(-INNER, INNER) + HALF) / STEP + 0.5).floor() * STEP - HALF; self.is_rock(x, z) || rim(self.seed, q(x), q(z), INNER).is_some_and(|(_, r)| (r * 255.0) as u8 > 110)
     }
-    /// The same point of `h` as it was then: (height, rock).
-    pub fn was(&self, k: usize, x: f32, z: f32) -> (f32, u8) { rim(self.seed, x, z, INNER).map_or((self.h[k], self.rock[k]), |(up, r)| (self.h[k] + up, self.rock[k].max((r * 255.0) as u8))) }
     /// How high the water stands when this share of the open ground of the settled square lies under it.
     #[func] pub fn sea(&self, share: f32) -> f32 { crate::garden::water_level(self, share) }
     #[func]

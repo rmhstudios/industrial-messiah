@@ -61,7 +61,7 @@ func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_car
 func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
 func _land(s: Vector2, whole: bool) -> ColorRect:
-	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / Data.WORLD); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("level", w.terrain.level); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / Data.WORLD); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 ## A light edge for letters that stand on the land itself.
 func _shadow(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
 func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:

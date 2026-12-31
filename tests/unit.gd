@@ -167,7 +167,29 @@ func test_settled_square() -> void:
 		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores, g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
 	var t := Terrain.of(7); var up := 0; var wild := 0
 	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
-	ok(up > 380, "cliffs shut the land in at its rim, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
+	ok(up > 150, "cliffs shut the land in in the south and east, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
+## Ships reach every place out there: from the harbour bay to each landing 24 m of water to both sides together and 4 m of it below, on every planet.
+const LANDINGS := {"Lebanon" = [Vector2(-125, -1441), 200.0], "Babel" = [Vector2(-1516, -1061), 225.0], "the Red Sea" = [Vector2(-1139, 1728), 200.0], "Jericho" = [Vector2(1194, 210), 200.0], "Mount Sinai" = [Vector2(1090, -1260), 385.0], "the haven" = [Vector2(-1690, -430), 40.0]}
+func test_sea_lanes() -> void:
+	for sd in [1, 5, 7, 42, 90210]:
+		var t := Terrain.new(sd); var y := t.level; var wide := 512; var way := {}
+		var open := func(p: Vector2) -> bool:
+			if t.height(p.x, p.y) > y - 4.0: return false
+			for i in 12: var q := p + Vector2.from_angle(i * TAU / 12.0) * 12.5; if t.height(q.x, q.y) > y - 4.0: return false
+			return true
+		var at := func(c: Vector2i) -> Vector2: return Vector2(c) * 8.0 - Vector2.ONE * Terrain.HALF
+		var from := Vector2i.ZERO; var best := INF; for j in range(240, 272): for i in range(90, 120): var d: float = at.call(Vector2i(i, j)).distance_to(Vector2(-1150, 0)); if d < best and open.call(at.call(Vector2i(i, j))): best = d; from = Vector2i(i, j)
+		ok(best < 45.0, "seed %d: a berth %.0f m from (-1150, 0)" % [sd, best]); var l := [from]; way[from] = true; var k := 0; var near := {}; for n in LANDINGS: near[n] = INF
+		while k < l.size():
+			var c: Vector2i = l[k]; k += 1; var p: Vector2 = at.call(c); for n in LANDINGS: near[n] = minf(near[n], p.distance_to(LANDINGS[n][0]))
+			for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: var q: Vector2i = c + o; if not way.has(q) and q.x > 0 and q.y > 0 and q.x < wide and q.y < wide: way[q] = open.call(at.call(q)); if way[q]: l.append(q)
+		for n in LANDINGS: ok(near[n] <= LANDINGS[n][1], "seed %d: by water to %.0f m from %s" % [sd, near[n], n])
+		ok(l.size() > 30000, "seed %d: %d hundred m of open sea" % [sd, l.size() * 64 / 10000]); ok(not l.any(func(c): var p: Vector2 = at.call(c); return maxf(absf(p.x), absf(p.y)) < Data.SQUARE * 0.5), "seed %d: and none of it in the settled square" % sd)
+		var deep := range(-2040, 2041, 40).map(func(z): return y - t.height(-2046.0, z)); ok(deep.min() > 11.0 and deep.max() < 27.0, "seed %d: the west is open sea, %.1f to %.1f m" % [sd, deep.min(), deep.max()])
+func test_sea_still() -> void:
+	var t := Terrain.of(7); var g := NativeGarden.new(); g.setup(t.nat, 7, PackedFloat32Array(), PackedFloat32Array(), Data.WATER_SHARE); g.flow_bytes()
+	ok(g.stream_at(Vector2(-1700, -800)).length() < 0.01 and g.stream_at(Vector2(1745, -700)).length() < 0.01, "no current out there"); var b := g.stream_at(Vector2(-2015, 600)); ok(b.x > 5.0 and absf(b.y) < 0.01, "but at the end of the world it carries you back: %s" % b)
+	ok(g.stream_at(Vector2(-2015, -2015)).x > 5.0 and g.stream_at(Vector2(-2015, -2015)).y > 5.0, "in a corner both ways")
 func test_terrain() -> void:
 	var a := Terrain.new(3); var b := Terrain.new(3); ok(a.nat.heights_bytes() == b.nat.heights_bytes() and a.nat.rock_bytes() == b.nat.rock_bytes(), "terrain deterministic")
 	ok(a.is_rock(0, 0) and not a.is_rock(Data.erg_center(0).x, Data.erg_center(0).y), "rock and sand")

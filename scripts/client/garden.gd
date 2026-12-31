@@ -34,7 +34,7 @@ func setup(world: World) -> void:
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
 	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid); _keeps()
 func _pool() -> void:
-	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RGB8, fb)))
+	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(24000, 24000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RGB8, fb)))
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not water.is_inside_tree(): add_child(water)
 	water.visible = level > -90.0; _paint()

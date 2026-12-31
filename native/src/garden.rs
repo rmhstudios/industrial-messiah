@@ -3,7 +3,7 @@
 use crate::land::NativeLand;
 use crate::noise::{lerp, smooth};
 use crate::sand::NativeTraffic;
-use crate::terrain::{settled, NativeTerrain, HALF, INNER, N, STEP};
+use crate::terrain::{settled, was, NativeTerrain, HALF, INNER, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
@@ -47,13 +47,14 @@ fn inside(m: &[f32], x: f32, z: f32) -> f32 {
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b
 }
 /// How high the water stands when this share of the settled square is to lie under it. Host and guests must agree on that.
-pub fn water_level(t: &NativeTerrain, water: f32) -> f32 {
-    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = settled(7).filter(|q| q.1.abs() < 900.0 && q.2.abs() < 900.0).map(|q| t.was(q.0, q.1, q.2)).filter(|q| q.1 < 40).map(|q| q.0).collect();
+pub fn water_level(t: &NativeTerrain, water: f32) -> f32 { water_line(&t.h, &t.rock, t.seed, water) }
+pub fn water_line(h: &[f32], rock: &[u8], seed: i64, water: f32) -> f32 {
+    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = settled(7).filter(|q| q.1.abs() < 900.0 && q.2.abs() < 900.0).map(|q| was(h, rock, seed, q.0, q.1, q.2)).filter(|q| q.1 < 40).map(|q| q.0).collect();
     hs.sort_by(f32::total_cmp); hs[((hs.len() - 1) as f32 * water) as usize]
 }
 const RIVER: usize = TILES / 2; // texels of 4 m
 impl NativeGarden {
-    /// Which way the water runs and how deep it is. It follows its banks: across the slope of the bed, and always more or less downstream.
+    /// Which way the water runs and how deep it is. The sea stands still. It follows its banks: across the slope of the bed, and always more or less downstream.
     fn stream(&mut self) {
         let Some(l) = &self.land else { return }; let t = l.bind(); let ground = &t.h; let height = |x: f32, z: f32| { let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i; (ground[k] * (1.0 - a) + ground[k + 1] * a) * (1.0 - b) + (ground[k + N] * (1.0 - a) + ground[k + N + 1] * a) * b }; let level = self.level; let size = 2.0 * HALF / RIVER as f32; let at = |i: usize| (i as f32 + 0.5) * size - HALF;
         if level < -900.0 { self.flow = vec![]; return; }
@@ -63,10 +64,11 @@ impl NativeGarden {
             let (mut a, mut b, mut c) = (0.0, 0.0, 0.0); for r in [6.0, 14.0] { for i in 0..8 { let q = i as f32 * std::f32::consts::FRAC_PI_4; let (s, o) = q.sin_cos(); let (px, pz) = (x + o * r, z + s * r); let g = Vector2::new(height(px + 2.0, pz) - height(px - 2.0, pz), height(px, pz + 2.0) - height(px, pz - 2.0)); a += g.x * g.x; b += g.x * g.y; c += g.y * g.y; } }
             let turn = 0.5 * (2.0 * b).atan2(a - c) + std::f32::consts::FRAC_PI_2; let sure = (((a - c).powi(2) + 4.0 * b * b).sqrt() / (a + c + 0.02)).min(1.0); let d = Vector2::new(turn.cos(), turn.sin()); let down = Vector2::new(0.83, 0.56); let along = d.dot(down); let d = (d * along.signum() * sure * smooth(0.0, 0.25, along.abs()) + down * (0.25 * (1.0 - sure))).limit_length(Some(1.0)); [d.x, d.y, deep]
         }).collect();
-        self.flow = (0..RIVER * RIVER).into_par_iter().map(|k| { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } [s.x / n, s.y / n, raw[k][2]] }).collect();
+        let seed = t.seed; let calm = |i: usize, j: usize| { let (x, z) = (at(i), at(j)); if x.abs().max(z.abs()) <= INNER { 1.0 } else { smooth(-10.0, -90.0, crate::sea::offshore(seed, x, z)) } };
+        self.flow = (0..RIVER * RIVER).into_par_iter().map(|k| { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } if raw[k][2] < -2.0 { return [0.0, 0.0, raw[k][2]]; } let c = calm(i as usize, j as usize); [s.x / n * c, s.y / n * c, raw[k][2]] }).collect();
     }
     /// Metres per second the water carries what floats on it.
-    pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; Vector2::new(f[0], f[1]) * 1.1 }
+    pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; let b = crate::sea::back(x, z); Vector2::new(f[0] * 1.1 + b.0, f[1] * 1.1 + b.1) }
     fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
         if x.abs() > HALF - 64.0 || z.abs() > HALF - 64.0 || !stone && t.rock_at(x, z) > 60 { return None; }
         let y = t.height(x, z); if y < self.shore + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }

@@ -1,14 +1,14 @@
 class_name SkyEye extends RefCounted
 ## The free camera: looking from above, carving a tablet and laying one all go through it. Your body stays where it stands, the eye flies, and the
-## pointer is free, so that everything on the ground is built, taken down, framed and opened where it points. Holding the right button turns the
-## view. A short press of it still means "enough", as everywhere else, see `Player._enough`. With a controller there is no pointer: the middle of the picture counts.
+## pointer is free, so that everything on the ground is built, taken down, framed and opened where it points. Holding the right button, or whatever
+## the player has put `guard` on, turns the view. A short press of it still means "enough", as everywhere else, see `Player._enough`. With a controller there is no pointer: the middle of the picture counts.
 
-const SLIP := 5.0            ## pixels a pressed right button may move and still be a press
+const SLIP := 5.0            ## pixels the mouse may move with it held and still be a press
 var p: Player; var w
 var at := Vector3.INF        ## where the eye is. INF: it starts anew, behind and above you
 var last := Vector3.ZERO     ## where it was seen last, so that the picture can glide home from there
 var look := Basis(); var up := 0.0   ## up: how far the picture has gone from your body to the eye, 0 to 1
-var turns := false           ## the right button is held and turns the view. The pointer is away meanwhile
+var turns := false           ## `guard` is held and turns the view. The pointer is away meanwhile
 var _tilts := false; var _slid := 0.0; var _from := Vector2.ZERO; var _v := Vector3.ZERO; var _pos := Vector3.ZERO; var _before := []   ## _before: where you looked when it began
 
 func _init(who: Player) -> void: p = who
@@ -32,8 +32,9 @@ func input(e: InputEvent) -> bool:
 		if _tilts and not turns: _slid += e.relative.length(); turns = _slid > SLIP; if turns: Pad.point(false)
 		if turns: p.turn_by(e.relative)
 		return true
-	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT): return false
-	if e.pressed: _tilts = true; _slid = 0.0; _from = p.get_viewport().get_mouse_position(); return true
+	if Binds.of(e) != "guard": return false
+	if e.is_echo(): return true
+	if e.is_pressed(): _tilts = true; _slid = 0.0; _from = p.get_viewport().get_mouse_position(); return true
 	var short := _tilts and not turns; let_go(); if short: p.enough()
 	return true
 ## The pointer comes back where it was.
@@ -56,7 +57,7 @@ func step(dt: float) -> void:
 	if not at.is_finite() or Vector2(at.x - p.pos.x, at.z - p.pos.z).length() > S.reach + 20.0:
 		p.pitch = minf(p.pitch, -0.75); at = p.pos + Vector3.UP * 2.0 + Basis.from_euler(Vector3(p.pitch, p.yaw, 0)).z * maxf(S.start, p.dist); _v = Vector3.ZERO; _pos = p.pos
 	if p.decked(): at += p.pos - _pos   # the village walks on
-	_pos = p.pos; var m := Pad.move() if p.control else Vector2.ZERO; var to := Vector3(float(p.key(KEY_D)) - float(p.key(KEY_A)) + m.x, 0, float(p.key(KEY_S)) - float(p.key(KEY_W)) + m.y).limit_length(1.0).rotated(Vector3.UP, p.yaw)
+	_pos = p.pos; var m := Pad.move() if p.control else Vector2.ZERO; var q := p.keys(); var to := Vector3(q.x + m.x, 0, q.y + m.y).limit_length(1.0).rotated(Vector3.UP, p.yaw)
 	to.y = float(p.held("climb")) - float(p.held("descend")); var high := at.y - p._dry(at)
 	_v = _v.lerp(to * (S.speed + maxf(high, 0.0) * S.more) * (S.fast if p.held("hurry") else 1.0), 1.0 - exp(-dt * EASE)); at += _v * dt
 	var off := Vector2(at.x - p.pos.x, at.z - p.pos.z).limit_length(S.reach); at = Vector3(p.pos.x + off.x, at.y, p.pos.z + off.y)

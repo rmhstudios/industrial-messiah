@@ -37,11 +37,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 | Key | | Key | |
 |---|---|---|---|
-| WASD, Shift, Space | walk, run, jump. Jump again just as you land to keep your speed, and win more by turning the view in the air while you hold A or D to that side. Off walls too. At a ledge: climb it. Held at a high wall: go up hand over hand. Cliffs you climb by walking into them | B | build |
-| Ctrl | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
+| WASD, Shift, Space | walk, run, jump. Hold Space to hop on without losing speed, and win more by turning the view in the air while you hold A or D to that side. Once more in the air, and off walls too. At a ledge: climb it. Held at a high wall: go up hand over hand. Cliffs you climb by walking into them | B | build |
+| C | broken steps, call no serpents. When you are fast: slide | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
-| Alt | dash, also in the air. Three breaths, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
+| Ctrl | dash, also in the air. Dashes and second jumps share three charges of stamina, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | 6 | what only your weapon can | | |

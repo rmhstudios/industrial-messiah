@@ -7,7 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes breath, which rock gives back while you hang still. Space leaps off, Ctrl lets go."],
+		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes stamina, which rock gives back while you hang still. Space leaps off, C lets go."],
 		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
@@ -17,6 +17,11 @@ const ALL := [
 		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
 		["Feasts", "Whoever eats at the same table runs faster, strikes harder and thirsts less for a while, and longer with every guest."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
+		["Hold Space to hop", "No timing any more. Turning in the air still wins speed."],
+		["A dash instead of the roll", "Now on Ctrl. 8 m any way you walk, also once in the air."],
+		["Second jump", "Press Space again in the air."],
+		["Stamina", "Three charges for dashes, second jumps and further jumps off a wall. One comes back every 4.5 seconds."],
+		["Broken steps, slide and dive are on C now, kneel on Alt", "Keys you chose yourself stay as they are."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
@@ -42,7 +47,7 @@ const ALL := [
 		["Joining says whose line fails", "Yours, the host's or the server that connects you. The host is told too."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
-		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],
+		["Crouch to stand fast in a stream", "Hold C and only a tenth of its push is left. You can walk against a rushing one."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 		["Thorns under your feet can be cut", "A blow went past those you stood on."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],

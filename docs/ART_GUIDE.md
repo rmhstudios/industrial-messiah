@@ -115,7 +115,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Two halves.** `walk` owns hips and legs, `upper` owns torso, arms and weapon. So every action works while walking, sideways and backwards. Only the actions in `whole` move all of the body.
 - **Eyes lead.** `look` turns head and torso first, `yaw` turns the body.
 - **Every change blends.** `Blend` keeps the motion of the old action and fades it. `quick` sets how fast: short for a cut, long for kneeling.
-- **Legs start where they were.** A leap, a roll or a fall takes over the real pose of the legs, not the one planned for them.
+- **Legs start where they were.** A leap, a dash or a fall takes over the real pose of the legs, not the one planned for them.
 - **Weight.** `squat` is how far the knees give: a landing pushes it, standing up again starts from it.
 - **Nobody moves alike.** `habit` gives each person their own stride, swing and stoop. Use it for anything a crowd would do in step.
 - **Two hands.** `second_hand` puts the left hand on the handle, so an action only has to pose the right one.
@@ -125,7 +125,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
 - **Swift feet have their own.** All of them go by the way the body really moves, so give them the true position every frame.
-  - `DODGE` (7) is a low lunge to whichever side they go, on the ground and in the air.
+  - `DODGE` (7) is a dash, upright: the body leans into the way, one leg is driven out, the other trails, and the feet skim the ground. The hips keep facing where they look. In the air the legs are tucked.
   - `SLIDE` (27) lies on one hip, on the side of the hill, and tilts with the ground. It serves for steep slopes too.
   - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
   - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.

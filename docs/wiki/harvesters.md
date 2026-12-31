@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/wrath.gd scripts/client/player.gd scripts/client/hud.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
@@ -8,7 +8,7 @@ A harvester digs far more manna than you can with your hands. It also calls serp
 ## Buying one
 
 1. Research the manna harvester at rank 1.
-2. Build the Ark on solid rock. Leave at least 16 m free in front of its gate, or the harvester is set down somewhere near.
+2. Build the Ark on solid rock. Leave a lane of bare rock 9 m wide and 17 m long in front of its gate, or the harvester is set down somewhere near. With 12 m more, the next one fits behind it.
 3. Buy the harvester at the Ark. It costs 35 plates, 20 gearsets and talents.
 
 | | Alone | [Together](multiplayer.md#a-world-grows-with-its-crew) |
@@ -41,8 +41,11 @@ The two [giants](giants-and-flight.md) dig as well.
 - E gets you in and out, the left mouse button starts and stops digging.
 - It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
 - It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
-- Up to three friends can ride along.
-- It has 600 health and stops in water deeper than 1.5 m.
+- It needs no fuel. Buildings stop it, but not streams, golden tracks and harvester pads.
+- Up to three friends can [ride along](giants-and-flight.md#taking-friends-along).
+- It has 600 health. Only a [balm of Gilead](defence.md) mends it, 10 health a second within 24 m.
+- In the [flood](flood.md) it stops in water deeper than 1.5 m.
+- *Hopper full* over a parked one says that its hold is full.
 - Digging withers the [land](land.md) within 15 m.
 
 ## Unloading
@@ -60,7 +63,8 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 
 - It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
 - If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad* or *No manna left on your fields*. It goes on by itself once there is room.
-- When a serpent is after it, it runs for the nearest rock and waits there.
+- When a serpent is after it, it runs for the nearest rock and waits there. It does not run from a [rogue serpent](serpents.md#rogue-serpents), which goes for buildings.
+- Whoever gets in at the wheel or ties a cable to it switches the autopilot off. Press F at the wheel to send it off again.
 - If you drive, you have to watch for serpents yourself.
 
 ## Noise and serpents
@@ -69,8 +73,7 @@ A harvester on open ground is loud. One that digs calls a [serpent](serpents.md)
 
 - A serpent swims at 15 to 20 m/s, so you cannot outrun it. Leave for the rock as soon as the warning comes.
 - One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it.
-- The driver of a destroyed harvester loses 60 health, or is swallowed if a friend is near enough to help.
-- A [balm of Gilead](defence.md) mends harvesters.
+- The driver of a destroyed harvester loses 60 health, or is swallowed if a friend is near enough to help. Friends who ride along are not hurt.
 
 ## Chains
 
@@ -79,6 +82,7 @@ Every load you dig at the wheel angers the house whose field it is, and it may s
 - It stands still and does not dig, whoever drives. It takes no damage from them.
 - *Chains 2:58* at the wheel, or over a harvester that you do not drive, says how long you have. Then its load is gone.
 - Get out (E) and fell all of them, and it drives on with its load. Friends can do that for you.
+- The chains also fall off when a serpent comes for the harvester.
 - An autopilot runs for the rock before they are near.
 
 ## Seraph perch
@@ -109,7 +113,7 @@ The numbers are for a world of one. In a [world that has grown](multiplayer.md#a
 
 1. Bring a harvester to within 30 m of the wreck and get out.
 2. Press E at the wreck to tie the cable. One harvester pulls one wreck.
-3. Drive home at 6.5 m/s. Towing is louder than digging, and a serpent goes for your harvester, not for the wreck.
+3. Drive home at 6.5 m/s. Towing fills the serpent gauge as fast as digging, and a serpent goes for your harvester, not for the wreck.
 4. On the way home a house [lies in wait](houses-and-raids.md#parties) for what you tow.
 5. Within 50 m of the cottage the wreck is taken apart by itself, even if your stores are full.
 

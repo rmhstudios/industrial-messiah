@@ -15,7 +15,7 @@ After a disaster the crew can vote on who is to blame. At dusk the chronicle rea
 - a raid that is won, but cost a giant or 8 buildings within 2 minutes
 - the loss of a giant or of 8 buildings within 2 minutes without a raid
 
-It never comes during a raid or while somebody already wears horns. Apart from raids it comes at most every 5 minutes. A raid is lost if the raiders are not beaten within 7 minutes, see [Houses and raids](houses-and-raids.md).
+It never comes during a raid, in the [flood](flood.md) or while somebody already wears horns. Apart from raids it comes at most every 5 minutes. A raid is lost if the raiders are not beaten within 7 minutes, see [Houses and raids](houses-and-raids.md).
 
 ### The vote
 
@@ -25,8 +25,8 @@ It never comes during a raid or while somebody already wears horns. Apart from r
 
 ### Wearing the horns
 
-- Raiders within 45 m go for you before anything else, unless you sit in a vehicle.
-- Raiders wound you 25 % less.
+- Raiders within 45 m go for you before anything else, unless you sit in a vehicle or on a seat, or are on the deck of the [Behemoth](behemoth-village.md).
+- Whatever strikes you, serpents too, wounds you 25 % less.
 - Your sword strikes 25 % harder.
 
 ### How they come off
@@ -41,8 +41,8 @@ Leaving and coming back does not help. If you still stand when the raid ends, th
 
 ![A line of the chronicle, read out over the garden](img/chronicle.jpg)
 
-- At 18:00 up to 4 lines about the last day are read out. At most 6 are kept for each day.
-- It names names: who took away the stream that stopped the machines, who sounded the ram's horn before a serpent took the harvester, who ate the fruit, who sold a friend.
+- At 18:00 up to 4 lines about the last day are read out. At most 6 are kept for each day. They wait while you have a window open.
+- It names names: who took away a stream within a minute before the machines stopped, who sounded the ram's horn within 3 minutes before a serpent took the harvester, who ate the fruit, who sold a friend.
 - The same kind of event is not told again for 3 days.
 - *Journal, Chronicles* in the pause menu keeps the last 60 days.
 

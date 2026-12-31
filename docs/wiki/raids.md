@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/parts/votes.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs Data.ENEMIES Data.RAIDS Data.FIGHT -->
+<!-- from: scripts/sim/parts/raids.gd scripts/client/features/raids.gd scripts/sim/parts/votes.gd scripts/sim/sim.gd scripts/sim/factory.gd native/src/foes.rs scripts/sim/parts/damage.gd scripts/client/features/damage.gd Data.ENEMIES Data.RAIDS Data.FIGHT Data.RUINS Data.MEND Data.MEND_REACH -->
 # Raids
 
 How a raid on your base goes, how large it is and how it ends. What brings one is in [Houses](houses-and-raids.md).
@@ -131,6 +131,18 @@ You are paid talents for every raider that falls, whoever or whatever killed him
 - **The cottage falls:** they take 8 % of your talents and leave. The cottage stands again with half its health.
 - **7 minutes pass, or the day breaks after an ambush:** the raiders are gone and you get no final sum.
 
-Buildings that were destroyed lie there as rubble. Stand within 6 m of some and press **E**, "Mend everything near". It raises all rubble within 14 m again for half its price. Only the last 80 are kept. Serpent baskets and ram's horns leave no rubble.
+## What they broke
+
+Buildings that were destroyed lie there as rubble. Stand within 6 m of some and press **E**, "Mend everything near". It raises all rubble within 14 m again for half its price. Serpent baskets and ram's horns leave no rubble. The rest stays until you raise it or something else is built there, up to 4000 pieces.
+
+After a raid that broke something, a card at the right names what is gone and what raising it costs. It stays 12 seconds. **8** opens the damage report at any time.
+
+The map marks all rubble with a red cross, with a number where many lie together. While something is broken, a button *Damage* at the top of the map says how many pieces and opens the same report. It lists:
+
+- everything broken or damaged, grouped by kind, the dearest first,
+- what raising or mending it costs, in red where the stores have too little, and on top what all of it costs,
+- how far the nearest one is. *Show* sets a mark to walk to, which goes once you are there or it stands again.
+
+![The damage report: rubble and damaged buildings in rows, each with its cost, its distance and a button Show](img/damage.jpg)
 
 [All pages](README.md) · [Houses and raids](houses-and-raids.md) · [Combat](combat.md) · [Defence](defence.md)

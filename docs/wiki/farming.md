@@ -59,7 +59,7 @@ Flour and food count for no [rank](manna-and-ranks.md): only raw manna does. The
 
 In the stores press *Carry 5* beside a food. It hangs at your belt and takes no room in your pack. You carry one kind at a time: taking another puts the first back. When you unload at home it is filled up again.
 
-Press 8 to eat, on foot, in the saddle or at the wheel. On a controller kneel and press the use button.
+Press 9 to eat, on foot, in the saddle or at the wheel. On a controller kneel and press the use button.
 
 | | Does | For |
 |---|---|---|

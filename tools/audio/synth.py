@@ -126,6 +126,9 @@ def sfx():
     d = 5.; t = T(d); g = np.clip(t/.7, 0, 1)*np.clip((d - t)/2.2, 0, 1)**1.4; f = 34 + 16*wobble(d, 1.4); ph = np.cumsum(f)/SR; src = sum(np.sin(TAU*ph*k + k)/k**.7 for k in range(1, 26))*(.6 + .4*np.sin(TAU*np.cumsum(17 + 9*wobble(d, 2))/SR)); th = filt(src, 180, 420) + .8*filt(src, 600, 1000) + .5*src; save('worm_roar', verb(sat(th*g*.4, 1.6) + filt(noise(d), 300, 3400)*g*.45*wobble(d, 9, .7) + np.sin(TAU*np.cumsum(27 + 10*wobble(d, .8))/SR)*g*1.4, 4, .4, 1800)[:int(7*SR)], .95)
     d = 6.; t = T(d); g = np.sin(np.pi*t/d)**1.3; save('wormsign', verb(np.sin(TAU*np.cumsum(24 + 12*wobble(d, 1.2))/SR)*g + filt(noise(d), 40, 260)*g*1.1*wobble(d, 5, .5) + filt(noise(d), 900, 4200)*g*.14*wobble(d, 12, .8), 3, .3, 900)[:int(7*SR)], .85)
     d = 9.; t = T(d); root = 73.4; g = np.clip(t/2.5, 0, 1)*np.clip((d - t)/4, 0, 1); save('prophecy', verb(np.stack([sum(voice(root*r, d, c)*a for r, a in ((1, 1), (1.5, .7), (2, .7), (2.997, .35))) + mix(d, (.0, taiko(2.4)*1.6), (3.0, taiko(2.4)*1.2)) for c in (0, 1)], 1)*g[:, None], 5, .5, 3600)[:int(13*SR)], .8)
+def clay():   # servants of clay: how one wakes, how it falls to pieces
+    d = 1.6; save('clay_wake', verb(mix(d, (0, filt(noise(.5), 200, 1400)*np.sin(np.pi*T(.5)/.5)**2*wobble(.5, 22, .7)*.7), (.34, wood(.4, 262, 15, 21)*.7), (.50, wood(.4, 392, 15, 22)*.6), (.68, brass(.9, 523.3, 4)*.22), (.68, breathe(.8, 500, 3000, .2)*.3)), 1.2, .2), .5)
+    d = 1.1; r = np.random.default_rng(5); save('clay_break', mix(d, (0, thump(.35, 150, 60)*.8), *[(float(a), wood(.14, float(r.uniform(700, 1900)), 45, int(k))*float(.6*(1-a))) for k, a in enumerate(np.sort(r.uniform(0, .7, 16)))], (0, filt(noise(.9), 700, 4200)*env(.9, .003, None, 3)*.5)), .6)
 def voice(f, d, seed=0, vow=(520, 1000, 2500)):  # choir-like: detuned saws through formants
     t = T(d); r = np.random.default_rng(int(f*10) + seed*77); x = np.zeros(len(t))
     for _ in range(5): fv = f*(1 + r.uniform(-.006, .006))*(1 + .004*np.sin(TAU*r.uniform(4, 5.6)*t + r.random()*6)); p = np.cumsum(fv)/SR + r.random(); x += 2*(p % 1) - 1
@@ -485,4 +488,4 @@ def arms():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, arms=arms, farm=farm)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, clay=clay, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, arms=arms, farm=farm)[a]()

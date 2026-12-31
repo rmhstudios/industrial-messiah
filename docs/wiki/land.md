@@ -40,7 +40,7 @@ Research *Olive groves* at rank 4. A grove takes 2 × 2 tiles, 10 iron plates an
 
 On living land a grove also bears 2 olive oil a minute, by hand or by stream. [Oil cakes](farming.md#food-to-carry) are baked with it.
 
-For the thrift of living land put groves between your machines. For the speed of withered land leave them out there, and put one where the pilgrim shrines, dew lilies and wind flowers stand.
+For the thrift of living land put groves between your machines. For the speed of withered land leave them out there, and put one where the pilgrim shrines, dew lilies and wind flowers stand. [Servants of clay](servants.md) without water crack in the sun there.
 
 ## Thorns
 

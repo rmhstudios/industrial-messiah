@@ -7,6 +7,9 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["Every thorn you see can be cut", "Some stood on a stream that lay hidden under another."],
+	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],
 		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes stamina, which rock gives back while you hang still. Space leaps off, C lets go."],

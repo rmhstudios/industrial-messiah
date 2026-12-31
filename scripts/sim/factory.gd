@@ -609,4 +609,5 @@ func load_from(a: Array) -> void:
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])
 		else: b.inv = d[7]; b.out = d[8]; nat.set_mstate(b.id, d[9]); b.acc = d[10]; b.timer = d[11]
+	for b: B in all.values(): if beltlike(b) and at(b.pos) != b: remove(b)   # something else stands on its ground: nobody could see, use or take down this one
 	capture()   # so the first save has nothing to catch up on

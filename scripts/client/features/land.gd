@@ -11,6 +11,7 @@ var thorns := {}          ## stream id -> true, by the host
 var _cut := {}            ## thorns you cleared -> until when the host may not know of it yet
 var _young := {}          ## id -> age
 var _row := {}            ## id -> [its place in the MultiMesh, how it stands]
+var _on := {}             ## tile -> {id: true}, those that are seen there. More than one where a stream lies hidden under another
 var _ids := []            ## the other way round: who stands in which place
 var _late := {}           ## those that found no room, first come first served
 var _mm: MultiMeshInstance3D; var _now := 0.0
@@ -25,7 +26,7 @@ func warm(stand: Node3D) -> void:
 func hello(d: Dictionary) -> void:
 	if d.has("life"): nat.fill(d.life.decompress(65536, FileAccess.COMPRESSION_ZSTD))
 	for id in thorns: w.builds.hinder(id, "thorn", 1.0)
-	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): _grow(id)
+	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _on.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): _grow(id)
 	_old = true; w.garden.follow(nat, true)
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -45,10 +46,14 @@ func _grow(id: int) -> void: thorns[id] = true; _show(id); w.builds.hinder(id, "
 func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
-	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): var b := w.fac.at(c + Vector2i(x, y)); if b and stands(b.id) and absf(_place(b.id).origin.y - at.y) < HIGH: by.append([b.id, b.center()])
+	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): by.append_array(_met(c + Vector2i(x, y), at.y))
 	var ids := Land.reach(by, Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most); if ids.is_empty(): return
-	for id in ids: var o: Vector3 = _place(id).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
+	for id in ids: var o: Vector3 = (_row[id][1] if _row.has(id) else _place(id)).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
 	Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])
+## What a blow from height `y` can clear on that tile, [[id, middle of its stream]]: whatever is seen there, and one that found no room to be shown.
+func _met(t: Vector2i, y: float) -> Array:
+	var l: Array = _on[t].keys() if _on.has(t) else []; var b := w.fac.at(t) if _late else null; if b and stands(b.id) and not b.id in l: l.append(b.id)
+	return l.filter(func(id): return absf((_row[id][1] if _row.has(id) else _place(id)).origin.y - y) < HIGH).map(func(id): return [id, (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE])
 ## Over its stream, one way round or the other, no two alike.
 func _place(id: int) -> Transform3D:
 	var b: Factory.B = w.fac.all[id]; var x: Transform3D = b.data.xf if b.data.has("xf") else w.builds.transform_of(b); var h := hash(id)
@@ -58,9 +63,10 @@ func _show(id: int) -> void:
 	if not stands(id): return
 	var at: int = _row[id][0] if _row.has(id) else _ids.size(); if at >= MOST: _late[id] = true; return
 	if at == _ids.size(): _ids.append(id); _mm.multimesh.visible_instance_count = _ids.size()
-	_row[id] = [at, _place(id)]; _write(id)
+	_row[id] = [at, _place(id)]; _on.get_or_add(w.fac.all[id].pos, {})[id] = true; _write(id)
 func _hide(id: int) -> void:
 	if _late.erase(id) or not _row.has(id): return
+	var t := Factory.tile(_row[id][1].origin); if _on.has(t): _on[t].erase(id); if _on[t].is_empty(): _on.erase(t)
 	var at: int = _row[id][0]; var last: int = _ids.pop_back(); _row.erase(id); _mm.multimesh.visible_instance_count = _ids.size()
 	if last != id: _ids[at] = last; _row[last][0] = at; _write(last)   # the last one takes its place
 	for q: int in _late: _late.erase(q); _show(q); break

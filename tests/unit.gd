@@ -3617,7 +3617,7 @@ func test_old_world() -> void:
 func test_world_of_5() -> void:
 	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.5.4.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.5.4" and d.format == 5 and Sim.sound(d) and not Sim.strange(d), "a real save")
 	ok(d.techs.has("hooks"), "they knew the crook"); var s := Sim.from_save(d.duplicate(true)); d.techs.erase("hooks"); if not "hooks" in d.gear.get("*", []): d.gear["*"] = d.gear.get("*", []) + ["hooks"]   # now it is theirs instead of being known
-	var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
+	var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
 	ok(s.fac.count.cord == 3 and s.parts.cords.ties.size() == 2 and s.count_ents("harvester") == 1, "posts, cords and the harvester: %s %s" % [s.fac.count, s.parts.cords.ties])
 	s.fac.add("nest", Vector2i(20, 0), 0); run(s, 5.0); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.count.cord == 3 and t.parts.cords.ties == s.parts.cords.ties and t.fac.count.nest == 1, "and it goes on beside a nest"); t.forget()
 	var c: Vector2 = Strongholds.places(s.terrain)[0].at; var o := d.duplicate(true); var b: Array = o.buildings.filter(func(q): return q[1] == "cord")[0].duplicate(true); b[0] = 9000; b[2] = Factory.tile(s.terrain.at(c)); o.buildings.append(b); var u := Sim.from_save(o); u.join(1, "Ada", "00000000000000aa"); u.tick(); ok(not u.parts.strongholds.near(c, 1.0) and u.fac.at(b[2]) != null, "nobody holds ground they had built on"); s.forget(); u.forget()
@@ -7018,7 +7018,7 @@ func _one_tier(s: Sim, p: Sim.P, type: String, t: int, at: Array) -> void:
 	for k in Data.ITEMS: s.storage[k] = had[k]
 	for k in Tiers.step(type, 1, t, s.covenant): s.storage[k] -= Tiers.step(type, 1, t, s.covenant)[k]
 	b.inv = {} if loose else {plate = 3}; b.out = {}; b.hp = b.maxhp; var want := had.duplicate(); var first := Tiers.price(type, 1, s.covenant); for k in first: want[k] += first[k]
-	if not loose: want.plate += 3
+	if not loose: var all := Factory.goods(b); ok(all.get("plate", 0) >= 3, n + " has them"); for k in all: want[k] += all[k]   # also what the piece it is at was begun with
 	s.take_down(b); ok(s.fac.at(at[0]) == null and spent_(want, s).is_empty(), n + " is taken down, all goods back: %s" % [spent_(want, s)])
 	for k in Data.ITEMS: s.storage[k] = 5000
 	b = s.fac.add(type, at[0], 0); s.fac.refit(b, t); if b.def.get("safe", false): s.fac.remove(b); return

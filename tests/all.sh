@@ -41,6 +41,7 @@ dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/fe
 touched() { # BASE COMMAND PATHS
 	local -a p; read -ra p <<< "$3 $(grep -oE 'tests/[a-z]+\.sh' <<< "$2" | xargs)"
 	[ -z "$1" ] || ! git diff --quiet "$1" HEAD -- tests/all.sh tools/ci/import.sh tools/build_native.sh "${p[@]}"; }
+# CORE=built takes the Rust core as it lies in native/bin.
 # --mine: runs what CI will run for this branch. Before the pull request is opened. Commit first.
 if [ "$1" = --mine ]; then
 	[ -z "$(git status --porcelain)" ] || { echo "Commit first: CI only sees what is committed"; exit 1; }
@@ -69,7 +70,7 @@ while IFS='|' read -r n _ c _ x w; do
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
-[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
+[ ${#todo[@]} = 0 ] || { { [ -n "${CORE:-}" ] || tools/build_native.sh; } && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do

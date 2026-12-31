@@ -217,8 +217,8 @@ jobs:
   # Each about one thing, on a machine of its own, and done within ten minutes. One that fails holds up the merge.
   test:
     name: ${{ matrix.name }}
-    needs: scope
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.list != '[]' }}
+    needs: [core, scope]
+    if: ${{ !cancelled() && needs.core.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.list != '[]' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     strategy:
@@ -226,7 +226,10 @@ jobs:
       matrix: { include: '${{ fromJSON(needs.scope.outputs.list) }}' }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4   # built once for all of them
+        with: { name: native-linux, path: native/bin }
+      - if: matrix.run == 'rust'   # the only one that compiles
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -241,7 +244,7 @@ jobs:
       - if: matrix.run == 'dye'   # the only one with a picture
         run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
       - run: tests/all.sh ${{ matrix.run }}
-        env: { HALF: '${{ matrix.half }}' }
+        env: { HALF: '${{ matrix.half }}', CORE: built }
 
   # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one
   # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.

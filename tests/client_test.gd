@@ -347,6 +347,19 @@ func _windows(late: bool) -> void:
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
 ## Whatever was said can be read again, by its kind, and where it happened can be found.
+## The page "While you were away": by itself once when nothing else wants you, else a line in the news, and in the Journal. See the part `away`.
+func test_away_page() -> void:
+	var w := world(); await frames(3); var h = w.hud; var s: Sim = Net.sim; var f: Feature = w.feature("away"); var id := "b2".repeat(8); Tidings.lines.clear()
+	var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
+	h.open("journal"); await frames(3); ok(not f.page() and not buttons_(h.win).has("While you were away"), "nothing to read, nothing in the Journal"); h.close()
+	s.join(2, "Ben", id); s.leave(2); s.time += 4000.0; for q in [["built", "Ben B", ["turret", 6]], ["raid_won", "", []], ["research", "Ben B", ["refining"]]]: s.happen(q[0], q[1], q[2])
+	var hi: Dictionary = s.parts.away.hello(s.join(2, "Ben", id)); f.hello(hi); await frames(3); ok(h.win and h.tab == "away" and not w.get_tree().paused, "opens by itself"); var l: Array = shown.call(); ok("1h 06m" in str(l) and "Won 1" in l and "×6" in l and "Refining" in l and "Ben B" in l and "Built 6" in l and not "Lost" in l, "what there is, and no zeros: %s" % [l])
+	h.pad_back(); await frames(2); ok(h.win == null and w.player.control, "closed with Escape or B, and you walk on"); await frames(3); ok(h.win == null, "only once")
+	h.open("journal"); await frames(3); var b: Dictionary = buttons_(h.win); ok(b.has("While you were away"), "in the Journal"); b["While you were away"].pressed.emit(); await frames(3); ok(h.tab == "away", "and from there"); h.close()
+	s.start_raid(0); w.st = s.slow_state(); await frames(3); Tidings.lines.clear(); f.hello(hi); await frames(3); ok(h.win == null, "not in a raid"); ok(Tidings.lines[-1].get("page") == "away", "a line in the news instead: %s" % [Tidings.lines[-1]]); h.open("tidings"); await frames(8); b = buttons_(h.win); ok(b.has("Show"), "that leads there"); b.Show.pressed.emit(); await frames(3); ok(h.tab == "away", "the page"); h.close()
+	s.raid = {}; w.st = s.slow_state(); h.open("map"); f.hello(hi); await frames(3); ok(h.tab == "map", "nor over another window"); h.close(); f.data = {}
+	f.hello({}); await frames(3); ok(h.win == null and not f.page(), "nothing told, nothing shown"); leave(w)
+
 func test_tidings() -> void:
 	Tidings.lines.clear(); var w := world(); await frames(3); var h = w.hud; var f: Tidings = w.feature("tidings"); f.lines.clear(); var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
 	h.open("tidings"); await frames(10); ok("Nothing yet" in shown.call(), "empty at first: %s" % [shown.call()]); h.close(); await frames(1)

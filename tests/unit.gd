@@ -4137,6 +4137,32 @@ func test_world_names() -> void:
 	var k := Saves.keep("x", FileAccess.get_file_as_bytes(Saves.file("Eden"))); ok(k != "" and FileAccess.get_file_as_bytes(Saves.file(k)) == FileAccess.get_file_as_bytes(Saves.file("Eden")), "one that has a name is kept to the byte"); k = Saves.keep("Two", b, {name = "Two", born = 5}); ok(Saves.list().filter(func(q): return q.name == k)[0].title == "Two", "unless it shall be called something else")
 	Saves.new().start(s, "Eden"); ok(Saves.remove("Eden") == "" and not Saves.exists("Eden") and Saves.copies("Eden").is_empty() and Saves.remove("Eden") == "", "deleted with its copies"); OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)]); s.forget()
 ## What everybody did here is counted, goes with the save, and can be read without opening the world. So can its picture.
+## What somebody who is not here is told when they come back, see the part `away`.
+func test_away() -> void:
+	Saves.dir = "user://test_away_%d/" % OS.get_process_id(); var s := Sim.new(5); s.old_hub(); var A: Away = s.parts.away; var ids := ["a1".repeat(8), "b2".repeat(8), "c3".repeat(8)]
+	var a := s.join(1, "Ada", ids[0]); var b := s.join(2, "Ben", ids[1]); ok(A.books.is_empty() and A.hello(a).is_empty(), "nobody is gone: nothing")
+	s.time = 100.0; s.days = 2; s.leave(2); ok(A.books.size() == 1 and A.books.has(b.id), "one record for who is gone")
+	for q in [["built", "Ada", ["belt2", 500]], ["built", "Ada", ["belt3"]], ["built", "Ada", ["turret"]], ["removed", "Ada", ["turret"]], ["built", "Ada", ["wall", 3]], ["lost", "", ["wall"]], ["research", "Ada", ["refining"]], ["raid_won", "", []], ["raid_lost", "", []], ["felled", "Ada", ["x"]], ["worm_slain", "", []], ["fell", "Ada", []], ["sold", "Ada", [250.0]], ["sold", "Ben", [9.0]], ["giant_lost", "", ["behemoth"]], ["parry", "Ada", []]]: s.happen(q[0], q[1], q[2])
+	var r: Dictionary = A.books[b.id]; ok(r.built == {belt1 = 501, wall = 3} and r.lost == {wall = 1} and r.techs == ["refining"] and r.raids == [1, 1] and r.giants == ["behemoth"], "counted: %s" % [r])
+	ok(r.by.keys() == ["Ada"] and r.by.Ada == {built = 505.0, found = 1.0, felled = 1.0, fell = 1.0, sold = 250.0}, "who did what, and nothing under one's own name: %s" % [r.by])
+	s.time = 400.0; var c := s.join(3, "Cy", ids[2]); s.leave(3); s.happen("built", "Ada", ["smelter"]); ok(A.books[c.id].built == {smelter = 1} and A.books[b.id].built.smelter == 1, "two who are gone, each from their own time")
+	var saved := s.to_save(); var t := Sim.from_save(saved); var T: Away = t.parts.away; ok(T.books.get(b.id) == A.books[b.id] and T.books.get(c.id) == A.books[c.id], "saved and back: %s" % [T.books]); ok(T.books.has(a.id) and T.books[a.id].since == 400.0, "who was here when it was saved counts from then on")
+	s.time = 900.0; s.days = 5; s.level = 2; var j := s.join(2, "Ben", ids[1]); var p: Dictionary = A.hello(j).get("page", {}); ok(p and p.time == 800.0 and p.days == s.day() - 3 and p.rank == 0 and p.to == 2 and p.built.belt1 == 501, "told: %s" % [p]); ok(not A.books.has(j.id), "and the record is closed")
+	s.time = 920.0; s.leave(2); ok(A.books[j.id].since == 100.0, "gone again at once: nothing is lost"); s.time = 930.0; j = s.join(2, "Ben", ids[1]); ok(A.hello(j).page.time == 830.0, "and told again")
+	var kept: Dictionary = A.keep().books; ok(kept[j.id].since == 100.0, "saved while they have hardly read it"); s.time = 1000.0; s.leave(2); ok(A.books[j.id].since == 1000.0, "after a minute it has been read"); s.happen("built", "Ada", ["turret"])
+	s.time = 1300.0; j = s.join(2, "Ben", ids[1]); ok(A.hello(j).is_empty(), "back too soon: nothing"); s.time = 1400.0; s.leave(2)
+	s.time = 5000.0; j = s.join(2, "Ben", ids[1]); ok(A.hello(j).is_empty(), "long gone and nothing happened: nothing")
+	var cc := s.join(3, "Cy", ids[2]); ok(A.hello(cc).page.built == {smelter = 1, turret = 1}, "Cy was gone all along: %s" % [A.hello(cc)])
+	for i in Data.AWAY.people + 5: s.time += 1.0; var k := "%016x" % (i + 100); s.join(9, "n%d" % i, k); s.leave(9)
+	ok(A.books.size() == Data.AWAY.people and A.books.values().all(func(q): return q.since > 5005.0), "the longest gone fall out: %d" % A.books.size())
+	var k0: String = A.books.keys()[0]; s.happen("built", "Ada", ["belt1", 100000000]); for i in 40: s.happen("built", "x%d" % i, [Data.BUILDINGS.keys()[i]])
+	ok(A.books[k0].built.belt1 == Data.AWAY.n and A.books[k0].built.size() <= Data.AWAY.kinds and A.books[k0].by.size() <= Data.AWAY.by, "everything has its cap")
+	for x in [{}, {books = 7}, {books = {nobody = {}}}, {books = {k0 = 3}}]: T.take(x); ok(T.books.is_empty(), "nothing in %s" % [x])
+	T.take({books = {a.id: {since = NAN, days = "x", rank = 99, techs = ["nothing", 4, "law", "law"], built = {"belt2": 3, "turret": -1, "smelter": "many", "odd": 2, 5: 1}, lost = [1], raids = [1], giants = ["whale"], by = {7: {}, "a\nb": {built = INF, fell = 2, odd = 1}}}}}); var q: Dictionary = T.books.get(a.id, {})
+	ok(q and q.since == t.time and q.rank == Data.PROPHECIES.size() - 1 and q.techs == ["law"] and q.built.is_empty() and q.lost.is_empty() and q.raids == [0, 0] and q.giants.is_empty() and q.by == {"ab": {fell = 2.0}}, "a strange save: %s" % [q])
+	var alone := Sim.new(5); alone.join(1, "Ada", ids[0]); var again := Sim.from_save(alone.to_save()); var me := again.join(1, "Ada", ids[0]); ok(again.parts.away.hello(me).is_empty(), "alone there is never anything")
+	var w := Sim.new(5); w.join(1, "Ada", ids[0]); w.join(2, "Ben", ids[1]); w.time = 50.0; w.leave(2); w.happen("built", "Ada", ["turret"]); w.time = 900.0; var over := Sim.from_save(w.to_pass([1])); ok(over.parts.away.books.has(w.folk_key(ids[1])), "whoever takes the world over carries the records of the others")
+	var back := over.join(2, "Ben", ids[1]); ok(over.parts.away.hello(back).get("page", {}).get("built") == {turret = 1}, "and they are told there")
 func test_tally() -> void:
 	Saves.dir = "user://test_tally_%d/" % OS.get_process_id(); var s := sim(); s.leave(1); var a := s.join(1, "Adam", "00000000000000aa"); var e := s.join(2, "Eve", "00000000000000ee"); var t: Tally = s.parts.tally; var of := func(p: Sim.P) -> Dictionary: return t.by.get(p.id, {})
 	for q in [["parry", "Adam", []], ["built", "Adam", ["belt1"]], ["built", "Adam", ["belt1", 40]], ["sold", "Eve", [250.0]], ["felled", "Eve", ["x"]], ["worm_slain", "", []], ["fell", "Nobody", []], ["rank", "", [2]]]: s.happen(q[0], q[1], q[2])

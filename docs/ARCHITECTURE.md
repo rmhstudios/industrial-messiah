@@ -128,7 +128,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. What the part `away` tells those who were gone is made of these and of nothing else: what they should hear of needs its line there. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
 
 | What | `data` | When |
 |---|---|---|

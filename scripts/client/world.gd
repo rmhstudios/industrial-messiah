@@ -74,6 +74,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
+	away = "res://scripts/client/features/away.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes

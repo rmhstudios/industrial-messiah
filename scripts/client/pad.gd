@@ -133,7 +133,7 @@ func find(a: String) -> Array:
 	return [a]
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:
-	for a in Binds.hints(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else key_of(a)))
+	for a in Binds.hints(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" and Binds.code(a) == MOUSE_BUTTON_LEFT else key_of(a)))
 	return t
 
 # ---------------------------------------------------------------- menus

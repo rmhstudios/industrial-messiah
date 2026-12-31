@@ -5,7 +5,7 @@ const PART := preload("res://scripts/sim/parts/prayer.gd")
 const Y := Data.PRAYER; const W := Data.SWORD
 const SWORDS := 6; const RINGS := 4   ## as many at once as are drawn
 const TALL := 9.0                     ## metres of the sword
-const FROM := 46.0                    ## how far above the ground it is seen first
+const FROM := 36.0                    ## how far above the ground it is seen first
 const STAYS := 0.45; const GOES := 0.75
 const GROUP := 7.0                    ## metres between two who kneel within one ring
 var open := 0.0; var knees := {}; var who: Array = []; var gift: Array = []; var ready_in := 0.0
@@ -150,7 +150,7 @@ func _strike(f: Dictionary) -> void:
 	var e: Dictionary = w.ents.view.get(f.id, {}); if e: e.flash = 1.0
 func _draw_sword(n: Node3D, f: Dictionary) -> void:
 	var at: Vector3 = w.terrain.at(f.at); n.position = at; var k: float = clampf(f.t / W.fall, 0.0, 1.0); var after: float = f.t - W.fall; var gone: float = clampf((after - STAYS) / GOES, 0.0, 1.0)
-	var blade: MeshInstance3D = n.get_node("blade"); blade.position.y = lerpf(FROM, -0.7, pow(k, 2.4)); blade.rotation = Vector3(0.0, f.yaw, 0.0); blade.scale = Vector3(1, 1.0 + 0.35 * k * (1.0 - k) * 4.0, 1)
+	var blade: MeshInstance3D = n.get_node("blade"); blade.position.y = lerpf(FROM, -0.7, pow(k, 1.7)); blade.rotation = Vector3(0.0, f.yaw, 0.0); blade.scale = Vector3(1, 1.0 + 0.35 * k * (1.0 - k) * 4.0, 1)
 	_tell(blade, "gone", gone); _tell(blade, "heat", clampf(1.0 - after / 0.22, 0.0, 1.0) if after >= 0.0 else 0.0)
 	_tell(n.get_node("shaft"), "shown", minf(k * 3.0, 1.0) * (1.0 - gone)); _tell(n.get_node("shaft"), "grown", lerpf(0.25, 0.8, k) + (0.5 * exp(-after * 7.0) if after >= 0.0 else 0.0))
 	var rays: MeshInstance3D = n.get_node("rays"); rays.visible = after >= 0.0 and after < 0.3; rays.position.y = 1.0; _tell(rays, "shown", 1.0 - after / 0.3); _tell(rays, "grown", 0.35 + 0.75 * (1.0 - pow(1.0 - clampf(after / 0.3, 0.0, 1.0), 3.0)))

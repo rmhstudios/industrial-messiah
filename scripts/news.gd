@@ -8,10 +8,19 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],
+		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
+		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
+		["Every good says its name", "Rest the mouse on its picture, in any window."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
+		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
+		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
+		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
@@ -24,7 +33,7 @@ const ALL := [
 		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
 		["Orders for harvesters", "Harvesters on the map: give each a field and a pad, or close a whole field to all of them."],
 		["Pins on the map", "Press the ground on the map. A pin is for the crew or for you alone, and the compass can lead you there."],
-		["Flyers come home", "Press an empty wheel of eyes on the map, or ask for it at a landing flower."],
+		["Flyers come home", "Press an empty wheel of eyes or great eagle on the map, or ask for it at a landing flower or a nest."],
 		["Some land is richer", "Rich ground gives up its manna faster, and it lies beside the rocks of the outer fields. Switch on Fertility on the map to see it. Serpents hear you sooner there."],
 		["Each house is a friend or an enemy", "Gifts and filled contracts win it over, digging in its fields angers it. What one house gains, its rival takes from you."],
 		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],

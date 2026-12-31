@@ -209,8 +209,11 @@ class Pips extends Control:
 			else: draw_circle(c, 4.4, UI.INK, true, -1, true); draw_circle(c, 4.4, UI.DIM, false, 1.4, true)
 
 class Chip extends Control:
-	var item := ""
-	static func make(i: String, s := 22.0) -> Chip: var c := Chip.new(); c.item = i; c.custom_minimum_size = Vector2(s, s); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+	var item := "": set = _set_item
+	static func make(i: String, s := 22.0) -> Chip: var c := Chip.new(); c.item = i; c.custom_minimum_size = Vector2(s, s); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.mouse_filter = Control.MOUSE_FILTER_PASS; return c   # PASS: it says its name to the mouse, and a click still goes to the button it lies on
+	func _set_item(i: String) -> void: item = i; tooltip_text = Data.ITEMS[i].name if Data.ITEMS.has(i) else ""; queue_redraw()
+	## The good whose picture the mouse points at, "" if there is none.
+	static func under(v: Viewport) -> String: var c := v.gui_get_hovered_control(); return c.item if c is Chip and not Pad.on else ""
 	func _draw() -> void:
 		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c: Color = Data.ITEMS[item].color; var hi := c.lightened(0.35); var lo := c.darkened(0.3); var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
 		match BuildView.SHAPES.get(item, 0):

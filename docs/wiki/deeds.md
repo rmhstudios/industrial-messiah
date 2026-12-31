@@ -25,7 +25,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Heavy Machinery Licence** | Drive a harvester. |
 | **Topped Off** | Fill a hopper to the brim by hand. |
 | **Business Expense** | Lose a harvester to a serpent. |
-| **Material Write-Off** | Lose a leviathan to an old serpent. |
+| **Material Write-Off** | Lose a giant to the old serpent. |
 | **Not Today** | Get a harvester to rock with a serpent right behind. |
 | **Look, No Hands** | Put a harvester on autopilot. |
 | **Convoy** | Run 10 harvesters at once. |

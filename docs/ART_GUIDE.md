@@ -250,6 +250,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 - **Prefer a control to an instruction.** The map has a *Charters* button, not a line that says where charters are.
 - **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `data.gd`.
 - **Tutorial goals, warnings, empty states and errors stay.** They say what to do next. Keep them to one short sentence.
+- **A good is always `UI.Chip.make(item)`.** It says its name to the mouse by itself, and `recipes` opens the book at it. So it needs no `tooltip_text`, in no window.
 - **A joke or a line of lore is fine** in ranks, deeds and research, as long as it is not posing as an explanation.
 
 | Element | Redundant | Better |

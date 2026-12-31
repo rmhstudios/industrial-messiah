@@ -76,7 +76,7 @@ func state() -> Dictionary: return {goat = goat, left = time_left} if goat != ""
 func keep() -> Dictionary:
 	var d := {}; if goat != "": d = {goat = goat, left = time_left}; if _id != "": d.id = _id
 	if _rest > 0.0: d.rest = _rest
-	if _grave or _asked or _due >= 0.0: d.due = true   # neither a raid nor a question is saved
+	if _grave or _asked or _due >= 0.0: d.due = true   # no question is saved. During a raid it waits for the end of it
 	return d
 func take(d: Dictionary) -> void:
 	_fall(); var t: float = d.left if d.get("left") is float or d.get("left") is int else 0.0

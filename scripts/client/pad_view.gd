@@ -46,6 +46,7 @@ func _says(r: Control) -> String:
 	var t := "{ls} move     {rs} zoom     " if r.has_meta("pan") else ""; if Pad.at is Slider or Pad.at is OptionButton: t += "{sides} change     "
 	else: t += "{a} choose     "
 	if is_instance_valid(Pad.at) and Pad.at.has_meta("also"): t += "{x} %s     " % Pad.at.get_meta("also").tooltip_text.to_lower()
+	if is_instance_valid(Pad.at) and Pad.at.has_meta("mark"): t += "{y} favourite     "
 	if Pad.tabs(): t += "{lb}{rb} tabs     "
 	if Pad.rolls(): t += "{rs} scroll     "
 	if r.get_meta("turns", false): t += "{lt}{rt} windows     "

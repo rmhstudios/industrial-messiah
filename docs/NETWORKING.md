@@ -158,6 +158,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to all | `rested [ids, who]`: these rest now, by whom. `""`: they do not. It names every machine that was asked for, as it stands afterwards. Also in the welcome |
 | client to host | `move [ids, corner, way]`: set these down with the corner of all of them there, turned and mirrored as `Pattern.way` says, see the part `moving` |
 | host to all | `resettled [peer, seq, bytes, size]`: where they stand now, whole places and not steps, so that it holds whatever a guest has shown already. Only to whoever asked and with nothing packed: they stay where they were |
+| client to host | `clear [ids]`: all of these come down, as one deed. `cleared [number of the request, ids that are gone]` answers it |
 | host to all | `blay [rows, size]`: buildings that came at once, up to 64 of a tablet, all of an area that is taken back, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.

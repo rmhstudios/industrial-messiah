@@ -1232,7 +1232,7 @@ const VISION := {bones = 7.9, wheels = 8.0, statue = 4.6, writing = 7.0, ladder 
 func _visions_reel() -> void:
 	var s := Net.sim; var v: Visions = s.parts.visions; var p := w.player; var cam := p.cam; var out := String(a.out).trim_suffix(".png"); s.level = maxi(s.level, 5); s.raid_t = 1e9; s.storm_t = 1e9; s.parts.dev.still = true; s.clock = 0.86; w.st.clock = 0.86; w.sky.clock = 0.86
 	Settings.profile.look = Look.to_text(Look.any(3)); w.ents.dress(w.my_id); w.hud.visible = true; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; p.weapon = 0; var me: Sim.P = s.players[w.my_id]; me.pos = w.terrain.at(Vector2(0, 40)); var r := v._dice(int(a.get("dice", "3")))
-	var at := v._place(r); var d := {place = v._hoard(at, r)}; var way: Vector2 = w.feature("visions")._choose("wheels", at, d); var way3 := Vector3(way.x, 0, way.y); var side := way3.cross(Vector3.UP); p.hop(w.terrain.at(at - way * 8.0)); v.light = {at = at, kind = "wheels", data = d}
+	v.last = roundi(v.now()); var at := v._place(r); var d := {place = v._hoard(at, r)}; var way: Vector2 = w.feature("visions")._choose("wheels", at, d); var way3 := Vector3(way.x, 0, way.y); var side := way3.cross(Vector3.UP); p.hop(w.terrain.at(at - way * 8.0)); v.light = {at = at, kind = "wheels", data = d}
 	var n := [0]; var eye := [Vector3.ZERO, Vector3.ZERO]; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); await _blind(30)
 	var shoot := func(sec: float, walk: float, look: Vector3, back: float, up: float, rise: float, each: Callable) -> void:   # the camera goes after them, softly
 		for i in roundi(sec * 15.0):

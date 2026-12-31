@@ -7,5 +7,7 @@ render_priority = 0
 shader = ExtResource("1_mlkdx")
 shader_parameter/tone = Color(1, 0.8, 0.42, 1)
 shader_parameter/power = 0.5
+shader_parameter/dim = 1.0
+shader_parameter/fore = 0.0
 shader_parameter/disc = false
 shader_parameter/foot = 0.0

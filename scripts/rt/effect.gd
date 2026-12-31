@@ -11,6 +11,11 @@ var pos_b := PackedByteArray(); var nrm_b := PackedByteArray(); var idx_b := Pac
 var mac: MacRays; var late := false; var held := {}; var which := {}   ## late: the light comes from last frame's picture. held: all that MacRays needs to trace it. which: mesh -> its number there
 func _init() -> void: effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_POST_OPAQUE; needs_normal_roughness = true; access_resolved_color = true; access_resolved_depth = true
 
+## Another colour for the ground, the first material. On a Mac what was loaded stays.
+func ground(c: Color) -> void:
+	if mats.is_empty(): return
+	mats[0][0] = c
+	if ready and mac == null and bufs.has("m"): var b := PackedFloat32Array([c.r, c.g, c.b]).to_byte_array(); RenderingServer.call_on_render_thread(func(): rd.buffer_update(bufs.m, 0, b.size(), b))
 ## parts: [positions, normals, indices, albedo, roughness, emission, metallic, kind]
 func add_mesh(name: String, parts: Array) -> void:
 	first[name] = mats.size(); var g := []

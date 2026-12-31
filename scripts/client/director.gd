@@ -44,7 +44,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
 	if n == "clear": Stage.base(s)
-	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["seasons", "hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
@@ -117,6 +117,7 @@ func start() -> void:
 	if a.shot == "clear": _clear(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
+	if a.shot == "seasons": _seasons(); return
 	if a.shot == "farm": _farm(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "depths": _depths(); return
@@ -1452,6 +1453,32 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot seasons`: the same two views, the hub and a shore under rock, in each time of the year. `--only winter,none` takes some, `none` is the
+## garden without one, and `night` adds a winter night. `--eye x,y,z,x,y,z` another first view.
+func _seasons() -> void:
+	var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var g := w.garden; var out := String(a.out).trim_suffix(".png"); var only: PackedStringArray = String(a.get("only", "spring,summer,autumn,winter")).split(",")
+	var at := Vector2(68, 48); var best := 1e9
+	for j in range(-50, 50): for k in range(-50, 50):
+		var q := Vector2(j, k) * 12.0; if q.length() > 600.0 or w.terrain.height(q.x, q.y) > g.level - 1.2: continue
+		var wet := 0; var rock := 0; for m in 8: var d := Vector2.from_angle(m * PI / 4.0); wet += int(w.terrain.height(q.x + d.x * 24.0, q.y + d.y * 24.0) < g.level); rock += int(w.terrain.is_rock(q.x + d.x * 45.0, q.y + d.y * 45.0))
+		if wet >= 1 and wet <= 4 and q.length() - 90.0 * mini(rock, 3) < best: best = q.length() - 90.0 * mini(rock, 3); at = q
+	var stone := Vector2.ZERO; for m in 16: var q := at + Vector2.from_angle(m * PI / 8.0) * 45.0; if w.terrain.is_rock(q.x, q.y): stone = q; break
+	var back := (at - stone).normalized() if stone != Vector2.ZERO else Vector2(1, 0); var shore := at + back * 30.0
+	var views := [[Vector3(30, 11, 36), Vector3(-4, 3, -4)], [w.terrain.at(shore) + Vector3.UP * 7.0, w.terrain.at(at - back * 14.0) + Vector3.UP * 1.0]]; views[1][0].y = maxf(views[1][0].y, g.level + 6.0)
+	if a.has("eye"): var v: PackedStringArray = String(a.eye).split(","); views[0] = [Vector3(float(v[0]), float(v[1]), float(v[2])), Vector3(float(v[3]), float(v[4]), float(v[5]))]
+	var rows := []; for n in only: rows.append([n, 0.40])
+	if "night" in only: rows[only.find("night")] = ["night", 0.93]
+	for row: Array in rows:
+		var n: String = row[0]; var i := ["spring", "summer", "autumn", "winter", "night"].find(n); var year := Vector4.ZERO; if i >= 0: year[mini(i, 3)] = 1.0
+		s.clock = row[1]; w.sky.clock = row[1]; w.sky._last = -1.0; w.season_look(year)
+		for v in views.size():
+			var eye: Vector3 = views[v][0]; var to: Vector3 = views[v][1]; p.pos = w.terrain.at(Vector2(to.x, to.z)) if v == 1 else Vector3(-6, w.terrain.height(-6, 40), 40)
+			w.tv.update(eye, 0.0); g.update(eye, 0.0, true); cam.fov = 62.0; cam.look_at_from_position(eye, to); await get_tree().process_frame
+			for k in 100: g.loose.step(0.2, eye.snappedf(8.0), 0.0, PackedVector4Array(), g.nat, 0.6)
+			RenderingServer.render_loop_enabled = false; var drawn := int(a.get("warm", 12))   # only the last few are drawn, or software Vulkan takes all day
+			for k in drawn: RenderingServer.render_loop_enabled = k >= drawn - 4; cam.look_at_from_position(eye, to); await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s%s.png" % [out, n, ["", "_water"][v]]); print("SHOT %s %d %d s" % [n, v, Time.get_ticks_msec() / 1000])
+	print("SHOT seasons"); get_tree().quit()
 ## Even ground with nothing on it, room for a farm of 26 by 18 tiles. Its middle is 4, 4 from there.
 static func _meadow(s: Sim) -> Vector2i:
 	var best := Vector2i.ZERO; var low := INF
@@ -1620,7 +1647,7 @@ func _beasts() -> void:
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
 	if a.shot == "clear": t += dt; return
-	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "caverns", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "seasons", "caverns", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	if a.shot == "farm": t += dt; return

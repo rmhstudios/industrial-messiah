@@ -11,6 +11,10 @@ var lens := 0.70: set = _see   ## tangent of half the angle the eye sees at rest
 func _see(x: float) -> void:
 	if not is_equal_approx(x, lens): lens = x; mat.set_shader_parameter("lens", x)
 var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
+## The time of year, as World.season_look says it: the colour of sun and sky, and how thick the air is.
+var season := Vector4.ZERO: set = _year
+func _year(v: Vector4) -> void:
+	if v != season: season = v; _last = -1.0
 
 ## Under a roof of a keep: 0 under the open sky, 1 where the sky gives almost nothing and flames give the light. `hush`: the colour of what is left
 ## of the day there, and how much. Who sets it lets it glide, see features/keep.gd.
@@ -55,7 +59,7 @@ func _light(d: Vector3, h: float, dusk: float) -> void:
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
 	sun.light_energy *= (1.0 - 0.92 * gloom) * (1.0 - (0.7 + 0.22 * _grim) * rain); if not sun.shadow_enabled: sun.light_energy *= 1.0 - 0.9 * under   # without shadows it would shine through every roof
 	if flash > 0.0: sun.light_energy += flash * 0.5
-func _tint(dusk: float, h: float) -> Color: return Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.55 * gold * smoothstep(-0.16, 0.05, h))   # more of it and marble turns to yellow plaster
+func _tint(dusk: float, h: float) -> Color: return (Color(1.0, 0.95, 0.86) * Color.WHITE.lerp(Color(1.0, 0.98, 1.04), season.x).lerp(Color(1.03, 0.97, 0.86), season.y).lerp(Color(1.02, 0.95, 0.84), season.z).lerp(Color(0.97, 0.92, 1.06), season.w)).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.55 * gold * smoothstep(-0.16, 0.05, h))   # more of it and marble turns to yellow plaster
 ## Sight changes with every step of a camera that follows somebody. That alone must not paint the sky anew.
 func _thicken() -> void: if gloom > 0.0 or sunk > 0.0: env.fog_density = _thick()
 func _thick() -> float: return exp(lerpf(log(_clear), log(3.0 / sight), gloom)) if gloom > 0.0 else _clear
@@ -78,18 +82,23 @@ func update() -> void:
 	_last = clock; _gilt = gold; _seen = gloom; _wet = rain; _grim = grim; dark = clampf(1.0 - smoothstep(-0.08, 0.10, h) + storm * 0.7 + rain * 0.22 + grim * 0.14, 0.0, 1.0); RenderingServer.global_shader_parameter_set("dark", dark)
 	var hz := Color(0.90, 0.93, 0.98).lerp(Color(1.0, 0.80, 0.72), dusk).lerp(Color(0.30, 0.29, 0.50), night); var zn := Color(0.52, 0.80, 0.98).lerp(Color(0.66, 0.62, 0.92), dusk).lerp(Color(0.10, 0.09, 0.24), night)
 	hz = hz.lerp(Color(1.0, 0.86, 0.62), 0.55 * gold * (1.0 - night)); zn = zn.lerp(Color(0.96, 0.80, 0.66), 0.35 * gold * (1.0 - night))
+	if season != Vector4.ZERO:   # spring is clear, summer warm, autumn hangs golden and low, winter is cool with a rose in it. The night stays itself
+		var by := 1.0 - night
+		hz = hz.lerp(Color(0.88, 0.96, 1.0), 0.6 * season.x * by).lerp(Color(0.99, 0.91, 0.80), 0.6 * season.y * by).lerp(Color(1.0, 0.80, 0.56), 0.6 * season.z * by).lerp(Color(0.95, 0.84, 0.95), 0.7 * season.w * by)
+		zn = zn.lerp(Color(0.44, 0.76, 1.0), 0.6 * season.x * by).lerp(Color(0.40, 0.70, 0.96), 0.4 * season.y * by).lerp(Color(0.62, 0.72, 0.90), 0.5 * season.z * by).lerp(Color(0.54, 0.68, 0.96), 0.7 * season.w * by)
 	hz = hz.lerp(Color(0.74, 0.66, 0.76) * (0.35 + 0.65 * day), storm * 0.8)
 	if rain > 0.0:   # grey blue, duskier as the water rises and with a rose in it towards evening, never black
 		var by := rain * 0.92; hz = hz.lerp(Color(0.60, 0.61, 0.72).lerp(Color(0.40, 0.42, 0.55), grim).lerp(Color(0.62, 0.46, 0.54), dusk * 0.4) * (0.30 + 0.70 * day), by); zn = zn.lerp(Color(0.44, 0.47, 0.62).lerp(Color(0.27, 0.30, 0.45), grim) * (0.30 + 0.70 * day), by)
 	hz_c = hz; zn_c = zn
 	var sc := _tint(dusk, h); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk); mat.set_shader_parameter("glare", day * (1.0 - dusk * 0.75))
 	var low := dusk * day; env.ambient_light_energy = lerpf(3.4, 0.72, day) + 1.5 * low; env.background_energy_multiplier = lerpf(1.0, 1.25, day) - 0.22 * low; env.tonemap_exposure = lerpf(1.6, 0.66, day) * (1.0 + 0.32 * low)   # a low sun grazes the meadow, so the pink sky has to light it
-	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; _clear = lerpf(0.00040, 0.030, storm * storm) + rain * 0.0032; env.fog_density = _clear; _thicken()
+	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; _clear = lerpf(0.00040, 0.030, storm * storm) + rain * 0.0032 - 0.00012 * season.x + 0.0009 * season.z + 0.0002 * season.w; env.fog_density = _clear; _thicken()
+	env.tonemap_exposure *= 1.0 - 0.18 * season.w * day   # so much white would dazzle
 	env.fog_sky_affect = gloom; if grim > 0.0: env.ambient_light_energy *= 1.0 - 0.18 * grim; env.background_energy_multiplier *= 1.0 - 0.15 * grim
 	if gloom > 0.0:   # a fog the colour of plums that swallows sun, moon and sky. What stands in it is ink, and the eye opens as at night
 		hz = hz.lerp(PLUM, gloom); hz_c = hz; zn_c = zn.lerp(PLUM, gloom); fe = lerpf(fe, 0.9, gloom); env.fog_light_color = hz; env.fog_light_energy = fe
 		dark = lerpf(dark, 1.0, gloom); RenderingServer.global_shader_parameter_set("dark", dark); env.ambient_light_energy = lerpf(env.ambient_light_energy, 1.6, gloom); env.background_energy_multiplier = lerpf(env.background_energy_multiplier, 1.0, gloom); env.tonemap_exposure = lerpf(env.tonemap_exposure, 1.6, gloom)
-	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = (0.0005 + dusk * 0.0012 + storm * 0.03) * (1.0 - gloom)
+	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05 + season.z * 0.004; env.volumetric_fog_density = (0.0005 + dusk * 0.0012 + storm * 0.03) * (1.0 - gloom)
 	RenderingServer.global_shader_parameter_set("storm", maxf(storm, rain * 0.28))   # the trees feel it, and the water
 	if dim < 1.0: env.ambient_light_energy = dim * 1.5; env.tonemap_exposure = 1.0; env.volumetric_fog_density = 0.0; RenderingServer.global_shader_parameter_set("dark", 0.5)
 	if under > 0.0 and dim >= 1.0: env.ambient_light_color = hush[0]; env.ambient_light_energy = lerpf(env.ambient_light_energy, hush[1], under); env.tonemap_exposure = lerpf(env.tonemap_exposure, 0.85, under)

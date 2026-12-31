@@ -24,6 +24,14 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 - A new port keeps back goods that buildings are made of (`Data.port_keep`), so nobody ships away the parts for the next step by accident.
 - `tests/play.sh` plays all of it with real keys. It should take 30 to 35 minutes.
 
+## Getting better
+
+Whatever does work of its own has higher tiers, raised where it stands with the trowel (`scripts/tiers.gd`, design 31 in `docs/superpowers/specs`). Goods have none. Each kind grows in what it is short of: miners give more out of the same vein, works run quicker for much more power, stores hold more, flowers and fires give more power, eyes and bows choose at the third tier between far and fierce. More of the first tier stays the cheaper way, and a higher one saves ground, room, streams and fuel.
+
+## Fertile land
+
+Ground differs in how fast manna is dug from it (`Data.FERTILE`, grades Stony, Lean, Good, Rich), not in how much it holds or how fast it grows back. The First Meadow is Good all over. The other fields are poor, but Rich beside the rock on their near side, so where a spire stands matters and a field has a place worth holding. Fertile ground is also louder to serpents.
+
 ## The deeps
 
 Regions of deep grass, marked on map and radar. A ram's horn planted there always calls a serpent, which is the way to ride one. Anywhere else it draws serpents away from the harvesters.
@@ -40,20 +48,22 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Streams, refiner's fires, refineries, craftsmen's halls, Tower of Babel |
 | The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one cherub in time. The leviathan dies of one strike, the behemoth limps home |
-| People want what you have | Four houses with their own raid mix, two fields each. What you do on their land angers them, and they answer there. A good standing halves that, a gift takes some of it away, and a contract angers the rival of whoever is glad of it |
+| People want what you have | Four houses with their own raid mix, two fields each. Each thinks of the crew somewhere between sworn enemy and ally, and that decides what it sends. Digging on its land lowers it, contracts and gifts raise it and cost its rival, so nobody has more than two allies |
 | A low price is an errand, not a wait | From rank 2 on merchants are camped somewhere in the garden. Bring them 20 of one thing and its price rises at once, up to 125 % of its value. Then they move on, and never take the same thing twice in a row, so nobody lives off one product. Waiting works as well, and nobody has to go |
 | Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
 | Nobody has to walk behind | Whatever one of you drives or flies takes friends along, with their hands free: they fight, look and leap off when they like, and keep its speed. On a serpent it is a game: hold it back so that they can climb on, turn hard for long and the last one flies off |
 | Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the cherub, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
+| Wings are a skill | The silver dove from rank 5 and the great eagle from rank 9 do not hang in the air as the wheel of eyes does. Beating costs breath, gliding gives it back, a stoop buys speed with height, and air rises over windward slopes and over the crew's own fires: a factory that smokes carries its people into the sky. Slow or careless flying costs height and nothing else |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
 | Moving is a skill | From the start, for everybody, without a limit of speed. What you win you keep: hops timed by hand, turns in the air, slides, three dashes, ramps to glide along, walls to run along, ledges to climb. Simply running is as easy as it was. Steep land is a road for whoever knows how, and serpents hear every fast foot on open ground, but none on a wall, a ramp or a cord. Burdened, bound or thirsty you walk, jump and climb |
 | A cord beats a path | Scarlet cords, from the start (Joshua 2:18). A post ties itself to the nearest one within 80 m that it sees, four cords to a post, and anybody unties and ties them by hand. Hold on anywhere, from a leap or out of the water too: 14 m/s, or as fast as you came, more downhill. It goes over from cord to cord the way you look, and keeps your speed when you let go. Machines in the way throw you off, so lead it over them. A raid that breaks a post breaks the road |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
-| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere, turned or mirrored, for the price of its pieces. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
+| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere, turned or mirrored, for the price of its pieces, with their tiers, lower where they are not learned or cannot be paid. Within 20 s all of it can be taken back. Only its carver or the host erases one, and everybody reads who did. As text it goes to friends in other gardens |
 | A stone can break, a pattern cannot | The list belongs to the crew, and anyone can lay from it without the stone. Whoever carries the stone holds the pattern in their hands and can give it to a friend |
 | Clumsy is funny, not costly | A blow or a hard landing breaks the stone in your hands, and all read by whom. Five seconds on your knees carve it again |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. A dash dodges. The jawbone of an ass hardly hurts, it throws: a wall or a machine in the way does the harm, and takes none. A late guard turns it upon whoever swung it |
+| A weapon is a way to fight | The part `arms`: sword, Gideon's sword, Abishai's spear, rock breaker and Rahab's Fang, five tiers each, made and raised at the carpenter's shop. Damage a second is within a tenth, what differs is reach, risk and the answer to a halo. Imbuements from spoils move between weapons. The patterns lie in the strongholds |
 | Not every trouble wants a sword | Four plagues from rank 4 on, each with an omen, its own harm and its own answer. They break and take nothing, and whoever did most against one wears a wreath. Frogs stop the stream they sit on: carry them to the water or over the edge, or set one on a friend's head. Locusts eat what the wind flowers, sunflowers and dew lilies give: smoke, a ram's horn or a blade drives them off. Blood spoils the water: bitter wood heals the three springs, and any tree has it. The darkness puts out every lampstand, and seven that burn near home end it: light them again by hand, or set up new ones. One further off gives light and nothing else: it is not marked and earns no wreath |
 | Goods can become a moment | An altar takes glass, fuel, canned manna and steel, and one of you calls a wonder out in the field: a dry road through a river, a longer day, a spring, a cloud that shades and hides everybody. Each once a day, so that it stays an event, and none makes the campaign shorter |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
@@ -112,12 +122,25 @@ None of them is needed, and none makes a crew much faster: with an ass for every
 
 ## Raids
 
-No clock sends anybody. Every decision has its weight in wrath (`Data.WRATH`), and the house that is angry the most answers. Whoever builds, plans or trades at home is left alone.
+No clock sends anybody. Every house has one relationship with the crew, `Sim.rep` from -100 to 100, and each decision moves it once (`Data.BONDS`). Friends and allies send nobody, neutral houses parties, hostile ones raids as well, and a sworn enemy raids sooner and with more. **How it stands says what may come, a second number says when:** whatever lowers the relationship also stirs that house up (`Data.WRATH`), and only when that is full does it come. Players are not shown it. Whoever builds, plans or trades at home is left alone, even by a sworn enemy.
 
-- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how angry each of them is.
-- **A raid** comes for the base when a house has had enough, from rank 3 on and at most once in half an hour. The first follows four minutes after rank 3. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
+Two pairs of rivals keep it at two allies: next to a friend its rival is neutral at most, in whatever order things happen (`Wrath.move`). Gifts double for each further one to the same house and fall back a step an hour, so talents alone do not buy peace for good.
 
-At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
+- **A party** comes to where they were angered, for a load you dug, a charter, a giant set down or a lost harvester on your cable, at any rank and at most once in five minutes. It wants the harvester, not you: chains hold it for three minutes, then its load is gone. Drive off before they are there, fell them, or give it up. The very first are two. The map rings every field in the colour of the house whose land it is, and the market says how each of them stands with you.
+- **A raid** comes for the base when a hostile house has had enough, from rank 3 on and at most once in half an hour, 20 minutes for a sworn enemy. The first follows four minutes after rank 3, from whoever likes the crew least, though nobody may be hostile: it is the lesson. The more friends stand at the walls, the more come in a second wave. An empty base meets what it always met.
+
+At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends two fighters who are alone with an up-to-date sword: one only runs up and swings, wins the first raid and loses most from rank 5 on. The other guards and parries, and wins four of five.
+
+## Held ground
+
+Some of the ground you want is somebody's already. Whoever wants it goes there when they are ready, so this is a fight you choose, and the only one before rank 3 that you can.
+
+- **Squatters** sit on four of the seven veins at home, one to three raiders each. The three nearest veins are free, so the first machines go up as ever.
+- **Strongholds** stand on the rocks beside the first three fields that need a charter. How many are in one hangs on the field and not on you, so they grow easier. Further people bring more of them out.
+- **They wait.** Nobody comes after you from there, they see 26 m, and on tiptoe you come within 12 m. Fell them all, hold {use} at the banner for three seconds, and the ground is yours, with what lay in the camp.
+- **It stays yours while something of yours stands on it.** Left empty for 20 minutes, it is held again. The camp has nothing more to give then.
+
+Who falls may leave a broken blade, a shroud, a quill, an ember or a seal. Which one hangs on who it was, and that on whose land you fight. They sell for next to nothing.
 
 ## The chronicle and the goat
 

@@ -2,7 +2,7 @@ extends Node
 ## Sound. `play(name, where, volume)` picks a random variant and a free voice. `scene()` keeps one positional
 ## loop of each kind on whatever is nearest and picks music. Effects come from tools/audio/synth.py, music from tools/audio/music.py.
 
-const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0, choir = 110.0, murmur = 28.0, locusts = 90.0, cord = 40.0}
+const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0, choir = 110.0, murmur = 28.0, locusts = 90.0, glide = 60.0, cord = 40.0}
 var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false; var rain := Vector2.ZERO; var inner := 0.0   ## 1: in the belly of a serpent, where little is heard of the world
 
 func _ready() -> void:
@@ -42,7 +42,7 @@ func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:
 	var now := Time.get_ticks_msec(); if now - _last.get(n, -999) < 35: return
 	_last[n] = now; var s: AudioStream = bank[n].pick_random(); var list := flat if at == null else pool; var p = list[0]
 	for q in list: if not q.playing: p = q; break
-	p.stream = s; p.volume_db = linear_to_db(maxf(vol, 0.01)) - (4.0 if at == null else 0.0); p.pitch_scale = pitch * (1.0 if at == null else randf_range(0.93, 1.07)); if at != null: p.position = at; p.unit_size = 34.0 if n in ["ripe", "worm_roar", "wormsign", "explode", "thopter", "drum"] else 9.0
+	p.stream = s; p.volume_db = linear_to_db(maxf(vol, 0.01)) - (4.0 if at == null else 0.0); p.pitch_scale = pitch * (1.0 if at == null else randf_range(0.93, 1.07)); if at != null: p.position = at; p.unit_size = 34.0 if n in ["ripe", "worm_roar", "wormsign", "explode", "thopter", "drum", "cry"] else 9.0
 	p.play(); list.erase(p); list.append(p)
 
 func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:
@@ -65,9 +65,12 @@ func scene(w: World, dt: float) -> void:
 	if sunk > 0.0 or amb.has("rumble"): _amb("rumble", 0.45 * sunk); if sunk == 0.0 and amb.rumble.volume_db < -45.0: still("rumble")   # the weight of the water
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
-		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 and not w.feature("wrath").hides(e) or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
-		if k == "" or e.kind == "worm" and e.state == "pen" or k == "chariot" and e.hopper < 0.5: continue
+		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble", chariot = "chariot", dove = "glide", eagle = "glide"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and e.sub != "works" and d < 70.0 and not w.feature("wrath").hides(e) and not w.feature("strongholds").hides(e) or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		if k == "" or not bank.has(k) or e.kind == "worm" and e.state == "pen" or k == "chariot" and e.hopper < 0.5: continue
 		if e.kind in Data.FLIES and not e.driver and e.state != "home" or e.kind == "harvester" and not e.driver and not e.auto: continue
+		if k == "glide":   # the air over its feathers, the faster the louder and higher
+			p.y = e.get("yy", p.y); d = p.distance_to(c); var fast := clampf(Vector2(e.spd, e.get("climb", 0.0)).length() / 60.0, 0.0, 1.0); if fast > 0.05 and d < near.get(k, [LOOPS[k]])[0]: near[k] = [d, p, null, 0.75 + 0.6 * fast, fast]
+			continue
 		if d < near.get(k, [LOOPS[k]])[0]: near[k] = [d, p, e] if k != "chariot" else [d, p, null, 0.8 + e.hopper / 14.0 * 0.35]
 	for e in w.ents.view.values(): if e.get("lift"): var d: float = e.lift.position.distance_to(c); if d < near.get("thopter", [LOOPS.thopter])[0]: near.thopter = [d, e.lift.position, null, 0.55 if e.sub else 0.75]   # flying cranes: the same beat, slower
 	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]
@@ -77,7 +80,7 @@ func scene(w: World, dt: float) -> void:
 	var line: Array = w.feature("cords").heard_at(c); if line and line[0] < LOOPS.cord: near.cord = line
 	var many = w.feature("multitude"); var heard: Array = many.heard_at() if many else []
 	for i in heard.size(): if heard[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, heard[i][0], null, 1.0, heard[i][1]]
-	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, cord = 0.6}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
+	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, glide = 1.0, cord = 0.6}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
 	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0

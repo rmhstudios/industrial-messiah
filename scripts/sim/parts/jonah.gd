@@ -50,9 +50,9 @@ func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	s.holder_gone(-p.peer); if not s.hold(p, e.id, seat): return
 	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, moved = false, harm = 0.0, horns = _horns()}
 	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.happen("swallowed", p.name)
-	var horn := "" if s.resting() else " or sound a ram's horn"   # none sounds on the day of rest
-	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("The serpent swallowed %s whole. Wound it%s" % [p.name, horn], "bad", o.peer)   # whoever is in there can do neither
-	s.toast("Friends can wound it%s. Else it lets you go by itself" % horn, "info", p.peer)
+	var horn := "" if s.resting() else " or sound a horn"   # none sounds on the day of rest
+	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("%s is swallowed. Wound it%s" % [p.name, horn], "bad", o.peer)   # whoever is in there can do neither
+	s.toast("Wait, or friends wound it%s" % horn, "info", p.peer)
 func _count(bite: Dictionary) -> void: if not bite.told: bite.told = true; bites += 1
 ## A blow from there has hurt them. Whoever rolled out of a bite or turned it aside was not bitten.
 func struck(p: Sim.P, from: Vector2) -> void:

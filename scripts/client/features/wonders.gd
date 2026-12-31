@@ -41,7 +41,7 @@ func _tell(k: String) -> void: w.hud.big(D[k].name, VERSE[k], UI.EYES, 4.5, fals
 func offer(k: String) -> void:
 	if k in ready_ or k in spent: return
 	if not Net.sim: _gave[k] = HOLD; ready_.append(k)
-	Sfx.play("kindle", w.player.pos); w.player.gesture(Figures.PLACE); w.guess.act("offer", [k]); _redraw()
+	Sfx.play("kindle", w.player.pos); w.player.gesture(Figures.PLACE); w.guess.act("wonder_offer", [k]); _redraw()
 func summon(k: String) -> void:
 	var p := w.player; if not k in ready_ or k in spent: return
 	if not p.able() or p.on: w.hud.toast("Stand on your feet to call it", "bad"); return

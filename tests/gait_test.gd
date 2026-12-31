@@ -91,7 +91,7 @@ func test_gait_late() -> void:
 	ok(blow.call(100.45) == 0.0, "dodged when it fell, though its word comes 0.55 s later"); ok(blow.call(100.2) == 10.0, "before the dodge it met you"); ok(blow.call(100.9) == 10.0, "and after it")
 	ok(blow.call(98.0) == 0.0 and w.blows.is_empty(), "nobody is hurt by what was seconds ago"); ok(blow.call(b.t + 0.2) == 0.0 and w.blows.size() == 1, "what is not yet to be seen waits")
 	var was: float = hp.call(); run_.call(0.1); ok(hp.call() == was, "still"); run_.call(0.15); ok(hp.call() == was - 10.0 and w.blows.is_empty(), "and lands when its swing does")
-	put(dry()); p.yaw = PI; from = p.p2() + Vector2(0, 1); p.weapon = 1; p.rmb = true; run_.call(0.1); var t := b.t; p.rmb = false; run_.call(0.5); ok(not p.shields(), "the blade is down again"); ok(blow.call(t) == 0.0, "a parry in time is a parry"); ok(blow.call(t + 0.45) == 10.0, "and not for ever")
+	put(dry()); p.yaw = PI; from = p.p2() + Vector2(0, 1); p.weapon = 1; p.rmb = true; run_.call(0.1); var t := b.t; p.rmb = false; run_.call(0.5); ok(not p.shields(), "the blade is down again"); p.parried_at = -1e9; ok(blow.call(t) == 0.0, "a parry in time is a parry"); ok(p.parried_at == w.ents.now, "and the sword may answer it"); ok(blow.call(t + 0.45) == 10.0, "and not for ever")
 	close()
 
 ## A slope of so many degrees at least that goes on for `long` metres: [its upper end, the way down].

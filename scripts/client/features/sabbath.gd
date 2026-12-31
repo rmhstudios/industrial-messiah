@@ -4,10 +4,10 @@ extends Feature
 const DAWN := 8.0         ## seconds until the light has turned to gold, and back
 var rest := 0.0           ## seconds, 0 on any working day
 var days := 0             ## until the blessing ends
-var plate := UI.Plate.new(Vector4(20, 7, 24, 8), {cut = Vector4(16, 0, 0, 16)}); var _left := UI.label("", 16, UI.BONE, "body", 600); var _new := true
+var plate := UI.tag(Vector4(10, 4, 14, 5)); var _left := UI.label("", 14, UI.BONE, "body", 600); var _new := true
 
 func _ready() -> void:
-	var h := UI.h(9); plate.add_child(h); h.add_child(UI.icon("blessing", 28.0)); h.add_child(_left); plate.size_flags_horizontal = Control.SIZE_SHRINK_END; plate.visible = false
+	var h := UI.h(6); plate.add_child(h); h.add_child(UI.icon("blessing", 20.0)); h.add_child(_left); plate.size_flags_horizontal = Control.SIZE_SHRINK_END; plate.visible = false
 	plate.mouse_filter = Control.MOUSE_FILTER_PASS; plate.tooltip_text = "Machines %d %% faster" % Sabbath.faster(); w.hud.right.add_child(plate)
 
 func state(d: Dictionary) -> void:
@@ -15,7 +15,7 @@ func state(d: Dictionary) -> void:
 	plate.visible = days > 0; _left.text = "%d day%s" % [days, "" if days == 1 else "s"]
 	if _new: w.sky.gold = float(now)   # whoever comes in the middle of it finds it so
 	elif now and not was: w.hud.big("The seventh day", "All works stand still for %d minutes" % ceili(rest / 60.0), UI.SPICE, 4.0, false, "rest")
-	elif was and not now: w.hud.toast("And they were refreshed. Machines run %d %% faster until the next seventh day." % Sabbath.faster() if days > 0 else "They went back to work", "good" if days > 0 else "info")
+	elif was and not now: w.hud.toast("They were refreshed. Machines run %d %% faster for a week" % Sabbath.faster() if days > 0 else "They went back to work", "good" if days > 0 else "info")
 	_new = false
 func step(dt: float) -> void:
 	w.sky.gold = move_toward(w.sky.gold, float(rest > 0.0), dt / DAWN)

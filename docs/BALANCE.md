@@ -1,13 +1,38 @@
 # Balance
 
-All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, or if one in the first 8 hours passes 60: that is when people decide whether to stay.
+All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scripts/tiers.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields, it makes what is offered and raises what it can with the trowel. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, if one in the first 8 hours passes 60 (that is when people decide whether to stay), or if a crew without tiers is not at least 10 % slower.
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Alone | 33.1 h | 50 min | 27 min | +118 % |
-| Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
-| Group of 4 | 32.1 h | 51 min | 27 min | +107 % |
-| Group of 8 | 31.2 h | 56 min | 34 min | +107 % |
+| Alone | 37.7 h | 66 min | 25 min | +93 % |
+| Group of 2 | 40.3 h | 101 min | 32 min | +88 % |
+| Group of 4 | 35.8 h | 95 min | 34 min | +88 % |
+| Group of 8 | 35.2 h | 56 min | 36 min | +88 % |
+
+**One row is one path.** The bot buys what it can in order of price, so a small change moves a single row by 2 to 3 hours, and more where an offering is involved. Judge a change by several rows, for example plain, `sabbath=1` and `land=dress`.
+
+## Tiers and offerings
+
+A crew gets on by making its works better (`docs/superpowers/specs/2026-12-30-31-tiers-design.md`). Three things make it so:
+
+- **Fittings.** A step to II is paid in brass fittings, to III in gold fittings, to IV in cunning work (`Tiers.OF`). Each is made of the one before and takes long: 12, 60 and 180 seconds.
+- **Offerings** (`offer` in `PROPHECIES`, for one, times the crew's `cost`). From rank 5 the next rank asks for goods besides manna. The first ones are small. Later ones are thousands of fittings: too many for halls that stand at I.
+- **The Psalm of Skill** makes whatever is raised 5 % quicker, verse after verse, paid in cunning work.
+
+`tiers=0` raises nothing and learns none of the eleven tier lessons, `tiers=2` and `tiers=3` stop at II and III. Hours to the last rank, the average of plain, `sabbath=1` and `land=dress`:
+
+| Crew | `tiers=0` | Up to II | Up to III | All |
+|---|---|---|---|---|
+| Alone | 63.7 | 38.9 | 38.1 | 36.9 |
+| Group of 2 | 64.6 | 41.8 | 41.1 | 40.8 |
+| Group of 4 | 46.3 | 36.5 | 36.2 | 35.6 |
+| Group of 8 | 41.4 | 35.4 | 35.2 | 35.4 |
+
+So tiers are the way forward: a crew without them needs 17 to 73 % longer, most where there are few hands, since a hall raised takes a tenth of the time of a hall built. It stands at single offerings for 6 to 18 hours. II is what matters most. III and IV each save an hour or two for one, less for more, and nothing that can be measured for eight: their lessons and fittings cost about what they give until the last rank. With all tiers the longest wait for goods alone is mostly under 90 minutes, and the rank that binds is mostly the eleventh or twelfth (brass, then gold fittings). For one or two people offerings hardly bind at all.
+
+**What the model believes about tiers.** It builds at most 60 halls of a kind for one crew of one and 120 for larger ones, so without raising it runs out. Somebody who builds three times as many would not. It knows what is asked only once the rank before has come, and wants it made within half an hour. It never spends on raising what is asked of it, unless that helps to make it. It raises 6 eyes and 2 bows (`WATCH`), which give nothing here. Ground, streams, room and fuel saved it barely knows.
+
+## Fruit, rest and the land
 
 **A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
 
@@ -23,130 +48,65 @@ All of it is inside 30 to 75 hours. Whoever is left alone in a world that has gr
 
 | Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Alone | 32.8 | **31.8** | 32.2 | 32.5 | 33.0 | 32.9 | 32.8 | 32.8 |
-| Group of 2 | 33.2 | 33.8 | 33.1 | 33.4 | 33.0 | 33.4 | **32.9** | 33.4 |
-| Group of 4 | 31.3 | 31.6 | 31.3 | 31.7 | 31.8 | **31.1** | 31.6 | 31.5 |
-| Group of 8 | 30.8 | 31.7 | 32.3 | 30.7 | 32.5 | 31.7 | 31.0 | 33.4 |
+| Alone | 36.2 | 40.5 | 35.7 | **34.6** | 36.6 | 37.2 | 35.2 | 35.8 |
+| Group of 2 | 40.7 | 39.4 | **39.2** | **39.2** | 43.3 | 40.7 | 41.2 | 40.8 |
+| Group of 4 | 34.0 | 35.8 | 34.8 | 34.0 | 34.4 | 34.5 | **33.9** | 34.2 |
+| Group of 8 | 34.9 | 35.5 | 35.9 | 36.9 | 35.1 | **34.7** | 34.9 | **34.7** |
 
-Four and eight people are closest to the limit, so more orders were played for them. The shortest of 24 for four is order 6 with 31.1 h, of 64 for eight order 20 with 30.3 h.
+`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. Average of the orders 1 to 8: never resting 36.5, 40.6, 34.5 and 35.3 h for 1, 2, 4 and 8, resting 36.9, 39.5, 36.0 and 36.0 h. So the rest brings nobody nearer to the limit.
 
-`balance.sh` plays the shortest of each crew:
-
-| Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
-|---|---|---|---|---|
-| Alone | 32.2 h | 47 min | 28 min | +127 % |
-| Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
-| Group of 4 | 31.5 h | 50 min | 26 min | +109 % |
-| Group of 8 | 30.7 h | 50 min | 33 min | +109 % |
-
-The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
-
-`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. It goes with fruit and with both ways of living with the land. Hours to the last rank, with fruit in the shortest of the orders that `balance.sh all` plays:
-
-| Crew, resting every seventh day | Land left out | Dress | Subdue | With fruit (order) | Dress, fruit | Subdue, fruit | Mixed, fruit |
-|---|---|---|---|---|---|---|---|
-| Alone | 32.5 | 33.0 | 32.6 | 32.2 (8) | 31.8 (8) | 31.6 (8) | 31.9 (8) |
-| Group of 2 | 34.2 | 34.7 | 34.5 | 32.9 (8) | 33.1 (2) | 32.8 (2) | 33.0 (2) |
-| Group of 4 | 32.5 | 32.8 | 32.7 | 31.5 (13) | 31.7 (18) | 31.6 (21) | 31.6 (23) |
-| Group of 8 | 34.5 | 32.0 | 32.3 | 30.8 (34) | 30.8 (48) | 30.6 (13) | 31.0 (36) |
-
-So the shortest way of every crew is one without the rest, by 6 to 26 minutes, and the Sabbath brings nobody nearer to the limit. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages. Over orders 1 to 8 and with land left out, dressed and subdued:
-
-| Crew | Never resting | Resting | Resting, no blessing (`bless=1.0`) | The blessing as a gift (`free=1`) |
-|---|---|---|---|---|
-| Alone | 32.3 | 32.4 | 32.6 | 31.9 |
-| Group of 2 | 33.1 | 33.4 | 33.7 | 32.9 |
-| Group of 4 | 31.6 | 32.0 | 32.1 | 31.5 |
-| Group of 8 | 31.4 | 31.5 | 31.6 | 31.2 |
-
-The rest costs 3 % of the time. The blessing makes up for most of it, everybody still loses up to 1 %: what is short late in the game are fields and hands, not machines. The last column is no way to play, it shows how safe the limit is: if the rest cost nothing at all, eight people would need 1817 minutes in the shortest of all orders and ways, four 1851, two 1949 and one 1869. So 8 % is no danger to the 30 hours, whatever a crew makes of those five minutes.
-
-`ass=1` gives everybody an ass from the first minute on, long before anybody can have one: 60 more in the pack are fewer ways home while manna is dug by hand. That is the only beast that brings a campaign forward by itself (the fox brings a handful of ore). `balance.sh all ass=1` plays all 832 campaigns, the shortest takes 1815 minutes and without it 1816.
-
-**Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. Without `land=` the bot plays as if land did nothing. Hours to the last rank:
+**Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. `land=mixed` is the way between, groves at the shrines and smoke at the smelters. Without `land=` the bot plays as if land did nothing. `balance.sh` fails when dress and subdue of a crew are over 12 % apart.
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Alone | 32.9 | 32.6 | 32.4 | 31.4 (order 1) | 31.8 (2) |
-| Group of 2 | 33.8 | 34.0 | 33.8 | 32.8 (2) | 32.5 (6) |
-| Group of 4 | 32.1 | 32.3 | 32.1 | 31.2 (9) | 31.1 (19) |
-| Group of 8 | 32.1 | 31.5 | 31.6 | 30.3 (45) | 30.4 (14) |
+| Alone | 37.7 | 35.6 | 36.8 | 34.5 (order 5) | 35.0 (1) |
+| Group of 2 | 40.3 | 39.8 | 41.7 | 37.7 (2) | 37.8 (6) |
+| Group of 4 | 35.8 | 34.9 | 34.8 | 32.9 (14) | 33.3 (23) |
+| Group of 8 | 35.2 | 34.0 | 35.8 | 31.4 (59) | 33.8 (16) |
 
-With fruit it is the shortest of the orders above: 8 for one or two people, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, with the rest and without, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is hardly any room left below for eight people (order 38 of the mixed way takes 1813 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
+**Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS`, to `bless`, to offerings or to tiers.** It plays 832 campaigns: every order of fruit for every crew (8 for one or two, 24 for four, 64 for eight) and way of living with the land, with and without the rest. It prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh`. The shortest of all takes 1887 minutes (eight, dressed, order 59), 1800 is the limit.
 
-`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 31.6 h that way, 30.2 with fruit (order 38, 1813 minutes). Both are played by `balance.sh`, with the rest and without. Whatever new thing joins the two halves of this bargain has to be played with it, too.
-
-The bot believes that one grove keeps 12 machines green (`TENDS`). By the real rules that is a little too kind: machines under one grove a dozen give 2 to 5 % more, with two groves 6 %. So to dress the land is slightly weaker, or dearer, than the table says. The limit below is safe from that, since it only makes campaigns longer.
-
-**The plagues** are in all of these numbers. From rank 4 on one comes every 95 minutes, in turn, and for three minutes everybody does nothing but answer it, or longer, if there are too many frogs for that: one person who knows where they sit, and the map shows it, needs 20 seconds and then 8 for each, running, four at once to the nearest water or edge. That was measured by the way they have to go, over the staged base and over squares of 120 to 240 m, and makes 3 to 6 minutes for one alone. Two need three. Frogs leave about 3.3 machines idle each, measured, 14 to 38 of them and fewer from minute to minute. That locusts sit on 20 flowers and lilies at a time is an estimate on the high side: in the staged base it is 6 of 18, side by side it could be 78. Lampstands are built once, for later darknesses they are only lit again. The hours do not hang on any of it: with no harm at all (`plagues=0`) the shortest campaign is still over 30 h. In the darkness there is no sun, with the blood no water and nothing that is made of it. Minutes to the last rank over all orders and ways, never resting and resting:
-
-| Crew | Shortest, no plagues (`plagues=0`) | Shortest | Average, no plagues | Average |
+| Crew, resting, shortest order | Land left out | Dress | Subdue | Mixed |
 |---|---|---|---|---|
-| Alone | 1871, 1890 | 1887, 1893 | 1935, 1929 | 1937, 1945 |
-| Group of 2 | 1876, 1963 | 1948, 1968 | 1979, 2009 | 1993, 2013 |
-| Group of 4 | 1853, 1884 | 1866, 1892 | 1889, 1918 | 1891, 1923 |
-| Group of 8 | 1816, 1832 | 1813, 1838 | 1876, 1904 | 1882, 1907 |
+| Alone | 35.8 (3) | 34.3 (2) | 35.5 (8) | 35.7 (6) |
+| Group of 2 | 38.6 (1) | 37.7 (8) | 37.8 (6) | 38.5 (1) |
+| Group of 4 | 33.9 (21) | 33.2 (8) | 34.3 (6) | 33.8 (6) |
+| Group of 8 | 34.0 (54) | 31.8 (59) | 33.0 (4) | 34.2 (9) |
 
-So some 18 plagues make a campaign 6 minutes longer, 0.3 %: one costs about 20 seconds of earning, because what is short are ranks and fields, not three minutes of works. **That is why an answered one pays no talents.** With 30 seconds of the crew's earnings for each the average was that of a campaign without plagues, with 60 already shorter by up to 14 minutes. Thanks are a wreath and a line in the chronicle.
+The bot believes that one grove keeps 12 machines green (`TENDS`). By the real rules that is a little too kind: machines under one grove a dozen give 2 to 5 % more, with two groves 6 %. So to dress the land is slightly weaker, or dearer, than the tables say.
+
+**The plagues** are in all of these numbers. From rank 4 on one comes every 95 minutes, in turn, and for three minutes everybody does nothing but answer it, or longer, if there are too many frogs for that: one person who knows where they sit, and the map shows it, needs 20 seconds and then 8 for each, running, four at once to the nearest water or edge. That was measured by the way they have to go, over the staged base and over squares of 120 to 240 m, and makes 3 to 6 minutes for one alone. Two need three. Frogs leave about 3.3 machines idle each, measured, 14 to 38 of them and fewer from minute to minute. That locusts sit on 20 flowers and lilies at a time is an estimate on the high side: in the staged base it is 6 of 18, side by side it could be 78. Lampstands are built once, for later darknesses they are only lit again. With no harm at all (`plagues=0`) the crews need 36.5, 40.4, 34.8 and 35.6 h: within the scatter, what is short are ranks and fields, not three minutes of works. **That is why an answered one pays no talents.** Thanks are a wreath and a line in the chronicle.
 
 All switches go together, `tests/balance_sim.gd -- 1 players=8 fruit=48 land=subdue` plays one campaign.
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
-**Psalms** (`PSALMS`) are research without an end: labour, harvest, shelter and plenty. Each verse costs `PSALM_GROWTH` times the one before and gives a little more of the same. They are there for the hours between two big purchases, so that manna and money always have somewhere to go. Before them the longest wait was 101 minutes.
+**Psalms** (`PSALMS`) are research without an end: labour, harvest, shelter, plenty and skill. Each verse costs `PSALM_GROWTH` times the one before and gives a little more of the same. They are there for the hours between two big purchases and after the last rank, so that manna, money and fittings always have somewhere to go. The bot sings some 12 verses of skill.
 
 The bot buys both giants by itself. `idle=1` lets them stand still, which shows what they are worth:
 
 | Crew | To the last rank, idle | $ an hour after it, idle | working |
 |---|---|---|---|
-| Alone | 38.8 h | 1.82 M | 2.38 M |
-| Group of 2 | 50.7 h | 2.80 M | 4.63 M |
-| Group of 4 | 49.0 h | 2.64 M | 4.53 M |
-| Group of 8 | 48.9 h | 2.48 M | 3.68 M |
+| Alone | 40.8 h | 2.59 M | 2.71 M |
+| Group of 2 | 48.6 h | 3.46 M | 4.76 M |
+| Group of 4 | 43.9 h | 3.15 M | 4.42 M |
+| Group of 8 | 43.5 h | 3.07 M | 4.35 M |
 
 Late stores are always full, so digging more is worth nothing by itself. That is why a giant sells far away what the stores cannot take (`bulk`).
 
 **From hand to machine.** Driving the first harvester is fun for two hours, not for four. The autopilot used to cost 12000 and came at 4.2 h, and manna stood still at 65 a minute from the first hour until then. At 5000 it comes at 2.9 h, four more harvesters follow within half an hour, and the flow is five times as large. Look for such flat stretches with `--verbose`: `raw/min` should grow every hour.
 
-**This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
+**This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. A bot that starves one line of another can stand for hours where a person would look and lay a stream: when a row jumps, read its `--verbose` log before changing a number. Treat the first real playtests as more important than these tables.
 
-## The second garden
+`houses=1` plays a crew with two allies and two neutral houses: no raids, half of the parties, nothing of what raids leave, and contracts at what allies pay. Four houses offer in turn, so that is 15 % more on average. No gift is in it, because contracts alone get there. `houses=-1` plays four sworn enemies: a raid in 20 minutes, a quarter larger. Shortest of the rows of `balance.sh`, in minutes, 1800 is the limit:
 
-After the flood (see "The flood" in `docs/GAME_DESIGN.md`) a garden holds 1.7 times the manna and goes by one covenant (`Data.COVENANTS`). `tests/balance.sh covenants` plays each of them, for one and for four, plain and with fruit in four orders. It fails outside 30 to 90 h, and when the average of a covenant is over 15 % from *The first garden*: then the choice is no choice. Hours to the last rank, plain and the average of those five, and how far that is from the first garden:
+| | Shortest |
+|---|--:|
+| As ever | 1815 |
+| Two allies (`houses=1`) | 1862 |
+| Four sworn enemies (`houses=-1`) | 1809 |
 
-| Garden | Alone | Four |
-|---|---|---|
-| The first garden | 39.4, 38.6, 0 % | 40.0, 39.2, 0 % |
-| Long summer | 39.3, 38.3, -1 % | 39.8, 39.3, 0 % |
-| The narrow way | 39.5, 39.2, +1 % | 39.9, 39.3, 0 % |
-| Giants in the earth | 39.5, 39.0, +1 % | 40.3, 39.3, 0 % |
-| The full ear | 37.5, 37.2, -4 % | 39.3, 38.0, -3 % |
-| Swords into plowshares | 42.7, 42.1, +9 % | 43.0, 42.4, +8 % |
-| Every man under his vine, dressed | 38.7, 38.4, 0 % | 40.4, 39.5, 0 % |
-| Tongues of fire | 39.4, 38.7, 0 % | 40.1, 39.3, 0 % |
-| *Dressed* | 38.7, 38.5, 0 % | 40.5, 39.5, +1 % |
-| *Gold* | 38.9, 38.3, -1 % | 38.9, 38.5, -2 % |
-
-The last two rows are no covenants. *Dressed* is the first garden with `land=dress`, which *Every man under his vine* is measured against, since it is played that way. *Gold* is the first garden with 38000 talents in the pocket: two stacks of living water, the dearest goods that fit into one place, sold at the full price. The dearest goods in all eight places are 113000, and with that (`gold=113000`) it is 1 % shorter still.
-
-Would anybody choose it?
-
-| Covenant | Who takes it, and why |
-|---|---|
-| Long summer | Who builds more than they fight. Sunflowers give half as much again and no storm stops them, but storms no longer grow the fields either |
-| The narrow way | Who wants a railway. Machines side by side and chariots between them, and streams only where they must be. The hours are the same, the base is another one |
-| Giants in the earth | Who likes serpents. A basket of scales is worth twice as much from then on, and every quarter of an hour something old comes by that wants the harvesters |
-| The full ear | Who wants few ways and full loads. With four fields fewer to buy and to walk to it is the shortest, by a little, but the second charter comes late and there is seldom another field to go to |
-| Swords into plowshares | Who has had enough of raids, or plays with children. It is the longest: a tenth off every price costs more than the time that raids take. That is the price of peace |
-| Every man under his vine | Who dresses the land anyway, and they lose nothing by it. Not for whoever subdues it. Fields twice as soon back are felt after the last rank, not on the way there |
-| Tongues of fire | Who likes a large factory. Late in a campaign fields and hands are short, not machines, so the fifth is felt in the middle and the power bill always |
-| The first garden | Who liked it as it was. Nothing to remember and nothing to pay |
-
-Two have other numbers than they were given at first. *Swords into plowshares* took a third off every price and was 30 % longer than all others, with a quarter off 21 %, with a fifth 17 %, with nothing off 2 %. *Every man under his vine* healed only the land. That settles where it always does, just sooner, so the covenant cost something and gave nothing.
-
-One row plays alone with `tests/balance_sim.gd -- 1 players=4 reserve=3.4 covenant=swords`. `gold=38000` is what they bring along, `storms=1` lets the bot feel storms, which it leaves out elsewhere (hardly any difference), and any key of `MODS` overrides that of the covenant: `price=0.8`.
-
-The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids and parties take 14 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`, one raid in half an hour at most and some four parties an hour) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
+Peace is no short cut: the time it saves is worth less than what raids leave. Whoever raises `BONDS.pays` or `BONDS.large` plays both again.
 
 ## Defence
 
@@ -164,11 +124,17 @@ Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody i
 
 At 52 the whole base is gone. Two turrets are enough for the first raids, more turrets carry the middle of the game, and guards beside them make the end safe. Fighting yourself is quicker and pays, but is never needed.
 
+## Fertile land
+
+Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much there is. The balance bot takes each field's share of manna on Rich ground from the world of seed 1, digs that first and the rest after it.
+
 ## Levers
 
 | To change | Use |
 |---|---|
 | Time to the last rank | `RESERVE`, then `CREWS[].reserve` |
+| How much tiers are needed | `offer` in `PROPHECIES`, the later the more. The halls of a kind a crew builds decide where it binds |
+| What tiers cost | `cost` of the eleven tier lessons, then the fittings of each step in `Tiers.OF`, times in `RECIPES` |
 | How long a field needs to recover | `REGROW`, `STORM_GROW` |
 | What a giant is worth | `bulk`, `rate` in `GIANTS` |
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
@@ -183,6 +149,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

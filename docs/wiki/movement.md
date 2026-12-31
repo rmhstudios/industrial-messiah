@@ -57,7 +57,7 @@ Under water you see about 20 m far, less at night, further down and in a [river 
 
 Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
 
-[Raiders](houses-and-raids.md#what-raiders-go-for) do not follow or strike you while you swim.
+[Raiders](raids.md#what-raiders-go-for) do not follow or strike you while you swim.
 
 In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
 

@@ -18,13 +18,13 @@ static func next() -> bool:
 static func make() -> NativeSolid:
 	while next(): pass
 	var r := NativeSolid.new(); r.share(_all); return r
-## What of a model is in the way, three corners for each triangle.
-static func tris(k: String) -> PackedVector3Array:
+## What of a model is in the way, three corners for each triangle. soft: more kinds of material that are not.
+static func tris(k: String, soft: Array = []) -> PackedVector3Array:
 	var r := PackedVector3Array()
 	for p: Dictionary in Mats.model(k):
 		if p.name != "body" and not "%s/%s" % [k, p.name] in Data.BODY: continue
 		for i in p.mesh.get_surface_count():
-			var m := Mats.kind(p.mesh.surface_get_material(i)); if m in Data.SOFT.all or "%s/%s" % [k, m] in Data.SOFT.some: continue
+			var m := Mats.kind(p.mesh.surface_get_material(i)); if m in Data.SOFT.all or "%s/%s" % [k, m] in Data.SOFT.some or m in soft: continue
 			var a: Array = p.mesh.surface_get_arrays(i); var at: PackedVector3Array = p.xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(at.size()))
 			if m in Data.SOFT.thin or "%s/%s" % [k, m] in Data.SOFT.thin: ix = _thick(at, ix)
 			var from := r.size(); r.resize(from + ix.size()); for j in ix.size(): r[from + j] = at[ix[j]]

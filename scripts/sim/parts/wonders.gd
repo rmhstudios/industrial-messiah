@@ -50,9 +50,9 @@ func spare(p: Sim.P, n: float, e: Sim.Ent) -> float: return 0.0 if e and e.state
 static func price(id_: String, mul: float) -> Dictionary: return Data.scaled(D[id_].cost, mul)
 func spent(k: String) -> bool: return called.get(k, 0) >= s.day()
 func request(p: Sim.P, act: String, a: Array) -> bool:
-	if not act in ["offer", "wonder"]: return false
+	if not act in ["wonder_offer", "wonder"]: return false
 	if not a or not a[0] is String or not D.has(a[0]) or p.dead > 0.0: return true
-	if act == "offer": _offer(p, a[0])
+	if act == "wonder_offer": _offer(p, a[0])
 	else: _call(p, a[0], a.slice(1))
 	return true
 func _offer(p: Sim.P, k: String) -> void:

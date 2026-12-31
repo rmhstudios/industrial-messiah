@@ -20,7 +20,7 @@ const KINDS: usize = 11;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32, // of the water now. A flood lifts it
     pub road: Option<(Vector2, Vector2, f32)>, // a dry one through the water, from bank to bank, and metres to either side of its middle. See features/wonders.gd
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
@@ -68,8 +68,11 @@ impl NativeGarden {
         let r = (room / 2.0).ceil() as i32; let (i, j) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32);
         for b in j - r..=j + r { for a in i - r..=i + r { if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 && self.built[(b * TILES as i32 + a) as usize] { return None; } } }
         if self.clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 + room).powi(2)) { return None; }
+        if self.within(x, z, room) { return None; }
         Some(y)
     }
+    /// Within the walls of a keep that stands, or nearer to them than `room`.
+    fn within(&self, x: f32, z: f32, room: f32) -> bool { self.bare.iter().any(|c| (x - c.0).abs() < c.2 + room && (z - c.1).abs() < c.2 + room) }
 }
 /// How flat the land is, 1 for level ground.
 fn up(h: &[f32], x: f32, z: f32) -> f32 { let at = |x: f32, z: f32| crate::terrain::level(h, x, z); 3.0 / ((at(x - 1.5, z) - at(x + 1.5, z)).powi(2) + 9.0 + (at(x, z - 1.5) - at(x, z + 1.5)).powi(2)).sqrt() }
@@ -80,7 +83,7 @@ impl NativeGarden {
     /// clear: flat [x, z, radius] where nothing may grow. fields: the same for the meadows where manna falls: flowers, no trees. water: share of the land that lies under it.
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
-        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.built = vec![false; TILES * TILES];
+        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.bare.clear(); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.built = vec![false; TILES * TILES];
         self.level = water_level(&land.bind(), water); self.shore = self.level;
         self.land = Some(land); self.open.clear();
     }
@@ -89,6 +92,10 @@ impl NativeGarden {
     fn pool(&mut self, mid: Vector2, reach: f32, water: f32) {
         let Some(l) = &self.land else { return }; let t = l.bind(); let mut hs: Vec<f32> = (0..1600).map(|i| { let (a, r) = (i as f32 * 2.39996, (i as f32 / 1600.0).sqrt() * reach); t.height(mid.x + a.cos() * r, mid.y + a.sin() * r) }).collect(); hs.sort_by(f32::total_cmp); let y = if water <= 0.0 { -999.0 } else { hs[(1600.0 * water) as usize] }; drop(t); self.level = y; self.shore = y;
     }
+    /// The ground is another than it was, or walls came or went: flat [x, z, half a side] of the squares in which nothing grows. `room` looks at
+    /// the whole land anew after this.
+    #[func]
+    fn relaid(&mut self, bare: PackedFloat32Array) { self.bare = bare.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect(); self.open.clear(); }
     /// Tiles with something built on them: flat [x, z, side] in tiles, counted from the middle of the world.
     #[func]
     fn build(&mut self, at: PackedInt32Array) {
@@ -105,8 +112,8 @@ impl NativeGarden {
     #[func]
     fn room(&mut self, paths: Option<Gd<NativeTraffic>>, piece: i64, of: i64) {
         let Some(l) = &self.land else { return }; let t = l.bind(); let mid = |k: usize| ((k % TILES) as f32 * 2.0 + 1.0 - HALF, (k / TILES) as f32 * 2.0 + 1.0 - HALF);
-        if self.open.is_empty() {   // the land itself never changes
-            let (clear, h, rock) = (&self.clear, &t.h, &t.rock); self.open = (0..TILES * TILES).into_par_iter().map(|k| { let (x, z) = mid(k); x.abs() < 960.0 && z.abs() < 960.0 && up(h, x, z) >= 0.78 && (up(h, x, z) >= 0.95 || rock[((z + HALF) / STEP + 0.5) as usize * N + ((x + HALF) / STEP + 0.5) as usize] <= 60) && !clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < c.2 * c.2) }).collect();
+        if self.open.is_empty() {   // the land changes only under a keep, see `relaid`
+            let (clear, h, rock) = (&self.clear, &t.h, &t.rock); let bare = &self.bare; self.open = (0..TILES * TILES).into_par_iter().map(|k| { let (x, z) = mid(k); x.abs() < 960.0 && z.abs() < 960.0 && up(h, x, z) >= 0.78 && (up(h, x, z) >= 0.95 || rock[((z + HALF) / STEP + 0.5) as usize * N + ((x + HALF) / STEP + 0.5) as usize] <= 60) && !clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < c.2 * c.2) && !bare.iter().any(|c| (x - c.0).abs() < c.2 && (z - c.1).abs() < c.2) }).collect();
             self.trod = vec![255; TILES * TILES]; self.room = vec![0; TILES * TILES];
         }
         let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (TILES * piece / of * TILES, TILES * (piece + 1) / of * TILES);

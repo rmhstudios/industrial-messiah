@@ -15,22 +15,54 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var made := _made(); mat.set_shader_parameter("ground_t", made.ground); mat.set_shader_parameter("sunlit_t", made.sunlit)
 	for j in SIDE: for i in SIDE: var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; add_child(m); chunks.append([m, made.meshes[j * SIDE + i]])
-	near.setup(made.tall, SIDE)
+	near.setup(made.tall, SIDE); t.levelling.connect(_measure); t.relevelled.connect(_relevel)
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
 ## What is the same for everyone who stands on this planet, and most of the work of a new world: its shape, what covers it and where the sun
-## reaches. `kept` is for whoever stands on the same one again, seed -> that: tests, and a world that goes from one machine to the next, see Online.
+## reaches. `kept` is for whoever stands on the same one again, seed and levelled keeps -> that: tests, and a world that goes from one machine to the next, see Online.
 ## Everywhere else it is null, and the game holds nothing of a planet you have left.
 static var kept: Variant = null
+func _flat() -> Array: var l := t.levelled.keys(); l.sort(); return l   ## the keeps whose ground is level
 func _made() -> Dictionary:
-	if kept != null and kept.has(t.seed): return kept[t.seed]
+	var key := "%d %s" % [t.seed, " ".join(_flat())]; if kept != null and kept.has(key): return kept[key]
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
 	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); var sun := Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())
 	var levels := []; for l in LEVELS: levels.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
 	var meshes := []; for i in SIDE * SIDE: meshes.append(range(LEVELS).map(func(l): var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, levels[l][i]); return a))
-	var d := {ground = ImageTexture.create_from_image(gi), sunlit = ImageTexture.create_from_image(sun), tall = t.nat.relief(at, CHUNK), meshes = meshes}; if kept != null: kept[t.seed] = d
+	var d := {ground = ImageTexture.create_from_image(gi), sunlit = ImageTexture.create_from_image(sun), tall = t.nat.relief(at, CHUNK), meshes = meshes}; if kept != null: kept[key] = d
 	return d
+
+## A keep rose and the ground under it is level now: its chunks and what the shader knows of the ground are made again.
+func _relevel(where: Rect2) -> void:
+	var near_ := where.grow(16.0)   # normals and skirts reach that far
+	for j in SIDE: for i in SIDE:
+		if not near_.intersects(Rect2(i * 128.0 - 1024.0, j * 128.0 - 1024.0, 128.0, 128.0)): continue
+		var c: Array = chunks[j * SIDE + i]; var was: int = c[1].find(c[0].mesh); var at := PackedInt32Array([i * CHUNK, j * CHUNK])
+		c[1] = range(LEVELS).map(func(l): var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t.nat.chunks(at, CHUNK >> l, 1 << l)[0]); return a)
+		if was >= 0: c[0].mesh = c[1][was]
+	if not _stale: _stale = true; _whole.call_deferred()
+	for l in _lifted:   # stones and bones lie on the new ground as they did on the old
+		var mm: MultiMesh = l[0]; var b := mm.buffer; for q: Array in l[1]: b[q[0] * 16 + 7] = t.height(q[1], q[2]) + q[3]
+		mm.buffer = b
+	_lifted.clear()
+## The pictures of the whole ground, once for all keeps that rise together.
+var _stale := false
+func _whole() -> void:
+	_stale = false
+	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi))
+	mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
+	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
+	near.setup(t.nat.relief(at, CHUNK), SIDE)   # how far off a chunk may be plain goes by how rough it is
+var _lifted: Array = []   ## [MultiMesh, [[instance, x, z, above the ground], ...]] of what lies where the ground is about to change
+func _measure(where: Rect2) -> void:
+	_lifted.clear()
+	for l in lying:
+		if l[3] == 3: continue   # what blows off the crests stays
+		var mm: MultiMesh = l[0]; var b := mm.buffer; var found := []; if b.size() < l[1] * 16: continue   # no screen, no buffer
+		for i in l[1]:
+			var x: float = b[i * 16 + 3] + l[4].x; var z: float = b[i * 16 + 11] + l[4].z; if where.has_point(Vector2(x, z)): found.append([i, x, z, b[i * 16 + 7] - t.height(x, z)])
+		if found: _lifted.append([mm, found])
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
 const LYING := [["stones", 150.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]

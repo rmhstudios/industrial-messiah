@@ -27,10 +27,11 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | For the world | |
 |---|---|
 | `talents`, `stock ITEM`, `research`, `rank`, `charter`, `fruit`, `objective` | what a crew earns. `all` where there is a list. A rank only goes up |
-| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `wonder NAME`, `sabbath` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too. `wonder all` lets all four [wonders](wonders.md) wait to be called |
+| `time`, `storm`, `raid HOUSE SIZE`, `plague NAME`, `wonder NAME`, `sabbath`, `relation HOUSE NUMBER` | `raid end` and `plague end` stop them. A raid can be sent below rank 3, too. `relation` takes -100 to 100, and `all` for every house. `wonder all` lets all four [wonders](wonders.md) wait to be called |
 | `land_heal`, `land_wither`, `manna_regrow` | |
 | `ent_create KIND`, `npc_create KIND`, `ent_remove`, `ent_remove_all KIND`, `ent_teleport NUMBER`, `ent_fire WHAT INPUT`, `ent_info`, `ent_list` | where you look, or what you look at. `!picker` is that too |
 | `build NAME`, `build_remove`, `build_repair all` | |
+| `build_raise TIER` | the [tier](tiers.md) of what you look at, also a lower one, for nothing |
 
 | Variable | |
 |---|---|
@@ -42,7 +43,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## The host
 
-`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
+`status`, `users`, `say` are for everybody. `kick`, `save`, `sv_password`, `hostname`, `sv_blades`, `sv_pranks`, `sv_plagues`, `sv_fruit_free` are the host's. How to command a server from afar with `rcon`: [the server guide](../SERVER.md#command-it-from-the-game).
 
 ## Sessions
 
@@ -50,7 +51,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## Keys
 
-`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`, `key_findbinding WORD`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`. A key bound here no longer does what it does under [*Settings, Keys*](controls.md#change-a-key), until you `unbind` it. `+attack`, `+forward` and the like do what the game does, whichever key you chose for it there.
+`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`, `key_findbinding WORD`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`. A key bound here no longer does what it does under [*Settings, Keys*](controls.md#changing-keys-and-buttons), until you `unbind` it. `+attack`, `+forward` and the like do what the game does, whichever key you chose for it there.
 
 `+forward +back +moveleft +moveright +jump +duck +speed +use +attack +attack2 +voicerecord +showscores`
 

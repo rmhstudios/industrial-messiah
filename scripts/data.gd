@@ -497,6 +497,10 @@ const PRESS := {plate = {ore_fe = 15}, wire = {ore_cu = 10}, gear = {plate = 15}
 const PRESS_MAKES := 5
 const PRESS_TIME := 10.0
 const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
+const HOMES := {thopter = "airfield"}   ## flyers that can be sent home, and the station that is home to them, see the part `recall`. Another one is one more entry
+const HOMING := {here = 45.0, room = 9.0}   ## metres from the cottage at which one is home where no station stands, and between two that stand
+## Pins on the map: how many the crew has and each player for themselves, letters in a name, and the signs to choose from, by their names in `UI.SIGNS`.
+const PINS := {most = 40, own = 20, letters = 24, signs = ["flag", "star", "warn", "home", "dig", "fight", "drop", "eye"], near = 10.0}   ## near: metres at which one that you follow is reached
 const SOLD_AT := {harvester = "garage", thopter = "airfield", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars

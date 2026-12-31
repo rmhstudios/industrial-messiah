@@ -251,6 +251,57 @@ func test_autopilot_stops() -> void:
 	# nothing left on the fields
 	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; s.claims[0] = false; s.spice.set_claims(s.claims); h.hopper = 50.0; s.request(1, "auto", [h.id]); run(s, 60); ok(h.state == "idle" and h.hopper == 0.0, "brings the rest home and stands idle: %s, %.1f" % [h.state, h.hopper])
 
+## What the crew orders binds autopilots and nobody else: a field, a pad, closed fields.
+func test_orders() -> void:
+	var f := SpiceField.new(Terrain.new(5), 100000.0); f.set_claims([true, true, true]); var c := Data.erg_center(0); var on := func(k: int) -> int: return f.erg_at(SpiceField.center(k)) if k >= 0 else -1
+	ok(on.call(f.seek(c, [])) == 0 and on.call(f.seek(c, [], 2)) == 2 and on.call(f.seek(c, [], -1, 1)) in [1, 2] and on.call(f.seek(c, [], -1, 3)) == 2, "one field only, or none that is closed"); ok(f.seek(c, [], 0, 1) == -1 and f.seek(c, [], 5) == -1 and f.seek(c, [], -1, 7) == -1, "closed beats chosen")
+	var said := []; var new := func() -> Array:
+		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
+		s.spice.set_claims(s.claims); for q in [Vector2i(-6, 34), Vector2i(-26, 30)]: s.fac.add("pad", q, 0)
+		var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 1e6; h.hp = 1e6; h.auto = true; h.state = "seek"; return [s, h]
+	var w: Array = new.call(); var s: Sim = w[0]; var h: Sim.Ent = w[1]; var o: Orders = s.parts.orders; var a: Factory.B = s.fac.of("pad")[0]; var b: Factory.B = s.fac.of("pad")[1]; var taken := func(i: int) -> float: return s.spice.erg_total[i] - s.spice.erg_left[i]
+	run(s, 5); ok(h.state in ["go", "dig"] and s.spice.erg_at(h.target) == 0 and o.state().is_empty() and not s.to_save().parts.has("orders"), "without orders all is as ever")
+	# nonsense is no order
+	for q in [["order", []], ["order", [h.id, 9, 0]], ["order", [h.id, 4, 0]], ["order", [h.id, -2, 0]], ["order", [h.id, 0, 999999]], ["order", [77777, 0, 0]], ["order", [h.id, "1", 0]], ["shut", [4, true]], ["shut", [-1, true]], ["shut", [0, 1]], ["shut", [0]]]: s.request(1, q[0], q[1])
+	ok(o.of.is_empty() and o.shut.is_empty(), "nonsense changes nothing: %s %s" % [o.of, o.shut])
+	# a field of its own: it leaves at once and digs nothing on the way
+	run(s, 20); var had: float = taken.call(0); s.request(1, "order", [h.id, 1, 0]); s.tick(); ok(s.spice.erg_at(h.target) == 1 and h.state == "go", "it sets out at once: %s" % h.state); run(s, 15); ok(taken.call(0) - had < 1.0, "and leaves the rest of the first field")
+	run(s, 150); ok(taken.call(1) > 50.0, "it digs on its own: %.0f" % taken.call(1))
+	# closed beats its own field, then it says why
+	s.request(1, "shut", [1, true]); had = taken.call(1); run(s, 30); ok(taken.call(1) - had < 1.0 and h.state in ["home", "unload", "idle"], "a closed field is left: %s" % h.state); h.hopper = 0.0; h.state = "seek"; h.cd = 0.0; run(s, 1); ok(h.state == "idle" and o.why(h) == "Its field is closed", "%s: %s" % [h.state, o.why(h)])
+	s.request(1, "order", [h.id, -1, 0]); ok(not o.of.has(h.id), "free again"); run(s, 6); ok(h.state != "idle" and s.spice.erg_at(h.target) != 1, "it takes an open field")
+	for i in 3: s.request(1, "shut", [i, true])
+	ok(o.why(h) == "All your fields are closed", o.why(h)); s.request(1, "shut", [0, false]); ok(o.why(h) == "No manna left on your open fields", o.why(h))
+	# across a closed field on the way to another one
+	h.pos = Data.erg_center(1); h.hopper = 0.0; h.state = "go"; h.target = Data.erg_center(0); h.cd = 0.0; had = taken.call(1); run(s, 8); ok(absf(taken.call(1) - had) < 1.0 and h.hopper == 0.0 and h.pos.distance_to(Data.erg_center(1)) > 20.0, "it digs nothing there on its way")
+	# whoever sits at the wheel digs where they like
+	h.pos = Data.erg_center(1); h.auto = false; h.driver = 1; s.players[1].vehicle = h.id; h.dig = true; s.request(1, "order", [h.id, 0, 0]); run(s, 5); ok(taken.call(1) - had > 5.0, "a driver digs on a closed field"); h.driver = 0; s.players[1].vehicle = 0
+	# said once to everybody, and only where there is somebody to hear it
+	s.emit = func(m: String, d: Variant, _to := 0) -> void: if m == "toast": said.append(d[0])
+	s.request(1, "shut", [0, true]); ok(said.is_empty(), "alone it says nothing"); s.join(2, "B"); said.clear(); s.request(2, "shut", [0, false]); s.request(2, "shut", [0, false]); ok(said == ["B opened First Meadow to harvesters"], str(said))
+	# its own pad, though the other one is nearer
+	w = new.call(); s = w[0]; h = w[1]; o = s.parts.orders; a = s.fac.of("pad")[0]; b = s.fac.of("pad")[1]; var full := func(x: Factory.B) -> void: s.fac.nat.put_out(x.id, 1, x.def.cap - s.fac.nat.out_of(x.id, 1))
+	h.hopper = 300.0; h.pos = a.center() + Vector2(3, 0); h.state = "home"; h.pad = a.id; s.request(1, "order", [h.id, -1, b.id]); run(s, 50); ok(s.fac.nat.out_of(a.id, 1) == 0 and s.fac.nat.out_of(b.id, 1) >= 299, "past the near pad to its own: %d, %d" % [s.fac.nat.out_of(a.id, 1), s.fac.nat.out_of(b.id, 1)])
+	full.call(b); h.hopper = 1e4; h.state = "home"; h.cd = 0.0; run(s, 60); ok(h.state == "wait" and h.pos.distance_to(b.center()) < 7.0 and s.fac.nat.out_of(a.id, 1) == 0, "full, it waits there: %s" % h.state); h.hopper = 300.0
+	s.fac.nat.put_out(b.id, 1, -int(b.def.cap)); run(s, 20); ok(s.fac.nat.out_of(b.id, 1) > 200, "until there is room")
+	full.call(b); h.hopper = 300.0; h.state = "home"; run(s, 40); ok(h.state == "wait", h.state); s.request(1, "order", [h.id, -1, a.id]); s.tick(); ok(h.state == "home" and h.pad == a.id, "another pad counts at once: %s" % h.state)
+	# saved, and gone with what it was about
+	s.request(1, "order", [h.id, 2, b.id]); s.request(1, "shut", [1, true]); var t := reopened(s); ok(t.parts.orders.of == {h.id: [2, b.id]} and t.parts.orders.shut == [1] and not t.parts.orders.may(t.ents[h.id], Data.erg_center(1)), "saved: %s" % [t.parts.orders.keep()])
+	s.fac.remove(b); run(s, 1.1); ok(o.of == {h.id: [2, 0]} and o.pad(h) == null, "the pad is gone: %s" % [o.of]); s.ents.erase(h.id); run(s, 1.1); ok(o.of.is_empty(), "and so is the harvester")
+	var d: Dictionary = bytes_to_var(var_to_bytes(t.to_save()))
+	for bad in [{shut = [1, 1, 99, -1, "x", 4, null], of = {"x": [1, 0], h.id: [1], 5: 3, 88888: [0, 0]}}, {shut = 3, of = []}, {of = {h.id: [77, 0]}}, {of = {h.id: [0.5, {}]}}]: d.parts.orders = bad; var q: Orders = Sim.from_save(d).parts.orders; ok(q.of.is_empty() and q.shut == ([1] if bad.get("shut") is Array else []), "rubbish is dropped: %s" % [q.keep()])
+## Giants keep to the fields too, and none stays behind on one that was closed.
+func test_orders_giants() -> void:
+	for sub: String in ["behemoth", "leviathan"]:
+		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
+		s.spice.set_claims(s.claims); var o: Orders = s.parts.orders; var pad := s.fac.add("pad", Vector2i(-6, 34), 0); s.spawn("airlifter", s.home()).state = "away"; s.spawn("harvester", s._yard(Data.GIANTS[sub]), sub); var g := s.giant(sub); g.maxhp = 1e6; g.hp = 1e6; g.quiet = 1e9; g.auto = true; g.state = "seek"; g.to = g.pos
+		s.request(1, "order", [g.id, 1, pad.id]); ok(o.of.is_empty(), "a giant has no pad"); s.request(1, "order", [g.id, 1, 0]); run(s, 1); ok(g.call > 0.0 and s.spice.erg_at(g.to) == 1, "%s is fetched for its field" % sub)
+		s.request(1, "shut", [1, true]); s.tick(); ok(g.call == 0.0 and o.may(g, g.to), "nobody comes for a closed one"); run(s, 12); ok(g.state == "idle" and g.call == 0.0 and g.lift == 0.0, "it waits at home: %s" % g.state)
+		s.request(1, "order", [g.id, 2, 0]); run(s, 90); ok(s.spice.erg_at(g.pos) == 2 and g.state in ["go", "dig"], "on to the next: %s on %d" % [g.state, s.spice.erg_at(g.pos)]); run(s, 5)
+		s.request(1, "shut", [2, true]); s.tick(); s.tick(); ok(not g.dig, "it stops at once"); g.hopper = 0.0; run(s, 100); ok(s.terrain.is_rock(g.pos.x, g.pos.y) and g.state == "idle", "%s comes home though it is empty: %s" % [sub, g.state])
+		s.request(1, "shut", [2, false]); run(s, 29); ok(g.lift > 0.0 and s.spice.erg_at(g.to) == 2, "opened again, it flies"); s.request(1, "shut", [2, true]); run(s, 70); ok(g.lift <= 0.0 and s.terrain.is_rock(g.pos.x, g.pos.y), "closed while it hung in the air, it turns back: %s" % g.state)
+		s.request(1, "order", [g.id, -1, 0]); run(s, 90); ok(s.spice.erg_at(g.pos) == 0, "free, it finds the open field: %d" % s.spice.erg_at(g.pos))
+
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
 	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())

@@ -18,7 +18,7 @@ func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; part = a.part; r
 func run() -> void:
 	if a.has("scene"): await _play(a.scene); get_tree().quit(); return
 	await get_tree().process_frame; if not _meet(): print("CREW %s never met the other game" % part); get_tree().quit(1); return
-	get_tree().process_frame.connect(_pass); _pass(); TerrainView.kept = {}   # all worlds are on the same planet
+	multiplayer.peer_connected.connect(_never_give_up); get_tree().process_frame.connect(_pass); _pass(); TerrainView.kept = {}   # all worlds are on the same planet
 	while true:
 		var s := await _next(); if s == "": break
 		await _play(s); _say = "through"; while _told != "through": await get_tree().process_frame
@@ -26,6 +26,9 @@ func run() -> void:
 		_say = ""
 	get_tree().process_frame.disconnect(_pass); get_tree().quit()
 
+## A machine that stood still for half a minute has lost nothing: both games stood. But ENet looks at the wall and would let go, see `Net.PATIENCE`.
+## Net's own handler comes first, and this has the last word. If a game dies, `_alone` says so at once.
+func _never_give_up(id: int) -> void: if not real: (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, 600000, 600000)
 func _meet() -> bool:
 	var end := Time.get_ticks_msec() + APART; var port := int(a.turns); var s := TCPServer.new(); if part == "host" and s.listen(port, "127.0.0.1") != OK: return false
 	while Time.get_ticks_msec() < end:

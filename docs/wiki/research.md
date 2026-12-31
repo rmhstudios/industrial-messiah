@@ -57,12 +57,13 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 1 | **Manna harvester** | 150 | 20 iron plate, 5 gearset | Ark, Harvester pad. Build an ark to buy one, then a pad to unload it. |
 | 2 | **Ram's horns** | 900 | 20 gearset | Ram's horn. Plant one in deep grass to call a serpent. |
 | 2 | **Refining** | 1,500 | 60 iron plate, 40 copper wire | Refinery. Refined manna sells for far more than bread with ambitions. |
+| 2 | **Nets and lines** | 1,800 | 40 iron plate, 30 copper wire | Catch fish from the banks of rivers and lakes. |
 | 2 | **Granaries** | 3,000 | 120 iron plate | Granary |
 | 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
-| 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
 | 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
+| 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |

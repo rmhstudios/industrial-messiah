@@ -14,3 +14,5 @@ In each [keep](keeps.md) an angel is held in chains. Fell the keeper before its 
 | That stood in the way | Agag | Once in 3 minutes the blow that would fell you does not |
 | That went before the camp | Nimrod | Shows every enemy within 40 m through walls, goes ahead of you and lights the dark |
 | In the flame of the altar | Tubal-cain | Fire does you no harm. Every fifth blow of yours with a blade burns |
+
+[All pages](README.md) · [Keeps](keeps.md) · [Defence](defence.md) · [Trophies](trophies.md)

@@ -91,7 +91,7 @@ From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those o
 
 **Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof, nor on the seventh day.
 
-Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
+Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and compares them.
 
 ## The beasts
 
@@ -120,7 +120,7 @@ A world's very first beast does not come to anybody in a plague, whose picture i
 
 On the seventh day they live as on any other. Only the fox does not search, and goes on where it was. While somebody plays a game their beast waits where they were called away from: beside them it would tell where they hide. Nobody names or tames one during a game.
 
-None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign still takes over 30 hours (`tests/balance.sh all ass=1`).
+None of them is needed, and none makes a crew much faster: not even with an ass for everybody from the first minute on (`tests/balance.sh all ass=1`).
 
 ## Raids
 

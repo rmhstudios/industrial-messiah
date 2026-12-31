@@ -28,12 +28,15 @@ func go(name: String, way := "down", limit := 24) -> bool:
 		await press(way)
 	return is_instance_valid(Pad.at) and words(Pad.at) == name
 
-## In the menu, where two stand in a row: down the left side, with a look to the right in each row.
-func in_menu(name: String) -> bool:
+## In the menu, where several stand in a row: down the left side, with a look to the right in each row. through: the page of the menu it is on.
+func in_menu(name: String, through := "") -> bool:
+	if through != "": if not await in_menu(through): return false
+	if through != "": await press("a"); await wait(0.2)
 	for i in 12:
 		if words(Pad.at) == name: return true
-		await press("right"); if words(Pad.at) == name: return true
-		await press("left"); await press("down")
+		for k in 2: await press("right"); if words(Pad.at) == name: return true
+		for k in 2: await press("left")
+		await press("down")
 	return false
 
 func title() -> void:
@@ -61,7 +64,7 @@ func title() -> void:
 	check("land", main.world != null); check("with the rules chosen there", not Net.sim.rules.pranks and Net.sim.rules.plagues)
 func _tab(name: String, h) -> bool:
 	for i in 7:
-		if ["Display", "Lighting", "World", "Game", "Controls", "Sound"][h.set_tab] == name: return true
+		if ["Display", "Lighting", "World", "Game", "Controls", "Sound", "Keys"][h.set_tab] == name: return true
 		await press("rb")
 	return false
 
@@ -127,11 +130,11 @@ func windows() -> void:
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
 	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await plans(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
-	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
+	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("View and Y: everything on screen", hud.root.visible and hud.whole()); await chord("y"); check("again: interface away", not hud.root.visible); await chord("y")
 
 ## The chronicle and one page of it: B takes away the page first, then the window.
 func leaves(hud) -> void:
-	var f := w.feature("chronicles"); f._tell(3, ["And there was one more in the garden, and the same was hungry."], 1); f.put({key = "worm_slain", line = "And the serpent was slain.", day = 3, tex = Mats.tex("noise"), kept = 0}); check("Chronicles", await in_menu("Chronicles")); await press("a"); await wait(0.3)
+	var f := w.feature("chronicles"); f._tell(3, ["And there was one more in the garden, and the same was hungry."], 1); f.put({key = "worm_slain", line = "And the serpent was slain.", day = 3, tex = Mats.tex("noise"), kept = 0}); check("Chronicles", await in_menu("Chronicles", "Journal")); await press("a"); await wait(0.3)
 	check("opens, with the page to press on", hud.tab == "chronicles" and Pad.at is Button and Pad.at.get_child(0) is Leaf); await press("a"); await frames(3); check("A shows it large", is_instance_valid(hud.over) and Pad.root() == hud.over and hud.over.is_ancestor_of(Pad.at))
 	f._fresh(); await frames(2); check("news wait below it", f._stale); await press("b"); await frames(4); check("B takes it away, the window stays", not is_instance_valid(hud.over) and hud.tab == "chronicles" and hud.win != null and Pad.root() == hud.win and not f._stale); await press("down"); check("Keep is below: %s" % words(Pad.at), words(Pad.at) == "Keep")
 	var news := func(t: String) -> bool: return hud.toasts.find_children("*", "Label", true, false).any(func(l): return t in l.text)   # others may come and go
@@ -144,7 +147,7 @@ func leaves(hud) -> void:
 func herd(hud) -> void:
 	var f := w.feature("beasts"); var b: Beasts = Net.sim.parts.beasts; b.asks.lamb = [w.my_id, 40.0]; hud.close(); await wait(0.2); f._open("lamb"); await frames(3); check("a name is written with the controller", f.open_ and Pad.typing()); await press("a"); await press("start"); await wait(0.3); check("too short: the field stays, and can be used", f.open_ and Pad.root() == f.plate and f.plate.is_ancestor_of(Pad.at)); await go(f.edit.text, "left"); await press("a"); check("the letters again", Pad.typing()); await press("a"); await press("start"); await wait(0.3)
 	check("named: %s" % [b.given], b.given.has("lamb") and not f.open_ and w.player.control and Pad.root() == null); b.asks.hart = [w.my_id, 40.0]; f._open("hart"); await frames(3); await press("b"); await wait(0.3); check("B lets go of it", not f.open_ and w.player.control and not Pad.typing() and not b.asks.has("hart"))
-	await press("start"); await wait(0.2); check("Beasts", await in_menu("Beasts")); await press("a"); await wait(0.4); check("opens", hud.tab == "beasts" and Pad.at != null); check("reach the button", await go("Take the name away")); await press("a"); await wait(0.4); check("the name is gone", b.given.is_empty() and hud.tab == "beasts"); await press("b"); check("B closes the beasts", hud.win == null and w.player.control)
+	await press("start"); await wait(0.2); check("Beasts", await in_menu("Beasts", "Journal")); await press("a"); await wait(0.4); check("opens", hud.tab == "beasts" and Pad.at != null); check("reach the button", await go("Take the name away")); await press("a"); await wait(0.4); check("the name is gone", b.given.is_empty() and hud.tab == "beasts"); await press("b"); check("B closes the beasts", hud.win == null and w.player.control)
 
 ## The plans of the temple: a gift, the pack and the pilgrims by the highlight alone.
 func plans(hud) -> void:
@@ -157,7 +160,7 @@ func plans(hud) -> void:
 
 ## What you look like, by the controller alone.
 func mirror(hud) -> void:
-	check("Your likeness", await in_menu("Your likeness")); await press("a"); await wait(1.0); check("opens", hud.tab == "likeness" and w.player.glass != null and not w.player.inside()); var g: Likeness = w.player.glass
+	check("Your likeness", await in_menu("Your likeness", "Crew")); await press("a"); await wait(1.0); check("opens", hud.tab == "likeness" and w.player.glass != null and not w.player.inside()); var g: Likeness = w.player.glass
 	axis("rx", 1.0); await wait(0.3); axis("rx", 0.0); check("the right stick turns: %.2f" % g.spin, absf(g.spin - 0.35) > 0.2); await press("rb"); await press("rb"); check("RB turns the page", g.tab == 2)
 	var was := g.look.duplicate(); await go("Done"); for i in 3: await press("down")
 	await press("right"); await press("a"); await wait(0.4); check("A picks another: %s" % [g.look != was], g.look != was); check("it is on, and the host knows", Net.sim.players[w.my_id].guise == g.look and World.mine() == g.look)
@@ -194,7 +197,7 @@ func features() -> void:
 	f.offer = {use = "poke", text = "Poke"}; await frames(3); check("its prompt", hud.prompt.visible and hud.prompt_l.text == "Poke"); await press("x"); check("X uses it, and it hears the letting go: %s" % [f.told], f.heard() == [["use", "probe"], ["released", "use"]]); p.removing = true; await frames(2); check("not while dismantling", not p.target.has("by")); p.removing = false; f.offer = {}; await frames(2); check("and it goes", not p.target.has("by"))
 	await chord("x"); check("a free button under View is not taken", f.heard() == [] and hud.win != null); await press("b"); for k in [KEY_4, KEY_U, KEY_Y]: key(k, true); key(k, false)
 	await frames(3); check("nor are keys without a feature", f.heard() == [] and hud.win == null)
-	Pad.EXTRA = {hum = [KEY_U, "x", false], roll_up = [KEY_O, "l3", true], bone = [KEY_4, "swap", false]}; check("a row names its key", Pad.say("{hum}, {roll_up}, {bone}") == "U, O, 4")
+	Pad.EXTRA = {hum = [KEY_U, "x", false, "Hum"], roll_up = [KEY_O, "l3", true, "Roll up"], bone = [KEY_4, "swap", false, "Bone"]}; check("a row names its key", Pad.say("{hum}, {roll_up}, {bone}") == "U, O, 4")
 	await chord("x"); check("View and X hums: %s" % [f.told], f.heard() == [["command", "hum"], ["released", "hum"]]); check("no map after it", hud.win == null); check("and its button: %s" % Pad.say("{hum}, {roll_up}, {bone}"), Pad.say("{hum}, {roll_up}, {bone}") == "View + X, View + LS, Y"); await chord("l3"); check("View and L3", f.heard()[0] == ["command", "roll_up"])
 	ev("back", true); await frames(2); ev("x", true); await frames(4); check("held", f.heard() == [["command", "hum"]] and p.held("hum")); ev("x", false); ev("back", false); await frames(3); check("then falls silent", f.heard() == [["released", "hum"]])
 	ev("back", true); axis("rt", 1.0); await frames(8); check("View and RT talks, digs nothing", Pad.held("talk") and Pad.trigger("rt") == 0.0 and not p.lmb); axis("rt", 0.0); await frames(3); ev("back", false); await frames(3); var z: bool = Settings.v.tongue; await chord("b"); check("B under View and K are the tongue of angels", Settings.v.tongue != z); key(KEY_K, true); key(KEY_K, false); await frames(3); check("both the same: %s" % [f.told], Settings.v.tongue == z and f.heard() == [])
@@ -217,11 +220,11 @@ func features() -> void:
 	await start.call(); check("and again", dye.held and dye.known and Pad.on); Input.joy_connection_changed.emit(Pad.dev, false); await frames(4); check("unplugged: the dye ends", not Pad.on and not dye.held); ev("x", false); ev("back", false); await frames(3); key(KEY_ESCAPE, true); key(KEY_ESCAPE, false); await wait(0.3); check("and takes nothing, nor once the menu is shut", robe.call() == plain and hud.win == null)
 	await press("r3"); await press("r3")
 	f.mine = true; mouse(true, MOUSE_BUTTON_RIGHT); mouse(false, MOUSE_BUTTON_RIGHT); check("right mouse", f.heard() == [["guard", true], ["guard", false]]); f.mine = false
-	await press("start"); await press("start"); await press("start"); await wait(0.2); check("its window is in the menu", await in_menu("Probe")); await press("a"); await wait(0.2); check("and opens", hud.tab == "probe" and hud.win.custom_minimum_size == Vector2(500, 300)); check("reach its button", await go("Poke")); await press("a"); check("which works", f.heard() == [["poke"]]); await press("b"); check("B closes it", hud.win == null)
+	await press("start"); await press("start"); await press("start"); await wait(0.2); check("its window is in the menu", await in_menu("Probe", "Journal")); await press("a"); await wait(0.2); check("and opens", hud.tab == "probe" and hud.win.custom_minimum_size == Vector2(500, 300)); check("reach its button", await go("Poke")); await press("a"); check("which works", f.heard() == [["poke"]]); await press("b"); check("B closes it", hud.win == null)
 	# pranks: the host's rule, my own word and the other's. Without a feature that needs them nothing is to be seen of them
-	var rules := Data.RULES; Data.RULES = {}; await press("start"); await wait(0.2); check("no rules, no window", shows("Your likeness") and not shows("World rules")); await press("start"); hud.set_tab = 3; hud.open("settings"); await frames(3); check("nor an option", shows("Camera shake") and not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; hud.redo_settings(); await frames(3); check("with a rule there is one", shows("Pranks")); hud.set_tab = 0; hud.close(); await wait(0.2)
+	var rules := Data.RULES; Data.RULES = {}; await press("start"); await wait(0.2); await in_menu("Crew"); await press("a"); await wait(0.2); check("no rules, no window", shows("Your likeness") and not shows("World rules")); await press("start"); hud.set_tab = 3; hud.open("settings"); await frames(3); check("nor an option", shows("Camera shake") and not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; hud.redo_settings(); await frames(3); check("with a rule there is one", shows("Pranks")); hud.set_tab = 0; hud.close(); await wait(0.2)
 	s.join(2, "Bo"); await wait(0.7); check("Bo may be pranked, a stranger and I may not", w.may_prank(2) and not w.may_prank(9) and not w.may_prank(1)); check("I decide here", w.chief())
-	await press("start"); await wait(0.2); check("World rules", await in_menu("World rules")); await press("a"); await wait(0.2); await press("a"); await wait(0.2); check("A forbids pranks", hud.tab == "rules" and not s.rules.pranks and not w.may_prank(2)); await press("b"); check("B goes back to the menu", hud.tab == "pause"); await go("World rules"); await press("a"); await wait(0.2); check("the switch remembers", Pad.at is UI.Switch and not Pad.at.on); await press("a"); await press("start"); await wait(0.6); check("allowed again", w.may_prank(2))
+	await press("start"); await wait(0.2); check("World rules", await in_menu("World rules", "Crew")); await press("a"); await wait(0.2); await press("a"); await wait(0.2); check("A forbids pranks", hud.tab == "rules" and not s.rules.pranks and not w.may_prank(2)); await press("b"); check("B goes back to the crew", hud.tab == "crew"); await in_menu("World rules"); await press("a"); await wait(0.2); check("the switch remembers", Pad.at is UI.Switch and not Pad.at.on); await press("a"); await press("start"); await wait(0.6); check("allowed again", w.may_prank(2))
 	Settings.put("pranked", false); check("I am out at once", not w.may_prank(2) and not s.players[1].fair); await wait(0.7); check("and stay out", not w.my_stat()[10]); Settings.put("pranked", true); await wait(0.7); check("in again", w.may_prank(2)); s.request(2, "fair", [false]); await wait(0.7); check("Bo is out", not w.may_prank(2)); s.leave(2); s.parts.erase("probe"); w.features.erase("probe"); f.queue_free(); Data.RULES = rules; await wait(0.3)
 
 ## The crew is asked something: digits, pointer and buttons answer, and never in the way of a fight.
@@ -247,7 +250,7 @@ func voting() -> void:
 	await chord("b"); s.request(2, "vote", ["one", 2]); await wait(0.4); check("all have spoken: %s %s" % [over, f._rows[2].n.text], over == [2] and not f.open_ and f.panel.visible and f._rows[2].n.text == "%s, Bo" % s.players[1].name); check("hands are free again", Pad.root() == null and p.control); await wait(6.2); check("the outcome goes", not f.panel.visible)
 	hud._chat(true); ask.call("two", [1, 2]); await wait(1.0); key(KEY_2, true); key(KEY_2, false); await frames(2); check("not while you write", said.call() == -1); hud._chat(false); key(KEY_4, true); key(KEY_4, false); await frames(2); check("nor a digit there is no answer for", said.call() == -1)
 	s.parts.votes.drop("two"); await frames(3); check("taken back: gone at once", not f.panel.visible and not f.open_); ask.call("three", [2]); await wait(1.0); p.weapon = 0; key(KEY_1, true); key(KEY_1, false); await chord("b"); check("who is not asked only looks on", f.panel.visible and not f.may and not f._rows[0].k.visible and p.weapon == 1 and Pad.root() == null); s.parts.votes.drop("three"); await frames(2)
-	ask.call("four", [1, 2]); await wait(1.0); hud.command("bare"); p.weapon = 0; key(KEY_1, true); key(KEY_1, false); await frames(2); await chord("b"); check("nobody votes on what is hidden", said.call() == -1 and p.weapon == 1 and Pad.root() == null); hud.command("bare"); await frames(2)
+	ask.call("four", [1, 2]); await wait(1.0); hud.command("bare"); hud.command("bare"); p.weapon = 0; key(KEY_1, true); key(KEY_1, false); await frames(2); await chord("b"); check("nobody votes on what is hidden", said.call() == -1 and p.weapon == 1 and Pad.root() == null); hud.command("bare"); await frames(2)
 	f.panel.custom_minimum_size.y = 3000.0; await frames(4); check("a tall one sends the goal away", hud.crowded and hud.obj_card.modulate.a == 0.0); s.parts.votes.drop("four"); await frames(3); check("and taken back it returns", not hud.crowded and hud.obj_card.modulate.a == 1.0); f.panel.custom_minimum_size.y = 0.0
 	ask.call("five", [1, 2]); ask.call("six", [1, 2]); s.request(1, "vote", ["five", 0]); s.request(2, "vote", ["five", 0]); await wait(1.0); check("another waits, and the outcome can be read", not f.open_ and f.panel.visible and f._rows[0].n.text.contains("Bo")); await wait(4.5); check("for as long as any other", not f.open_ and f._rows[0].n.text.contains("Bo")); await wait(1.2); check("then it is asked", f.open_ and f.key == "six" and f._rows[0].n.text == "")
 	s.parts.votes.drop("six"); await wait(0.2)
@@ -290,7 +293,7 @@ func tablets() -> void:
 	check("with its recipe", w.fac.machines.filter(func(b): return b.type == "smelter" and b.recipe == "plate" and Rect2i(f.at, Vector2i(7, 4)).has_point(b.pos)).size() == 1); await press("rt"); await wait(0.3); check("not twice in the same place", w.fac.all.size() == n + 4); iron = s.storage.plate; s.storage.plate = 0; await aim(c.call(2.5, 14.5)); await wait(0.7); n = w.fac.all.size(); await press("rt"); await wait(0.3); check("what cannot be paid is not laid: %s" % [f._cost], w.fac.all.size() == n and s.storage.plate == 0 and f._asked.is_empty() and f._lines.plate[2].visible); s.storage.plate = iron
 	await press("b"); check("B is done", f.mode == 0 and p.pad_mode() == "foot")
 	await chord("l3"); await wait(0.2); check("reach Take back: %s" % words(Pad.at), await _find_("Take back")); await press("a"); await wait(0.6); check("taken back", w.fac.all.size() == n - 4 and s.fac.all.size() == n - 4 and s.storage.plate > iron)
-	check("reach Take it up", await _find_("Take it up")); await press("a"); await wait(0.4); check("stone in hand", f.up == f.heads[0][0] and p.tool() == 7 and hud.win == null and p.pad_mode() == "foot" and hud.hint.text.contains("put it down") and f.heads[0][7] == w.my_id); await press("rt"); check("RT hangs it", f.mode == 2); await press("b"); check("B leaves the stone", f.mode == 0 and f.up != 0)
+	check("reach Take it up", await _find_("Take it up")); await press("a"); await wait(0.4); check("stone in hand", f.up == f.heads[0][0] and p.tool() == 7 and hud.win == null and p.pad_mode() == "foot" and hud.hint.text.contains("put down") and f.heads[0][7] == w.my_id); await press("rt"); check("RT hangs it", f.mode == 2); await press("b"); check("B leaves the stone", f.mode == 0 and f.up != 0)
 	await press("lt"); await wait(0.6); check("LT puts it down", f.up == 0 and p.tool() == 0 and f.heads[0][7] == 0 and s.parts.tablets.up.is_empty()); f._take_up(f.heads[0][0]); await wait(0.6); check("up again", f.up != 0); p.weapon = 1; await wait(0.6); check("a blade drawn puts it down", f.up == 0 and s.parts.tablets.up.is_empty()); p.weapon = 0; f._take_up(f.heads[0][0]); await wait(0.3)
 	p.pos.y += 9.0; p.grounded = false; await until(func(): return p.grounded, 4.0); await frames(2); check("a hard landing breaks it at once", f.up == 0 and not f.heads[0][6]); p.dead = false; await wait(0.6); check("for the host, too", not s.parts.tablets.list[0].whole); for q: Sim.P in s.players.values(): q.hp = 100.0; q.dead = 0.0
 	f._kneel(f.heads[0][0]); await wait(1.0); check("on the knees", p.anim & 31 == Figures.KNEEL); await press("a"); await wait(0.5); check("jumping ends it", f._knees.is_empty()); await until(func(): return p.grounded, 3.0); f._kneel(f.heads[0][0]); await wait(5.6); check("whole again and in hand", f.up != 0 and f.heads[0][6] and s.parts.tablets.list[0].whole)
@@ -396,18 +399,20 @@ func _find_(name: String) -> bool:
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
-	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}
-	for type in ["study", "garage", "workshop", "airfield"]:
+	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}; s.level = maxi(s.level, 2); s.storage.plate = 900; s.storage.gear = 900; s.parts.arms.rows = {}; Armoury.page = 0; Armoury.pick = "sword"
+	s.techs.dove = true; s.techs.eagle = true; for k in Data.BIRDS.dove.cost: s.storage[k] = 900
+	for type in ["study", "garage", "workshop", "airfield", "nest"]:
 		var b := raise(type); if b == null: check("place for " + type, false); continue
 		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
 		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
 		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
 		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1); await wait(1.8); check("the gate is open: %.2f" % w.fac.at(b.pos).data.get("life", 0.0), w.fac.at(b.pos).data.get("life", 0.0) > 0.9)
-		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
+		if type == "nest": await offer(); await press("a"); await wait(0.6); check("A buys a dove", s.count_ents("dove") == 1)
+		if type == "workshop": await offer("Raise"); await press("a"); await wait(0.6); var me: String = s.players.values()[0].name; check("A raises the sword", s.parts.arms.tier(me, "sword") == 2); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
 	# away from everything a card sets the goal instead, and the shack has a hand press
-	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.pin], s.pin.size() == 2 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.pin.is_empty() and not hud.pin_card.visible); await press("b")
+	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.goals], s.goals.size() == 1 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.goals.is_empty() and not hud.pin_card.visible); await press("b")
 	w.player.pos = w.terrain.at(Vector2(0, 8)); for k in ["ore_fe", "ore_cu"]: s.storage[k] = 90
 	await wait(0.7); await chord("down"); await wait(0.5); await offer("Press"); await press("a"); await wait(0.4); check("A works the hand press", s.players.values()[0].press != ""); await press("b")
 ## The table of the rain, the ark, its window with all there is in it, the switch of its door and the question in the hold.
@@ -451,7 +456,7 @@ func vehicles() -> void:
 	ev("back", true); await press("lt"); ev("back", false); check("View and LT call it on foot", await until(func(): return big.call > 0.0, 2.0)); s.ents.erase(big.id); await wait(0.3); p.pos = w.terrain.at(h.pos + Vector2(0, 14)); await wait(0.2); var th := s.spawn("thopter", p.p2() + Vector2(3, 0)); await wait(0.6); await press("x"); await wait(0.4)
 	if p.vehicle != th.id: note("in %d, wanted %d" % [p.vehicle, th.id])
 	axis("rt", 0.5); await wait(1.5); var a0 := p.vy; await wait(1.0); var half := p.vy - a0; axis("rt", 1.0); await wait(1.5); a0 = p.vy; await wait(1.0); var whole := p.vy - a0; check("trigger climbs, as hard as you pull: %.1f and %.1f m/s" % [half, whole], p.vehicle == th.id and half > 2.0 and whole > half * 1.4); axis("rt", 0.0); axis("ly", -1.0); await wait(3.0); axis("ly", 0.0); check("flies at %.0f m/s" % p.vspd, p.vspd > 20.0); var alt := p.vy; ev("lt", true); await wait(1.5); ev("lt", false); check("comes down", p.vy < alt); await press("x"); check("jumps out and lands", await until(func(): return p.grounded and p.vehicle == 0, 15.0))
-	p.pos = w.terrain.at(c); await wait(0.3); var o := s.spawn("worm", c + Vector2(0, -14)); o.state = "circle"; o.maxhp = 900.0; o.hp = 900.0; await wait(0.4); await until(func(): return p.target.get("use", "") == "mount", 6.0); await press("x"); await wait(0.5); check("X mounts a serpent", p.worm == o.id)
+	p.pos = w.terrain.at(c); await wait(0.3); var o := s.spawn("worm", c + Vector2(0, -14), "brood"); o.state = "circle"; o.maxhp = 900.0; o.hp = 900.0; await wait(0.4); await until(func(): return p.target.get("use", "") == "mount", 6.0); await press("x"); await wait(0.5); check("X mounts a serpent", p.worm == o.id)
 	var e: Dictionary = w.ents.view.get(p.worm, {}); yw = e.get("yaw", 0.0); axis("rx", 0.8); await wait(1.0); axis("rx", 0.0); await wait(0.3); check("it turns with the stick", absf(angle_difference(yw, e.get("yaw", 0.0))) > 0.3); await press("x"); await wait(0.2); check("X lets go", p.worm == 0); s.ents.erase(o.id); await until(func(): return p.grounded, 8.0)
 
 func trouble() -> void:

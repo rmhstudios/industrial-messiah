@@ -6,7 +6,7 @@ Four plagues trouble the garden, one at a time. They break nothing and take noth
 ## When they come
 
 - From rank 4 on, 80 to 110 minutes after the last one, and only while somebody has been in the game for 10 minutes.
-- Never the same one twice in a row, and none starts during a [raid](houses-and-raids.md) or on the [seventh day](seventh-day.md).
+- Never the same one twice in a row, and none starts during a [raid](houses-and-raids.md), the [flood](flood.md), or while you are asked about the [seventh day](seventh-day.md) or keep it.
 - An omen shows its name and a verse 60 seconds before.
 - A line at the top of the screen shows how far you are and how long it still lasts. The map shows where to go.
 
@@ -25,7 +25,7 @@ You can switch *Plagues* off in the rules of the world, see [Settings](settings.
 
 ![Frogs on the streams of a base](img/frogs.jpg)
 
-Frogs sit on your streams, and a stream with a frog on it stands still. They come only if you have at least 10 streams with goods on them. The higher your rank, the more frogs, 40 at most.
+Frogs sit on your streams, and a stream with a frog on it stands still. They come only if you have at least 10 streams with goods on them. At rank 4 there are 14 frogs, and two more with every rank.
 
 1. Look at a frog and press **E** within 4 m. You can hold 4.
 2. Carry them to a river, or beyond the edge of the plateau. The screen marks the way.
@@ -33,7 +33,7 @@ Frogs sit on your streams, and a stream with a frog on it stands still. They com
 
 - A blow with the jawbone within 3 m drives a frog off for good.
 - Taking the stream away does not help. The frog hops on to the next.
-- If you fall or get into a vehicle, you drop them.
+- If you fall, get into a vehicle, pick up a friend or join a game, you drop them.
 - You can set one on a friend's head. That is a [prank](pranks-and-rescue.md).
 
 ## Locusts
@@ -46,7 +46,7 @@ Once the swarm has sat for 5 seconds, any of these drives it off:
 
 - a burning bush that burns within 25 m of it. The swarm prefers places without such smoke,
 - a ram's horn that sounds within 20 m. During this plague the horn may stand on rock too,
-- four strokes of a blade within 20 m.
+- four strokes of a sword or jawbone within 20 m, from one of you or several.
 
 After the third time it leaves for good.
 
@@ -62,7 +62,7 @@ Seven lampstands have to burn at once within 60 m of home, and they need power. 
 
 ![A river in the plague of blood: clear round a healed spring, red beyond](img/blood.jpg)
 
-Nobody can drink, dew lilies give no water, and machines that need water stand still. Three springs in the river nearest home are marked. Each needs 10 bitter wood.
+Nobody can drink, dew lilies give no water, and machines that need water stand still. Serpents in a basket get no hungrier meanwhile. Three springs in the river nearest home are marked. Each needs 10 bitter wood.
 
 1. Get the wood. Press **E** at any tree for 10 pieces, once from each tree. Or buy 10 at a trade mast for 600 talents, more for a bigger crew. You can carry 30.
 2. Go within 6 m of a spring and cast the wood in.

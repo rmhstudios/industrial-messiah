@@ -8,8 +8,61 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.new(); var blows: Array = []   ## blows: what was struck at us and is not yet on screen
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", cords = "res://scripts/client/features/cords.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", caravan = "res://scripts/client/features/caravan.gd", wrath = "res://scripts/client/features/wrath.gd", temple = "res://scripts/client/features/temple.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu. One row for each
+	duel = "res://scripts/client/features/duel.gd",
+	bearer = "res://scripts/client/features/bearer.gd",
+	watchmen = "res://scripts/client/features/watchmen.gd",
+	votes = "res://scripts/client/features/votes.gd",
+	scapegoat = "res://scripts/client/features/scapegoat.gd",
+	chronicles = "res://scripts/client/features/chronicles.gd",
+	fruit = "res://scripts/client/features/fruit.gd",
+	jawbone = "res://scripts/client/features/jawbone.gd",
+	arms = "res://scripts/client/features/arms.gd",
+	writings = "res://scripts/client/features/writings.gd",
+	plagues = "res://scripts/client/features/plagues.gd",
+	bells = "res://scripts/client/features/bells.gd",
+	chariots = "res://scripts/client/features/chariots.gd",
+	lazarus = "res://scripts/client/features/lazarus.gd",
+	cords = "res://scripts/client/features/cords.gd",   # before `carry`, which would take the jump that lets go of a cord
+	carry = "res://scripts/client/features/carry.gd",
+	tablets = "res://scripts/client/features/tablets.gd",
+	dye = "res://scripts/client/features/dye.gd",
+	jonah = "res://scripts/client/features/jonah.gd",
+	land = "res://scripts/client/features/land.gd",
+	beasts = "res://scripts/client/features/beasts.gd",
+	sabbath = "res://scripts/client/features/sabbath.gd",
+	games = "res://scripts/client/features/games.gd",
+	village = "res://scripts/client/features/village.gd",
+	multitude = "res://scripts/client/features/multitude.gd",
+	flood = "res://scripts/client/features/flood.gd",
+	caravan = "res://scripts/client/features/caravan.gd",
+	wrath = "res://scripts/client/features/wrath.gd",
+	strongholds = "res://scripts/client/features/strongholds.gd",
+	forts = "res://scripts/client/features/forts.gd",   # after `strongholds`, whose rows it goes by
+	keep = "res://scripts/client/features/keep.gd",
+	serpent = "res://scripts/client/features/serpent.gd",
+	brood = "res://scripts/client/features/brood.gd",
+	trophies = "res://scripts/client/features/trophies.gd",
+	angels = "res://scripts/client/features/angels.gd",
+	captains = "res://scripts/client/features/captains.gd",
+	dev = "res://scripts/client/features/dev.gd",
+	trowel = "res://scripts/client/features/trowel.gd",
+	offering = "res://scripts/client/features/offering.gd",
+	fertile = "res://scripts/client/features/fertile.gd",
+	wings = "res://scripts/client/features/wings.gd",
+	raids = "res://scripts/client/features/raids.gd",
+	diggings = "res://scripts/client/features/diggings.gd",
+	undo = "res://scripts/client/features/undo.gd",
+	copy = "res://scripts/client/features/copy.gd",
+	beckon = "res://scripts/client/features/beckon.gd",
+	ledger = "res://scripts/client/features/ledger.gd",
+	orders = "res://scripts/client/features/orders.gd",
+	pins = "res://scripts/client/features/pins.gd",
+	recall = "res://scripts/client/features/recall.gd",
+	temple = "res://scripts/client/features/temple.gd",
+}
 var features := {}     ## id -> Feature
+var cine: Scene        ## plays the entrance scenes
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
@@ -52,6 +105,7 @@ func setup(d: Dictionary) -> void:
 	for k in FEATURES:
 		add_feature(k, load(FEATURES[k]).new()); if soft: await _next
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
+	if not title: cine = Scene.new(); cine.w = self; add_child(cine)
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
@@ -131,6 +185,12 @@ func blow(at: Vector3, way: Vector3, most := 1) -> void:
 func of_machine(b: Factory.B) -> Control:
 	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
 	return null
+## What the features say of the place where you are about to build, see `Feature.ghost_word`.
+func ghost_word() -> String:
+	var t := ""; if player.path.is_empty(): return t
+	var n: int = Data.BUILDINGS[player.build].size; var at: Vector2 = (Vector2(player.path.back()[0]) + Vector2(n, n) * 0.5) * Data.TILE
+	for f: Feature in features.values(): var s := f.ghost_word(player.build, at); if s: t += "   " + s
+	return t
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:
@@ -148,7 +208,8 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 ## the trees around you would be plain ones, and every change between your own eyes and the view from behind would plant everything anew.
 func middle() -> Vector3:
 	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
-	return p.pos + Vector3.UP * 1.6
+	var at := p.pos + Vector3.UP * 1.6; if not p.sky.on() or not p.sky.at.is_finite(): return at
+	var off := Vector2(p.sky.at.x - at.x, p.sky.at.z - at.z); off = off.limit_length(maxf(off.length() - 24.0, 0.0)); return Vector3(at.x + off.x, terrain.height(at.x + off.x, at.z + off.y) + 1.6, at.z + off.y) if off else at   # it follows the free camera, but not before that is away from you
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
@@ -158,11 +219,18 @@ func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scale
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
-func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", [])
+func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
 ## What a whole line costs. The first of them are gifts, as long as there are any.
 func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
+## What a goal of the crew takes, see Sim.goals: goods, and talents.
+func goal_items(g: Array) -> Dictionary: return Data.tech_items(g[1], crew) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
+func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
+func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
+## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
+func for_goals(item: String) -> int: return st.get("goals", []).reduce(func(n, g): return n + int(goal_items(g).get(item, 0)), 0)
+func kept_back(item: String) -> int: return int(st.get("hoard", {}).get(item, 0)) + for_goals(item)
 func tech_cost(id: String) -> float: return 0.0 if gratis else Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
@@ -320,30 +388,36 @@ func stood(when: float) -> Variant:
 	var i := _stood.size() - 1; while i > 0 and _stood[i - 1][0] >= when: i -= 1
 	return _stood[i]
 func _land() -> void:
-	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then: _struck(d, then)
+	for d: Array in blows.duplicate(): var then: Variant = stood(d[5]); if then != null: blows.erase(d); if then and not Scene.running(): _struck(d, then)   # who watches a scene is not hurt
 
-## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when]. You decide what became of it, then tell the host. then: how you stood, if not as now.
+## An enemy's blow reaches you. d: [damage, from, melee, who, reach, when], and from a captain his name and what he does. You decide what became of it, then tell the host. then: how you stood, if not as now.
 func _struck(d: Array, then := []) -> void:
 	if then.is_empty(): _stand(); then = _stood[-1]
 	if ward == 2 or player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if then[2] or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2 if is_same(then, _stood[-1]) else d[1] as Vector2).distance_to(then[1]) > d[4] + 1.0: return
-	var how := Player.met(d[1], then[1], then[3], then[4]); var n: float = d[0]; var me_ := my_stat()
+	var how := Player.met(d[1], then[1], then[3], then[4]); if d.size() > 7: how = Captains.answer(d[6], d[7], how)   # not every blow of a captain can be held
+	if how == "parry": player.parried_at = ents.now   # the thrust of the sword answers it
+	var n: float = d[0]; var me_ := my_stat()
+	var angel = feature("angels"); if d.size() > 7 and d[7] == "fire" and angel.fireproof(): return
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
+	if ward == 0 and how != "parry" and n >= me_[2] and angel.spares(): return   # the blow that would fell you does not
 	if n > 0.0: me_[2] = maxf(float(ward), me_[2] - n); _on("hurt", [n, d[1]])
 	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()
 
 func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
-		"swing_hit": pass
+		"leap": feature("arms").fx.leap(p, x); Sfx.play("dart", p)
+		"swing_hit": feature("arms").struck(x); if x != my_id: ents.ring("hit", p, x)
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p); feature("wrath").caught(x, p)
 		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("shatter", p + Vector3.UP); fx.burst("soul", p + Vector3.UP * 0.9); fx.flash(p + Vector3.UP, Color(1.0, 0.78, 0.72), 3.0, 7.0, 0.5); Sfx.play("fall", p)   # the smoke goes, the garden takes its place
-		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
-		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
+		"works_broken": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
+		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3); feature("arms").parry(p)
+		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p); ents.ring("block", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
 		"raven": Sfx.play("raven", p + Vector3.UP, 1.3)
@@ -361,6 +435,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"eaten": fx.burst("clod", p); fx.burst("blast", p); Sfx.play("land", p, 1.3); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
+		"banner": feature("strongholds").fell(x)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)

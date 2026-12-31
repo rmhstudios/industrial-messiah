@@ -68,8 +68,7 @@ func _unload(b: Factory.B) -> void:
 static func touches(b: Factory.B, o: Factory.B) -> bool:
 	var over := (b.pos + Vector2i.ONE * b.size).min(o.pos + Vector2i.ONE * o.size) - b.pos.max(o.pos); return over.x == 0 and over.y > 0 or over.y == 0 and over.x > 0
 ## What the stores can spare of this: not the last of it, nor what the crew saves up for.
-func surplus(item: String) -> int:
-	var goal: Dictionary = s.tech_items(s.pin[0]) if s.pin and Data.TECHS.has(s.pin[0]) else {}; return maxi(0, int(s.storage.get(item, 0)) - int(T.keep) - int(goal.get(item, 0)))
+func surplus(item: String) -> int: return maxi(0, int(s.storage.get(item, 0)) - int(T.keep) - s.kept_back(item))
 ## Whoever is counted for the machines fetches as well: of what is missing most first.
 func _fetch(b: Factory.B) -> void:
 	_walk -= 1.0; var m: Part = s.parts.multitude; var folk := mini(s.pilgrims(), T.most); if not haul or folk < 1 or s.calm() or m.alarm or m.dark: _load = 0.0; return

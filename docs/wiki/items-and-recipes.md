@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP -->
+<!-- from: scripts/sim/sim.gd Data.ITEMS Data.RECIPES Data.BUYABLE Data.BUY_MARKUP Data.PACK Data.HAND_RATE Data.HAND_ORE Data.HERD Data.HELPS -->
 # Items and recipes
 
-Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md).
+Every good, what it sells for and what it is made of. How to join machines into a line is on [Factory](factory.md), second recipes on [Writings](writings.md).
 
 ## Items
 
@@ -11,37 +11,60 @@ Every good, what it sells for and what it is made of. How to join machines into 
 
 Refined manna, pots of manna, manna essence and living water are what the market is for. Machine parts have shallow markets: make them to build with.
 
+### Goods that raise
+
+Brass fittings, gold fittings and cunning work are made one out of the other in the craftsmen's hall. They pay for [tiers](tiers.md), for the [offering](manna-and-ranks.md#the-offering) a rank asks for, and cunning work for the [Psalm of Skill](research.md#psalms). The market does not sell them.
+
+### Other uses
+
+Some goods have a use that the table does not show:
+
+| | |
+|---|---|
+| Manna fuel | Burns in burning bushes, 12 a minute |
+| Pots of manna | Burn in pillars of fire, 6 a minute |
+| Raw manna | Tames [beasts](beasts.md) |
+
 <!-- data:items -->
 
 | Item | Price | Depth | Market sells at | Made in | Goes into |
 |---|--:|--:|--:|---|---|
 | Raw manna | 2 | 1,500 |  |  | refined manna |
-| Iron ore | 0.5 | 300 |  |  | iron plate |
+| Iron ore | 0.5 | 300 |  |  | iron plate, copper wire, fireforged steel |
 | Copper ore | 0.5 | 300 |  |  | copper wire |
 | White sand | 0.2 | 300 |  |  | glass |
 | Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale |
-| Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna |
-| Copper wire | 1.8 | 160 | 7.2 | Refiner's fire | circuit, motor |
+| Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna, circuit |
+| Copper wire | 1.8 | 160 | 7.2 | Refiner's fire | circuit, motor, brass fittings |
 | Glass | 2 | 160 | 8 | Refiner's fire | manna essence, circuit |
 | Refined manna | 11 | 1,400 |  | Refinery | manna essence, pot of manna, logic core |
 | Manna residue | 0.3 | 300 |  | Refinery | fireforged steel, manna fuel, serpent feed |
-| Manna fuel | 3 | 200 |  | Refinery |  |
-| Gearset | 8 | 140 | 32 | Craftsmen's hall | motor, heavy frame |
-| Circuit | 14 | 140 |  | Craftsmen's hall | logic core |
-| Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame |
-| Pot of manna | 30 | 1,100 |  | Craftsmen's hall |  |
+| Manna fuel | 3 | 200 |  | Refinery | fireforged steel, heavy frame |
+| Gearset | 8 | 140 | 32 | Craftsmen's hall, Refiner's fire | motor, heavy frame |
+| Circuit | 14 | 140 |  | Craftsmen's hall | logic core, motor |
+| Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame, brass fittings, gearset |
+| Pot of manna | 30 | 1,100 |  | Craftsmen's hall | serpent feed |
 | Serpent feed | 4 | 200 |  | Refinery | serpent gall, serpent scale |
-| Motor | 46 | 80 |  | Craftsmen's hall | logic core |
-| Heavy frame | 88 | 70 |  | Craftsmen's hall |  |
+| Motor | 46 | 80 |  | Craftsmen's hall | logic core, gold fittings |
+| Heavy frame | 88 | 70 |  | Craftsmen's hall, Refiner's fire |  |
 | Serpent gall | 40 | 160 |  | Serpent basket | manna essence |
 | Serpent scale | 150 | 60 |  | Serpent basket | living water |
-| Logic core | 190 | 90 |  | Craftsmen's hall | living water |
-| Manna essence | 135 | 700 |  | Refinery | living water |
+| Logic core | 190 | 90 |  | Craftsmen's hall | living water, cunning work |
+| Manna essence | 135 | 700 |  | Refinery | living water, cunning work, logic core |
 | Living water | 950 | 260 |  | Refinery |  |
+| Brass fittings | 19 | 100 |  | Craftsmen's hall | gold fittings |
+| Gold fittings | 110 | 60 |  | Craftsmen's hall | cunning work |
+| Cunning work | 570 | 50 |  | Craftsmen's hall |  |
+| Broken blade | 1 | 100 |  |  |  |
+| Shroud | 2 | 100 |  |  |  |
+| Black quill | 2 | 100 |  |  |  |
+| Live ember | 3 | 100 |  |  |  |
+| Seal of wrath | 10 | 50 |  |  |  |
+| Serpent's tooth | 10 | 30 |  |  |  |
 
 <!-- /data -->
 
-You carry up to 120 items in your pack, of any kinds. What lies in your stores has a limit for each item, see [Stores](factory.md#stores).
+You carry up to 120 items in your pack, of any kinds, and 60 more with a tame [ass](beasts.md). By hand you dig 90 manna or 54 ore a minute. What lies in your stores has a limit for each item, see [Stores](factory.md#stores).
 
 ## Recipes
 
@@ -66,14 +89,18 @@ You carry up to 120 items in your pack, of any kinds. What lies in your stores h
 | 1 motor | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 2 gearset, 4 copper wire, 1 fireforged steel | 6 | 10 | [Motors](research.md), 5 |
 | 1 heavy frame | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 4 fireforged steel, 3 gearset | 10 | 6 | [Heavy frames](research.md), 7 |
 | 1 logic core | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 5 circuit, 3 refined manna, 1 motor | 12 | 5 | [Logic cores](research.md), 10 |
+| 1 brass fittings | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 1 fireforged steel, 3 copper wire | 12 | 5 | [Fireforged steel](research.md), 4 |
+| 1 gold fittings | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 3 brass fittings, 1 motor | 60 | 1 | [Heavy frames](research.md), 7 |
+| 1 cunning work | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 2 gold fittings, 1 logic core, 1 manna essence | 180 | 0.33 | [Logic cores](research.md), 10 |
 | 1 serpent gall | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 2 serpent feed | 6 | 10 | [Serpent baskets](research.md), 6 |
 | 1 serpent scale | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 10 serpent feed, 4 water | 24 | 2.5 | [Shed scales](research.md), 9 |
 
 <!-- /data -->
 
 - One machine makes one thing at a time. Choose it with E.
+- Times are for the first [tier](tiers.md). Higher ones are faster.
 - Refining gives residue as well, and stops when that has nowhere to go: see [Residue](factory.md#residue).
-- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods.
+- On [living land](land.md) up to 6 % of all pieces come out double, for the same goods. Refining gives no second residue then.
 - A felled [serpent](serpents.md) leaves gall and scales, too.
 
 [All pages](README.md) · [Factory](factory.md) · [Trade](trade.md) · [Research](research.md)

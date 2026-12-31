@@ -89,7 +89,9 @@ func _step_ahead() -> Vector3:
 	return p.pos
 func _throw(q: int) -> void:
 	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + (w.feature("village").drift() if p.decked() else p.push)
-	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [_told(from), v, q])
+	_empty(); hurl(q, from, v); Sfx.play("swing", from); Net.send("throw", [_told(from), v, q])
+## You let go of them there with that speed: their flight is seen at once. The great eagle does it too, see features/wings.gd.
+func hurl(q: int, from: Vector3, v: Vector3) -> void: w.ents.claim(q, 0, 0, from); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0)
 func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind()
 ## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a round trip or two later, on the
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.

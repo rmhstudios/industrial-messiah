@@ -9,35 +9,36 @@ const BUTTONS := {JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_B
 ## What each button does in each situation. Hints read it too. `more` counts while View is held. Keep the README in step.
 const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = "build", rb = "sneak", lt = "guard", rt = "hit", l3 = "run", r3 = "overview", up = "closer", down = "farther", left = "remove", right = "shield", start = "pause"}
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
-const LAY := {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
+const LAY := {rb = "undo", a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}
 static var MAP := {
-	foot = FOOT, place = _with(FOOT, LAY), hang = _with(_with(FOOT, LAY), {lt = "mirror"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
-	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
-	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
-## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", rein = "S", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C", sneak = "CTRL"}
+	foot = FOOT, place = _with(FOOT, LAY), plan = _with(_with(FOOT, LAY), {right = "swap"}), trowel = _with(FOOT, {rb = "undo", a = "hit", b = "done", x = "copy", y = "swap", lt = "done"}), hang = _with(_with(FOOT, LAY), {lt = "mirror"}), remove = _with(FOOT, {rb = "undo", a = "hit", b = "remove", x = "copy", y = "", lt = "done"}),
+	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), soar = _with(SEAT, {ls = "wings", rt = "beat", lt = "stoop", a = "hit"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
+	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "beckon", lb = "plant", lt = "lifter", rt = "talk", b = "tongue", start = "trowel"}}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
-## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
+## name = [key, button, window] and, where the name does not read well, the words for the page "Keys". button: one that is free under View, or the action whose button does this too. window: it opens
+## one, so it also counts while another is open. "": it has places of its own in MAP. A key can ask for another one held down with it. Free on the keyboard: the digits from 6 on. Free under View: none. tests/unit.gd notices what is given twice.
 static var EXTRA := {
+	only = [KEY_6, "overview", false],   # what only the weapon in hand can, see features/arms.gd
 	tablets = [KEY_O, "l3", true],
-	dye = [KEY_U, "x", false],
+	dye = [KEY_U, "x", false, "Dye your robe"],
 	jawbone = [KEY_4, "swap", false],
-	mirror = [KEY_Z, "guard", false],
+	mirror = [KEY_Z, "guard", false, "Mirror a tablet"],
 	games = [KEY_Y, "r3", true],
+	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
+	beckon = [KEY_5, "", false, "Look here"],
+	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 }
-static func extra(k: Key, window: bool) -> String:
-	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a
-	return ""
+static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""
 ## What a button does while View is held.
 static func under(b: String) -> String:
-	if MAP.more.has(b): return MAP.more[b]
+	b = Binds.from("more", b); if MAP.more.has(b): return MAP.more[b]
 	for a in EXTRA: if EXTRA[a][1] == b: return a
 	return ""
-static func key_of(a: String) -> String: return KEYS[a] if KEYS.has(a) else OS.get_keycode_string(EXTRA[a][0]).to_upper() if EXTRA.has(a) else a
+static func key_of(a: String) -> String: return Binds.hint(a)
 const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", l3 = "LS", r3 = "RS", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", l3 = "L3", r3 = "R3", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
+var grab := Callable()   ## the next button goes there and nowhere else
 var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
 var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
 var _root := 0; var _slot := ""; var _path: Array = []; var _what := ""; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
@@ -81,7 +82,9 @@ func _plug(d: int, here: bool) -> void:
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
-func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+var _points := false   ## the pointer is free for the world itself, whatever windows say, see SkyEye
+func point(on_: bool) -> void: if on_ != _points: _points = on_; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free and not _points else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
 
 # ---------------------------------------------------------------- playing
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.
@@ -90,7 +93,7 @@ func move() -> Vector2: return zone(Vector2(_ax[0], _ax[1]), Settings.v.pad_zone
 ## For vehicles: pushing almost straight ahead means straight ahead.
 func steer() -> Vector2: var m := move(); return Vector2(signf(m.x) * maxf(0.0, absf(m.x) - 0.15) / 0.85, signf(m.y) * maxf(0.0, absf(m.y) - 0.15) / 0.85)
 ## A trigger pulled for something else, with View held, moves nothing.
-func trigger(b: String) -> float: return 0.0 if _down.get(b, "") == MAP.more[b] else clampf((_ax[JOY_AXIS_TRIGGER_LEFT if b == "lt" else JOY_AXIS_TRIGGER_RIGHT] - 0.08) / 0.9, 0.0, 1.0) if on else 0.0
+func trigger(b: String) -> float: return 0.0 if under(b) != "" and _down.get(b, "") == under(b) else clampf((_ax[JOY_AXIS_TRIGGER_LEFT if b == "lt" else JOY_AXIS_TRIGGER_RIGHT] - 0.08) / 0.9, 0.0, 1.0) if on else 0.0
 ## How far to turn in this frame, in radians. Fine near the centre, and a stick held at the rim speeds up.
 func look(dt: float) -> Vector2:
 	if not on: return Vector2.ZERO
@@ -104,10 +107,11 @@ func _button(b: String, press: bool) -> void:
 		var a: String = _down[b]; _down.erase(b); if b == "back" and _more: _more = false; if a == "more": host.pad_do("map", true)
 		if root() == null and a != "" and b != "back": host.pad_do(a, false)
 		return
+	if grab.is_valid(): var f := grab; grab = Callable(); _down[b] = ""; f.call(b); return   # the page of the keys asks for a button
 	if root(): _down[b] = ""; _menu(b); return
 	if not host.has_method("pad_do"): return
 	if b == "back": _down[b] = "more"; _more = true; return
-	var a: String = under(b) if _more else MAP[host.pad_mode()].get(b, ""); if _more and a != "": _down.back = ""
+	var m: String = host.pad_mode(); var a: String = under(b) if _more else MAP[m].get(Binds.from(Binds.pad_group(m), b), ""); if _more and a != "": _down.back = ""
 	_down[b] = a; if a != "": host.pad_do(a, true, b)
 
 # ---------------------------------------------------------------- shaking
@@ -123,15 +127,15 @@ func find(a: String) -> Array:
 	if a == "map": return ["back"]
 	if a == "vote": a = "tongue"   # it has no button of its own, see HUD.pad_do
 	if a == "kneel": return find("sneak") + find("run")   # both held, see Player.held
-	if EXTRA.has(a): var b: String = EXTRA[a][1]; return find(b) if KEYS.has(b) else ["back", b]
-	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
-	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
-	for b in FOOT: if FOOT[b] == a: return [b]
-	for k in MAP: for b in MAP[k]: if MAP[k][b] == a: return [b]   # told on foot about something you do in a vehicle
+	if EXTRA.has(a) and EXTRA[a][1] != "": var b: String = EXTRA[a][1]; return ["back", Binds.to("more", b)] if WORDS.xbox.has(b) else find(b)
+	var now := mode(); var m: Dictionary = MAP[now]; for b in m: if m[b] == a: return [Binds.to(Binds.pad_group(now), b)]
+	for b in MAP.more: if MAP.more[b] == a: return ["back", Binds.to("more", b)]
+	for b in FOOT: if FOOT[b] == a: return [Binds.to("foot", b)]
+	for k in MAP: for b in MAP[k]: if MAP[k][b] == a: return [Binds.to(Binds.pad_group(k), b)]   # told on foot about something you do in a vehicle
 	return [a]
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:
-	for a in KEYS.keys() + EXTRA.keys(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else key_of(a)))
+	for a in Binds.hints(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else key_of(a)))
 	return t
 
 # ---------------------------------------------------------------- menus
@@ -249,6 +253,7 @@ func _menu(b: String) -> void:
 	if view.board.visible and view.key(b): return
 	match b:
 		"a": _press()
+		"x": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("also"): at.get_meta("also").pressed.emit()   # a small button on a large one
 		"b": host.pad_back()
 		"lb": _tab(-1)
 		"rb": _tab(1)

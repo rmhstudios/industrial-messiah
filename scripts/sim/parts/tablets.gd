@@ -4,8 +4,8 @@ extends Part
 
 var list: Array = []       ## {id, name, by, own, size, n, body, whole}. by: the name of who carved it. own: their `Sim.folk_key`, "" if nobody knows, and no client hears of it. body: `Pattern.pack`, deflated
 var up := {}               ## peer -> id of the tablet in their hands
-var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: type -> what was paid for one. With a `plan` it is still being asked about, and not paid
-var last := {}             ## name -> {ids, until, price}: what their last laying built, and how long they may take it back
+var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: [type, tier] -> what was paid for one. paid: id -> the [type, tier] it was laid as. With a `plan` it is still being asked about, and not paid
+var last := {}             ## name -> {ids, until, price, paid}: what their last laying built, and how long they may take it back
 var next := 1
 var _pasted := {}          ## peer -> when. Reading a text is work, and a torn one makes the engine write into the host's log
 var _eager := {}           ## peers whose small tablet was asked at once in this tick already. Whoever asks for more waits for the next ones
@@ -13,7 +13,7 @@ var patience := 4000       ## microseconds a tick may ask about a large tablet, 
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
-func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, s.covenant), s.mod("build_cost"))
+func _price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, s.covenant, s.mod("build_cost"))
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false
@@ -73,11 +73,11 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
 	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
+	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks left out: not carvable", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
-	_add(q[0], p.name, p.id); if q[1]: s.toast("1 piece was unknown and left out" if q[1] == 1 else "%d pieces were unknown and left out" % q[1], "info", p.peer)
+	_add(q[0], p.name, p.id); if q[1]: s.toast("1 unknown piece left out" if q[1] == 1 else "%d unknown pieces left out" % q[1], "info", p.peer)
 func _full(p: Sim.P) -> bool:
 	if list.size() < Data.TABLET.list: return false
 	s.toast("%d tablets are carved. Erase one first" % Data.TABLET.list, "bad", p.peer); return true
@@ -91,13 +91,13 @@ func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int) -> void:
 	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
-	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j); s.parts.undo.laying(p, j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
 func _ask(j: Dictionary, us: int) -> void:
 	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
 	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
-	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); var cost := Pattern.cost(rows, states, _price); var short := {}
+	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); var fit := Pattern.pick(rows, states, s.techs, s.storage, _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
 	for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
 	if free == 0 or short:
 		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
@@ -106,7 +106,7 @@ func _ask(j: Dictionary, us: int) -> void:
 	j.left = rows.size() - free - states.count(Pattern.SAME)
 	for i in rows.size():
 		var r: Array = rows[i]; if states[i] != Pattern.FREE: continue
-		j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5]]); if not j.price.has(r[0]): j.price[r[0]] = _price(r[0])
+		var k := [r[0], int(tiers[i])]; j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5], k[1]]); if not j.price.has(k): j.price[k] = _price(r[0], k[1])
 	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
 	for peer in up.keys(): if not _holds(s.players.get(peer)): _hand(peer, 0); _tell()
@@ -116,21 +116,26 @@ func tick(_dt: float) -> void:
 		n -= _unlay(j, n) if j.has("back") else _lay(j, n)
 ## Up to n pieces of it. Each is asked once more: since it was paid for, somebody else may have built there.
 func _lay(j: Dictionary, n: int) -> int:
-	var made := []; var stream: Factory.B = null; n = mini(n, j.rows.size() - j.at)
+	var made := []; var higher := []; var stream: Factory.B = null; n = mini(n, j.rows.size() - j.at)
 	for i in n:
 		var r: Array = j.rows[j.at]; j.at += 1
-		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.refund(j.price[r[0]]); j.left += 1; continue
-		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id)
+		var k := [r[0], r[5]]
+		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.refund(j.price[k]); j.left += 1; continue
+		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id); j.paid[b.id] = k
+		if r[5] > 1: s.fac.refit(b, r[5]); higher.append([b.id, r[5]])
 		if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
+		elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
 		if r[4] != "": s.fac.set_filter(b, r[4])
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b
 		else: s._built(b, false)
+		s._reached("build", b.type)
 	if stream: s._built(stream, false)   # once for all of them, it tells everybody
 	if made: var raw := var_to_bytes(made); s.emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); s._count_buildings()
+	if higher: s.parts.trowel._said(higher)   # after they are told of, so that there is something to raise
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
-	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price}
+	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price, paid = j.paid}
 	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size()])
 	return n
 func _laid(j: Dictionary, n: int, left: int) -> void:
@@ -148,14 +153,19 @@ func _back(p: Sim.P) -> void:
 		var j: Dictionary = jobs[i]; if j.has("back") or j.name != p.name: continue
 		jobs.remove_at(i); s.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return
 	var l: Dictionary = last.get(p.name, {}); if l and s.time < l.until + 1.0: last.erase(p.name); _undo(l)   # a second for the line
-func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price, peer = 0})
+func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price, paid = what.paid, peer = 0})
+## What was paid for one that was laid, and since raised or lowered with the trowel: what that cost, or less what it gave back.
+func _spent(what: Dictionary, b: Factory.B) -> Dictionary:
+	var k: Array = what.paid[b.id]; var sum: Dictionary = what.price[k].duplicate(); var since := Tiers.step(k[0], Tiers.at(k[0], k[1]), Tiers.at(b.type, b.tier), s.covenant)
+	for item in since: sum[item] = sum.get(item, 0) + since[item]
+	return sum
 func _unlay(j: Dictionary, n: int) -> int:
 	var gone := PackedInt32Array(); var loose := false; n = mini(n, j.ids.size() - j.at)
 	for i in n:
 		var b: Factory.B = s.fac.all.get(j.ids[j.at]); j.at += 1; if b == null: continue   # taken down or lost since, and settled then
 		var l := Pattern.layer(b.type); if l == 0 and loose: _fall(gone); loose = false   # or a roof about to fall would hold its floor
 		if s.fac.held(b) != "": continue
-		s.refund(j.price[b.type]); s.refund(b.inv); s.refund(b.out); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
+		s.refund(_spent(j, b)); s.refund(b.inv); s.refund(b.out); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
 	if loose: _fall(gone)
 	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
 	if j.at >= j.ids.size(): jobs.erase(j)
@@ -165,7 +175,7 @@ func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling():
 ## The price of what is paid for and does not stand yet.
 func _owed(j: Dictionary) -> Dictionary:
 	var sum := {}; if j.has("back"): return sum
-	for i in range(j.at, j.rows.size()): var c: Dictionary = j.price[j.rows[i][0]]; for k in c: sum[k] = sum.get(k, 0) + c[k]
+	for i in range(j.at, j.rows.size()): var c: Dictionary = j.price[[j.rows[i][0], j.rows[i][5]]]; for k in c: sum[k] = sum.get(k, 0) + c[k]
 	return sum
 
 # ---------------------------------------------------------------- the stone
@@ -187,7 +197,7 @@ func left(p: Sim.P) -> void:
 	if up.has(p.peer): _hand(p.peer, 0); _tell()
 	for d: Dictionary in [_knelt, _pasted, _may]: d.erase(p.peer)
 func heard(what: String, who: String, data: Array) -> void:
-	if what in ["smote", "thrown"] and data and data[-1] is String: _strike(data[-1], who)
+	if what in ["smote", "thrown", "borne"] and data and data[-1] is String: _strike(data[-1], who)
 	elif what == "fell": _strike(who, who)
 func _strike(whom: String, by: String) -> void: for peer in up.keys(): if s.players[peer].name == whom: brake(s.players[peer], by)
 ## The stone in their hands breaks, by whoever caused it. The pattern stays in the list.

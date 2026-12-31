@@ -4,7 +4,7 @@ extends Feature
 
 const PACE := 16.0; const QUICK := 60.0; const EDGE := 1000.0; const DEEP := 3.0    ## m/s, how far out and how far under the ground one flies
 const FAR := 60.0; const TAGS := 24; const CURVE := 160                             ## metres to which `ent_text 2` reads, how many at once, pictures in the curve
-const RADIUS := {worm = 9.0, harvester = 4.0, thopter = 4.0, airlifter = 8.0, wreck = 4.0, ark = 12.0, chariot = 2.0}   ## metres around the middle in which something is looked at. Others: 1
+const RADIUS := {worm = 9.0, harvester = 4.0, thopter = 4.0, dove = 3.0, eagle = 5.0, airlifter = 8.0, wreck = 4.0, ark = 12.0, chariot = 2.0}   ## metres around the middle in which something is looked at. Others: 1
 var _names := {}; var _sheet := CanvasLayer.new(); var _root := Control.new(); var _fade := ColorRect.new(); var _fading: Tween
 var _pos: Label; var _fps: Label; var _speeds: Label; var _net: Label; var _graph := Curve_.new(); var _tags: Array[Label] = []; var _crew := UI.tag(Vector4(22, 14, 22, 14)); var _rows: Array[Label] = []
 var _on := false; var _t := 0.0; var _avg := 0.016; var _probing := false; var _spent := {}; var _hid := false; var _line := [0.0, 0.0]; var _line_at := 0; var _what := {}; var _sham := false
@@ -116,7 +116,7 @@ func _off_deck() -> void: if w.player.decked(): w.feature("village")._leave()
 func _lift() -> void: var p := w.player; _off_deck(); p.unbind(); p.swims = false; p.launched = false; p.vel = Vector3.ZERO; p.grounded = false; p.guide = _fly; _on = true
 func _fly(dt: float) -> void:
 	var p := w.player; var l := p.wish().rotated(Vector3.UP, -p.yaw); var way := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * l
-	way.y += float(p.key(KEY_SPACE) or p.control and Pad.held("jump")) - float(p.held("sneak")); p.vel = p.vel.lerp(way.limit_length(1.0) * (QUICK if p.held("run") else PACE), 1.0 - exp(-dt * 12.0))
+	way.y += float(p.key("jump") or p.control and Pad.held("jump")) - float(p.held("sneak")); p.vel = p.vel.lerp(way.limit_length(1.0) * (QUICK if p.held("run") else PACE), 1.0 - exp(-dt * 12.0))
 	var to := (p.pos + p.vel * dt).clamp(Vector3(-EDGE, -EDGE, -EDGE), Vector3(EDGE, EDGE, EDGE)); to.y = maxf(to.y, w.terrain.height(to.x, to.z) - DEEP); p.pos = to; p.grounded = false; p.ground_speed = 0.0; p.body_yaw = lerp_angle(p.body_yaw, p.yaw, 1.0 - exp(-dt * 10.0))
 func _land() -> void:
 	var p := w.player; _on = false; if p.guide == _fly: p.unbind()

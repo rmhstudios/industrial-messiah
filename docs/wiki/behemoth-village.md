@@ -25,6 +25,7 @@ Press **B** on the deck. Price and research are the same as on the ground, and e
 
 - There are no streams and no machines that make things.
 - A bed and shelves need a finished room with walls, a door and a roof.
+- The trowel raises shelves, chests, eyes, balms and bulwarks to higher [tiers](tiers.md), as on the ground.
 - [Tablets](tablets.md) cannot be laid on the deck.
 - Dismantling gives back the full price and what a chest holds.
 
@@ -37,8 +38,8 @@ Nothing on the deck needs power, and nothing can hurt it as long as the Behemoth
 | Building | What it does on the deck |
 |---|---|
 | Bed | Yours when you build it, or press **E** at it. You wake beside it after a fall and when you join |
-| Treasure chest | Holds 400 items. **E** unloads your pack. At home it empties into the stores, 20 items a second |
-| Shelves | 300 more room for each item in the stores, only while the Behemoth is at home |
+| Treasure chest | Holds 400 items, more in a higher tier. **E** unloads your pack. At home it empties into the stores, 20 items a second |
+| Shelves | 300 more room, more in a higher tier, for each item in the stores, only while the Behemoth is at home |
 | Trade mast | Opens the [market](trade.md) wherever the Behemoth is |
 | Watching eye | Shoots raiders |
 | Balm of Gilead | Mends the Behemoth, 10 health a second however many you have. Each also mends worn buildings and other harvesters within 24 m |
@@ -50,19 +51,9 @@ The Behemoth is at home while it stands on the rock within 135 m of the middle o
 
 You get back half the price of the village and everything that lay in its chests. The beds are gone.
 
-## Friends who ride along
+## Who is on the deck
 
-Look at something a friend drives and press **E** within 5 m of it. Your hands stay free, so you can fight. Whoever leaps off keeps the speed.
-
-| Ride | Places |
-|---|---|
-| Harvester | 3 |
-| Wheel of eyes | 2 |
-| Cherub | 3 |
-| Serpent | 4 |
-| Behemoth, Leviathan | 6, and on the Behemoth everybody on its deck |
-
-You can climb on a [serpent](serpents.md) from within 14 m of its flank while it goes 12 m/s or slower. Its rider can hold it back to 9 m/s for you. If the rider turns hard for 2 seconds, the last one flies off. That is a [prank](pranks-and-rescue.md), so it does not happen to who has opted out.
+There is room for everybody, and serpents and raiders do not go for people up there. To take the wheel you have to come down. Rides on other vehicles are in [Giants and flight](giants-and-flight.md#taking-friends-along).
 
 A tame [beast](beasts.md) waits below until you come down.
 

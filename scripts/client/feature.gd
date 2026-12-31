@@ -44,6 +44,8 @@ func marks() -> Array: return []
 func goal() -> Array: return []
 ## What everybody has to know while it lasts, in the line where a raid is announced. "": nothing.
 func line() -> String: return ""
+## True: this feature has the top middle now, so the manna strip and its band make way.
+func crowns() -> bool: return false
 
 ## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
 func map(_c: Control, _at: Callable) -> void: pass
@@ -52,9 +54,15 @@ func blow(_at: Vector3, _way: Vector3, _most: int) -> void: pass
 ## Something for the head of the window of this machine, or null. `word`: the same for one without a window, in words behind its name where you look at it.
 func of_machine(_b: Factory.B) -> Control: return null
 func word(_b: Factory.B) -> String: return ""
+## A word behind the name in the line at the bottom while you place a building of that type, its middle at `at`. "": none.
+func ghost_word(_type: String, _at: Vector2) -> String: return ""
 ## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
 func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
 func map_side(_v: VBoxContainer) -> void: pass
+## What can be pressed on the large map: [where, what one reads under the pointer, Callable]. Draw it in `map`. `touched`: the ground was pressed there, where
+## nothing of this kind is. The first that answers true keeps it.
+func spots() -> Array: return []
+func touched(_at: Vector2) -> bool: return false
 
 ## Who else bends the grass near c: x, y, z of their feet and metres around them, the nearest first. There is room for twelve altogether, people and vehicles take eight at most.
 func treads(_c: Vector3) -> PackedVector4Array: return PackedVector4Array()
@@ -75,7 +83,7 @@ func warm(_stand: Node3D) -> void: pass
 
 ## Before and after the window is drawn once behind that cover: fill it with something, so that every kind of control is made then.
 func rehearse(_on: bool) -> void: pass
-## [id, title] puts a button for its window into the pause menu, [] does not. `hud.open(id)` works either way.
+## [id, title] puts a button for its window into the journal, [] does not. `hud.open(id)` works either way.
 func page() -> Array: return []
 ## Fills the window, title row included, see `HUD._head`. Also called once while loading, whatever `page` says then.
 func draw_page(_c: Control) -> void: pass

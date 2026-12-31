@@ -14,7 +14,8 @@ func _ready() -> void:
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
-	if mode == HANG: _show_card()
+	if mode == HANG and _asked_all(): _add_up()   # what the stores hold says how high it is laid
+	elif mode == HANG: _show_card()
 	if w.my_stat()[7] >= _said and _told >= 0: _have(_told)
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -38,8 +39,8 @@ func pad_mode() -> String: return ["", "place", "hang"][mode]   # with only the 
 func hint() -> String:
 	match mode:
 		HANG: return "{hit} lay     {turn} turn     {mirror} mirror     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
-		CARVE: return "{hit} drag over what to carve     {done} done"
-	return ("{hit} lay it     " if _aground() else "") + "{guard} put it down" if up else ""
+		CARVE: return "{hit} drag to carve     {done} done"
+	return ("{hit} lay     " if _aground() else "") + "{guard} put down" if up else ""
 func command(a: String) -> bool:
 	match a:
 		"tablets": if mode == CARVE: unhang()
@@ -140,17 +141,18 @@ class Ghosts extends Node3D:
 var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## turns: which of the ways to lay it, see Pattern.way. at: the pattern's corner in the world
 var _what := 0; var _g: Ghosts; var _sides: Array = [null, null]; var _ways: Array = []; var _turned: Array = []     ## _g: the one of _sides that shows, as it was carved or mirrored. _ways: the pattern in each of its eight ways, see _way
 var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []; var _seen := 0; var _late := false   ## the slices: what Pattern.check said, the next row, about which place, and whether something was built or taken down meanwhile
-var _level := 0.0; var _red := 0; var _cost := {}
+var _level := 0.0; var _red := 0; var _lowered := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
 func hang(tablet: int) -> void:
 	if not _aground(): return
-	unhang(); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
+	unhang(bodies.has(tablet)); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _cost = {}; _show_card()
+	w.player.set_build(""); _rise(); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _lowered = 0; _cost = {}; _show_card()
 	_g = _side(0)
 ## Ends hanging and carving.
-func unhang() -> void:
-	_then = []; if mode == CARVE: w.player.overview = _over; w.player.aloft = 0.0; w.player.pitch = _look; _frame.visible = false; _size.visible = false; _drawn = false
+func unhang(stay := false) -> void:
+	_then = []; if mode == CARVE: _frame.visible = false; _size.visible = false; _drawn = false
+	if _rose and not stay: _rose = false; w.player.sky.show(false)
 	for g in _sides: if g: g.queue_free()
 	_sides = [null, null]; _g = null
 	mode = NONE; _wants = false; _card.visible = false
@@ -168,9 +170,12 @@ func _shape(k: int) -> Dictionary:
 ## The pattern laid this way: its rows in the order in which they are laid, each with its place in what was carved at the end, and where its floors lie.
 func _way(k: int) -> Dictionary:
 	if _ways[k]: return _ways[k]
-	var t := _shape(k); var rows: Array = t.rows if k else t.rows.duplicate(true); var floors := {}
-	for i in rows.size(): rows[i].append(i); if Pattern.layer(rows[i][0]) == 0: floors[Vector2i(rows[i][1], rows[i][2])] = true
-	_ways[k] = {size = t.size, rows = Pattern.order(rows), floors = floors}; return _ways[k]
+	var t := _shape(k); var rows: Array = t.rows.duplicate(true); var floors := {}
+	var tiers := []; tiers.resize(rows.size())
+	for i in rows.size():
+		var r: Array = rows[i]; tiers[i] = Pattern.tier(r); r.resize(6); r.append(i); if Pattern.layer(r[0]) == 0: floors[Vector2i(r[1], r[2])] = true
+	var ordered := Pattern.order(rows)
+	_ways[k] = {size = t.size, rows = ordered, floors = floors, carved = ordered.map(func(r): return r.slice(0, 6) + ([tiers[r[6]]] if tiers[r[6]] > 1 else []))}; return _ways[k]
 ## The other ways, before somebody asks for them: half of one in each frame, those on this side first. Then the light of the other side.
 func _get_ready() -> void:
 	for i in range(1, Pattern.WAYS):
@@ -184,6 +189,7 @@ func _stand(corner: Vector2i, k: int) -> Transform3D:
 func _follow(dt: float) -> void:
 	var c := w.player.cursor
 	if not _wants:   # what you have laid stays where it is until all of it is asked
+		var o: Vector2 = w.hud.beside(_card, Vector2(28, 0)) if w.player.sky.points() else Vector2(84, 0); _card.offset_left = o.x; _card.offset_right = o.x; _card.offset_top = o.y; _card.offset_bottom = o.y
 		_card.visible = c.is_finite(); if not c.is_finite(): _g.visible = false; return
 		at = w.player.tile_at(c) - _way(turns).size / 2
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true
@@ -198,14 +204,19 @@ func _ask() -> void:
 	if _i == rows.size(): return
 	var i := _i; _i = Pattern.check(w.fac, w.st.techs, rows, at, _states, _i, SLICE, _dream, SLICE_US)
 	for k in range(i, _i): _show(rows[k], _states[k], way.floors)
-	_g.send(); if _i == rows.size(): _add_up(rows)
+	_g.send(); if _i == rows.size(): _add_up()
 func _show(r: Array, s: int, floors: Dictionary) -> void:
 	if s == Pattern.SAME: _g.hide_piece(r[6]); return
 	var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not floors.is_empty() if room else floors.has(Vector2i(r[1], r[2]))
 	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, FREE if s == Pattern.FREE else RED)
-func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _cost = Pattern.cost(rows, _states, _price); _show_card()
+func _add_up() -> void:
+	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); var fit := Pattern.pick(rows, _states, w.st.techs, w.st.storage, _price); _cost = fit[0]; _lowered = 0
+	for i in rows.size(): if _states[i] == Pattern.FREE and fit[1][i] < Pattern.tier(rows[i]): _lowered += 1
+	_show_card()
+## Whether all of it was asked, about this way of laying it.
+func _asked_all() -> bool: return not _asked_of.is_empty() and _i == _g.rows.size()
 ## What one piece costs here. The mirror of `_price` in the part, and the only line to change when prices do.
-func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost"))
+func _price(type: String, tier := 1) -> Dictionary: return Pattern.price(type, tier, w.covenant, w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
 var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and way, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
@@ -213,6 +224,7 @@ static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Fac
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:
 	if not _wants or _i < _g.rows.size(): return
+	if _asked_all(): _add_up()
 	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
 	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
 	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var spots := {}; var rows: Array = _way(turns).rows
@@ -238,31 +250,32 @@ var _back := 0.0   ## seconds in which what you laid last can be taken back
 func _take_back() -> void: _back = 0.0; Net.send("tablet_back"); _redraw()
 
 # ---------------------------------------------------------------- what it costs, beside the crosshair
-var _card: PanelContainer; var _lines := {}; var _cannot: Label; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
+var _card: PanelContainer; var _lines := {}; var _cannot: Label; var _lower: Label; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
 func _make_card() -> void:
 	_card = UI.card(10); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := UI.v(5); _card.add_child(v); var used := {}; for k in Data.BUILDINGS: used.merge(Data.BUILDINGS[k].cost)
 	for k in Data.ITEMS:
 		if not used.has(k): continue
 		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", 14), UI.label("", 14, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_cannot = UI.label("", 14, UI.BAD); v.add_child(_cannot); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+	_cannot = UI.label("", 14, UI.BAD); v.add_child(_cannot); _lower = UI.label("", 14, UI.DIM); v.add_child(_lower); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
 		var have: int = w.st.storage.get(k, 0); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; l[1].add_theme_color_override("font_color", UI.BONE if have >= need else UI.BAD); l[2].visible = have < need; l[2].text = "%s short" % UI.short(need - have)
-	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
+	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return
 	_shake -= dt; for k in _lines: var l: Array = _lines[k]; if l[0].visible and l[2].visible: l[0].position.x = sin(_shake * 60.0) * 5.0 * maxf(0.0, _shake / 0.3)
 
 # ---------------------------------------------------------------- carving from above
 var _frame := Node3D.new(); var _size: UI.Plate; var _size_l: Label; var _frame_m := StandardMaterial3D.new()
-var _over := false; var _drawn := false; var _from := Vector2i.ZERO; var _rect := Rect2i(); var _n := 0; var _new := Rect2i()   ## _drawn: the button is down. _new: waits for its name
-const ALOFT := 30.0; var _look := 0.0   ## metres over your head from which you carve. A side of 32 tiles has room in the picture
+var _drawn := false; var _from := Vector2i.ZERO; var _rect := Rect2i(); var _n := 0; var _new := Rect2i()   ## _drawn: the button is down. _new: waits for its name
 func _make_frame() -> void:
 	_frame_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _frame_m.no_depth_test = true; var box := BoxMesh.new(); box.material = _frame_m
 	for i in 4: var m := MeshInstance3D.new(); m.mesh = box; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _frame.add_child(m)
-	_frame.visible = false; add_child(_frame); _size = UI.tag(Vector4(14, 6, 14, 7)); _size_l = UI.label("", 15, UI.BONE, "num", 600); _size.add_child(_size_l); _size.visible = false; w.hud._pin(_size, 0, 0, Vector2.ZERO, Vector2.ZERO)
-func _carve() -> void: unhang(); w.hud.close(); w.player.set_build(""); mode = CARVE; _over = w.player.overview; _look = w.player.pitch; w.player.overview = true; w.player.aloft = ALOFT; w.player.pitch = -1.0; _rect = Rect2i(); _n = 0
+	_frame.visible = false; add_child(_frame); _size = UI.tag(Vector4(14, 6, 14, 7)); _size.mouse_filter = Control.MOUSE_FILTER_IGNORE; _size_l = UI.label("", 15, UI.BONE, "num", 600); _size.add_child(_size_l); _size.visible = false; w.hud._pin(_size, 0, 0, Vector2.ZERO, Vector2.ZERO)
+var _rose := false   ## the view from above is there only for the pattern and goes with it
+func _rise() -> void: if not w.player.overview: _rose = true; w.player.sky.show(true)
+func _carve() -> void: unhang(true); w.hud.close(); w.player.set_build(""); _rise(); mode = CARVE; _rect = Rect2i(); _n = 0
 func _outline() -> void:
 	var c := w.player.cursor; if not c.is_finite() and not _drawn: _frame.visible = false; return
 	if c.is_finite():

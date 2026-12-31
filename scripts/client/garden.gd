@@ -32,12 +32,25 @@ func setup(world: World) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
-	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts()
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid); _keeps()
 func _pool() -> void:
 	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not water.is_inside_tree(): add_child(water)
 	water.visible = level > -90.0; _paint()
+## A keep rose, fell or was raised again, or the ground under one was made level: what was made from the old heights is made again, and within standing
+## walls nothing grows.
+var _stood := ""
+func _relaid(where := Rect2()) -> void:
+	_stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
+	nat.relaid(bare); nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
+	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
+	for k: Vector3i in _f:
+		var s := side(k.x) if GRASS.has(k.x) else float(LAYERS[k.x][0]); if where.has_area() and not where.grow(8.0).intersects(Rect2(k.y * s, k.z * s, s, s)): continue
+		if GRASS.has(k.x): _box(_f[k].nodes[0], k)
+		else: _old[k] = true
+	_at = Vector3.INF
+func _keeps() -> void: if not w.terrain.walls.is_empty() or _stood != "": _relaid()
 ## The flood: the water stands so high now. Nothing else calls this, so without a flood the river keeps the depth it was reckoned with.
 func lift(y: float) -> void:
 	if y == level: return
@@ -101,11 +114,14 @@ func _sow(k: Vector3i) -> void:
 	if not _beds.has(k.x):
 		var n := roundi(s / g[0]); var b := PackedFloat32Array(); b.resize(n * n * 12); for i in n * n: var o := i * 12; b[o] = 1.0; b[o + 5] = 1.0; b[o + 10] = 1.0; b[o + 3] = (i % n + 0.5) * g[0] - s * 0.5; b[o + 11] = (i / n + 0.5) * g[0] - s * 0.5
 		var mm := Mats.multi(Mats.model(g[2])[0].mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x] = mm.multimesh; mm.free()
-	var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var lo := 1e9; var hi := -1e9; for i in 25: var y: float = w.terrain.height(mid.x + (i % 5 - 2) * s * 0.25, mid.z + (i / 5 - 2) * s * 0.25); lo = minf(lo, y); hi = maxf(hi, y)
-	var e := 1.0 + s * 0.06; m.multimesh = _beds[k.x]; m.material_override = _green; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = mid; m.custom_aabb = AABB(Vector3(-s * 0.5 - 1.0, lo - e, -s * 0.5 - 1.0), Vector3(s + 2.0, hi - lo + e * 2.0 + 1.5, s + 2.0))
+	m.multimesh = _beds[k.x]; m.material_override = _green; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _box(m, k)
 	m.set_instance_shader_parameter("span", Vector4(8, 24, g[3].x * far, g[3].y * far) if k.x == 2 else Vector4(0, 0, g[3].x * far, g[3].y * far)); m.set_instance_shader_parameter("cell", Vector2(g[0], g[1]))   # how far it is seen the shader says, from the middle. Squares outside are taken away
 	m.visible = true; if not m.is_inside_tree(): add_child(m)
 	_f[k] = {nodes = [m]}; nat.planted(k)
+## Where a square of grass lies and how high it reaches.
+func _box(m: MultiMeshInstance3D, k: Vector3i) -> void:
+	var s := side(k.x); var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var lo := 1e9; var hi := -1e9; for i in 25: var y: float = w.terrain.height(mid.x + (i % 5 - 2) * s * 0.25, mid.z + (i / 5 - 2) * s * 0.25); lo = minf(lo, y); hi = maxf(hi, y)
+	var e := 1.0 + s * 0.06; m.position = mid; m.custom_aabb = AABB(Vector3(-s * 0.5 - 1.0, lo - e, -s * 0.5 - 1.0), Vector3(s + 2.0, hi - lo + e * 2.0 + 1.5, s + 2.0))
 ## Where grass may grow, for the graphics card.
 func _rooms() -> void:
 	if _green == null: _grass()
@@ -142,6 +158,7 @@ func update(c: Vector3, dt: float, all := false) -> void:
 	if not _staged:   # paths people have worn since, once around in ten seconds
 		_trod += dt; if _trod > 10.0 / PATHS: _trod = 0.0; nat.room(w.tv.traffic, _path, PATHS); _path = (_path + 1) % PATHS; if _path == 0: _rooms()
 	_t += dt; if _t > TICK and not _staged: _t = 0.0; _piece = 0
+	if ",".join(w.terrain.walls.keys()) != _stood: _relaid()
 	if _piece < PIECES: _creep(0.05, _piece, PIECES); _piece += 1   # a little every frame
 	if c.distance_squared_to(_at) > 9.0: _look(c)
 	elif _t > TICK * 0.5: _rebuilt()   # never both in one frame

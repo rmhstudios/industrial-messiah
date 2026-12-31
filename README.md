@@ -44,6 +44,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Alt | dash, also in the air. Three breaths, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
+| 6 | what only your weapon can | | |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
@@ -57,7 +58,9 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
-**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, silver doves and great eagles in a nest, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+
+**Wings are beaten.** A silver dove, later a great eagle: they go where you look. Space beats the wings and costs breath, W beats lightly, gliding gives the breath back, Ctrl stoops, S slows down. Air rises over slopes that face the wind and over your own fires. The eagle seizes raiders and friends with the left mouse button and drops them with the next click. A dove left alone flies home.
 
 **Friends ride along** on whatever one of you drives: press E beside it. Up to four hold on behind whoever rides a serpent, once it is held back. Your hands stay free, and you may leap off at any time. A long hard turn shakes the last one off.
 
@@ -65,7 +68,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
 
-**Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the menu or under your deeds, says how.
+**Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the journal or under your deeds, says how.
 
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
 
@@ -77,7 +80,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids, thirst and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
-**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
+**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
 **It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.
 
@@ -110,7 +113,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
+While dismantling, RT or A takes a building away and B ends it. LT mirrors a tablet before you lay it. On a silver dove or great eagle the right stick steers, RT beats the wings, LT stoops, the left stick beats lightly or slows down, and A seizes with the claws of the eagle. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB to point something out to the others for as long as you hold it, LT to call the cherub, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|

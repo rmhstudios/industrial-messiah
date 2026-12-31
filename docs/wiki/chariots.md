@@ -9,7 +9,7 @@ Chariots carry goods over golden tracks from stop to stop, by orders you give on
 
 [Research](research.md) *Chariots of fire* at rank 6. It gives you three things to build and the chariot itself:
 
-- **Golden track.** 1 fireforged steel and 1 iron plate for 2 tiles. Not in water and not on steep ground.
+- **Golden track.** 1 fireforged steel and 1 iron plate for 2 tiles. Not in water, and no more than 0.7 m up or down from tile to tile.
 - **Chariot stop.** 4 × 4 tiles, 40 iron plates and 10 fireforged steel. Its front has to face a track that runs along it.
 - **Signal lamp.** 2 iron plates and 2 copper wire. It is set on a tile of track. Dismantle it and the track stays.
 - **Chariot.** Bought at a stop: 4,000 talents for a crew of one, more for a bigger [crew](multiplayer.md), and 25 fireforged steel, 8 motors, 10 gearsets and 5 iron plates. The first cart is included. A garden holds 16 chariots.
@@ -35,7 +35,7 @@ Chariots carry goods over golden tracks from stop to stop, by orders you give on
 
 ## Stops
 
-Goods come in by stream on the left and leave by stream on the right, 300 items a minute each way. A stop holds 400 items. Between stop and chariot 20 items a second change place.
+Goods come in by stream on the left and leave by stream on the right, 300 items a minute each way. A stop holds 400 items. Its second [tier](tiers.md) takes and gives 600 a minute and holds 800. Between stop and chariot 20 items a second change place.
 
 Press **E** to give a stop a name and to choose *Load* or *Unload*, and *Anything* or one item. If raiders break a stop, it keeps its name and its place in the orders until you mend it.
 
@@ -51,17 +51,18 @@ A chariot has up to 12 orders and goes through them again and again. Each one is
 
 A new order at a loading stop begins as *Until full*, one at an unloading stop as *Until empty*.
 
-A cart holds 200 items and a chariot pulls up to 4. Another cart costs 5 fireforged steel and 5 iron plates. You add and remove carts while the chariot stands, and there has to be free track behind it. With four carts it is about 23 m long. *Send away* gives back the materials and the load, but not the talents.
+A cart holds 200 items and a chariot pulls up to 4. Another cart costs 5 fireforged steel and 5 iron plates. You add and remove carts while the chariot stands, and there has to be free track behind it. With four carts it is about 23 m long. You can give it a name of its own. *Send away* gives back the materials and the load, but not the talents.
 
-A chariot that does not move says why above itself:
+A chariot that does not move says why above itself, once you are within 40 m:
 
 | It says | What to do |
 |---|---|
-| Waiting for another chariot | Nothing, or add a signal lamp between the two |
-| No way to a stop | Join the tracks, or free the way |
-| A stop is broken | Mend the stop |
-| Burns low | Wait. A serpent bit it |
-| No stop unloads | Set one of its stops to *Unload* |
+| *Waiting for* another chariot | Nothing, or add a signal lamp between the two |
+| *No way to* a stop | Join the tracks, or free the way |
+| A stop *is broken* | Mend the stop |
+| *Burns low, 42 s* | Wait. A serpent bit it |
+
+Without orders it stands until you give it a stop. *No stop unloads* in its window means that its carts are full and all its stops are set to *Load*.
 
 ## Several chariots
 
@@ -97,8 +98,8 @@ Press **E** at a standing chariot to take the reins.
 | W | Go |
 | S | Brake. Hold it while you stand to turn round |
 | A, D | Choose the way at a switch |
-| F | Hand it back to its orders |
-| E | Get off |
+| F | Open its orders |
+| E | Get off. It goes back to its orders |
 
 Signal lamps hold for you as well. The orders wait while you have the reins and go on afterwards.
 

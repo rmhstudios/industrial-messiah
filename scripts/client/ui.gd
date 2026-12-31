@@ -6,6 +6,7 @@ extends RefCounted
 const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
+const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it
@@ -89,6 +90,8 @@ static func button(t: String, f: Callable, primary := false, size := 14) -> Butt
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
+## Without a plate of its own: for a sign that lies on something larger.
+static func box_free(b: Button) -> void: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, clear_box(Vector2(4, 4)) if k == "normal" else box(WARM, 6, Vector2(4, 4)))
 static func theme() -> Theme:
 	if _th == null: _th = Theme.new(); _th.default_font = font(); _th.set_stylebox("panel", "TooltipPanel", box(INK, 6, Vector2(12, 8))); _th.set_font("font", "TooltipLabel", font()); _th.set_font_size("font_size", "TooltipLabel", 14); _th.set_color("font_color", "TooltipLabel", BONE)
 	return _th
@@ -157,6 +160,21 @@ static func number(val: float, r: Array, show: Callable, unit: float, f: Callabl
 		else: was[0] = s.value)
 	e.text_submitted.connect(func(_t): stop.call(true)); e.focus_exited.connect(func(): stop.call(true)); e.gui_input.connect(func(q: InputEvent): if q is InputEventKey and q.pressed and q.physical_keycode == KEY_ESCAPE: e.accept_event(); stop.call(false))
 	row.add_child(l); row.add_child(e); row.add_child(s); return row
+## A whole number to type, up to `most`. `f` hears it once it is done: at Enter, when another field or button is used, or when the window goes. Left empty or
+## with Escape it stays what it was. Whoever listens to a button beside it calls `release_focus` first.
+static func typed(n: int, most: int, f: Callable, w := 64.0) -> LineEdit:
+	var e := edit(str(n), "", func(_t): pass, w); e.custom_minimum_size.y = 30; e.max_length = str(most).length(); e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.size_flags_vertical = Control.SIZE_SHRINK_CENTER; e.context_menu_enabled = false; e.select_all_on_focus = true; e.add_theme_constant_override("minimum_character_width", 0); e.set_meta("n", n)
+	e.add_theme_stylebox_override("normal", box(SUNK, 4, Vector2(8, 2), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 4, Vector2(8, 2), "down"))
+	e.text_changed.connect(func(t: String):
+		var d := ""; for c in t: if c >= "0" and c <= "9": d += c
+		if d != t: var at := e.caret_column; e.text = d; e.caret_column = maxi(0, at - t.length() + d.length()))
+	var done := func():
+		var was: int = e.get_meta("n"); var now := mini(int(e.text), most) if e.text != "" else was; e.text = str(now); if now != was: e.set_meta("n", now); f.call(now)
+	e.set_meta("done", func(_t): done.call()); e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); e.tree_exiting.connect(done)
+	e.gui_input.connect(func(q: InputEvent): if q is InputEventKey and q.pressed and q.physical_keycode == KEY_ESCAPE: e.accept_event(); e.text = str(e.get_meta("n")); e.release_focus())
+	return e
+## Somebody else changed it. Whoever is typing there goes on.
+static func retype(e: LineEdit, n: int) -> void: if e.get_meta("n") != n and not e.has_focus(): e.set_meta("n", n); e.text = str(n)
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
 	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
@@ -179,6 +197,17 @@ static func appear(c: Control, from := Vector2(0, 14), t := 0.28) -> void:
 	c.modulate.a = 0.0; var p := c.position; c.position = p + from; var w := c.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); w.tween_property(c, "modulate:a", 1.0, t); w.tween_property(c, "position", p, t)
 
 ## Item glyph drawn from primitives: heap, bar, drum or crystal in the item's own colour.
+## The tiers of a thing: how high it stands, of how high it goes.
+static func pips(have: int, of: int) -> Pips: var p := Pips.new(); p.of = of; p.have = have; p.custom_minimum_size = Vector2(14.0 * of, 14); p.size = p.custom_minimum_size; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p
+class Pips extends Control:
+	var have := 1; var of := 3
+	func put(x: int) -> void: if x != have: have = x; queue_redraw()
+	func _draw() -> void:
+		for i in of:
+			var c := Vector2(7.0 + 14.0 * i, size.y * 0.5)
+			if i < have: draw_circle(c, 5.2, UI.SPICE, true, -1, true); draw_circle(c, 5.2, UI.BONE, false, 1.4, true)
+			else: draw_circle(c, 4.4, UI.INK, true, -1, true); draw_circle(c, 4.4, UI.DIM, false, 1.4, true)
+
 class Chip extends Control:
 	var item := ""
 	static func make(i: String, s := 22.0) -> Chip: var c := Chip.new(); c.item = i; c.custom_minimum_size = Vector2(s, s); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
@@ -192,13 +221,15 @@ class Chip extends Control:
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {
 	rename = "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4", duplicate = "M9 9h11v11H9zM15 9V4H4v11h5", export = "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", import = "M12 3v12M7 10l5 5 5-5M4 14v6h16v-6",
-	delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
+	goal = "M6 21V4h12l-3 4 3 4H6", delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
 	check = "M5 12.5l4.5 4.5L19 7", saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
-	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9"}
+	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
+	flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
+	dig = "M5 20L15 9M8 5c5-1.5 9 2.5 10.5 8", fight = "M5 4l13 13M19 4L6 17M4 15l5 5M20 15l-5 5", drop = "M12 3c4 5 6.5 8 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z", eye = "M2.5 12C6 6.5 18 6.5 21.5 12 18 17.5 6 17.5 2.5 12zM12 12v.01"}   ## the last eight stand on pins, see `Data.PINS`
 const CLOUD := "M7 19a4.7 4.7 0 0 1-.4-9.4A6 6 0 0 1 18.2 10a4.5 4.5 0 0 1-.7 9z"
 static var _signs := {}
 static func sign_(n: String) -> Texture2D:
-	if not _signs.has(n): var i := Image.new(); i.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'><path d='%s'/></svg>" % ["3" if n in ["dots", "grip"] else "2", SIGNS[n]], 3.0); i.generate_mipmaps(); _signs[n] = ImageTexture.create_from_image(i)
+	if not _signs.has(n): var i := Image.new(); i.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'><path d='%s'/></svg>" % ["3" if n in ["dots", "grip", "warn"] else "2", SIGNS[n]], 3.0); i.generate_mipmaps(); _signs[n] = ImageTexture.create_from_image(i)
 	return _signs[n]
 static func mark(n: String, s := 17.0, c := DIM) -> TextureRect:
 	var r := TextureRect.new(); r.texture = sign_(n); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; r.custom_minimum_size = Vector2(s, s); r.modulate = c; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
@@ -251,7 +282,7 @@ class Ring extends Control:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := int(size.x * 0.27); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 ## An instrument of the main view, see shaders/gauge.gdshader. It is only touched when its value moves.
 class Gauge extends Control:
-	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME}
+	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME, FEATHER}
 	var value := 1.0; var shown := 1.0; var color := UI.BONE: set = _tint; var text := "": set = _say; var face := ColorRect.new(); var m := ShaderMaterial.new(); var l: Label
 	func _init(kind: int, s: Vector2, c: Color, fs := 0, ink := UI.BONE, o := {}) -> void:
 		custom_minimum_size = s; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.shader = load("res://shaders/gauge.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("kind", kind); m.set_shader_parameter("size", s); m.set_shader_parameter("value", 1.0); face.material = m; face.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(face); color = c; m.set_shader_parameter("color", c); for k in o: m.set_shader_parameter(k, o[k])
@@ -291,10 +322,13 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 class Keys extends Control:
 	const GAP := "     "
 	var text := "": set = _set_text
+	var only: Variant = null: set = _set_only   ## a String: that is drawn, and `text` still says all
 	var px := 14; var align := 0.0; var room := 0.0: set = _set_room; var _rows: Array = []; static var _re: RegEx
 	static func make(t: String, size := 14, side := 0.0) -> Keys: var k := Keys.new(); k.px = size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
 	func _ready() -> void: Pad.changed.connect(_fit)
 	func _set_text(t: String) -> void: if t != text: text = t; _fit()
+	func _set_only(t: Variant) -> void: if typeof(t) != typeof(only) or t != only: only = t; _fit()
+	func shows() -> String: return text if only == null else only
 	func _set_room(x: float) -> void: if absf(x - room) > 1.0: room = x; _fit()   ## where a long row breaks in two, between keys. 0: never
 	func _gh() -> float: return px * 1.45
 	func _lh() -> float: return maxf(UI.font("body", 500).get_height(px), _gh()) + 5.0
@@ -302,7 +336,7 @@ class Keys extends Control:
 	func _fit() -> void:
 		if _re == null: _re = RegEx.create_from_string("\\{(\\w+)\\}|[^{]+")
 		_rows.clear(); var W := 0.0; var fo := UI.font("body", 500)
-		for l in text.split("\n"):
+		for l in shows().split("\n"):
 			var row := []; var x := 0.0
 			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
 				var bit := []; var y := 0.0

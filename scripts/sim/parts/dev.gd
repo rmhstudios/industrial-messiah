@@ -7,23 +7,24 @@ const D := Data.DEV; const C := Cvars.CHEAT | Cvars.SERVER; const A := Cvars.ADM
 const CMDS := {
 	god = ["Toggle. Nothing hurts you, and you do not thirst.", C, ["player"], ""], buddha = ["Toggle. You are hurt, but never fall.", C, ["player"], ""], notarget = ["Toggle. Raiders and serpents do not notice you.", C, ["player"], ""],
 	kill = ["You fall.", S, ["player"], ""], hurtme = ["Hurts you.", C, ["", "player"], "<health>"], sethealth = ["Sets your health.", C, ["", "player"], "<health>"], drink = ["Your water is full again.", C, ["player"], ""],
-	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
+	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], arm = ["Gives you a weapon at a tier, 1 to 5.", C, ["weapon", "", "player"], "<weapon | all> [tier]"], imbue = ["Gives you an imbuement.", C, ["imbue", "player"], "<imbuement | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
-	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
 	ent_remove = ["Removes what you look at, or the one with that number.", C, [""], "[number]"], ent_remove_all = ["Removes all of a kind.", C, ["thing"], "<kind>"],
 	ent_fire = ["Tells something what to do. !picker is what you look at.", C, ["thing", "input", ""], "<kind | number | !picker> <input> [value]"], ent_teleport = ["Moves something to where you look.", C, [""], "<number>"],
 	ent_info = ["What is known of the thing or building you look at.", C, [""], "[number]"], ent_list = ["Everything that moves, or all of a kind.", C, ["thing"], "[kind]"],
 	build = ["Builds where you look, for nothing.", C, ["building", ""], "<building> [0 to 3 quarter turns]"], build_remove = ["Takes down the building you look at.", C, [""], "[number]"], build_repair = ["Mends the building you look at.", C, [""], "[number | all]"],
+	build_raise = ["Makes the building you look at another tier, for nothing.", C, ["", ""], "<tier> [number]"],
 	status = ["The world and who is in it.", S, [], ""], users = ["Names and numbers of the players.", S, [], ""], kick = ["Sends a player away.", A, ["player", ""], "<name | #number> [reason]"], say = ["Says something to everybody.", S, [""], "<text>"], save = ["Saves the world.", A, [], ""],
 	rcon = ["Runs a command on the host, for whoever knows the word.", S, [""], "<command>"]}
 ## name -> [default, help, flags, lowest, highest]. NAN: it is a text.
 const VARS := {
 	sv_cheats = ["0", "Allow cheats on server.", A | N, 0.0, 1.0], host_timescale = ["1", "How fast time goes by.", C | N, D.slow, D.quick], sv_freebuild = ["0", "Building, making and research cost nothing.", C | N, 0.0, 1.0],
 	ai_disabled = ["0", "Raiders, serpents and giants stand still.", C | N, 0.0, 1.0], sv_password = ["", "Password for friends who join.", A | N | Cvars.PROTECTED, NAN, NAN], hostname = ["", "Name of this world for others.", A, NAN, NAN]}
-const RULE := {pranks = "Players may carry, throw and sell each other.", plagues = "Plagues may come.", fruit_free = "Anyone may eat of the forbidden fruit, not only the host."}
+const RULE := {blades = "Friends may duel.", pranks = "Players may carry, throw and sell each other.", plagues = "Plagues may come.", fruit_free = "Anyone may eat of the forbidden fruit, not only the host."}
 const MOD := {machines = "Speed of machines.", streams = "0: streams, machines and power stand still.", digging = "Speed of harvesters, giants and spires.", harvesters = "Speed of harvesters and giants. 0: they fill no more.", strike = "Strength of eyes, bows and watchmen.",
 	sight = "How far watching eyes see.", market = "Goods the market takes before prices fall.", pace = "Speed of walking and running.", run = "0: nobody runs.", stores = "Room in the stores.", regrow = "Speed at which manna returns.", research = "Talents a technology costs.",
 	serpent_ears = "How soon noise calls serpents.", serpents = "0: noise calls no serpents.", raids = "How fast the houses grow angry, and how soon they come again. 0: no raid and no party comes.", contracts = "Speed of the clocks of contracts.", thirst = "Water you lose.", wane = "Speed at which curses pass. 0: they rest.",
@@ -43,11 +44,13 @@ static func _kinds(npc := false) -> Dictionary:
 	var r := {}
 	if not npc:
 		r = {harvester = {name = "Harvester", kind = "harvester", sub = ""}, thopter = {name = "Wheel of eyes", kind = "thopter", sub = ""}, airlifter = {name = "Cherub", kind = "airlifter", sub = ""}}
+		for k: String in Data.BIRDS: r[_bird(k)] = {name = Data.BIRDS[k].name, kind = k, sub = ""}
 		for k: String in Data.GIANTS: r[k] = {name = Data.GIANTS[k].name, kind = "harvester", sub = k}
 	r.worm = {name = "Serpent", kind = "worm", sub = ""}; r.old = {name = "Old serpent", kind = "worm", sub = "old"}
-	for k: String in Data.ENEMIES: r[k] = {name = Data.ENEMIES[k].name, kind = "enemy", sub = k}
+	for k: String in Data.ENEMIES: if not Data.ENEMIES[k].get("captain", false): r[k] = {name = Data.ENEMIES[k].name, kind = "enemy", sub = k}
 	for k: String in Data.BEASTS: r[k] = {name = k.capitalize(), kind = "beast", sub = k}
 	return r
+static func _bird(kind: String) -> String: return Cvars.slug(Data.BIRDS[kind].name)   # there is a dove among the beasts as well
 ## And what can only be found, told what to do or removed.
 static func _things() -> Dictionary:
 	return _kinds().merged({guard = {name = "Watchman", kind = "guard", sub = ""}, wreck = {name = "Lost harvester", kind = "wreck", sub = ""}, chariot = {name = "Chariot", kind = "chariot", sub = ""}, ark = {name = "Gopher ark", kind = "ark", sub = ""}})
@@ -61,6 +64,8 @@ static func table(list: String) -> Dictionary:
 		"building": var r := Data.BUILDINGS.duplicate(); r.erase("hub"); r.erase("hatch"); return r
 		"tech": return Data.TECHS
 		"gear": return Data.GEAR
+		"weapon": return Data.WEAPONS
+		"imbue": return Data.IMBUE
 		"gift": return Data.FRUIT.gifts
 		"plague": return Data.PLAGUE.names
 		"kind": return _kinds()
@@ -184,7 +189,7 @@ func _apply(name: String) -> void:
 	s.mods_changed()
 func _cheats(on: bool) -> void:
 	if on:
-		if not cheated and not _said: _said = true; s.toast("Cheats are allowed. Once somebody uses one, this world gives no more deeds", "bad")
+		if not cheated and not _said: _said = true; s.toast("Cheats on. Using one ends this world's deeds", "bad")
 		return
 	for k: String in c.vars: var v: Cvars.Var = c.vars[k]; if v.flags & Cvars.CHEAT and v.value != v.def: v.value = v.def; _apply(k)
 	god.clear(); buddha.clear(); unseen.clear(); s.emit.call("dev_do", ["cheats", false], 0)
@@ -218,11 +223,27 @@ func _equip(p: Sim.P, l: Array) -> void:
 	for k in l: if not s.has_gear(p, str(k)): s.gear.get_or_add(p.name, []).append(str(k)); s.fx("gear", p.pos, str(k))
 func _do_gear(q: Ask) -> void:
 	var k := pick(Data.GEAR, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "gear"); return
-	var p := _who(q, 1); if p: _equip(p, [k] if k != "" else Data.GEAR.keys()); _did(q)
+	var p := _who(q, 1); if p == null: return
+	_equip(p, [k] if k != "" else Data.GEAR.keys()); if k == "": _arm_all(p, 5)
+	_did(q)
+func _arm_all(p: Sim.P, t: int) -> void:
+	for w: String in Data.WEAPONS: s.parts.arms.equip(p, w, t)
+	for i: String in Data.IMBUE: s.parts.arms.gift(p, i)
+func _do_arm(q: Ask) -> void:
+	var w := pick(Data.WEAPONS, q.word(0)); var t := _num(q.word(1), 1.0, 5.0, 1.0); if w == "" and q.word(0) != "all" or is_nan(t): _usage(q, "arm"); return
+	var p := _who(q, 2); if p == null: return
+	for k: String in [w] if w != "" else Data.WEAPONS.keys(): s.parts.arms.equip(p, k, int(t))
+	_did(q)
+func _do_imbue(q: Ask) -> void:
+	var k := pick(Data.IMBUE, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "imbue"); return
+	var p := _who(q, 1); if p == null: return
+	for i: String in [k] if k != "" else Data.IMBUE.keys(): s.parts.arms.gift(p, i)
+	_did(q)
 func _do_impulse(q: Ask) -> void:
 	if q.word(0) == "": _usage(q, "impulse"); return
 	if q.word(0) != "101": _no(q, "Nothing answers impulse %s" % q.word(0).left(20)); return
-	var p := _who(q, 1); if p: _equip(p, Data.GEAR.keys()); p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; _did(q)
+	var p := _who(q, 1); if p == null: return
+	_equip(p, Data.GEAR.keys()); _arm_all(p, 5); p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; _did(q)
 
 # ---------------------------------------------------------------- of the world
 func _do_talents(q: Ask) -> void:
@@ -235,7 +256,7 @@ func _do_stock(q: Ask) -> void:
 func _do_research(q: Ask) -> void:
 	var k := pick(Data.TECHS, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "research"); return
 	var l := ([k] if k != "" else Data.TECHS.keys()).filter(func(t): return not s.techs.has(t)); if l.is_empty(): _no(q, "That is known already"); return
-	for t in l: s.techs[t] = true; if s.pin and s.pin[0] == t: s.pin = []
+	for t in l: s.techs[t] = true; s._reached("tech", t)
 	s.fx("research", Vector3.ZERO, str(l[0])); _did(q, Data.TECHS[k].name if k != "" else "%d technologies" % l.size())
 func _do_rank(q: Ask) -> void:
 	var n := _num(q.word(0), 0.0, Data.PROPHECIES.size() - 1.0); if is_nan(n): _usage(q, "rank"); return
@@ -268,6 +289,10 @@ func _do_raid(q: Ask) -> void:
 	var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), D.small, D.large, 1.0); if k == "" and q.word(0) != "" or is_nan(n): _usage(q, "raid"); return
 	if s.raid or s.calm(): _no(q, "A raid is under way" if s.raid else _calm()); return
 	s.start_raid(int(k) if k != "" else -1, n); _did(q)
+func _do_relation(q: Ask) -> void:
+	var k := pick(table("house"), q.word(0)); var n := _num(q.word(1), -100.0, 100.0, NAN); if k == "" and q.word(0) != "all" or is_nan(n): _usage(q, "relation"); return
+	for h in [int(k)] if k != "" else range(4): s.parts.wrath.move(h, n, "told")
+	_did(q, ", ".join(range(4).map(func(h): return "%s %d" % [Data.HOUSES[h].name.trim_prefix("House of "), s.rep[h]])))
 func _do_plague(q: Ask) -> void:
 	var g: Plagues = s.parts.plagues
 	if q.word(0) in ["end", "0"]:
@@ -296,7 +321,7 @@ func _do_land_wither(q: Ask) -> void: _land(q, 0.0)
 func _do_manna_regrow(q: Ask) -> void: s.spice.grow(1.0); _did(q)
 
 # ---------------------------------------------------------------- things
-static func _row(e: Sim.Ent) -> Dictionary: return _things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
+static func _row(e: Sim.Ent) -> Dictionary: return _things().get(e.sub if e.sub in Data.BIG or e.kind == "enemy" else _bird(e.kind) if Data.BIRDS.has(e.kind) else e.kind, {name = e.kind, kind = e.kind, sub = e.sub})
 func _all(d: Dictionary) -> Array: return s.ents.values().filter(func(e: Sim.Ent): return e.kind == d.kind and e.sub == d.sub)
 func _herd() -> NativeHerd: s.parts.beasts._open(); return s.parts.beasts.herd
 ## The nearest place where nothing stands, `gap` metres from everything that moves. INF: there is none.
@@ -338,7 +363,7 @@ func _make(d: Dictionary, at: Vector2) -> String:
 	var e := s.spawn(d.kind, to, d.sub); e.state = "idle"
 	match d.kind:
 		"harvester": e.maxhp = 600.0
-		"thopter": e.maxhp = Data.THOPTER.hp; e.y = s.terrain.height(to.x, to.y)
+		"thopter", "dove", "eagle": e.maxhp = Data.BIRDS.get(d.kind, Data.THOPTER).hp; e.y = s.terrain.height(to.x, to.y)
 		"enemy": e.maxhp = Data.ENEMIES[d.sub].hp * (1.0 + s.level * 0.07) * s.difficulty; e.house = s.raid.get("house", 0); e.state = "walk"
 	e.hp = e.maxhp; return ""
 ## It lies there as if the cherub had set it down, and the cherub comes with it.
@@ -407,7 +432,7 @@ func _fire(e: Sim.Ent, to: String, v: float) -> String:
 func _do_ent_teleport(q: Ask) -> void:
 	if q.word(0) == "": _usage(q, "ent_teleport"); return
 	var e := _ent(q); if e == null: return
-	var why := _taken(e); if why == "" and (e.kind in ["chariot", "airlifter", "guard"] or e.state in ["out", "land", "thrown", "roam"]): why = "It finds its own way"
+	var why := _taken(e); if why == "" and (e.kind in ["chariot", "airlifter", "guard"] or e.state in ["out", "land", "thrown", "seized", "roam"]): why = "It finds its own way"
 	if why != "": _no(q, why); return
 	var turn := e.yaw; var to := q.at
 	if Data.GIANTS.has(e.sub):
@@ -417,7 +442,7 @@ func _do_ent_teleport(q: Ask) -> void:
 	else:
 		to = _spot(to, 2.0 if e.kind == "enemy" else 9.0); if not to.is_finite(): why = "There is no room"
 	if why != "": _no(q, why); return
-	e.pos = to; e.yaw = turn; if e.kind == "thopter": e.y = s.terrain.height(to.x, to.y)
+	e.pos = to; e.yaw = turn; if Sim.lands(e): e.y = s.terrain.height(to.x, to.y)
 	if e.kind == "wreck": e.hopper = 0.0; s.wrecks[e.home] = [to, turn]
 	if Data.GIANTS.has(e.sub): e.dig = false; _rests(e)
 	elif e.kind == "harvester": e.dig = false; e.state = "seek" if e.auto else "idle"   # it was on its way somewhere, or stood at a mast to unload: there is none here
@@ -456,6 +481,12 @@ func _do_build_repair(q: Ask) -> void:
 	var l := s.fac.all.values().filter(func(b): return b.hp < b.maxhp) if q.word(0) == "all" else [_b(q)]; if l == [null]: return
 	for b: Factory.B in l: b.hp = b.maxhp; s._upd(b)
 	_did(q, "%d mended" % l.size())
+
+func _do_build_raise(q: Ask) -> void:
+	var n := _num(q.word(0), 1.0, 4.0); if is_nan(n): _usage(q, "build_raise"); return
+	var b: Factory.B = s.fac.all.get(_id(q.word(1)) if q.word(1) != "" else q.building); if b == null: _no(q, "There is no building with that number" if q.word(1) != "" else "Look at a building first"); return
+	var why := Trowel.why(b, int(n), Data.TECHS); if why != "": _no(q, why); return   # nothing has to be learned for a cheat
+	s.fac.refit(b, int(n)); s.parts.trowel._said([[b.id, int(n)]]); _did(q, "%s: %d" % [b.def.name, int(n)])
 
 # ---------------------------------------------------------------- of the server
 func _do_status(q: Ask) -> void:

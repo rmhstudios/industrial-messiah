@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
 # Giants and flight
 
-The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
+The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).
 
 ![The Leviathan, larger than the trees beside it](img/leviathan.jpg)
 
@@ -20,13 +20,13 @@ A crew can own one of each. You buy them at a landing flower, and they are set d
 | Health | 5200 | 2400 |
 | Way home | On its own feet or by air | On autopilot only by air |
 
-Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
+Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). The rates go by the [ground](manna-and-ranks.md#fertile-ground), and the autopilot favours fertile spots. You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
 
 ## Unloading
 
 Giants use no pads. Standing on rock within 140 m of the cottage, they empty their hold straight into your stores: the Behemoth 700 a second, the Leviathan 160. The Leviathan adds one residue for every refined manna. They also mend there.
 
-If your stores are full and you own a [trade mast](trade.md), the rest is sold abroad for 1 talent per raw and 6 per refined manna, twice that in a world that has grown. This does not lower market prices.
+If your stores are full and a [trade mast](trade.md) stands on the ground, the rest is sold abroad for 1 talent per raw and 6 per refined manna, twice that in a world that has grown. This does not lower market prices.
 
 ## The old serpent
 
@@ -37,7 +37,7 @@ A digging giant calls the old serpent. The time runs from when it was last set d
 | It comes after digging for | 4 to 6 minutes | 1.5 to 3 minutes |
 | Its bite | Takes 40 % of its health and 30 % of its hold. A hurt Behemoth walks slower | Destroys it |
 
-Nothing reaches a giant in the air, and it is not hunted on rock. More about the old serpent is in [Serpents](serpents.md#the-old-serpent).
+An ordinary [serpent](serpents.md) takes 380 health and 30 % of the hold from either giant with a bite. Nothing reaches a giant in the air, and it is not hunted on rock. A giant that is lost costs the full price again. More about the old serpent is in [Serpents](serpents.md#the-old-serpent).
 
 ## The cherub
 
@@ -51,10 +51,14 @@ Press L to call it. It comes for the giant you drive. If you drive none, it come
 - The flight takes 10 seconds, and another second for every 34 m.
 - From the grass it brings the giant to the rock by the cottage, from the rock to the nearest good field.
 - It carries one giant at a time. The other one waits, unless it is the one being hunted.
+- It needs free, flat rock near the cottage, 77 × 35 m for the Behemoth and 56 × 22 m for the Leviathan. Without it the giant *cannot land*.
+- You cannot get out of a giant while it hangs in the air.
 
 ## Giants on autopilot
 
 F switches the autopilot on. The giant then calls the cherub itself when it is full, when the field is bare and when the old serpent comes within about 200 m. If the cherub is busy, the Behemoth walks home. It also goes home when it has lost half its health. The Leviathan has to wait, so with both giants out it can be lost.
+
+You can keep a giant to one field, or close fields to both, see [Orders](harvesters.md#orders).
 
 ## Flying the cherub yourself
 
@@ -78,9 +82,17 @@ Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors
 | A and D | Sideways |
 | Mouse | Steer |
 | Space and Ctrl | Climb and descend |
-| E | Land and get out |
+| E | Get out. Land first, or you drop |
 
-It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, see [Forbidden fruit](forbidden-fruit.md).
+It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, and whoever is in the air has 20 seconds to come down, see [Forbidden fruit](forbidden-fruit.md).
+
+### Sending it home
+
+An empty wheel of eyes flies home by itself, from any distance. Press *Send home* beside it in the window of a landing flower, or press the wheel on the map.
+
+- It lands on the nearest free landing flower, or beside one if all are taken. Without any it comes down by the cottage.
+- Anybody in the crew can send any wheel, also one that a friend has just left.
+- It does not go while somebody sits in it, or under the curse of Exile.
 
 ## Taking friends along
 
@@ -90,11 +102,12 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Great eagle | 1, see [Birds](birds.md) |
 | Cherub | 3 |
 | Leviathan | 6 |
 | Serpent | 4, see [Serpents](serpents.md#friends-on-its-back) |
 | Behemoth | Everybody walks on its [deck](behemoth-village.md) |
 
-They keep their hands free and can get off with E at any time.
+They need free hands to get on: no building plan, and nobody on the shoulder. Once on, they can fight, and they can get off with E at any time. Whoever leaps off keeps the speed. Serpents and raiders do not go for those who ride along or stand on the deck. Raiders can still hit whoever sits at the wheel.
 
-[All pages](README.md) · [Harvesters](harvesters.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)
+[All pages](README.md) · [Harvesters](harvesters.md) · [Silver dove and great eagle](birds.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)

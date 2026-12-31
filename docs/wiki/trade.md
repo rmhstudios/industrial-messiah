@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](houses-and-raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
@@ -29,6 +29,14 @@ For one person that most is reached at 156 refined manna a minute, 122 pots of m
 
 **What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
 
+## What is not for sale
+
+*All* sells a good down to the number in the field *Keep* beside it. Type how many shall stay, up to 999,999. The number is the same for the whole crew and is saved with the world.
+
+- What your [goals](research.md#goals) take is kept as well. A flag beside the field shows how many that is.
+- The buttons 1, 50 and 500 sell what they say, also from what is kept.
+- It holds for *All* alone. Wellhouses, building, contracts and the Tower of Babel take what they need. What a [wellhouse](factory.md#stores) leaves is set there.
+
 ## Buying
 
 The market sells iron plates, copper wire, gearsets and glass for four times their full price. That price never moves. What you buy has to fit into your stores.
@@ -56,7 +64,7 @@ From rank 3 on you are now and then told a dream when you wake in bed. It hints 
 
 1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after a fall or come into the world. Being called forth by a friend is not waking in bed.
 2. **Read it.** Each of the two goods has a riddle. The words stand in the market for the whole crew until it is all over.
-3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but keep them.
+3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but do not sell: a number under *Keep* stops *All* from it.
 4. **Sell in the famine.** Then come the seven lean years, another 14 minutes in which both sell for three times their usual price, marked *famine*.
 
 - In the lean years the price falls sooner while you sell: alone the market takes half as much of these two as usual, with four of you a third, with eight about a quarter.
@@ -82,12 +90,12 @@ A friend who lies in a stream can be sold here as well, see [Pranks and rescue](
 From rank 2 on a house sends an offer every 5 to 9 minutes, up to three at a time. You find them in the market under *Contracts*.
 
 1. **Accept** within 10 minutes. An offer that you let pass costs nothing.
-2. **Deliver** within 20 minutes. All of it has to lie in your stores at once, and you can deliver from anywhere.
+2. **Deliver** within 20 minutes, from anywhere. It takes what lies in your stores, as often as you like, until the order is full. Then the house pays.
 
 - A contract pays 1.6 times the full price of the goods and does not lower the market price. For a flooded good that is much more than the market gives.
 - Each house asks for goods from [its own list](houses-and-raids.md#the-four-houses) of which you have made more than 30. If there are none, it asks for plates or gearsets.
 - It wants 20 pieces and 6 % of all you ever made of that, but never more than half the depth in the [list of items](items-and-recipes.md#items).
-- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8 and [angers the house](houses-and-raids.md#what-angers-them).
+- Filled, it raises your standing with the house by 10. Accepted and not filled, it lowers it by 8 and [angers the house](houses-and-raids.md#what-angers-them). What you delivered comes back as far as your stores have room.
 
 ## Gifts and standing
 

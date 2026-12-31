@@ -58,7 +58,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, temple = 1.0, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, shaft = 0.5, pillar = 2.7, hoist = 1.4, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
+const TOP := {law = 2.3, shack = 2.7, bed = 0.55, tent = 2.2, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, temple = 1.0, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, shaft = 0.5, pillar = 2.7, hoist = 1.4, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -67,7 +67,8 @@ const BODY := ["derrick/drill", "miner/drill", "thumper/ram", "turret/head", "ga
 ## pieces of it that are as thin as a leaf.
 const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "bloom", "petal", "petalwhite", "frond", "bough", "boughrose", "halo", "flame", "water", "spice"],
 	some = ["airfield/glow", "airfield/white", "dock/lilac", "dock/peach", "dock/white", "generator/glow", "mast/cloth2", "mast/hull", "mast/sail", "reactor/glow", "shack/sail", "shack/white", "statue/sail", "statue/sun", "statue/white", "turret/lilac", "turret/peach", "turret/white",
-		"field/tawny", "field/duck", "field/eye", "vineyard/gut", "vineyard/hull2", "hive/hull2", "hive/lilac", "table/band"],
+		"field/tawny", "field/duck", "field/eye", "vineyard/gut", "vineyard/hull2", "hive/hull2", "hive/lilac", "table/band",
+		"tent/quilt", "tent/cloth2", "tent/cloth", "tent/clayslip", "tent/wool", "tent/twig", "tent/leather", "tent/gild", "tent/fawn", "tent/russet", "tent/sail"],   # nobody is ever caught in a tent
 	thin = ["stem", "statue/lilac"]}
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
@@ -286,6 +287,9 @@ const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0
 ## that frees them, horn: metres at which a ram's horn does, kneel: seconds its rider kneels for it. cough: m/s at which they fly out. seat, places: the first seat
 ## in there and how many. blow: seconds between blows on the wall. grace: seconds afterwards in which no serpent hurts them. slime: seconds it clings to them, drip: and drips from them. deep: metres under the ground at which a player's machine builds the belly.
 const JONAH := {time = 50.0, slow = 0.5, near = 90.0, harm = 80.0, horn = 60.0, kneel = 2.0, cough = 12.0, seat = 100, places = 8, blow = 0.5, grace = 4.0, slime = 20.0, drip = 12.0, deep = 14.0}
+## The tent in the field, see the part `tent`. All in metres. reach: from its side to whoever makes it theirs. rises: a serpent that comes up so near
+## flattens it, passes: so near does a rogue one that only goes by. raiders: a party that comes so near goes for it.
+const TENT := {reach = 6.0, rises = 16.0, passes = 7.0, raiders = 45.0}
 ## Whoever falls beside a friend. soon: seconds until they are up in their bed if nobody can come, and until a serpent lets go of everybody when all are swallowed, wait: if somebody can. bed, home: metres from a bed and from the
 ## cottage where they are called forth. kneel, here: seconds a friend kneels for that, and to raise them where they fell. reach: metres from the body, clear: no enemy
 ## may stand so near it. hp, hp_here, share: health they rise with, and what is left of the pack where they fell. linen: seconds they wear it. offer: seconds until waking
@@ -426,6 +430,7 @@ const BUILDINGS := {
 	door = {name = "Doorway", cat = "Base", size = 1, hp = 420, power = 0, kind = "shell", layer = 2, cost = {plate = 3}, desc = ""},
 	roof = {name = "Roof garden", cat = "Base", size = 1, hp = 400, power = 0, kind = "shell", layer = 1, cost = {plate = 1}, desc = "Falls once no wall holds it."},
 	bed = {name = "Bed", cat = "Base", size = 1, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, cost = {plate = 8}, desc = "You wake here after a fall. Raiders leave it alone."},
+	tent = {name = "Tent", cat = "Base", size = 2, hp = 60, power = 0, kind = "tent", place = "solid", even = 1.2, one = true, cost = {plate = 6}, desc = "You wake here after a fall. The crew has one, and pitching it again moves it. Serpents and raiders tear it down."},
 	rack = {name = "Shelves", cat = "Base", size = 1, hp = 100, power = 0, kind = "rack", store = 300.0, reach = 6.0, safe = true, indoor = true, cost = {plate = 15}, desc = "+300 company storage for every item. Raiders leave it alone."},
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Scriptorium", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
@@ -757,7 +762,7 @@ const ALERT := {gap = 0.05, pins = 6}
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch", "temple", "shaft", "pillar", "hoist"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "tent", "statue", "room", "track", "beacon", "stop", "harbour", "hatch", "temple", "shaft", "pillar", "hoist"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## The caverns, see the part `caverns`. aside: tiles they lie beside the planet, half: metres from their middle to the edge. may: what can be built down there.
 ## shaft: blows of a pick until it is open, for all of you together. blows: until a tile of rock is gone, dark: what one counts where no lamp burns, reach: metres to the rock.

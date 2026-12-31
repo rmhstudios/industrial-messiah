@@ -249,6 +249,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 		var p := _crew(b.at); b.idle = 0.0 if p else b.idle + dt; if p and p.vehicle: b.after = p.vehicle
 		for e in L: e.goal = p.p2() if p else e.pos; e.reach = 1.5
 	else: b.idle += dt
+	if not h and b.state == "go": _camp(b, L)
 	if b.idle > W.linger or b.t > W.stay and not b.hold: b.state = "leave"; b.t = W.away; return
 	if b.state == "lie":
 		for e in L: e.goal = e.pos; e.reach = 1.0; if h and e.pos.distance_to(h.pos) < W.lie: b.state = "go"; b.t = 0.0
@@ -257,6 +258,12 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 			var hull: Vector2 = Data.GIANTS[h.sub].half if Data.GIANTS.has(h.sub) else Vector2.ZERO; var f := Vector2(-sin(h.yaw), -cos(h.yaw))
 			e.goal = h.pos + f * clampf((e.pos - h.pos).dot(f), 8.0 - hull.y, hull.y - 10.0) if hull else h.pos; e.reach = hull.x + 2.0 if hull else 5.0
 			if b.hold.is_empty() and Sim.on_foot(e) and e.state != "thrown" and Sim.gap("harvester", h.sub, h.pos, h.yaw, e.pos) < W.cast: _cast(id, b, h)
+
+## With no harvester to take, a tent in the field that they come near is what they go for: whoever stands before them they fight first, see native/src/foes.rs.
+func _camp(b: Dictionary, L: Array) -> void:
+	for t: Factory.B in s.fac.of("tent"):
+		if t.center().distance_to(b.at) > Data.TENT.raiders: continue
+		b.idle = 0.0; for e: Sim.Ent in L: e.reach = 0.0; e.tid = t.id
 
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.

@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/client/chart.gd Data.LAZARUS Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd scripts/client/chart.gd Data.LAZARUS scripts/sim/parts/tent.gd scripts/client/features/tent.gd Data.TENT Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
 # Staying alive
 
 Serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -39,11 +39,11 @@ Beds and shelves can only stand in a finished room.
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on. A bed you build is yours at once. When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
+Press E on a bed to wake there from now on. A bed you build is yours at once. Far from home, pitch a [tent](#a-tent-in-the-field). When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
 
 ## Dying and waking
 
-**Alone, or when everybody has fallen**, you wake after 8 seconds in your bed or beside the cottage, with full health. The pack is lost.
+**Alone, or when everybody has fallen**, you wake after 8 seconds before your tent, in your bed or beside the cottage, with full health. The pack is lost.
 
 **With a friend still standing** you lie where you fell for up to 120 seconds, with your pack.
 
@@ -54,6 +54,27 @@ Press E on a bed to wake there from now on. A bed you build is yours at once. Wh
 | You give up with E, or time runs out | 100 | lost |
 
 While a raider or a surfaced serpent is within 12 m, nobody can be raised where they lie. By a bed or the cottage they can. Gear, talents, stores and research are never lost. More on this in [Pranks and rescue](pranks-and-rescue.md).
+
+## A tent in the field
+
+![A light linen tent with a blue hem on the rock of an outpost, its way in tied back over a mat and a rolled blanket](img/tent.jpg)
+
+Pitch a **Tent** from the [build menu](buildings.md) on any flat rock, however far from your landing. It needs no research.
+
+- Whoever pitches it wakes before it after a fall, and when they join. Others press **E** at it: *Wake here*.
+- The crew has one. Pitching it again moves it, and the old one gives its price back. Those who woke at it wake at the new one.
+- Your bed at home stays yours. Make a bed yours (**E**) and you give up the tent.
+- When it is gone, everybody wakes in the bed they had before.
+- It is no bed for rooms or [dreams](trade.md#seven-fat-years-seven-lean), and nobody is [raised](pranks-and-rescue.md) by it as by a bed.
+
+It is torn down by:
+
+| What | How near |
+|---|---|
+| Raiders of a [party](houses-and-raids.md) that have no harvester to take | within 45 m |
+| Raiders of a [raid](raids.md) | when it is the nearest thing for them to burn |
+| A [serpent](serpents.md) that comes up | within 16 m |
+| A rogue serpent that only goes by | within 7 m |
 
 ## Safe ground
 

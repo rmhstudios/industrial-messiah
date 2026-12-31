@@ -361,6 +361,7 @@ func _use() -> void:
 		"stores": w.hud.open("stores")
 		"station": w.hud.open_station(target.b)
 		"bed": Net.send("bed", [target.b.id])
+		"tent": w.feature("tent").wake_here(Net.send("tent", [target.b.id]))
 		"mend": Net.send("mend"); kneel_t = 0.9
 		"tow": Net.send("tow", [target.id])
 		"thump": Net.send("thump", [target.b.id])
@@ -1033,7 +1034,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 const ARM := 60.0      ## metres from your body to where you may build, as Sim._build has it
-const WORK := ["deposit", "mend", "tow", "thump", "bed", "tend", "feast"]   ## what nobody does with full hands
+const WORK := ["deposit", "mend", "tow", "thump", "bed", "tent", "tend", "feast"]   ## what nobody does with full hands
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var ray := sky.ray(); var o := ray[0]; var d := ray[1]; var fly := sky.on(); var hit: Vector3 = w.terrain.nat.raycast(o, d, Data.SKY.sight if fly else 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < ARM else Vector3.INF
@@ -1081,6 +1082,7 @@ func _aim() -> void:
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
+			elif b.kind == "tent": target.merge(w.feature("tent").offer(b), true)
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
@@ -1186,7 +1188,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(w.outlay(build, w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)))))   # over track that is there it goes on for nothing
 	_tint()
 	if rails: return
 	for i in _ghosts.size():

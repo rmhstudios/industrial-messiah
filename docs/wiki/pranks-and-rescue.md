@@ -70,7 +70,7 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 
 ## Fallen
 
-**Nobody else stands:** you wake after 8 seconds in your bed, or in the cottage if you have none. You keep your gear and lose your pack.
+**Nobody else stands:** you wake after 8 seconds before your [tent](staying-alive.md#a-tent-in-the-field), else in your bed, or in the cottage if you have none. You keep your gear and lose your pack.
 
 **A friend stands:** you lie there with your pack for 2 minutes and can be saved. After that you wake in bed without your pack. *Wake in your bed* (**E**) does the same at once, from 8 seconds after the fall.
 

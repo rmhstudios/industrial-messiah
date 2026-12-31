@@ -3040,5 +3040,43 @@ def potter(M):
     # the shelf behind, with two who are still soft
     M.box('leather', (1.55,-2.10,.2), (2.35,.85,.62), bevel=.04); M.box('clayslip', (1.55,-2.10,.82), (2.50,.98,.08), bevel=.02)
     for i, px in enumerate((.85,1.62,2.35)): clay_figure(M, (px,-2.10,.90), (.92,.98,.80)[i], False, True)
+@model
+def tent(M):
+    """A light linen tent for one or two, pitched in the field: two short poles, a ridge that sags, one flap tied back. Bone linen with one
+    blue hem, so that nobody takes it for the goat hair of the houses' camps. 4 by 4 m, the way in looks to +y."""
+    from camps import drape, pole, rope, peg
+    M.fine = 9; M.floor = .5; W, Y0, Y1 = 1.42, -1.25, 1.20
+    top = lambda u: 1.72+.28*u-.13*sin(u*pi)                      # the ridge, higher at the way in, hanging between the poles
+    def skin(u, v):   # u from the back to the front, v from the ground on the left over the ridge to that on the right
+        t = 2*v-1; a = abs(t); h = top(u); w = W*(.94+.10*u)*(1+.05*sin(u*pi)*(a > .99))
+        return Vector((math.copysign(w*a, t), Y0+(Y1-Y0)*u+.06*sin(a*pi)*(2*u-1), h*(1-a)**1.0-.17*sin(a*pi)*(.7+.5*sin(u*pi))-.07*a**6*sin(u*pi*6)**2+.02*sin(u*17)*sin(a*pi)-.04*(a > .99)))
+    n, m = 12, 20
+    drape(M, skin, [i/n for i in range(n+1)], [j/m for j in range(m+1)], lambda i, j: 'cloth2' if j in (1, m-2) else 'quilt', 'clayslip', (0,0,1), .03, 'cloth2')
+    def back(u, v):   # u across, v from the ground up to the roof
+        e = skin(0, u); return Vector((e.x, e.y-.07*sin(v*pi)*sin(u*pi), -.1+(e.z+.1)*v))
+    drape(M, back, [i/m for i in range(m+1)], [0,.25,.5,.75,1], lambda i, j: 'cloth2' if i in (1, m-2) else 'quilt', 'clayslip', (0,-1,0), .03, 'quilt')
+    def edge(s, v): return W*1.04*s*(1-v), -.1+(top(1)+.08)*v    # the roof's edge at the way in, at the height v of the way to the apex
+    keys = {-1: ((0,.10),(.25,.20),(.5,.42),(.75,.68),(1,1.)), 1: ((0,.42),(.22,.34),(.44,.17),(.70,.44),(1,1.))}   # how much of the half each flap covers: one hangs, one is tied
+    def cover(s, v):
+        K = keys[s]
+        for (a, p), (b, q) in zip(K, K[1:]):
+            if v <= b: t = (v-a)/(b-a); return p+(q-p)*t*t*(3-2*t)
+        return 1.
+    for s in (-1, 1):
+        def flap(u, v, s=s):   # u from the roof's edge to the free one
+            x, z = edge(s, v); k = cover(s, v); xx = x*(1-u*k); return Vector((xx, Y1+.03+(.10 if s < 0 else .20)*u*(1-v)+.05*sin(u*k*14+v*3)*(1-v)*u, z-.04*sin(u*pi)*(1-v)*(v > 0)))
+        drape(M, flap, [0,.2,.4,.6,.8,.9,1], [j/12 for j in range(13)], lambda i, j: 'cloth2' if i == 5 else 'quilt', 'clayslip', (0,1,0), .025, 'cloth2')
+    x, z = edge(1, .44); y = Y1+.20*.56+.02; k = cover(1, .44)
+    M.tube('cloth2', [Vector((x*(1+.04), y-.09, z+.02)), Vector((x*(1-k*.5), y+.07, z-.02)), Vector((x*(1-k)-.05, y+.02, z-.01))], .035, 6)   # the band that holds it
+    for y, u in ((Y0-.05, 0), (Y1+.10, 1)):
+        h = top(u); pole(M, 'twig', (0, y, -.3), (0, y, h+.20), .062, .048, 8, .008, 4, u); M.ball('gild' if u else 'twig', (0, y, h+.23), .065, seg=12)
+    M.tube('wool', [skin(i/16, .5)+Vector((0,0,.035)) for i in range(17)], .022, 6)
+    for a, p in (((0,Y0-.05,top(0)+.08),(0,-1.98,0)), ((0,Y1+.10,top(1)+.08),(-.95,1.92,0)), ((0,Y1+.10,top(1)+.08),(.95,1.92,0))): rope(M, a, Vector(p)+Vector((0,0,.10)), .06); peg(M, p, a)
+    for s in (-1, 1):   # the sides are drawn out, so that the roof does not flap
+        for u in (.10, .90): a = skin(u, .5+s*.27); p = Vector((s*1.93, a.y+(u-.5)*.55, 0)); rope(M, a, p+Vector((0,0,.10)), .03); peg(M, p, a); M.ball('cloth2', a, .05, seg=10)
+    M.box('fawn', (0,-.05,-.03), (1.70,2.15,.07), bevel=.025); M.box('russet', (0,-.05,-.02), (1.36,1.82,.075), bevel=.015); M.box('quilt', (0,-.05,-.01), (1.08,1.52,.078), bevel=.01)   # the mat
+    M.lathe('sail', (-.68,-.72,.21), [(.02,0),(.14,0),(.17,.04),(.17,.86),(.14,.90),(.02,.90)], 16, rot=(0,90,0))   # the blanket, rolled up
+    for q in (-.44, .0): M.lathe('wool', (q,-.72,.21), [(.172,0),(.185,.02),(.172,.05)], 16, rot=(0,90,0))
+    M.ball('cloth', (.28,-.80,.12), .24, (1.35,.85,.42), 16)   # and a pillow
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

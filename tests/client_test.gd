@@ -3071,6 +3071,17 @@ func test_pins_guess() -> void:
 	ok(f.rows.size() == 1 and f.spots().is_empty(), "at once, but not to be pressed yet"); f.on("pins", [[], f._asked - 1]); ok(f.rows.size() == 1, "an older word"); f.on("pins", [[[4, Vector2(9, 9), "Mine", "flag", true, "unit", true]], f._asked]); ok(f.rows[0][0] == 4 and f.spots().size() == 1, "the host's own"); f.drop(4); ok(f.rows.is_empty(), "gone at once")
 	f.hello({rows = [[4, Vector2.ZERO, "", "eye", false, "x", false]]}); f.chase(4); f.hello({}); ok(f.rows.is_empty() and f.follow == 0, "a world without any"); Net.multiplayer.multiplayer_peer = line; Net.sim = s; leave(w)
 
+## The plan of a tent says that it moves the one that stands, and asks only for what that costs. Where you look at it, it says whose it is.
+func test_tent_seen() -> void:
+	var w := world(true); await frames(2); var f: Feature = w.feature("tent"); var s: Sim = Net.sim; var c := w.terrain.outposts[1]; var t := Vector2i.MAX
+	for i in 900:
+		var q := Factory.tile(w.terrain.at(c + Vector2.from_angle(i * 2.4) * sqrt(float(i)))); if s.fac.can_place("tent", q) == "": t = q; break
+	ok(t != Vector2i.MAX and f.ghost_word("tent", c) == "", "the first one moves nothing"); s.players[1].pos = w.terrain.at((Vector2(t) + Vector2(6, 1)) * Data.TILE); Net.send("build", ["tent", t, 0]); await frames(3)
+	ok(w.fac.of("tent").size() == 1 and f.mine() and f.ghost_word("tent", c) == "moves the tent" and f.ghost_word("bed", c) == "", "the next one does")
+	var o: Factory.B = w.fac.of("tent")[0]; var z = w.feature("lazarus"); w.player.dead = true; z.bodies[w.my_id] = true; z._lain = 99.0; ok(z.offer().get("text") == "Wake at the tent", "not in a bed: %s" % z.offer()); w.player.dead = false; z.bodies.clear(); ok(f.offer(o) == {use = "", text = "You wake here"}, "yours: %s" % f.offer(o)); f.names = []; ok(f.offer(o).use == "tent" and f.offer(o).text == "Wake here", "not yours")
+	ok(w.outlay("tent", {plate = 6}).plate == 0 and w.outlay("bed", {plate = 8}).plate == 8, "it costs nothing to move"); w.st.storage.plate = 0; ok(w.cant_afford(w.outlay("tent", w.build_cost("tent"))) == "" and w.cant_afford(w.build_cost("tent")) != "", "also with empty stores")
+	leave(w)
+
 func test_recall() -> void:
 	var s := Sim.new(5); var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
 	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()

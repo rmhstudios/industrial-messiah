@@ -8337,3 +8337,67 @@ func test_contract_meant() -> void:
 	s.contracts = [c.call("plate", 5, true), c.call("gear", 7, true)]; for p in [1, 2]: s.request(p, "deliver", [0, "plate", 0])
 	ok(s.contracts.size() == 1 and s.contracts[0].item == "gear" and s.storage.gear == 1000 and s.storage.plate == 995, "both pressed it, and only that one is filled: %s" % [s.contracts])
 	s.contracts = [c.call("gear", 7, false)]; s.request(1, "accept", [0, "plate", 0]); ok(not s.contracts[0].on, "nor is another accepted"); s.request(1, "accept", [1, "gear", 0]); ok(s.contracts[0].on, "it moved up: still the one"); s.request(1, "deliver", [0]); ok(s.contracts.is_empty(), "without a name, as older games ask")
+
+# ---------------------------------------------------------------- the tent in the field
+## A spot on a rock outpost where a tent can stand, `off` metres and more from its middle.
+func tent_spot(s: Sim, off := 0.0, outpost := 1) -> Vector2i:
+	var c := s.terrain.outposts[outpost]
+	for i in 900:
+		var t := Factory.tile(s.terrain.at(c + Vector2.from_angle(i * 2.4) * (off + sqrt(float(i)))))
+		if s.fac.can_place("tent", t) == "" and s.fac.can_place("tent", t + Vector2i(3, 0)) == "": return t
+	ok(false, "a spot for a tent"); return Vector2i.ZERO
+## A has a bed at home and pitched the tent in the field, B stands beside it. -> [sim, A, B, the tent, what was said: [text, peer]]
+func tent_camp() -> Array:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
+	var a := s.join(1, "Ada"); var b := s.join(2, "Ben"); var bed := s.fac.add("bed", Vector2i(30, 30), 0); s.request(1, "bed", [bed.id]); s.request(2, "bed", [bed.id])
+	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; a.pos = s.terrain.at(at + Vector2(5, 0)); b.pos = s.terrain.at(at + Vector2(0, 4)); s.request(1, "build", ["tent", t, 0]); said.clear()
+	return [s, a, b, s.fac.of("tent")[0] if s.fac.of("tent") else null, said]
+## Falls, and says where they rise.
+func tent_rises(s: Sim, p: Sim.P) -> Vector2: p.hp = 100.0; s.parts.lazarus.risen(p); s.kill_player(p); p.dead = 0.05; s._players(0.1); return p.p2()
+static func tent_told(said: Array, what: String, peer: int) -> int: return said.filter(func(q): return q[0] == what and q[1] == peer).size()
+func test_tent_pitched() -> void:
+	var s := sim(); s.raid_t = 1e9; var p := s.join(1, "Ada"); var sand := Data.erg_center(0); p.pos = s.terrain.at(sand); s.request(1, "build", ["tent", Factory.tile(p.pos), 0]); ok(s.fac.of("tent").is_empty(), "not on grass")
+	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; ok(at.distance_to(s.home()) > Data.PLATEAU_R, "far from the landing, %.0f m" % at.distance_to(s.home())); p.pos = s.terrain.at(at + Vector2(5, 0)); s.storage.plate = 6; s.request(1, "build", ["tent", t, 0])
+	var first: Factory.B = s.fac.of("tent")[0] if s.fac.of("tent") else null; ok(first != null and s.storage.plate == 0 and s.parts.tent.sleepers == ["Ada"], "pitched on rock, and it is where Ada wakes")
+	ok(s.fac.nat.lured(at.x, at.y) != first.id, "no serpent is drawn to it")
+	s.request(1, "build", ["tent", t + Vector2i(3, 0), 1]); var l := s.fac.of("tent"); ok(l.size() == 1 and l[0].pos == t + Vector2i(3, 0) and s.storage.plate == 0 and s.ruins.is_empty(), "moved, with empty stores: the old one gave its price back")
+	s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); ok(s.fac.of("tent")[0].rot == 1, "not onto itself")
+	s.request(1, "undo", []); ok(s.fac.of("tent").is_empty() and s.storage.plate == 6, "taken back, and nobody gained: %d" % s.storage.plate)
+	s.request(1, "remove", [0]); s.request(1, "build", ["tent", t, 0]); s.request(1, "remove", [s.fac.of("tent")[0].id]); s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); s.request(1, "undo", []); s.request(1, "undo", [])
+	ok(s.fac.of("tent").size() <= 1, "never two of them")
+func test_tent_waking() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var said: Array = q[4]; var part: Tents = s.parts.tent
+	var bed: Factory.B = s.fac.of("bed")[0]; ok(s.beds.Ada == bed.id and s.beds.Ben == bed.id, "the beds at home stay theirs")
+	var up := tent_rises(s, a); ok(up.distance_to(t.center()) < 4.0 and Factory.gap(t, up) > 0.0, "Ada rises before the tent: %.1f m" % up.distance_to(t.center())); ok(tent_rises(s, b).distance_to(bed.center()) < 1.0, "Ben in the bed: the tent is Ada's so far")
+	b.pos = s.terrain.at(t.center() + Vector2(40, 0)); s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada"], "not from 40 m"); b.pos = s.terrain.at(t.center() + Vector2(0, 4))
+	for bad: Array in [[], [null], ["x"], [1e18], [bed.id], [t.id, 1]]: s.request(2, "tent", bad); ok(part.sleepers == ["Ada"], "%s is no tent" % [bad])
+	s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada", "Ben"] and tent_rises(s, b).distance_to(t.center()) < 4.0, "Wake here")
+	s.request(2, "bed", [bed.id]); ok(part.sleepers == ["Ada"] and tent_rises(s, b).distance_to(bed.center()) < 1.0, "a bed chosen gives the tent up"); b.pos = s.terrain.at(t.center() + Vector2(0, 4)); s.request(2, "tent", [t.id])
+	ok(not s.parts.lazarus.place(t.center()), "nobody is called forth there as at a bed")
+	said.clear(); s.request(1, "remove", [t.id]); run(s, 0.5); ok(s.fac.of("tent").is_empty() and part.sleepers.is_empty() and tent_told(said, "The tent is torn down", 1) == 1 and tent_told(said, "The tent is torn down", 2) == 1, "told once each: %s" % [said])
+	run(s, 1.0); ok(tent_told(said, "The tent is torn down", 1) == 1, "and not again"); ok(tent_rises(s, a).distance_to(bed.center()) < 1.0 and tent_rises(s, b).distance_to(bed.center()) < 1.0, "everybody wakes in the bed they had")
+	ok(Data.TABLET_NOT.has("tent"), "no tablet carries one")
+func tent_worm(s: Sim, far: float, state: String, rogue := false) -> Sim.Ent:
+	var t: Factory.B = s.fac.of("tent")[0]; var e := s.spawn("worm", t.center() + Vector2(far, 0)); e.state = state; e.rogue = rogue; e.hp = 1e6; e.maxhp = 1e6; return e
+func test_tent_serpent() -> void:
+	var T := Data.TENT; var q := tent_camp(); var s: Sim = q[0]; var t: Factory.B = q[3]
+	for c: Array in [[T.rises + 2.0, "emerge", false], [T.passes + 2.0, "approach", true], [3.0, "approach", false], [3.0, "circle", false]]:
+		var e := tent_worm(s, c[0], c[1], c[2]); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "it stands %.0f m from one that does %s" % [c[0], c[1]]); s.ents.erase(e.id)
+	s.rules.serpents = "none"; var still := tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "with serpents off none tears it down"); s.ents.erase(still.id); s.rules.serpents = "usual"
+	tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id) and s.ruins.is_empty(), "one that rises 12 m off flattens it"); s.parts.tent.tick(0.1); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears")
+	q = tent_camp(); s = q[0]; t = q[3]; tent_worm(s, 5.0, "approach", true); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id), "a rogue one only has to go by")
+## Raiders of a party that comes near go for it, with their own hands and as `native/src/foes.rs` leads them.
+func test_tent_raiders() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var w: Wrath = s.parts.wrath; a.pos = s.terrain.at(s.home()); b.pos = a.pos
+	var at := t.center() + Vector2(14, 0); var id := w.muster("party", 0, at, 3.0, {only = "raider", spread = 2.0}); w.bands[id].merge({state = "go", idle = 0.0, after = 0, lie = false}, true)
+	for i in 300: if s.fac.all.has(t.id): s.tick()
+	ok(not s.fac.all.has(t.id), "torn down"); run(s, 0.3); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears"); ok(tent_rises(s, a).distance_to((s.fac.of("bed")[0] as Factory.B).center()) < 1.0, "who now rises in the bed")
+func test_tent_kept() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; s.request(2, "tent", [t.id]); var part: Tents = s.parts.tent
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var again := Sim.from_save(d.duplicate(true)); ok(again.parts.tent.sleepers == ["Ada", "Ben"] and again.fac.of("tent").size() == 1, "saved and opened")
+	var heard := []; again.emit = func(m, x, to := 0): if m == "toast": heard.append([x[0], to])
+	var a2 := again.join(1, "Ada"); ok(a2.p2().distance_to(t.center()) < 4.0, "who comes into the world wakes there")
+	again.take_down(again.fac.of("tent")[0]); run(again, 0.3); ok(tent_told(heard, "The tent is torn down", 1) == 1 and again.parts.tent.untold.keys() == ["Ben"], "Ben is away")
+	var later := Sim.from_save(bytes_to_var(var_to_bytes(again.to_save()))); later.emit = again.emit; heard.clear(); later.join(2, "Ben"); later.greeted(2); later.greeted(2); ok(tent_told(heard, "The tent is torn down", 2) == 1 and later.parts.tent.untold.is_empty(), "and hears it once, when he is back: %s" % [heard])
+	for bad: Dictionary in [{sleepers = 3}, {sleepers = [1, "", "x".repeat(99), null]}, {untold = [1]}, {untold = {"Ben": 4, 5: Vector2.ZERO, "Cy": Vector2(NAN, 0)}}, {at = "x"}]:
+		part.take(bad); ok(part.sleepers.is_empty() and part.untold.is_empty(), "%s is nothing" % [bad])

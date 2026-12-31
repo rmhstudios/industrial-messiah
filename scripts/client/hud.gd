@@ -557,7 +557,7 @@ func pad_back() -> void:
 	elif UP.has(tab): open(UP[tab])
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
-const READS := ["deeds", "chronicles", "recipes", "tidings"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
+const READS := ["deeds", "chronicles", "recipes", "tidings", "wiki"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
 ## Nobody else can be here, so the world may wait for you: while the menu is open, or until the controller is back.
 static func alone() -> bool: return Net.sim != null and not Net.online
 static func _may() -> bool: return alone() and not (is_instance_valid(Loading.now) and Loading.now.visible)   # the cover over a world being made could not lift

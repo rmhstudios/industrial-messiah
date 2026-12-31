@@ -8,10 +8,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden. Tablets, O, Your shelf."],
+		["A shelf of your own tablets", "Keep tablets on your computer, in folders, and lay them in any garden: Tablets, O, Your shelf. You can rename and redraw tablets, too."],
 		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
-		["Rename and redraw tablets", "Click a tablet's name, or Redraw to carve it anew. Who may erase it may do both."],
+		["The wiki in the game", "F4 opens the page about what you look at, hold or have open. Search all pages, also without the internet. It is on the title screen too."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [

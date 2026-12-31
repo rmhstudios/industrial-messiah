@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.FERTILE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
 # Giants and flight
 
 The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).
@@ -58,6 +58,8 @@ Press L to call it. It comes for the giant you drive. If you drive none, it come
 
 F switches the autopilot on. The giant then calls the cherub itself when it is full, when the field is bare and when the old serpent comes within about 200 m. If the cherub is busy, the Behemoth walks home. It also goes home when it has lost half its health. The Leviathan has to wait, so with both giants out it can be lost.
 
+You can keep a giant to one field, or close fields to both, see [Orders](harvesters.md#orders).
+
 ## Flying the cherub yourself
 
 It stands by the landing flower. Press E to get in.
@@ -83,6 +85,14 @@ Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors
 | E | Get out. Land first, or you drop |
 
 It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, and whoever is in the air has 20 seconds to come down, see [Forbidden fruit](forbidden-fruit.md).
+
+### Sending it home
+
+An empty wheel of eyes flies home by itself, from any distance. Press *Send home* beside it in the window of a landing flower, or press the wheel on the map.
+
+- It lands on the nearest free landing flower, or beside one if all are taken. Without any it comes down by the cottage.
+- Anybody in the crew can send any wheel, also one that a friend has just left.
+- It does not go while somebody sits in it, or under the curse of Exile.
 
 ## Taking friends along
 

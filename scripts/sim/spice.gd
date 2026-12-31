@@ -47,4 +47,5 @@ func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, w
 func grow(part: float) -> void: nat.grow(part)
 ## The same on land that is alive in some places, where more of it comes back.
 func grow_on(part: float, land: NativeLand) -> void: nat.grow_on(part, land, Data.LAND.field)
-func seek(p: Vector2, avoid: Array) -> int: return nat.seek(p, PackedVector2Array(avoid))
+## only: the one field to look on, or -1. shut: a bit for each field to leave out.
+func seek(p: Vector2, avoid: Array, only := -1, shut := 0) -> int: return nat.seek(p, PackedVector2Array(avoid), only, shut)

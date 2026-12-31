@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH scripts/sim/parts/wrath.gd scripts/client/hud.gd -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH scripts/sim/parts/wrath.gd scripts/sim/parts/orders.gd scripts/client/hud.gd -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
@@ -63,10 +63,31 @@ Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tie
 Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for a spot away from the others that is near, holds much manna and is [fertile](manna-and-ranks.md#fertile-ground), digs until it is full, unloads and starts again.
 
 - It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
-- If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad* or *No manna left on your fields*. It goes on by itself once there is room.
+- If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad*, *No manna left on your fields*, or that its [orders](#orders) leave it nothing to do. It goes on by itself once there is room.
 - When a serpent is after it, it runs for the nearest rock and waits there. It does not run from a [rogue serpent](serpents.md#rogue-serpents), which goes for buildings.
 - Whoever gets in at the wheel or ties a cable to it switches the autopilot off. Press F at the wheel to send it off again.
 - If you drive, you have to watch for serpents yourself.
+
+## Orders
+
+![The page Harvesters: a switch for each field, and a harvester with its own field and pad](img/orders.jpg)
+
+*Harvesters* on the map, or *Orders* at the Ark, lists every harvester and giant you own. Orders are for autopilots. Whoever drives does as they like.
+
+- **Open fields:** switch a field off, and no autopilot digs there or crosses it digging, not even one that has it as its own. A giant's cherub turns away from it too.
+- **Field:** the harvester digs only there. *Any field* lets it choose by itself.
+- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
+- Giants take a field but no pad. If none of their fields is open, they stay at home.
+
+Anybody in the crew can give orders. They hold at once, are kept while somebody drives, and are saved with the world. If you take a pad down, its harvesters go to any pad again.
+
+| Over a harvester that stands still | |
+|---|---|
+| Its field is closed | Open it, or give the harvester another one |
+| No manna left on its field | It goes on when manna has grown back |
+| All your fields are closed | Open one |
+| No manna left on your open fields | Open another, or wait |
+| No room on its pad | Empty the pad, or let the harvester use any |
 
 ## Noise and serpents
 

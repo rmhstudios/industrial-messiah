@@ -59,6 +59,10 @@ func ghost_word(_type: String, _at: Vector2) -> String: return ""
 ## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
 func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
 func map_side(_v: VBoxContainer) -> void: pass
+## What can be pressed on the large map: [where, what one reads under the pointer, Callable]. Draw it in `map`. `touched`: the ground was pressed there, where
+## nothing of this kind is. The first that answers true keeps it.
+func spots() -> Array: return []
+func touched(_at: Vector2) -> bool: return false
 
 ## Who else bends the grass near c: x, y, z of their feet and metres around them, the nearest first. There is room for twelve altogether, people and vehicles take eight at most.
 func treads(_c: Vector3) -> PackedVector4Array: return PackedVector4Array()

@@ -50,7 +50,7 @@ func step(dt: float) -> float:
 	_k = 0; _judge(); _yaw = w.player.yaw; var all := _sum; _sum = 0.0; return all
 ## Once for each drawn picture, by the clock on the wall: `dt` is slowed and hurried by `Engine.time_scale`. See `Pace`.
 func _judge() -> void:
-	if w.director or w.title or Settings.temp or Settings.away or Settings.calm or Settings.trying or (n < 2) != Settings.rests or DisplayServer.get_name() == "headless": pace.pause(); _last = 0; return
+	if w.director or w.title or Warm.up or Settings.temp or Settings.away or Settings.calm or Settings.trying or (n < 2) != Settings.rests or DisplayServer.get_name() == "headless": pace.pause(); _last = 0; return
 	if pace.resting != Settings.rests: pace.reset(Settings.rests)   # a changed option has ended it, or it began in the world before
 	var now := Time.get_ticks_usec(); var ms := (now - _last) / 1000.0; var first := _last == 0; _last = now; if first: return
 	var hz := DisplayServer.screen_get_refresh_rate(); var beat := 1000.0 / (hz if hz > 0.0 else 60.0); var capped := Engine.max_fps > 0 and 1000.0 / Engine.max_fps > beat; if capped: beat = 1000.0 / Engine.max_fps

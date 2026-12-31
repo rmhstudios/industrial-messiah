@@ -3,7 +3,7 @@
 You do not need one to play together, nor to come and go at any hour: an [online world](wiki/multiplayer.md#start-a-world-online) runs on the computer of whoever is in it, and anybody signed in with RMH Studios can start one. A server is for a crew that wants its world on a machine of its own, on a network without the internet, or without accounts.
 
 - The Linux or Windows build is the server. It needs no graphics card. On Windows take the zip, the file *for updates: windows.zip* on the Releases page: the single exe starts itself again the first time, and whatever watches over it would believe it has ended. Everyone must have the same version of the game.
-- While nobody is on it the world stands still: no raids, no thirst, no manna either. `--awake x` keeps it going.
+- While nobody is on it the world stands still: no raids, no manna either. `--awake x` keeps it going.
 - It saves every three minutes, when the last one leaves and when it is stopped.
 
 ## Start

@@ -28,6 +28,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	tablets = "res://scripts/client/features/tablets.gd",
 	dye = "res://scripts/client/features/dye.gd",
 	jonah = "res://scripts/client/features/jonah.gd",
+	caverns = "res://scripts/client/features/caverns.gd",
 	land = "res://scripts/client/features/land.gd",
 	beasts = "res://scripts/client/features/beasts.gd",
 	sabbath = "res://scripts/client/features/sabbath.gd",
@@ -66,6 +67,8 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
+	temple = "res://scripts/client/features/temple.gd",
+	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
@@ -310,17 +313,26 @@ func trouble(b: Factory.B) -> String:
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
 		-5: return "no manna left in reach"
+		-6: return "nothing grows on withered land"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
 func shake(v: float) -> void: player.trauma = minf(1.0, player.trauma + v)
 
+var seams: Array[Node3D] = []
+## A seam in the caverns: no moss down there, and stones in the colour they have in a pack.
+func _bare(n: Node3D, c: Color) -> void:
+	seams.append(n); c = c.darkened(0.6 * (1.0 - c.s))
+	for m: MeshInstance3D in n.get_children(): for i in m.mesh.get_surface_count():
+		if m.mesh.surface_get_material(i) == Mats.slot("stem"): m.set_surface_override_material(i, Mats.slot("cave"))
+		elif m.get_surface_override_material(i): var q: ShaderMaterial = m.get_surface_override_material(i); q.set_shader_parameter("tint", c); q.set_shader_parameter("rough", 0.18); q.set_shader_parameter("dust", 0.0)
 const ROCKS := 80.0   ## side of a field of rocks. Small, so that few of them reach into each shadow map and far ones are drawn plainer
 func _scenery() -> void:
 	# ore veins, landmarks and boulders. Boulders share three MultiMeshes per region.
 	for o in terrain.ores:
 		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", Color.from_hsv(c.h, minf(1.0, c.s * 1.5), maxf(c.v, 0.82))); q.set_shader_parameter("metallic", 0.1); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
+		if Data.below(o.pos.x): _bare(n, c)
 		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
 	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
 	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
@@ -343,7 +355,7 @@ func _scenery() -> void:
 ## A few petals and points of light in the air. Few on purpose: each is a speck that blinks as it turns. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
-		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and depths.under == 0.0
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.below(c.x) and depths.under == 0.0
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
@@ -526,8 +538,8 @@ func _process(dt: float) -> void:
 	_land()
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); for i in strides: player.tick(dt / strides)
 	_stand()
-	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
+	Probe.lap("player"); var c := cam_pos(); depths.update(dt, c); Probe.lap("depths"); builds.dark = 1.0 if Data.below(c.x) else sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.close = 0.0 if title or player.inside() or player.puppet else c.distance_to(player.pos) + 1.0; figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, middle()); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(middle(), dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02 and not player.within and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
+	ambient.emitting = sky.storm > 0.02 and not player.within and not Data.below(c.x) and depths.under == 0.0; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift(); _lens()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

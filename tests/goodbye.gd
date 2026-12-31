@@ -19,8 +19,8 @@ func _start(args: Array, before := []) -> int:
 func _game(port: int, more := [], before := []) -> int: return _start(["--", "--nosave", "--join", "127.0.0.1:%d" % port] + more, before)
 const NOHUP := ["sh", "-c", "trap '' HUP; exec \"$@\"", "sh"]   ## what `nohup` does, without its file
 func _end(pid: int) -> void: OS.execute("kill", ["-TERM", str(pid)])
-## To `timeout` and its game directly: once it has handed a signal on, it is deaf to the next one. Several come within a millisecond, but not at once, or the system makes one of them.
-func _tell(pid: int, sig: String, times := 1) -> void: OS.execute("bash", ["-c", "exec 9<> <(:); for i in {1..%d}; do kill -%s -- -%d 2>/dev/null; read -t 0.0004 -u 9; done" % [times, sig, pid]])
+## To `timeout` and its game directly: once it has handed a signal on, it is deaf to the next one. Several come within a few milliseconds, but not at once, or the system makes one of them. Not with `read -t`: bash 5.1, which CI has, waits forever about once in 10000 times.
+func _tell(pid: int, sig: String, times := 1) -> void: OS.execute("bash", ["-c", "for i in {1..%d}; do kill -%s -- -%d 2>/dev/null; sleep 0.0004; done" % [times, sig, pid]])
 func _ended(pid: int, who: String) -> void:
 	ok(await _wait(func(): return not OS.is_process_running(pid), GONE), "%s: ended within %.0f s" % [who, GONE]); ok(OS.get_process_exit_code(pid) == 0, "%s: by itself, not cut off: %d" % [who, OS.get_process_exit_code(pid)])
 

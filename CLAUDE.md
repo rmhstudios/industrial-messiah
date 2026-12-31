@@ -44,7 +44,7 @@ tests/discord.sh               # the Discord status in every situation, with rea
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `readout` what is said of machines you look at, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -104,7 +104,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `generator`, `reactor` | burning bush, pillar of fire |
 | `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
 | `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
-| `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `bile`, `tooth` | serpent gall, serpent scale |
 | `garage` | Ark, where harvesters come from |
 | `ark`, `hatch` (part `flood`) | gopher ark, always both words |
 | `track`, `beacon`, `stop` | golden track, signal lamp, chariot stop |

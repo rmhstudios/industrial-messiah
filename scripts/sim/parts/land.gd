@@ -1,5 +1,5 @@
 class_name Land extends Part
-## Living and withered land, place by place: thorns on streams, thirst and healing, pilgrims. How much life is left where is reckoned in
+## Living and withered land, place by place: thorns on streams, healing, pilgrims. How much life is left where is reckoned in
 ## native/src/land.rs, what it does to machines in factory.rs, the numbers are `Data.LAND`. Nothing is known of it before `_open`.
 ## On the day of rest the land rests as well: nothing smokes or digs and no thorn grows, but groves heal.
 

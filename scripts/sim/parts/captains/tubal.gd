@@ -13,6 +13,7 @@ var broken := false  ## the floor is open: the hammer stays hot until somebody d
 var burnt := {}      ## peer -> seconds until a fire bites again, only without `trust`
 var knocks := 0      ## slow blows the anvil has taken, `C.knocks` of them break it for good
 var knocked := -9.0  ## when the last one counted, so that nobody counts twice with one swing
+var poured := {}     ## peer -> times they have watered the anvil in this fight, `C.pour` at most
 
 func smashed() -> bool: return knocks >= C.knocks
 static func beats(act: String) -> bool: return act.begins_with("beat") or act.begins_with("hot")
@@ -83,14 +84,14 @@ func _burn(folk: Array, dt: float) -> void:
 		if burnt[p.peer] > 0.0 or p.pos.y - Keeps.floor_y(s.terrain, f.id) > 0.25 or p.dodge > 0.0: continue
 		for q: Array in fires:
 			if q[4] <= 0.0 and p.p2().distance_to(Vector2(q[0], q[1])) <= q[2]: burnt[p.peer] = 0.5; s.take_hit(p, C.acts.fire.dmg, Vector2(q[0], q[1]), true, ""); break
-## "water": a skin of it over the anvil. The hammer cools, broken floor or not, until he can heat it again.
+## "water": water over the anvil. The hammer cools, broken floor or not, until he can heat it again.
 ## "strike": a slow blow of theirs has met it.
 func request(p: Sim.P, a: Array) -> void:
 	if smashed() or a.size() != 1 or p.p2().distance_to(anvil()) > 3.8: return
 	if a[0] == "strike" and s.time >= knocked + 0.45:
 		knocked = s.time; knocks += 1; tell(["knock", knocks])
 		if smashed(): wet = 0.0; _heated(0.0)
-	if a != ["water"] or wet > 0.0 or p.water < C.pour: return
-	p.water -= C.pour; wet = C.wet; wait = 0.0; _heated(0.0); tell(["wet", wet])
-func state() -> Dictionary: return {h = hot, w = wet, k = knocks, f = fires.map(func(q): return q.duplicate())}
-func over() -> void: fires = []; hot = 0.0; tell(["over"])
+	if a != ["water"] or wet > 0.0 or poured.get(p.peer, 0) >= C.pour: return
+	poured[p.peer] = poured.get(p.peer, 0) + 1; wet = C.wet; wait = 0.0; _heated(0.0); tell(["wet", wet, p.peer])
+func state() -> Dictionary: return {h = hot, w = wet, k = knocks, f = fires.map(func(q): return q.duplicate()), n = poured.duplicate()}
+func over() -> void: fires = []; poured = {}; hot = 0.0; tell(["over"])

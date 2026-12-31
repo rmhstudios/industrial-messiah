@@ -57,6 +57,8 @@ Whoever is left alone in a world that has grown needs up to 10 hours more than o
 | Group of 4 | 34.0 | 35.8 | 34.8 | 34.0 | 34.4 | 34.5 | **33.9** | 34.2 |
 | Group of 8 | 34.9 | 35.5 | 35.9 | 36.9 | 35.1 | **34.7** | 34.9 | **34.7** |
 
+**Farming** (`Data.FARM`) is played by every crew but the one that subdues the land. The bot lays out at most ten plots of each kind for each person who counts (`CREWS.cost`), for the market takes no more. Crops go by neither power, faith nor haste. Dressing the land is about 2 % quicker with farms than without, on average over the crews, and single rows move by up to 10 % when a price changes by a tenth. So judge a new price by several rows. The bonus of a feast is not in the model: it does nothing for a machine.
+
 `sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. Average of the orders 1 to 8: never resting 36.5, 40.6, 34.5 and 35.3 h for 1, 2, 4 and 8, resting 36.9, 39.5, 36.0 and 36.0 h. So the rest shortens the campaign for nobody by much.
 
 **Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. `land=mixed` is the way between, groves at the shrines and smoke at the smelters. Without `land=` the bot plays as if land did nothing. `balance.sh` marks it when dress and subdue of a crew are over 12 % apart.
@@ -86,6 +88,17 @@ All switches go together, `tests/balance_sim.gd -- 1 players=8 fruit=48 land=sub
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
 **Psalms** (`PSALMS`) are research without an end: labour, harvest, shelter, plenty and skill. Each verse costs `PSALM_GROWTH` times the one before and gives a little more of the same. They are there for the hours between two big purchases and after the last rank, so that manna, money and fittings always have somewhere to go. The bot sings some 12 verses of skill.
+
+**The temple of Solomon** (`TEMPLE`) takes the goods of the second half of a campaign. `temple=1` raises it as soon as it is known how, `temple=2` and so on with the gifts in another order. What the stage at work lacks is made on purpose and goes there once no goal needs it, `CARRIED` of each good a minute. Without `temple` the bot does not learn it. Hours at which each stage stands, beside the last rank, played on the rules after 0.6.0:
+
+| Crew, `temple=1` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Last rank | Without a temple |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| Alone | 19.4 | 22.5 | 24.1 | 24.6 | 48.4 | 49.5 | | 45.5 | 47.7 |
+| Group of 2 | 19.8 | 21.1 | 22.4 | 22.9 | 28.6 | 32.5 | 35.5 | 51.4 | 56.6 |
+| Group of 4 | 17.1 | 18.6 | 19.8 | 20.2 | 23.4 | 24.6 | 27.3 | 46.1 | 48.1 |
+| Group of 8 | 15.5 | 17.1 | 18.3 | 18.8 | 21.4 | 22.3 | 28.0 | 37.6 | 39.0 |
+
+So the last rank comes 4 to 9 % sooner with it. With the shortest orders of fruit, eight people need 36.2 and 37.5 hours. The bot alone stands still at the holy place, because its psalms want the same pots of manna. **Its price keeps the temple from making campaigns too short:** the earning is left alone by every gift, but whoever makes a stage much cheaper has to play `tests/balance.sh all temple=1`. `gifts=1` with it is no way to play, there nobody pays or carries anything.
 
 The bot buys both giants by itself. `idle=1` lets them stand still, which shows what they are worth:
 
@@ -141,6 +154,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | What tiers cost | `cost` of the eleven tier lessons, then the fittings of each step in `Tiers.OF`, times in `RECIPES` |
 | How long a field needs to recover | `REGROW`, `STORM_GROW` |
 | What a giant is worth | `bulk`, `rate` in `GIANTS` |
+| How long the temple takes, and what it gives | `cost` and `gain` in `TEMPLE` |
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |

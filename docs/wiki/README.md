@@ -23,8 +23,8 @@ flowchart LR
 |---|---|
 | [Getting started](getting-started.md) | What to do in the first hour, step by step |
 | [Controls](controls.md) | Every key and controller button |
-| [Moving fast](movement.md) | Hops, dash, slide, slopes, walls, ledges, swimming and diving |
-| [Staying alive](staying-alive.md) | Health, water, shade, storms, falling and waking |
+| [Moving fast](movement.md) | Hops, stamina, dash, second jump, slide, slopes, walls, ledges, swimming and diving |
+| [Staying alive](staying-alive.md) | Health, storms, rooms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
 | [Console](console.md) | Commands, cheats, keys of your own |
@@ -45,6 +45,7 @@ flowchart LR
 | [Tablets](tablets.md) | Copying what you built |
 | [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
 | [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
+| [Caverns](caverns.md) | Shafts, digging, sapphire and onyx, air, hoists |
 
 ## Machines that move
 
@@ -79,8 +80,10 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Land](land.md) | Living and withered land, groves, thorns, water |
+| [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
+| [Temple of Solomon](temple.md) | Seven stages, what they want, their gifts |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
 | [Seventh day](seventh-day.md) | Rest, blessing, four games |
 | [Signs and wonders](wonders.md) | The altar, and four wonders: a road through a river, a longer day, a spring, a cloud |

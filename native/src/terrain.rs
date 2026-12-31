@@ -1,4 +1,5 @@
 //! Planet surface: 1025 x 1025 heights at 2 m. Same seed, same planet, on every machine.
+use crate::caverns::{self, Caverns};
 use crate::noise::{lerp, smooth, Noise};
 use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
@@ -16,6 +17,7 @@ impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).m
 pub struct NativeTerrain {
     pub h: Vec<f32>,
     pub rock: Vec<u8>,
+    pub deep: Caverns,
     ahead: Option<std::thread::JoinHandle<Land>>,
     base: Base<RefCounted>,
 }
@@ -24,6 +26,7 @@ type Land = (Vec<f32>, Vec<u8>);
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
 pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
+    if caverns::below(x) { return caverns::level(&h[N * N..], x, z); }
     let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001);
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)
@@ -31,6 +34,7 @@ pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
 /// The same land drawn round: a surface without the edges the cells of 2 m have. (height, slope along x, slope along z), which belong together, so
 /// whoever is led along it by its slope stays on it.
 pub fn round(h: &[f32], x: f32, z: f32) -> (f32, f32, f32) {
+    if caverns::below(x) { return caverns::round(&h[N * N..], x, z); }
     let part = |v: f32| { let f = ((v + HALF) / STEP).clamp(1.0, N as f32 - 2.0); let i = (f + 0.5) as usize; let i = i.min(N - 2); let t = f - i as f32; (i, [0.5 * (0.5 - t).powi(2), 0.75 - t * t, 0.5 * (0.5 + t).powi(2)], [(t - 0.5) / STEP, -2.0 * t / STEP, (t + 0.5) / STEP]) };
     let ((i, a, da), (j, b, db)) = (part(x), part(z)); let mut r = (0.0, 0.0, 0.0);
     for v in 0..3 { for u in 0..3 { let y = h[(j + v - 1) * N + i + u - 1]; r.0 += y * a[u] * b[v]; r.1 += y * da[u] * b[v]; r.2 += y * a[u] * db[v]; } } r
@@ -71,6 +75,12 @@ fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> C
         co.push(Color::from_rgba(rock[(k.clamp(0, lim) * N as i64 + g.clamp(0, lim)) as usize] as f32 / 255.0, (0.5 + cav * 0.16).clamp(0.0, 1.0), 0.0, 1.0));
     } }
     (v, no, co)
+}
+
+fn arrays(v: Vec<Vector3>, n: Vec<Vector3>, c: Vec<Color>, ix: &Variant) -> Variant {
+    let mut r = VarArray::new(); r.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    r.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(v).to_variant()); r.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(n).to_variant());
+    r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(c).to_variant()); r.set(ArrayType::INDEX.ord() as usize, ix); r.to_variant()
 }
 
 /// Heights and rock of a whole planet.
@@ -145,6 +155,7 @@ impl NativeTerrain {
     fn generate(&mut self, seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, ergs: PackedFloat32Array) {
         let made = self.ahead.take().and_then(|a| a.join().ok());
         (self.h, self.rock) = made.unwrap_or_else(|| { let e = Erg::all(&ergs); land(seed, plateau_r, plateau_h, outpost_r, &e, true) });
+        self.deep = Caverns::new(seed); self.h.resize(N * N, 0.0); self.h.extend(&self.deep.floor);
     }
     /// Begins that on a thread of its own, long before anybody needs it. `generate` with the same arguments then only fetches it. On one core: the
     /// figures and the grass share the others, and a frame must not wait for a mountain.
@@ -156,7 +167,7 @@ impl NativeTerrain {
     /// Flat at `y` within `half` metres of `mid` to all four sides, and over `blend` metres beyond that back to what it was. What is rock stays as it was: what lies in the ground goes by it.
     #[func]
     fn level_square(&mut self, mid: Vector2, half: f32, blend: f32, y: f32) {
-        if self.h.len() != N * N || !(mid.x.is_finite() && mid.y.is_finite() && y.is_finite() && half > 0.0 && blend > 0.0) { return; }
+        if self.h.len() < N * N || !(mid.x.is_finite() && mid.y.is_finite() && y.is_finite() && half > 0.0 && blend > 0.0) { return; }
         let span = |m: f32| (((m - half - blend + HALF) / STEP).max(0.0) as usize, (((m + half + blend + HALF) / STEP).ceil().max(0.0) as usize).min(N - 1));
         let ((i0, i1), (j0, j1)) = (span(mid.x), span(mid.y));
         for j in j0..=j1 { for i in i0..=i1 {
@@ -199,8 +210,33 @@ impl NativeTerrain {
     #[func]
     pub fn is_rock(&self, x: f32, z: f32) -> bool { self.rock_at(x, z) > 110 }
     pub fn rock_at(&self, x: f32, z: f32) -> u8 {
+        if caverns::below(x) { return 255; }
         let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; self.rock[j * N + i]
     }
+    // ---- the caverns, see caverns.rs. Tiles are those of the factory
+    /// How high the rock over a head is there. INF under the sky.
+    #[func] pub fn ceiling(&self, x: f32, z: f32) -> f32 { if caverns::below(x) { caverns::level(&self.deep.top, x, z) } else { f32::INFINITY } }
+    /// Where a body ends up that comes to p: inside the edge of the world, or out of the rock of the caverns.
+    #[func] fn hem(&self, p: Vector2, edge: f32) -> Vector2 { if caverns::below(p.x) { self.deep.hem(p) } else { Vector2::new(p.x.clamp(-edge, edge), p.y.clamp(-edge, edge)) } }
+    /// Is that tile free of rock, by itself or because somebody dug it?
+    #[func] fn hollow(&self, t: Vector2i) -> bool { self.deep.open((t.x, t.y)) }
+    /// Can it be dug: rock, and not the rim that holds everything?
+    #[func] fn solid(&self, t: Vector2i) -> bool { self.deep.inside((t.x, t.y)) && !self.deep.open((t.x, t.y)) }
+    #[func] fn chart(&mut self, from: PackedInt32Array) -> PackedFloat32Array { self.deep.chart(from.as_slice()).as_slice().into() }
+    #[func] fn fresh(&mut self) -> PackedInt32Array { self.deep.fresh().as_slice().into() }
+    #[func] fn reached(&self, t: Vector2i) -> bool { self.deep.known((t.x, t.y)) }
+    #[func] fn depth(&self, t: Vector2i) -> f32 { self.deep.depth((t.x, t.y)) }
+    /// Does the rock over that tile hold without a pillar?
+    #[func] fn firm(&self, t: Vector2i) -> bool { self.deep.firm((t.x, t.y)) }
+    /// Takes the rock of a tile away, or puts it back where somebody dug.
+    #[func] fn dig(&mut self, t: Vector2i, on: bool) { let k = self.deep.dig((t.x, t.y), on); for i in k { self.h[N * N + i] = self.deep.floor[i]; } }
+    /// All that is dug, flat [x, y], in place of what was.
+    #[func] fn dig_all(&mut self, l: PackedInt32Array) { self.deep.dig_all(l.as_slice()); self.h.truncate(N * N); self.h.extend(&self.deep.floor); }
+    #[func] fn dug(&self) -> PackedInt32Array { PackedInt32Array::from(self.deep.dug()) }
+    /// Halls that were there before anybody came: x, metres to the wall, z.
+    #[func] fn halls(&self) -> PackedVector3Array { PackedVector3Array::from(self.deep.halls.iter().map(|q| Vector3::new(q.0, q.2, q.1)).collect::<Vec<_>>()) }
+    /// Floor and ceiling of a square of the caverns, as mesh arrays, or [] where there is only rock.
+    #[func] fn cavern(&self, i: i64, j: i64) -> VarArray { self.deep.mesh(i as usize, j as usize).into_iter().map(|(v, n, c, ix)| arrays(v, n, c, &PackedInt32Array::from(ix).to_variant())).collect() }
     #[func]
     fn peak(&self) -> Vector2 {
         let mut b = (-1e9f32, 0, 0);
@@ -208,7 +244,7 @@ impl NativeTerrain {
         Vector2::new(b.1 as f32 * STEP - HALF, b.2 as f32 * STEP - HALF)
     }
     #[func]
-    fn heights_bytes(&self) -> PackedByteArray { let v: Vec<u8> = self.h.iter().flat_map(|f| f.to_le_bytes()).collect(); PackedByteArray::from(v) }
+    fn heights_bytes(&self) -> PackedByteArray { let v: Vec<u8> = self.h[..N * N].iter().flat_map(|f| f.to_le_bytes()).collect(); PackedByteArray::from(v) }
     #[func]
     fn rock_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.rock.clone()) }
     /// What the desert shader knows about the ground, 1024 x 1024 at 2 m, so that shading stays sharp where the mesh is coarse.
@@ -234,7 +270,7 @@ impl NativeTerrain {
     /// whole planet at the price of one texture read. The sun's way is Data.sun_dir.
     #[func]
     fn sunlit(&self) -> PackedByteArray {
-        let hs = &self.h[..]; let top = hs.iter().fold(0f32, |a, b| a.max(*b)); let half_day = std::f32::consts::FRAC_PI_2; const K: usize = 24;
+        let hs = &self.h[..N * N]; let top = hs.iter().fold(0f32, |a, b| a.max(*b)); let half_day = std::f32::consts::FRAC_PI_2; const K: usize = 24;
         let way: Vec<Vector3> = (0..=K * 8).map(|i| { let a = i as f32 / (K * 8) as f32 * half_day; Vector3::new(a.cos() * 0.92, a.sin() * 0.86, 0.42 + 0.10 * a.sin()).normalized() }).collect();
         let sees = |x: f32, y: f32, z: f32, i: usize, side: f32| { let d = way[i]; let (mut t, mut step) = (5.0f32, 4.0f32); loop {
             let (px, py, pz) = (x + d.x * side * t, y + d.y * t, z + d.z * t); if py > top || px.abs() > HALF || pz.abs() > HALF { return true; }
@@ -330,11 +366,7 @@ impl NativeTerrain {
         let n = (cells + 3) as usize; let mut ix = Vec::with_capacity((n - 1) * (n - 1) * 6);
         for j in 0..n - 1 { for i in 0..n - 1 { let a = (j * n + i) as i32; let b = a + n as i32; ix.extend([a, a + 1, b, a + 1, b + 1, b]); } }
         let ix = PackedInt32Array::from(ix).to_variant();
-        made.into_iter().map(|(v, no, co)| {
-            let mut r = VarArray::new(); r.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-            r.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(v).to_variant()); r.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(no).to_variant());
-            r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(co).to_variant()); r.set(ArrayType::INDEX.ord() as usize, &ix); r.to_variant()
-        }).collect()
+        made.into_iter().map(|(v, no, co)| arrays(v, no, co, &ix)).collect()
     }
     /// The middle nearest to tile `from`, up to `far` tiles away and within `edge` of the origin, around which `long` x `wide` tiles or
     /// `wide` x `long` are rock, even to `slack` metres, not under `low` and touch none of the rectangles in `taken` (x, y, width, height):
@@ -370,7 +402,7 @@ impl NativeTerrain {
     fn raycast(&self, o: Vector3, d: Vector3, max: f32) -> Vector3 {
         let mut t = 0.0; let mut last = 0.0;
         while t < max {
-            let p = o + d * t; let g = p.y - self.height(p.x, p.z);
+            let p = o + d * t; if p.y > self.ceiling(p.x, p.z) { break; } let g = p.y - self.height(p.x, p.z);
             if g <= 0.0 { let (mut a, mut b) = (last, t); for _ in 0..12 { let m = (a + b) * 0.5; let q = o + d * m; if q.y > self.height(q.x, q.z) { a = m } else { b = m } } return o + d * b; }
             last = t; t += (g * 0.5).clamp(0.25, 12.0);
         }

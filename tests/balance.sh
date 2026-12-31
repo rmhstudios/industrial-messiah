@@ -4,6 +4,7 @@
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
 # subdue take over 12 % longer than the other. With what an altar does when the sun stands still every day. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
 # to need at least 10 % longer, whatever their hours.
+# ships=1: friends of a finished world send whatever is short, as much as comes ashore. It has to hold with that, too.
 # all: every order of fruit for every crew and way, with and without the rest, some 40 minutes on 4 cores. Prints the shortest of each, to be
 # grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # written into the lists below.

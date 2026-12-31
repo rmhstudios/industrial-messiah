@@ -41,7 +41,10 @@ version() { # NAME: a permanent release. A second run for the same tag replaces 
 }
 if [[ $GITHUB_REF == refs/tags/* ]]; then version "$GITHUB_REF_NAME"; exit; fi
 V=v$VERSION; [ "$V" != v ]
-if [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "Data.VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+# A tag of this name on another commit: that one is this number, whether its files are up yet or not. Two games must never go out under one number.
+TAG=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$V" --jq ".[] | select(.ref == \"refs/tags/$V\") | .object.sha")
+if [ "$VERSION" != "$LAST" ] && [ -n "$TAG" ] && [ "$TAG" != "$GITHUB_SHA" ]; then echo "$V is the tag on $TAG, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"
+elif [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "Data.VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
 called latest; printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md
 gh release delete latest --cleanup-tag --yes $R 2> /dev/null || true
 merged latest "$V"

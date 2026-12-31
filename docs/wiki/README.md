@@ -41,8 +41,10 @@ flowchart LR
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
+| [Ships](ships.md) | Trading goods with the gardens of friends |
 | [Tablets](tablets.md) | Copying what you built |
 | [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
+| [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
 
 ## Machines that move
 

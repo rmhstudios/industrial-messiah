@@ -9,7 +9,7 @@ from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, pl
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
 from numpy import abs as np_abs, sin as np_sin, minimum as np_min, clip as np_clip, arctan2 as np_atan2
-kit.COL.update(scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(clay=(.69,.19,.08), clayslip=(.90,.57,.32), claycrack=(.07,.018,.014), scarlet=(.84,.07,.035), fawn=(.58,.27,.11), russet=(.74,.18,.07), dusk=(.105,.06,.19), tawny=(.87,.51,.12), ash=(.26,.215,.37), husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -2680,6 +2680,73 @@ def dove_leaf(M):
         for n, l0, w, up, m in ((5,1.,.26,.0,'pearl'),(4,.74,.26,.012,'band'),(4,.48,.28,.022,'pearl')):
             for j in range(n): u = j/(n-1); pad_(M, m, (s*(x+L*(up-.012*u)), y-.02*L-.10*L*u, z+h*(.42-.80*u)), (-s*.10,-1,-.20-.10*u), o, L*l0*(1-.30*u), L*w, L*.030, .25, 0, .60, 7, 6)
         S.carve(M, 'band', lambda P: S.ball(P, (s*(x+L*.012),y-L*.10,z-h*.02), (L*.085,L*.24,h*.62)), (s*x-L*.14,y-L*.40,z-h*.8), (s*x+L*.16,y+L*.22,z+h*.8), L*.034, 170)
+def _jar(M, x, y, z, r, h, m, lean=(0,0,0)):
+    M.lathe(m, (x,y,z), [(.02,0),(r*.42,0),(r*.52,.04),(r*.98,h*.40),(r,h*.52),(r*.78,h*.72),(r*.36,h*.84),(r*.36,h*.94),(r*.52,h),(.02,h)], 16, rot=lean)
+@model
+def harbour(M):
+    """A quay of marble with its feet in the water, in front, +Y. "With silver, iron, tin, and lead, they traded in thy fairs" (Ezekiel 27:12): a light for those at sea, a crane,
+    and an awning of blue and purple over what waits. The ship lies along it, 4.4 m before the front, see Factory.berth."""
+    M.fine = 1.; M.floor = .4; rng = random.Random(11); plinth(M, 8, .42); Y = 6.75
+    M.box('stone', (0,0,-3.6), (7.7,7.7,3.65), taper=(1.04,1.04), bevel=.10); [M.box('marble', (x,y,-3.6), (.5,.5,3.7), bevel=.05) for x in (-3.75,3.75) for y in (-3.75,-1.25,1.25,3.75)]   # it goes down to wherever the bank is
+    # the pier: slabs on round piles, a coping of gold, steps down on one side
+    M.box('marble', (0,5.35,.14), (7.6,2.9,.26), bevel=.05); M.box('sail', (0,5.35,-.02), (7.3,2.6,.18), bevel=.03); [M.box('gild', (0,y,.33), (7.62,.10,.10), bevel=.02) for y in (Y,)]; [M.box('stone', (-3.2+.92*k,5.30,.40), (.88,2.6,.03), bevel=.01) for k in range(8)]
+    for x in (-3.3,-1.1,1.1,3.3):
+        M.lathe('marble', (x,6.35,-4.2), [(.46,0),(.42,3.6),(.52,4.0),(.60,4.22),(.02,4.22)], 18); ring_(M, 'gild', (x,6.35,-.45), (0,0,1), .49, .04, 24, 6)
+    for x in (-3.35,3.35): M.lathe('gild', (x,6.45,.40), [(.17,0),(.13,.10),(.11,.34),(.20,.44),(.20,.52),(.02,.58)], 14); M.tube('barkwhite', [(x+cos(a*.8)*.17,6.45+sin(a*.8)*.17,.52+a*.007) for a in range(24)], .035, 6)
+    # the light: a slender tower whose fire stands in a lily
+    x, y = -2.75, -2.65; M.lathe('marble', (x,y,.36), [(1.06,0),(1.04,.30),(.86,.42),(.74,.60),(.52,4.3),(.66,4.55),(.88,4.78),(.88,4.94),(.02,4.94)], 32); [ring_(M, 'gild', (x,y,z), (0,0,1), r, .04, 32, 6) for z, r in ((.80,.80),(4.86,.90))]
+    for k in range(5): a = k*1.05+.5; z = 1.35+k*.62; r = .74-.055*(z-.96); M.box('glow', (x+cos(a)*r*.97,y+sin(a)*r*.97,z), (.10,.20,.42), rot=(0,0,math.degrees(a)), bevel=.03)
+    for k in range(8): b = k*tau/8; petal(M, 'white' if k % 2 else 'sail', (x+cos(b)*.34,y+sin(b)*.34,5.28), (cos(b)*.7, sin(b)*.7, 1.1), (-cos(b), -sin(b), .8), 1.05, .56, .3, .8, .3, 6, 4, .02)
+    M.lathe('gild', (x,y,5.24), [(.30,0),(.42,.10),(.46,.24),(.38,.26),(.02,.16)], 20); M.lathe('flame', (x,y,5.46), [(.02,0),(.22,.12),(.27,.32),(.17,.66),(.06,.95),(.01,1.12)], 14, lobes=5, depth=.12)
+    # the crane: a leaning mast on a turning stone, a wheel, and a basket over the water
+    c = Vector((2.55,3.05,.40)); M.lathe('marble', c, [(.62,0),(.60,.24),(.46,.32),(.02,.32)], 24); M.tube('leather', [c+Vector((0,0,.2)), c+Vector((0,.05,2.6)), c+Vector((0,.12,4.15))], .15, 10, .11); t = c+Vector((-.75,2.15,4.75)); M.tube('leather', [c+Vector((0,.05,2.35)), (c+Vector((0,.05,2.35))).lerp(t,.5)+Vector((0,0,.12)), t], .11, 9, .08)
+    M.tube('barkwhite', [c+Vector((0,.12,4.10)), t], .025, 5); M.tube('barkwhite', [t, t+Vector((0,0,-2.55))], .025, 5); ring_(M, 'gild', t, (.94,.33,0), .20, .05, 20, 6); ring_(M, 'gild', c+Vector((.24,0,1.35)), (1,0,0), .42, .045, 26, 6); [M.tube('gild', [c+Vector((.24,0,1.35)), c+Vector((.24,cos(a)*.40,1.35+sin(a)*.40))], .02, 5) for a in (k*tau/6 for k in range(6))]
+    b = t+Vector((0,0,-3.05)); M.lathe('copper', b, [(.02,0),(.30,0),(.42,.26),(.46,.40),(.40,.40),(.02,.34)], 18, lobes=18, depth=.03); [M.tube('barkwhite', [t+Vector((0,0,-2.5)), b+Vector((cos(a)*.42,sin(a)*.42,.38))], .015, 4) for a in (.4,2.5,4.6)]; [M.ball('rind' if k % 2 else 'gild', b+Vector((cos(k*2.4)*.2,sin(k*2.4)*.2,.40)), .12, seg=9) for k in range(5)]
+    # the awning, striped blue and purple, higher towards the water
+    X0, X1, Y0, Y1 = -1.35, 3.35, -3.35, .55; H = lambda u, v: Vector((X0+(X1-X0)*u, Y0+(Y1-Y0)*v, 2.55+.75*v-.26*sin(pi*v)*(.5+.5*sin(pi*u))-.08*sin(pi*u))); n = 9
+    for k in range(n): m = ('cloth2','lilac')[k % 2]; sheet(M, m, lambda u, v: H((k+u)/n, v), 1, 8, .03); sheet(M, m, lambda u, v: H((k+u)/n, 1)+Vector((0,.03,-.34*v*(1-.5*abs(2*u-1)**2))), 5, 2, .025)
+    for u, v in ((0,0),(1,0),(0,1),(1,1)): p = H(u, v); M.tube('gild', [(p.x,p.y,.34), p+Vector((0,0,.12))], .055, 9); M.ball('gild', p+Vector((0,0,.20)), .10, seg=10); M.lathe('marble', (p.x,p.y,.34), [(.20,0),(.18,.10),(.08,.16),(.02,.16)], 14)
+    # what waits: jars, bales and chests
+    for k in range(9): _jar(M, -.75+.46*(k % 5)+.23*(k // 5), -2.75+.44*(k // 5), .36, .20, .86+rng.uniform(-.05,.05), ('concrete','copper','sail')[k % 3])
+    for q in ((2.35,-2.35,.36,.95,.70,.62,12,'quilt'),(2.45,-1.45,.36,.85,.75,.60,-7,'house'),(2.38,-1.95,.96,.80,.62,.52,30,'fawn')): M.box(q[7], q[:3], q[3:6], rot=(0,0,q[6]), taper=(.94,.94), bevel=.10); [M.box('leather', (q[0],q[1],q[2]-.005), (.07,q[4]*1.03,q[5]*1.02), rot=(0,0,q[6]), bevel=.01)]
+    for x, y, r in ((-.55,-1.1,18),(.65,-.75,-12)): M.box('leather', (x,y,.36), (.95,.62,.46), rot=(0,0,r), bevel=.04); M.box('gild', (x,y,.36), (.12,.64,.48), rot=(0,0,r), bevel=.01); M.lathe('leather', (x,y,.82), [(.02,0)], 3) if 0 else None; M.box('leather', (x,y,.82), (.97,.64,.14), rot=(0,0,r), taper=(.94,.7), bevel=.05)
+    # a balance to weigh by, on the way to the ship
+    o = Vector((-1.55,3.0,.40)); M.lathe('marble', o, [(.36,0),(.33,.12),(.14,.20),(.11,.95),(.02,.95)], 18); M.tube('gild', [o+Vector((0,0,.9)), o+Vector((0,0,1.75))], .04, 8); M.tube('gild', [o+Vector((.72*k/4,0,1.66+.07*(1-(k/4)**2))) for k in range(-4,5)], .028, 7)
+    for s in (-1,1): M.lathe('gild', o+Vector((s*.72,0,.98)), [(.02,0),(.20,.04),(.29,.12),(.27,.13),(.02,.05)], 18); [M.tube('gild', [o+Vector((s*.72,0,1.66)), o+Vector((s*.72+cos(a)*.27,sin(a)*.27,1.10))], .010, 4) for a in (0,2.1,4.2)]
+@model
+def tarshish(M):
+    """A ship of Tarshish, its bow to -X, afloat with its waterline at 0. Round in the belly, a horse's head before and a tail of gold behind, one striped sail."""
+    M.fine = .8; M.floor = .45; L = 4.6
+    B = lambda t: 1.42*(1-abs(t)**2.8)+.05; K = lambda t: -.62+.95*abs(t)**3.2; G = lambda t: .78+1.25*abs(t)**2.7
+    def S(t, u, o=0.): a = u*pi/2; return Vector((t*L, (B(t)+o)*sin(a)**.62, K(t)+(G(t)-K(t))*(1-cos(a))**1.05))
+    N = 7
+    for s in (-1,1):
+        for k in range(N):
+            a, b = k/N, (k+1.12)/N; m = ('leather','copper')[k % 2] if k < 5 else ('cloth2' if k == 5 else 'gild')
+            sheet(M, m, lambda u, v: Vector((1,s,1))*0+Vector((S(2*u-1, min(1, a+(b-a)*v), .015*k).x, s*S(2*u-1, min(1, a+(b-a)*v), .05*(1-v)+.01*k).y, S(2*u-1, min(1, a+(b-a)*v)).z)), 26, 2, .05)
+        M.tube('gild', [Vector((p.x, s*p.y, p.z+.03)) for p in (S(-1+i/13, 1, .03) for i in range(27))], .065, 8)
+        for k in range(7): t = -.62+.2*k; p = S(t, .80, .10); M.lathe('gild' if k % 2 else 'white', (p.x, s*p.y, p.z+.02), [(.25,0),(.23,.03),(.09,.05),(.07,.10),(.01,.11)], 18, rot=(-s*82,0,0))   # shields along the side
+        for k in range(5): p = S(-.5+.22*k, .66, .02); M.tube('barkwhite', [(p.x, s*p.y*.8, p.z+.12), (p.x+.35, s*(p.y+1.15), .02)], .035, 6); M.box('barkwhite', (p.x+.44, s*(p.y+1.42), -.12), (.10,.60,.03), rot=(s*14,0,-s*18), bevel=.01)
+    n = 22; bm = bmesh.new(); g = [[bm.verts.new((t*L*.97, s*(B(t)-.03)*.99, .42+.55*abs(t)**2.7)) for s in (-1,0,1)] for t in (-1+2*i/n for i in range(n+1))]   # the deck
+    for i in range(n): [bm.faces.new((g[i][j], g[i+1][j], g[i+1][j+1], g[i][j+1])) for j in (0,1)]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'fawn', bm)
+    # the bow: neck and head of a horse
+    P = [Vector((-L*1.0,0,1.6)), Vector((-L-.30,0,2.25)), Vector((-L-.42,0,2.85)), Vector((-L-.30,0,3.35))]; M.tube('gild', [Vector((-L*.93,0,.55))]+P, .24, 12, .17); h = P[-1]; M.ball('gild', h+Vector((-.10,0,.05)), .25, (1.05,.8,.95), 16); M.tube('gild', [h+Vector((-.12,0,.05)), h+Vector((-.42,0,-.16)), h+Vector((-.66,0,-.36))], .19, 11, .11); M.ball('gild', h+Vector((-.68,0,-.38)), .125, seg=12)
+    for s in (-1,1): M.tube('gild', [h+Vector((.02,s*.11,.22)), h+Vector((.03,s*.15,.50))], .055, 7, .01); M.ball('pupil', h+Vector((-.24,s*.17,.06)), .045, seg=8)
+    for k in range(8): q = k/7; p = Vector((-L+.02+.10*sin(q*3),0,3.55-1.75*q)); M.box('sail', p, (.30,.09,.26), rot=(0,38,0), bevel=.03)
+    # the stern: a tail that curls over whoever steers
+    M.tube('gild', [Vector((L*.93,0,.6)), Vector((L*1.02,0,1.7)), Vector((L*1.06,0,2.5)), Vector((L*1.0,0,3.15)), Vector((L*.88,0,3.40)), Vector((L*.79,0,3.20)), Vector((L*.80,0,2.98))], .22, 12, .08); [petal(M, 'sail', (L*1.02,0,3.0), (.6+.2*k,0,.9-.5*k), (-.5,0,.8), .75, .30, .3, .5, .3, 5, 3, .03) for k in (0,1)]
+    M.box('cloth2', (L*.72,0,.72), (1.25,1.15,.10), bevel=.02); [M.tube('gild', [(L*.72+x,y,.7),(L*.72+x,y,2.15)], .035, 6) for x in (-.55,.45) for y in (-.52,.52)]; sheet(M, 'lilac', lambda u, v: Vector((L*.72-.68+1.26*u, -.64+1.28*v, 2.16+.30*sin(pi*v))), 6, 10, .03)
+    for s in (-1,1): M.tube('barkwhite', [(L*.80,s*.72,1.75),(L*.98,s*1.0,.3),(L*1.06,s*1.12,-.55)], .05, 7); M.box('barkwhite', (L*1.05,s*1.10,-.70), (.34,.05,.62), rot=(0,-12,0), bevel=.02)
+    # mast, yard and a striped sail full of wind
+    m = Vector((-.35,0,.4)); M.tube('leather', [m, m+Vector((0,0,5.3))], .12, 10, .08); M.ball('gild', m+Vector((0,0,5.42)), .15, seg=12); M.tube('leather', [m+Vector((-.05,-2.35,4.75)), m+Vector((-.12,0,4.95)), m+Vector((-.05,2.35,4.75))], .075, 8); n = 8
+    for k in range(n): sheet(M, 'sail' if k % 2 else 'white', lambda u, v: m+Vector((-.16-.95*sin(pi*min(1,v*1.02))**.8*(.45+.55*sin(pi*(k+u)/n)), (-2.25+4.5*(k+u)/n)*(1-.08*v), 4.72+.18*sin(pi*(k+u)/n)-3.05*v)), 3, 12, .03)
+    ring_(M, 'gild', m+Vector((-1.10,0,3.28)), (1,0,.05), .52, .05, 28, 6); [M.tube('gild', [m+Vector((-1.10,cos(a)*.56,3.28+sin(a)*.56)), m+Vector((-1.04,cos(a)*.80,3.28+sin(a)*.80))], .03, 5) for a in (k*tau/10 for k in range(10))]
+    for s in (-1,1): [M.tube('barkwhite', [m+Vector((0,0,5.0)), (x,s*(B(x/L)-.02),G(x/L))], .018, 4) for x in (-1.6,.9)]; M.tube('barkwhite', [m+Vector((-.2,s*2.05,1.70)), (.9,s*1.25,1.0)], .016, 4)
+    M.tube('barkwhite', [m+Vector((0,0,5.2)), (-L+.1,0,1.9)], .02, 4); M.tube('barkwhite', [m+Vector((0,0,5.2)), (L*.95,0,1.6)], .02, 4)
+    M.part('goods', (0,0,.42))   # only there while it carries something
+    for k in range(8): _jar(M, .35+.42*(k % 4), -.55+.45*(k // 4)+.1*(k % 2), .44, .19, .80, ('concrete','copper')[k % 2])
+    for q in ((-1.55,-.35,.44,.8,.62,.5,10,'quilt'),(-1.50,.42,.44,.78,.6,.5,-8,'house'),(2.05,.45,.46,.5,.6,.44,5,'leather')): M.box(q[7], q[:3], q[3:6], rot=(0,0,q[6]), taper=(.94,.94), bevel=.08); M.box('leather' if q[7] != 'leather' else 'gild', (q[0],q[1],q[2]-.005), (.07,q[4]*1.03,q[5]*1.02), rot=(0,0,q[6]), bevel=.01)
 # ---------------------------------------------------------------- the made birds, flown by beating their wings
 # Ribs of gopher wood, linen, silver and gold. Front +Y, soles at 0. Each wing is two stiff parts, `arm` and `hand`, whose hinges are the shoulder and the wrist. In the
 # plane of the wing they swing back (stoop, folded), about the length of the bird they beat, and folded they hang down along the flank, so every feather always points aft.
@@ -2890,5 +2957,58 @@ def nest(M):
         for j in range(6): a = (j+o_)*tau/6+.26; o = at(a, 1, 0); q = Vector((x,y,z))+o*(.665-.025*(z-.5)); window(q, o, .15, .20)
     sitter(M, (x+.52,y+.62,2.62), 50, .95); sitter(M, (x+.30,y-.2,4.33), 10, .85); M.ball('gild', (x,y+.0,5.2), .07, seg=8)
     M.lathe('marble', (4.10,-4.10,.24), [(.42,0),(.40,.08),(.16,.18),(.13,.55),(.30,.68),(.66,.80),(.70,.92),(.62,.93),(.52,.84),(.02,.80)], 24); M.lathe('water', (4.10,-4.10,.24), [(.60,.87),(.02,.875)], 24); ring_(M, 'gild', (4.10,-4.10,1.16), (0,0,1), .68, .035, 26, 6); sitter(M, (4.10,-4.62,1.16), 90, .8)   # to drink from
+# ---------------------------------------------------------------- servants of clay
+def clay_figure(M, at=(0,0,0), k=1., rig=True, raw=False):
+    """One servant of clay, 1.2 m tall, y is ahead: a jar that got up and walked. Its pieces: see servant() in surf.gdshaderinc. raw: only pressed into shape yet, without eyes."""
+    import sculpt as S; o = Vector(at); P_ = lambda *q: o+Vector(q)*k; R = (lambda code, q: M.rig(code, q)) if rig else (lambda code, q: None); h = lambda v: v*k
+    def carve(m, f, lo, hi, d, tris): S.carve(M, m, lambda P: f([(P[i]-o[i])/k for i in range(3)])*k, P_(*lo), P_(*hi), d*k, tris)
+    body = lambda P: S.smin(S.smin(S.ball(P, (0,0,.56), (.205,.175,.185)), S.ball(P, (0,.005,.76), (.165,.135,.140)), .09), S.ball(P, (0,0,.885), (.075,.070,.060)), .05)
+    R(1, (0,0,.62)); carve('clay', body, (-.27,-.24,.32), (.27,.24,1.0), .012, 1000)
+    def girt(z, w):   # a band of pale slip, laid on with a finger
+        f = lambda P: S.smax(body(P)-.006, np_abs(P[2]-z-.012*np_sin(np_atan2(P[1], P[0])*5))-w, .006); return f
+    carve('clayslip', girt(.63, .020), (-.27,-.24,.55), (.27,.24,.72), .009, 420)
+    R(6, (0,0,.90)); skull = lambda P: S.smax(S.smin(S.ball(P, (0,.005,1.055), (.150,.140,.150)), S.ball(P, (0,.035,.985), (.110,.100,.080)), .05), -S.smin(S.ball(P, (.055,.150,1.065), (.030,.045,.036)), S.ball(P, (-.055,.150,1.065), (.030,.045,.036)), .002), .012)   # the eyes are two holes made with a thumb
+    carve('clay', skull, (-.20,-.19,.87), (.20,.22,1.24), .0095, 1000)
+    if not raw:
+        [M.ball('glow', P_(s*.055,.112,1.065), h(.016), seg=8) for s in (-1,1)]; M.tube('stem', [P_(0,0,1.19), P_(.008,-.005,1.25), P_(.0,-.02,1.30)], h(.010), 6)
+        for d, l in (((.75,.2,.55),.15),((-.7,-.1,.65),.12)): pad_(M, 'laurel', P_(0,-.02,1.295), d, (0,0,1), h(l), h(l*.5), h(.012), .8, -.25, n=6, k=6)
+    for s in (-1, 1):
+        R(2 if s > 0 else 3, P_(s*.175,0,.815)); carve('clay', lambda P, s=s: S.smin(S.curve(P, [(s*.170,0,.815),(s*.225,.005,.68),(s*.225,.025,.535)], [.055,.046,.042]), S.ball(P, (s*.225,.035,.485), (.050,.056,.060)), .03), (min(s*.09,s*.30),-.09,.40), (max(s*.09,s*.30),.12,.90), .0095, 330)
+        R(4 if s > 0 else 5, P_(s*.095,0,.42)); carve('clay', lambda P, s=s: S.smax(S.smin(S.rod(P, (s*.095,0,.44), (s*.10,0,.10), .078, .066), S.ball(P, (s*.10,.030,.045), (.078,.105,.060)), .04), -P[2], .01), (s*.10-.12,-.11,-.01), (s*.10+.12,.17,.54), .0105, 330)
+    if rig:   # what the sun does to it
+        R(7, (0,0,.62)); g = random.Random(3)
+        for a, z, n in ((.9,.86,8),(2.4,.80,8),(3.3,.84,7),(3.9,.52,8),(5.2,.50,8),(1.7,.52,6),(6.1,.82,8)):
+            q = []; b, y = a, z
+            for i in range(n): p, u = on_skin(body, (cos(b)*.6, sin(b)*.6, y), (-cos(b), -sin(b), 0)); q.append(p+u*.003); b += g.uniform(-.22,.22); y += g.uniform(-.075,-.01) if z > .7 else g.uniform(.0,.07)
+            M.tube('claycrack', q, .013, 5, .004)
+        M.rig()
+@model
+def servant(M): M.fine = 9; M.floor = .55; M.grime = .4; clay_figure(M)
+@model
+def potter(M):
+    """The potter's house: a kiln like a beehive, a wheel under a cloth, and on the shelf those who are not woken yet. y is ahead."""
+    M.fine = .6; plinth(M, 6, .3); K = Vector((-1.15,-1.05,.2)); prof = [(1.62,0),(1.66,.16),(1.50,.24),(1.52,.60),(1.47,1.10),(1.30,1.62),(1.0,2.05),(.62,2.36),(.42,2.55),(.36,2.95),(.44,3.10),(.44,3.22),(.30,3.22),(.26,2.9),(.02,2.8)]; M.lathe('clay', K, prof, 44, wild=.02, grain=1.4)
+    for z, r in ((.62,1.54),(1.64,1.315),(2.40,.60)): M.lathe('clayslip', K+Vector((0,0,z-.06)), [(r-.06,0),(r+.035,.02),(r+.035,.09),(r-.06,.12)], 44)
+    ring_(M, 'gild', K+Vector((0,0,3.16)), (0,0,1), .46, .045, 28, 8); d = Vector((.38,1,0)).normalized(); x = d.cross(Vector((0,0,1)))
+    def arch(m, w, h, off, thick):   # its mouth
+        O = [(-w,0),(w,0)]+[(w*cos(a), h+w*sin(a)) for a in [pi*i/10 for i in range(11)]]; ang = math.degrees(math.atan2(d.y, d.x))-90; M.poly(m, O, thick, K+d*(off+thick)+Vector((0,0,.24)), (90,0,ang), .02)
+    arch('clayslip', .66, .62, 1.18, .46); arch('pit', .46, .60, 1.40, .26); arch('glow', .36, .50, 1.50, .175)
+    for i in range(5): a = i*1.3; M.cyl('twig', K+d*(1.95+.05*(i%2))+x*(-.34+.17*i)+Vector((0,0,.06+.06*(i%2))), .055, .62, seg=8, rot=(90,0,math.degrees(math.atan2(d.y,d.x))-90+12*sin(a)))
+    # a cloth on four staves, and under it the wheel
+    C = Vector((1.45,1.05,0)); W, D = 1.30, 1.45; top = lambda u, v: C+Vector(((u-.5)*2*W*1.06, (v-.5)*2*D*1.06, 2.92-.30*(v-.5)-.16*sin(pi*u)*sin(pi*v)+.03*sin(u*19)*(1-sin(pi*v))))
+    for sx in (-1,1):
+        for sy in (-1,1): z = 2.92-.15*sy; M.tube('leather', [C+Vector((sx*W,sy*D,.2)), C+Vector((sx*W*1.0,sy*D,z+.10))], .065, 9); M.ball('gild', C+Vector((sx*W,sy*D,z+.15)), .095, seg=12)
+    for i in range(7): sheet(M, ('sail','clay')[i % 2], lambda u, v, i=i: top((i+u)/7, v), 4, 14, .03)
+    for i in range(14): u = (i+.5)/14; M.poly(('sail','clay')[(i//2) % 2], [(-.085,0),(.085,0),(.085,-.20),(0,-.32),(-.085,-.20)], .025, top(u, 1)+Vector((0,.0,.02)), (90,0,0), 0)
+    M.part('wheel', C+Vector((-.10,.10,.2))); w = C+Vector((-.10,.10,.2)); M.lathe('marble', w, [(.62,.06),(.62,.18),(.10,.20),(.09,.72),(.50,.74),(.54,.78),(.54,.86),(.02,.86)], 36); M.lathe('clay', w+Vector((0,0,.86)), [(.20,0),(.30,.10),(.33,.26),(.26,.42),(.15,.52),(.19,.62),(.16,.62),(.12,.50),(.02,.46)], 28)
+    for i in range(6): a = i*tau/6; M.ball('gild', w+Vector((cos(a)*.52,sin(a)*.52,.19)), .045, seg=8)   # seen to turn
+    M.lathe('clayslip', w+Vector((0,0,1.09)), [(.325,0),(.345,.015),(.335,.05),(.31,.06)], 28); M.cur = M.parts['body']
+    M.box('leather', C+Vector((-.10,-.78,.2)), (.80,.36,.46), bevel=.04)
+    # a jar as tall as a man for the water, and lumps of clay
+    J = Vector((-2.15,1.75,.2)); M.lathe('clayslip', J, [(.30,0),(.52,.22),(.62,.62),(.52,1.02),(.32,1.22),(.38,1.36),(.34,1.38),(.28,1.24),(.28,1.18),(.02,1.18)], 32); M.lathe('water', J, [(.28,1.24),(.02,1.245)], 24); ring_(M, 'gild', J+Vector((0,0,.62)), (0,0,1), .625, .03, 36, 6); [ring_(M, 'clay', J+Vector((s*.52,0,1.0)), (0,1,0), .16, .045, 18, 7) for s in (-1,1)]
+    for q, r in (((-1.25,2.25,.2),.34),((-.80,2.45,.2),.24),((-1.35,2.62,.2),.20)): M.ball('clay', Vector(q)+Vector((0,0,r*.55)), r, (1.1,1,.75), 14)
+    # the shelf behind, with two who are still soft
+    M.box('leather', (1.55,-2.10,.2), (2.35,.85,.62), bevel=.04); M.box('clayslip', (1.55,-2.10,.82), (2.50,.98,.08), bevel=.02)
+    for i, px in enumerate((.85,1.62,2.35)): clay_figure(M, (px,-2.10,.90), (.92,.98,.80)[i], False, True)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

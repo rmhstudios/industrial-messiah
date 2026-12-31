@@ -159,7 +159,7 @@ def vision_angel(M):
         M.part('wing%d' % ((s+1)//2), (s*.09,-.12,1.42))
         arm = lambda t: Vector((s*(.09+1.02*t), -.13-.10*sin(pi*t), 1.42+.98*sin(pi*(.12+.60*t))-.36*(1-t)*1.0))   # up from the shoulder, over, and out
         M.tube('white', [arm(k/14) for k in range(15)], .070, 10, .030)
-        for r, (m, n, L0, L1, W, y) in enumerate((('white',11,.66,1.66,.185,0),('steel',11,.42,.92,.150,.055),('gild',12,.20,.40,.105,.105))):
+        for r, (m, n, L0, L1, W, y) in enumerate((('white',14,.66,1.66,.290,0),('steel',14,.42,.92,.230,.055),('gild',14,.20,.42,.165,.105))):
             for k in range(n):
                 t = .05+.95*k/(n-1); a = math.radians(-97+62*t**1.5); d = Vector((s*cos(a), -.05, sin(a))); o = arm(t)+Vector((0,y+.010*(k%2),0)); L = L0+(L1-L0)*t**.8
                 petal(M, m, o, d, (0,1,0), L, W, .16, .12, .80, 6, 2, .014); M.tube('gild' if m == 'white' else 'white', [o+d*L*q+Vector((0,.030+.02*sin(pi*q),0)) for q in (.12,.45,.80)], .007, 4, .003)

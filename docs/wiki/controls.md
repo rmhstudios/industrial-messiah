@@ -7,14 +7,18 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 
 ## Changing keys and buttons
 
-*Settings*, *Keys*, in the title menu or the pause menu. It lists every action with its key.
+*Settings*, *Keys*, in the title menu or the pause menu. It lists every action with two places: its first key, and a second one if you want it. Both do the same. Hints show the first.
 
-- Click a key, then press the new one. Escape or a mouse click gives up.
-- Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, using or talking, takes one key only.
-- Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
-- *As it was* brings one key back, *All as they were* all of them.
-- The two side buttons of a mouse count as keys. The first of them talks as long as you give it nothing else.
-- The other mouse buttons, the wheel, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew or pick a favourite.
+- Click a place, then press the new key or mouse button, or turn the wheel. Escape gives up.
+- The left mouse button counts only when you click the waiting button itself. Anywhere else it gives up. The other buttons and the wheel count wherever the pointer is.
+- *Leave empty* takes the second key away. The first is never empty.
+- Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, striking or talking, takes no pair.
+- Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*, or *Take it* when your place was empty. On foot and at a wheel are two situations: W walks and drives.
+- *As it was* brings both keys of one action back, *All as they were* all of them.
+- The wheel cannot be held, so it takes nothing you hold down, striking and guarding among them.
+- The left and right mouse buttons cannot open windows, write, talk, hide the screen or save a picture: a click there belongs to the window.
+- The first side button of the mouse is the second key of talking. It stops being that as soon as you give it to something else.
+- Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew or pick a favourite. Menus, sliders and the map stay on the left button and the wheel.
 
 With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
 
@@ -80,7 +84,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 
 | Key | |
 |---|---|
-| N or a side button of the mouse (hold) | talk |
+| N or the first side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |

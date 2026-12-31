@@ -22,6 +22,9 @@ const ALL := [
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
 	]],
+	["0.6.1", [
+		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],
+	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],

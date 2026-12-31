@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # one merge after the other would else keep every version from going out. Of those that wait here only the newest is built
 permissions:
   contents: read
 env:

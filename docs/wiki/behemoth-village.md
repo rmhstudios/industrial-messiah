@@ -50,19 +50,9 @@ The Behemoth is at home while it stands on the rock within 135 m of the middle o
 
 You get back half the price of the village and everything that lay in its chests. The beds are gone.
 
-## Friends who ride along
+## Who is on the deck
 
-Look at something a friend drives and press **E** within 5 m of it. Your hands stay free, so you can fight. Whoever leaps off keeps the speed.
-
-| Ride | Places |
-|---|---|
-| Harvester | 3 |
-| Wheel of eyes | 2 |
-| Cherub | 3 |
-| Serpent | 4 |
-| Behemoth, Leviathan | 6, and on the Behemoth everybody on its deck |
-
-You can climb on a [serpent](serpents.md) from within 14 m of its flank while it goes 12 m/s or slower. Its rider can hold it back to 9 m/s for you. If the rider turns hard for 2 seconds, the last one flies off. That is a [prank](pranks-and-rescue.md), so it does not happen to who has opted out.
+There is room for everybody, and serpents and raiders do not go for people up there. To take the wheel you have to come down. Rides on other vehicles are in [Giants and flight](giants-and-flight.md#taking-friends-along).
 
 A tame [beast](beasts.md) waits below until you come down.
 

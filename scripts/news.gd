@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes breath, which rock gives back while you hang still. Space leaps off, Ctrl lets go."],
+		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
@@ -27,6 +28,7 @@ const ALL := [
 		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
 		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
 		["A damage report", "After a raid you read what broke and what it costs. The map shows where, and nothing is forgotten."],
+		["Mended streams run the way they ran last", "One that you had laid another way could come back as it was at first. A mended burrow finds its own other end again."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],

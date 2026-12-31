@@ -127,6 +127,12 @@ static func put(s: Sim, type: String, p: Vector2i, rot := 0, recipe := "") -> Fa
 	if no != "": return null
 	var b := s.fac.add(type, p, rot); if recipe != "": s.fac.set_recipe(b, recipe)
 	return b
+## The temple with so many of its stages, and so much of the goods for the next one, 0 to 1. It stands as near to a place as there is room and level ground, or its stairs would end in the air.
+static func temple(s: Sim, stage := 7, of := 0.0, near := Vector2i(30, 30), rot := 2) -> Factory.B:
+	var b: Factory.B = null; for i in 4000: var t := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.2); if s.fac.can_place("temple", t, rot) == "" and s.fac._flat(t, 16) == "": b = s.fac.add("temple", t, rot); break
+	if b == null: return null
+	var p: Temple = s.parts.temple; p.stage = stage; p.given = Data.TEMPLE.gifts.keys().slice(0, stage); p.have = {}; p.next = ""; var c := Data.temple_cost(stage, s.crew); for k in c: var n := int(c[k] * of); if n > 0: p.have[k] = n
+	p._look(); s.mods_changed(); s._count_buildings(); return b
 ## A full production district on the plateau.
 static func base(s: Sim) -> void:
 	for k in ["raw_spice", "refined", "plate", "wire"]: s.storage[k] = 5000

@@ -24,6 +24,7 @@ const ROWS := {
 	called = [50, ["And {who} cried with a loud voice; and {other} came forth, and asked what day it was.", "And {other} was carried home of {who}, who complained of the weight.", "And {other} lived; and {who} will not let it be forgotten.", "And one came back that had been mourned, and his supper was already eaten."]],
 	swallowed = [50, ["And the serpent swallowed up {who}, and liked it not.", "And {who} was in the belly, and spake much, and the serpent was troubled.", "And they sought {who}, and found the serpent smiling.", "And the serpent opened its mouth, and one went in that had not purposed it."]],
 	freed = [40, ["And {who} was cast out upon the dry land, and no man stood near.", "And the serpent repented of {who}.", "And {who} came forth, and washed, and washed again.", "And the serpent opened its mouth, and gave back that which it had taken."]],
+	temple = [75, ["There was neither hammer nor axe nor any tool of iron heard in the house, while it was in building; but all the shouting was heard.", "And they finished {what}, and the masons stood back, and spake each of his own stone.", "Then came a stranger, and said, Behold, the half was not told me: and they led him round about {what}.", "And in the {day} day they had finished {what}, and there remained certain stones, and no man would say whence they came."]],   # 1 Kings 6:7, 10:7
 	raid_lost = [50, ["And {what} went through the garden as through standing corn.", "And they fled, and called it a going back.", "Pride goeth before destruction, and an haughty spirit before a fall."]],   # Prov 16:18
 	worm_ridden = [45, ["And {who} sat upon the serpent, and they went whither the serpent would.", "And {who} rode, and the beasts of the field stood still to see it.", "And {who} said, It is quite tame; and was seen no more until evening.", "And the serpent bare a rider, and neither was content."]],
 	game = [45, ["And {who} had the wreath, and wore it to meat.", "And they that lost said that the race is not to the swift, nor the battle to the strong, and {who} let them say it.", "And {who} prevailed, and was humble for the space of an hour.", "And they contended until evening, and they that lost spake of the wind."]],   # Eccl 9:11
@@ -92,7 +93,7 @@ static func dream(goods: Array, signs: Array) -> String:
 	var l := []; for i in mini(goods.size(), signs.size()): if DREAMS.has(goods[i]): l.append(DREAMS[goods[i]][signs[i] % DREAMS[goods[i]].size()])
 	return "Behold, there stood by the river %s. And seven lean kine came up out of the river, and did eat them up." % "; and ".join(l)
 const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised"]   ## never told, not even counted
-const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "captain"]   ## each makes a page the moment it happens
+const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "temple", "captain"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]
 const _COUNT := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -136,6 +137,7 @@ static func what(key: String, data: Array) -> String:
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
 		"sample", "famine": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
+		"temple": return _low(Data.TEMPLE.stages[x - 1].name) if x is int and x > 0 and x <= Data.TEMPLE.stages.size() else str(x)
 		"commanded": return str(x).left(1).to_upper() + str(x).substr(1)
 		"wonder": return {waters = "a dry way in the midst of the waters", sun = "light when it should have been evening", rock = "water out of the rock", cloud = "a cloud that went before them"}.get(str(x), "that which no man had looked for")
 		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))

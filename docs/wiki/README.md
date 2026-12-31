@@ -83,6 +83,7 @@ flowchart LR
 | [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
+| [Temple of Solomon](temple.md) | Seven stages, what they want, their gifts |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
 | [Seventh day](seventh-day.md) | Rest, blessing, four games |
 | [Signs and wonders](wonders.md) | The altar, and four wonders: a road through a river, a longer day, a spring, a cloud |

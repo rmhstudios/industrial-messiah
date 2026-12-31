@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd native/src/factory.rs Data.PORT_KEEP Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd native/src/factory.rs Data.PORT_KEEP Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -22,16 +22,22 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - Draw a line over an old one to turn it round for free, or to replace it with a faster kind.
 - Two streams cannot cross. A line drawn across another takes over the tile where they meet. Go under it with a burrow.
 
-**Merging.** A stream takes goods from behind and from both sides, never from the front. When both lines are full, one goes first and the other waits. They do not take turns.
+**Reading a stream.** Look at it from close by. You read its goods, how many pass in a minute out of how many could, and how full it is, over the last seconds and all of the stretch between two forks. Many pieces and few a minute: it is held up further on. Few pieces: what feeds it is too slow.
+
+**Merging.** A stream takes goods from behind and from both sides, never from the front. When both lines are full, one goes first and the other waits. They do not take turns. To say which, press E on the tile where they meet and choose a side. The others then only fill its gaps.
 
 **Splitting.** A stream has one way out. To branch off, set a parting of waters into it.
+
+An arrow floats over every side that goes first, at a meeting and at a parting.
+
+![Copper wire joins a stream from the side that goes first, under its arrow. The line below the middle reads: Stream, copper wire, 120 of 120 a minute, 100 % full](img/flows.jpg)
 
 ![Goods float down a stream between the workshops](../../media/streams.jpg)
 
 ## Parting of waters, discerning eye, burrow
 
-- **Parting of waters**: gives to up to three sides in turn. A side that is full or blocked is skipped. It never gives back to where the item came from. A machine that touches it is a way out, too.
-- **Discerning eye**: press E and choose an item. That item goes straight on, everything else leaves by the two sides in turn. If the way of the item in front is blocked, all wait. With nothing chosen, everything leaves by the sides.
+- **Parting of waters**: gives to up to three sides in turn. A side that is full or blocked is skipped. It never gives back to where the item came from. A machine that touches it is a way out, too. Press E and choose a side that is first: it gets all it can take, and the others share the rest. So fuel reaches the fires before the surplus is sold.
+- **Discerning eye**: press E and choose up to five items. They go straight on, everything else leaves by the two sides in turn. **All but these** turns it round: what you chose leaves by the sides. If the way of the item in front is blocked, all wait. With nothing chosen under **Only these**, everything leaves by the sides.
 - **Burrow**: place two that face the same way, the second at most six tiles further on. The first is the way in, the second the way out.
 
 ## Machines
@@ -83,7 +89,8 @@ A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice t
 
 There are no cables. All sources feed all machines.
 
-- **Shortage** slows every machine alike: with 60 % of the power you need, all work at 60 %. It never falls below 12 %, so a dark factory still creeps on.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on.
+- Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.
 

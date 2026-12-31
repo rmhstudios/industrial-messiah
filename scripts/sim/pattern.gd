@@ -22,7 +22,7 @@ static func take(fac: Factory, rect: Rect2i) -> Dictionary:
 		if on: var b := fac.at(t); here = [b if b and b.pos == t and x + b.size <= rect.size.x and y + b.size <= rect.size.y else null, fac.piece(t, 0), fac.piece(t, 1)]
 		if y < rect.size.y: here.append(fac.piece(t, 2))
 		if x < rect.size.x: here.append(fac.piece(t, 3))
-		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append([b.type, x, y, b.rot, b.recipe.trim_prefix(Factory.GIFT), "" if b.filter == Factory.GIFT else b.filter])
+		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append([b.type, x, y, b.rot, b.recipe.trim_prefix(Factory.GIFT), b.filter.trim_prefix(Factory.GIFT)])
 	return {name = "", size = rect.size, rows = rows}
 
 ## A quarter round, the way R turns a building.
@@ -39,7 +39,7 @@ static func mirror(t: Dictionary) -> Dictionary:
 	for r in t.rows:
 		var x: int = r[1]; var rot: int = r[3]
 		if layer(r[0]) == 2: rows.append([r[0], w - x - rot, r[2], rot, r[4], r[5]])
-		else: rows.append([r[0], w - x - int(Data.BUILDINGS[r[0]].size), r[2], posmod(2 - rot, 4), r[4], r[5]])
+		else: rows.append([r[0], w - x - int(Data.BUILDINGS[r[0]].size), r[2], posmod(2 - rot, 4), r[4], Factory.flipped(r[0], r[5])])
 	return {name = t.name, size = t.size, rows = rows}
 ## The ways to lay one, 0 to 7: quarters it is turned by, and 4 more when it was mirrored before that.
 const WAYS := 8
@@ -108,9 +108,8 @@ static func sound(t: Dictionary) -> Array:
 		if l < 0: for i in n * n: keys.append(Vector2i(x + i % n, y + i / n))
 		if keys.any(func(k): return used.has(k)): continue
 		for k in keys: used[k] = true
-		var recipe: String = r[4]; var filter: String = r[5]
+		var recipe: String = r[4]; var filter := Factory.proper(type, r[5])
 		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and recipe in _keeps): recipe = ""
-		if d.kind not in ["sorter", "port"] or not Data.ITEMS.has(filter): filter = ""
 		rows.append([type, x, y, rot, recipe, filter])
 	return [{name = clean(t.get("name")), size = size, rows = rows}, all.size() - rows.size()] if rows else none
 ## Without line breaks, marks that turn the writing round or hide in it, and the brackets that rich text reads.

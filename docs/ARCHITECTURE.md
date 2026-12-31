@@ -270,6 +270,20 @@ How a body on foot moves, in three layers. Design and reasons: `docs/superpowers
 
 A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
 
+## Streams, right of way and power
+
+What somebody chose at a building is one string, `B.filter`. It goes through saves, messages, ruins, balms and tablets as it is, so a new choice needs no new field. `Factory.minds` says which buildings have one, `Factory.proper` cleans what a client sends, and `Factory.heed` tells the core.
+
+| Building | `filter` |
+|---|---|
+| Discerning eye | `gear,wire` straight on, `!gear,wire` all but these. At most `Data.EYE_MOST` |
+| Parting of waters | The exit that is first, `0` to `3` quarter turns right of its `rot` |
+| Stream | The side it takes from first, `1` to `3`. A tablet that is mirrored turns it round (`Factory.flipped`) |
+| What draws power | `first`, `normal` or `last`, behind `gift` where a machine has the gift. Empty: `Data.POWER.first` are first, all others normal |
+
+- **Power** is given out group by group in `NativeFactory.power`, each at least 12 %. Never ask `fac.sat` how well a building is fed, that is the whole garden: ask `fac.fed(b)` on the host and `World.fed(b)` on a client, which hears of the three `shares` in `state`.
+- **Reading a stream.** The core keeps a `Meter` for each tile and answers with the mean of the stretch between two forks. A client that looks at one asks with `flow [id]`, nobody else is told.
+
 ## Scarlet cords
 
 `scripts/sim/parts/cords.gd` owns which posts are tied, by the tiles they stand on, so a tablet, balm or an old save that brings posts needs to know nothing of it: whatever stands untied and is new gets tied. All sums about a cord are static there (`ring`, `along`, `way`, `bars`), and host and clients use the same.

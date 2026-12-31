@@ -12,7 +12,7 @@ Defences protect your base while you are out in the fields. Raiders and serpents
 | Great bow | 8 | 70 m | Serpents | 45 damage a second | 15 kW |
 | Balm of Gilead | 7 | 24 m | Wear | Each second mends 12 health on one building, 10 on every harvester and giant in reach | 8 kW |
 
-What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
+What they cost is in [Buildings](buildings.md). When power runs short, eyes, bows and balms weaken with it. They are [first in line](factory.md#power) for it, so the rest of the factory slows down before they do. On the back of the [Behemoth](behemoth-village.md) eyes and balms need none.
 
 ## Watching eyes
 
@@ -42,7 +42,7 @@ A bulwark costs 8 plates and has 500 health. Raiders never seek one out, but the
 
 ## Lampstands
 
-A lampstand gives light for 6 kW and goes dark below 30 % power. In thick darkness eyes and bows reach only half as far, and seven burning lampstands within 60 m of home end it. See [Plagues](plagues.md).
+A lampstand gives light for 6 kW and goes dark below 30 % power. Set it to **First** and it keeps burning in a shortage. In thick darkness eyes and bows reach only half as far, and seven burning lampstands within 60 m of home end it. See [Plagues](plagues.md).
 
 ## Making it stronger
 

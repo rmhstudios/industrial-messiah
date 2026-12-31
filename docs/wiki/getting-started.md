@@ -106,7 +106,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 15 | Lead the wellhouse into a craftsmen's hall, and from there back to your cottage | One machine's product is the next one's material. That is a factory. |
 | 16 | Build a whole room against your cottage | Indoors is shade and shelter. A bed and shelves go in there. |
 | 17 | Build a scriptorium with B | You can read about research anywhere, but you learn it here. |
-| 18 | Build a wind flower | Short of power, every machine runs slower. |
+| 18 | Build a wind flower | Short of power, machines run slower. |
 | 19 | Research the manna harvester at the scriptorium with E |  |
 | 20 | Build an ark near your cottage | Harvesters roll out at its gate. Leave open ground in front of it. |
 | 21 | Buy a harvester at the ark, then drive it with E |  |

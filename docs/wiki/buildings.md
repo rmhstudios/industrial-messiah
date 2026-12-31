@@ -111,8 +111,8 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/belt1.png" width="48" alt=""> | **Stream** | 1×1 | 1 iron plate |  | 40 |  | 120 items a minute. |
 | <img src="../../assets/icons/belt2.png" width="48" alt=""> | **Fast stream** | 1×1 | 1 iron plate, 1 gearset |  | 60 | [Fast streams](research.md), 3 | 300 items a minute. |
 | <img src="../../assets/icons/belt3.png" width="48" alt=""> | **Rushing stream** | 1×1 | 1 fireforged steel, 1 motor |  | 90 | [Rushing streams](research.md), 9 | 600 items a minute. |
-| <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits. |
-| <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Chosen item goes straight on. Everything else leaves by the sides. |
+| <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits, or fills one of them first. |
+| <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides. |
 | <img src="../../assets/icons/tunnel.png" width="48" alt=""> | **Burrow** | 1×1 | 6 iron plate, 1 gearset |  | 80 | [Eyes and burrows](research.md), 3 | Place two in a line, up to 6 tiles apart. Items pass underneath. |
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |

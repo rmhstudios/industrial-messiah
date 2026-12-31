@@ -511,6 +511,24 @@ func _shore(at: Vector2) -> Dictionary:
 	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## What a stream says of itself, the sides that go first and their arrows, and the windows where one chooses them, five goods and a group of power.
+func test_flow_windows() -> void:
+	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = w.feature("flow"); var h = w.hud; s.raid_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900
+	var texts := func() -> Array: return h.win.find_children("*", "Button", true, false).map(func(b): return b.text)
+	var press := func(what: String) -> void: for b: Button in h.win.find_children("*", "Button", true, false): if (b.text == what or b.tooltip_text == what) and not b.disabled: b.pressed.emit(); return
+	var pt: Factory.B = r.put.call("port", Vector2i(24, 60)); s.request(1, "filter", [pt.id, "plate"]); for x in 6: r.put.call("belt1", Vector2i(25 + x, 60), Factory.DIRS.find(Vector2i.RIGHT))
+	var right := Factory.DIRS.find(Vector2i.RIGHT); r.put.call("crate", Vector2i(31, 60)); var mid: Factory.B = w.fac.at(Vector2i(28, 60)); r.go.call(12.0); f.word(mid); r.go.call(0.2)
+	var says: String = f.word(mid); ok(says.begins_with(Data.ITEMS.plate.name) and " of 120 a minute" in says and "%" in says, "what it carries: %s" % says); ok(not f.forks(mid), "no fork"); ok(f._first.is_empty(), "no arrow")
+	r.put.call("belt1", Vector2i(28, 59), Factory.DIRS.find(Vector2i.DOWN)); r.go.call(0.2); ok(f.forks(mid), "two streams meet")
+	h.machine = mid; h.open("machine"); await get_tree().process_frame; var ways: Array = texts.call().filter(func(q): return Data.BUILDINGS.belt1.name in q); ok(ways.size() == 2, "two sides to choose from: %s" % [texts.call()])
+	press.call(ways[0]); r.go.call(0.2); ok(Factory.first(s.fac.at(mid.pos).filter) >= 1 and f._first.has(mid.id) and f._mm.multimesh.visible_instance_count == 1, "one is first, for the host as well, with an arrow: %s" % s.fac.at(mid.pos).filter)
+	press.call(ways[0]); r.go.call(0.2); ok(s.fac.at(mid.pos).filter == "" and f._mm.multimesh.visible_instance_count == 0, "pressed again they are equal")
+	r.put.call("sorter", Vector2i(20, 64), right); r.go.call(0.1); var eye: Factory.B = w.fac.at(Vector2i(20, 64)); h.machine = eye; h._rebuild(); var some := Data.ITEMS.keys().slice(0, 6)
+	for k in some: press.call(Data.ITEMS[k].name); r.go.call(0.1)
+	ok(",".join(Factory.picks(s.fac.at(eye.pos).filter)) == ",".join(some.slice(0, 5)), "five and no more: %s" % s.fac.at(eye.pos).filter); press.call("All but these"); r.go.call(0.1); ok(s.fac.at(eye.pos).filter.begins_with(Factory.BUT) and Factory.picks(s.fac.at(eye.pos).filter).size() == 5, "turned round")
+	press.call(Data.ITEMS[some[0]].name); r.go.call(0.1); ok(",".join(Factory.picks(s.fac.at(eye.pos).filter)) == ",".join(some.slice(1, 5)), "one taken out: %s" % s.fac.at(eye.pos).filter)
+	r.put.call("turret", Vector2i(20, 68)); r.go.call(0.1); var tower: Factory.B = w.fac.at(Vector2i(20, 68)); ok(Factory.group(tower) == 0, "an eye that watches is first"); h.machine = tower; h._rebuild(); press.call("Last"); r.go.call(0.1); ok(Factory.group(s.fac.at(tower.pos)) == 2 and Factory.group(tower) == 2, "and last if you want")
+	h.close(); _leave(r); w.queue_free(); await get_tree().process_frame
 ## What lies on the ground under the hull means nothing to somebody on its deck: water, thorns, fruit, ore, beds, serpents.
 func test_deck_below() -> void:
 	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var a: Sim.P = s.players[1]; var c = r.f; var v = w.feature("village"); s.raid_t = 1e9; s.worm_cd = 1e9; for t in Data.TECHS: s.techs[t] = true
@@ -1039,12 +1057,12 @@ func test_plague_hands() -> void:
 	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
 	ok(asked.size() == 8, "eight requests: %s" % [asked.keys()])
 	# what is said, from made-up states
-	w.st.sat = 1.0; var says := func(d: Dictionary, t: String) -> void: f.state(d); ok(f.line() == t, "%s, not %s" % [t, f.line()])
+	w.st.shares = PackedFloat32Array([1.0, 1.0, 1.0]); var says := func(d: Dictionary, t: String) -> void: f.state(d); ok(f.line() == t, "%s, not %s" % [t, f.line()])
 	says.call({}, ""); says.call({kind = "frogs", on = false, left = 40.0, n = 0}, "")
 	says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   6:20"); f.on("frogs", range(9).map(func(i): return [i + 1, 0, 0, false, 0.0, 0.0]) + [[10, 0, 2, true, 0.0, 0.0]]); says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   9 left   ·   6:20"); f.on("frogs", []); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
-	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var was: int = w.fac.count.get("lampstand", 0); w.fac.count.lampstand = 4
+	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var stand := w.fac.add("lampstand", Vector2i(60, 60), 0); var was: int = w.fac.count.lampstand - 1; w.fac.count.lampstand = 4
 	says.call({kind = "darkness", on = true, left = 210.0, n = 4}, "Darkness   ·   4 of 7 lampstands burn   ·   3:30"); ok(not w.fac.horn_anywhere, "but not after them")
-	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
+	w.st.shares = PackedFloat32Array([1.0, 0.2, 0.2]); says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.shares = PackedFloat32Array([1.0, 1.0, 1.0]); w.fac.count.lampstand = was + 1; w.fac.remove(stand)
 	var springs := [[0.0, 0.0, true], [30.0, 0.0, false], [60.0, 0.0, false]]
 	says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {1: 10}}, "Blood   ·   1 of 3 springs healed   ·   10 wood   ·   8:00"); says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {}}, "Blood   ·   1 of 3 springs healed   ·   8:00")
 	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})
@@ -1168,7 +1186,7 @@ func test_plague_signs() -> void:
 	# refused: it goes out again
 	Net.sim = null; f._lit[lamps[0].id] = 1000; ok(f.burns(lamps[0].id), "asked for"); f.state(q.state()); ok(f.burns(lamps[0].id), "the host has not heard of it"); for a_ in w.st.players: if a_[0] == 1: a_[7] = 1000
 	f.state(q.state()); ok(not f.burns(lamps[0].id), "it has, and has not agreed"); Net.sim = s; for a_ in w.st.players: if a_[0] == 1: a_[7] = 0
-	to.call(lamps[0]); w.st.sat = 0.1; ok(f.aim(p.cam.global_position, -p.cam.global_basis.z).is_empty(), "without power there is nothing to light"); w.st.sat = 1.0
+	to.call(lamps[0]); w.st.shares = PackedFloat32Array([1.0, 0.1, 0.1]); ok(f.aim(p.cam.global_position, -p.cam.global_basis.z).is_empty(), "without power there is nothing to light"); w.st.shares = PackedFloat32Array([1.0, 1.0, 1.0])
 	var new: Factory.B = r.put.call("lampstand", Vector2i(-6, 24)); r.go.call(3.0); ok(view._lit.has(new.id) and f.line().begins_with("Darkness   ·   3 of 7"), "one set up in the dark burns: %s" % f.line())
 	# how far one sees counts from the person, wherever the camera stands
 	p.pos = w.terrain.at(Vector2(-60, 60)); p.vel = Vector3.ZERO; p.first_person = true; r.go.call(4.0); ok(p.inside() and absf(w.sky.sight - Data.PLAGUE.darkness.sight) < 0.01, "9 m through their eyes: %.1f" % w.sky.sight); p.first_person = false; p.dist = 12.0; r.go.call(3.0); var back: float = p.cam.global_position.distance_to(p.pos + Vector3.UP * 1.6); ok(back > 6.0 and absf(w.sky.sight - back - Data.PLAGUE.darkness.sight) < 0.6, "9 m from the person, %.1f from a camera %.1f behind" % [w.sky.sight, back]); var mist: float = w.sky.env.fog_density; ok(absf(mist - 3.0 / w.sky.sight) < 0.02, "in the fog as well: %.3f" % mist)

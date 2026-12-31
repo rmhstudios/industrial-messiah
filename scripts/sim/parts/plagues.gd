@@ -232,7 +232,7 @@ func blow(p: Sim.P) -> void:
 ## Only lampstands near home end it, and only those are marked and a deed.
 static func counts(b: Factory.B, home: Vector2) -> bool: return b != null and b.center().distance_to(home) <= D.darkness.near
 ## Those of them that burn. Without power none does.
-func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(func(b): return not _out(b.id) and counts(b, h)).size() if s.fac.sat > 0.3 else 0
+func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(func(b): return not _out(b.id) and counts(b, h) and s.fac.fed(b) > 0.3).size()
 func _out(id: int) -> bool: return now and now.out.has(id)
 ## By hand. With no power it burns as soon as there is some.
 func _light(p: Sim.P, id: Variant) -> void:

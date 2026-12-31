@@ -26,6 +26,7 @@ const ALL := [
 		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
 		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
 		["A damage report", "After a raid you read what broke and what it costs. The map shows where, and nothing is forgotten."],
+		["Mended streams run the way they ran last", "One that you had laid another way could come back as it was at first. A mended burrow finds its own other end again."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],

@@ -8,7 +8,7 @@ const NAME := 20                        ## letters
 enum {FULL, EMPTY, WAIT}               ## how long it stays: until its carts are full, until there is nothing more to do, so many seconds
 enum {LOAD, UNLOAD}                    ## what a stop does with a chariot
 
-var list: Array = []       ## {id, name, carts, load: item -> n, orders: [[stop, how, seconds]], at, say, low, there, stay, tile, flow, reins}. at: the order it is at. there: it stands at that stop, for `stay` seconds
+var list: Array = []       ## {id, name, carts, load: item -> n, orders: [[stop, how, seconds]], at, with, say, low, there, stay, tile, flow, reins}. at: the order it is at. with: the number of those it shares its orders with, 0 for none. there: it stands at that stop, for `stay` seconds
 var stops := {}            ## id of the building -> {name, mode, item, pos}. One that was broken stays until it is mended or something else stands there
 var _thrown := {}          ## peer -> when a chariot last threw them
 var _struck := {}          ## id of a raider -> when
@@ -60,7 +60,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	var e: Sim.Ent = s.ents[c.id]; var x: Variant = a[1] if a.size() > 1 else null
 	match act:
 		"chariot_name": c.name = free_name([named(x, c.name)], _names(list, c))
-		"chariot_orders": if x is Array: _order(c, x)
+		"chariot_orders": if x is Array: for q: Dictionary in group(list, c): _order(q, x)
+		"chariot_copy": if x is int and a.size() > 2 and a[2] is bool: _copy(c, of(x), a[2])
+		"chariot_own": c.with = 0; lone(list)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
 		"chariot_away": sell(c); s.toast("%s sent %s away" % [p.name, c.name])
 		"chariot_ride": if x is int and x >= 0 and (x < c.carts * 2 or x == REINS): _ride(p, c, e, x)
@@ -73,6 +75,23 @@ static func _names(all: Array, but := {}) -> Array: return all.filter(func(q): r
 static func named(v: Variant, old: String) -> String:
 	if not v is String: return old
 	var n := Pattern.clean(v.replace("{", "").replace("}", "") + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
+## Where among `new` the stop is that it was going to, at `at` of `old`. -1: it is gone from them, and it begins with the first.
+static func going(old: Array, at: int, new: Array) -> int:
+	var now: int = old[at][0] if old else 0
+	if at < new.size() and new[at][0] == now: return at
+	for i in new.size(): if new[i][0] == now: return i
+	return -1
+## Those whose orders are one with those of `c`, itself among them.
+static func group(all: Array, c: Dictionary) -> Array: return all.filter(func(q): return q.with == c.with) if c.with else [c]
+## One that shares with nobody shares not.
+static func lone(all: Array) -> void: for c in all: if c.with and group(all, c).size() < 2: c.with = 0
+## `c` leaves those it was with and goes over to `from`. Who had nobody gets the smallest number that is free.
+static func join(all: Array, c: Dictionary, from: Dictionary) -> void:
+	c.with = 0; lone(all)
+	if from.with == 0:
+		var n := 1; while all.any(func(q): return q.with == n): n += 1
+		from.with = n
+	c.with = from.with
 ## A chariot and its first cart. `k`: what building costs just now, see `Sim.mod`.
 static func price(k: float, covenant := "") -> Dictionary:
 	var d := Data.chariot(covenant); var cost := Data.scaled(d.cost, k).duplicate(); var cart := Data.scaled(d.cart_cost, k); for i in cart: cost[i] = cost.get(i, 0) + cart[i]
@@ -93,7 +112,7 @@ func _long(t: Vector2i) -> bool:
 ## One that lies on the rails already, by the next number.
 func _add(name: String, carts: int) -> Dictionary:
 	var e := s.spawn("chariot", Vector2.ZERO); e.maxhp = 1.0; e.hp = 1.0; e.state = "idle"
-	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, under = false, wait = "", no = false}
+	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, with = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, under = false, wait = "", no = false}
 	list.append(c); _show(c); return c
 ## Taken apart, and what it cost goes back into the stores.
 func sell(c: Dictionary) -> void:
@@ -101,7 +120,7 @@ func sell(c: Dictionary) -> void:
 	_apart(c)
 ## Taken apart. Its load goes into the stores, over the limit if need be.
 func _apart(c: Dictionary) -> void:
-	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); s.emit.call("chariot_gone", [c.id], 0)
+	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); lone(list); s.emit.call("chariot_gone", [c.id], 0)
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
 	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("It has to stand for that", "bad", p.peer); return
@@ -114,10 +133,14 @@ func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 		s.refund({k: over}); c.load[k] -= over; if c.load[k] == 0: c.load.erase(k)
 func _order(c: Dictionary, rows: Array) -> void:
 	if rows.any(func(r): return r is Array and r and not stops.has(r[0])): _sync()
-	var now: int = c.orders[c.at][0] if c.orders else 0; var w := _orders(rows); c.orders = w; var same: bool = c.at < w.size() and w[c.at][0] == now
-	if same: return
-	c.at = 0; for i in w.size(): if w[i][0] == now: c.at = i; return
-	_leave(c)
+	var w := _orders(rows); var i := going(c.orders, c.at, w); c.orders = w; c.at = maxi(0, i)
+	if i < 0: _leave(c)
+## The orders of another: once, or from now on as one with it. With those it shares with already nothing is left to share.
+func _copy(c: Dictionary, from: Dictionary, share: bool) -> void:
+	if from.is_empty() or from.id == c.id: return
+	if not share:
+		for q: Dictionary in group(list, c): _order(q, from.orders)
+	elif c.with == 0 or c.with != from.with: join(list, c, from); _order(c, from.orders)
 func _orders(rows: Array) -> Array:
 	var w := []; for r in rows: if w.size() < Data.CHARIOT.orders and r is Array and r.size() > 2 and r[0] is int and stops.has(r[0]) and r[1] is int and r[1] in [FULL, EMPTY, WAIT] and r[2] is int: w.append([r[0], r[1], clampi(r[2], Data.CHARIOT.wait[0], Data.CHARIOT.wait[1])])
 	return w
@@ -231,12 +254,12 @@ func state() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item]
 	var n := {}; for id in stops: var b: Factory.B = s.fac.all.get(id); if b and b.inv: n[id] = b.inv
-	return {c = list.map(func(c): return [c.id, c.name, c.load, c.orders, c.at, c.say]), s = w, n = n}   # n: what lies in the stops, a client does not know that by itself
+	return {c = list.map(func(c): return [c.id, c.name, c.load, c.orders, c.at, c.say, c.with]), s = w, n = n}   # n: what lies in the stops, a client does not know that by itself
 func hello(_p: Sim.P) -> Dictionary: return {ways = list.map(_way)} if list else {}
 func keep() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item, q.pos]
-	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id), s.fac.rails.hangs(c.id)]), s = w}
+	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id), s.fac.rails.hangs(c.id), c.with]), s = w}
 func take(d: Dictionary) -> void:
 	if d.get("s") is Dictionary:
 		for id in d.s:
@@ -245,6 +268,11 @@ func take(d: Dictionary) -> void:
 			stops[id] = {name = free_name([named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
 	_sync(); if not d.get("c") is Array: return
 	for r in d.c: if r is Array and r.size() > 8 and list.size() < Data.CHARIOT.max: _again(r)
+	var first := {}   # who shares holds the same orders, whatever the save says: those of the first
+	for c in list:
+		if not first.has(c.with): first[c.with] = c
+		elif c.with: c.orders = first[c.with].orders.duplicate(true); c.at = clampi(c.at, 0, maxi(0, c.orders.size() - 1))
+	lone(list)
 ## One out of a save, where it was, or where it would come down. One that had no place for that yet is up again. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
 func _again(r: Array) -> void:
 	var name := named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
@@ -258,6 +286,7 @@ func _again(r: Array) -> void:
 			var d := Data.chariot(s.covenant); s.refund(load); s.refund(s.back(d.cost)); for i in carts: s.refund(s.back(d.cart_cost))
 			return
 	var c := _add(name, carts); c.load = load; c.orders = _orders(r[3]) if r[3] is Array else []; c.at = clampi(r[4], 0, maxi(0, c.orders.size() - 1)) if r[4] is int else 0; c.low = clampf(r[5], 0.0, Data.CHARIOT.low) if r[5] is float and is_finite(r[5]) else 0.0
+	c.with = maxi(0, r[10]) if r.size() > 10 and r[10] is int else 0
 func _near(id: int, to: Vector2i, carts: int) -> bool:
 	var tiles := s.fac.all.values().filter(func(b): return b.kind == "track"); tiles.sort_custom(func(a, b): return a.pos.distance_squared_to(to) < b.pos.distance_squared_to(to))
 	for b in tiles: if s.fac.rails.put(id, b.pos.x, b.pos.y, carts): return true

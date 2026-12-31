@@ -1,15 +1,19 @@
 class_name Games extends Part
-## Three games for the day of rest: a race on young serpents, a derby of harvesters in a ring that closes, and hide and seek. Whoever wins
+## Four games for the day of rest: a race on young serpents, a derby of harvesters in a ring that closes, hide and seek, and the contest of houses,
+## in which two sides take each other's banner and blades count, see `Duel.FRAYS`. Whoever wins
 ## wears a wreath until the next seventh day. Serpents and harvesters are lent for the game (`Data.LENT`), nobody owns them and nothing
 ## hears, bites, counts or saves them. Afterwards everybody stands again where the game took them from.
 
 const G := Data.GAMES; const KEPT := 64   ## names in `best` and `wreaths`
+const ALONE := {hide = "Nobody came to seek", contest = "Nobody came to stand against you"}
 var game := ""                     ## which of them, "" for none
 var phase := ""                    ## "call": who wants to may join, "set": everybody is in place and waits, "run"
 var time_left := 0.0               ## of this phase
 var who := {}                      ## peer -> {name, score, t, out, back, ent, was, at, when, by, hull, deck}. t: when they had their last gate, was: their best before. at, when, by: see _follow. hull, deck: the Behemoth they stood on, and where
 var spot := Vector2.ZERO           ## where it takes place
 var seeker: Array = []             ## peers. The first was drawn, the others were found
+var houses: Array = []             ## the contest, by side: its house, where its base is, who carries its banner (0: it stands there), its points
+var bases: Array = []; var bear := [0, 0]; var points := [0, 0]
 var wreaths := {}                  ## name -> day it withers
 var best := {}                     ## name -> seconds for the race
 var _began := 0; var _gates := PackedVector2Array(); var _last := -1.0   ## how many began. _last: seconds since the first one came home, -1 before. Others may still turn out to have been faster
@@ -18,8 +22,9 @@ var _marks := {}                   ## id of a harvester in the ring -> {at, v, l
 ## They joined it of their own will, so what they do to each other in there is fair.
 func both(a: Sim.P, b: Sim.P) -> bool: return plays(a) and plays(b)
 ## Two who may strike each other with blades in it, and what happens when one yields, see Duel.FRAYS.
-func foes(_by: Sim.P, _on: Sim.P) -> bool: return false
-func yielded(_by: Sim.P, _on: Sim.P) -> void: pass
+func foes(by: Sim.P, on: Sim.P) -> bool: return game == "contest" and phase == "run" and who.has(by.peer) and who.has(on.peer) and who[by.peer].score != who[on.peer].score
+func yielded(_by: Sim.P, on: Sim.P) -> void:
+	_drop(on.peer); _place(on, _stead(on.peer)); _tell()
 func plays(p: Sim.P) -> bool: return phase in ["set", "run"] and who.has(p.peer)
 func spare(p: Sim.P, n: float, _e: Sim.Ent) -> float: return 0.0 if plays(p) else n
 
@@ -31,16 +36,18 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"game_leave": _leave(p)
 		"gate": if a.size() > 1 and a[0] is int and (a[1] is float or a[1] is int): _gate(p, a[0], a[1])
 		"derby_out": if game == "derby" and phase == "run" and who.has(p.peer) and not who[p.peer].out: _marks[who[p.peer].ent].out = true
+		"flag_take", "flag_home": _flag(p, act, _ago(a, 0))
 		"found": if a and a[0] is int and phase == "run" and p.peer in seeker and s.players.has(a[0]) and s.players[a[0]].p2().distance_to(p.p2()) <= G.hide.agree + G.hide.apart * _ago(a): _found(a[0])
 		_: return false
 	return true
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
-static func _ago(a: Array) -> float: return clampf(a[1], 0.0, 10.0) if a.size() > 1 and a[1] is float and is_finite(a[1]) else 0.0
+static func _ago(a: Array, i := 1) -> float: return clampf(a[i], 0.0, 10.0) if a.size() > i and a[i] is float and is_finite(a[i]) else 0.0
 func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s._safe(p)   # on a seat or a shoulder one may: they are set down when it begins
 func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, stamp = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
 func _call(p: Sim.P, g: String) -> void:
 	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
-	if g == "hide" and s.players.size() < G.hide.least: s.toast("Nobody came to seek", "info", p.peer); return
+	if s.players.size() < G[g].get("least", 1): s.toast(ALONE[g], "info", p.peer); return
+	if g == "contest" and not s.rules.blades: return
 	var hook: Array = s.parts.sabbath.on_end; if not _rest_over in hook: hook.append(_rest_over)
 	game = g; phase = "call"; time_left = G.call; _add(p); _tell()
 ## The wheel, the back of a serpent and the ring belong to the game: nobody gets in or out by themselves, nor on a chariot. Their machine has shown it already
@@ -56,8 +63,8 @@ func refuses(p: Sim.P, act: String, a: Array) -> bool:
 # ---------------------------------------------------------------- beginning
 func _start() -> void:
 	for peer: int in who.keys(): var p: Sim.P = s.players[peer]; if p.dead > 0.0 or s._safe(p): who.erase(peer)
-	if who.is_empty() or game == "hide" and who.size() < G.hide.least:
-		if who: s.toast("Nobody came to seek")
+	if who.is_empty() or who.size() < G[game].get("least", 1) or game == "contest" and not s.rules.blades:
+		if who and ALONE.has(game): s.toast(ALONE[game])
 		_clear(); _tell(); return
 	phase = "set"; time_left = G.hide.cover if game == "hide" else G.set; _began = who.size(); _last = -1.0
 	for peer: int in who: _fetch(s.players[peer], who[peer])
@@ -105,17 +112,21 @@ func _lead() -> Array:
 			var l := who.keys(); var way := func(q): return s.ents[who[q].ent].pos.distance_to(_gates[who[q].score])
 			l.sort_custom(func(a, b): return who[a].score > who[b].score or who[a].score == who[b].score and way.call(a) < way.call(b)); return [l[0]]
 		"derby": var l := _ring(); l.sort_custom(func(a, b): return a.pos.distance_to(spot) < b.pos.distance_to(spot)); return [l[0].driver] if l and l[0].driver else []
+	if game == "contest": return [] if points[0] == points[1] else _side(0 if points[0] > points[1] else 1)
 	var l := _hidden(); return l if l else seeker.slice(0, 1)
 func _over(winners: Array) -> void:
 	var g := game; var names := winners.map(func(q): return who[q].name); var t: float = who[winners[0]].t if g == "race" and winners and who[winners[0]].score == G.race.gates else 0.0
 	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("The harvesters kept the field.")
+	if g == "contest":
+		if winners.is_empty() and phase == "run": s.toast("Neither house prevailed.")
+		for peer: int in who: s.parts.duel.mend(peer)
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
 	s._end_pranks(); for n in names: crown(n)
 	_tell(); s.emit.call("game_end", [g, names, t], 0); for n in names: s.happen("game", n, [g])
 ## Until the next seventh day, or the one after it on such a day. For whoever did most against a plague, too.
 func crown(who: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[who] = d if d > s.day() else d + Data.SABBATH.every
-func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; _marks.clear(); _last = -1.0
+func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; houses = []; bases = []; bear = [0, 0]; points = [0, 0]; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)
 	s.parts.carry.gone.erase(p.peer)   # sold a moment ago: they stand here now and do not fall from the sky
@@ -124,11 +135,12 @@ func _send_back(p: Sim.P, w: Dictionary) -> void:
 func left(p: Sim.P) -> void: _leave(p)
 func _leave(p: Sim.P) -> void:
 	if not who.has(p.peer): return
-	var w: Dictionary = who[p.peer]; who.erase(p.peer); seeker.erase(p.peer); _marks.erase(w.ent)
+	var w: Dictionary = who[p.peer]; _drop(p.peer); who.erase(p.peer); seeker.erase(p.peer); _marks.erase(w.ent)
+	if game == "contest": s.parts.duel.mend(p.peer)
 	if phase == "call" and who.is_empty(): _clear()
 	if phase in ["set", "run"]:
 		_send_back(p, w); if who.is_empty(): _over([]); return
-		if _began > 1 and who.size() == 1: _over(who.keys()); return
+		if _began > 1 and who.size() == 1 or game == "contest" and (_side(0).is_empty() or _side(1).is_empty()): _over(who.keys()); return
 		if game == "hide" and seeker.is_empty(): _draw()
 	_tell()
 
@@ -232,8 +244,51 @@ func _run_hide(dt: float) -> void:
 		if w.t > G.hide.out - 0.001: _found(peer); s.toast(w.name + " went out from the garden")
 	if _hidden().is_empty(): _over(_lead())
 
+# ---------------------------------------------------------------- the contest of houses
+## Two houses, dealt in turn to all who came, two bases either side of the field. `score` is the side.
+func _set_contest() -> void:
+	var l := who.keys(); for i in range(l.size() - 1, 0, -1): var j := s.rng.randi() % (i + 1); var q: int = l[i]; l[i] = l[j]; l[j] = q
+	for i in l.size(): who[l[i]].score = i % 2
+	var first := s.rng.randi() % Data.HOUSES.size(); houses = [first, (first + 1 + s.rng.randi() % (Data.HOUSES.size() - 1)) % Data.HOUSES.size()]
+	spot = _field(); var way := _across(); bases = [spot - way * G.contest.apart * 0.5, spot + way * G.contest.apart * 0.5]
+	for peer: int in who: _place(s.players[peer], _stead(peer))
+## Which way the two bases lie from the middle: the first on which both, and the way between, are free of rock, water and buildings.
+func _across() -> Vector2:
+	for i in 16:
+		var way := Vector2.from_angle(i * PI / 16.0)
+		if [-0.5, 0.0, 0.5].all(func(k: float):
+			var q: Vector2 = spot + way * G.contest.apart * k; var at := s.terrain.at(q)
+			return (k == 0.0 or _wide(s.terrain, q)) and s._unbuilt(at).distance_to(at) < 0.5 and maxf(s.fac.water, s.terrain.level) - at.y < 0.2): return way
+	return Vector2.RIGHT
+func _side(k: int) -> Array: return who.keys().filter(func(q): return who[q].score == k)
+## Where somebody of a side stands at home: beside one another, behind their banner.
+func _stead(peer: int) -> Vector3:
+	var k: int = who[peer].score; var l := _side(k); var back: Vector2 = (bases[k] - spot).normalized()
+	return s._unbuilt(s.terrain.at(bases[k] + back * 1.5 + back.orthogonal() * 1.4 * (l.find(peer) - (l.size() - 1) * 0.5)))
+## Their own machine says they took or brought a banner, so many seconds ago: the host allows for what they walked since.
+func _flag(p: Sim.P, act: String, ago: float) -> void:
+	if game != "contest" or phase != "run" or not who.has(p.peer) or p.vehicle or p.worm or p.on or p.dead > 0.0 or s.parts.duel.kneels(p.peer): return
+	var k: int = who[p.peer].score; var near: float = G.contest.slack + G.contest.pace * ago
+	if act == "flag_take":
+		if bear[1 - k] == 0 and p.p2().distance_to(bases[1 - k]) <= G.contest.take + near: bear[1 - k] = p.peer; _tell()
+	elif bear[1 - k] == p.peer and p.p2().distance_to(bases[k]) <= G.contest.home + near:
+		bear[1 - k] = 0; points[k] += 1
+		if points[k] >= G.contest.wins: _over(_side(k))
+		else: _tell()
+## The banner they carry stands at its base again.
+func _drop(peer: int) -> void: for k in 2: if bear[k] == peer: bear[k] = 0
+func _run_contest(_dt: float) -> void:
+	if not s.rules.blades: _over([]); return
+	for k in 2:
+		var p: Sim.P = s.players.get(bear[k])
+		if p and (p.vehicle or p.worm or p.on): bear[k] = 0; _tell()
+
 # ---------------------------------------------------------------- told and kept
-func _said() -> Dictionary: return {id = game, phase = phase, left = time_left, spot = spot, seeker = seeker, who = who.keys().map(func(q): return [q, who[q].score, who[q].out])} if phase else {}
+func _said() -> Dictionary:
+	if phase == "": return {}
+	var d := {id = game, phase = phase, left = time_left, spot = spot, seeker = seeker, who = who.keys().map(func(q): return [q, who[q].score, who[q].out])}
+	if game == "contest": d.merge({houses = houses, bases = bases, bear = bear, points = points})
+	return d
 func _tell() -> void: s.emit.call("game", [_said()], 0)
 func hello(_p: Sim.P) -> Dictionary: return {game = _said(), best = best}
 func state() -> Dictionary: return {wreaths = wreaths.keys()} if wreaths else {}

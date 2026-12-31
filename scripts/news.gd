@@ -26,6 +26,7 @@ const ALL := [
 		["Defences can be supplied", "Glass for the watching eye, steel for the great bow, pots of manna for the watchmen's tower."],
 		["Watchmen go with you", "Press use at their tower."],
 		["Duels", "Turn on Blades, face a friend with your weapon drawn and hold use."],
+		["The contest of houses", "A fourth game on the seventh day: two sides, take the other's banner home, blades count."],
 		["Four walled keeps", "On the four farthest rocks. Fell the two keepers, open the caskets, free the angel, then choose whether the keep falls or becomes yours."],
 		["Four captains", "They wait in the courts of the keeps: Og, Agag, Nimrod and Tubal-cain. Each fights in his own way and has a moment when he is open."],
 		["Angels fight beside you", "An angel you free from a keep fights at your side."],

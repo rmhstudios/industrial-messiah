@@ -142,6 +142,8 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
 6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh`, which `tests/all.sh` runs before every merge, fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
 
+The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
+
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
 
 ## Branches

@@ -2268,6 +2268,27 @@ func test_con_names() -> void:
 	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
+## The harbour: what its window shows and asks for, and the ship at the quay. The site's word is made up, see `Stage.trade`.
+func press_(w: World, t: String, nth := 0) -> bool:
+	var l: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == t and b.is_visible_in_tree() and not b.disabled) if w.hud.win else []; if l.size() <= nth: return false
+	l[nth].pressed.emit(); await frames(3); return true
+func test_harbour() -> void:
+	Ships.set_process(false); var w := world(true); await frames(2); var s: Sim = Net.sim; var h: Harbour = s.parts.harbour; var f = w.feature("harbour"); for k in Data.ITEMS: s.storage[k] = 2000
+	w.st.storage = s.storage.duplicate(); Stage.harbour(s); var b: Factory.B = s.fac.of("harbour")[0]; s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0); w.player.unbind(); w.player.pos = w.terrain.at(b.center()) + Vector3.UP; await seconds(1.0); h.settle("own"); Stage.trade(s); h.tell(); await seconds(0.8); f._of = Vector3i.MAX; await frames(2)   # as for somebody who comes in
+	ok(f.friends.size() == 3 and f.voyages.size() == 4 and w.hud.off("harbour") == 0.0, "it knows how things stand, and you stand there"); w.hud.open("harbour"); await frames(3); var says := func(t: String) -> bool: return w.hud.win != null and w.hud.win.find_children("*", "Label", true, false).any(func(l): return l.text == t)
+	for t in ["Harbour", "From Havilah", "At the quay", "To Land of Nod", "They name another price", "FIG-TREE-42"]: ok(says.call(t), "it says " + t)
+	# the ship: a friend's, afloat, with goods. Nobody walks through it
+	ok(f._ship.visible and f._which == h.known.voyages[0].id and f._goods.all(func(g): return g.visible), "the friend's ship lies there"); var o: Vector3 = f._berth.origin; ok(w.terrain.wet(o.x, o.z) and absf(f._ship.position.y - w.terrain.level) < 0.2, "in the water"); var q: Vector2 = f.round(Vector2(o.x, o.z), 0.4); ok(q.distance_to(Vector2(o.x, o.z)) > 1.4 and f.round(q, 0.4).is_equal_approx(q), "one goes round it")
+	ok(absf(f._berth.basis.x.dot(Vector3(Factory.DIRS[b.rot].x, 0, Factory.DIRS[b.rot].y))) < 0.01, "along the quay"); var said := h.say.size()
+	ok(await press_(w, "Haggle"), "haggle"); f.right = {glass = 100}; ok(await press_(w, "Offer"), "offer"); ok(h.say.size() == said + 1 and h.say[-1].say == "offer" and h.say[-1].take == {steel = 200, motor = 40} and h.say[-1].pay == {glass = 100} and s.storage.glass == 1900, "what we offer goes to the site: %s" % [h.say]); await frames(3)
+	ok(await press_(w, "Agree") and h.say.size() == said + 2 and h.say[-1].say == "agree", "the other offer is taken"); ok(await press_(w, "Call it back") and h.say[-1].say == "end", "and a third called back")
+	f._go(f.friends[1].id); await frames(3); var g: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(x): return x.tooltip_text == Data.ITEMS.plate.name); ok(g.size() == 2 and not await press_(w, "Cast off"), "nothing loaded, nothing sails"); g[0].pressed.emit(); await frames(3); ok(f.left == {plate = Data.ITEMS.plate.stack}, "a stack at a time: %s" % [f.left])
+	ok(await press_(w, "Cast off") and h.say[-1].do == "send" and h.say[-1].cargo == {plate = Data.ITEMS.plate.stack} and h.say[-1].to == f.friends[1].id and s.storage.plate == 2000 - Data.ITEMS.plate.stack, "loaded and gone: %s" % [h.say[-1]])
+	w.hud.close(); w.hud.open("stores"); await seconds(1.0); ok(w.hud.win.find_children("*", "Label", true, false).any(func(l): return " from friends" in l.text), "the stores show what came from friends"); w.hud.close(); ok(w.have("glass") == w.st.storage.glass + f.yard.glass, "and one builds with it")
+	# it sails when it is answered, by water all the way, and ours comes home once none is out
+	h.say = []; h.known.voyages = []; h.tell(); await seconds(0.5); ok(f._way != null and not f._in and f._ship.visible, "it casts off"); var c: Curve3D = f._way; var dry := range(int(c.get_baked_length())).filter(func(m): var p := c.sample_baked(m, true); return not w.terrain.wet(p.x, p.z)).size(); ok(c.get_baked_length() > 25.0 and dry == 0, "%d m, %d of them dry" % [c.get_baked_length(), dry])
+	var last := f._ship.position as Vector3; var jump := 0.0; var turn := 0.0; var yaw: float = f._ship.rotation.y; for i in 60 * 70: await frames(1); jump = maxf(jump, f._ship.position.distance_to(last) if f._which != "" and f._ship.scale.x > 0.1 and not (f._in and f._k < 0.02) else 0.0); last = f._ship.position; turn = maxf(turn, absf(angle_difference(yaw, f._ship.rotation.y)) if f._ship.scale.x > 0.1 and not (f._in and f._k < 0.02) else 0.0); yaw = f._ship.rotation.y; if f._which == "own" and f._way == null: break
+	ok(f._which == "own" and f._way == null and not f._goods.any(func(x): return x.visible), "ours is home, and empty"); ok(jump < 0.3 and turn < 0.1, "it glides: %.2f m and %.2f rad in a frame at most" % [jump, turn]); s.fac.remove(b); w.fac.remove(w.fac.all[b.id]); await frames(2); ok(not f._ship.visible, "no harbour, no ship"); Ships.set_process(true); leave(w)
 
 # ---------------------------------------------------------------- the keeps, as seen. What the host says is made up here, the rules have tests of their own
 func test_keep_view() -> void:
@@ -2590,7 +2611,8 @@ func test_keys_moved() -> void:
 	await tap_(given.build); ok(h.win != null and h.tab == "build", "its window opens: %s by %s" % [h.tab if h.win else "none", Binds.text(given.build)]); h.close(); await tap_(KEY_B); ok(h.win == null, "B is a letter like any other")
 	await tap_(given.sword); ok(p.weapon == 1, "the sword"); await tap_(given.hands); ok(p.weapon == 0, "and away")
 	var c := ConfigFile.new(); Binds.write(c); ok(c.get_section_keys("keys").size() == given.size() and not c.has_section("pad"), "what was moved is written: %d" % c.get_section_keys("keys").size())
-	Binds.as_it_was(); c = ConfigFile.new(); Binds.write(c); ok(not c.has_section("keys") and Pad.say("{build}") == "B", "and as it was, nothing"); Pad.on = was; leave(w)
+	Binds.as_it_was(); c = ConfigFile.new(); Binds.write(c); ok(not c.has_section("keys") and not c.has_section("keys2") and Pad.say("{build}") == "B", "and as it was, nothing")
+	ok(Pad.say("{hit}, {dig}, {guard}, {done}, {copy}") == "LEFT MOUSE, LMB, RMB, RMB, MMB", "the mouse as the game comes: " + Pad.say("{hit}, {dig}, {guard}, {done}, {copy}")); Pad.on = was; leave(w)
 ## Two on one key in one place are told and not allowed, and can change places.
 func test_keys_clash() -> void:
 	var was := Pad.on; Pad.on = false
@@ -2611,19 +2633,88 @@ func test_keys_chords() -> void:
 	var mac: InputEventKey = ev.call(KEY_Z); mac.meta_pressed = true; ok(Binds.action(mac) == "undo", "Command is Ctrl")
 	Binds.put("build", KEY_MASK_SHIFT | KEY_E); ok(Binds.action(ev.call(KEY_E, KEY_MASK_SHIFT)) == "build" and Binds.action(ev.call(KEY_E)) == "use", "a chord of your own"); ok(Binds.text(KEY_MASK_SHIFT | KEY_E) == "SHIFT+E", Binds.text(KEY_MASK_SHIFT | KEY_E)); Binds.as_it_was()
 ## A file from before loads as ever, one with nonsense in it keeps what makes sense.
-## The side buttons of a mouse are keys like any other, and the first talks until it has something else to do.
-func test_keys_side() -> void:
-	var kept := Binds.own.duplicate(); Binds.own = {}; var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_XBUTTON1; e.pressed = true
-	ok(Binds.action(e) == "" and Binds.fits("map", e.button_index) and Binds.fits("jump", e.button_index) and not Binds.fits("map", MOUSE_BUTTON_LEFT) and not Binds.fits("map", MOUSE_BUTTON_WHEEL_UP), "free as the game comes, the others are not to be had")
-	Binds.own = {map = int(MOUSE_BUTTON_XBUTTON1), jump = int(MOUSE_BUTTON_XBUTTON2)}; ok(Binds.action(e) == "map" and Binds.name_of("map") == "MOUSE 4" and Binds.clash("deeds", e.button_index) == "map", "the map: %s" % Binds.action(e))
-	var c := ConfigFile.new(); Binds.write(c); Binds.read(c); ok(Binds.own == {map = 8, jump = 9}, "and kept: %s" % Binds.own)
-	Binds.own = {}; var page := KeysPage.new(); add_child(page); page._start("deeds"); e.button_index = MOUSE_BUTTON_XBUTTON2; page._input(e); ok(Binds.code("deeds") == 9 and page.waiting == "", "chosen on the page: %s" % [page.ask]); page.queue_free(); Binds.own = kept
+## The buttons of a mouse and its wheel are keys like any other, where a window does not need them.
+func test_keys_mouse() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_XBUTTON1; e.pressed = true
+	ok(Binds.action(e) == "" and Binds.codes("talk") == [KEY_N, MOUSE_BUTTON_XBUTTON1] and Binds.text(Binds.code("talk", 1)) == "MOUSE 4", "talk has two: %s" % [Binds.codes("talk")])
+	for q in [[MOUSE_BUTTON_LEFT, "hit"], [MOUSE_BUTTON_RIGHT, "guard"], [MOUSE_BUTTON_MIDDLE, "copy"], [MOUSE_BUTTON_WHEEL_UP, "closer"], [MOUSE_BUTTON_WHEEL_DOWN, "farther"]]: e.button_index = q[0]; ok(Binds.action(e) == q[1] and Binds.code(q[1]) == q[0], "%s: %s" % [q[1], Binds.action(e)])
+	for a: String in Binds.all(): ok(Binds.fits(a, MOUSE_BUTTON_WHEEL_UP) != (a in Binds.HELD), "the wheel is never held: %s" % a)
+	for a: String in ["build", "research", "market", "map", "stores", "deeds", "chat", "talk", "tongue", "bare", "picture", "tablets", "games"]: ok(not Binds.fits(a, MOUSE_BUTTON_LEFT) and not Binds.fits(a, MOUSE_BUTTON_RIGHT) and Binds.fits(a, MOUSE_BUTTON_MIDDLE) and Binds.fits(a, MOUSE_BUTTON_XBUTTON2), "a click on a window is the window's: %s" % a)
+	for a: String in ["hit", "guard", "jump", "use", "copy", "closer", "dye", "view", "overview"]: ok(Binds.fits(a, MOUSE_BUTTON_LEFT) and Binds.fits(a, MOUSE_BUTTON_RIGHT), "%s may have them" % a)
+	ok(not Binds.fits("map", KEY_MASK_SHIFT | MOUSE_BUTTON_MIDDLE) and not Binds.fits("hit", KEY_MASK_CTRL | KEY_G), "no two together")
+	Binds.put("map", MOUSE_BUTTON_XBUTTON1); e.button_index = MOUSE_BUTTON_XBUTTON1
+	ok(Binds.action(e) == "map" and Binds.name_of("map") == "MOUSE 4" and Binds.clashes("deeds", e.button_index) == ["map"] and Binds.codes("talk") == [KEY_N] and Binds.second.is_empty(), "talk gives it up unasked: %s" % [Binds.codes("talk")])
+	Binds.put("map", KEY_M); ok(Binds.codes("talk") == [KEY_N, MOUSE_BUTTON_XBUTTON1], "and has it back"); Binds.put("talk", 0, 1); ok(Binds.codes("talk") == [KEY_N] and Binds.second == {talk = 0}, "emptied: %s" % [Binds.second]); Binds.as_it_was(); Pad.on = was
+## Every action may have a second key or button, and it plays as the first does.
+func test_keys_second() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var w := world(); await frames(3); var p := w.player; var h = w.hud; p.control = true
+	Binds.put("forward", KEY_UP, 1); Binds.put("build", KEY_F6, 1); Binds.put("hit", KEY_F7, 1); Binds.put("guard", KEY_F8, 1)
+	for k: Key in [KEY_W, KEY_UP]: key_(k, true); await frames(2); ok(p.wish().length() > 0.5, "walks by %d" % k); key_(k, false); await frames(2); ok(p.wish() == Vector3.ZERO, "and stops")
+	await tap_(KEY_F6); ok(h.win != null and h.tab == "build", "the second key builds"); h.close(); await tap_(KEY_B); ok(h.win != null and h.tab == "build", "as the first does"); h.close(); await frames(3)
+	p.weapon = 0; key_(KEY_F7, true); await frames(2); ok(p.lmb, "a key strikes"); key_(KEY_F7, false); await frames(2); ok(not p.lmb, "until it is let go")
+	key_(KEY_F8, true); await frames(2); ok(p.rmb, "a key guards"); key_(KEY_SHIFT, true); var up := InputEventKey.new(); up.physical_keycode = KEY_F8; up.keycode = KEY_F8; up.shift_pressed = true; Input.parse_input_event(up); await frames(2); ok(not p.rmb, "let go with something else held"); key_(KEY_SHIFT, false)
+	# both at once: the second to go down does nothing, the last to come up ends it
+	var mouse := InputEventMouseButton.new(); mouse.button_index = MOUSE_BUTTON_LEFT; mouse.pressed = true; var key := InputEventKey.new(); key.physical_keycode = KEY_F7; key.pressed = true
+	p._unhandled_input(mouse); ok(p.lmb, "the button"); p.lmb_t = 0.2; p._unhandled_input(key); ok(p.lmb and p.lmb_t == 0.2, "the key on top of it begins nothing anew")
+	mouse.pressed = false; p._unhandled_input(mouse); ok(p.lmb, "one is still down"); key.pressed = false; p._unhandled_input(key); ok(not p.lmb, "the last one ends it")
+	key.pressed = true; key.echo = true; p._unhandled_input(key); ok(not p.lmb, "an echo never counts"); key.echo = false
+	key_(KEY_F7, true); await frames(2); p.control = false; await frames(2); key_(KEY_F7, false); await frames(2); p.control = true; p.lmb = false; mouse.pressed = true; p._unhandled_input(mouse); ok(p.lmb, "what a window swallowed is forgotten"); mouse.pressed = false; p._unhandled_input(mouse); ok(not p.lmb, "and no more")
+	# the console presses the first key, whatever that is
+	Binds.put("hit", KEY_F9); Con.run("+attack"); await frames(4); ok(p.lmb and Input.is_physical_key_pressed(KEY_F9), "+attack follows the key"); Con.run("-attack"); await frames(4); ok(not p.lmb and not Input.is_physical_key_pressed(KEY_F9), "and lets go"); Binds.as_it_was()
+	# the wheel moves to another action
+	ok(Binds.clash("map", MOUSE_BUTTON_WHEEL_UP) == "closer" and Binds.can_swap("map", MOUSE_BUTTON_WHEEL_UP), "the wheel is the camera's"); Binds.swap("map", MOUSE_BUTTON_WHEEL_UP); ok(Binds.code("closer") == KEY_M and Binds.code("map") == MOUSE_BUTTON_WHEEL_UP, "they change places")
+	var far := p.dist; var turn := InputEventMouseButton.new(); turn.button_index = MOUSE_BUTTON_WHEEL_UP; turn.pressed = true; p._unhandled_input(turn); h._unhandled_input(turn); ok(p.dist == far and h.win != null and h.tab == "map", "and the wheel opens the map"); h.close(); await frames(3)
+	turn.button_index = MOUSE_BUTTON_WHEEL_DOWN; p.dist = 4.4; p._unhandled_input(turn); ok(p.dist > 4.4, "the other way is still the camera's"); Binds.as_it_was(); Pad.on = was; leave(w)
+## Two keys of one action change places, a key that is taken can be taken over, and nothing is ever on two.
+func test_keys_two() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was()
+	Binds.put("forward", KEY_UP, 1); ok(Binds.codes("forward") == [KEY_W, KEY_UP], "two"); Binds.put("forward", KEY_UP); ok(Binds.codes("forward") == [KEY_UP, KEY_W], "they change places: %s" % [Binds.codes("forward")])
+	Binds.put("forward", KEY_UP, 1); ok(Binds.codes("forward") == [KEY_W, KEY_UP] and Binds.own.is_empty(), "and back"); Binds.put("forward", 0, 1); ok(Binds.codes("forward") == [KEY_W] and Binds.second.is_empty(), "emptied")
+	Binds.put("jump", KEY_SPACE, 1); ok(Binds.codes("jump") == [KEY_SPACE], "the first is never empty")
+	ok(not Binds.can_swap("build", KEY_M, 1), "map has nothing else"); Binds.put("map", KEY_F8, 1)
+	ok(Binds.can_swap("build", KEY_M, 1), "it has now"); Binds.swap("build", KEY_M, 1); ok(Binds.codes("build") == [KEY_B, KEY_M] and Binds.codes("map") == [KEY_F8], "taken, and the second moves up: %s %s" % [Binds.codes("build"), Binds.codes("map")])
+	Binds.put("map", KEY_F3, 1); Binds.put("research", 0, 1); ok(Binds.can_swap("research", KEY_F3, 1), "a second can be taken"); Binds.swap("research", KEY_F3, 1); ok(Binds.codes("map") == [KEY_F8] and Binds.codes("research") == [KEY_T, KEY_F3], "and is gone there")
+	Binds.as_it_was(); Binds.put("use", KEY_F8, 1); Binds.swap("use", KEY_Q, 1); ok(Binds.codes("use") == [KEY_E, KEY_Q] and Binds.codes("swap") == [KEY_F8], "what was there goes back: %s %s" % [Binds.codes("use"), Binds.codes("swap")])
+	Binds.as_it_was(); Binds.put("build", KEY_F8, 1); ok(Binds.clash("use", KEY_F8) == "build" and Binds.can_swap("use", KEY_F8), "somebody's second counts"); Binds.swap("use", KEY_F8); ok(Binds.codes("build") == [KEY_B, KEY_E] and Binds.codes("use") == [KEY_F8], "%s %s" % [Binds.codes("build"), Binds.codes("use")])
+	Binds.as_it_was(); ok(not Binds.can_swap("hit", KEY_M), "a window cannot have the button, so strike cannot take its key"); Binds.put("map", KEY_F8, 1); ok(not Binds.can_swap("hit", KEY_M), "nor with a second one"); ok(Binds.can_swap("jump", MOUSE_BUTTON_MIDDLE) and not Binds.can_swap("jump", MOUSE_BUTTON_MIDDLE, 1), "copy can go by space, but not by nothing")
+	Binds.put("copy", KEY_F3, 1); ok(Binds.can_swap("jump", MOUSE_BUTTON_MIDDLE, 1), "with a second key it can give the button up"); Binds.as_it_was(); Pad.on = was
 func test_keys_file() -> void:
 	var c := ConfigFile.new(); c.set_value("options", "fov", 70); c.set_value("me", "name", "Ada"); Binds.read(c); ok(Binds.own.is_empty() and not Binds.pad_changed(), "an old file")
 	c.set_value("keys", "use", KEY_P); c.set_value("keys", "nothing_of_the_kind", KEY_U); c.set_value("keys", "jump", "banana"); c.set_value("keys", "run", KEY_MASK_CTRL | KEY_K); c.set_value("keys", "map", KEY_ESCAPE); c.set_value("keys", "build", 0x40fffff); c.set_value("keys", "undo", KEY_MASK_CTRL | KEY_Y)
 	c.set_value("pad", "foot/a", "b"); c.set_value("pad", "foot/b", "a"); c.set_value("pad", "seat/x", "y"); c.set_value("pad", "more/a", "nonsense"); Binds.read(c)
 	ok(Binds.own == {use = KEY_P, undo = KEY_MASK_CTRL | KEY_Y}, "only sense: %s" % [Binds.own]); ok(Binds.pads == {foot = {a = "b", b = "a"}, seat = {}, more = {}}, "and only whole exchanges: %s" % [Binds.pads])
-	var d := ConfigFile.new(); Binds.write(d); Binds.read(d); ok(Binds.own.use == KEY_P and Binds.pads.foot.a == "b", "and back again"); Binds.read(ConfigFile.new())
+	var d := ConfigFile.new(); Binds.write(d); Binds.read(d); ok(Binds.own.use == KEY_P and Binds.pads.foot.a == "b", "and back again")
+	c = ConfigFile.new(); c.set_value("keys", "map", 8); Binds.read(c); ok(Binds.own == {map = 8} and Binds.second.is_empty() and Binds.codes("talk") == [KEY_N], "a file of 0.6.0: %s" % [Binds.own])
+	c.set_value("keys2", "forward", KEY_UP); c.set_value("keys2", "talk", 0); c.set_value("keys2", "hit", KEY_F7); c.set_value("keys2", "guard", MOUSE_BUTTON_WHEEL_UP); c.set_value("keys2", "build", KEY_B); c.set_value("keys2", "jump", "banana"); c.set_value("keys2", "run", KEY_ESCAPE); c.set_value("keys2", "nothing_of_the_kind", KEY_U); c.set_value("keys2", "use", 0); Binds.read(c)
+	ok(Binds.second == {forward = KEY_UP, talk = 0, hit = KEY_F7}, "only sense there too: %s" % [Binds.second]); d = ConfigFile.new(); Binds.write(d); Binds.read(d); ok(Binds.own == {map = 8} and Binds.second == {forward = KEY_UP, talk = 0, hit = KEY_F7}, "and back: %s" % [Binds.second]); Binds.read(ConfigFile.new())
+## The second key on the page, and every button of the mouse.
+func test_keys_page_mouse() -> void:
+	var was := Pad.on; Pad.on = false; Binds.as_it_was(); var w := world(); await frames(3); var h = w.hud; h.set_tab = 6; h.open("settings"); await frames(3)
+	if is_instance_valid(Loading.now): Loading.now.visible = false   # without a screen nobody takes the cover away, and it is in the way of the pointer
+	var page: KeysPage = h.win.find_children("*", "KeysPage", true, false)[0]
+	var click := func(c: Control, b := MOUSE_BUTTON_LEFT) -> void:
+		h.scroller.ensure_control_visible(c); await frames(3); var at := c.get_global_transform_with_canvas() * (c.size / 2)
+		for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.position = at; e.global_position = at; get_viewport().push_input(e, true)
+		await frames(3)
+	var row := func(id: String) -> Dictionary: return page.rows[id]
+	ok(row.call("talk").key.text == "N" and row.call("talk").key2.text == "MOUSE 4" and row.call("build").key2.text == "" and row.call("hit").key.text == "LMB" and row.call("closer").key.text == "WHEEL UP", "two keys a row")
+	await click.call(row.call("jump").key2); ok(page.waiting == "jump" and row.call("jump").key2.text == "Press a key" and row.call("jump").key.text == "SPACE" and not row.call("jump").note.visible, "the second waits")
+	await click.call(row.call("jump").key2); ok(page.waiting == "" and row.call("jump").says.text == "LMB is Strike, dig, place already", "the left button, on the button that waits: " + row.call("jump").says.text); await click.call(row.call("jump").no)
+	await click.call(row.call("hit").key2); await click.call(row.call("hit").key2); ok(page.waiting == "" and Binds.codes("hit") == [MOUSE_BUTTON_LEFT], "what it has already changes nothing"); await click.call(row.call("jump").key2); await click.call(row.call("jump").key2, MOUSE_BUTTON_XBUTTON2); ok(Binds.codes("jump") == [KEY_SPACE, MOUSE_BUTTON_XBUTTON2], "a side button: %s" % [Binds.codes("jump")])
+	await click.call(row.call("kneel").key2); await click.call(row.call("run").key2); ok(page.waiting == "run" and Binds.codes("kneel") == [KEY_C], "anywhere else it gives up: %s" % page.waiting)
+	await click.call(row.call("run").key, MOUSE_BUTTON_WHEEL_DOWN); ok(page.waiting == "run" and Binds.code("run", 1) == 0, "a wheel that cannot be had only scrolls")
+	await click.call(row.call("jump").key, MOUSE_BUTTON_MIDDLE); ok(page.waiting == "" and Binds.code("run", 1) == 0 and row.call("run").says.text == "MMB is Take one like it already", "the middle button anywhere: " + row.call("run").says.text)
+	ok(not row.call("run").swap.visible, "it has nothing else to go by"); await click.call(row.call("run").no)
+	await click.call(row.call("map").key); await click.call(row.call("map").key, MOUSE_BUTTON_RIGHT); ok(page.waiting == "" and Binds.codes("map") == [KEY_M], "no right button for a window")
+	await click.call(row.call("map").key); await click.call(row.call("map").key); ok(page.waiting == "" and Binds.codes("map") == [KEY_M], "nor the left, and it does not start anew")
+	await click.call(row.call("jump").key2); ok(row.call("jump").empty.visible, "a second key can be given up"); await click.call(row.call("jump").empty); ok(Binds.codes("jump") == [KEY_SPACE] and page.waiting == "" and not row.call("jump").note.visible, "left empty")
+	await click.call(row.call("talk").key2); await click.call(row.call("talk").empty); ok(Binds.codes("talk") == [KEY_N] and row.call("talk").back.visible, "talk too"); row.call("talk").back.pressed.emit(); ok(Binds.codes("talk") == [KEY_N, MOUSE_BUTTON_XBUTTON1] and not Binds.changed(), "as it was")
+	await click.call(row.call("map").key2); await tap_(KEY_F8); await click.call(row.call("build").key2); await tap_(KEY_M); ok(row.call("build").swap.text == "Take it" and row.call("build").says.text == "M is Map already", "nothing would come back: " + row.call("build").swap.text)
+	await click.call(row.call("build").swap); ok(Binds.codes("build") == [KEY_B, KEY_M] and Binds.codes("map") == [KEY_F8], "taken: %s %s" % [Binds.codes("build"), Binds.codes("map")])
+	row.call("map").back.pressed.emit(); ok(Binds.codes("map") == [KEY_F8] and row.call("map").says.text == "M is Build already", "as it was asks: " + row.call("map").says.text)
+	row.call("map").swap.pressed.emit(); ok(Binds.codes("map") == [KEY_M] and Binds.codes("build") == [KEY_B, KEY_F8], "%s %s" % [Binds.codes("map"), Binds.codes("build")])
+	row.call("build").back.pressed.emit(); ok(Binds.codes("build") == [KEY_B] and not Binds.changed() and page.all_back.disabled, "all as it was")
+	await click.call(row.call("forward").key2); await tap_(KEY_UP); page.all_back.pressed.emit(); ok(Binds.codes("forward") == [KEY_W] and row.call("forward").key2.text == "", "all as they were"); h.close(); h.set_tab = 0; Pad.on = was; leave(w)
 ## The controller: two buttons change places, per group, and hints draw the new one.
 func test_keys_pad() -> void:
 	var was := Pad.on; Pad.on = true; var w := world(); await frames(3); var p := w.player
@@ -2751,6 +2842,8 @@ func test_free_camera() -> void:
 	p.set_build("belt1"); await to.call(Vector2(1, 31)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(9, 31)); ok(p.path.size() == 5, "a line of %d" % p.path.size()); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.3); var line: Array = range(5).map(func(i): return w.fac.at(Vector2i(i, 15))); ok(line.all(func(b): return b != null and b.type == "belt1"), "laid: %s" % [line])
 	var yaw := p.yaw; var spot := p.sky.point(); hit.call(MOUSE_BUTTON_RIGHT, true); slide.call(Vector2(2, 0)); ok(p.yaw == yaw and not p.sky.turns, "a hand that shakes turns nothing"); slide.call(Vector2(80, 10)); ok(p.sky.turns and not Pad._points and p.yaw != yaw, "held it turns the view"); ok(p.sky.point().is_equal_approx(spot), "the plan stays where the pointer was"); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.build == "belt1" and Pad._points and not p.sky.turns, "and the plan stays in hand")
 	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.build == "" and not p.rmb, "a short press ends it")
+	Binds.put("guard", KEY_KP_5, 1); var kp := func(down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_KP_5; e.pressed = down; p._unhandled_input(e)
+	p.set_build("belt1"); yaw = p.yaw; kp.call(true); slide.call(Vector2(80, 0)); ok(p.sky.turns and p.yaw != yaw, "another key of the guard turns the view, too"); kp.call(false); ok(p.build == "belt1" and not p.sky.turns, "until it is up"); kp.call(true); kp.call(false); ok(p.build == "", "and a short press ends it"); Binds.put("guard", 0, 1); p.yaw = yaw
 	# taking down and opening
 	await seconds(0.2); p.command("remove"); await to.call(Vector2(5, 31)); ok(p.target.get("b") == line[2], "points at the third: %s" % p.target); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.3); ok(w.fac.at(Vector2i(2, 15)) == null and w.fac.at(Vector2i(1, 15)) != null, "only that one is gone")
 	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not p.removing, "a short press ends this, too")

@@ -355,7 +355,7 @@ fn mime(f: &Fig, act: i32, r: &mut [[f32; 3]; J]) -> Vector3 {
         CHEER => { let k = held(0.16, 0.50, t); let w = swell(0.0, 0.34, t); let hop = swell(0.52, 0.94, t) + swell(0.94, 1.36, t);
             off.y = -0.11 * w - 0.085 * hop + 0.015 * k * (1.0 - hop); r[TORSO][0] += -0.16 * w + 0.11 * k - 0.07 * hop; r[HEAD][0] += -0.08 * w + 0.24 * k - 0.10 * hop;
             for sd in [-1.0f32, 1.0] { let (a, b) = if sd < 0.0 { (ARML, FOREL) } else { (ARMR, FORER) }; r[a][0] -= 0.45 * w; r[b][0] += 0.55 * w; let pump = (swell(0.55, 0.98, t - 0.03 * sd) + swell(0.97, 1.40, t - 0.03 * sd)).min(1.0);
-                if own { raise(r, sd, [v(0.3, -0.3, -0.9), v(0.0, 0.7, -0.7)], [v(0.30, 0.18 - 0.35 * pump, -0.95), v(-0.02, 0.92, -0.40)], v(0.0, 0.0, -1.0), k); }
+                if own { raise(r, sd, [v(0.3, -0.3, -0.9), v(0.0, 0.7, -0.7)], [v(0.34, -0.12 - 0.26 * pump, -0.93), v(0.02, 0.80, -0.62)], v(0.0, 0.0, -1.0), k); }
                 else { raise(r, sd, [v(0.2, -0.2, -0.96), v(0.1, 0.8, -0.6)], [v(0.24, 0.72 - 0.60 * pump, -0.66), v(0.30 - 0.12 * pump, 1.0, -0.08 - 0.20 * pump)], v(0.0, 0.0, -1.0), k); } }
         }
         // The arm ahead with the palm up, and the forearm draws in twice. The chest turns with it and the head says come.
@@ -371,7 +371,9 @@ fn mime(f: &Fig, act: i32, r: &mut [[f32; 3]; J]) -> Vector3 {
             for j in [SHINL, SHINR] { toward(&mut r[j], turn([-2.15, 0.0, 0.0]), s(0.0, 0.7, t)); } for j in [14, 15] { toward(&mut r[j], turn([-0.5, 0.0, 0.0]), k); }
             // The hands come to rest in the lap.
             for sd in [-1.0f32, 1.0] { let (a, b_) = if sd < 0.0 { (ARML, FOREL) } else { (ARMR, FORER) }; let (up, fore) = limb(v(0.12 * sd, -0.95, -0.22), v(-0.55 * sd, -0.34, -0.76), v(0.0, 1.0, 0.0), sd); toward(&mut r[a], up, k); toward(&mut r[b_], fore, k); r[a][0] += 0.45 * lean; }
-            off = v(0.0, -0.775 * s(0.08, 0.92, t), 0.05 * lean); }
+            // The seat goes down as far as the folding legs let it, so the soles stay on the ground.
+            let far = |l: usize, k: usize, f: usize| { let (a, b) = (turn(r[l]), v3(PIVOT[k]) - v3(PIVOT[l])); let c = a * turn(r[k]); -(a * b + c * (v3(PIVOT[f]) - v3(PIVOT[k]))).y };
+            let stand = PIVOT[LEGL][1] - PIVOT[14][1]; let rise = stand - far(LEGL, SHINL, 14).max(far(LEGR, SHINR, 15)); off = v(0.0, -rise.clamp(0.0, 0.775), 0.05 * lean); }
     }
     off
 }
@@ -531,7 +533,7 @@ impl Fig {
         if !matches!(self.anim, DEAD | TUMBLE) { let body = if matches!(self.anim, BLOCK | AIM | WIND) { 0.5 } else if matches!(self.anim, CARRIED | FLOAT) { 0.0 } else { 0.30 }; r[TORSO][1] += look * body * mix(1.0, 0.6, self.run.x); r[HEAD][1] += look * (1.0 - body * mix(1.0, 0.6, self.run.x)); r[TORSO][0] += nod * 0.22; r[HEAD][0] += nod * 0.50; }
         r[HEAD][1] = r[HEAD][1].clamp(-1.2, 1.2);
         let (aim, half) = (off, self.fade); if changed { self.was = self.anim; } if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
-        for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if self.anim == DODGE { 0.022 } else if borne(self.anim) { half } else if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x);
+        for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if self.anim == DODGE { 0.022 } else if self.anim == REST { 0.008 } else if borne(self.anim) { half } else if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x);
         let legs = LEG.map(|l| l.map(|j| self.blend[j].out)); let had = [ARML, FOREL, ARMR, FORER].map(|j| self.blend[j].out); let mut q = [Basis::IDENTITY; J]; let mut goal = r.map(turn);
         if let Some(h) = &hold { let [a, b, w] = h.arm(self.eyes.is_some(), two); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; }
         else if self.tool == 1 && armed.is_none() { let cut = match self.anim { LIGHT => Some(Cut::Light(self.combo % 2 == 0)), HEAVY => Some(Cut::Heavy), WIND => Some(Cut::Wind), BLOCK => Some(Cut::Block), _ => None }; if let Some(c) = cut { let [a, b, w] = strokes::arm(c, self.t, self.eyes.is_some()); goal[ARMR] = a; goal[FORER] = b; goal[W1] = w; } }

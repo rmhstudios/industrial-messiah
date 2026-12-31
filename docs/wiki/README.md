@@ -27,7 +27,7 @@ flowchart LR
 | [Staying alive](staying-alive.md) | Health, storms, rooms, falling and waking |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
-| [Songs](songs.md) | The two songs with words: when they are sung, what they say |
+| [Songs](songs.md) | The four songs with words: when they are sung, what they say |
 | [Console](console.md) | Commands, cheats, keys of your own |
 
 ## The factory

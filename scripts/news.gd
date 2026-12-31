@@ -7,7 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["Songs with words", "In the Aramaic of Daniel: one by night, one for a great rank."],
+		["Songs with words", "In the Aramaic of Daniel: one by night, one for a great rank, one while you pray and one in a raid."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

@@ -24,11 +24,15 @@ func draw_page(c: Control) -> void:
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(212, 32); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.set_meta("what", k); UI.row(b, k == item); b.pressed.connect(choose.bind(k))
 		var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -6; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.Chip.make(k, 22)); var n := UI.label(Data.ITEMS[k].name, 15); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(n); l.add_child(b); _rows[k] = b
 	_list = UI.scroll(l, Vector2(236, TALL)); h.add_child(_list); _page = UI.v(10); _side = UI.scroll(_page, Vector2(WIDE, TALL)); h.add_child(_side)
-	w.hud._making.win.set_meta("first", _rows[item]); _was = _now(); _fill(); _list.ensure_control_visible.call_deferred(_rows[item])
+	w.hud._making.win.set_meta("first", _rows[item]); _was = _now(); _fill(); _reach()
 	w.hud.live.append(func(): var x := _now(); if x != _was: var learnt: bool = x[2] != _was[2]; _was = x; if learnt: _fill() else: _reckon())
 func choose(k: String) -> void:
 	if not Data.ITEMS.has(k): return
-	Sfx.play("click"); UI.row(_rows[item]); item = k; amount = ""; UI.row(_rows[k], true); _list.ensure_control_visible(_rows[k]); _fill(); _side.scroll_vertical = 0
+	Sfx.play("click"); UI.row(_rows[item]); item = k; amount = ""; UI.row(_rows[k], true); _reach(); _fill(); _side.scroll_vertical = 0
+## Scrolls the list to the chosen good, once the window has been laid out: before that nothing has a size.
+func _reach() -> void:
+	var l := _list; for i in 2: await get_tree().process_frame
+	if is_instance_valid(l) and l == _list and l.is_visible_in_tree(): l.ensure_control_visible(_rows[item])
 ## What the sums hang on: the speed of machines, their hunger for power, and what is known.
 func _now() -> Array: return [snappedf(w.mod("machines") * Data.psalm(w.st.get("psalms", {}), "labour"), 0.001), snappedf(w.mod("draw"), 0.001), w.st.techs.size()]
 

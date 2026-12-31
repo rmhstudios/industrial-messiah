@@ -13,6 +13,7 @@ const OLD: u32 = 0x494D_5331; // until 0.2.0: magic, size unpacked, body
 const NEW: u32 = 0x494D_5332;
 const HEAD: usize = 16;
 /// Copies kept: the last few, then the last one of each of the latest hours and days on which was played.
+const OUTSIDE: u32 = 65536; // the most that stands outside of the packed world: a small picture, and what people did there
 const RECENT: usize = 4;
 const HOURS: usize = 6;
 const DAYS: usize = 7;
@@ -150,7 +151,7 @@ impl NativeSaves {
     /// Only meta, for lists. Does not check the rest.
     #[func] fn peek(file: GString) -> PackedByteArray {
         let mut h = [0u8; HEAD]; let Ok(mut f) = File::open(path(&file)) else { return PackedByteArray::new() };
-        if f.read_exact(&mut h).is_err() || word(&h, 0) != NEW || word(&h, 12) > 4096 { return PackedByteArray::new(); }
+        if f.read_exact(&mut h).is_err() || word(&h, 0) != NEW || word(&h, 12) > OUTSIDE { return PackedByteArray::new(); }
         let mut m = vec![0; word(&h, 12) as usize]; if f.read_exact(&mut m).is_err() { return PackedByteArray::new(); }
         PackedByteArray::from(m)
     }

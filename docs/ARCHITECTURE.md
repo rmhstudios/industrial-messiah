@@ -125,7 +125,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 |---|---|---|
 | `joined` | | Somebody came |
 | `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
-| `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
+| `built`, `removed` | type, and for tablets how many | By a player. A whole room is one `built`, of type `room` |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
 | `research` | technology | |
@@ -313,12 +313,18 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 |---|---|
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
-| Player regrets something | *Continue*, *More*: any copy. The save it replaces is kept too |
+| Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
 | Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
 | New expedition with a name in use | Becomes "NAME 2" |
 | Two games, one save | The second is refused |
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
+
+**What a world is called** stands in the save, in the small part before the packed world that lists can read without opening it: `{v, format, time, part, name, born, at, sum, view}`, at most 64 KB. A player may type anything there. The file has a name of its own, made from that one once (`Saves.key`): plain letters, digits and a few signs, nothing Windows keeps for itself. It never changes, so another name moves no file and no copy. In the code a world goes by its file (`Net.save_name`), and people read the title (`Saves.title`, `Sim.save_name`). A save from 0.5.7 or before has none and goes by its file. `Saves.called` cleans a name as the site does.
+
+**What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
+
+A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 

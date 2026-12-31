@@ -76,19 +76,25 @@ func state(n: String) -> String:
 	if int(e.get("rev", 0)) == 0: return "up" if _due.has(n) or _sending == n else "here"   # it has never got there
 	var ours: bool = sha(_here(n)) != e.get("sha", ""); var theirs: bool = _there.has(e.id) and int(_there[e.id].rev) > int(e.rev) and _there[e.id].sha256 not in e.get("sent", [])
 	return ("both" if theirs else "up") if ours else "down" if theirs else "same"
-## Every world, here or on the account, the last played first: {name, at, time, v, state, id, copies}. Of one that is newer on the account it says what stands there.
+## Every world, here or on the account, the last played first: {name, title, at, born, time, v, state, id}. name is that of its file, see `Saves.called`. Of one that is newer on the account it says what stands there.
 func rows() -> Array:
 	var r := []; var linked := {}
 	for s in Saves.list():
-		var st := state(s.name); var e := _link(s.name); if e and not e.get("off", false): linked[e.id] = true; s.id = e.id; if st == "same" and e.has("at"): s.at = int(e.at)
-		if st == "down": var n: String = s.name; s.merge(_row(_there[e.id]), true); s.name = n
+		var st := state(s.name); var e := _link(s.name); if e and not e.get("off", false): linked[e.id] = true; s.id = e.id; if st == "same" and e.has("at"): s.at = mini(s.at, int(e.at))
+		if st == "down": var was: Dictionary = s.duplicate(); s.merge(_row(_there[e.id]), true); s.name = was.name; s.born = was.born
 		s.state = st; r.append(s)
-	for id in _there: if not linked.has(id): var s := _row(_there[id]); s.state = "there"; r.append(s)
+	for id in _there: if not linked.has(id): var s := _row(_there[id]); s.state = "there"; s.merge(_shown.get(_there[id].sha256, {}), true); r.append(s)
 	r.sort_custom(func(a, b): return a.at > b.at); return r
-static func _row(s: Dictionary) -> Dictionary: return {name = _clean(s.name), at = _unix(s.get("savedAt")), time = float(s.playedSeconds), v = str(s.get("version", "")), id = s.id, device = str(s.get("device") if s.get("device") != null else "").left(20)}
+static func _row(s: Dictionary) -> Dictionary: return {name = Saves.key(s.name), title = Saves.called(s.name) if Saves.called(s.name) != "" else "Expedition", at = _unix(s.get("savedAt")), born = _unix(s.get("createdAt")) if s.get("createdAt") is String else _unix(s.get("savedAt")), time = float(s.playedSeconds), v = str(s.get("version", "")), id = s.id, device = str(s.get("device") if s.get("device") != null else "").left(20)}
 static func _unix(t: Variant) -> int: return int(Time.get_unix_time_from_datetime_string(t.left(19))) if t is String and t.length() >= 19 else 0
-## A name that has been elsewhere: it may become that of a file and of a folder here.
-static func _clean(n: String) -> String: n = n.validate_filename().strip_edges().lstrip(".").left(60).trim_suffix("."); return n if n != "" else "Expedition"
+## How a world looks that is only on the account, and who played there, stands in its save. They are small, so whoever sees the row gets one, one after the other.
+var _shown := {}   ## sha -> {sum, view}
+var _showing := false
+func show(s: Dictionary) -> void:
+	var t: Dictionary = _there.get(s.get("id", ""), {}); if _showing or not t or _shown.has(t.sha256): return
+	_showing = true; _shown[t.sha256] = {}; var r: Dictionary = await Account.api(HTTPClient.METHOD_GET, "%s/%s/data?rev=%d" % [AT, t.id, int(t.rev)], null, 30000, Online.MOST); _showing = false
+	if r.get("bytes") is PackedByteArray and sha(r.bytes) == t.sha256: var m := Saves.about(r.bytes); _shown[t.sha256] = {sum = m.get("sum", {}), view = m.get("view", PackedByteArray())}
+	changed.emit()
 func used() -> int: return _there.size()
 ## Asks what the account has. {} or {error, code}.
 func look() -> Dictionary:
@@ -106,19 +112,25 @@ func look() -> Dictionary:
 func _match() -> void:
 	var l := _links(); var linked := {}
 	for n: String in l:
+		if not Saves.exists(n): _note(n, {}); continue   # its files are gone from here. What the account has is a world of its own again
 		var e: Dictionary = l[n]; if e.get("off", false) or n == _sending: linked[e.get("id")] = true; continue
 		linked[e.id] = true
 		if int(e.rev) > 0 and not _there.has(e.id): _note(n, {id = _new(), rev = 0, off = true}); continue
 		if e.get("clash") is Dictionary and _there.has(e.id): e.clash = _there[e.id]; _note(n, e)
 		if state(n) == "up": _due[n] = true
 		elif state(n) == "both" and not e.get("clash") is Dictionary: e.clash = _there[e.id]; _note(n, e)
-	for id in _there: if not linked.has(id): var n := _clean(_there[id].name); if not l.has(n) and sha(_here(n)) == _there[id].sha256: _note(n, _linked(_there[id], _there[id].sha256))
+	var lone := _there.keys().filter(func(id): return not linked.has(id)); if not lone.is_empty():
+		var ours := {}; for s in Saves.list(): if _link(s.name).is_empty(): ours[sha(_here(s.name))] = s.name
+		for id in lone: if ours.has(_there[id].sha256): _note(ours[_there[id].sha256], _linked(_there[id], _there[id].sha256)); ours.erase(_there[id].sha256)
 	_gather()
 ## Whoever signs in has all the worlds of this computer on the account, without being asked. Not one they took off, and none of somebody else's
 ## who has signed in on this computer.
 func _gather() -> void:
-	var d := _all(); var l: Dictionary = d.get(_who) if d.get(_who) is Dictionary else {}
-	for s in Saves.list(): if (not l.has(s.name) or _link(s.name).get("rev", 1.0) == 0.0 and not _link(s.name).get("off", false)) and FileAccess.file_exists(Saves.file(s.name)) and not d.keys().any(func(k): return k != _who and d[k] is Dictionary and d[k].has(s.name)): _due[s.name] = true
+	for s in Saves.list(): if int(_link(s.name).get("rev", 0)) == 0 and _may(s.name) and FileAccess.file_exists(Saves.file(s.name)): _due[s.name] = true
+## May a world that is played here go up by itself?
+func _may(n: String) -> bool:
+	var e := _link(n); if not e.is_empty(): return not e.get("off", false)
+	var d := _all(); return not d.keys().any(func(k): return k != _who and d[k] is Dictionary and d[k].has(n))
 static func _new() -> String: return Crypto.new().generate_random_bytes(16).hex_encode()
 static func _linked(s: Dictionary, own: String) -> Dictionary: return {id = s.id, rev = int(s.rev), sha = own, at = _unix(s.get("savedAt"))}
 
@@ -126,7 +138,7 @@ static func _linked(s: Dictionary, own: String) -> Dictionary: return {id = s.id
 ## A save is on the disk. Worlds of the site see to themselves, see Online.
 func _on_saved(e: String) -> void:
 	if e != "" or not on() or Net.keeper or Net.title or Net.dedicated or Net.save_name == "": return
-	if not _link(Net.save_name).get("off", false): _due[Net.save_name] = true
+	if _may(Net.save_name): _due[Net.save_name] = true
 func _pump() -> void:
 	var n: String = _due.keys()[0]; _due.erase(n); _sending = n; var me := _who; changed.emit(); var r := await _send(n); _sending = ""; if me != _who: return
 	if r.get("code") in ["away", "too_many", "sign_in"]: _due[n] = true; _next = Time.get_ticks_msec() + AGAIN[mini(_tries, AGAIN.size() - 1)]; _tries += 1
@@ -139,7 +151,7 @@ func _send(n: String) -> Dictionary:
 	var m := Saves.about(b); if m.is_empty() or b.size() > Online.MOST: return {error = "That save cannot be opened", code = "damaged"}   # what is damaged here never replaces what is good there
 	var sent: Array = e.sent if e.get("sent") is Array else []; if own not in sent: sent.append(own); e.sent = sent.slice(-8); _note(n, e); await Account.until(_written, 5000)   # before it goes: if the answer is lost, we still know our own work
 	for i in 2:
-		var r: Dictionary = await Account.api(HTTPClient.METHOD_PUT, "%s/%s/data?%s" % [AT, e.id, _asked({game = Online.GAME, name = n, base = int(e.rev), sha256 = own, version = m.v if m.v != "" else "0", format = m.format, seconds = int(maxf(m.time, 0.0)), device = OS.get_name()})], b, 60000)
+		var r: Dictionary = await Account.api(HTTPClient.METHOD_PUT, "%s/%s/data?%s" % [AT, e.id, _asked({game = Online.GAME, name = m.name if m.name != "" else Saves.called(n), base = int(e.rev), sha256 = own, version = m.v if m.v != "" else "0", format = m.format, seconds = int(maxf(m.time, 0.0)), device = OS.get_name()})], b, 60000)
 		var there: Dictionary = r.save if _fine(r.get("save")) else {}
 		if not r.has("error"):
 			if there.is_empty(): return {error = Account.AWAY, code = "away"}
@@ -150,9 +162,9 @@ func _send(n: String) -> Dictionary:
 				_there[e.id] = there
 				if there.sha256 == own: _note(n, _linked(there, own)); return {}
 				if there.sha256 in e.sent: e.rev = int(there.rev); _note(n, e); continue   # an answer was lost, and that is our own save from before
-				e.clash = there; _note(n, e); _tell(n, "%s was also played on another computer. Both are kept. Choose under Continue" % n); return r
-			"full": _tell(n, "Your account has no room left. %s is saved on this computer" % n); return r
-			"not_found": _note(n, {id = _new(), rev = 0, off = true}); _there.erase(e.id); _tell(n, "%s was taken off your account. It stays on this computer" % n); return r
+				e.clash = there; _note(n, e); _tell(n, "%s was also played on another computer. Both are kept. Choose under Continue" % m.name); return r
+			"full": _tell(n, "Your account has no room left. %s is saved on this computer" % m.name); return r
+			"not_found": _note(n, {id = _new(), rev = 0, off = true}); _there.erase(e.id); _tell(n, "%s was taken off your account. It stays on this computer" % m.name); return r
 		return r
 	return {}
 static func _asked(q: Dictionary) -> String: return "&".join(q.keys().map(func(k): return "%s=%s" % [k, str(q[k]).uri_encode()]))
@@ -178,7 +190,7 @@ func fetch(s: Dictionary) -> Dictionary:
 ## n: the save here that it replaces, "" for one that is not here yet. hold: nobody else has that one, so it stays among the copies for good.
 func _bring(n: String, there: Dictionary, hold := false) -> Dictionary:
 	busy = "Fetching the garden"; var r := await _load(there); busy = ""; if r.has("error"): return r
-	var why := ""; if n == "": n = Saves.keep(_clean(there.name), r.bytes); why = "Could not write to this disk" if n == "" else ""
+	var why := ""; if n == "": n = Saves.keep(there.name, r.bytes); why = "Could not write to this disk" if n == "" else ""
 	else: why = Saves.replace(n, r.bytes, hold)
 	if why != "": return {error = why, code = "disk"}
 	_note(n, _linked(there, sha(_here(n)))); changed.emit(); return {name = n}
@@ -215,3 +227,43 @@ func earlier(s: Dictionary, v: Dictionary) -> Dictionary:
 	busy = "Fetching the garden"; var b := await _load(v); busy = ""; if b.has("error"): return b
 	const F := Online.DIR + "earlier.sav"; DirAccess.make_dir_recursive_absolute(Online.DIR); var f := FileAccess.open(F, FileAccess.WRITE); if f == null or not f.store_buffer(b.bytes): return {error = "Could not write to this disk", code = "disk"}
 	f.close(); return {name = r.name, copy = F}
+
+# ---------------------------------------------------------------- what a player does with them
+## Something else than a game has written it.
+func _touched(n: String) -> void:
+	if on() and _may(n): _due[n] = true
+	changed.emit()
+## Another name, here and on every other computer. {name} or {error, code}, as with all of these. The newest save is brought here first.
+func rename(s: Dictionary, t: String) -> Dictionary:
+	var r := await fetch(s); if r.has("error"): return r
+	var why := Saves.rename(r.name, t); if why != "": return {error = why, code = "disk"}
+	_touched(r.name); return r
+## The same world once more, to try something out. title: what it is called.
+func twice(s: Dictionary) -> Dictionary:
+	var r := await fetch(s); if r.has("error"): return r
+	var t := Saves.apart(s.title); return _kept(Saves.keep(t, Saves.bytes(r.name), {name = t, born = int(Time.get_unix_time_from_system())}))
+func _kept(n: String) -> Dictionary:
+	if n == "": return {error = "Could not write to this disk", code = "disk"}
+	_touched(n); return {name = n, title = Saves._entry(n, Saves.file(n), 1).title}
+## The save as a file anywhere, to give away or to put aside.
+func export(s: Dictionary, path: String) -> Dictionary:
+	var r := await fetch(s); if r.has("error"): return r
+	var b := Saves.bytes(r.name); var f := FileAccess.open(path, FileAccess.WRITE) if not b.is_empty() else null; if f == null or not f.store_buffer(b): return {error = "Could not write there", code = "disk"}
+	f.close(); return r if FileAccess.get_file_as_bytes(path) == b else {error = "Could not write there", code = "disk"}
+## A file from anywhere as a world of our own. It is opened once first, since somebody else may have made it.
+func bring_in(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ); if f == null: return {error = "That file cannot be read", code = "disk"}
+	if f.get_length() > Online.MOST: return {error = "That is no save", code = "damaged"}
+	var b := f.get_buffer(f.get_length()); f.close(); var m := Saves.about(b); if m.is_empty(): return {error = "That is no save, or it is damaged", code = "damaged"}
+	var u: Dictionary = Online._unpack("import", b); if u.has("error"): return u
+	u.sim.forget(); return _kept(Saves.keep(path.get_file(), b, {name = Saves.apart(m.name if m.name != "" else path.get_file().get_basename())}))
+## Away for good, here and on the account. The account comes first: without a line nothing goes, or it would come back.
+func remove(s: Dictionary) -> Dictionary:
+	await Account.until(func(): return _sending != s.name, 60000); _due.erase(s.name); var w := Saves.new()
+	if s.state != "there": if not w.claim(s.name): return {error = "That expedition is already running in another window", code = "disk"}
+	w.release(); if on() and s.has("id") and s.state != "here":
+		busy = "Deleting"; var a: Dictionary = await Account.api(HTTPClient.METHOD_DELETE, "%s/%s" % [AT, s.id]); busy = ""; if a.has("error") and a.code != "not_found": return a
+		_there.erase(s.id); _turn += 1
+	var why := Saves.remove(s.name) if s.state != "there" else ""; if why != "": changed.emit(); return {error = why, code = "disk"}
+	if on() and s.state != "there": _note(s.name, {})
+	changed.emit(); return {name = s.name}

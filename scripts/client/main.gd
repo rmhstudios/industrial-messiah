@@ -18,8 +18,8 @@ func _ready() -> void:
 	if args.has("nosave"): Settings.temp = true
 	ConCommands.first = args.get("exec", "")
 	if args.has("server"):
-		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = args.load
-		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
+		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = Saves.named(args.load) if Saves.named(args.load) != "" else args.load
+		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.named(o.name) != "": o.save = Saves.named(o.name)   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
@@ -48,7 +48,7 @@ func _ready() -> void:
 	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
 	if args.get("bot", "") == "online": add_child(load("res://tests/online_bot.gd").new()); return   # tests/online.sh tells it what to do
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
-	if args.has("past"): menu.own = {name = args.past, state = Cloud.state(args.past)}
+	if args.has("past"): menu.own = Cloud.rows().filter(func(q): return q.title == args.past)[0]
 	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
 	if args.has("menushot"): menu.go(args.menushot, false); if args.has("tab"): menu.glass.go(int(args.tab))
 	if args.has("menushot"): while menu.glass and not (menu.booth and menu.booth.figs.dressed()): await get_tree().process_frame

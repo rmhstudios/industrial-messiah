@@ -79,7 +79,7 @@ func keep_copy(id: String) -> Dictionary:
 	var w := await mine(); var called := "Garden"; for x in w.get("worlds", []): if x.id == id: called = x.name
 	if not r.has("bytes") or r.bytes.is_empty(): return {error = "Nobody has played there yet", code = "bad_input"}
 	var s := _unpack(id, r.bytes); if s.has("error"): return s
-	s.sim.forget(); var n := Saves.keep(called, r.bytes); return {name = n} if n != "" else {error = "Could not write to this disk", code = "disk"}
+	s.sim.forget(); var t := Saves.apart(called); var n := Saves.keep(called, r.bytes, {name = t}); return {name = t} if n != "" else {error = "Could not write to this disk", code = "disk"}
 
 # ---------------------------------------------------------------- saves
 static func _file(id: String) -> String: return DIR + id.validate_filename()

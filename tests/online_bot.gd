@@ -38,6 +38,7 @@ func _act(what: String, a: Array) -> Variant:
 		"own": var e := Net.host({save = a[0]}.merged({copy = a[1]} if a.size() > 1 else {}), false); await Account.until(plays, 60000); return e
 		"close": Net.stop(); Net.failed.emit(""); return true
 		"cloud": return await Cloud.callv(a[0], a.slice(1))
+		"sort": a[0].sort = int(a[0].sort); return load("res://scripts/client/menu.gd").sorted(Cloud.rows(), a[0]).map(func(q): return q.title)
 		"rows": return Cloud.rows().map(func(q): q.copies = Saves.copies(q.name).size() if q.state != "there" else 0; q.sha = Cloud.sha(Cloud._here(q.name)); q.older = Saves.copies(q.name).map(func(c): return Cloud.sha(FileAccess.get_file_as_bytes(c.file))) if q.state != "there" else []; q.link = Cloud._link(q.name); return q)
 		"saves": return Saves.list().map(func(q): return q.name)
 		"state": return state()

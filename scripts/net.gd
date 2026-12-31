@@ -122,7 +122,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.rules.merge(o.get("rules", {}), true); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
-	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
+	sim.emit = _emit; sim.archive = _archive; sim.desk = _desk; sim.parts.dev.rcon = rcon_word(); sim.save_name = o.name if keeper else saver.title(save_name) if save_name != "" and _saves() else save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp, o.get("peer"))
 		if e != "": sim = null; keeper = null; saver.release(); return e
@@ -133,7 +133,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
 ## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
-func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n)
+func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n, saver.view)
 ## What the console of the host needs from the machine, see Dev and Sim.desk.
 func _desk(what: String, data: Variant) -> Variant:
 	match what:
@@ -226,7 +226,9 @@ func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
+	if eye.is_valid() and keeper == null: eye.call()
 	saver.finish(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); return e
+var eye := Callable()   ## takes a last picture of the world for its save, see `chronicles.gd`
 var saver := Saves.new(); var _tell := false
 func _said(r: int) -> void:
 	if r != Saves.DONE or sim == null: return

@@ -131,7 +131,7 @@ func _lay(j: Dictionary, n: int) -> int:
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price}
-	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids)])
+	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size()])
 	return n
 func _laid(j: Dictionary, n: int, left: int) -> void:
 	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)

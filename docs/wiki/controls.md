@@ -76,6 +76,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | R, Shift + R | turn, turn back |
 | Right mouse or Esc | done |
 | Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
+| Left mouse button on a machine of the same kind | [paint its settings](buildings.md#paint-settings-onto-machines), hold for a row |
 | X | take down: left mouse removes what you point at, X again to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |

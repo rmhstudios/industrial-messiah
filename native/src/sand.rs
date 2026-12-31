@@ -3,12 +3,14 @@
 //! Both live in tiles. Only tiles that changed are worked on and uploaded, so untouched desert costs nothing.
 use godot::prelude::*;
 
+use crate::terrain::HALF;
 const T: i32 = 192;          // texels per tile side
 const B: i32 = T + 2;        // with one texel of the neighbours around it, so the graphics card can blend across seams
 const FLAT: f32 = 0.002;     // metres. Below this a print is gone
 const TT: i32 = 128;         // same for the traffic map
 const TB: i32 = TT + 2;
-const TN: i32 = 1024;
+const TN: i32 = HALF as i32;
+const TS: i32 = TN / TT;       // tiles to a side
 
 #[derive(Default, Clone, Copy)]
 struct Tile { live: bool, dirty: bool, age: f32 }
@@ -122,33 +124,34 @@ impl NativeSand {
     }
 }
 
-/// Where traffic has worn the wind ripples away. One byte per 2 m, whole planet, 8 x 8 tiles.
+/// Where traffic has worn the wind ripples away. One byte per 2 m, whole planet, 16 x 16 tiles.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeTraffic {
-    #[init(val = vec![0; (TN * TN) as usize])] d: Vec<u8>, #[init(val = [false; 64])] dirty: [bool; 64],
+    #[init(val = vec![0; (TN * TN) as usize])] d: Vec<u8>, #[init(val = vec![false; (TS * TS) as usize])] dirty: Vec<bool>,
     base: Base<RefCounted>,
 }
 impl NativeTraffic {
     /// 0..1: how worn the ground is here.
-    pub fn worn(&self, x: f32, z: f32) -> f32 { let i = (((x + 1024.0) * 0.5) as i32).clamp(0, TN - 1); let j = (((z + 1024.0) * 0.5) as i32).clamp(0, TN - 1); self.d[(j * TN + i) as usize] as f32 / 255.0 }
+    pub fn worn(&self, x: f32, z: f32) -> f32 { let i = (((x + HALF) * 0.5) as i32).clamp(0, TN - 1); let j = (((z + HALF) * 0.5) as i32).clamp(0, TN - 1); self.d[(j * TN + i) as usize] as f32 / 255.0 }
 }
 #[godot_api]
 impl NativeTraffic {
     #[constant] const TILE: i32 = TB;
+    #[constant] const TILES: i32 = TS * TS;
     #[func]
     fn scuff(&mut self, x: f32, z: f32, r: f32, k: f32) {
-        let (cx, cy, n) = (((x + 1024.0) * 0.5) as i32, ((z + 1024.0) * 0.5) as i32, (r * 0.5).ceil() as i32);
+        let (cx, cy, n) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32, (r * 0.5).ceil() as i32);
         for j in (cy - n).max(0)..=(cy + n).min(TN - 1) { for i in (cx - n).max(0)..=(cx + n).min(TN - 1) {
             let f = 1.0 - (((i - cx).pow(2) + (j - cy).pow(2)) as f32).sqrt() / (n as f32 + 1.0); let o = (j * TN + i) as usize; let v = (self.d[o] as i32 + (255.0 * k * f).max(0.0) as i32).min(255) as u8; if v == self.d[o] { continue; } self.d[o] = v;
-            for (a, b) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] { let (p, q) = ((i + a).clamp(0, TN - 1) / TT, (j + b).clamp(0, TN - 1) / TT); self.dirty[(q * 8 + p) as usize] = true; }
+            for (a, b) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] { let (p, q) = ((i + a).clamp(0, TN - 1) / TT, (j + b).clamp(0, TN - 1) / TT); self.dirty[(q * TS + p) as usize] = true; }
         } }
     }
     /// One changed tile, or -1.
     #[func] fn changed(&self) -> i64 { self.dirty.iter().position(|d| *d).map_or(-1, |i| i as i64) }
     #[func]
     fn bytes(&mut self, tile: i64) -> PackedByteArray {
-        self.dirty[tile as usize] = false; let (tx, ty) = (tile as i32 % 8 * TT, tile as i32 / 8 * TT); let mut out = Vec::with_capacity((TB * TB) as usize);
+        self.dirty[tile as usize] = false; let (tx, ty) = (tile as i32 % TS * TT, tile as i32 / TS * TT); let mut out = Vec::with_capacity((TB * TB) as usize);
         for j in ty - 1..=ty + TT { for i in tx - 1..=tx + TT { out.push(self.d[(j.clamp(0, TN - 1) * TN + i.clamp(0, TN - 1)) as usize]); } } PackedByteArray::from(out)
     }
 }

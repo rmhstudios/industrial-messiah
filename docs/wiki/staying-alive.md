@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.SQUARE Data.PLATEAU_R Data.PINS -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -83,7 +83,7 @@ Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you al
 
 ## The world and the map
 
-The world is 2,048 m across and you land in its middle. Eight manna fields lie around you. You can walk 1,000 m out and build up to 930 m out.
+The world is 4,096 m across and you land in its middle. The settled land, the inner 2,048 m, holds the eight manna fields, the herds and the merchants, and you can build up to 930 m out. Beyond it lies wild land up to the cliffs at the rim, about 2,000 m out: you can walk, ride and fly there, nothing withers there and no serpent digs there. On the map the wheel goes closer and farther and the right button moves it about. Farthest out you see all of the land.
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.

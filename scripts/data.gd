@@ -11,7 +11,8 @@ const LEGEND := 0.05              ## share of RESERVE for every step after the l
 const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
-const WORLD := 2048.0            ## metres, square, centred on the hub
+const WORLD := 4096.0            ## metres from rim to rim, centred on the hub. The same as LAND in shaders/land.gdshaderinc and twice HALF in native/src/terrain.rs
+const SQUARE := 2048.0           ## the settled square in its middle: beyond it nobody builds, no manna falls, nothing withers and no serpent digs. INNER in terrain.rs
 const PLATEAU_R := 135.0         ## rock around the hub: worms cannot surface here
 const TICK := 0.1
 ## Deep sand: far from any rock, marked on the map. A drumstake there always calls a worm.

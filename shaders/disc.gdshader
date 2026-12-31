@@ -7,9 +7,9 @@ uniform vec2 size = vec2(200.0); uniform bool whole = false;   // whole: the big
 float fill_(float d, float px) { return 1.0 - smoothstep(-0.5 * px, 0.5 * px, d); }
 void fragment() {
 	vec2 p = (UV - 0.5) * size; float d = length(p); float px = max(fwidth(p.y), 0.4); float s = sin(yaw); float c = cos(yaw); mat2 m = mat2(vec2(c, -s), vec2(s, c)); vec2 q = m * p; float k = span / (whole ? size.x : 2.0 * r); vec2 u = at + q * k;
-	vec2 e = vec2(1.6 / 1025.0); float h = texture(high, u).r; vec2 fall = vec2(texture(high, u + vec2(e.x, 0.0)).r - texture(high, u - vec2(e.x, 0.0)).r, texture(high, u + vec2(0.0, e.y)).r - texture(high, u - vec2(0.0, e.y)).r) / 6.4;
+	vec2 e = vec2(1.6 / 2049.0); float h = texture(high, u).r; vec2 fall = vec2(texture(high, u + vec2(e.x, 0.0)).r - texture(high, u - vec2(e.x, 0.0)).r, texture(high, u + vec2(0.0, e.y)).r - texture(high, u - vec2(0.0, e.y)).r) / 6.4;
 	float lit_ = clamp(dot(fall, m * vec2(0.42, 0.90)) * 0.85, -0.42, 0.42);   // light from above the disc, wherever you look
-	float g = texture(grain_t, u * (whole ? 3.0 : 9.0)).g; vec3 st = mix(vec3(0.735, 0.885, 0.600), vec3(0.800, 0.720, 0.900), smoothstep(12.0, 22.0, h)) * (0.94 + 0.12 * g) * (1.0 + lit_ * 0.55);
+	float g = texture(grain_t, u * (whole ? 6.0 : 18.0)).g; vec3 st = mix(vec3(0.735, 0.885, 0.600), vec3(0.800, 0.720, 0.900), smoothstep(12.0, 22.0, h)) * (0.94 + 0.12 * g) * (1.0 + lit_ * 0.55);
 	float lv = h / 6.0; float line = abs(fract(lv + 0.5) - 0.5) / max(fwidth(lv), 0.002); st *= 1.0 - 0.13 * (1.0 - smoothstep(0.5, 1.4, line)) * smoothstep(1.1, 0.35, fwidth(lv)); if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) st = vec3(0.93, 0.90, 0.96);
 	if (whole) { COLOR = vec4(st, 1.0); }
 	else {

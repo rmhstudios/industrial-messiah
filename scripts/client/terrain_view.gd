@@ -1,9 +1,12 @@
 class_name TerrainView
 extends Node3D
-## The ground: 256 chunks of 128 m in four detail levels, all made while loading so that flying fast costs nothing.
+## The ground: 1024 chunks of 128 m in four detail levels. The two plain ones are made while loading, for all of them. The two fine ones hold nine tenths
+## of all points and are only seen close by: they come as you go there, a few in a frame, and leave again behind you.
 ## Prints, tracks and worn roads are kept by the Rust core in tiles. Each frame uploads only the few that changed.
 
-const CHUNK := 64; const SIDE := 16; const LEVELS := 4; const RANGE := 0.6
+const CHUNK := 64; const SIDE := 32; const LEVELS := 4; const FINE := 2;   ## the levels below FINE are made on the way
+const AT_ONCE := 3; const HOLD := 40   ## most chunks made in one frame, and how many fine shapes nobody sees are kept, for who turns back
+const RANGE := 0.6
 const UPLOADS := 6                    ## most sand tiles sent to the graphics card per frame
 var t: Terrain; var mat := ShaderMaterial.new(); var storm := 0.0; var clock := 0.5
 var chunks: Array = []; var sand := NativeSand.new(); var traffic := NativeTraffic.new(); var deform_tex: Texture2DArray; var track_tex: Texture2DArray; var spice_tex: ImageTexture
@@ -12,9 +15,9 @@ var _n := 0; var near := NativeChunks.new()
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
 	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"], ["grass_c", "grass_c"], ["grass_n", "grass_n"], ["moss_c", "moss_c"], ["moss_n", "moss_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
-	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
-	var made := _made(); mat.set_shader_parameter("ground_t", made.ground); mat.set_shader_parameter("sunlit_t", made.sunlit)
-	for j in SIDE: for i in SIDE: var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; add_child(m); chunks.append([m, made.meshes[j * SIDE + i]])
+	set_spice(spice); track_tex = _layers(NativeTraffic.TILES, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
+	var made := _made(); mat.set_shader_parameter("ground_t", made.ground); mat.set_shader_parameter("sunlit_t", made.sunlit); _due.clear(); _idle.clear(); _eye = Vector3.INF
+	for j in SIDE: for i in SIDE: var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - Terrain.HALF, 0, j * 128.0 - Terrain.HALF); m.material_override = mat; add_child(m); chunks.append([m, made.meshes[j * SIDE + i].duplicate(), -1])
 	near.setup(made.tall, SIDE); t.levelling.connect(_measure); t.relevelled.connect(_relevel)
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
@@ -27,19 +30,39 @@ func _flat() -> Array: var l := t.levelled.keys(); l.sort(); return l   ## the k
 func _made() -> Dictionary:
 	var key := "%d %s" % [t.seed, " ".join(_flat())]; if kept != null and kept.has(key): return kept[key]
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
-	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); var sun := Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())
-	var levels := []; for l in LEVELS: levels.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
-	var meshes := []; for i in SIDE * SIDE: meshes.append(range(LEVELS).map(func(l): var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, levels[l][i]); return a))
+	var gi := Image.create_from_data(Terrain.N - 1, Terrain.N - 1, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); var sun := Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RG8, t.nat.sunlit())
+	var made := range(FINE, LEVELS).map(func(l): return t.nat.chunks(at, CHUNK >> l, 1 << l)); var meshes := []
+	for i in SIDE * SIDE: var c := []; c.resize(FINE); c.append_array(made.map(func(m): return _mesh(m[i]))); meshes.append(c)
 	var d := {ground = ImageTexture.create_from_image(gi), sunlit = ImageTexture.create_from_image(sun), tall = t.nat.relief(at, CHUNK), meshes = meshes}; if kept != null: kept[key] = d
 	return d
+
+static func _mesh(a: Array) -> ArrayMesh: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+var _due := {}                   ## chunks that still wear another shape than they should
+var _idle: Array[Vector2i] = []  ## fine shapes nobody wears any more, [chunk, level], the oldest first
+var _eye := Vector3.INF
+## This chunk is to have this level. Until that is made it keeps what it has.
+func _wear(i: int, l: int) -> void:
+	var c: Array = chunks[i]; var was: int = c[2]; c[2] = l; _due.erase(i); _idle.erase(Vector2i(i, l)); if was >= 0 and was < FINE and was != l and c[1][was]: _idle.append(Vector2i(i, was))
+	if c[1][l]: c[0].mesh = c[1][l]
+	else: _due[i] = true; if c[0].mesh == null: c[0].mesh = c[1][FINE]
+	while _idle.size() > HOLD: var o: Vector2i = _idle.pop_front(); chunks[o.x][1][o.y] = null
+## The nearest first. All of them when you come from elsewhere: nobody shall see the land around them take shape.
+func _make(cam: Vector3) -> void:
+	var l := _due.keys(); if _eye.is_finite() and cam.distance_to(_eye) < 100.0 and l.size() > AT_ONCE:
+		l.sort_custom(func(a, b): return _off(a, cam) < _off(b, cam)); l.resize(AT_ONCE)
+	for v in FINE:
+		var mine := l.filter(func(i): return chunks[i][2] == v); if mine.is_empty(): continue
+		var at := PackedInt32Array(); for i: int in mine: at.append_array([i % SIDE * CHUNK, i / SIDE * CHUNK])
+		var made := t.nat.chunks(at, CHUNK >> v, 1 << v); for k in mine.size(): var c: Array = chunks[mine[k]]; c[1][v] = _mesh(made[k]); c[0].mesh = c[1][v]; _due.erase(mine[k])
+func _off(i: int, cam: Vector3) -> float: return Vector2(i % SIDE * 128.0 + 64.0 - Terrain.HALF - cam.x, i / SIDE * 128.0 + 64.0 - Terrain.HALF - cam.z).length_squared()
 
 ## A keep rose and the ground under it is level now: its chunks and what the shader knows of the ground are made again.
 func _relevel(where: Rect2) -> void:
 	var near_ := where.grow(16.0)   # normals and skirts reach that far
 	for j in SIDE: for i in SIDE:
-		if not near_.intersects(Rect2(i * 128.0 - 1024.0, j * 128.0 - 1024.0, 128.0, 128.0)): continue
+		if not near_.intersects(Rect2(i * 128.0 - Terrain.HALF, j * 128.0 - Terrain.HALF, 128.0, 128.0)): continue
 		var c: Array = chunks[j * SIDE + i]; var was: int = c[1].find(c[0].mesh); var at := PackedInt32Array([i * CHUNK, j * CHUNK])
-		c[1] = range(LEVELS).map(func(l): var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t.nat.chunks(at, CHUNK >> l, 1 << l)[0]); return a)
+		c[1] = range(LEVELS).map(func(l): return _mesh(t.nat.chunks(at, CHUNK >> l, 1 << l)[0]) if c[1][l] else null)
 		if was >= 0: c[0].mesh = c[1][was]
 	if not _stale: _stale = true; _whole.call_deferred()
 	for l in _lifted:   # stones and bones lie on the new ground as they did on the old
@@ -50,8 +73,8 @@ func _relevel(where: Rect2) -> void:
 var _stale := false
 func _whole() -> void:
 	_stale = false
-	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi))
-	mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
+	var gi := Image.create_from_data(Terrain.N - 1, Terrain.N - 1, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi))
+	mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RG8, t.nat.sunlit())))
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
 	near.setup(t.nat.relief(at, CHUNK), SIDE)   # how far off a chunk may be plain goes by how rough it is
 var _lifted: Array = []   ## [MultiMesh, [[instance, x, z, above the ground], ...]] of what lies where the ground is about to change
@@ -109,7 +132,9 @@ func scuff(p: Vector3, r: float, k := 0.5) -> void:
 func update(cam: Vector3, dt: float) -> void:
 	mat.set_shader_parameter("day", (clock - 0.25) * 2.0 if clock > 0.25 and clock < 0.75 else -1.0)
 	var turn: PackedInt32Array = near.look(cam, Settings.v.terrain, Settings.v.view + 100.0)   # only what changed: which chunk, how plain, and whether it is seen at all
-	for i in range(0, turn.size(), 3): var c: Array = chunks[turn[i]]; c[0].mesh = c[1][turn[i + 1]]; c[0].visible = turn[i + 2] > 0
+	for i in range(0, turn.size(), 3): var c: Array = chunks[turn[i]]; c[0].visible = turn[i + 2] > 0; _wear(turn[i], turn[i + 1])
+	if _due: _make(cam)
+	_eye = cam
 	if _n > 0:
 		sand.recenter(cam.x, cam.z); mat.set_shader_parameter("deform_win", sand.window())
 		for i in sand.step(dt, 0.006 + storm * 0.25, UPLOADS): deform_tex.update_layer(Image.create_from_data(NativeSand.TILE, NativeSand.TILE, false, Image.FORMAT_R8, sand.bytes(i, RANGE)), i)

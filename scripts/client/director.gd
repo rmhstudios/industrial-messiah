@@ -155,6 +155,7 @@ func start() -> void:
 	if a.shot == "beast": _beast(); return
 	if a.shot == "chains": _chains(); return
 	if a.shot in ["beasts", "beasts_night", "naming"]: _beasts(); return
+	if a.shot == "wild": _wild(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -1145,7 +1146,7 @@ func _plagues() -> void:
 	if "signs" in only:
 		var at := Vector2(Stage.STANDS[0] * 2) + Vector2(1, 1); for q in Stage.STANDS: if s.fac.at(q) == null: var x := s.fac.add("lampstand", q, 1); w.placed([x.id, x.type, x.pos, x.rot, x.hp, "", ""], false)
 		await step.call(1.0); part.begin("darkness"); w.sky.gloom = 1.0; eyes.call(at + Vector2(0.4, 2.6), 0.1, -0.1); await step.call(3.7); p.control = true; await step.call(0.3); await snap.call("out"); p.control = false; f.use({use = "light", id = s.fac.at(Stage.STANDS[0]).id}); await step.call(0.2); await snap.call("lit"); await step.call(1.5); await snap.call("lit2"); part.finish(false); await step.call(4.0)
-		part.begin("frogs"); part.frogs[0].at = 0; part.frogs[0].by = w.my_id; part._changed(); eyes.call(c, 0.0, -0.12); await step.call(1.5); await snap.call("way"); w.hud.open("map"); w.hud.map_zoom = 5.0; w.hud.map_at = (at + Vector2(1024, 1024)) * 600.0 / 2048.0; await step.call(1.0); await snap.call("map_frogs"); part.finish(false)
+		part.begin("frogs"); part.frogs[0].at = 0; part.frogs[0].by = w.my_id; part._changed(); eyes.call(c, 0.0, -0.12); await step.call(1.5); await snap.call("way"); w.hud.open("map"); w.hud.map_zoom = 5.0; w.hud.map_at = w.hud.on_sheet(at); await step.call(1.0); await snap.call("map_frogs"); part.finish(false)
 		part.begin("locusts"); var m: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); part._fly(m, m); await step.call(1.0); await snap.call("map_locusts"); part.finish(false); part.begin("blood"); w.hud.map_zoom = 3.0; await step.call(1.0); await snap.call("map_blood"); part.finish(false)
 	get_tree().quit()
 
@@ -1340,6 +1341,19 @@ func _mesa() -> Vector3:
 			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
 			break
 	return best
+## `--shot wild`: the land beyond the settled square, which nobody has touched. `--only`: some of WILD, or map, far_map. --clock: another time of day.
+const WILD := {   # where one stands, where one looks, metres above the ground, how far up one looks, time of day
+	old_rim = [Vector2(700, 560), Vector2(1100, 700), 14.0, -2.0, 0.40], meadow = [Vector2(1300, 420), Vector2(1500, 300), 1.8, 1.0, 0.36], ride = [Vector2(300, -1300), Vector2(420, -1500), 2.4, 0.0, 0.44],
+	rim = [Vector2(1650, 300), Vector2(1950, 380), 2.0, 12.0, 0.42], sky = [Vector2(820, -900), Vector2(1400, -1400), 170.0, -120.0, 0.45]}
+func _wild() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; p.control = false; p.puppet = true; s.worm_cd = 1e9; s.raid_t = 1e9; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false)
+	for n: String in WILD.keys() + ["map", "far_map"]:
+		if only and not n in only: continue
+		var l: Array = WILD.get(n, WILD.meadow); var eye: Vector2 = l[0]; var to: Vector2 = l[1]; s.clock = float(a.get("clock", str(l[4]))); w.st.clock = s.clock; w.sky.clock = s.clock; w.sky._last = -1.0; p.camera_owned = false; w.hud.visible = "map" in n; cam.fov = 62.0
+		var at := w.terrain.at(eye) + Vector3.UP * float(l[2]); if "map" in n: p.pos = w.terrain.at(eye); w.hud.open("map"); w.hud.map_zoom = 0.5 if n == "far_map" else 1.0; w.hud._hold_map()
+		for i in 60: p.pos = Vector3(at.x, w.terrain.height(at.x, at.z), at.z); cam.look_at_from_position(at, w.terrain.at(to) + Vector3.UP * (float(l[3]) + 2.0)); RenderingServer.render_loop_enabled = i > 50; await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT ", n); w.hud.close()
+	get_tree().quit()
 ## `--shot beasts`: all eight kinds on a meadow, half of them walking, as somebody sees them. More with `--only`: far from 20 m away among flowers, where the small ones keep out of them, `lawn` the same on open grass, side and front in line,
 ## `run`, `slope` across a hill, `steps` six moments of one walk. `beasts_night` the lion among lambs, `naming` the field open over a hart.
 func _beasts() -> void:
@@ -1382,7 +1396,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner", "wild"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

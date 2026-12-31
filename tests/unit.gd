@@ -159,6 +159,15 @@ func test_data() -> void:
 	var cum := 0.0
 	for i in Data.ERGS.size() - 1: cum += Data.ERGS[i].share; ok(Data.PROPHECIES[Data.ERGS[i + 1].level].pct < cum, "%s reachable: rank at %.3f, manna available %.3f" % [Data.ERGS[i + 1].name, Data.PROPHECIES[Data.ERGS[i + 1].level].pct, cum])
 
+## What stood on a planet when the world ended at 1024 m still stands there: [seed, water, heights within 880 m, rock there, ores, deeps, wrecks, places, outposts].
+func test_settled_square() -> void:
+	for q in [[1, -1.252355218, 243469880, 1063043176, 714983778], [5, -1.492305160, 2465616552, 3522225892, 2806303173], [7, -1.625736356, 4282910014, 157090492, 2529641640], [90210, -1.756539106, 3278276023, 203277076, 3132007783]]:
+		var g := Terrain.new(q[0]); var h := PackedFloat32Array(); var r := PackedByteArray()
+		for j in range(-880, 881, 2): for i in range(-880, 881, 2): h.append(g.height(i, j)); r.append(int(g.is_rock(i, j)))
+		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores, g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
+	var t := Terrain.of(7); var up := 0; var wild := 0
+	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
+	ok(up > 380, "cliffs shut the land in at its rim, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
 func test_terrain() -> void:
 	var a := Terrain.new(3); var b := Terrain.new(3); ok(a.nat.heights_bytes() == b.nat.heights_bytes() and a.nat.rock_bytes() == b.nat.rock_bytes(), "terrain deterministic")
 	ok(a.is_rock(0, 0) and not a.is_rock(Data.erg_center(0).x, Data.erg_center(0).y), "rock and sand")
@@ -3239,15 +3248,15 @@ func test_wither() -> void:
 ## The map by which the graphics card plants grass.
 func test_grass_map() -> void:
 	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
-	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 512.0) * 1024 + floori(x / 2.0 + 512.0)]
-	ok(a.size() == 1024 * 1024 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
+	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 1024.0) * 2048 + floori(x / 2.0 + 1024.0)]
+	ok(a.size() == 2048 * 2048 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
 	var bare := 0; for x in range(-899, 900, 60): for z in range(-899, 900, 60): if game.terrain.is_rock(x, z) and at.call(a, x, z) > 0 and game.terrain.nat.normal(x, z).y < 0.9: bare += 1
-	ok(bare == 0, "none on steep rock, %d" % bare); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once")
+	ok(bare == 0, "none on steep rock, %d" % bare); var n := NativeGarden.PART; ok(g.room_fresh().size() == 64 and g.room_fresh().is_empty() and g.room_part(27) == PackedByteArray(range(n).reduce(func(l, j): l.append_array(a.slice((3 * n + j) * 2048 + 3 * n, (3 * n + j) * 2048 + 4 * n)); return l, PackedByteArray())), "it comes in 64 pieces"); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once"); ok(Array(g.room_fresh()) == [27, 36], "and only two of them are another")
 	for i in 60: paths.scuff(21.0, 21.0, 3.0, 0.2)
 	for i in 64: g.room(paths, i, 64)
 	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
 func test_ground_detail() -> void:
-	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(64.0 - Terrain.HALF, 0, 64.0 - Terrain.HALF); var shape := {}
 	var take := func(cam: Vector3) -> int:
 		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
 		return a.size() / 3
@@ -5950,7 +5959,7 @@ func test_flood_water() -> void:
 	var up := true; for i in 1200: up = up and Data.flood_level(i + 1.0, -1.4) > Data.flood_level(i, -1.4) and Data.flood_level(i + 1.0, 4.0) >= Data.flood_level(i, 4.0) and Data.flood_level(i, 4.0) >= 4.0
 	ok(up, "it only rises, and never lies under the river")
 	for i in range(1, 13):
-		var a := Terrain.new(i).nat.heights_bytes().to_float32_array(); var out := 0; for y in range(67, 958): for x in range(67, 958): out += int(a[y * 1025 + x] >= 84.0)   # inside the cliffs that shut the garden in: those are the shore
+		var a := Terrain.new(i).nat.heights_bytes().to_float32_array(); var out := 0; for y in range(67, 958): for x in range(67, 958): out += int(a[(y + 512) * Terrain.N + x + 512] >= 84.0)   # inside the cliffs that shut the garden in: those are the shore
 		ok(out <= 60, "seed %d: %d places of 794 thousand stand out of the water at its highest" % [i, out])
 	var s := rains(); var f: Flood = s.parts.flood; var fac := s.fac; ok(is_equal_approx(f.level(), Data.flood_level(f.t, s.terrain.level)), "level")
 	var spot := Vector2i.MAX; for x in range(-40, 40): for y in range(-40, 40): if spot == Vector2i.MAX and fac.can_place("smelter", Vector2i(x, y)) == "" and fac.can_place("crate", Vector2i(x + 3, y)) == "" and absf(fac.base_y("smelter", Vector2i(x, y)) - 5.0) < 0.05: spot = Vector2i(x, y)

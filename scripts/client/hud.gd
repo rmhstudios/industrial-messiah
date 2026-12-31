@@ -18,7 +18,7 @@ var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: 
 func _ready() -> void:
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
-	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
+	var im := Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
 	# news comes down from behind the lintel
 	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", 34, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 15, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
 	# the manna strip. The big number: one planet, one counter, everybody watches it climb. Under it only news that lasts
@@ -61,7 +61,7 @@ func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_car
 func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
 func _land(s: Vector2, whole: bool) -> ColorRect:
-	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / Data.WORLD); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 ## A light edge for letters that stand on the land itself.
 func _shadow(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
 func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:
@@ -224,7 +224,7 @@ func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pic
 const RADAR := 210.0   ## metres from the middle to the rim
 const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   ## its size, the paper round it, and its middle within the control
 func _draw_radar() -> void:
-	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw; var k := R / RADAR; var m: ShaderMaterial = disc.material; m.set_shader_parameter("at", p / 2048.0 + Vector2(0.5, 0.5)); m.set_shader_parameter("yaw", yaw)
+	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw; var k := R / RADAR; var m: ShaderMaterial = disc.material; m.set_shader_parameter("at", p / Data.WORLD + Vector2(0.5, 0.5)); m.set_shader_parameter("yaw", yaw)
 	var P := func(q: Vector2) -> Vector2: return (q - p).rotated(yaw) * k
 	var pip := func(q: Vector2, r: float, col: Color) -> void: var v: Vector2 = P.call(q); if v.length() < R - 3.0: radar.draw_circle(c + v, r + 1.3, Color(UI.INK, 0.75)); radar.draw_circle(c + v, r, col, true, -1, true)
 	for i in Data.ERGS.size(): var v: Vector2 = P.call(Data.erg_center(i)); var r: float = Data.ERGS[i].r * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.SPICE, 0.9 if w.claims[i] else 0.4))
@@ -537,11 +537,15 @@ func _device() -> void:
 	_state(); if aside and not Pad.on: lead(null)
 	if Pad.on and chat.visible: _letters()
 func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
-## Stick: move about. Other stick: closer and farther.
-var map_at := Vector2(300, 300); var map_zoom := 1.0
+## The map is a sheet of SHEET points on which SCALE of them are a metre, seen through a window of 600. At zoom 1 that shows the settled square, at least
+## zoom the whole land. Stick: move about. Other stick: closer and farther. With a mouse the wheel, and a drag with the right button.
+const SCALE := 600.0 / Data.SQUARE; const SHEET := Data.WORLD * SCALE
+var map_at := Vector2.ONE * SHEET * 0.5; var map_zoom := 1.0
+static func on_sheet(p: Vector2) -> Vector2: return (p + Vector2.ONE * Data.WORLD * 0.5) * SCALE
+func _hold_map() -> void: map_zoom = clampf(map_zoom, 600.0 / SHEET, 4.0); var h := Vector2.ONE * 300.0 / map_zoom; map_at = map_at.clamp(h, Vector2.ONE * SHEET - h); for f in cur.live: if f.get_object() is Control: f.call()
 func _pan(v: Vector2, z: float, dt: float) -> void:
 	if v == Vector2.ZERO and z == 0.0: return
-	map_zoom = clampf(map_zoom * exp(-z * dt * 2.0), 1.0, 4.0); var h := 300.0 / map_zoom; map_at = (map_at + v * dt * 460.0 / map_zoom).clamp(Vector2(h, h), Vector2(600.0 - h, 600.0 - h)); for f in cur.live: if f.get_object() is Control: f.call()
+	map_zoom *= exp(-z * dt * 2.0); map_at += v * dt * 460.0 / map_zoom; _hold_map()
 func _chat(on: bool) -> void:
 	chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus()
 	Pad.mouse(on or win != null); if on and Pad.on: _letters()
@@ -556,7 +560,8 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
-	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
+	lift(); aside = null; map_at = Vector2.ONE * SHEET * 0.5; var here := w.player.p2(); if maxf(absf(here.x), absf(here.y)) > Data.SQUARE * 0.5: map_at = on_sheet(here).clamp(Vector2(300, 300), Vector2.ONE * (SHEET - 300.0))   # you stand in the wild land
+	map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -896,7 +901,7 @@ func _map(c: Control) -> void:
 	for f: Feature in w.features.values(): f.map_side(v)
 func _draw_map(m: Control) -> void:
 	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
-	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / 600.0); lm.set_shader_parameter("span", 1.0 / map_zoom); var k := 600.0 / 2048.0; var P := func(p: Vector2) -> Vector2: return (p + Vector2(1024, 1024)) * k
+	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / SHEET); lm.set_shader_parameter("span", 600.0 / SHEET / map_zoom); var k := SCALE; var P := on_sheet
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
@@ -908,14 +913,18 @@ func _draw_map(m: Control) -> void:
 ## The pointer on the map. What features offer in `spots` can be read and pressed, the nearest first. A press on anything else is one on the ground there.
 const TOUCH := 11.0   ## pixels from the middle of a mark that still count as on it
 func _touch_map(e: InputEvent, m: Control) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:   # what is under the pointer stays there
+		var o: Vector2 = e.position - Vector2(300, 300); map_at += o / map_zoom; map_zoom = clampf(map_zoom * (1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2), 600.0 / SHEET, 4.0); map_at -= o / map_zoom; _hold_map(); m.accept_event(); return
+	if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE): map_at -= e.relative / map_zoom; _hold_map(); m.accept_event(); return
 	var press: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT; if not press and not e is InputEventMouseMotion: return
-	var k := 600.0 / 2048.0 * map_zoom; var at: Vector2 = (e.position - Vector2(300, 300)) / k + map_at * 2048.0 / 600.0 - Vector2(1024, 1024); var best := []; var least := TOUCH / k
+	var k := SCALE * map_zoom; var at: Vector2 = ((e.position - Vector2(300, 300)) / map_zoom + map_at) / SCALE - Vector2.ONE * Data.WORLD * 0.5; var best := []; var least := TOUCH / k
 	for f: Feature in w.features.values(): for q: Array in f.spots(): var d: float = at.distance_to(q[0]); if d < least: least = d; best = q
 	m.tooltip_text = best[1] if best else ""; m.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if best else Control.CURSOR_ARROW; if not press: return
 	m.accept_event(); if best: best[2].call(); return
 	for f: Feature in w.features.values(): if f.touched(at): return
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
+	px = roundi(px / clampf(map_zoom, 0.6, 1.0))   # still to be read when the whole land is on it
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func redo_settings() -> void: _rebuild()

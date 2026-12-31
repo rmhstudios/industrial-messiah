@@ -83,7 +83,7 @@ func _find_deeps() -> void:
 		for k in Data.ERGS.size(): if p.distance_to(Data.erg_center(k)) < float(Data.ERGS[k].r) + 25.0: free = -99
 		if free < 0 or is_rock(p.x, p.y): continue
 		for ring in [30.0, 55.0, 80.0, 110.0, 150.0]:
-			for a in 12: var q: Vector2 = p + Vector2.from_angle(a * TAU / 12.0) * ring; free += int(not is_rock(q.x, q.y))
+			for a in 12: var q: Vector2 = p + Vector2.from_angle(a * TAU / 12.0) * ring; free += int(not nat.was_rock(q.x, q.y))
 			if free % 12: break
 		all.append([free - p.length() * 0.012, p])
 	all.sort_custom(func(a, b): return a[0] > b[0]); var out := []

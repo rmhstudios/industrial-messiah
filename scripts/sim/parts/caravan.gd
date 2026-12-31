@@ -48,7 +48,7 @@ func _look() -> void:
 		camps += 1; _pitch(q); return
 	if _next % GIVE_UP == 0: _from = Vector2.INF
 func _good(q: Vector2) -> bool:
-	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
+	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.SQUARE * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
 	var lo := INF; var hi := -INF
 	for i in 9:
 		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
@@ -61,4 +61,4 @@ func hello(_p: Sim.P) -> Dictionary: return state()
 func keep() -> Dictionary: return {at = at, last = last, camps = camps} if camps else {}
 func take(d: Dictionary) -> void:
 	_lift(); _from = Vector2.INF; last = d.last if d.get("last") is String and Data.ITEMS.has(d.last) else ""; camps = d.camps if d.get("camps") is int and d.camps > 0 else 0
-	if camps and d.get("at") is Vector2 and d.at.is_finite() and maxf(absf(d.at.x), absf(d.at.y)) < Data.WORLD * 0.5: _pitch(d.at)
+	if camps and d.get("at") is Vector2 and d.at.is_finite() and maxf(absf(d.at.x), absf(d.at.y)) < Data.SQUARE * 0.5: _pitch(d.at)

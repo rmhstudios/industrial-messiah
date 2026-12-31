@@ -616,7 +616,7 @@ func _face(dt: float, wd: Vector3) -> void:
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 
 var push := Vector3.ZERO   ## what the water underfoot adds, m/s
-const EDGE := 1000.0         ## metres to the end of the world
+const EDGE := Data.WORLD * 0.5 - 24.0         ## metres to the end of the world
 var solid := NativeSolid.new()   ## where buildings are in the way, see World.solid
 var feet: Solid: get = _get_feet   ## what they walk on, see Solid.go
 func _get_feet() -> Solid:

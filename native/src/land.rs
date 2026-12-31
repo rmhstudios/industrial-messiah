@@ -1,10 +1,10 @@
-//! How much life is left in the land, 0 withered to 1 alive, one number per 8 m. The host moves it along in twenty slices every 2 s and
+//! How much life is left in the land, 0 withered to 1 alive, one number per 8 m of the settled square. The host moves it along in twenty slices every 2 s and
 //! sends what changed. Machines, streams, fields and people ask it, and what grows in the picture follows it, see garden.rs.
 use crate::factory::NativeFactory;
 use crate::garden::{sample, water_level, CELL, W};
 use crate::noise::{smooth, Noise};
 use crate::spice::NativeSpice;
-use crate::terrain::{NativeTerrain, HALF};
+use crate::terrain::{NativeTerrain, INNER};
 use godot::prelude::*;
 use rayon::prelude::*;
 use std::ops::Range;
@@ -23,12 +23,12 @@ pub fn order(seed: i64) -> Vec<f32> { let n = Noise::new(seed as i32 + 411, 0.00
 pub fn worn(spent: f32) -> f32 { spent.clamp(0.0, 1.0).powf(0.7) }
 /// What a cell comes to by itself. worn: see there. manna: share of it a field still has, None outside of them.
 pub fn rest(order: f32, worn: f32, manna: Option<f32>) -> f32 { let to = smooth(-0.55, 0.05, order + 0.62 - worn * 1.05); manna.map_or(to, |r| to.min(0.10 + 0.90 * smooth(0.0, 0.65, r))) }
-fn mid(i: usize) -> f32 { (i as f32 + 0.5) * CELL - HALF }
+fn mid(i: usize) -> f32 { (i as f32 + 0.5) * CELL - INNER }
 /// Every cell of these rows within reach of (x, z): where it stands in them, and how far off it is by x and by z.
 #[inline]
 fn around(rows: &Range<usize>, x: f32, z: f32, reach: f32, mut f: impl FnMut(usize, f32, f32)) {
-    if z + reach < rows.start as f32 * CELL - HALF - CELL || z - reach > rows.end as f32 * CELL - HALF + CELL { return; }
-    let at = |v: f32| ((v + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(x - reach).ceil() as usize, at(x + reach) as usize, at(z - reach).ceil() as usize, at(z + reach) as usize);
+    if z + reach < rows.start as f32 * CELL - INNER - CELL || z - reach > rows.end as f32 * CELL - INNER + CELL { return; }
+    let at = |v: f32| ((v + INNER) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(x - reach).ceil() as usize, at(x + reach) as usize, at(z - reach).ceil() as usize, at(z + reach) as usize);
     for j in z0.max(rows.start)..=z1.min(rows.end.wrapping_sub(1)) { for i in x0..=x1 { f((j - rows.start) * W + i, mid(i) - x, mid(j) - z); } }
 }
 /// Something at [x, z, reach, strength] smokes or digs: `left` is the share of life it leaves in these rows. Nobody looks at a cell again that has less than `least`.

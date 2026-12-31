@@ -16,6 +16,7 @@ impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).m
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeTerrain {
+    seed: i64,
     pub h: Vec<f32>,
     pub rock: Vec<u8>,
     ahead: Option<std::thread::JoinHandle<Land>>,
@@ -81,32 +82,54 @@ fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> C
 /// Inside `INNER` it must return what it was given: old worlds stand there. Water stands where the land lies below `sea`, which goes by the settled square alone.
 fn region(_seed: i64, _x: f32, _z: f32, y: f32, rock: f32) -> (f32, f32) { (y, rock) }
 
+fn ledges(h: f32, step: f32, k: f32) -> f32 { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) }
+fn cliff(t: f32) -> f32 { 0.24 * smooth(0.0, 0.55, t) + 0.60 * smooth(0.42, 0.70, t) + 0.16 * smooth(0.66, 1.0, t) }
+/// Water that is long gone cut gullies into every cliff.
+fn gully(cut: &Noise, x: f32, z: f32) -> f32 { let g = 1.0 - cut.at(x, z).abs(); g * g * g * g }
+/// The cliffs that shut in a land `half` metres from its middle to its edge: how much they raise it there, and how much of it is rock.
+fn rim(seed: i64, x: f32, z: f32, half: f32) -> Option<(f32, f32)> {
+    let edge = x.abs().max(z.abs()); if edge <= half - 134.0 { return None; } let s = (seed as i32).wrapping_mul(31); let (rk, cut) = (Noise::new(s + 5, 0.012, 4), Noise::new(s + 7, 0.017, 3));
+    let wl = ((edge + rk.at(x, z) * 45.0 - gully(&cut, x, z) * 34.0 - (half - 96.0)) / 72.0).clamp(0.0, 1.0);
+    let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(&cut, x * 0.6 + 40.0, z * 0.6) * -22.0;
+    Some((ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(&cut, x * 2.1, z * 2.1) * 5.0, smooth(0.03, 0.3, wl)))
+}
+/// The points the world had when it ended at `INNER`, every `step`th of the rows in one line as they lay then: (where in `h`, x, z).
+pub fn settled(step: usize) -> impl Iterator<Item = (usize, f32, f32)> {
+    const M: usize = 1025; const O: usize = (N - M) / 2; (0..M * M).step_by(step).map(|k| { let (i, j) = (k % M, k / M); ((j + O) * N + i + O, i as f32 * STEP - INNER, j as f32 * STEP - INNER) })
+}
+
 /// Heights and rock of a whole planet.
 fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], all_cores: bool) -> Land {
     let s = (seed as i32).wrapping_mul(31);
     let warp = Noise::new(s + 1, 0.0021, 2); let ridge = Noise::new(s + 2, 0.011, 2); let dune = Noise::new(s + 3, 0.0034, 2);
     let fine = Noise::new(s + 4, 0.045, 2); let rk = Noise::new(s + 5, 0.012, 4); let mesa = Noise::new(s + 6, 0.0032, 2); let cut = Noise::new(s + 7, 0.017, 3);
-    // Water that is long gone cut gullies into every cliff. Hard layers stand out as ledges.
-    let gully = |x: f32, z: f32| { let g = 1.0 - cut.at(x, z).abs(); g * g * g * g };
-    let ledges = |h: f32, step: f32, k: f32| { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) };
-    let cliff = |t: f32| 0.24 * smooth(0.0, 0.55, t) + 0.60 * smooth(0.42, 0.70, t) + 0.16 * smooth(0.66, 1.0, t);
+    let gully = |x: f32, z: f32| gully(&cut, x, z);
+    // The slow waves: how far the dunes wander, how high both of their trains are, the swell of the land and where its mountains stand. They take most of the
+    // time. In the wild land they are only reckoned every 8 m and drawn round between that, which nobody can measure. The settled square stays exact.
+    let slow = |x: f32, z: f32| [warp.at(x, z), dune.at(x * 1.7 + 300.0, z * 1.7), dune.at(x * 1.7 + 300.0 * 0.30, z * 1.7), dune.at(x + 900.0, z), mesa.at(x + 5000.0, z - 3000.0)];
+    const G: usize = 4; const M: usize = (N - 1) / G + 4; // points of 2 m between two of these, and how many of them to a side: one more before, two behind
+    let line = |j: usize| -> Vec<[f32; 5]> { let at = |i: usize| (i as f32 - 1.0) * G as f32 * STEP - HALF; (0..M).map(|i| slow(at(i), at(j))).collect() };
+    let net: Vec<Vec<[f32; 5]>> = if all_cores { (0..M).into_par_iter().map(line).collect() } else { (0..M).map(line).collect() };
+    let four = |t: f32| [((-0.5 * t + 1.0) * t - 0.5) * t, (1.5 * t - 2.5) * t * t + 1.0, ((-1.5 * t + 2.0) * t + 0.5) * t, (0.5 * t - 0.5) * t * t];
     let row = |j: usize| -> Land {
         let z = j as f32 * STEP - HALF; let mut hs = vec![0f32; N]; let mut rs = vec![0u8; N];
+        let w = four((j % G) as f32 / G as f32); let across: Vec<[f32; 5]> = (0..M).map(|i| std::array::from_fn(|f| (0..4).map(|k| w[k] * net[(j / G + k).min(M - 1)][i][f]).sum())).collect();
         for i in 0..N {
             let x = i as f32 * STEP - HALF; let d = (x * x + z * z).sqrt();
+            let [far, one, two, swell, high] = if x.abs().max(z.abs()) <= INNER { slow(x, z) } else { let w = four((i % G) as f32 / G as f32); std::array::from_fn(|f| (0..4).map(|k| w[k] * across[(i / G + k).min(M - 1)][f]).sum()) };
             // Two crossing dune trains. Long windward slopes, sharp slip faces, crests that wander and fade.
-            let w = warp.at(x, z) * 120.0; let mut y = 0.0;
-            for (dx, dz, len, amp) in [(0.86f32, 0.51f32, 112.0f32, 1.0f32), (0.98, -0.19, 47.0, 0.30)] {
+            let w = far * 120.0; let mut y = 0.0;
+            for (dx, dz, len, amp, tall) in [(0.86f32, 0.51f32, 112.0f32, 1.0f32, one), (0.98, -0.19, 47.0, 0.30, two)] {
                 let u = (x * dx + z * dz + w * (0.6 + amp * 0.4)) / len; let f = u - u.floor();
                 let c = if f < 0.74 { f / 0.74 } else { (1.0 - f) / 0.26 };
                 let c = if f < 0.74 { c * c * (3.0 - 2.0 * c) * 0.55 + c * 0.45 } else { c * c * (3.0 - 2.0 * c) };
-                let fade = 0.25 + 0.75 * smooth(-0.55, 0.35, dune.at(x * 1.7 + 300.0 * amp, z * 1.7));
+                let fade = 0.25 + 0.75 * smooth(-0.55, 0.35, tall);
                 y += c * amp * fade * 13.0;
             }
             y *= lerp(0.45, 1.25, smooth(150.0, 700.0, d));
-            y += dune.at(x + 900.0, z) * 9.0 + ridge.at(x, z) * 0.9;
+            y += swell * 9.0 + ridge.at(x, z) * 0.9;
             let mut rm = 0f32;
-            let m = mesa.at(x + 5000.0, z - 3000.0);
+            let m = high;
             if m > 0.28 && d > plateau_r + 25.0 {
                 let mut ms = ((m + rk.at(x, z) * 0.12 - gully(x, z) * 0.052 - 0.395) / 0.115).clamp(0.0, 1.0);
                 if ms > 0.0 {
@@ -120,12 +143,7 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
                     y += ledges(cliff(ms) * l + ms * rk.at(x * 3.0, z * 3.0) * 3.0, 5.5, 0.72).max(0.0) - ms * gully(x * 2.1, z * 2.1) * 3.4; rm = rm.max(smooth(0.05, 0.4, ms));
                 }
             }
-            let edge = x.abs().max(z.abs());
-            if edge > HALF - 134.0 {
-                let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - (HALF - 96.0)) / 72.0).clamp(0.0, 1.0);
-                let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(x * 0.6 + 40.0, z * 0.6) * -22.0;
-                y += ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(x * 2.1, z * 2.1) * 5.0; rm = rm.max(smooth(0.03, 0.3, wl));
-            }
+            if let Some((up, r)) = rim(seed, x, z, HALF) { y += up; rm = rm.max(r); }
             let mut flat = 0f32;
             if d < plateau_r + 32.0 {
                 let pn = rk.at(x * 1.4, z * 1.4) * 10.0; flat = 1.0 - smooth(plateau_r - 22.0, plateau_r + 14.0, d + pn);
@@ -151,6 +169,7 @@ impl NativeTerrain {
     /// ergs: flat [x, z, radius, outpost_x, outpost_z] per erg. The first erg has no outpost.
     #[func]
     fn generate(&mut self, seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, ergs: PackedFloat32Array) {
+        self.seed = seed;
         let made = self.ahead.take().and_then(|a| a.join().ok());
         (self.h, self.rock) = made.unwrap_or_else(|| { let e = Erg::all(&ergs); land(seed, plateau_r, plateau_h, outpost_r, &e, true) });
     }
@@ -172,7 +191,15 @@ impl NativeTerrain {
             if d >= blend { continue; } let k = j * N + i; self.h[k] = lerp(y, self.h[k], smooth(0.0, blend, d));
         } }
     }
-    /// How high the water stands when this share of the open ground lies under it.
+    /// Whether rock was there while the world ended at `INNER`, behind a rim of cliffs that is gone. What is looked for on a planet by its seed
+    /// goes by this near the old rim, so that it lies where it always lay.
+    #[func]
+    fn was_rock(&self, x: f32, z: f32) -> bool {
+        let q = |v: f32| ((v.clamp(-INNER, INNER) + HALF) / STEP + 0.5).floor() * STEP - HALF; self.is_rock(x, z) || rim(self.seed, q(x), q(z), INNER).is_some_and(|(_, r)| (r * 255.0) as u8 > 110)
+    }
+    /// The same point of `h` as it was then: (height, rock).
+    pub fn was(&self, k: usize, x: f32, z: f32) -> (f32, u8) { rim(self.seed, x, z, INNER).map_or((self.h[k], self.rock[k]), |(up, r)| (self.h[k] + up, self.rock[k].max((r * 255.0) as u8))) }
+    /// How high the water stands when this share of the open ground of the settled square lies under it.
     #[func] pub fn sea(&self, share: f32) -> f32 { crate::garden::water_level(self, share) }
     #[func]
     pub fn height(&self, x: f32, z: f32) -> f32 {
@@ -209,27 +236,31 @@ impl NativeTerrain {
     pub fn rock_at(&self, x: f32, z: f32) -> u8 {
         let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; self.rock[j * N + i]
     }
+    /// The highest place of the settled square.
     #[func]
     fn peak(&self) -> Vector2 {
-        let mut b = (-1e9f32, 0, 0);
-        for j in (80..N - 80).step_by(3) { for i in (80..N - 80).step_by(3) { if self.h[j * N + i] > b.0 { b = (self.h[j * N + i], i, j); } } }
+        let mut b = (-1e9f32, 0, 0); let o = ((HALF - INNER) / STEP) as usize + 80;
+        for j in (o..N - o).step_by(3) { for i in (o..N - o).step_by(3) { if self.h[j * N + i] > b.0 { b = (self.h[j * N + i], i, j); } } }
         Vector2::new(b.1 as f32 * STEP - HALF, b.2 as f32 * STEP - HALF)
     }
     #[func]
     fn heights_bytes(&self) -> PackedByteArray { let v: Vec<u8> = self.h.iter().flat_map(|f| f.to_le_bytes()).collect(); PackedByteArray::from(v) }
     #[func]
     fn rock_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.rock.clone()) }
-    /// What the desert shader knows about the ground, 1024 x 1024 at 2 m, so that shading stays sharp where the mesh is coarse.
+    /// What the desert shader knows about the ground, 2048 x 2048 at 2 m, so that shading stays sharp where the mesh is coarse.
     /// Four half floats: normal x and z, how hollow it is in metres, and for rock its height above the sand at its foot in units of 16 m.
     /// On sand the last one is below zero where the wind has laid the ground bare.
     #[func]
     fn ground(&self, seed: i64) -> PackedByteArray {
         let (h, rock) = (&self.h[..], &self.rock[..]); let lim = N as i64 - 1; let at = |i: i64, j: i64| h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize];
+        // only what lies near rock has a foot to look for: squares of 64 m, and those around them
+        const B: usize = 32; const C: usize = (N - 1) / B + 1; let own: Vec<bool> = (0..C * C).into_par_iter().map(|b| (b / C * B..((b / C + 1) * B).min(N)).any(|j| (b % C * B..((b % C + 1) * B).min(N)).any(|i| rock[j * N + i] >= 30))).collect();
+        let near: Vec<bool> = (0..C * C).map(|b| ((b / C).max(1) - 1..=(b / C + 1).min(C - 1)).any(|v| ((b % C).max(1) - 1..=(b % C + 1).min(C - 1)).any(|u| own[v * C + u]))).collect();
         let mut foot: Vec<f32> = (0..N * N).map(|k| if rock[k] < 60 { h[k] } else { f32::MAX }).collect();
-        for _ in 0..6 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v == f32::MAX {
+        for _ in 0..6 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v == f32::MAX && near[j / B * C + i / B] {
             for b in j.max(1) - 1..=(j + 1).min(N - 1) { for a in i.max(1) - 1..=(i + 1).min(N - 1) { *v = v.min(old[b * N + a]); } }
         } }); }
-        for _ in 0..3 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v < f32::MAX {   // an even foot, or the edge of the sand shows the grid
+        for _ in 0..3 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v < f32::MAX && near[j / B * C + i / B] {   // an even foot, or the edge of the sand shows the grid
             let (mut a, mut c) = (0f32, 0f32); for y in j.max(1) - 1..=(j + 1).min(N - 1) { for x in i.max(1) - 1..=(i + 1).min(N - 1) { let q = old[y * N + x]; if q < f32::MAX { a += q; c += 1.0; } } } *v = a / c;
         } }); }
         let rows: Vec<Vec<u8>> = (0..N as i64 - 1).into_par_iter().map(|j| (0..N as i64 - 1).flat_map(|i| {
@@ -238,28 +269,38 @@ impl NativeTerrain {
         }).collect()).collect();
         PackedByteArray::from(rows.concat())
     }
-    /// When the sun reaches each spot and when it leaves, 512 x 512, two bytes from sunrise 0 to sunset 255. Long shadows for the
+    /// When the sun reaches each spot and when it leaves, 1024 x 1024, two bytes from sunrise 0 to sunset 255. Long shadows for the
     /// whole planet at the price of one texture read. The sun's way is Data.sun_dir.
     #[func]
     fn sunlit(&self) -> PackedByteArray {
-        let hs = &self.h[..]; let top = hs.iter().fold(0f32, |a, b| a.max(*b)); let half_day = std::f32::consts::FRAC_PI_2; const K: usize = 24;
+        let hs = &self.h[..]; let top = hs.iter().fold(0f32, |a, b| a.max(*b)); let half_day = std::f32::consts::FRAC_PI_2; const K: usize = 24; const SUN: usize = (HALF / 2.0) as usize;
         let way: Vec<Vector3> = (0..=K * 8).map(|i| { let a = i as f32 / (K * 8) as f32 * half_day; Vector3::new(a.cos() * 0.92, a.sin() * 0.86, 0.42 + 0.10 * a.sin()).normalized() }).collect();
+        // how high the land reaches around every square of 32 m: over that a ray may take a long step
+        const B: usize = 16; const C: usize = (N - 1) / B; let mut own = vec![f32::MIN; C * C];
+        for (b, v) in own.iter_mut().enumerate() { for j in b / C * B..=(b / C + 1) * B { for i in b % C * B..=(b % C + 1) * B { *v = v.max(hs[j * N + i]); } } }
+        let near: Vec<f32> = (0..C * C).map(|b| { let (i, j) = (b % C, b / C); let mut m = f32::MIN; for v in j.max(1) - 1..=(j + 1).min(C - 1) { for u in i.max(1) - 1..=(i + 1).min(C - 1) { m = m.max(own[v * C + u]); } } m }).collect();
+        let roof = |x: f32, z: f32| { let q = |v: f32| (((v + HALF) / (B as f32 * STEP)) as usize).min(C - 1); near[q(z) * C + q(x)] };
         let sees = |x: f32, y: f32, z: f32, i: usize, side: f32| { let d = way[i]; let (mut t, mut step) = (5.0f32, 4.0f32); loop {
             let (px, py, pz) = (x + d.x * side * t, y + d.y * t, z + d.z * t); if py > top || px.abs() > HALF || pz.abs() > HALF { return true; }
+            if py > roof(px, pz) { t += B as f32 * STEP; continue; }
             if level(hs, px, pz) > py { return false; } t += step; step = (step * 1.05).min(12.0);
         } };
-        let rows: Vec<Vec<u8>> = (0..512usize).into_par_iter().map(|j| (0..512usize).flat_map(|i| {
+        let spot = |i: usize, j: usize| -> [u8; 2] {
             let (x, z) = (i as f32 * 4.0 - HALF + 2.0, j as f32 * 4.0 - HALF + 2.0); let y = level(hs, x, z) + 0.6;
             let first = |side: f32| { let mut b = 1; while b < K && !sees(x, y, z, b * 8, side) { b += 1; } let (mut lo, mut hi) = ((b - 1) * 8, b * 8); while hi - lo > 1 { let m = (lo + hi) / 2; if sees(x, y, z, m, side) { hi = m } else { lo = m } } hi as f32 / (K * 16) as f32 };
             [(first(1.0) * 255.0) as u8, ((1.0 - first(-1.0)) * 255.0) as u8]
-        }).collect()).collect();
-        PackedByteArray::from(rows.concat())
+        };
+        // in the wild land every other one, and what lies between them is their mean
+        let inside = |i: usize| (i as f32 * 4.0 - HALF).abs() <= INNER; let wild = |i: usize, j: usize| !(inside(i) && inside(j)); let mut all: Vec<[u8; 2]> = (0..SUN * SUN).into_par_iter().map(|k| { let (i, j) = (k % SUN, k / SUN); if wild(i, j) && (i % 2 == 1 || j % 2 == 1) { [0, 0] } else { spot(i, j) } }).collect();
+        for j in 0..SUN { for i in 0..SUN { if !wild(i, j) || i % 2 == 0 && j % 2 == 0 { continue; } let (a, b) = (i & !1, j & !1); let (c, d) = (((i + 1) & !1).min(SUN - 2), ((j + 1) & !1).min(SUN - 2)); all[j * SUN + i] = std::array::from_fn(|f| ((all[b * SUN + a][f] as u32 + all[b * SUN + c][f] as u32 + all[d * SUN + a][f] as u32 + all[d * SUN + c][f] as u32 + 2) / 4) as u8); } }
+        PackedByteArray::from(all.concat())
     }
     /// What lies about: [kind, middle of its field, MultiMesh buffer] for fields of 128 m. 0 stones, 1 dry scrub, 2 ribs, 3 crests that sand blows off.
     /// Only looks: the same for everyone, nothing collides with it. keep: flat [x, z, radius] to stay clear of.
     #[func]
     fn scatter(&self, seed: i64, keep: PackedFloat32Array) -> VarArray {
-        const FIELD: i64 = 16; let (h, rock) = (&self.h[..], &self.rock[..]); let clear: Vec<(f32, f32, f32)> = keep.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect();
+        const FIELD: i64 = (HALF / 64.0) as i64; const FROM: i64 = -((HALF - INNER) / 128.0) as i64; // dice go by the field, counted as they were in the settled square, or its stones would move
+        let (h, rock) = (&self.h[..], &self.rock[..]); let clear: Vec<(f32, f32, f32)> = keep.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect();
         let is_rock = |x: f32, z: f32| { let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; rock[j * N + i] > 40 };
         let put = |v: &mut Vec<f32>, m: (f32, f32), x: f32, z: f32, turn: f32, s: f32, sink: f32, lean: f32| {
             let e = 1.0; let up = Vector3::new((level(h, x - e, z) - level(h, x + e, z)) * lean, 2.0 * e, (level(h, x, z - e) - level(h, x, z + e)) * lean).normalized();
@@ -267,7 +308,7 @@ impl NativeTerrain {
             v.extend([r.x * s, up.x * s, f.x * s, x - m.0, r.y * s, up.y * s, f.y * s, y, r.z * s, up.z * s, f.z * s, z - m.1, 0.0, 0.0, 0.0, 0.0]);
         };
         let fields: Vec<[Vec<f32>; 4]> = (0..FIELD * FIELD).into_par_iter().map(|q| {
-            let (fi, fj) = (q % FIELD, q / FIELD); let m = ((fi as f32 + 0.5) * 128.0 - HALF, (fj as f32 + 0.5) * 128.0 - HALF); let mut out: [Vec<f32>; 4] = Default::default();
+            let (fi, fj) = (q % FIELD + FROM, q / FIELD + FROM); let m = ((fi as f32 + 0.5) * 128.0 - INNER, (fj as f32 + 0.5) * 128.0 - INNER); let mut out: [Vec<f32>; 4] = Default::default();
             for cj in 0..21 { for ci in 0..21 {
                 let mut d = Dice::at(seed, fi * 64 + ci, fj * 64 + cj); let (x, z) = (m.0 - 64.0 + (ci as f32 + d.roll()) * 6.0, m.1 - 64.0 + (cj as f32 + d.roll()) * 6.0); if is_rock(x, z) || clear.iter().any(|c| dist(x, z, (c.0, c.1)) < c.2) { continue; }
                 let y = level(h, x, z); if [(2.0, 0.0), (-2.0, 0.0), (0.0, 2.0), (0.0, -2.0)].iter().any(|o| (level(h, x + o.0, z + o.1) - y).abs() > 1.6) { continue; }   // half way up a wall
@@ -286,7 +327,7 @@ impl NativeTerrain {
             out
         }).collect();
         let mut r = VarArray::new(); for (q, f) in fields.into_iter().enumerate() { let q = q as i64; let mid = Vector2::new(((q % FIELD) as f32 + 0.5) * 128.0 - HALF, ((q / FIELD) as f32 + 0.5) * 128.0 - HALF);
-            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
+            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; let mut d = Dice::at(seed, (q / FIELD + FROM) * 16 + q % FIELD + FROM, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
         r
     }
     /// Highest minus lowest point of every chunk, see `chunks`: cliffs keep their outline further away than dunes.
@@ -298,12 +339,16 @@ impl NativeTerrain {
     /// Rock is marked by a half length normal, so the hit shader needs no extra buffer.
     #[func]
     fn rt_mesh(&self, stride: i64) -> VarArray {
-        let st = stride.max(1) as usize; let n = (N - 1) / st + 1; let (mut v, mut no, mut ix) = (Vec::<f32>::with_capacity(n * n * 3), Vec::<f32>::with_capacity(n * n * 3), Vec::<u32>::with_capacity(n * n * 6));
-        for j in 0..n { for i in 0..n {
-            let (x, z) = (i as f32 * st as f32 * STEP - HALF, j as f32 * st as f32 * STEP - HALF); let q = self.normal(x, z) * if self.rock_at(x, z) > 110 { 0.5 } else { 1.0 };
-            v.extend([x, self.h[(j * st) * N + i * st], z]); no.extend([q.x, q.y, q.z]);
-            if i + 1 < n && j + 1 < n { let a = (j * n + i) as u32; let b = a + n as u32; ix.extend([a, a + 1, b, a + 1, b + 1, b]); }
-        } }
+        let (mut v, mut no, mut ix) = (Vec::<f32>::new(), Vec::<f32>::new(), Vec::<u32>::new());
+        // the wild land is far away most of the time: four times as coarse. It runs one cell in under the settled square, a little lower, so that no gap shows
+        for (st, from) in [(stride.max(1) as usize, ((HALF - INNER) / STEP) as usize), (stride.max(1) as usize * 4, 0)] {
+            let n = (N - 1 - 2 * from) / st + 1; let first = (v.len() / 3) as u32; let far = |k: usize| ((from + k * st) as f32 * STEP - HALF).abs();
+            for j in 0..n { for i in 0..n {
+                let (a, b) = (from + i * st, from + j * st); let (x, z) = (a as f32 * STEP - HALF, b as f32 * STEP - HALF); let q = self.normal(x, z) * if self.rock_at(x, z) > 110 { 0.5 } else { 1.0 };
+                v.extend([x, self.h[b * N + a] - if from == 0 && far(i).max(far(j)) < INNER { 3.0 } else { 0.0 }, z]); no.extend([q.x, q.y, q.z]);
+                if i + 1 < n && j + 1 < n && (from > 0 || far(i).max(far(j)).max(far(i + 1)).max(far(j + 1)) >= INNER) { let a = first + (j * n + i) as u32; let b = a + n as u32; ix.extend([a, a + 1, b, a + 1, b + 1, b]); }
+            } }
+        }
         fn b<T: Copy>(v: &[T]) -> PackedByteArray { let s = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }; PackedByteArray::from(s) }
         varray![&b(&v), &b(&no), &b(&ix)]
     }
@@ -394,7 +439,7 @@ pub struct NativeChunks { at: Vec<(Vector2, f32, i32, bool)>, base: Base<RefCoun
 impl NativeChunks {
     /// tall: see `relief`, `side` chunks to a row.
     #[func]
-    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
+    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 + 64.0 - HALF, (k / n) as f32 * 128.0 + 64.0 - HALF), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
     /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
     #[func]
     fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {

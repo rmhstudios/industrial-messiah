@@ -1,6 +1,6 @@
 //! How vehicles move. Small fixed steps, so the feel does not depend on the frame rate.
 //! Crawlers have mass, limited grip and four sprung track units. Flyers carry their momentum through a turn. Birds have to win their height and speed.
-use crate::terrain::NativeTerrain;
+use crate::terrain::{NativeTerrain, HALF};
 use godot::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -64,7 +64,7 @@ fn grip(loose: &mut f32, rock: bool) -> f32 {
 
 // ---------------------------------------------------------------- birds that beat their wings
 const CEIL: f32 = 260.0;
-const EDGE: f32 = 985.0;
+const EDGE: f32 = HALF - 39.0;
 const STEEP: f32 = 1.35; // radians: no path goes straight up or down
 const FALL: f32 = 4.0; // m/s it sinks at most below its slowest speed, wings spread
 
@@ -198,7 +198,7 @@ impl NativeRide {
             let turn = steer * 0.75 * small * (v.abs() * 0.4 + 0.25).min(1.0) * if v < -0.3 { -1.0 } else { 1.0 }; self.spin += (turn - self.spin) * (4.5 * H); self.yaw += self.spin * H;
             // Too steep or built up: stop before it, leaving the way back open.
             let ahead = v.signum() * reach; let climb = l.height(self.x + fx * ahead, self.z + fz * ahead) - l.height(self.x, self.z); if (!free || climb > steep) && v * throttle >= 0.0 { v = 0.0; }
-            self.vx = fx * v + rx * s; self.vz = fz * v + rz * s; self.x = (self.x + self.vx * H).clamp(-920.0, 920.0); self.z = (self.z + self.vz * H).clamp(-920.0, 920.0);
+            self.vx = fx * v + rx * s; self.vz = fz * v + rz * s; self.x = (self.x + self.vx * H).clamp(65.0 - EDGE, EDGE - 65.0); self.z = (self.z + self.vz * H).clamp(65.0 - EDGE, EDGE - 65.0);
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos()][..])
     }
@@ -216,7 +216,7 @@ impl NativeRide {
             let climb = lift * (15.0 - 2.5 * load) + if v > 8.0 { pitch * v * 0.55 * k } else { 0.0 }; self.up += (climb - self.up) * (2.4 * k.sqrt() * H);
             if self.up < 0.0 { self.up = self.up.max(-high * 1.6 - 0.7); } // the cushion of air under the wings
             self.y = (self.y + self.up * H).clamp(g, 260.0); if self.y <= g { self.up = self.up.max(0.0); }
-            (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s); self.x = (self.x + self.vx * H).clamp(-985.0, 985.0); self.z = (self.z + self.vz * H).clamp(-985.0, 985.0);
+            (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s); self.x = (self.x + self.vx * H).clamp(-EDGE, EDGE); self.z = (self.z + self.vz * H).clamp(-EDGE, EDGE);
             if air { bank = ((v * self.spin - b * 0.6) / G).atan().clamp(-0.9, 0.9); nose = (a / G * 0.28).clamp(-0.35, 0.35); }
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos(), self.y, bank, nose][..])

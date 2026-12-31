@@ -1,16 +1,18 @@
 //! What grows in Eden. One number per 8 m cell says how much life is left there, everything else follows from it: plants
 //! stand in small fields around the camera, each at the same spot on every machine, and shrink one by one as life leaves.
 use crate::land::NativeLand;
-use crate::noise::smooth;
+use crate::noise::{lerp, smooth};
 use crate::sand::NativeTraffic;
-use crate::terrain::{NativeTerrain, HALF, N, STEP};
+use crate::terrain::{settled, NativeTerrain, HALF, INNER, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 
 pub const W: usize = 256;
 pub const CELL: f32 = 8.0;
-const TILES: usize = 1024; // 2 m, the ones buildings stand on
+const TILES: usize = HALF as usize; // 2 m, the ones buildings stand on
+const PART: usize = 256; // tiles to a side of the pieces in which `room` goes to the graphics card
+const SHORE: f32 = 64.0; // metres beyond the settled square over which its life goes over into that of the wild land, which nothing takes away
 
 /// What can stand somewhere. The order is that of `Garden.KIND`.
 #[derive(Clone, Copy, PartialEq)]
@@ -20,11 +22,13 @@ const KINDS: usize = 11;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, fresh: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32, // of the water now. A flood lifts it
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
     base: Base<RefCounted>,
 }
+/// Which piece of `room` a tile lies in.
+fn part(k: usize) -> usize { k / TILES / PART * (TILES / PART) + k % TILES / PART }
 struct Dice(u32);
 impl Dice {
     fn at(seed: i64, x: i64, z: i64) -> Self { let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); Dice((h ^ (h >> 13)) | 1) }
@@ -34,16 +38,20 @@ impl Dice {
 fn drift(x: f32, z: f32) -> f32 { (x * 0.11).sin() * (z * 0.13 + 1.0).sin() + (x * 0.031 + z * 0.027).sin() }
 /// Where lilies stand close together, and a step around it.
 pub fn bed(x: f32, z: f32) -> bool { drift(x, z).abs() > 0.62 }
+/// How much life there is, from the map of the settled square. All of it in the wild land. The same as `alive` in shaders/land.gdshaderinc.
 pub fn sample(m: &[f32], x: f32, z: f32) -> f32 {
-    let fx = ((x + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let fz = ((z + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * W + i;
+    let out = x.abs().max(z.abs()) - INNER; if out >= SHORE { return 1.0; } let v = inside(m, x, z); if out > 0.0 { lerp(v, 1.0, out / SHORE) } else { v }
+}
+fn inside(m: &[f32], x: f32, z: f32) -> f32 {
+    let fx = ((x + INNER) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let fz = ((z + INNER) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * W + i;
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b
 }
-/// How high the water stands when this share of the land is to lie under it. Host and guests must agree on that.
+/// How high the water stands when this share of the settled square is to lie under it. Host and guests must agree on that.
 pub fn water_level(t: &NativeTerrain, water: f32) -> f32 {
-    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && t.rock[k] < 40 }).map(|k| t.h[k]).collect();
+    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = settled(7).filter(|q| q.1.abs() < 900.0 && q.2.abs() < 900.0).map(|q| t.was(q.0, q.1, q.2)).filter(|q| q.1 < 40).map(|q| q.0).collect();
     hs.sort_by(f32::total_cmp); hs[((hs.len() - 1) as f32 * water) as usize]
 }
-const RIVER: usize = 512; // texels of 4 m
+const RIVER: usize = TILES / 2; // texels of 4 m
 impl NativeGarden {
     /// Which way the water runs and how deep it is. It follows its banks: across the slope of the bed, and always more or less downstream.
     fn stream(&mut self) {
@@ -60,7 +68,7 @@ impl NativeGarden {
     /// Metres per second the water carries what floats on it.
     pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; Vector2::new(f[0], f[1]) * 1.1 }
     fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
-        if x.abs() > 960.0 || z.abs() > 960.0 || !stone && t.rock_at(x, z) > 60 { return None; }
+        if x.abs() > HALF - 64.0 || z.abs() > HALF - 64.0 || !stone && t.rock_at(x, z) > 60 { return None; }
         let y = t.height(x, z); if y < self.shore + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
         let r = (room / 2.0).ceil() as i32; let (i, j) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32);
         for b in j - r..=j + r { for a in i - r..=i + r { if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 && self.built[(b * TILES as i32 + a) as usize] { return None; } } }
@@ -102,21 +110,29 @@ impl NativeGarden {
     /// The same for what came and went since: flat [x, z, side, 1 or 0], in the order in which it happened.
     #[func]
     fn rebuild(&mut self, at: PackedInt32Array) {
-        let h = TILES as i32 / 2; for c in at.as_slice().chunks(4) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { let k = (b * TILES as i32 + a) as usize; self.built[k] = c[3] != 0; if !self.open.is_empty() { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; } } } } }
+        let h = TILES as i32 / 2; for c in at.as_slice().chunks(4) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { let k = (b * TILES as i32 + a) as usize; self.built[k] = c[3] != 0; if let Some(f) = self.fresh.get_mut(part(k)) { *f = true; } if !self.open.is_empty() { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; } } } } }
     }
-    /// 1024 x 1024 R8, 2 m each: where the graphics card may plant grass. 0: rock, a slope, a building, a place kept clear. Less than 255: trodden down.
+    /// One byte for each 2 m of the whole land: where the graphics card may plant grass. 0: rock, a slope, a building, a place kept clear. Less than 255: trodden down.
     /// Paths are looked at again in piece `piece` of `of` only, buildings everywhere.
     #[func]
     fn room(&mut self, paths: Option<Gd<NativeTraffic>>, piece: i64, of: i64) {
         let Some(l) = &self.land else { return }; let t = l.bind(); let mid = |k: usize| ((k % TILES) as f32 * 2.0 + 1.0 - HALF, (k / TILES) as f32 * 2.0 + 1.0 - HALF);
         if self.open.is_empty() {   // the land changes only under a keep, see `relaid`
-            let (clear, h, rock) = (&self.clear, &t.h, &t.rock); let bare = &self.bare; self.open = (0..TILES * TILES).into_par_iter().map(|k| { let (x, z) = mid(k); x.abs() < 960.0 && z.abs() < 960.0 && up(h, x, z) >= 0.78 && (up(h, x, z) >= 0.95 || rock[((z + HALF) / STEP + 0.5) as usize * N + ((x + HALF) / STEP + 0.5) as usize] <= 60) && !clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < c.2 * c.2) && !bare.iter().any(|c| (x - c.0).abs() < c.2 && (z - c.1).abs() < c.2) }).collect();
-            self.trod = vec![255; TILES * TILES]; self.room = vec![0; TILES * TILES];
+            let (clear, h, rock) = (&self.clear, &t.h, &t.rock); let bare = &self.bare; self.open = (0..TILES * TILES).into_par_iter().map(|k| { let (x, z) = mid(k); x.abs() < HALF - 64.0 && z.abs() < HALF - 64.0 && up(h, x, z) >= 0.78 && (up(h, x, z) >= 0.95 || rock[((z + HALF) / STEP + 0.5) as usize * N + ((x + HALF) / STEP + 0.5) as usize] <= 60) && !clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < c.2 * c.2) && !bare.iter().any(|c| (x - c.0).abs() < c.2 && (z - c.1).abs() < c.2) }).collect();
+            self.trod = vec![255; TILES * TILES]; self.room = vec![0; TILES * TILES]; self.fresh = vec![true; (TILES / PART).pow(2)];
         }
         let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (TILES * piece / of * TILES, TILES * (piece + 1) / of * TILES);
         if let Some(p) = paths { let p = p.bind(); for k in a..b { if self.open[k] { let (x, z) = mid(k); self.trod[k] = (255.0 * (1.0 - 0.9 * smooth(0.25, 0.8, p.worn(x, z)))) as u8; } } }
-        for k in a..b { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; }
+        for k in a..b { let v = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; if v != self.room[k] { self.room[k] = v; self.fresh[part(k)] = true; } }
     }
+    /// Tiles to a side of a piece of it.
+    #[constant] const PART: i32 = PART as i32;
+    /// The pieces of it that changed since the last time, row by row.
+    #[func] fn room_fresh(&mut self) -> PackedInt32Array { PackedInt32Array::from(self.fresh.iter_mut().enumerate().filter_map(|(k, f)| std::mem::take(f).then_some(k as i32)).collect::<Vec<_>>()) }
+    /// One piece, R8.
+    #[func]
+    fn room_part(&self, k: i64) -> PackedByteArray { let k = k.max(0) as usize; let n = TILES / PART; if self.room.len() != TILES * TILES || k >= n * n { return PackedByteArray::new(); } let mut v = Vec::with_capacity(PART * PART); for j in 0..PART { let o = (k / n * PART + j) * TILES + k % n * PART; v.extend(&self.room[o..o + PART]); } PackedByteArray::from(v) }
+    /// All of it, row by row.
     #[func] fn room_bytes(&self) -> PackedByteArray { PackedByteArray::from(&self.room[..]) }
     /// Life goes after that of the land, by `part` at most, in one go or in pieces 0, 1 .. of - 1. The last one answers whether anything looks different now, `touched` knows where.
     #[func]
@@ -132,7 +148,7 @@ impl NativeGarden {
     #[func]
     fn waste(&mut self, at: PackedFloat32Array) {
         let q: Vec<[f32; 4]> = at.as_slice().chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
-        self.life.par_iter_mut().enumerate().for_each(|(k, v)| { let (x, z) = (((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF); *v = q.iter().map(|c| smooth(-0.5, 0.8, (((x - c[0]).powi(2) + (z - c[1]).powi(2)).sqrt() - c[2]) / c[3])).fold(1.0, f32::min); }); self.changed();
+        self.life.par_iter_mut().enumerate().for_each(|(k, v)| { let (x, z) = (((k % W) as f32 + 0.5) * CELL - INNER, ((k / W) as f32 + 0.5) * CELL - INNER); *v = q.iter().map(|c| smooth(-0.5, 0.8, (((x - c[0]).powi(2) + (z - c[1]).powi(2)).sqrt() - c[2]) / c[3])).fold(1.0, f32::min); }); self.changed();
     }
     fn changed(&mut self) -> bool {
         self.hit.fill(false); let mut any = false; for k in 0..W * W { if (self.life[k] - self.shown[k]).abs() > 0.055 { self.shown[k] = self.life[k]; any = true; self.hit[(k / W / 4) * 64 + (k % W) / 4] = true; } } any
@@ -158,11 +174,11 @@ impl NativeGarden {
     /// Does the field (i, j) of this side lie on land that `follow` changed?
     #[func]
     fn touched(&self, i: i32, j: i32, side: f32) -> bool {
-        let at = |v: f32| ((v + HALF) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))
+        let at = |v: f32| ((v + INNER) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); let end = INNER + SHORE; if x > end || z > end || x + side < -end || z + side < -end { return false; } (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))
     }
-    /// 512 x 512 RGB8: where the water runs (0.5 is still) and how deep it is, 4 m at most.
+    /// 1024 x 1024 RGB8: where the water runs (0.5 is still) and how deep it is, 4 m at most.
     #[func] fn flow_bytes(&mut self) -> PackedByteArray { self.stream(); PackedByteArray::from(self.flow.iter().flat_map(|f| [(f[0] * 0.5 + 0.5) * 255.0, (f[1] * 0.5 + 0.5) * 255.0, (f[2] / 4.0).clamp(0.0, 1.0) * 255.0]).map(|v| v as u8).collect::<Vec<_>>()) }
-    /// 256 x 256 R8, for the ground and the water.
+    /// 256 x 256 R8 of the settled square, for the ground and the water.
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
     #[func] fn stream_at(&self, p: Vector2) -> Vector2 { self.current(p.x, p.y) }
     #[func] pub fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
@@ -170,7 +186,7 @@ impl NativeGarden {
     #[func]
     fn field(&self, layer: i64, i: i64, j: i64, side: f32, thin: f32, paths: Option<Gd<NativeTraffic>>) -> VarArray {
         let mut out: [Vec<f32>; KINDS] = Default::default(); let mut r = VarArray::new(); let Some(l) = &self.land else { return r }; let t = l.bind(); let t = &*t; let p = paths.as_ref().map(|p| p.bind());
-        let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); if mid.0.abs() > 1000.0 || mid.1.abs() > 1000.0 { return r; }
+        let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); if mid.0.abs() > HALF - 24.0 || mid.1.abs() > HALF - 24.0 { return r; }
         let gap = if layer == 3 { 1.05 } else { 9.0 }; let n = (side / gap).round() as i64; let gap = side / n as f32; let walked = |x: f32, z: f32| p.as_ref().map_or(0.0, |p| p.worn(x, z));
         for b in 0..n { for a in 0..n {
             let mut d = Dice::at(self.seed + 31 * layer.min(4), i * n + a, j * n + b); let (u, v) = (d.roll(), d.roll()); let (x, z) = (mid.0 - side * 0.5 + (a as f32 + u) * gap, mid.1 - side * 0.5 + (b as f32 + v) * gap); let (turn, size, pick, when, tall) = (d.roll() * 6.2832, d.roll(), d.roll(), d.roll(), 0.8 + 0.4 * d.roll());

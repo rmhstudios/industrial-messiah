@@ -26,7 +26,7 @@ Every blow hits everybody in front of you, up to about 70° to each side.
 
 - **Guard:** hold the right mouse button and face the blow. Only a quarter of the damage gets through. You walk at about half speed.
 - **Parry:** raise the guard no more than 0.28 s before the blow lands. You take nothing, and the attacker staggers and cannot strike for 2.5 s. It works on darts and on the bite of a serpent too.
-- **Dash:** press Alt. You dash about 5 m the way you are walking, or backwards if you stand still. Nothing hits you for those 0.42 s. You have [three breaths](movement.md#dash) for it.
+- **Dash:** press Ctrl. You dash 8 m the way you are walking, or backwards if you stand still. Nothing hits you for the first 0.42 s. It costs one of three charges of [stamina](movement.md#stamina).
 - **Step aside:** a raider's aim is fixed once he draws back. Out of his reach, the blow misses. Walls stop darts.
 
 ## How raiders defend themselves

@@ -2818,10 +2818,10 @@ def clay_figure(M, at=(0,0,0), k=1., rig=True, raw=False):
         R(4 if s > 0 else 5, P_(s*.095,0,.42)); carve('clay', lambda P, s=s: S.smax(S.smin(S.rod(P, (s*.095,0,.44), (s*.10,0,.10), .078, .066), S.ball(P, (s*.10,.030,.045), (.078,.105,.060)), .04), -P[2], .01), (s*.10-.12,-.11,-.01), (s*.10+.12,.17,.54), .0105, 330)
     if rig:   # what the sun does to it
         R(7, (0,0,.62)); g = random.Random(3)
-        for a, z, n in ((.9,.80,5),(2.4,.62,6),(3.9,.74,6),(5.2,.55,5),(1.7,.50,4)):
+        for a, z, n in ((.9,.86,8),(2.4,.80,8),(3.3,.84,7),(3.9,.52,8),(5.2,.50,8),(1.7,.52,6),(6.1,.82,8)):
             q = []; b, y = a, z
-            for i in range(n): p, u = on_skin(body, (cos(b)*.6, sin(b)*.6, y), (-cos(b), -sin(b), 0)); q.append(p+u*.003); b += g.uniform(-.22,.22); y += g.uniform(-.075,-.01) if a < 3 else g.uniform(.0,.07)
-            M.tube('claycrack', q, .0085, 5, .004)
+            for i in range(n): p, u = on_skin(body, (cos(b)*.6, sin(b)*.6, y), (-cos(b), -sin(b), 0)); q.append(p+u*.003); b += g.uniform(-.22,.22); y += g.uniform(-.075,-.01) if z > .7 else g.uniform(.0,.07)
+            M.tube('claycrack', q, .013, 5, .004)
         M.rig()
 @model
 def servant(M): M.fine = 9; M.floor = .55; M.grime = .4; clay_figure(M)

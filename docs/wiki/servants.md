@@ -3,6 +3,8 @@
 
 Small figures of clay, woken at a potter's house. They carry goods between chests, lay what is planned, raise what lies broken and fill the defences, all within 40 m of their house.
 
+![Two small clay figures with a sprout on their heads carry bundles of gears past sunflowers to a treasure chest](img/servants.jpg)
+
 ## Waking them
 
 1. [Research](research.md) *Servants of clay* at rank 9.

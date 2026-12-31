@@ -1961,14 +1961,17 @@ func _clay() -> void:
 		var r: PackedFloat32Array = f.view.seen(); var i := 0
 		for k in range(0, r.size(), 8): if which.call(k, r): i = k; break
 		if r.is_empty(): return [at.call(c, 5.0), at.call(c + Vector2.ONE, 0.0)]
-		var q := Vector3(r[i + 1], r[i + 2], r[i + 3]); return [q + Vector3(-sin(r[i + 4] + 0.6), 0.0, -cos(r[i + 4] + 0.6)) * 2.6 + Vector3.UP * 1.35, q + Vector3.UP * 0.68]
+		var q := Vector3(r[i + 1], r[i + 2], r[i + 3]); var eye_ := Vector3.ZERO
+		for turn: float in [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]:   # from the first side on which nothing stands
+			eye_ = Vector3(-sin(r[i + 4] + turn), 0.0, -cos(r[i + 4] + turn)); if range(1, 10).all(func(m: int) -> bool: return s.fac.at(Factory.tile(q + eye_ * m * 0.4)) == null): break
+		return [q + eye_ * 2.6 + Vector3.UP * 1.35, q + Vector3.UP * 0.68]
 	for i in 600:   # until one has something in its hands, on the way
-		if l.any(func(v): return v.n > 0 and v.state == Servants.WALK): break
+		if l.any(func(v): return v.n > 0 and v.state == Servants.WALK and v.at.distance_to(full.center()) > 5.0 and v.at.distance_to(store.center()) > 5.0): break
 		me.pos = p.pos; await get_tree().process_frame
 	await shoot.call("near", close.bind(func(k: int, r: PackedFloat32Array) -> bool: return r[k + 6] > 0.9), 24)
 	S.house(home).bits = 0; for v: Servants.One in l: v.legs = []; v.n = 0; v.item = ""; v.wait = 1e9; v.wet = 0.0; v.crack = 0.8
 	s.parts.land.fix(0.0); s.fac.nat.fetch(home.id, Data.IDX.water, 99); await shoot.call("cracked", close.bind(func(_k: int, _r: PackedFloat32Array) -> bool: return true), 40)
-	S.house(home).bits = Servants.ALL; s.parts.land.fix(1.0); s.fac.nat.put_inv(home.id, Data.IDX.water, 14); w.hud.visible = true; var eye := func() -> Array: return [at.call(c + Vector2(-3, 10), 1.7), at.call(c, 1.6)]
+	S.house(home).bits = Servants.ALL; s.parts.land.fix(1.0); s.fac.nat.put_inv(home.id, Data.IDX.water, 14); w.hud.visible = true; await get_tree().create_timer(1.2).timeout; var eye := func() -> Array: return [at.call(c + Vector2(-3, 10), 1.7), at.call(c, 1.6)]
 	f.b = w.fac.all[home.id]; w.hud.open("servants"); await shoot.call("house", eye, 40); w.hud.close(); f.b = w.fac.all[kept.id]; w.hud.open("servants"); await shoot.call("chest", eye, 40)
 	get_tree().quit()
 ## `--shot banner`: you bear the banner of a broken house, a friend beside you wears the sash of another. From before and behind, lying, and through your own eyes.

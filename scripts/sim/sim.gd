@@ -107,6 +107,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
+	years = "res://scripts/sim/parts/years.gd",
 	flow = "res://scripts/sim/parts/flow.gd",
 	plans = "res://scripts/sim/parts/plans.gd",
 	damage = "res://scripts/sim/parts/damage.gd",
@@ -268,12 +269,14 @@ func _apron(want: Vector2) -> Vector2:
 		if free: return q
 	return want
 
-func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul() * (1.0 + Data.LEGEND_DEPTH * Data.legend(spice.extracted, spice.reserve)) * Data.psalm(psalms, "plenty") * mod("market")
+func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul() * (1.0 + Data.LEGEND_DEPTH * Data.legend(spice.extracted, spice.reserve)) * Data.psalm(psalms, "plenty") * mod("market") * parts.years.deep(item)
 ## What one is worth while nobody has sold any.
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
-func price(item: String) -> float: return value(item) * exp(-glut.get(item, 0.0) / depth(item))
+## How many times its value is paid just now, see the part `years`.
+func season(item: String) -> float: return parts.years.season(item)
+func price(item: String) -> float: return value(item) * season(item) * exp(-glut.get(item, 0.0) / depth(item))
 func market_sell(item: String, n: int) -> float:
-	var d := depth(item); var g: float = glut.get(item, 0.0); var v := value(item)
+	var d := depth(item); var g: float = glut.get(item, 0.0); var v := value(item) * season(item)
 	var gain := v * d * (exp(-g / d) - exp(-(g + n) / d))
 	glut[item] = g + n; credits += gain; stats.earned = stats.get("earned", 0.0) + gain; stats.sold = stats.get("sold", 0) + n
 	return gain
@@ -485,7 +488,7 @@ func looks() -> Dictionary:
 	return r
 func slow_state() -> Dictionary:
 	var pr := {}
-	for k in glut: pr[k] = snappedf(price(k), 0.001)
+	for k in glut.keys() + (parts.years.moved() if parts.has("years") else []): pr[k] = snappedf(price(k), 0.001)
 	var ps := []
 	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq, p.press, snappedf(p.press_t, 0.1), p.fair])
 	var ex := {}
@@ -615,7 +618,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if a.size() < 2 or not Data.ITEMS.has(a[0]) or not a[1] is int: return
 			var k := str(a[0]); hoard[k] = clampi(a[1], 0, Data.HOARD_MOST); if hoard[k] == 0: hoard.erase(k)
 		"mend": _mend(p)
-		"bed": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "bed": beds[p.name] = b.id; toast("You will wake here", "good", peer)
+		"bed": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "bed": beds[p.name] = b.id; toast("You will wake here", "good", peer); parts.years.slept(p)
 		"egg": if String(a[0]).begins_with("egg_") and Data.ACHIEVEMENTS.has(a[0]): ach(a[0], peer)
 		"chat": emit.call("chat", [p.name, String(a[0]).left(160)], 0)
 		"fair": if a and a[0] is bool: p.fair = a[0]; p.out = not p.fair; _end_pranks()

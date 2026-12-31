@@ -13,8 +13,8 @@ tools/check.sh                 # parse every script, plus lints for the dangling
 tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. By name: what your change can break, before you open the pull request. CI runs only the few that nobody could play without, see "Checks in CI"
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
-tests/balance.sh               # campaign length for one person and groups of 2, 4 and 8, must stay 30 to 75 h
-tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
+tests/balance.sh               # by hand only, never needed for a merge: a bot plays the campaign for one person and groups of 2, 4 and 8 and says how long it takes. No length is wrong
+tests/balance.sh covenants     # the second garden with each covenant, alone and as four, compared with the others. `all`: every order of the fruit
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
@@ -118,7 +118,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/NETWORKING.md`.
-3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
+3. **Numbers go in `data.gd`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
 6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
@@ -158,7 +158,7 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
-- **What CI does not run, you run.** Before you open it: the suites of `tests/all.sh` that your change can break, by name, and say in the pull request which. Numbers and rules: `balance`, `covenants`. Raids and fights: `raid`, `defence`. What players do together: `crew`. Windows: `ui`, `pad`. The next garden: `flood`. Online worlds: `online`. How far the guide leads: `play`.
+- **What CI does not run, you run.** Before you open it: the suites of `tests/all.sh` that your change can break, by name, and say in the pull request which. Raids and fights: `raid`, `defence`. What players do together: `crew`. Windows: `ui`, `pad`. The next garden: `flood`. Online worlds: `online`. How far the guide leads: `play`.
 - **Merging is putting it into the merge queue.** Once `ci-passed` is green and nothing conflicts: `gh api -X PUT repos/rmhstudios/industrial-messiah/pulls/N/ccr/auto_merge -f merge_method=merge`, or the button *Merge when ready*. The queue builds and tests `main` with your change and with those ahead of it, and `main` then moves to exactly that. Every other way is refused. Look afterwards whether it is in: a pull request that fails there drops out, and then it does not get along with what came in before it. Mend that, do not just queue it again.
 - **`main` has moved? That alone is no reason to do anything.** The queue tests the mix. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
 - **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.

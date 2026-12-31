@@ -55,6 +55,8 @@ func test_scene_plays() -> void:
 	Settings.profile.scenes = []; kf._at_gate.clear(); w.hud.open("pause"); await _stand_at(_gate() * Vector3(9.0, 0, 2.0)); ok(not Scene.running(), "a window hinders"); w.hud.close(); await frames(3); ok(c.id == "og_gate", "then it begins: '%s'" % c.id); c.stop()
 	# dark: flames and lamps out, and all of it back afterwards
 	var v: KeepView = kf.props("og"); var lit := v.lamps.map(func(l): return l[3]); ok(_play("og_gate"), "begins"); c.t = 10.0; await frames(30); ok(c._dark and c._shade.color.a > 0.3 and v.lamps.all(func(l): return l[3] == 0.0 or l[4] == "angel"), "it is dark: %s" % c._shade.color.a); c.stop(); ok(v.lamps.map(func(l): return l[3]) == lit, "the lamps are as before")
+	for keep: String in Keeps.IDS:   # every keep's lamps come back, also those the row of which is changed while it is dark
+		var u: KeepView = kf.props(keep); var was := u.lamps.map(func(l): return l[3]); c._douse(u, true); await frames(5); c._douse(u, true); c._douse(u, false); ok(u.lamps.map(func(l): return l[3]) == was, keep + ": its lamps are as before")
 	# the second time only the end
 	ok(_play("og_gate"), "begins"); c.stop()
 	ok(Scene.play("og_gate", _gate()) and c.t >= float(c.data.len) - Scene.AGAIN, "seen: only the last of it, from %.1f" % c.t); c.stop()

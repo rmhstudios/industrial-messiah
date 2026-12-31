@@ -18,7 +18,7 @@ var id := ""; var t := 0.0
 var data := {}; var at := Transform3D.IDENTITY; var who := 0
 var holds: Callable = func() -> bool: return Binds.down("use") or Pad.held("use")   ## the use key, asked although nothing else of yours is
 var _held := 0.0; var _free := false; var _leave := -1.0; var _from := []   ## _free: the key was up since it began
-var _due := {}; var _shade: ColorRect; var _g := 0.0; var _doused := {}   ## _due: keep -> gate, the scene not yet played. _doused: lamp -> how bright it was
+var _due := {}; var _shade: ColorRect; var _g := 0.0; var _doused := []   ## _due: keep -> gate, the scene not yet played. _doused: [lamp, how bright it was]
 var _at_pos := Vector3.ZERO; var _hurt := 0.0; var _down := {}; var _eye := Vector3.INF; var _fov := 70.0
 var _ui: Control; var _title: Control; var _ring: UI.Ring; var _woke := {}; var _dark := false
 
@@ -188,9 +188,10 @@ func _light(k: float) -> void:
 ## Its flames out is not yet dark while its lamps still shine: they are turned down, and up again. The keep lights them by these rows.
 func _douse(v: KeepView, on: bool) -> void:
 	if on and v:
-		for l: Array in v.lamps: if l[4] != "angel" and not _doused.has(l): _doused[l] = l[3]; l[3] = 0.0
+		if _doused.is_empty(): for l: Array in v.lamps: if l[4] != "angel": _doused.append([l, l[3]])   # not by the row as a key: it changes
+		for q: Array in _doused: q[0][3] = 0.0
 	elif not on:
-		for l: Array in _doused.keys(): l[3] = _doused[l]
+		for q: Array in _doused: q[0][3] = q[1]
 		_doused.clear()
 ## How black a "dark" row has made it: and a blow on the iron shows all of it for a moment.
 func _gloom() -> float:

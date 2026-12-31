@@ -128,7 +128,7 @@ func windows() -> void:
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
-	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await plans(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await wiki(hud); await plans(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("View and Y: everything on screen", hud.root.visible and hud.whole()); await chord("y"); check("again: interface away", not hud.root.visible); await chord("y")
 
 ## The chronicle and one page of it: B takes away the page first, then the window.
@@ -141,6 +141,13 @@ func leaves(hud) -> void:
 	var dir := ProjectSettings.globalize_path("user://pages"); check("no place while nothing is kept", not reads.call(dir)); await press("a"); await wait(0.4); check("not written: said in the window, and only there: %s" % [[f.pages[0].kept, reads.call("could not be written"), news.call("could not be written")]], f.pages[0].kept == 0 and reads.call("could not be written") and not news.call("could not be written"))
 	f.pages[0].kept = 1; f._kept(f.pages[0], true); await wait(0.3); check("written: the window names the place, and no news below it: %s" % [[reads.call(dir), reads.call("could not be written"), news.call(dir)]], reads.call(dir) and not reads.call("could not be written") and not news.call(dir)); check("the folder can be opened", await go("Open folder")); await press("b"); check("B closes the chronicle", hud.win == null)
 	f.pages.clear(); f.days.clear()
+
+## The wiki out of the journal: another page from the list, down through it with the stick, and out again.
+func wiki(hud) -> void:
+	WikiView.here = ["getting-started", "", ""]; await press("start"); await wait(0.2); check("Wiki", await in_menu("Wiki", "Journal")); await press("a"); await wait(0.4); var v: WikiView = w.feature("wiki").view; check("opens", hud.tab == "wiki" and Pad.at != null and v._name.text == "Getting started")
+	check("a page in the list", await go("Controls")); await press("a"); await wait(0.6); check("is there: %s" % v._name.text, v._name.text == "Controls" and Pad.at != null); var y := v._page.scroll_vertical; axis("ry", 1.0); await wait(0.5); axis("ry", 0.0); await frames(2); check("the stick scrolls the page, not the list: %d, %d" % [y, v._page.scroll_vertical], v._page.scroll_vertical > y + 50 and words(Pad.at) == "Controls")
+	axis("ry", -1.0); await wait(1.0); axis("ry", 0.0); await press("right")
+	check("the highlight gets onto the page: %s" % words(Pad.at), v._page.is_ancestor_of(Pad.at)); await press("left"); check("and back to the list: %s" % words(Pad.at), v._list.is_ancestor_of(Pad.at)); await press("b"); check("B closes it", hud.win == null and w.player.control)
 
 ## The beasts: a name by the controller, the page, and the name put right there.
 func herd(hud) -> void:
@@ -468,7 +475,7 @@ func trouble() -> void:
 	device = 1; await press("r3"); await press("r3"); check("a second controller takes over", Pad.dev == 1)
 	ev("lt", true); p.weapon = 1; axis("ly", -1.0); await wait(0.4); Input.joy_connection_changed.emit(1, false); await frames(4); check("unplugged: nothing stays held", not p.rmb and not Pad.held("guard") and Pad.move() == Vector2.ZERO); check("the menu is up and hints are for the keyboard", w.hud.tab == "pause" and w.hud.win != null and not Pad.on)
 	var now := s.time; var at := p.pos; await wait(1.0); check("time stands still", s.time == now and p.pos == at); device = 0; await press("down"); check("another controller goes on from there", Pad.on and Pad.at != null); await press("b"); await wait(0.5); check("and the world too", s.time > now and w.hud.win == null and not get_tree().paused)
-	p.fall(); await frames(3); var had := p.vel; at = p.pos; await press("a"); check("dead: buttons do not move you: %s, before that %s" % [p.vel, had], p.vel == had and p.pos == at); await press("start"); check("the menu still opens", w.hud.win != null); await press("start"); p.dead = false
+	var me_: Sim.P = s.players[w.my_id]; me_.dead = 60.0; p.fall(); await frames(3); var had := p.vel; at = p.pos; await press("a"); check("dead: buttons do not move you: %s, before that %s" % [p.vel, had], p.vel == had and p.pos == at); await press("start"); check("the menu still opens", w.hud.win != null); await press("start"); me_.dead = 0.0; p.dead = false   # the host has to know: with its next word on how you are it wakes whoever is not dead there
 	w.hud.finale({made = {}, time = 10.0, earned = 5.0, kills = 1}); await wait(0.3); check("closing screen: %s" % words(Pad.at), Pad.at != null); await press("b"); check("B stays", p.control and Pad.root() == null)
 
 ## The interface: letters that can be read, letters that exist, and plates that stay inside their place.

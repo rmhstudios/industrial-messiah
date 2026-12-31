@@ -118,6 +118,8 @@ func in_shelf(c: Control) -> bool:
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = not OS.has_environment("PICS"); var m = get_parent(); await seconds(0.2); var vp := get_viewport(); var before := Saves.list().size()
 	check("the menu is only a painting", m.menu != null and m.world == null and Net.sim == null and vp.disable_3d and m.menu.bg.visible); check("nothing is read before it is up", Ahead._kept.size() < 20); await newer(m); await worlds(m.menu); await own_worlds(m.menu)
+	WikiView.here = ["factory", "power", ""]; m.menu.go("wiki"); var book: Array = m.menu.panel.find_children("*", "", true, false).filter(func(c): return c is WikiView); check("the wiki opens without a world", book.size() == 1 and m.world == null)
+	check("on the page and heading asked for", await until(func(): return book[0]._name.text == "Factory" and book[0]._jobs.is_empty() and book[0]._page.scroll_vertical > 0)); m.menu.go("home"); await seconds(0.3)
 	m.menu.go("likeness"); check("your likeness is ready soon", await until(func(): return m.menu.booth != null)); check("on a stage of its own, without a world", m.world == null and Net.sim == null and not vp.disable_3d and m.menu.glass.world() == m.menu.booth)
 	await until(func(): return m.menu.booth.figs.dressed()); m.menu.glass._choose(Look.ROBE, 4); await seconds(0.5); check("what you choose is on", m.menu.booth.figs._on[m.menu.booth._fig].look[Look.ROBE] == 4 and World.mine()[Look.ROBE] == 4)
 	m.menu.go("home"); await seconds(1.0); check("the stage is gone again", m.menu.booth == null and m.menu.glass == null and vp.disable_3d and m.menu.bg.modulate.a == 1.0); Settings.profile.look = ""

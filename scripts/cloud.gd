@@ -195,10 +195,12 @@ func _bring(n: String, there: Dictionary, hold := false) -> Dictionary:
 	if why != "": return {error = why, code = "disk"}
 	_note(n, _linked(there, sha(_here(n)))); changed.emit(); return {name = n}
 ## What the site has instead of ours, as a row. {} if there is no such thing.
-func other(n: String) -> Dictionary: var e := _link(n); return _row(_there.get(e.id, e.clash)) if e.get("clash") is Dictionary else {}
+func other(n: String) -> Dictionary: var e := _link(n); return _row(_there.get(e.id, e.get("clash"))) if state(n) == "both" else {}
 ## Of two that went on without each other the player keeps one. The other one stays among the earlier saves of this computer.
 func choose(n: String, ours: bool) -> Dictionary:
-	var e := _link(n); if not e.get("clash") is Dictionary: return {name = n}
+	busy = "Looking for the newest save"; await Account.until(func(): return _sending != n, 60000); busy = ""   # ours may still be on its way, and the answer to it would undo the choice
+	if state(n) != "both": return {name = n}
+	var e := _link(n); if not e.get("clash") is Dictionary: e.clash = _there[e.id]; _note(n, e)   # known from a look alone. From here on ours is not sent
 	var there: Dictionary = _there.get(e.id, e.clash); if not ours: return await _bring(n, there, true)
 	busy = "Fetching the garden"; var r := await _load(there); busy = ""
 	if r.has("error") and r.code != "newer_save": return r   # one that only a newer game can read stays on the account, under its earlier saves

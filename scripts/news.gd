@@ -9,6 +9,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["A world four times as large", "Wild country lies beyond the settled land, and a sea with islands in the west. Turn the wheel on the map to see all of it."],
+		["Crews stay together when the ark lands", "A host who built the next garden slowly could lose guests on a weak line."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],

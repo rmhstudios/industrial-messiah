@@ -188,13 +188,13 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
 	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	top = int(c.get("tiers", 4.0)); plagues = c.get("plagues", 1.0) > 0.0; caravan = c.get("caravan", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); ships = c.get("ships", 0.0); bless = c.get("bless", Data.SABBATH.bless); houses = int(c.get("houses", 0.0)); raising = top > 1; fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass"); wonders = c.has("wonders")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while level + 1 < Data.PROPHECIES.size() and t < 60 * 150:
 		if c.has("grow") and crew == 0 and t >= int(c.grow * 60.0): _grow(c.get("with", 2.0))
 		_minute(); t += 1
 	var h := t / 60.0
 	if c.has("grow"): c.name += ", grown after %d h with %d" % [c.grow, c.get("with", 2.0)]
-	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else "") + (" with wonders" if wonders else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
+	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else "") + (" with ships" if ships > 0.0 else "") + (" with wonders" if wonders else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
 	var up := {}; var own := 0; var high := 0   ## own: miners, fires and halls. The refineries that stack up at the end are the rest
 	for k in mach:
 		var r := 0
@@ -208,6 +208,7 @@ func _init() -> void:
 	var on := (ext - e0) / reserve; print("  after the last rank: %d %% more manna in 10 h, $%s an hour, %d verses of skill" % [roundi(on * 100.0), Data.fmt((earned - c0) / 10.0), psalms.get("skill", 0)])
 	var s := "  ranks:"
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
+	if ships > 0.0: s += ", gifts worth %s" % Data.fmt(gifts)
 	print(s); if verbose: for l in log: print("   ", l)
 	var good: bool = h >= MIN_HOURS and h <= (MAX_SECOND if second else MAX_HOURS) and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or second) and on > 0.1   # whoever makes a covenant has stayed already
 	print("  BALANCE %s, %d min" % ["OK" if good else "FAIL", roundi(h * 60.0)]); quit(0 if good else 1)
@@ -235,11 +236,23 @@ func add(k: String, v: float) -> float: var q := minf(v, cap() - st.get(k, 0.0))
 func has(k: String, v: float) -> bool: return st.get(k, 0.0) >= v
 func afford(items: Dictionary, money := 0.0, keep := {}) -> bool:
 	if credits < money: return false
-	for k in items: if st.get(k, 0.0) < items[k] + keep.get(k, 0): return false
+	for k in items: if st.get(k, 0.0) + yard.get(k, 0.0) < items[k] + keep.get(k, 0): return false
 	return true
 func pay(items: Dictionary, money := 0.0) -> void:
 	credits -= money
-	for k in items: st[k] -= items[k]
+	for k in items:
+		var q := minf(items[k], yard.get(k, 0.0)); if q > 0.0: yard[k] -= q
+		st[k] = st.get(k, 0.0) - items[k] + q
+## ships=1 (2: twice as fast as `Data.SHIPS` has it): friends of a finished world send gifts, always just what is short next and as much of it as comes ashore, see `Data.SHIPS`. More help than that nobody can get.
+var ships := 0.0; var yard := {}; var heap := 0.0; var gifts := 0.0
+## What they have to make themselves of what is needed next.
+func _own(k: String) -> float: return maxf(0.0, keep.get(k, 0.0) - yard.get(k, 0.0))
+func _gifts() -> void:
+	if ships == 0.0 or not techs.has("ships"): return
+	var rate_ := ships * Data.ashore(level, crew); heap = minf(heap + rate_, rate_ * Data.SHIPS.heap); var can := Harbour.useful(techs); var short_ := keep.duplicate(); for k in ["plate", "gear", "wire", "motor", "circuit", "glass"]: short_[k] = maxf(short_.get(k, 0.0), 150.0 * cm)
+	for k: String in short_:
+		if not k in can: continue
+		var q := minf(short_[k] - st.get(k, 0.0) - yard.get(k, 0.0), heap / float(Data.ITEMS[k].value)); if q > 0.0: yard[k] = yard.get(k, 0.0) + q; heap -= q * float(Data.ITEMS[k].value); gifts += q * float(Data.ITEMS[k].value)
 func sell(k: String, q: float) -> void:
 	if q <= 0.0: return
 	var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market"); var g: float = glut.get(k, 0.0)
@@ -298,7 +311,7 @@ func _minute() -> void:
 	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
 	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	if racks >= 9 and keep.values().any(func(v): return v > cap() * 0.7): trowel("rack")
-	_goals(); _wants(); _tend(); _offer(); _expand(); _raise(); _give(); if not rests: _market()
+	_gifts(); _goals(); _wants(); _tend(); _offer(); _expand(); _raise(); _give(); if not rests: _market()
 	var f := ext / reserve
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001 and _owed().is_empty(): level += 1; given = {}; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
 	if level + 1 < Data.PROPHECIES.size() and not Data.offer(level + 1, crew).is_empty():
@@ -331,7 +344,7 @@ func _work(room: float) -> void:
 	starved = {}
 	var protect := {}   # things the current goal is short of, and what they are made from
 	for k in keep:
-		if st.get(k, 0.0) < keep[k]:
+		if st.get(k, 0.0) < _own(k):
 			protect[k] = keep[k]
 			if Data.RECIPES.has(k): for i in Data.RECIPES[k].input: if i in ["residue", "steel", "refined", "bile", "circuit", "gear", "motor", "brass", "goldwork", "core", "essence"]: protect[i] = maxf(protect.get(i, 0.0), 1.0)
 	if sat < 0.9 and big.size() > 0: protect.fuel = 1500.0; protect.residue = 600.0   # short of power, fuel comes before steel
@@ -370,7 +383,7 @@ func _goals() -> void:
 			break
 	# buy the first affordable tech from cheapest to dearest, save up for the cheapest one that is not
 	var ids := []
-	for id in Data.TECHS: if not techs.has(id) and not (id.right(1).is_valid_int() and id.left(-1) in ["veins", "works", "grow", "watch", "fire"] and int(id.right(1)) > top) and (id != "groves" or land in ["dress", "mixed"]) and level >= Data.TECHS[id].level: ids.append(id)
+	for id in Data.TECHS: if not techs.has(id) and not (id.right(1).is_valid_int() and id.left(-1) in ["veins", "works", "grow", "watch", "fire"] and int(id.right(1)) > top) and (id != "groves" or land in ["dress", "mixed"]) and (id != "ships" or ships > 0.0) and level >= Data.TECHS[id].level: ids.append(id)
 	ids.sort_custom(func(x, y): return _weight(x) < _weight(y))
 	var song := ""; for id in Data.PSALMS: if level >= Data.PSALMS[id].level and id != "skill" and (song == "" or Data.psalm_cost(id, psalms.get(id, 0), crew) < Data.psalm_cost(song, psalms.get(song, 0), crew)): song = id
 	# Skill is worth it once much is raised, and then even if it is a little dearer than the cheapest
@@ -422,7 +435,7 @@ func _expand() -> void:
 			var d: Dictionary = Data.BUILDINGS[machine_of(r)]; if d.has("tech") and not techs.has(d.tech): continue
 			var m: int = mach.get(r, 0); var full: float = st.get(r, 0.0) / cap(); var fed := 1.0
 			if Data.RECIPES.has(r): for k in Data.RECIPES[r].input: if st.get(k, 0.0) < Data.RECIPES[r].input[k] * 6: fed = 0.0; starved[k] = maxf(starved.get(k, 0.0), 0.3) if m == 0 else starved.get(k, 0.0)
-			var need: float = maxf(st.get(r, 0.0) / maxf(keep.get(r, 0) * 1.1, 1.0), 0.0)
+			var need: float = maxf(st.get(r, 0.0) / maxf(_own(r) * 1.1, 1.0), 0.0)
 			if (m > 0 and util.get(r, 1.0) < 0.8) or (m == 0 and fed == 0.0): continue
 			var slow := Data.RECIPES.has(r) and want_of.has(r) and _slow(r)
 			if r in FITTINGS and not slow: continue
@@ -456,7 +469,7 @@ func _market() -> void:
 	for k in ks:
 		if lift <= 0.0: break
 		if k in ["ore_fe", "ore_cu", "sand", "water", "residue"]: if st[k] < cap() * 0.95: continue
-		var hold: float = keep.get(k, 0) * 1.05 + minf(cap() * 0.12, 160.0)
+		var hold: float = _own(k) * 1.05 + minf(cap() * 0.12, 160.0)
 		if k == "raw_spice": hold = 0.0 if not techs.has("refining") else (400.0 if mach.get("refined", 0) == 0 else cap() * 0.4)
 		if k in ["plate", "gear", "wire", "fuel"]: hold += cap() * 0.2
 		var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market"); var room: float = d * 1.1 - glut.get(k, 0.0)   # do not dump below a third of the price

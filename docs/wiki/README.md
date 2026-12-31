@@ -41,6 +41,7 @@ flowchart LR
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
+| [Ships](ships.md) | Trading goods with the gardens of friends |
 | [Tablets](tablets.md) | Copying what you built |
 
 ## Machines that move

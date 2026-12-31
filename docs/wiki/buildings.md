@@ -235,6 +235,7 @@ A plus gives power, a minus takes it. How it is shared: [Power](factory.md#power
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/harbour.png" width="48" alt=""> | **Harbour** | 4×4 | 120 iron plate, 20 gearset |  | 900 | [Ships of Tarshish](research.md), 4 | Its front faces the water. Ships sail from here to the gardens of friends. Raiders leave it alone. |
 | <img src="../../assets/icons/seller.png" width="48" alt=""> | **Tower of Babel** | 4×4 | 60 iron plate, 20 gearset, 40 copper wire | -15 | 800 | [Tower of Babel](research.md), 2 | Sells everything streams bring it, at the market price. |
 
 <!-- /data -->

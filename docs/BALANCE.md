@@ -149,6 +149,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| What friends can send | `ashore` and `grows` in `SHIPS`. Goods of friends cannot be sold, and money and digging are what holds a crew up, so they save work and hardly any hours. `tests/balance.sh ships=1` plays with friends who always send just what is short, as much as comes ashore: 34 h and more for every crew. `ships=3` is three times as fast. Without it the bot has no friends and leaves the research out |
 | How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |
 

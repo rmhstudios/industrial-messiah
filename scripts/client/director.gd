@@ -113,6 +113,7 @@ func start() -> void:
 	if a.shot in FRUIT: _fruit(); return
 	if a.shot in MERCHANTS: _merchants(); return
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
+	if a.shot == "dream": _dream(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
 	if a.shot == "tower": _tower(); return
@@ -689,6 +690,27 @@ func tale(q: String) -> void:
 	if q == "reading": f._tell(9, [say.call("called", long, [long], 9)], 0); return
 	for i in 5: f._tell(77 + i, [["joined", []], ["starved", []], ["research", ["hooks"]], ["friend_sold", [long]], ["horn_eaten", []], ["giant_lost", ["leviathan"]]].slice(0, 2 + i % 5).map(func(k): return say.call(k[0], ["Ilyra", long][i % 2], k[1], 77 + i)), 0)
 	f._lines.clear(); if f.pages.is_empty(): for i in 3: f.put({key = "ate", line = say.call("ate", long, ["frogs"], 77 + i), day = 77 + i, tex = Mats.tex("noise"), kept = 2 * int(i == 1)})
+## The two goods with the longest riddles.
+func _riddling() -> Array:
+	var n := func(k: String) -> int: return maxi(Verses.DREAMS[k][0].length(), Verses.DREAMS[k][1].length())
+	var l := Verses.DREAMS.keys(); l.sort_custom(func(x, y): return n.call(x) > n.call(y)); return l.slice(0, 2)
+## Years as they go on, by the real rules' own state. The two riddles are the longest there are.
+func _years(phase: String, who := "Dana", goods := ["glass", "gear"]) -> void:
+	var y: Part = Net.sim.parts.years; y.phase = phase; y.who = who; y.goods = goods; y.time_left = 512.0; y.signs = []
+	for k in goods: var l: Array = Verses.DREAMS[k]; y.signs.append(int(l[1].length() > l[0].length()))
+	w.feature("years").state(y.state())
+## `--shot dream`: the dream before your eyes, the market while it is only told, and in the lean years. `--only lean` takes just that.
+func _dream() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("years"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT dream", n)
+	var drawn := func(n: int) -> void: RenderingServer.render_loop_enabled = true; for i in n: await get_tree().process_frame   # and not while anybody waits: needs --fixed-fps
+	place(); RenderingServer.render_loop_enabled = false; _years("told"); w._on("dream", [f.goods, f.signs]); while f._t < 2.0: await get_tree().process_frame
+	if not a.has("only"): await drawn.call(6); await snap.call("")
+	RenderingServer.render_loop_enabled = false; f._dream = ""; f._hide(); Net.sim.storage.merge({glass = 380, gear = 412, plate = 640, refined = 210, canned = 96}, true)
+	for q in ["told", "lean"]:
+		if a.has("only") and not q in String(a.only).split(","): continue
+		_years(q); w.st = Net.sim.slow_state(); w.hud.market_tab = 0; w.hud.open("market"); w.hud.market_tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
+		await drawn.call(4); await snap.call("_" + q); RenderingServer.render_loop_enabled = false; w.hud.close()
+	get_tree().quit()
 ## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
 func _chronicle() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("chronicles"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT ", a.shot, n)
@@ -1284,7 +1306,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths"] + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1463,8 +1485,8 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, famine = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -1537,6 +1559,10 @@ func _ui() -> void:
 				if q == "game": f._times.assign([4.0, 9.0, 15.0]); f._t = 21.4; f.use({}); f._hold = 0.6
 				if q != "games_call": f._draw(true); f._go(true, 0.0); p.target = {}
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
+			"dream":
+				s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); for x in h.toasts.get_children(): x.free()   # the merchants come without a word
+				var y := w.feature("years"); _years("told", "W".repeat(24), _riddling()); y.on("dream", [y.goods, y.signs]); y.step(0.01); y.step(2.0)
+			"famine": _years("lean", "W".repeat(24), _riddling()); w.st = s.slow_state()
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
 			"curses": w.feature("fruit").step(0.01)
@@ -1557,7 +1583,7 @@ func _ui() -> void:
 				if q == "flood_raft": f.have = {}; f.rows = f.rows.slice(0, 3); f.rows[0] = ["beast", "W".repeat(24), "beast_lamb", "W".repeat(24), "beasts", "lamb"]
 				h.open("flood"); for k in 3: await get_tree().process_frame
 			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
-			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", build_far = "build", famine = "market", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
 			if q == "build" and a.has("tip"):   # the note on one card, as a controller shows it
@@ -1580,6 +1606,7 @@ func _ui() -> void:
 		if q == "withered": s.parts.land.fix(-1.0)
 		if q in Data.PLAGUE.names: s.parts.plagues.finish(false)
 		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
+		if q in ["dream", "famine"]: _years("", "", []); w.feature("years")._dream = ""; w.feature("years")._hide()
 		if q in ["beasts", "naming", "taming"]: var f := w.feature("beasts"); f.drop(); f._typed.clear(); f.given = {}; f.mine = []; f._tamer.visible = false; p.target = {}; p.control = false
 		if q in ["fruit", "curses"]: s.parts.fruit.hang = []; s.parts.fruit.curses = {}; w.feature("fruit").state({}); p.target = {}; w.feature("fruit").step(0.0)
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()

@@ -562,6 +562,10 @@ const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by 
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
 const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, crowd = 0.85, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}
+## Seven fat years and seven lean ones, foretold in a dream, for two goods the crew has `made` so many of. From rank `level` on. Seconds: first, rest until a dream may come, wake from waking to the dream, soon from
+## the dream to the fat years, seven for each kind. fat, lean: times the value that is paid then. thin: how much of a good
+## the market takes in the lean years before its price falls, against other times, less the more people there are (their number to the power of `crowd`).
+const YEARS := {level = 3, first = Vector2(900, 1800), rest = Vector2(5400, 7800), wake = 5.0, soon = 300.0, seven = 840.0, goods = 2, made = 60, fat = 0.4, lean = 3.0, thin = 0.5, crowd = 0.3}
 
 ## Original great houses. comp = raid mix weights.
 const HOUSES := [

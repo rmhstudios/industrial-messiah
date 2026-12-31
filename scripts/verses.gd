@@ -44,6 +44,8 @@ const ROWS := {
 	chariot_bought = [16, ["And, behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder; and {who} had but asked for a ride home.", "And, behold, the mountain was full of horses and chariots of fire, and no man could find a place to walk.", "And {who} brought forth a chariot, and named it {other}, and was the last to get out.", "And the horses were fed with fire, and left nothing over."]],   # 2 Kings 2:11, 6:17
 	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
 	sample = [12, ["As cold waters to a thirsty soul, so is good news from a far country.", "And, behold, a company of Ishmeelites came from Gilead with their camels bearing spicery and balm and myrrh; and {who} gave them {what} besides.", "And {who} stood among the merchants, and praised {what} until the evening.", "And the merchants spake of {what} in every city, and of {who} in none."]],   # Prov 25:25, Gen 37:25
+	dreamed = [20, ["And {who} dreamed a dream, and told it, and every man had another meaning for it.", "Behold, this dreamer cometh; and it was {who}, and the porridge was cold.", "And {who} slept, and dreamed of kine, and called it labour.", "Do not interpretations belong to God? And they interpreted it nevertheless."]],   # Gen 37:19, 40:8
+	famine = [20, ["And the famine was over all the face of the earth; and they opened the storehouses, and sold.", "And they that had none came unto them that had, and asked for {what}, and weighed out silver.", "And the lean kine did eat up the fat kine, and it could not be known that they had eaten them."]],   # Gen 41:56, 41:21
 	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
 	removed = [5, ["Remove not the ancient landmark, which thy fathers have set.", "And {who} took away {what}, and gave no reason.", "And that which was built was unbuilt; ask of {who}."]],   # Prov 22:28
 	sold = [5, ["It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "And {who} came down from the market with {what}, and went softly.", "And {who} sold, and the merchants smiled also."]],   # Prov 20:14
@@ -55,6 +57,21 @@ const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 
 const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
 const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
 const _WARES := {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores"}   ## goods that are counted. The others are called as they are
+## What stands for a good in a dream of the years to come, see `Years`. Each fits another good nearly as well. Goods without a row are never dreamed of.
+const DREAMS := {
+	plate = ["seven breastplates, and no man in them", "seven broad leaves, that rang when the wind smote them"], wire = ["seven red threads, each as long as a river", "seven harps, strung and not played"],
+	glass = ["seven windows, and no house", "seven still waters, and a bird flew against them"], refined = ["seven ears of corn, and every grain was gold", "seven honeycombs that no bee had made"],
+	fuel = ["seven lamps, that asked for no oil", "seven burning bushes, and the fire was green"], gear = ["seven wheels, and their rings were full of teeth", "seven mouths, that bit nothing but each other"],
+	circuit = ["seven green fields, and the roads in them were copper", "seven cities, seen from an high mountain"], steel = ["seven swords, that would not bend", "seven men in a furnace, and not an hair of them was singed"],
+	canned = ["seven round pots, and their lids danced", "seven jars, sealed against the seventh day"], feed = ["seven mangers, and that which ate from them had no feet", "seven tables, spread for no man"],
+	motor = ["seven oxen, that turned a mill and lay not down", "seven hearts, that beat and had no blood"], frame = ["seven ribs, as of a ship, or of a whale", "seven doorposts, that no man could lift"],
+	bile = ["seven blue cups, and they were bitter", "seven springs, that no beast would drink of"], tooth = ["seven shields, that had been shed", "seven white stones, out of a mouth that was shut"],
+	core = ["seven wise men, that spake all at once", "seven small chambers, and a thought in every one"], essence = ["seven coals, that smelled of bread", "seven red drops, and each was heavier than a loaf"],
+	elixir = ["seven cups, and they were never empty", "seven pools, and an old man went in and a child came out"]}
+## Gen 41:2-4. Which riddle stands for each of the goods.
+static func dream(goods: Array, signs: Array) -> String:
+	var l := []; for i in mini(goods.size(), signs.size()): if DREAMS.has(goods[i]): l.append(DREAMS[goods[i]][signs[i] % DREAMS[goods[i]].size()])
+	return "Behold, there stood by the river %s. And seven lean kine came up out of the river, and did eat them up." % "; and ".join(l)
 const QUIET := ["rose", "ripe", "swung", "felled", "fed"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
@@ -94,7 +111,7 @@ static func what(key: String, data: Array) -> String:
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
-		"sample": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
+		"sample", "famine": return _WARES.get(x, _low(Data.ITEMS[x].name)) if Data.ITEMS.has(x) else str(x)
 		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:

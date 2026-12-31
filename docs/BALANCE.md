@@ -4,18 +4,18 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Alone | 33.1 h | 50 min | 27 min | +118 % |
-| Group of 2 | 35.0 h | 49 min | 29 min | +84 % |
-| Group of 4 | 32.1 h | 51 min | 27 min | +107 % |
-| Group of 8 | 31.2 h | 56 min | 34 min | +107 % |
+| Alone | 31.9 h | 50 min | 27 min | +123 % |
+| Group of 2 | 34.4 h | 53 min | 37 min | +88 % |
+| Group of 4 | 32.0 h | 53 min | 25 min | +107 % |
+| Group of 8 | 31.6 h | 56 min | 30 min | +108 % |
 
 **A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
 
 | Grows after | Two people | Four people | One, the other left |
 |---|---|---|---|
-| 1 h | 35.9 h, 54 min | 32.8 h, 64 min | 43.3 h, 85 min |
-| 10 h | 38.6 h, 63 min | 34.2 h, 62 min | 39.8 h, 87 min |
-| 20 h | 36.7 h, 72 min | 36.2 h, 71 min | |
+| 1 h | 36.0 h, 57 min | 33.1 h, 69 min | 41.9 h, 67 min |
+| 10 h | 36.7 h, 60 min | 33.5 h, 55 min | 36.0 h, 109 min |
+| 20 h | 37.7 h, 83 min | 34.9 h, 65 min |  |
 
 All of it is inside 30 to 75 hours. Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
 
@@ -23,21 +23,21 @@ All of it is inside 30 to 75 hours. Whoever is left alone in a world that has gr
 
 | Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Alone | 32.8 | **31.8** | 32.2 | 32.5 | 33.0 | 32.9 | 32.8 | 32.8 |
-| Group of 2 | 33.2 | 33.8 | 33.1 | 33.4 | 33.0 | 33.4 | **32.9** | 33.4 |
-| Group of 4 | 31.3 | 31.6 | 31.3 | 31.7 | 31.8 | **31.1** | 31.6 | 31.5 |
-| Group of 8 | 30.8 | 31.7 | 32.3 | 30.7 | 32.5 | 31.7 | 31.0 | 33.4 |
+| Alone | 31.6 | 31.8 | 31.7 | **31.5** | 31.7 | 32.6 | 32.1 | 31.6 |
+| Group of 2 | 33.5 | 33.2 | **32.7** | 33.1 | 32.9 | 33.8 | 33.1 | 33.5 |
+| Group of 4 | 31.9 | 31.5 | 31.8 | **31.3** | 31.8 | 31.4 | 31.6 | 31.7 |
+| Group of 8 | 31.1 | 30.8 | 31.2 | 31.3 | 31.4 | 31.1 | 32.6 | **30.6** |
 
-Four and eight people are closest to the limit, so more orders were played for them. The shortest of 24 for four is order 6 with 31.1 h, of 64 for eight order 20 with 30.3 h.
+Four and eight people are closest to the limit, so more orders were played for them. The shortest of 24 for four is order 13 with 30.9 h, of 64 for eight order 38 with 30.4 h.
 
 `balance.sh` plays the shortest of each crew:
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Alone | 32.2 h | 47 min | 28 min | +127 % |
-| Group of 2 | 33.4 h | 49 min | 28 min | +111 % |
-| Group of 4 | 31.5 h | 50 min | 26 min | +109 % |
-| Group of 8 | 30.7 h | 50 min | 33 min | +109 % |
+| Alone | 31.5 h | 48 min | 29 min | +129 % |
+| Group of 2 | 32.7 h | 51 min | 26 min | +107 % |
+| Group of 4 | 30.9 h | 51 min | 26 min | +108 % |
+| Group of 8 | 30.4 h | 49 min | 29 min | +111 % |
 
 The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
 
@@ -45,12 +45,12 @@ The gains are as large as 30 hours in all of them allow. Discernment weighs most
 
 | Crew, resting every seventh day | Land left out | Dress | Subdue | With fruit (order) | Dress, fruit | Subdue, fruit | Mixed, fruit |
 |---|---|---|---|---|---|---|---|
-| Alone | 32.5 | 33.0 | 32.6 | 32.2 (8) | 31.8 (8) | 31.6 (8) | 31.9 (8) |
-| Group of 2 | 34.2 | 34.7 | 34.5 | 32.9 (8) | 33.1 (2) | 32.8 (2) | 33.0 (2) |
-| Group of 4 | 32.5 | 32.8 | 32.7 | 31.5 (13) | 31.7 (18) | 31.6 (21) | 31.6 (23) |
-| Group of 8 | 34.5 | 32.0 | 32.3 | 30.8 (34) | 30.8 (48) | 30.6 (13) | 31.0 (36) |
+| Alone | 32.8 | 32.1 | 32.4 | 31.8 (2) | 31.1 (2) | 31.1 (6) | 32.1 (6) |
+| Group of 2 | 34.7 | 35.1 | 34.8 | 32.8 (8) | 33.0 (5) | 31.4 (2) | 31.4 (2) |
+| Group of 4 | 32.5 | 32.6 | 32.8 | 31.5 (21) | 31.7 (1) | 31.2 (3) | 31.6 (23) |
+| Group of 8 | 32.4 | 32.1 | 32.6 | 30.7 (19) | 30.9 (25) | 30.8 (13) | 30.9 (36) |
 
-So the shortest way of every crew is one without the rest, by 6 to 26 minutes, and the Sabbath brings nobody nearer to the limit. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages. Over orders 1 to 8 and with land left out, dressed and subdued:
+So the shortest way of four and eight people, who are nearest to the limit, is one without the rest, by 19 and 20 minutes. One and two people are 14 and 49 minutes sooner with it. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages. Over orders 1 to 8 and with land left out, dressed and subdued:
 
 | Crew | Never resting | Resting | Resting, no blessing (`bless=1.0`) | The blessing as a gift (`free=1`) |
 |---|---|---|---|---|
@@ -67,14 +67,14 @@ The rest costs 3 % of the time. The blessing makes up for most of it, everybody 
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Alone | 32.9 | 32.6 | 32.4 | 31.4 (order 1) | 31.8 (2) |
-| Group of 2 | 33.8 | 34.0 | 33.8 | 32.8 (2) | 32.5 (6) |
-| Group of 4 | 32.1 | 32.3 | 32.1 | 31.2 (9) | 31.1 (19) |
-| Group of 8 | 32.1 | 31.5 | 31.6 | 30.3 (45) | 30.4 (14) |
+| Alone | 31.9 | 31.8 | 32.4 | 31.3 (order 6) | 31.4 (1) |
+| Group of 2 | 34.4 | 34.4 | 33.2 | 33.4 (6) | 32.2 (7) |
+| Group of 4 | 32.0 | 32.6 | 32.2 | 30.9 (9) | 31.0 (13) |
+| Group of 8 | 31.6 | 31.7 | 31.7 | 30.4 (40) | 30.4 (15) |
 
 With fruit it is the shortest of the orders above: 8 for one or two people, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, with the rest and without, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is hardly any room left below for eight people (order 38 of the mixed way takes 1813 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
 
-`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 31.6 h that way, 30.2 with fruit (order 38, 1813 minutes). Both are played by `balance.sh`, with the rest and without. Whatever new thing joins the two halves of this bargain has to be played with it, too.
+`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 31.6 h that way, 30.5 with fruit (order 60, 1831 minutes). Both are played by `balance.sh`, with the rest and without. Whatever new thing joins the two halves of this bargain has to be played with it, too.
 
 The bot believes that one grove keeps 12 machines green (`TENDS`). By the real rules that is a little too kind: machines under one grove a dozen give 2 to 5 % more, with two groves 6 %. So to dress the land is slightly weaker, or dearer, than the table says. The limit below is safe from that, since it only makes campaigns longer.
 
@@ -182,6 +182,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| What a foretold famine is worth | `thin` in `YEARS`: how much of the two goods the market takes before their price falls in the lean years, `crowd` for how much less of it the more of you there are, then `rest`. The bot reads every dream aright and keeps both goods until the famine. With the usual depth crews of eight were through in 28.8 h, so the depth is half, and 27 % for eight. That crew of eight then takes 1822 to 1841 min over five draws of goods, 1816 without. One person gains the most, up to 86 min, and is furthest from the limit. For one good and one person, heeding the dream brings 60 % more than selling as ever, and up to 15 % more when it floods its market anyway. Whoever heeds nothing loses next to nothing. `years=0` plays without, `years=2`, `3` .. with other goods, `deaf=1` with a crew that heeds nothing |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

@@ -101,7 +101,7 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 		"deck_build": if a.size() > 2 and a[0] is String and a[1] is Vector2i and a[2] is int: _put(p, a[0], a[1], a[2])
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true)): break
 		"deck_remove": var b := _piece(p, a, V.arm); if b: _take(p, b.id)
-		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
+		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer); s.parts.years.slept(p)
 		"deck_load": var b := _piece(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
 ## Same price, knowledge and words as on the ground, see Sim._build. Gifts are for the ground.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false) -> bool:

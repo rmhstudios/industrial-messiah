@@ -73,6 +73,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
+	switches = "res://scripts/client/features/switches.gd",
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
 }
@@ -304,10 +305,11 @@ func spot_of_spice() -> Vector2:
 	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
 	_spot = c; return c
 ## How much of the power it needs it gets, as `Factory.fed` on the host.
-func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
+func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 0.0 if fac.rested.has(b.id) else 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
-	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
+	var rest: String = feature("switches").rests(b); if rest == "": rest = feature("law").rests(b)
+	if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"

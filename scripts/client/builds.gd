@@ -114,7 +114,7 @@ func _state(id: int) -> Color:
 	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(b.data.get("full", 0.0), 0, 1.0 + harm, -99)   # full: how much lies in a stop
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if _fed(b) < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
-func _fed(b: Factory.B) -> float: return 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
+func _fed(b: Factory.B) -> float: return 0.0 if fac.rested.has(b.id) else 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
 func _spin(id: int, on: bool) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
 	if b == null or not b.kind in WORKS: return

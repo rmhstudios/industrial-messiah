@@ -8283,6 +8283,28 @@ func test_law_power() -> void:
 	for i in 5: f.add("lampstand", Vector2i(20 + i, 10), 0)
 	f.add("lampstand", Vector2i(26, 10), 0); f.add("lampstand", Vector2i(27, 10), 0); run(s, 2.1); ok(l.on == [1] and l._held[1][1] == 0.0, "short, while the fire waited"); ok(absf(l._need(1) - 1.2) < 0.01, "%.2f kW" % l._need(1))
 ## In a save and in the next garden.
+## Machines switched off one by one.
+func test_switches() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var f := s.fac; var iron := f.add("smelter", Vector2i(14, 14), 0); var more := f.add("smelter", Vector2i(18, 14), 0); var wall := f.add("wall", Vector2i(24, 14), 0); var fire := f.add("generator", Vector2i(26, 14), 0);
+	for b: Factory.B in [iron, more]: b.inv = {ore_fe = 12}
+	fire.inv = {Data.BUILDINGS.generator.burn: 9}; run(s, 1.0); ok(iron.active and more.active, "both work"); var had := f.draw; var gen := f.gen
+	s.request(1, "rest", [[iron.id, wall.id, 99999, "x"], true]); ok(f.rested == {iron.id: "A"} and told_(said, "rested") == [["rested", [PackedInt32Array([iron.id]), "A"], 0]], "only what is a machine: %s" % [told_(said, "rested")])
+	run(s, 1.0); var left: int = iron.inv.get("ore_fe", 0); run(s, 6.0); ok(stands_(s, iron) and not iron.active and iron.inv.get("ore_fe", 0) == left and more.active and f.draw < had, "it stands and takes no power: %s %s" % [f.draw, had]); ok(iron.id not in f.nat.stuck(), "and lacks nothing")
+	s.request(2, "rest", [PackedInt32Array([fire.id]), true]); run(s, 1.0); ok(f.gen < gen - 100.0, "a fire gives nothing: %s %s" % [f.gen, gen]); left = fire.inv.values()[0]; run(s, 5.0); ok(fire.inv.values()[0] == left, "and burns nothing")
+	# kept, told to who comes, and still so after it came back
+	ok(s.welcome(2).parts.switches == {off = {iron.id: "A", fire.id: "B"}}, "whoever comes knows"); var t := again_(s); ok(t.fac.rested == f.rested and stands_(t, t.fac.all[iron.id]) and not stands_(t, t.fac.all[more.id]), "saved")
+	s.request(1, "remove", [iron.id]); run(s, 2.0); s.request(1, "undo", []); run(s, 1.1); ok(f.all.has(iron.id) and stands_(s, f.all[iron.id]) and f.rested[iron.id] == "A", "taken down and back, it rests")
+	iron = f.all[iron.id]; s._kill_building(iron); run(s, 2.0); ok(f.rested.has(iron.id), "ruins remember"); s.raise_ruin(s.ruins[0]); run(s, 1.1); ok(f.all.has(iron.id) and stands_(s, f.all[iron.id]), "raised, it rests")
+	s.request(1, "remove", [more.id]); s.request(1, "rest", [[iron.id], false]); run(s, 1.1); ok(not f.rested.has(iron.id) and not stands_(s, f.all[iron.id]), "awake")
+	s.request(1, "rest", [[iron.id], true]); f.remove(f.all[iron.id]); s.parts.undo.deeds.clear(); run(s, 1.1); ok(not f.rested.has(iron.id), "gone for good is forgotten")
+	# who may not
+	s.fac.hinder(fire.id, "frogs", 0.5); s.request(1, "rest", [[fire.id], false]); ok(f.pace(fire.id) == 0.5, "other causes stay")
+	var p: Sim.P = q[2]; p.pos = s.terrain.at(Vector2(40, 300)); said.clear(); s.request(1, "rest", [[fire.id], true]); ok(not f.rested.has(fire.id) and told_(said, "rested") == [["rested", [PackedInt32Array([fire.id]), ""], 0]], "not from afar, and they hear so")
+	for bad in [[], [[]], [1, true], [[fire.id], 1], [{}, true]]: s.request(2, "rest", bad)
+	ok(f.rested.is_empty(), "nonsense")
+	# what the rules themselves do for a machine
+	var u := undo_crew_(); s = u[0]; var eye := s.fac.add("turret", Vector2i(14, 14), 0); ok(s.fac.fed(eye) > 0.0, "an eye"); s.request(1, "rest", [[eye.id], true]); ok(s.fac.fed(eye) == 0.0 and not s.fac.lit("turret"), "sees nothing")
+
 func test_law_saved() -> void:
 	var s := lawful_(); var l: Law = s.parts.law; s.fac.add("smelter", Vector2i(20, 0), 0); s.clock = 0.8; ok(l.keep() == {}, "nothing to keep"); carve_(s, ["night", "", 0, "rest", "smelter"]); carve_(s, ["over", "plate", 5, "make", "gear"], 0, 2); s.request(1, "law_break", [1]); carve_(s, ["night", "", 0, "rest", "smelter"]); run(s, 1.1)
 	ok(s.welcome(1).parts.law == {laws = l.laws, on = [2, 3]}, "whoever comes knows"); var t := again_(s); var m: Law = t.parts.law; ok(m.laws == l.laws and m.on == [], "saved"); run(t, 1.1); ok(m.on == [2, 3] and stands_(t, t.fac.of("smelter")[0]), "and kept"); t.join(1, "Ada"); t.players[1].pos = s.players[1].pos; carve_(t, ["raid", "", 0, "rest", "miner"]); ok(m.laws[-1][0] == 4, "the next id")

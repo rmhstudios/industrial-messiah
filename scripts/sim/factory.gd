@@ -352,8 +352,8 @@ static func proper(type: String, filter: String) -> String:
 ## Left for right: a side that comes first changes over.
 static func flipped(type: String, filter: String) -> String: return str(posmod(-int(filter), 4)) if Data.BUILDINGS[type].kind in ["splitter", "belt"] and filter in _SIDES else filter
 ## How much of the power it needs it gets, 1.0: all of it. Never less than 0.12, `share` says how much there really is.
-func fed(b: B) -> float: return maxf(0.12, share(b))
-func share(b: B) -> float: return nat.shares()[group(b)]
+func fed(b: B) -> float: return 0.0 if rested.has(b.id) else maxf(0.12, share(b))
+func share(b: B) -> float: return 0.0 if rested.has(b.id) else nat.shares()[group(b)]
 ## Whether one of a type has enough to do its work.
 func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
 static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
@@ -519,6 +519,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 ## How much life it takes out of the land around it. Below zero it gives.
 static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
 var horn_anywhere := false             ## a ram's horn may stand on rock, as long as there are locusts to drive off
+var rested := {}                       ## id -> who switched it off, see the part `switches`
 var hindered := {}                     ## id -> {cause: factor}
 ## Something slows a stream or a machine, 0: it stands, 1: it does not any more. The worst of all causes counts. Gone with the building, not saved: whoever slows it says so again.
 func hinder(id: int, by: String, factor: float) -> void:

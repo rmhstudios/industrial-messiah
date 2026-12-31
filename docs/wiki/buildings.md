@@ -31,6 +31,7 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
+| [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |

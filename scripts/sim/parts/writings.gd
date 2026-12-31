@@ -45,12 +45,13 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	s.pay(it, cost(id)); learn(id); s.happen("research", p.name, [id]); return true
 
 # ---------------------------------------------------------------- supplied defence
-func fed(b: Factory.B) -> bool: return b.def.has("burn") and s.fac.nat.supply(b.id) > 0.0
+func fed(b: Factory.B) -> bool: return b.def.has("burn") and not s.fac.rested.has(b.id) and s.fac.nat.supply(b.id) > 0.0
 ## How hard the watchmen of this tower strike.
 func harm(home: Factory.B) -> float: return Data.SUPPLY.harm if fed(home) else 1.0
 ## Great bows, once a second: the serpent first, as ever. A supplied one strikes harder, and raiders under the open sky as well.
 func bows() -> void:
 	for b: Factory.B in s.fac.of("harpoon"):
+		if s.fac.rested.has(b.id): continue
 		var c := b.center(); var far: float = b.def.range * s.mod("sight"); var more := fed(b)
 		var dps: float = b.def.dps * s.fac.sat * Data.psalm(s.psalms, "shelter") * s.mod("strike") * (Data.SUPPLY.harm if more else 1.0); var mark: Sim.Ent = null
 		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and not Brood.ours(e.sub) and e.hp > 0.0 and (e.rogue or e.state == "circle") and e.pos.distance_to(c) < far: mark = e; break

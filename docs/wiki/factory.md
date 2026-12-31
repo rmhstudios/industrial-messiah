@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
+<!-- from: scripts/sim/parts/switches.gd scripts/client/features/switches.gd Data.RESTS scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/client/readout.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -74,6 +74,19 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 | → | No stream leads away |
 | ? | Nothing chosen yet |
 | … | A wellhouse that has come down to what it leaves in your stores |
+| Two upright bars in an amber ring, with a name | [Switched off](#rest-a-machine) by that player |
+
+### Rest a machine
+
+Press E at a machine and choose **Rest**. It stands still, takes no power and gives none, burns nothing and keeps what is inside. **Wake** in the same window sets it going again, whoever switched it off.
+
+**Rest more** puts the switch in your hand. Click machines, or hold the left mouse button and sweep along a row. The one you point at glows if a click would change it. Q changes between rest and wake, on a controller Y. The right mouse button puts the switch away. It works [from above](controls.md#from-above), too.
+
+- It works on everything that makes, digs, sells, defends, or takes or gives power, and on wellhouses and harvester pads.
+- Not on streams, fields and pastures, nor on the back of the Behemoth.
+- A resting watching eye or great bow does not shoot, and a balm of Gilead does not mend.
+- It lasts until somebody wakes the machine, also after it was wrecked and mended.
+- A [commandment](commandments.md) rests whole kinds of machines, and only as long as it applies.
 
 ### Residue
 
@@ -148,7 +161,7 @@ The marks are the same for the whole crew, and anybody can change them.
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. You can [rest single machines](#rest-a-machine), and a [commandment](commandments.md) can do it by itself, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.

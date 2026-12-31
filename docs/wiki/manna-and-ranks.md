@@ -20,7 +20,7 @@ The load of a lost harvester that you tow home counts as well. Harvesters, spire
 
 ![The map: the eight fields, each ringed in the colour of its house, and the deep grass as light blue circles](img/map.jpg)
 
-There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*. It needs the rank and the talents, nothing else, so you may leave one out. Without its charter nobody can take manna from a field. The house whose land it is [does not like it](houses-and-raids.md#what-angers-them).
+There are eight fields. The first is yours. For each of the others you buy a **charter**: P, *Charters*, for which you need a [trade mast](trade.md#the-mast). It takes the rank and the talents, and the order is up to you, so you may leave one out. Without its charter nobody can take manna from a field. The house whose land it is [does not like it](houses-and-raids.md#what-angers-them).
 
 <!-- data:fields -->
 
@@ -39,7 +39,7 @@ There are eight fields. The first is yours. For each of the others you buy a **c
 
 The share says how much of the garden's manna lies in a field. A garden holds 9,000,000, and twice that once the [world has grown](multiplayer.md#a-world-grows-with-its-crew). Then a charter costs twice the talents too. After a [flood](flood.md) the next garden holds 1.7 times the manna of the one before.
 
-**Running dry.** A field is richest near its middle and thins out towards the edge. Digging is as fast as ever as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for the best place near them and pass by what is nearly bare. The ring under *Charters* shows how much a field has left, in per cent.
+**Running dry.** A field is richest near its middle and thins out towards the edge. Digging is as fast as ever as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for the best place near them and pass by what is nearly bare. The ring under *Charters* and on the map (M) shows how much a field has left, in per cent.
 
 **Growing back.** Every spot fills up again, from empty to full in 8 hours of play, and never beyond what it held at the start.
 

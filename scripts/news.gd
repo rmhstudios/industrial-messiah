@@ -7,6 +7,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["A free camera over your base", "Tab lets you fly over it with W A S D while the mouse points, builds and takes down. Hold the right mouse button to turn the view."],
+		["Tablets are carved and laid from up there", "A short press of the right mouse button still ends it."],
+		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
+		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],

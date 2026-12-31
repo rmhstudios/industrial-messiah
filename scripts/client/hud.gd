@@ -48,6 +48,7 @@ func _ready() -> void:
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	root.resized.connect(_fit); _fit(); for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
+	for c: Control in [top, obj_card, pin_card, right, talk_box, breath, vit, hint_box, prompt, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
 ## A large interface on a small screen: the lintel gets shorter before it meets the plates beside it.
 func _fit() -> void: bar.custom_minimum_size.x = clampf(root.size.x - 750.0, 200.0, 436.0)
@@ -239,6 +240,7 @@ func _hint() -> void:
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+	elif p.sky.on(): t = "%s     {build} build     {remove} dismantle     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {climb} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
@@ -266,6 +268,7 @@ func _frame(dt: float) -> void:
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	var off := beside(prompt, Vector2(0, 44)) if w.player.sky.points() else Vector2(0, 84); prompt.offset_left = off.x; prompt.offset_right = off.x; prompt.offset_top = off.y; prompt.offset_bottom = off.y; prompt_g.position = main.size * 0.5 + off + Vector2(-90, 46)
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -280,9 +283,13 @@ func _cost(c: Dictionary) -> void:
 	_costs = now; for q in prompt_c.get_children(): q.queue_free()
 	prompt_c.add_child(UI.cost(c, w.st.storage))
 
+## Where something that hangs from the middle of the picture has to go to stand by the pointer instead, and whole.
+func beside(c: Control, by: Vector2) -> Vector2:
+	var mid := main.size * 0.5; var s := c.size; var o := w.player.sky.point() - mid + by; var x := s.x * 0.5 if c.grow_horizontal == Control.GROW_DIRECTION_BOTH else 0.0; var y := s.y * 0.5 if c.grow_vertical == Control.GROW_DIRECTION_BOTH else 0.0
+	return Vector2(clampf(o.x, x - mid.x + 8.0, maxf(mid.x + x - s.x - 8.0, x - mid.x + 8.0)), clampf(o.y, y - mid.y + 8.0, maxf(mid.y + y - s.y - 8.0, y - mid.y + 8.0)))
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; var dye = w.feature("dye"); var dyes: bool = dye != null and dye.held; if dyes: _draw_dye(c, dye)
-	elif win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(c, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	elif win == null and not p.dead and not p.vehicle and not (p.sky.points() and not p.sky.turns): var o := p.sky.point(); overlay.draw_circle(o, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(o, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(o, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
@@ -405,29 +412,18 @@ func _next_ach() -> void:
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.pressed and not e.echo): return
-	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
-	if chat.visible: return
-	match e.physical_keycode:
-		KEY_B: command("build")
-		KEY_T: command("research")
-		KEY_P: command("market")
-		KEY_M: command("map")
-		KEY_I: command("stores")
-		KEY_J: command("deeds")
-		KEY_K: command("tongue")
-		KEY_ENTER: command("chat")
-		KEY_ESCAPE:
-			if lift(): return
-			if win: close()
-			elif w.player.build != "" or w.player.removing: w.player.set_build("")
-			else: open("pause")
-		KEY_F1: command("bare")
-		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
-		KEY_F12: command("picture")
-		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
+	if not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed or e.is_echo(): return
+	var out: bool = e is InputEventKey and e.physical_keycode == KEY_ESCAPE
+	if chat.visible:
+		if out: _chat(false)
+	elif out:
+		if lift(): return
+		if win: close()
+		elif w.player.build != "" or w.player.removing: w.player.set_build("")
+		else: open("pause")
+	else: var a := Binds.of(e); if a != "" and Binds.kind(a) == Binds.WINDOW: command(a)
 func command(a: String) -> bool:
-	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
+	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "full", "picture"]: return true   # no window lies on the question
 	match a:
 		"build" when w.player.idle() and tab != "build": pass   # nobody there to put it up
 		"stores" when w.feature("flood").sits(): toggle("flood")
@@ -436,6 +432,7 @@ func command(a: String) -> bool:
 		"tongue": Voice.swap_tongue()
 		"talk": pass   # Voice looks at the button itself
 		"bare": root.visible = not root.visible
+		"full": Settings.put("window", 0 if Settings.v.window else 1)
 		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
 		_: return w.command(a) != null
 	return true
@@ -462,11 +459,12 @@ var over: Control   ## lies on the window until the next "back", whatever it is 
 func lift() -> bool:
 	if not is_instance_valid(over): return false
 	over.queue_free(); over = null; Sfx.play("close"); return true
+const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
 	elif lift(): return
 	elif win == null: lead(null)
-	elif tab in ["settings", "rules", "crew"]: open("pause")
+	elif UP.has(tab): open(UP[tab])
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
 ## Alone, the world waits until the controller is back or someone takes the mouse.
@@ -500,7 +498,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
-	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
+	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -557,8 +555,9 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, 504); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": sz = Vector2(720 if _owner() else 560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
-		"invite": sz = Vector2(632, _invite(c))
+		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
+		"journal": e.win.set_meta("back", "back"); sz = Vector2(560, _journal(c))
+		"invite": e.win.set_meta("back", "back"); sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
 		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
@@ -596,6 +595,7 @@ func rehearse(t: String) -> void: up_there = t == "deck"; tab = "build" if up_th
 
 func _head(c: Control, t: String, right: Control = null) -> void:
 	var r := head(c, t); if right: r.add_child(right)
+	if UP.has(tab): r.add_child(UI.button("Back", func(): open(UP[tab])))
 	var x := UI.button("✕", close); x.custom_minimum_size = Vector2(40, 36); r.add_child(x)
 ## The title plate: letters stamped in the stone, beside the lamp.
 static func head(c: Control, t: String) -> HBoxContainer:
@@ -721,18 +721,21 @@ func _go(quit: bool) -> void:
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
 func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
-## Returns how tall it is: what the host alone may do and the windows of features make it longer.
+## Returns how tall it is. Four ways on and one row for the way out, whatever there is in the world: more of its windows go into the
+## journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
-	if w.st.players.size() > 1: l.append(["Crew", open.bind("crew")])
-	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
-	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
-	if Net.sim: l.append(["Save now", Net.save.bind(true)])
-	l.append_array([["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]); var rows := [[l[0]]]; for i in range(1, l.size(), 2): rows.append(l.slice(i, i + 2))
-	for row in rows:
-		var r := UI.h(12); c.add_child(r)
-		for q in row: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(0, 44); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
-	return 100.0 + 56.0 * rows.size()
+	_head(c, "Paused" if not Net.online else "Menu")
+	for q in [["Return", close], ["Journal", open.bind("journal")], ["Crew", open.bind("crew")], ["Settings", open.bind("settings")]]: var b := UI.button(q[0], q[1], q[0] == "Return", 17); b.custom_minimum_size.y = 48; c.add_child(b)
+	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
+## A row of buttons of one size: [text, what it does].
+static func _buttons(l: Array, size := 16, tall := 44) -> HBoxContainer:
+	var r := UI.h(12); for q in l: var b := UI.button(q[0], q[1], false, size); b.custom_minimum_size.y = tall; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
+	return r
+## What has been done here and what there is to look after: a button for each window of a feature, see `Feature.page`.
+func _journal(c: Control) -> float:
+	_head(c, "Journal"); var l := [["Deeds", open.bind("deeds")]]; for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
+	for i in range(0, l.size(), 2): c.add_child(_buttons(l.slice(i, i + 2)))
+	return 100.0 + 56.0 * ceili(l.size() / 2.0)
 func _rules(c: Control) -> void:
 	_head(c, "World rules")
 	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
@@ -740,7 +743,9 @@ func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k
 
 ## The others, and whose voice you do not want to hear. It lasts until you leave.
 func _crew(c: Control) -> void:
-	_head(c, "Crew"); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	_head(c, "Crew"); var more := [["Invite friends", open.bind("invite")]]; if _foot(): more.append(["Your likeness", open.bind("likeness")])
+	if w.chief() and Data.RULES: more.append(["World rules", open.bind("rules")])
+	c.add_child(_buttons(more, 15)); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
 		if _owner():
@@ -819,8 +824,10 @@ func _preset(i: int, host) -> void:
 	elif i < 6: Settings.use_preset(i - 1); host.redo_settings()
 ## Shared by the main menu. Every graphics feature is separately adjustable.
 func settings_page(c: Control, host, back: Callable) -> void:
-	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
+	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Keys", "Sound"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(["Automatic"] + Settings.PRESETS + ["Custom"], 0 if Settings.auto else Settings.preset + 1 if Settings.preset >= 0 else 6, _preset.bind(host)))
+	if groups[set_tab] == "Keys":
+		var k := KeysPage.new(); var p := UI.h(14); p.custom_minimum_size.y = 34; p.add_child(k.said); p.add_child(UI.gap()); p.add_child(UI.button("Reset all", k.reset)); c.add_child(p); scroller = UI.scroll(k, Vector2(916, 480)); c.add_child(scroller); return
 	var v := UI.v(4)
 	for k in Settings.DEFS:
 		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "" or k == "pranked" and not Data.RULES.has("pranks") or k == "swift" and not Settings.swift_card() or k == "update" and not Update.able(): continue

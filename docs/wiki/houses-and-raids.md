@@ -3,7 +3,7 @@
 
 Four houses buy your goods, and the fields are theirs. What you do there angers them. They send a party after your harvester, and when one of them has had enough, a raid on your base.
 
-![Raiders of a house attacking the settlement](../../media/raid.jpg)
+![Raiders round a pilgrim on open grass, one of them with a halo](../../media/raid.jpg)
 
 ## The four houses
 
@@ -54,9 +54,9 @@ The map (M) rings each field in the colour of its house. The market (P) shows un
 | Set a [giant](giants-and-flight.md) digging | 19 % | the house of the field |
 | Dig a load with a [harvester](harvesters.md) you drive | 12 % | the house of the field |
 | Miss the time of a contract you accepted | 12 % | the house that made the offer |
-| Tie a lost harvester to yours | 12 % | the house of the nearest field |
+| Tie a lost harvester to yours, the first time | 12 % | the house of the nearest field |
 | Deliver a contract | 8 % | the rival: Hiddekel and Pison, Gihon and Euphrates |
-| Loads that the autopilot brings home | under 0.5 % a minute, all together | the house of the field |
+| Loads that the autopilot brings home | under 1 % a minute, all together | the house of the field |
 | Send a gift | 19 % less | |
 
 - A house at a standing of 40 or more is angered only half as easily. One you have offended is angered more easily, at -40 by half.
@@ -69,20 +69,20 @@ The map (M) rings each field in the colour of its house. The market (P) shows un
 A party comes out to where you angered a house, at any rank. It wants your harvester and its load, not your base.
 
 1. A line tells you which house, and what it saw. The party appears 20 to 40 seconds later, 120 m away, and marches on you. The map and the radar show a banner in its colour. Those who come for a lost harvester lie in wait beside your way home, and nothing shows them.
-2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it.
-3. Fell them all within 3 minutes and it is free with its load. Otherwise they take the load and go.
+2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it, and it calls no serpent.
+3. Fell them all within 3 minutes and it is free with its load. The chains also fall off if a [seraph or cherub](giants-and-flight.md) lifts it out, or if a serpent comes for it. Otherwise they take the load and go.
 
-- They run at 4 to 6 m/s, a harvester drives at 9.5: leave in time and they do not catch you. After 4 minutes they give up. Autopilots run for the rock by themselves.
-- For a new charter they come once one of you is out in that field.
+- They run at 3.6 to 6 m/s, a harvester drives at 9.5: leave in time and they do not catch you. They give up after 4 minutes, or after 30 seconds in which they find no harvester. Autopilots run for the rock by themselves.
+- For a new charter they come once one of you is within 150 m of the middle of that field.
 - No party follows you onto the rock at home.
-- A party is about a third as strong as a raid for one person, never less than two raiders, and half as strong again for each further person near. The very first one is two common raiders.
-- At least 5 minutes lie between two parties. One in every 16 points of wrath, about one hand-driven load, is enough for the next.
+- A party is about a third as strong as a raid for one person, never counts less than 2, and is half as strong again for each further person near. The very first one is two common raiders.
+- At least 5 minutes lie between two parties. About 12 % of new wrath, one load you drove yourself, is enough for the next. With a house that is your friend it takes two.
 
 ## When raids come
 
 - The first horn sounds 4 minutes after you reach rank 3, whatever you have done. Below rank 3 there is no raid.
-- After that a house raids when its wrath is full. At least 30 minutes lie between two raids.
-- A raid more than twice as large comes when you reach rank 15.
+- After that a house raids when its wrath is full. The horn sounds about a minute later, but not while a party is still out in the fields. At least 30 minutes lie between two raids.
+- A raid more than twice as large comes when you reach rank 15, from any of the houses.
 
 Neither raids nor parties come on the [seventh day](seventh-day.md), in thick darkness ([plagues](plagues.md)), during the [flood](flood.md) or under the covenant Swords into plowshares.
 
@@ -99,7 +99,7 @@ A raid has a size, and each raider uses up a part of it. The table shows how muc
 
 - In a world that has grown, every player fewer than four makes a raid about 8 % smaller, and every one more makes it as much bigger.
 - Every garden after the first adds 35 % to the size, and to the health and damage of each raider.
-- There are never more than 48 raiders.
+- There are never more than 40 raiders at once.
 - Champions come from rank 5. Nobody carries a halo until you have beaten one raid.
 
 <!-- data:enemies -->
@@ -120,7 +120,7 @@ Health grows by 7 % and damage by 4.5 % with every rank. How to fight each of th
 
 1. A horn sounds. The top of the screen names the house and counts down 45 seconds.
 2. All raiders appear together about 215 m from the landing, on one side. The side is different each time.
-3. They run for their targets. The top of the screen shows how many are left.
+3. They run for their targets. The top of the screen shows how many are left, and red arcs round its middle point to them.
 4. After 40 seconds, or once the first are down, a second band follows if two or more of you stand within 120 m of home. It is a third as strong as the first for every player beyond one.
 5. The raid ends when all of them are down, when the cottage falls, or after 7 minutes.
 
@@ -136,7 +136,7 @@ Nobody who [swims](movement.md#swimming) or is over water deeper than 1.7 m coun
 
 Raiders step over streams and golden track. They beat down bulwarks and the walls of houses that stand in their way, and doors do not let them in. They never touch beds, shelves, the scriptorium, the Ark, the carpenter's shop or the landing flower.
 
-A saboteur does 90 damage to a building with every blow, where a common raider does 20. Each such blow costs him 25 of his own health. Dart gunners do half damage to buildings.
+A saboteur does 90 damage to a building with every blow, where a common raider does 11. Each such blow costs him 25 of his own health. Dart gunners do half their damage to buildings, 4 with each dart. All of it grows with rank as above.
 
 You do not have to kill them all by hand. [Watching eyes and watchmen](defence.md), the bite of a [serpent](serpents.md), a serpent you ride and a [chariot](chariots.md) at speed all harm raiders.
 
@@ -149,6 +149,6 @@ You are paid talents for every raider that falls, whoever or whatever killed him
 - **The cottage falls:** they take 8 % of your talents and leave. The cottage stands again with half its health.
 - **7 minutes pass:** the raiders vanish and you get no final sum.
 
-Buildings that were destroyed lie there as rubble. Stand within 14 m and use "Mend everything near" (E) to raise them again for half their price. Only the last 80 are kept.
+Buildings that were destroyed lie there as rubble. Stand within 6 m of some and press **E**, "Mend everything near". It raises all rubble within 14 m again for half its price. Only the last 80 are kept. Serpent baskets and ram's horns leave no rubble.
 
 [All pages](README.md) · [Combat](combat.md) · [Defence](defence.md) · [Trade](trade.md)

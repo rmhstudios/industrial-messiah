@@ -5,7 +5,7 @@ extends Feature
 const G := Data.GAMES; const ORDER := ["race", "derby", "hide", "contest"]
 const Seen := preload("res://scripts/client/features/raids.gd")   # the banner of a camp, and how many of them are drawn at once
 const CALLS := {race = "a serpent race", derby = "a harvester derby", hide = "hide and seek", contest = "the contest of houses"}
-const HOW := {race = "Eight gates round the plateau. The first through the last one wins.", derby = "Stay in the ring while it shrinks. A lowered drum is slow and heavy.", hide = "One seeks, all others hide near the cottage. Two or more.", contest = "Take the other house's banner to your base, three times. Blades count. Two or more."}
+const HOW := {race = "Eight gates round the plateau. The first through the last one wins.", derby = "Stay in the ring while it shrinks. A lowered drum is slow and heavy.", hide = "One seeks, all others hide near the cottage. Two or more.", contest = "Bring their banner home three times. Blades count. Two or more."}
 const REEDS := 64; const SINKS := 0.3; const TALL := 2.2; const SOON := 0.5; const HOLD := 1.0; const TUNE := [0, 2, 4, 5, 7, 9, 11, 12]   ## SOON: seconds until the host is told again. TUNE: steps of a scale, one per gate
 var now := {}             ## {id, phase, left, spot, seeker, who} as the host told it last, {}: none
 var best := {}            ## name -> seconds for the race
@@ -140,19 +140,19 @@ var _home := 0.0          ## your own time once you are through the last gate, u
 
 # ---------------------------------------------------------------- the window
 func page() -> Array: return ["games", "Games"] if w.resting() else []
-func page_size() -> Vector2: return Vector2(760, 470)
+func page_size() -> Vector2: return Vector2(804, 420)
 func command(a: String) -> bool:
 	if a == "games" and w.resting() and not playing(): w.hud.toggle("games"); return true
 	return false
 func tip() -> String: return "{games} games" if w.resting() and not playing() else ""
 func _redraw() -> void: if w.hud.win and w.hud.tab == "games": w.hud._rebuild.call_deferred()
 func draw_page(c: Control) -> void:
-	var hud = w.hud; var left := UI.label("", 20, UI.STAMP, "num", 600); hud._head(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest))
+	var hud = w.hud; var left := UI.label("", 20, UI.STAMP, "num", 600); hud._head(c, "Games", left); hud.live.append(func(): left.text = UI.clock(w.feature("sabbath").rest)); c.add_theme_constant_override("separation", 4)   # four of them, also on a small picture
 	for g: String in ORDER:
-		var p := UI.card(12); var r := UI.h(16); p.add_child(r); var v := UI.v(3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, 20, UI.BONE, "body", 600))
+		var p := UI.card(6); var r := UI.h(16); p.add_child(r); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, 20, UI.BONE, "body", 600))
 		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), 15, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
-		v.add_child(UI.wrap(UI.label(HOW[g], 15, UI.DIM), 480)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 42); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
-	c.add_child(UI.gap()); var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("In a game pranks are fair, whatever you chose.", 14, UI.DIM), 480))
+		v.add_child(UI.wrap(UI.label(HOW[g], 15, UI.DIM), 560)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 38); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
+	var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("In a game pranks are fair, whatever you chose.", 14, UI.DIM), 480))
 	f.add_child(UI.gap()); var on_ := UI.button("Work on", func(): Net.send("work_on"); hud.close()); f.add_child(on_); var late := func(): on_.disabled = w.feature("sabbath").rest <= Data.SABBATH.late
 	hud.live.append(late); late.call()
 func _label(q: Button, g: String) -> void:

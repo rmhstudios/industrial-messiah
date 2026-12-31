@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/parts/sabbath.gd scripts/sim/parts/games.gd scripts/client/features/games.gd Data.SABBATH Data.GAMES -->
+<!-- from: scripts/sim/parts/sabbath.gd scripts/sim/parts/games.gd scripts/client/features/games.gd scripts/sim/parts/duel.gd Data.SABBATH Data.GAMES -->
 # The seventh day
 
-Every seventh day the crew is asked whether to rest. Five minutes of rest bring a week of faster machines, and time for three games.
+Every seventh day the crew is asked whether to rest. Five minutes of rest bring a week of faster machines, and time for four games.
 
 ## The question
 
@@ -34,7 +34,7 @@ Rest to the end and all machines run 8 % faster until the next seventh day dawns
 
 Press **Y** during the rest to open the Games window, and call one. The others have 20 seconds to join. It starts at once when everybody has. In the last 20 seconds of the rest no game can be called.
 
-- Serpents and harvesters are lent to you. Nothing in a game can hurt you.
+- Serpents and harvesters are lent to you. Nothing in a game can hurt you: in the contest of houses a blade only brings you to your knees.
 - Pranks are allowed between the players of a game, even if they have switched them off for themselves. If the world rule *Pranks* is off, they stay off.
 - Hold **E** for 1 second to leave.
 - When the rest ends, so does the game, and whoever leads wins.
@@ -68,6 +68,18 @@ For two players or more. One seeker is drawn.
 - The seeker finds you by looking at you from 5 m or less for 0.7 seconds with nothing in between, or by coming within 1.2 m.
 - Whoever is found seeks too.
 - After 3 minutes all who are still hidden win. If everybody is found, the first seeker wins.
+
+### Contest of houses
+
+For two players or more. It needs the world rule *Blades*. Whoever joins agrees to blades for this game, even with their own *Blades* option off.
+
+- You are dealt into two sides, each under the colours of a house. Your side wears small banners on their backs.
+- Each side has a base with its banner, 44 m apart.
+- Walk within 2 m of the other side's banner to take it. Bring it within 3 m of your own base for a point.
+- Strike the other side with [your weapons](combat.md). Whoever yields kneels for 4 seconds at their own base and loses nothing.
+- The banner goes back to its base if its carrier yields, leaves, falls, sits in a vehicle or is carried.
+- The first side with 3 points wins. After 8 minutes the side with more points wins, and even points win nothing.
+- If everybody of a side leaves, the other wins.
 
 ## The wreath
 

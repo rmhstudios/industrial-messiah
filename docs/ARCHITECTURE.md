@@ -167,7 +167,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
 | `flood` | | The first drop falls. `who` called for it at the table |
-| `game` | race, derby or hide | `who` has won it. One for each winner |
+| `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |

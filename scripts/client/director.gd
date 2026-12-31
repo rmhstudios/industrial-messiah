@@ -1465,9 +1465,9 @@ static func _flat(s: Sim) -> Vector2:
 		if b - a < low and s.spice.amount_at(q) > 0.0: low = b - a; best = q
 	return best
 
-## `--shot rest`: the light of the seventh day over base and meadow, morning, noon and evening. `race`, `derby` and `hide` play the game with
+## `--shot rest`: the light of the seventh day over base and meadow, morning, noon and evening. `race`, `derby`, `hide` and `contest` play the game with
 ## three friends, seen by whoever plays. `wreath`: on every cut of hair and everything worn on it, the last with horns. --only takes some of the pictures. Each ends by itself.
-const FEAST := ["rest", "race", "derby", "hide", "wreath"]
+const FEAST := ["rest", "race", "derby", "hide", "contest", "wreath"]
 func _feast() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var g: Games = s.parts.games; var f := w.feature("games"); var crew_ := []; s.raid_t = 1e9; s.storm_t = 1e9
 	var step := func(sec: float, each := Callable()) -> void:
@@ -1500,6 +1500,13 @@ func _feast() -> void:
 	p.control = true; p.camera_owned = true; Settings.v.cab = a.has("cab"); g.request(s.players[1], "game_call", [a.shot]); if a.shot != "derby": for q in crew_: g.request(q, "game_join", [])
 	await step.call(0.3); g.time_left = 0.0; await step.call(0.4)
 	match a.shot:
+		"contest":   # you carry their banner home, seen from outside and then through your own eyes
+			var k: int = g.who[1].score; var home: Vector2 = g.bases[k]; var theirs: Vector2 = g.bases[1 - k]; var way := (theirs - home).normalized(); var side := way.orthogonal(); g.time_left = 0.0; await step.call(0.4)
+			var n := 0; for q: Sim.P in crew_: n += 1; var stood: Vector2 = home.lerp(theirs, [0.35, 0.6, 0.75][n - 1] as float) + side * ([-5.0, 4.0, -2.0][n - 1] as float); q.pos = w.terrain.at(stood); var to: Vector2 = home - stood; q.yaw = atan2(-to.x, -to.y) + (PI if g.who[q.peer].score == k else 0.0); q.look = q.yaw
+			p.pos = w.terrain.at(theirs); await step.call(0.8); var at := theirs.lerp(home, 0.3); p.pos = w.terrain.at(at); p.yaw = atan2(way.x, way.y); p.pitch = -0.05
+			g.points = [1, 1]; g.points[k] = 1; g._tell(); await step.call(0.8)
+			p.camera_owned = false; var eye := w.terrain.at(at + way * 7.0 + side * 4.0) + Vector3.UP * 3.4; cam.fov = 60.0; cam.look_at_from_position(eye, w.terrain.at(home.lerp(at, 0.4)) + Vector3.UP * 1.2); p.first_person = false; p._in = 0.0; await step.call(0.6); await snap.call("carry")
+			p.camera_owned = true; p.first_person = true; p._in = 1.0; await step.call(0.8); await snap.call("eyes")
 		"race":
 			var l := Games.gates(w.terrain); var way := func(dt: float) -> void:
 				for q: Sim.P in crew_: var e: Sim.Ent = s.ents.get(q.worm); if e: var goal: Vector2 = l[g.who[q.peer].score] - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-goal.x, -goal.y), dt * 0.9); q.steer = Vector3(e.pos.x - sin(e.yaw) * 19.0 * dt, 0, e.pos.y - cos(e.yaw) * 19.0 * dt); q.steer_yaw = e.yaw; if goal.length() < 12.0 and g.phase == "run": g._gate(q, g.who[q.peer].score, g.G.race.most - g.time_left)

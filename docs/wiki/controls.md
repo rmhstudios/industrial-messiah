@@ -96,9 +96,8 @@ All these pages are in the game, also without the internet. F4 opens the one abo
 Look at nothing in particular, and it opens where you last read. F4 again closes it.
 
 - Type in the field on the left to search all pages. Enter opens the first one found.
-- *Show* uncovers what a page keeps secret. The search says nothing of it.
-- The arrow at the top goes back to the page before.
-- With a controller it is in the *Journal*. The right stick scrolls once the highlight is on the page.
+- What a page keeps secret stays covered until you press its button. The search says nothing of it.
+- With a controller it is in the *Journal*. The right stick scrolls the page, right on the D-pad leads from the list onto it.
 - *Wiki* on the title screen opens it without a world.
 
 ### On the map

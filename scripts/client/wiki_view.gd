@@ -34,8 +34,8 @@ func _contents() -> void:
 	for g: Array in Wiki.groups():
 		var t := UI.label(g[0], 15, UI.AMBER, "body", 700); t.custom_minimum_size.y = 34; t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _side.add_child(t)
 		for id: String in g[1]: var b := _row(30.0, go.bind(id)); _rows[id] = b; UI.row(b, id == here[0]); b.set_meta("what", id); b.text = Wiki.page(id).title; b.tooltip_text = Wiki.page(id).says; _side.add_child(b)
-static func _row(tall: float, f: Callable) -> Button:
-	var b := UI.button("", f, false, 15); b.custom_minimum_size = Vector2(LIST, tall); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; UI.row(b); return b
+func _row(tall: float, f: Callable) -> Button:
+	var b := UI.button("", f, false, 15); b.custom_minimum_size = Vector2(LIST, tall); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; b.set_meta("beside", _page); UI.row(b); return b
 func _look(t: String) -> void:
 	t = t.strip_edges(); _list.scroll_vertical = 0
 	if t.length() < 2: if _marks: _marks = []; _contents(); _show()

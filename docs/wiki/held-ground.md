@@ -89,7 +89,7 @@ A house that holds the rock beside a field digs and refines manna there. Its wor
 
 <!-- /data -->
 
-A Group finds twice as much. Health grows with your rank like a raider's.
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) finds twice as much. Health grows with your rank like a raider's.
 
 While works lie broken:
 

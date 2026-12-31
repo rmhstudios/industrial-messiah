@@ -15,7 +15,8 @@ func _init() -> void:
 	var all := get_method_list().map(func(m): return m.name).filter(func(m): return m.begins_with("test_") and (only.is_empty() or m in only)); all.sort_custom(func(a, b): return LONG.find(a) > LONG.find(b))
 	for m: String in all:
 		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m]) != OK: continue   # another process has it, see tests/run.sh
-		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t])
+		var t := Time.get_ticks_msec(); Sim.born = []; call(m); for r: WeakRef in Sim.born: var s: Sim = r.get_ref(); if s: s.emit = Callable(); s.forget()
+		print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t])
 	print("%d checks, %d failed, %d ms" % [n, fails, Time.get_ticks_msec() - t0]); quit(1 if fails else 0)
 const LONG := ["test_belt_view", "test_autopilot", "test_wrecks", "test_worm_ride", "test_water"]   ## these first, the longest last here, so that no process is left alone with one
 
@@ -378,6 +379,10 @@ func test_settled_square() -> void:
 		for j in range(-880, 881, 2): for i in range(-880, 881, 2): h.append(g.height(i, j)); r.append(int(g.is_rock(i, j)))
 		ok(absf(g.level - q[1]) < 1e-6, "seed %d: the water stands at %.6f" % [q[0], g.level]); ok(hash(h.to_byte_array()) == q[2], "seed %d: every height" % q[0]); ok(hash(r) == q[3], "seed %d: every rock" % q[0]); ok(hash([g.ores, g.deeps, g.wrecks, g.landmarks, g.outposts]) == q[4], "seed %d: what is found there" % q[0])
 	var t := Terrain.of(7); var up := 0; var wild := 0
+	var odd := 0; for x in range(-2060, 2061, 2): for z in [-2048, -2047, -1024, 0, 7, 2048]: odd += int(not is_finite(t.height(x, z)) or not t.nat.face(x, z).is_finite() or absf(t.height(x, z) - t.height(x + 0.01, z)) > 0.4)
+	ok(odd == 0, "the ground has no hole on its points or beyond its end: %d" % odd)
+	var r7 := RandomNumberGenerator.new(); r7.seed = 3; var between := []; for i in 200000: var x := r7.randf_range(-850, 850); var z := r7.randf_range(-850, 850); between.append(t.height(x, z)); between.append(t.nat.face(x, z))
+	ok(hash(between) == 4260187691, "nor does anybody stand a hair higher or lower between those points")
 	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
 	ok(up > 150, "cliffs shut the land in in the south and east, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
 ## Ships reach every place out there: from the harbour bay to each landing 24 m of water to both sides together and 4 m of it below, on every planet.

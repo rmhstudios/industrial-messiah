@@ -71,7 +71,7 @@ func test_keep_ground() -> void:
 			var q := Vector2(v.x, v.z) + Vector2(i, j) * 128.0 - Vector2.ONE * Terrain.HALF; var d := (q - m).abs()
 			if v.x > 0.0 and v.x < 128.0 and v.z > 0.0 and v.z < 128.0 and maxf(d.x, d.y) < half and absf(v.y - y) < 5.0: off = maxf(off, absf(v.y - y)); seen += 1
 	ok(seen > 0 and off < 0.001, "the view builds it again: %d points, off by %.3f" % [seen, off]); tv.free()
-	var c := Terrain.clean(5); ok(c != a and c.levelled.is_empty() and Terrain.of(5) == c, "a new world gets the planet as it was"); c.level_keep("og"); Terrain.drop_levelled(); ok(Terrain.of(5) != c, "and so does the next game")
+	var c := Terrain.clean(5); ok(c != a and c.levelled.is_empty() and Terrain.of(5) == c and c.nat.heights_bytes() == was.nat.heights_bytes() and c.level == was.level and [c.ores, c.deeps, c.wrecks, c.landmarks, c.outposts] == [was.ores, was.deeps, was.wrecks, was.landmarks, was.outposts], "a new world gets the planet as it was"); c.level_keep("og"); Terrain.drop_levelled(); ok(Terrain.of(5) != c, "and so does the next game")
 ## The hooks of bodies, eyes, blows and fliers, and where there is no keep they change nothing.
 func test_keep_hooks() -> void:
 	var t := Terrain.clean(5); var far := Vector3(100, t.height(100, 100), 100); var r := [far + Vector3(1, 0, 0), Vector3.ONE]

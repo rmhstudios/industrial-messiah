@@ -32,7 +32,7 @@ func setup(world: World) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
-	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid); _keeps()
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _bare(); _pool(); _built(); _opts(); w.terrain.relevelled.connect(_relaid)
 func _pool() -> void:
 	level = nat.level; _low = -99.0; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(24000, 24000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RGB8, fb)))
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -41,9 +41,10 @@ func _pool() -> void:
 ## A keep rose, fell or was raised again, or the ground under one was made level: what was made from the old heights is made again, and within standing
 ## walls nothing grows.
 var _stood := ""
+func _bare() -> void: _stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); nat.relaid(bare)
 func _relaid(where := Rect2()) -> void:
-	_stood = ",".join(w.terrain.walls.keys()); var bare := PackedFloat32Array(); for k: KeepWalls in w.terrain.walls.values(): bare.append_array([k.mid.x, k.mid.y, Keeps.N * Keeps.TILE * 0.5]); where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
-	nat.relaid(bare); nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
+	_bare(); for k: KeepWalls in w.terrain.walls.values(): where = where.merge(Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)) if where.has_area() else Rect2(k.mid, Vector2.ZERO).grow(Keeps.N * Keeps.TILE * 0.5)
+	nat.room(w.tv.traffic, 0, 1); _rooms(); _tall.update(Image.create_from_data(Terrain.N, Terrain.N, false, Image.FORMAT_RF, w.terrain.nat.heights_bytes()))
 	var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(Terrain.N / 2, Terrain.N / 2, false, Image.FORMAT_RGB8, fb)))
 	for k: Vector3i in _f:
 		var s := side(k.x) if GRASS.has(k.x) else float(LAYERS[k.x][0]); if where.has_area() and not where.grow(8.0).intersects(Rect2(k.y * s, k.z * s, s, s)): continue

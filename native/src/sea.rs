@@ -24,8 +24,10 @@ const HAVEN: [(P, P, f32, f32); 1] = [((-1668.0, -430.0), (-1540.0, -418.0), 38.
 /// The headland on which Babel lies.
 const HEAD: [(P, P, f32, f32); 2] = [((-1200.0, -1061.0), (-1516.0, -1061.0), 150.0, 120.0), ((-1516.0, -1061.0), (-1517.0, -1062.0), 172.0, 172.0)];
 
+/// Not `hypot`: that is slow and may answer a little differently on another machine, while all must have the same ground.
+fn root(a: f32, b: f32) -> f32 { (a * a + b * b).sqrt() }
 fn within(l: &[(P, P, f32, f32)], x: f32, z: f32) -> f32 {
-    l.iter().map(|(a, b, r, q)| { let (dx, dz) = (b.0 - a.0, b.1 - a.1); let t = (((x - a.0) * dx + (z - a.1) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0); lerp(*r, *q, t) - (x - a.0 - dx * t).hypot(z - a.1 - dz * t) }).fold(f32::MIN, f32::max)
+    l.iter().map(|(a, b, r, q)| { let (dx, dz) = (b.0 - a.0, b.1 - a.1); let t = (((x - a.0) * dx + (z - a.1) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0); lerp(*r, *q, t) - root(x - a.0 - dx * t, z - a.1 - dz * t) }).fold(f32::MIN, f32::max)
 }
 struct Shore { long: Noise, wide: Noise, small: Noise }
 impl Shore {
@@ -37,7 +39,7 @@ impl Shore {
         let head = |m: f32| smooth(90.0, 0.0, (z - m).abs()) * 70.0;
         let west = -1315.0 - x + c * 100.0 + a * 62.0 + b * 16.0 - head(125.0) - head(-125.0); let north = -1740.0 - z + c * 75.0 + a * 48.0 + b * 14.0;
         let mut s = west.max(north); s = s.min(-within(&HEAD, x, z) + b * 9.0 + a.max(0.0) * 34.0);
-        let mut high = 0.0; for (c, r, h) in ISLES { let on = r + a * r * 0.28 + b * 8.0 - (x - c.0).hypot(z - c.1); if on > -s { s = -on; high = h; } }
+        let mut high = 0.0; for (c, r, h) in ISLES { let on = r + a * r * 0.28 + b * 8.0 - root(x - c.0, z - c.1); if on > -s { s = -on; high = h; } }
         s = s.max(within(&HAVEN, x, z) + fine * 0.5); // the arm in the east winds a little, but not where it ends
         let turn = smooth(1450.0, 1600.0, x) * smooth(60.0, -160.0, z); let (u, v) = (x + self.long.at(x * 1.5 + 700.0, z * 1.5) * 55.0 * turn, z + a * 14.0 * turn);
         let open = within(&WATERS, u, v) + fine * 0.4 + a.max(0.0) * 26.0; if open > s && high == 0.0 { s = open; }
@@ -45,7 +47,7 @@ impl Shore {
     }
 }
 /// Metres of open sea to the nearest shore, below zero on land. Far from it in the settled square.
-pub fn offshore(seed: i64, x: f32, z: f32) -> f32 { if x.abs().max(z.abs()) <= INNER { return -999.0; } if open(x, z) && ISLES.iter().all(|(c, r, _)| (x - c.0).hypot(z - c.1) > r * 1.4 + 100.0) { return 999.0; } if far(x, z) { return -999.0; } let l = Shore::new(seed); l.at([l.wide.at(x, z), l.small.at(x, z), l.long.at(x, z)], x, z).0 }
+pub fn offshore(seed: i64, x: f32, z: f32) -> f32 { if x.abs().max(z.abs()) <= INNER { return -999.0; } if open(x, z) && ISLES.iter().all(|(c, r, _)| root(x - c.0, z - c.1) > r * 1.4 + 100.0) { return 999.0; } if far(x, z) { return -999.0; } let l = Shore::new(seed); l.at([l.wide.at(x, z), l.small.at(x, z), l.long.at(x, z)], x, z).0 }
 /// Surely sea or an island, whatever the noise says.
 pub fn open(x: f32, z: f32) -> bool { (x < -1590.0 || z < -1900.0) && within(&HEAD, x, z) < -20.0 }
 /// Surely land, and no beach either.

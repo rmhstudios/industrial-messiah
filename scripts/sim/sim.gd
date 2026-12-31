@@ -142,6 +142,7 @@ var heir: Sim                      ## the garden after this one, once it is ther
 var foul := false                  ## nobody can drink: the waters are blood, see the part `plagues`
 
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
+	if born != null: born.append(weakref(self))
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
 	terrain = Terrain.clean(s); spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
 	for i in Data.ERGS.size(): claims.append(i == 0)
@@ -215,6 +216,7 @@ func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
 func chief() -> P: return players.get(1, players.values()[0] if players else null)
 
+static var born = null   ## for tests: a list to be told of every one that is made, so that they can let go of them
 ## Its parts and it hold each other. A world that was only opened to look at it lets go of them, or it would stay in memory for good.
 func forget() -> void:
 	for q: Part in parts.values(): q.s = null

@@ -46,7 +46,7 @@ func level_keep(id: String) -> void:
 	relevelled.emit(where)
 ## For a new world: a planet of which nothing has been levelled. Whoever holds the old one keeps it as it is.
 static func clean(s: int) -> Terrain:
-	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
+	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache[s] = Terrain.new(s, _cache[s])
 	return of(s)
 ## A game is over: nobody after it gets ground that was made for it.
 static func drop_levelled() -> void:
@@ -63,7 +63,10 @@ static func _plan(s: int) -> Array:
 	var e := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); var o := _outpost(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), o.x, o.y])
 	return [s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e]
 
-func _init(s := 1) -> void:
+## from: another one of the same seed, whatever has been levelled there. Then nothing is reckoned again.
+func _init(s := 1, from: Terrain = null) -> void:
+	if from:
+		seed = s; nat = from.nat.untouched(); outposts = from.outposts.duplicate(); ores = from.ores.duplicate(true); landmarks = from.landmarks.duplicate(); deeps = from.deeps.duplicate(); wrecks = from.wrecks.duplicate(); _sea = from._sea; return
 	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
 	if _soon and _soon[0] == s: nat = _soon[1]; _soon = []
 	nat.generate.callv(_plan(s))

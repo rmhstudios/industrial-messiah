@@ -13,7 +13,7 @@ var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	frogs = [0.36, Vector3(8.8, 1.7, 42.4), Vector3(4.0, 0.3, 33.5), 55], locusts = [0.36, Vector3(-28, 2.4, 71), Vector3(-43, 3.4, 54), 60], darkness = [0.36, Vector3(-3, 1.75, 40), Vector3(-3, 1.3, 25), 65], blood = [0.36, Vector3.ZERO, Vector3.ZERO, 60], lampstand = [0.36, Vector3(-0.6, 1.5, 28.6), Vector3(-3, 1.0, 25), 45],
-	swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
+	flows = [0.36, Vector3.ZERO, Vector3.ZERO, 55], swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
 ## Flying cranes at work. Clock, frames before the picture, camera, look at, person (all from the crawler), field of view.
@@ -76,6 +76,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "sold":
 		var c := Vector2i((_flat(s) / Data.TILE).floor()); Stage.belt(s, "belt1", c, c + Vector2i(6, 0)); Stage.belt(s, "belt1", c + Vector2i(7, 0), c + Vector2i(7, 8))
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
+	if n in ["flows", "ui"]: Stage.flows(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "rest": Stage.base(s)
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n == "baskets": for q in [["shack", Vector2i(-8, 34)], ["silo", Vector2i(-14, 36)]]: Stage.put(s, q[0], q[1])
@@ -125,6 +126,7 @@ func start() -> void:
 	if a.shot == "works": _works(); return
 	if a.shot == "tiers": _tiers(); return
 	if a.shot == "sold": _sold(); return
+	if a.shot == "flows": _flows(); return
 	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if String(a.shot).begins_with("along"): _along(); return
@@ -940,6 +942,20 @@ func _linen() -> void:
 	p.pos = w.terrain.at(c + Vector2(-9, 0)); p.camera_owned = true; p.first_person = true; p._in = 1.0; p.yaw = 0.4; b.pos = w.terrain.at(c + Vector2(-9, 6)); w.hud.visible = true; await step.call(0.5); s.kill_player(me); await step.call(2.6); await snap.call("own"); p.command("use"); await step.call(0.3); await snap.call("woke"); get_tree().quit()
 ## `--shot sold`: somebody on your shoulder, in the air, in a stream, and you on theirs, all through the real rules. `--who 3,8` dresses the two,
 ## `--only carry,throw,bar,float,burrow` takes just those.
+## `--shot flows`: streams with a side that is first from above and near, and what is said of the one you look at.
+func _flows() -> void:
+	var p := w.player; cam = p.cam; w.hud.visible = false; p.control = false; var c := (_flat(Net.sim) / Data.TILE).floor() * Data.TILE + Vector2.ONE; var only := String(a.get("only", "")).split(",", false); var at := func(x: float, y: float, up: float) -> Vector3: return w.terrain.at(c + Vector2(x, y)) + Vector3.UP * up
+	p.pos = at.call(-8.0, 5.0, 0.0); get_viewport().disable_3d = true; while t < float(a.get("after", 12.0)): await get_tree().process_frame
+	for q: Array in [["over", at.call(-2.0, 13.0, 9.0), at.call(-2.0, 0.0, 0.0)], ["near", at.call(-3.0, 4.5, 2.6), at.call(-3.5, -1.0, 0.3)], ["look", at.call(-5.0, 3.0, 0.0), at.call(-5.0, 0.0, 0.3)]]:
+		if only.size() and not q[0] in only: continue
+		var eyes: bool = q[0] == "look"; p.camera_owned = eyes; p.first_person = eyes; p.control = eyes; w.hud.visible = eyes; cam.fov = 45
+		if eyes:
+			p.pos = q[1]; p.vel = Vector3.ZERO; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.5; var t0 := t
+			while t - t0 < 2.5: await get_tree().process_frame
+		else: cam.look_at_from_position(q[1], q[2])
+		get_viewport().disable_3d = false; for i in 6: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s %s" % [q[0], p.target.get("text", "")])
+	get_tree().quit()
 func _sold() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var who := String(a.get("who", "3,8")).split_floats(","); var only := String(a.get("only", "")).split(",", false)
 	var b := s.join(2, "Benjamin"); b.guise = Look.any(int(who[1])); Settings.profile.look = Look.to_text(Look.any(int(who[0]))); w.looks[2] = b.guise; w.ents.dress(w.my_id); var f: Feature = w.feature("carry")
@@ -1367,7 +1383,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1554,7 +1570,7 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, law = 0, law_none = 0, law_full = 0, law_change = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, refiner = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, law = 0, law_none = 0, law_full = 0, law_change = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
 const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "console", "console_small"]
 ## The page of the ledger after ten minutes of the factory, with the row of plates open and some fires out of ore.
 func _ledger_page(s: Sim) -> void:
@@ -1660,6 +1676,10 @@ func _ui() -> void:
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
+			elif q in ["eye", "parting", "meeting", "power"]:   # five goods, a side that is first, and what the defence draws
+				var fl := w.feature("flow"); for b: Factory.B in w.fac.all.values(): if b.kind == {eye = "sorter", parting = "splitter", meeting = "belt", power = "turret"}[q] and (q == "power" or q == "eye" or fl.forks(b)): h.machine = b; break
+				if h.machine: h.machine.filter = {eye = "!refined,residue,steel,feed,essence", parting = "1", meeting = "2", power = ""}[q]; h.open("machine")
+				else: print("UI %s: nothing of the kind stands here" % q)
 			elif q == "refiner":   # a refiner's fire: the usual recipes, the written ones, and under one the usual way elsewhere
 				for id in ["cast_gear", "iron_wire"]: s.techs[id] = true; if not id in w.st.techs: w.st.techs.append(id)
 				for b in w.fac.machines: if b.type == "smelter": h.machine = b

@@ -8,6 +8,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

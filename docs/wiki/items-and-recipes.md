@@ -38,7 +38,7 @@ Some goods have a use that the table does not show:
 
 | | |
 |---|---|
-| Manna fuel | Burns in burning bushes, 12 a minute |
+| Manna fuel | Burns in burning bushes, 12 a minute, 18 in [winter](seasons.md) |
 | Pots of manna | Burn in pillars of fire, 6 a minute |
 | Raw manna | Tames [beasts](beasts.md) |
 

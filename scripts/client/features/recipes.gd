@@ -76,7 +76,7 @@ func _dug(k: String) -> Control:
 func _uses() -> void:
 	var u := Reckon.uses(item); if u.values().all(func(l): return l.is_empty()): return
 	_part("Goes into"); var goods := []; var seen := []; for k in u.recipes: var o: String = Data.RECIPES[k].output.keys()[0]; if not o in seen: seen.append(o); goods.append(_good(o, "", Data.ITEMS[o].name))   # a writing makes what another recipe makes, too
-	_flow(goods + u.burns.map(func(k): return _house(k, 44, ", %s a minute" % num(Data.BUILDINGS[k].burn_rate)))); _flow(u.builds.map(func(k): return _house(k, 40, ", %d" % Data.BUILDINGS[k].cost[item])))
+	_flow(goods + u.burns.map(func(k): return _house(k, 44, ", %s a minute" % num(Data.BUILDINGS[k].burn_rate * w.feature("seasons").thirst(k))))); _flow(u.builds.map(func(k): return _house(k, 40, ", %d" % Data.BUILDINGS[k].cost[item])))
 	if u.raises: _part("Raises"); _flow(u.raises.map(func(k): return _house(k, 40)))
 func _flow(l: Array) -> void:
 	if l.is_empty(): return

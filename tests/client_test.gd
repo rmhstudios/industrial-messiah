@@ -680,6 +680,19 @@ func test_goal_list() -> void:
 	h._aim("build", "study"); h._aim("tech", "refining"); h._aim("buy", "harvester"); ok("Research %s first" % Data.TECHS.harvester.name in words.call(h.pin_card), "why it waits: %s" % [words.call(h.pin_card)]); h._aim("buy", "harvester"); ok(s.goals.is_empty() and not h.pin_card.visible, "none left")
 	h.cat = Data.CATS.find(Data.BUILDINGS.study.cat); h.open("build"); await frames(40); ok(h.win.find_children("*", "Button", true, false).any(func(q): return q.has_meta("also")), "flags: %s" % [h.cat]); var card: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("also"))[0]; card.get_meta("also").pressed.emit(); ok(s.goals.size() == 1 and s.goals[0][0] == "build" and h.win != null and card.get_meta("also").tooltip_text == "Drop goal", "the flag on a card, and the menu stays open: %s" % [s.goals]); h.close(); leave(w)
 ## A dream waits: beds say so. It stands before the eyes of the dreamer, not over a window nor over news, and is read again from the beginning after one.
+## The year on this side: the host says which season it is, the look glides into it, and what one reads says the same as the host's rules.
+func test_seasons() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("seasons"); var G: float = Data.SEASONS.glide
+	ok(f.now == "spring" and f.left == 3 and f.weights == Vector4(1, 0, 0, 0), "a world begins in spring: %s %d %s" % [f.now, f.left, f.weights])
+	s.parts.land.fix(1.0); var at := Vector2i(60, 60); var id := 1 << 20; for q in [["field", at], ["fold", at + Vector2i(7, 0)], ["generator", at + Vector2i(14, 0)]]: id += 1; w.placed([id, q[0], q[1], 0, 9.0, "", ""], false)
+	w.set_process(false); f.state({now = "winter", left = 2, ice = true}); var field: Factory.B = w.fac.of("field")[0]; var fold: Factory.B = w.fac.of("fold")[0]
+	ok(f.weights == Vector4(1, 0, 0, 0), "not at once"); f.step(G * 0.5); ok(f.weights.is_equal_approx(Vector4(0.5, 0, 0, 0.5)) and is_equal_approx(f.winter(), 0.5), "half way: %s" % f.weights); f.step(G); ok(f.weights == Vector4(0, 0, 0, 1), "there: %s" % f.weights)
+	ok(f.fallow(field) and not f.fallow(fold) and f.thirst("generator") == 1.5 and f.thirst("reactor") == 1.0 and f.title() == "Winter", "what rests and what eats more")
+	var farm = w.feature("farm"); ok("rests in winter" in farm.word(field) and not "rests" in farm.word(fold), "%s / %s" % [farm.word(field), farm.word(fold)]); w.stuck = {field.id: -7}; ok(w.trouble(field) == "rests in winter" and w.hud.signs().is_empty(), "it says so, and no sign stands over it all winter")
+	f.hello({now = "autumn", left = 1}); ok(f.weights == Vector4(0, 0, 1, 0), "at once for whoever comes in: %s" % f.weights); w.set_process(true); w.stuck = {}
+	s.days = 9; await seconds(1.5); ok(f.now == "winter" and f.left == 3 and s.parts.seasons.state().ice, "the host's word: %s %d" % [f.now, f.left]); ok("Winter" in w.hud.clock.text, "beside the clock: " + w.hud.clock.text)
+	w.hud.open("seasons"); await frames(3); var read: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Winter" in read and "3 days left" in read and Data.SEASONS.rows.spring.say in read, "the journal: %s" % read); w.hud.close()
+	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.free(); w = World.new(); add_child(w); w.setup(d); f = w.feature("seasons"); ok(f.now == "winter" and f.weights == Vector4(0, 0, 0, 1), "joining in the middle: %s %s" % [f.now, f.weights]); leave(w)
 func test_dream_seen() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("years"); w.set_process(false); w.player.dead = false
 	f.state({sleep = true}); ok(f.sleep and f.phase == "" and w.season("glass") == 1.0, "it waits")

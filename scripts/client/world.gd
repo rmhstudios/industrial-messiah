@@ -70,6 +70,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	temple = "res://scripts/client/features/temple.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
+	seasons = "res://scripts/client/features/seasons.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
@@ -314,6 +315,7 @@ func trouble(b: Factory.B) -> String:
 		-3: return "nothing chosen yet"
 		-5: return "no manna left in reach"
 		-6: return "nothing grows on withered land"
+		-7: return "rests in winter"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
@@ -521,7 +523,7 @@ var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the wo
 ## Before a whirlwind: 0 to 1, how much is to be seen of it coming, and how much of a storm it is by then.
 var omen := 0.0; const HERALD := 0.12
 ## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
-func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
+func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0)) * (1.0 - 0.6 * (features.seasons.winter() if features.has("seasons") else 0.0))
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return

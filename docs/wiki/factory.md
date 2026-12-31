@@ -157,8 +157,8 @@ There are no cables. All sources feed all machines. At the top right you read ho
 |---|--:|---|
 | Cottage | 40 | Always |
 | Wind flower | 24 | Up to 43 in a storm. 20 % more on living land, 20 % less on withered |
-| Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day |
-| Burning bush | 160 | 12 manna fuel a minute |
+| Great sunflower | 45 | Full from about 8:30 to 15:30, nothing at night, 30 % in a storm. About 18 on average over a day. A quarter more in [summer](seasons.md) |
+| Burning bush | 160 | 12 manna fuel a minute, 18 in [winter](seasons.md) |
 | Pillar of fire | 900 | 6 pots of manna a minute |
 
 The last two burn less when less power is asked for, down to 15 % of their fuel. Each holds 20 pieces of it.
@@ -190,7 +190,7 @@ At normal speed, with enough power and in the first [tier](tiers.md):
 | 60 pots of manna | 3 halls | 120 refined manna, 60 plates |
 | 60 manna fuel | 3 refineries | 120 residue, 60 water: 2 dew lilies |
 
-So the residue of four refineries lights five burning bushes, 800 kW. For any other line, divide what you need by the "A minute" column under [recipes](items-and-recipes.md#recipes).
+So the residue of four refineries lights five burning bushes, 800 kW, in [winter](seasons.md) only three. For any other line, divide what you need by the "A minute" column under [recipes](items-and-recipes.md#recipes).
 
 ## From ore to living water
 

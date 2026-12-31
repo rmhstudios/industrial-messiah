@@ -1,0 +1,32 @@
+<!-- from: scripts/sim/parts/seasons.gd scripts/client/features/seasons.gd native/src/factory.rs Data.SEASONS Data.YEARLY Data.season_of -->
+# Seasons
+
+A season lasts 3 garden days, about 72 minutes, and a year has four. A garden begins in spring. The season turns at midnight, and the look of the garden follows within a minute. Everybody is told when it turns, and a day before winter.
+
+<!-- data:seasons -->
+
+| Season | What it brings |
+|---|---|
+| **Spring** | Fields, vineyards and beehives grow half as fast again, and rivers carry you faster |
+| **Summer** | Great sunflowers give a quarter more |
+| **Autumn** | Every harvest of a field or vineyard is doubled |
+| **Winter** | Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and still water bears |
+
+<!-- /data -->
+
+The clock under the compass names the season. **Seasons** in the Journal says what each does and how many days this one has left.
+
+## Winter
+
+- [Wheat fields, vineyards and beehives](farming.md) rest. A field that rests says *rests in winter*. What had grown is kept, and what is ripe you can still take.
+- Sheepfolds go on, but they eat wheat, so lay some up in autumn.
+- [Burning bushes](factory.md#power) burn 18 manna fuel a minute, not 12. Pillars of fire do not change.
+- **Ice.** Still water freezes over and bears people, beasts, raiders and wheels. Nothing can be built on it. Running rivers never freeze. Whoever is under water when it freezes stands on it, and is in the water again when it thaws. There is no ice in the [flood](flood.md).
+
+## Spring and autumn
+
+- **Spring.** Rivers carry whoever is in them 1.6 times as fast, see [Moving fast](movement.md#swimming).
+- **Autumn.** A field or vineyard brings twice as much at every harvest. It counts when the harvest is brought in, not when it was sown.
+- The [seventh day](seventh-day.md) changes nothing about the seasons.
+
+In the covenant **Long summer** ([after the flood](flood.md#the-covenant)) it is always summer.

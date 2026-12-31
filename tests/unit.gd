@@ -2514,7 +2514,7 @@ func test_steady_eyes() -> void:
 func test_wordings() -> void:
 	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]], sample = Data.ITEMS.keys().map(func(k): return [k])}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])
-	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken", "bearer"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
+	for k in ["raid", "raid_won", "raid_lost", "party", "party_won", "robbed", "stronghold", "retaken"]: about[k] = range(Data.HOUSES.size()).map(func(i): return [i]) + [[]]
 	var bad := RegEx.create_from_string("[{}]|  | [,.;:!?]|\\b(\\w+) \\1\\b|\\b(the|a|an) (the|a|an)\\b|\\b(1|one) (talents|times|works)\\b|certain labourer|\\b(babel|gilead|messiah|eden|pison|gihon|hiddekel|euphrates|colossus|tower of)\\b"); var end := RegEx.create_from_string("^[A-Z].*[.!?]$"); var all := 0
 	for k: String in Verses.ROWS:
 		for who: String in ["Dana", "", " \n"]: for n: int in [1, 2, 20]: for data: Array in about.get(k, [["Old Tom"], [""], []]):
@@ -2522,7 +2522,7 @@ func test_wordings() -> void:
 			for t: String in l:
 				all += 1; var line := Verses.fill(t, Verses.words(k, who, data, n, 21)); var m := bad.search(line); if m or not end.search(line): ok(false, "%s: \"%s\" in: %s" % [k, m.get_string() if m else "", line])
 		# a thing may be one or many, with an article or without: nothing beside it may ask which
-		if not k.begins_with("raid") and k not in ["giant_lost", "bearer"]: for t: String in Verses.ROWS[k][1]: ok(RegEx.create_from_string("\\{what\\}[^.]*\\b(was|were|is|are|it|thereof)\\b|\\b(was|were|is|are|there was|a|the) \\{what\\}").search(t) == null, "one or many: " + t)
+		if not k.begins_with("raid") and k != "giant_lost": for t: String in Verses.ROWS[k][1]: ok(RegEx.create_from_string("\\{what\\}[^.]*\\b(was|were|is|are|it|thereof)\\b|\\b(was|were|is|are|there was|a|the) \\{what\\}").search(t) == null, "one or many: " + t)
 	ok(all > 5000, "%d lines" % all)
 	for c in Data.FRUIT.curses: var name: String = Data.FRUIT.curses[c].name; ok(not Verses.what("ate", ["", c]).contains(name.left(1) + name.substr(1)), "small letters: " + name)
 	var book := "\n".join(Verses.ROWS.values().map(func(q): return "\n".join(q[1])))
@@ -3617,7 +3617,7 @@ func test_old_world() -> void:
 func test_world_of_5() -> void:
 	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.5.4.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.5.4" and d.format == 5 and Sim.sound(d) and not Sim.strange(d), "a real save")
 	ok(d.techs.has("hooks"), "they knew the crook"); var s := Sim.from_save(d.duplicate(true)); d.techs.erase("hooks"); if not "hooks" in d.gear.get("*", []): d.gear["*"] = d.gear.get("*", []) + ["hooks"]   # now it is theirs instead of being known
-	var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
+	var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s as it was" % k)
 	ok(s.fac.count.cord == 3 and s.parts.cords.ties.size() == 2 and s.count_ents("harvester") == 1, "posts, cords and the harvester: %s %s" % [s.fac.count, s.parts.cords.ties])
 	s.fac.add("nest", Vector2i(20, 0), 0); run(s, 5.0); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.count.cord == 3 and t.parts.cords.ties == s.parts.cords.ties and t.fac.count.nest == 1, "and it goes on beside a nest"); t.forget()
 	var c: Vector2 = Strongholds.places(s.terrain)[0].at; var o := d.duplicate(true); var b: Array = o.buildings.filter(func(q): return q[1] == "cord")[0].duplicate(true); b[0] = 9000; b[2] = Factory.tile(s.terrain.at(c)); o.buildings.append(b); var u := Sim.from_save(o); u.join(1, "Ada", "00000000000000aa"); u.tick(); ok(not u.parts.strongholds.near(c, 1.0) and u.fac.at(b[2]) != null, "nobody holds ground they had built on"); s.forget(); u.forget()

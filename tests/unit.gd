@@ -7592,6 +7592,11 @@ func test_temple_stages() -> void:
 		var w := Sim.new(i); var n := 0; for y in range(-48, 33, 8): for x in range(-48, 33, 8): n += int(w.fac.can_place("temple", Vector2i(x, y)) == "")
 		free += int(n > 0); print("  temple: garden %d has %d places for it near home" % [i, n])
 	ok(free == 3, "there is room in every garden: %d of 3" % free)
+	# almost level: its floor lies flat, and the first step of the stair has to be low enough for a foot
+	var w := Sim.new(1); var steep := 0; for y in range(-60, 61, 4): for x in range(-60, 61, 4):
+		var lo := INF; var hi := -INF; for j in range(0, 17, 4): for i in range(0, 17, 4): var g := w.terrain.height((x + i) * Data.TILE, (y + j) * Data.TILE); lo = minf(lo, g); hi = maxf(hi, g)
+		var why: String = w.fac.can_place("temple", Vector2i(x, y)); if hi - lo > 1.2: steep += int(why == "Needs flat rock"); ok(why != "", "%.1f m uneven at %d, %d" % [hi - lo, x, y])
+	ok(steep > 0, "slopes are refused for being slopes, %d of them" % steep)
 
 ## Streams bring what it wants and not one more, whatever else lies on them, and nothing gets lost.
 func test_temple_stream() -> void:

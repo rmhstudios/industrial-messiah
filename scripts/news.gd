@@ -7,6 +7,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],

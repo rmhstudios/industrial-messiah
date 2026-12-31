@@ -7,7 +7,10 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["Joining says whose line fails", "Yours, the host's or the server that connects you. The host is told too."],
+		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
+		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
+		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
+		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
@@ -24,6 +27,7 @@ const ALL := [
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
 		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["Joining says whose line fails", "Yours, the host's or the server that connects you. The host is told too."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],

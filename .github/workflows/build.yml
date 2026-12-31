@@ -199,13 +199,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # Only on main, and only if nobody has said that these files pass: one machine for all of it, a quarter of an hour.
+  # Only on main, and only if nobody has said that these files pass. On one machine it took an hour, so five share it.
   test:
-    name: Tests nobody ran
+    name: Tests nobody ran (${{ matrix.part }})
     needs: built
     if: ${{ !cancelled() && github.event_name != 'pull_request' && !needs.built.outputs.tested }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false   # whoever mends it wants to see all that is broken
+      matrix: { part: [1/5, 2/5, 3/5, 4/5, 5/5] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -221,7 +224,7 @@ jobs:
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
-      - run: tests/all.sh
+      - run: tests/all.sh --part ${{ matrix.part }}
 
   # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
   # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.

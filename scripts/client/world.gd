@@ -66,6 +66,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
+	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
@@ -241,6 +242,8 @@ func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## What fat or lean years make of it, as Sim.season.
+func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
 func line_cost(type: String, path: Array) -> Dictionary:
 	if gratis: return {}

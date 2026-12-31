@@ -101,6 +101,7 @@ A thing is on the screen only while it matters.
 | Top left | The next step. Why, for its first 12 seconds | while the guide is on |
 | Top right | Compass, talents and the hour | always |
 | Round the compass | The [serpent](serpents.md) | from 15 %. The number from 75 % |
+| Under the hour | The key that shows everything, F1 | always |
 | Under the hour | Power drawn and made | while it is short, or while you build |
 | Bottom | Water | under half |
 | Bottom | Health and halo | while you are hurt or your sword is drawn |

@@ -252,7 +252,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 9
+const WIRE := 10
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
@@ -323,13 +323,13 @@ func _over(id: int, act: String, args: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p: p.seq += 1
 func send(act: String, args := []) -> int:
 	sent += 1
-	if sim: sim.request(1, act, args); _soon = true
+	if sim: sim.request(1, act, args); _soon = _soon or act != "flow"   # to look at something changes nothing, so nobody needs a new state for it
 	elif _linked(): _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
 	if sim == null: return
 	var id := multiplayer.get_remote_sender_id(); if _deaf.has(id): _over(id, act, args); return
-	sim.request(id, act, args); _soon = true
+	sim.request(id, act, args); _soon = _soon or act != "flow"
 ## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go,
 ## the Behemoth on whose deck they walk or 0, and if they like the weapon in hand (`Arms.byte`) and what only it is doing]. Up there place, yaw and eyes count from its hull: two machines never have it in quite the same place.
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.

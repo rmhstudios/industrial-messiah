@@ -209,11 +209,12 @@ func test_full() -> void:
 func _tap(g: Node) -> Dictionary:
 	var l := {msgs = [], ents = 0, people = 0, belts = 0, swift = 0, voice = 0}
 	g.message.connect(func(m, d): l.msgs.append([m, d])); g.ents.connect(func(_a, _b, _c, _d): l.ents += 1); g.people.connect(func(_a): l.people += 1); g.belts.connect(func(_a): l.belts += 1); g.swift.connect(func(_a, _b): l.swift += 1); g.voice.connect(func(_a, _b): l.voice += 1); return l
+## sec: by the wall and by the clock of the game, whichever takes longer. What fades goes by pictures, 60 to a second, and a busy machine makes fewer.
 func _within(sec: float, f: Callable) -> bool:
-	var end := Time.get_ticks_msec() + int(sec * 1000)
-	while Time.get_ticks_msec() < end:
+	var end := Time.get_ticks_msec() + int(sec * 1000); var left := int(sec * 60)
+	while Time.get_ticks_msec() < end or left > 0:
 		if f.call(): return true
-		await get_tree().process_frame
+		left -= 1; await get_tree().process_frame
 	return false
 ## ENet throws away what is not reliable as soon as the round trip gets uneven, and here that is the length of a picture: up to 97 of 100 were gone,
 ## for as long as the test ran. So these lines never slow down. Otherwise nothing comes, or what must not come seems to be held back.
@@ -530,6 +531,17 @@ func test_flow_windows() -> void:
 	press.call(Data.ITEMS[some[0]].name); r.go.call(0.1); ok(",".join(Factory.picks(s.fac.at(eye.pos).filter)) == ",".join(some.slice(1, 5)), "one taken out: %s" % s.fac.at(eye.pos).filter)
 	r.put.call("turret", Vector2i(20, 68)); r.go.call(0.1); var tower: Factory.B = w.fac.at(Vector2i(20, 68)); ok(Factory.group(tower) == 0, "an eye that watches is first"); h.machine = tower; h._rebuild(); press.call("Last"); r.go.call(0.1); ok(Factory.group(s.fac.at(tower.pos)) == 2 and Factory.group(tower) == 2, "and last if you want")
 	h.close(); _leave(r); w.queue_free(); await get_tree().process_frame
+## The card under the prompt about the machine one looks at.
+func test_readout() -> void:
+	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var h = w.hud; s.raid_t = 1e9; s.storm_t = 1e9; s.parts.land.fix(0.45)
+	var f: Factory.B = r.put.call("smelter", Vector2i(24, 60)); r.put.call("turbine", Vector2i(28, 60)); var c: Factory.B = r.put.call("crate", Vector2i(32, 60)); var wall: Factory.B = r.put.call("wall", Vector2i(36, 60))
+	s.request(1, "recipe", [f.id, "plate"]); s.fac.all[f.id].inv = {ore_fe = 50}; s.fac.all[c.id].inv = {plate = 120}; r.go.call(2.0)
+	var says := func(b: Factory.B) -> String: p.target = {b = w.fac.all[b.id], text = b.def.name} if b else {}; h._frame(0.6); return " ".join(h.readout.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text))
+	var t: String = says.call(f); var full := roundi(60.0 / Data.RECIPES.plate.time * Data.RECIPES.plate.output.plate * s.faith_boost()); ok(h.readout.visible and "→" in t and "%d a minute" % full in t and "Power %d kW" % -f.def.power in t, "a machine: %s" % t)
+	t = says.call(c); ok(h.readout.visible and "120 / 400" in t and not "a minute" in t, "another: %s" % t)
+	says.call(wall); ok(not h.readout.visible, "nothing to say of a wall")
+	says.call(f); says.call(null); ok(not h.readout.visible, "nor of nothing")
+	_leave(r); w.queue_free(); await get_tree().process_frame
 ## What lies on the ground under the hull means nothing to somebody on its deck: water, thorns, fruit, ore, beds, serpents.
 func test_deck_below() -> void:
 	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var a: Sim.P = s.players[1]; var c = r.f; var v = w.feature("village"); s.raid_t = 1e9; s.worm_cd = 1e9; for t in Data.TECHS: s.techs[t] = true

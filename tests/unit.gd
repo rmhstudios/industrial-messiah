@@ -521,6 +521,24 @@ func test_stream_reading() -> void:
 	for bad in [[], ["x"], [-1], [w.fac.home().id]]: w.request(1, "flow", bad)
 	ok(told_(c[1], "flow").size() == 1, "nothing else flows")
 
+func test_gauge() -> void:
+	var s := sim(); var f := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.set_recipe(f, "plate"); f.inv = {ore_fe = 4000}; s.fac.add("belt1", Vector2i(10, 12), 1); var c := s.fac.add("crate", Vector2i(10, 13), 0)
+	var full: float = 60.0 / Data.RECIPES.plate.time * Data.RECIPES.plate.output.plate * s.faith_boost(); s.fac.tick(Data.TICK); var g := s.fac.nat.gauge(f.id); ok(g.size() == 7 and absf(g[0] - full) < 0.1 and absf(g[1] - full) < 0.1, "exact from the first tick on: %s of %.1f" % [g, full])
+	run(s, 30); g = s.fac.nat.gauge(f.id); ok(absf(g[0] - full) < 0.5 and absf(g[1] - full) < 0.1 and g[2] == Data.BUILDINGS.smelter.power and g[3] == 1.0 and g[4] > 0.0 and g[4] < 1.0 and g[5] == 1.0 and g[6] == 0.0, "at full power: %s" % g)
+	var w := s.fac.add("turbine", Vector2i(30, 10), 0); s.storm = 0.0; s.fac.tick(Data.TICK); ok(s.fac.nat.gauge(w.id)[2] == Data.BUILDINGS.turbine.power and s.fac.nat.gauge(w.id)[3] == 1.0, "a wind flower gives %s" % s.fac.nat.gauge(w.id))
+	var bows := []; for i in 8: bows.append(s.fac.add("harpoon", Vector2i(30 + i * 3, 20), 0))
+	for b: Factory.B in bows: s.fac.set_filter(b, "normal")
+	c.inv = {}; run(s, 200); g = s.fac.nat.gauge(f.id); ok(g[3] < 0.6 and absf(g[0] - full * g[3]) < 1.0 and absf(g[1] - full) < 0.1, "short of power: %s" % g)
+	for b: Factory.B in bows: s.fac.remove(b)
+	f.inv = {}; run(s, 90); g = s.fac.nat.gauge(f.id); ok(g[0] < full * 0.1 and absf(g[1] - full) < 0.1, "starved, the mean falls and the best stays: %s" % g)
+	s.fac.set_recipe(f, "wire"); ok(s.fac.nat.gauge(f.id)[0] == 0.0 and s.fac.nat.gauge(c.id).size() == 7 and s.fac.nat.gauge(999999).is_empty(), "another recipe starts anew")
+	var q := crew_(["A", "B"]); var u: Sim = q[0]; var m := u.fac.add("smelter", Vector2i(10, 10), 0); m.inv = {ore_fe = 5, ore_cu = 9}; u.request(1, "flow", [m.id]); var said := told_(q[1], "flow")
+	ok(said.size() == 1 and said[0][2] == 1 and said[0][1].size() == 5 and said[0][1][0] == m.id and said[0][1][1].size() == 7 and said[0][1][2] == PackedInt32Array([Data.IDX.ore_cu, 9, Data.IDX.ore_fe, 5]) and said[0][1][3].is_empty() and said[0][1][4] == 14, "only who asks, the largest first: %s" % [said])
+	for bad in [[], ["x"], [-1], [999999], [u.fac.home().id]]: u.request(1, "flow", bad)
+	ok(told_(q[1], "flow").size() == 1, "the hub says nothing")
+	var v := farm_sim([["field", Vector2i(10, 10)]]); var e: Factory.B = v.fac.of("field")[0]; e.inv = {water = 400}; grow(v, 20.0); var k: float = 60.0 / Data.RECIPES.wheat.time * Data.RECIPES.wheat.output.wheat; g = v.fac.nat.gauge(e.id)
+	ok(absf(g[1] - k) < 0.1 and g[0] > 0.5 and g[0] <= k + 0.1 and g[4] > 0.0, "a field: %s of %.1f" % [g, k])
+
 func test_chain() -> void:
 	# port(raw) -> refinery -> seller, powered: 30 refined a minute
 	var s := sim(); var pt := s.fac.add("port", Vector2i(10, 11), 0); pt.filter = "raw_spice"

@@ -2137,8 +2137,9 @@ func test_favourites() -> void:
 func _hover(at: Vector2, press := 0) -> void:
 	var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; get_viewport().push_input(m, true)
 	if press: for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = press; e.pressed = down; e.position = at; e.global_position = at; get_viewport().push_input(e, true)
+## Without the guide: its next step makes the window anew, whenever that comes.
 func test_build_search() -> void:
-	var was: Variant = Settings.profile.favourites; Settings.profile.favourites = []; var on := Pad.on; Pad.on = false; var w := world(true); await frames(3); var h = w.hud; var p := w.player; p.control = true; h._state(); await frames(40); h.open("build"); await seconds(0.8); var s: Favourites = h._shelf(); var win: Control = h.win
+	var was: Variant = Settings.profile.favourites; Settings.profile.favourites = []; var on := Pad.on; Pad.on = false; var guide: bool = Settings.v.guide; Settings.v.guide = false; var w := world(true); await frames(3); var h = w.hud; var p := w.player; p.control = true; h._state(); await frames(40); h.open("build"); await seconds(0.8); var s: Favourites = h._shelf(); var win: Control = h.win
 	ok(s._say.text != "" and s._tab.visible and s._cards.is_empty(), "it says how, and no card is made for nothing"); _tap(KEY_SLASH); _tap(KEY_SLASH, false); ok(s.edit.is_editing() and s.edit.text == "", "ready to type")
 	s.edit.text = "gran"; s.look("gran"); await frames(20); ok(s.list == ["silo"] and s._cards.keys() == ["silo"] and s.found.visible and not s._tab.visible and h.win == win, "one card, in the same window: %s" % [s.list]); var card: Control = s._cards.silo
 	s.look("wa"); await frames(20); ok(s.list[0] == "panel" and not card.visible and s.found.get_child(0) == s._cards.panel, "the best first: %s" % [s.list]); s.look("gran"); await frames(2); ok(s._cards.silo == card and card.visible, "kept, not made again"); s.look("zzz"); ok(s._none.visible, "nothing is called that")
@@ -2148,7 +2149,7 @@ func test_build_search() -> void:
 	_hover(Vector2(2, 2)); _tap(KEY_2); _tap(KEY_2, false); ok(h.win == null and p.build == "smelter", "its number builds it: " + p.build); p.control = true; p.weapon = 2; _tap(KEY_1); _tap(KEY_1, false); ok(p.build == "wall" and p.weapon == 2, "and the next, while placing"); _tap(KEY_3); _tap(KEY_3, false); ok(p.weapon == 0, "a free number is what it was"); h._hint(); ok("{favourite}" in h.hint.text, "told while placing")
 	p.set_build(""); _tap(KEY_1); _tap(KEY_1, false); ok(p.weapon == 1 and p.build == "", "with nothing in hand it is the sword"); w.st.techs = []; w.st.gifts = {}; Favourites.put(2, "silo"); p.set_build("wall"); _tap(KEY_3); _tap(KEY_3, false); ok(p.build == "wall", "not what nobody has learnt")
 	h.open("build"); await frames(40); Pad.on = true; await frames(3); Pad._focus(h.win.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("building", "") == "shack")[0]); Pad._menu("x"); ok(Favourites.at(3) == "shack", "X on a controller: %s" % [Favourites.all()]); ok("{x}" in Pad.view._says(h.win), "and it is told"); Pad._menu("x"); ok(Favourites.of("shack") == -1, "out again")
-	Pad.on = on; h.close(); await frames(1); Settings.profile.favourites = was; leave(w)
+	Pad.on = on; h.close(); await frames(1); Settings.profile.favourites = was; Settings.v.guide = guide; leave(w)
 ## The picture of a good says its name wherever it is, and does not stand in the way of the button under it.
 func test_chip_name() -> void:
 	var on := Pad.on; Pad.on = false; var hits := []; var b := UI.button("", func(): hits.append(1)); b.size = Vector2(80, 80); var top := CanvasLayer.new(); top.layer = 99; add_child(top); top.add_child(b); var row := UI.h(4); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.set_anchors_preset(Control.PRESET_FULL_RECT); b.add_child(row); var c := UI.Chip.make("gear", 40); row.add_child(c); await frames(3)

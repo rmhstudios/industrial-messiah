@@ -63,6 +63,6 @@ In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
 
 ## When you cannot
 
-You only walk, jump and climb while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
+You only walk, jump and climb while both your hands are full, while a friend holds you, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
 
 [Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope, on a [scarlet cord](scarlet-cords.md) or while you swim.

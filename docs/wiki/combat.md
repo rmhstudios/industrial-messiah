@@ -47,7 +47,7 @@ This begins once you have won your first raid.
 
 ## Health
 
-You have 100 health. It comes back by 6 a second once you have not been hurt for 6 seconds, but not while you are out of water. See [Staying alive](staying-alive.md).
+You have 100 health. It comes back by 6 a second once you have not been hurt for 6 seconds. See [Staying alive](staying-alive.md).
 
 ## Halo
 

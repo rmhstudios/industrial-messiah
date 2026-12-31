@@ -47,7 +47,7 @@ Gifts add up and never end. Each comes at most twice, and none comes a second ti
 
 ## Curses
 
-A curse lasts 20 minutes of play and hits the whole crew. It is shown beside your gauges with the time left.
+A curse lasts 20 minutes of play and hits the whole crew. It is shown at the bottom of the screen with the time left.
 
 - It waits while the [seventh day](seventh-day.md) is kept, and does nothing in that time.
 - Several curses can run side by side, and their effects multiply.

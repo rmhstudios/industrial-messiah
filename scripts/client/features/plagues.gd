@@ -41,7 +41,7 @@ func guard(down: bool) -> bool:
 	if down: _let_go()
 	return down
 func hint() -> String:
-	if w.player.decked(): return "You can let them go on the ground"
+	if w.player.decked(): return "Let them go on the ground"
 	return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _way[1] == "Edge" else "To the water")
 func goal() -> Array: return _way if mine and not _away(w.player.p2()) else []
 ## Does that lampstand burn, as far as nobody took its power?
@@ -256,7 +256,7 @@ func line() -> String:
 	match seen.kind:
 		"frogs": var k := frogs.values().filter(func(f): return not f.head).size(); t = ["Frogs", "%d left" % k] if k else ["Frogs"]
 		"locusts": t = ["Locusts", "driven off %d of %d" % [n, D.locusts.driven]]
-		"darkness": t = ["Darkness", "the lampstands have no power" if not w.fac.of("lampstand").is_empty() and w.fac.of("lampstand").all(func(b): return w.fed(b) <= 0.3) else "%d of %d lampstands burn" % [n + _new(), D.darkness.stands]]
+		"darkness": t = ["Darkness", "lampstands lack power" if not w.fac.of("lampstand").is_empty() and w.fac.of("lampstand").all(func(b): return w.fed(b) <= 0.3) else "%d of %d lampstands burn" % [n + _new(), D.darkness.stands]]
 		"blood":
 			var k: int = seen.springs.size(); t = ["Blood", "%d of %d springs healed" % [range(k).filter(healed).size(), D.blood.springs]]; if wood(): t.append("%d wood" % wood())
 	t.append(UI.clock(ceilf(_left))); return "   ·   ".join(t)

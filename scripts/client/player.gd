@@ -20,6 +20,7 @@ var bound := false          ## no running, fighting, building, dodging
 var manner := 0             ## this action instead of the chosen one, with empty hands
 var guide := Callable()     ## func(dt: float) -> void: moves `pos` and `body_yaw` instead of `_physics`
 var focus := Vector3.INF    ## what the camera follows instead of `pos`, from outside
+var film: Object; var filmed := false   ## a scene is over your view, see Scene. filmed: you are seen from outside, whole
 var tumbling := false       ## through the air without a say in it, see `fling`
 var swims := false          ## no ground under the feet, see `_swim`
 var _low := 0.0            ## 1: you lie there as a body, seen from above, below the words in the middle
@@ -35,16 +36,16 @@ func _exit_tree() -> void: Pad.point(false)
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT: sky.let_go()
 func key(a: String) -> bool: return control and Binds.down(a)
 ## The four keys to walk with: x to the right, y back.
-func keys() -> Vector2: return Vector2(float(key("walk_right")) - float(key("walk_left")), float(key("walk_back")) - float(key("walk_on")))
+func keys() -> Vector2: return Vector2(float(key("right")) - float(key("left")), float(key("back")) - float(key("forward")))
 ## The same for either device. A stick pressed in keeps you running until you stop.
 func held(a: String) -> bool:
 	if a in ["run", "jump", "sneak", "kneel"] and sky.on(): return false   # they move the eye and not the body
 	match a:
-		"run": return key(a) or control and _run
-		"jump": return key(a) or control and Pad.held("jump")
-		"sneak": return key(a) or control and Pad.held("sneak")
-		"kneel": return key(a) or control and Pad.held("sneak") and Pad.held("run")
-		"use": return key(a) or control and Pad.held("use")
+		"run": return key("run") or control and _run
+		"jump": return key("jump") or control and Pad.held("jump")
+		"sneak": return key("sneak") or control and Pad.held("sneak")
+		"kneel": return key("kneel") or control and Pad.held("sneak") and Pad.held("run")
+		"use": return key("use") or control and Pad.held("use")
 		"climb": return key("jump") or control and Pad.held("jump")
 		"descend": return key("sneak") or control and Pad.held("sneak")
 		"hurry": return key("run") or control and _run
@@ -66,7 +67,7 @@ var shut := false            ## the door of the ark has fallen to: until the new
 ## Fallen, in a belly or behind that door: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
-func drop_deeds() -> void: act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
+func drop_deeds() -> void: only = 0; act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims
 ## In water one may go under in, with free hands and light feet. In the flood everybody stays on top.
@@ -84,27 +85,69 @@ func decked() -> bool: return on > 0 and seat == Sim.WALKS
 func _unhandled_input(e: InputEvent) -> void:
 	if not control or sky.input(e): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: turn_by(e.relative)
-	elif e is InputEventKey or e is InputEventMouseButton:
-		var a := Binds.of(e); var again := e.is_echo(); if e is InputEventKey and e.pressed and not again: _secret(e.physical_keycode)
-		match a:
-			"hit" when not again:
-				if e.pressed: _press()
-				else: _release()
-			"guard" when not again:
-				_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
-			"closer", "farther": if e.pressed: _away(0.9 if a == "closer" else 1.1)
-			"hit", "guard", "": pass
-			_: if e.pressed and not again and Binds.kind(a) != Binds.WINDOW: command("turn_back" if a == "turn" and e.shift_pressed and Binds.code(e) != KEY_SHIFT else a)
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: _press()
+			else: _release()
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
+		elif e.button_index == MOUSE_BUTTON_MIDDLE:
+			if e.pressed: command("copy")
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
+		elif e.pressed: _deed(e)
+	elif e is InputEventKey and e.pressed and not e.echo: _secret(e.physical_keycode); _deed(e)
+func _deed(e: InputEvent) -> void:
+	var deed := Binds.action(e)
+	match deed:
+		"view": see(not seeing())
+		"sword": _take(1)
+		"tool": _take(2)
+		"hands": _take(0)
+		"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll": command(deed)
+		_: if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]: command(deed)
 
 func turn_by(v: Vector2) -> void: var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - v.x * s, -PI, PI); pitch = clampf(pitch - v.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
-const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
-func _take(q: int) -> void: if not idle(): weapon = q
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]
+func _take(q: int) -> void:
+	if idle(): return
+	if q == 1 and weapon == 1 and hands() and _other(): place = 1 - place
+	if q == 1 and (weapon != 1 or _other()): Sfx.play(wielded() + "_draw", pos)
+	weapon = q
+# ---- the weapon in hand, see features/arms.gd. The key of the blade takes it up, and again changes between the two that are carried
+var place := 0; var stage := 0; var only := 0; var parried_at := -1e9
+var _blow := 0.0; var _struck := -1e9; var _beat := NativeTempo.beats(1, 0, 1); var _chain := 0.0; var _pushed := true; var _clock := 0.0
+const LANDS := 0; const NEXT := 1; const DONE := 2; const PUSH := 5; const SPEED := 6; const RAISE := 7; const BOUND := 3; const FREE := 4   ## places in NativeTempo.beats
+func _other() -> bool: return w.feature("arms").held(w.my_id, 1) != ""
+## -- what only the weapon in hand can, see Data.WEAPONS. `only` goes with the pose while it is going on: the spear set against the ground, or the stroke of its own
+const STRIKE := 2   ## a stroke of its own, `Arms.SPEAR_SET` is the other kind
+var _special := false; var _dash_wanted := false
+func only_press() -> void:
+	if not control or idle() or shut or dead or sky.on() or weapon != 1 or build != "" or not hands(): return
+	if only == Arms.SPEAR_SET: only = 0; return
+	if not _may_strike(): return
+	var n := wielded()
+	if n == "abishai" and grounded and act == 0: only = Arms.SPEAR_SET; Sfx.play("abishai_draw", pos)
+	elif n != "abishai" and (n != "sword" or w.ents.now - parried_at <= Data.ARMS.after): attack(true, true)   # the thrust only answers a parry
+## The weapon has you: neither the dash nor anything else cuts this part of a blow short, see NativeTempo.beats.
+func _bound() -> bool: return act in [Figures.LIGHT, Figures.HEAVY] and act_t >= _beat[BOUND] and act_t < _beat[FREE]
+## The spear stays set only while you stand behind it.
+func _still_set() -> bool: return act == 0 and dodge_t <= 0.0 and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
+func wielded() -> String:
+	var a: Feature = w.feature("arms"); var n: String = a.held(w.my_id, place); return n if n else a.held(w.my_id, 0)
+## The byte that goes with the pose.
+func arm() -> int: return w.feature("arms").byte(w.my_id, place) if tool() == 1 else 0
 func command(a: String) -> void:
-	if a in DEEDS and idle() or shut and not a in ["vote", "sight"]: return
+	if a in DEEDS and idle() or shut and a != "vote": return
+	Settings.learn(a)
 	match a:
+		"overview" when Pad.on and rmb and weapon == 1: only_press()   # on a controller the key of the weapon is the same stick, while the guard is up
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
-		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+		"trowel": w.command(a)
+		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
+		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play(wielded() + "_draw", pos)
+		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play(wielded() + "_draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
 		"use": _use()
 		"auto":
@@ -115,15 +158,14 @@ func command(a: String) -> void:
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
 		"overview": if not only_eyes(): sky.show(not overview)
-		"sight": see(not seeing())
-		"sword", "tool", "bare_hands": _take({sword = 1, tool = 2, bare_hands = 0}[a])
-		"run", "sneak", "kneel", "talk", "walk_on", "walk_back", "walk_left", "walk_right": pass   # looked at every frame
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and stands() and not tumbling and not guide.is_valid() and not sky.on(): _jump()
 		"roll" when sky.on(): pass
 		"roll":
-			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims): _dash()
+			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims):
+				if _bound(): _dash_wanted = true
+				else: _dash()
 			else: w.hud.gasps()
 		_: var f: Feature = w.command(a); if f: _kept[a] = f
 
@@ -150,10 +192,11 @@ func enough() -> void:
 # ---------------------------------------------------------------- controller
 const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
 func pad_mode() -> String:
-	if vehicle: return "drive" if w.ents.view.get(vehicle, {}).get("kind", "") == "harvester" else "fly"
+	if vehicle: return {harvester = "drive", dove = "soar", eagle = "soar"}.get(w.ents.view.get(vehicle, {}).get("kind", ""), "fly")
 	if worm: return "ride"
 	var f: Feature = w.busy() if build == "" and not removing else null; if f and f.pad_mode(): return f.pad_mode()
-	return "place" if build != "" else ("remove" if removing else "foot")
+	if build != "": return "plan" if w.feature("trowel").choosable(build) else "place"
+	return "remove" if removing else "foot"
 func pad_do(a: String, press: bool, b := "") -> void:
 	if press and CODE.has(b): _secret(CODE[b])
 	if not control: return
@@ -169,7 +212,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## Something comes into your hands: what they did so far ends.
-func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false
+func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false; _lay_down()
+func _lay_down() -> void: var t = w.feature("trowel"); if t: t.away()
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
@@ -196,6 +240,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
+	_lay_down()
 	if decked() and not t in Data.DECK_MAY: t = ""
 	build = t if stands() and not bound and not swims and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
@@ -216,22 +261,44 @@ func _release() -> void:
 			var no := _blocked(false) if path.size() > 1 and build.begins_with("belt") else ""   # the host would turn and replace the streams it meets
 			if no: w.hud.toast(no, "bad")
 			elif decked(): w.feature("village").lay()
-			elif path.size() > 1: w.guess.act("line", [build, path])
-			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
+			elif path.size() > 1: w.guess.act("line", [build, path] + w.feature("copy").more(build))
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]] + w.feature("copy").more(build))
 			if no == "": gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
-	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
+	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
 	lmb = false
-var MEETS := NativeFigures.meets(); var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
-func attack(heavy: bool) -> void:
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = MEETS.y if heavy else MEETS.x; body_yaw = yaw; Sfx.play("swing_heavy" if heavy else "swing", pos)
-	if not heavy: _lunge(3.4)
-
+var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
+## Nothing in hand is at work, or the quick blow is far enough along for the next.
+func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
+func attack(heavy: bool, special := false) -> void:
+	_special = special; only = STRIKE if special else 0
+	var n := wielded(); var d: Dictionary = Data.WEAPONS[n]; var quick := 5 if n == "fang" else 3
+	stage = (stage + 1) % quick if not heavy and _clock - _struck < _blow else 0
+	_beat = NativeTempo.beats(d.num, 4 if special else 3 if heavy else stage if stage < 3 else stage + 2, w.feature("arms").tier(w.my_id, n));
+	if special: _beat[NEXT] = maxf(_beat[NEXT], float(d.slow) + 0.24)   # it spares the wind-up, so it comes no more often than a held blow
+	_struck = _clock; _blow = _beat[NEXT] + 0.5
+	# The one before is still being drawn: the others are told of a breath between the two, or they would see one blow that never ends.
+	if act == Figures.LIGHT: _chain = 0.07
+	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)
+	if me and anim & 31 == Figures.LIGHT and not heavy: w.figs.nat.restart(me.fig)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
+	if _pushed and not heavy: _lunge(_beat[SPEED])
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); w.blow(pos, fwd()); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+	var n := wielded(); var blow := 4 if _special else 3 if heavy else mini(stage, 2); var hits: Array = w.ents.cut(heavy, yaw, n, blow); Net.send("attack", [heavy, yaw, hits, w.ents.turned, n, blow]); w.blow(pos, fwd())
+	if n == "breaker": _ground(heavy)
+	if hits: Sfx.play(n + "_hit", w.terrain.at(p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.5) + Vector3.UP)
+	trauma = maxf(trauma, (0.05 if hits else 0.0) + (0.05 if heavy else 0.0) + (0.07 if n == "breaker" else 0.0))
+	_lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+## The head of the rock breaker comes down: the ground cracks and dust stands.
+func _ground(heavy: bool) -> void:
+	for i in 3 if heavy else 1:
+		var at: Vector3 = w.terrain.at(p2() + Vector2(-sin(yaw), -cos(yaw)) * (1.9 + i * 1.9)); if absf(at.y - pos.y) > 1.5: return
+		w.fx.burst("land", at); w.tv.stamp(at, yaw + i * 1.3, 0.9, 0.7, 0.09, 0.04)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
-func guard(from: Vector2) -> String: return met(from, p2(), yaw, block_t if shields() else -1.0)
+func guard(from: Vector2) -> String:
+	var r := met(from, p2(), yaw, block_t if shields() else -1.0); if r == "parry": parried_at = w.ents.now
+	return r
 func shields() -> bool: return anim & 31 == Figures.BLOCK
 ## up: seconds since the blade was raised, below zero while it is not.
 static func met(from: Vector2, at: Vector2, yaw_: float, up: float) -> String:
@@ -285,7 +352,7 @@ func launch(b: Factory.B) -> void:
 
 func wish() -> Vector3:
 	if sky.on(): return Vector3.ZERO
-	var m := Pad.move() if control else Vector2.ZERO; var q := keys(); var x := q.x + m.x; var z := q.y + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
+	var m := Pad.move() if control else Vector2.ZERO; var q := keys(); var v := Vector3(q.x + m.x, 0, q.y + m.y).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
 ## Walls stand on the edge nearest to where you look. While you draw a line they keep to the side it began with.
 func _wall_at(p: Vector3) -> Array:
 	var t := Factory.tile(p); var f := Vector2(p.x * 0.5 - t.x, p.z * 0.5 - t.y); var best := []; var bd := 9.0
@@ -302,7 +369,7 @@ func surface(p: Vector3, step := Solid.STEP) -> Array:
 	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b and not b.data.has("xf"): b = null
 	if b and b.kind == "belt": g = maxf(g, b.data.xf.origin.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40))   # you wade in a stream and step up on its banks
-	var s: Vector2 = solid.ground(p, step); g = maxf(g, s.x); return [g, b, true] if s.y > 0.0 else [g, b]
+	var s: Vector2 = solid.ground(p, step); g = KeepWalls.floor_at(w.terrain, p, step, maxf(g, s.x)); return [g, b, true] if s.y > 0.0 else [g, b]
 
 ## Height of the ground or of a mosaic floor there, whatever stands on it.
 func _low_at(p: Vector3) -> float: var k: float = w.fac.deck(p); return maxf(w.terrain.height(p.x, p.z), -INF if is_nan(k) else k)
@@ -521,7 +588,8 @@ func _bed(was: Vector3, to: Vector3, f: float, free: bool, h: float) -> void:
 	pos = to; _low_ = f
 ## What the legs make of a wish, the same on the ground and on the deck. up: metres it rises within the next one. floor, wall: the way out of what is touched.
 func _stride(dt: float, wd: Vector3, sp: float, up: float, floor_ := Vector3.UP, wall := Vector3.ZERO, turn := 0.0) -> void:
-	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
+	if only == Arms.SPEAR_SET: sp *= 0.1
+	elif act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	_best_ = sp; if grounded: sp /= 1.0 + maxf(0.0, up) * 1.1
 	dodge_t = maxf(0.0, dodge_t - dt); if not grounded and floor_ == Vector3.UP: floor_ = Vector3.ZERO
@@ -563,12 +631,12 @@ func _mouth(a: Vector3, b: Vector3) -> bool:
 ## as high as it was for the way along the ground before. Else an edge one just came over is a wall after a fall of a few centimetres, and one is in it.
 func _rise(by: float) -> float:
 	if by > 0.0 and feet.loose == 0:
-		var most := maxf(solid.head(pos) - Solid.TALL - pos.y, 0.0); if by > most: by = most; vel.y = 0.0
+		var most := maxf(KeepWalls.head_at(w.terrain, pos, solid.head(pos)) - Solid.TALL - pos.y, 0.0); if by > most: by = most; vel.y = 0.0
 	pos.y += by; return Solid.STEP + maxf(0.0, -by)
 ## Along the ground, sliding along whatever is in the way. Says which ways were free, as 1 or 0.
-func _slide(mv: Vector3) -> Vector3: var r := _past(feet.go(pos, mv, _low_at(pos), w.ents.now)); pos = r[0]; return r[1]
+func _slide(mv: Vector3) -> Vector3: var r := _past(KeepWalls.body(w.terrain, pos, feet.go(pos, mv, _low_at(pos), w.ents.now))); pos = r[0]; return r[1]
 ## The same for a body at `from`, whoever it belongs to: [where it comes to, which ways were free]. Caught in something solid nothing holds it.
-func slid(from: Vector3, mv: Vector3) -> Array: return _past(feet.by(from, mv, 2 if solid.caught(from, Solid.STEP) else 0))
+func slid(from: Vector3, mv: Vector3) -> Array: return _past(KeepWalls.body(w.terrain, from, feet.by(from, mv, 2 if solid.caught(from, Solid.STEP) else 0)))
 ## Round what grows and stands about.
 func _past(r: Array) -> Array:
 	var at: Vector3 = r[0]; var free: Vector3 = r[1]; var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
@@ -602,10 +670,14 @@ var _slip := Vector3.ZERO
 ## What the body does with it. drop: how far the feet are above the floor.
 func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> void:
 	var before := act_t; act_t += dt * w.slow
-	if act == Figures.HEAVY and before < 0.27 and act_t >= 0.27: w.tempo.strike(5); _lunge(6.0)   # the breath before it falls
+	_clock += dt * w.slow; _chain = maxf(0.0, _chain - dt)
+	if act == Figures.HEAVY and before < _beat[RAISE] and act_t >= _beat[RAISE]: w.tempo.strike(5)   # the breath before it falls
+	if act in [Figures.LIGHT, Figures.HEAVY] and not _pushed and act_t >= _beat[PUSH]: _pushed = true; _lunge(_beat[SPEED])
 	if _due >= 0.0 and act and act_t >= _due: _due = -1.0; _cut(act == Figures.HEAVY)
 	do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
-	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62 or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
+	if act in [Figures.LIGHT, Figures.HEAVY] and act_t > _beat[DONE] or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
+	if only == STRIKE and act != Figures.HEAVY or only == Arms.SPEAR_SET and not _still_set(): only = 0
+	if _dash_wanted and not _bound(): _dash_wanted = false; command("roll")
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
@@ -620,6 +692,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
 	if weapon == 2 and not mining and on == 0: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
+	if a == Figures.WIND and anim & 31 != a: w.ents.drawn(yaw)
 	anim = manner if manner else a | (tool() << 5); if lmb: lmb_t += dt
 	mine_t = mine_t + dt if mining else 0.0
 	if mining and fmod(mine_t + 0.17, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos); w.blow(pos, fwd())
@@ -667,15 +740,15 @@ var _rel := Vector3.INF   ## the seat, from the feet of whoever carries you. INF
 ## Where you stand after getting off: beside a vehicle, in the air at the height of the seat. From anything else you drop as you are.
 func _off() -> Vector3:
 	var e: Dictionary = w.ents.view.get(on, {}); if e.get("kind", "") == "chariot": return w.feature("chariots").beside(on, seat)
-	if e.is_empty() or e.kind not in EntView.DRIVEN: return pos
+	if e.is_empty() or e.kind not in Data.DRIVEN: return pos
 	vpos = e.pos; vyaw = e.yaw; var at := _beside(_half(on) + 2.0); at.y = _shore(at); if e.kind in Data.FLIES or w.ents.high(e) > 1.0: at.y = maxf(at.y, pos.y)
 	return at
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
-	trot = move_toward(trot, Data.VILLAGE.held_back if key("walk_back") or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
+	trot = move_toward(trot, Data.VILLAGE.held_back if key("rein") or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else trot) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
+	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else trot, Callable() if young else w.fac.kept) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
 	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
@@ -700,28 +773,33 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 	elif box_t > 0.0: box_t = 0.0
 
 ## On the seventh day no harvester of yours drives, unless a serpent that was on its way is near: nobody has to stay for that.
-func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
+func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and not Brood.ours(o.sub) and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
-	var q := keys(); var th := -q.y - m.y; var st := clampf(-q.x - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
+	var th := float(key("throttle")) - float(key("rein")) - m.y; var st := clampf(float(key("left")) - float(key("right")) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
 	var stuck: bool = e.kind == "harvester" and w.fac.water - w.terrain.height(vpos.x, vpos.y) > Data.FLOOD.stall; if stuck: dig = false   # as Sim.stalled has it
 	var halt: bool = e.kind == "harvester" and (stuck or rests(e) or w.feature("games").still()); if halt: th = 0.0; st = 0.0
-	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key("jump")) - float(key("sneak")) + pull, -1.0, 1.0))
+	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key("climb")) - float(key("descend")) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
 		var ch = w.feature("wrath"); if ch.holds(vehicle): _chained(e, ch.place(e), dt); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
-		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big)
+		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big) and not w.feature("forts").bars(ahead)
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
-	else: r = w.ents.ride.fly(th, -st, clampf(float(key("jump")) - float(key("sneak")) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
+	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); _over_keeps(r, dt); vy = r[4]
+	else: r = w.ents.ride.fly(th, -st, clampf(float(key("climb")) - float(key("descend")) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); _over_keeps(r, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
+## Nobody flies low over a standing keep, see KeepWalls.flier. r: what `NativeRide.fly` gave for this frame.
+func _over_keeps(r: PackedFloat32Array, dt: float) -> void:
+	var p := Vector3(r[0], r[4], r[1]); var q := KeepWalls.flier(w.terrain, p, (p - Vector3(vpos.x, vy, vpos.y)) / maxf(dt, 0.001), dt)
+	if q != p: w.ents.ride.nudge(Vector2(q.x, q.z), q.y); r[0] = q.x; r[4] = q.y; r[1] = q.z
 ## In chains: it is drawn the last step back to where the host holds it, and then stands like a rock. Its engine may pull as it likes.
 func _chained(e: Dictionary, to: Array, dt: float) -> void:
 	w.feature("wrath").tug = absf(helm.y); dig = false; vy = 0.0; vspd = 0.0; var k := 1.0 - exp(-dt * 9.0)
@@ -743,6 +821,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 	if id: w.ents.set_down(); swims = false; vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
 		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water())) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+		if w.ents.view.get(old, {}).get("kind", "") in Data.FLIES: var q := KeepWalls.landing(w.terrain, p2()); pos.x = q.x; pos.z = q.y   # over a keep: down before its gate
 	if id == 0: w.ents.release(old)
 
 const STEP := 0.05   ## seconds, see World.strides
@@ -763,14 +842,17 @@ func tick(dt: float) -> void:
 	elif not (dead or vehicle or worm or guide.is_valid()): w.feature("village").reach(dt)
 	if pose >= 0: anim = pose
 	if vehicle or worm or on and not decked() or guide.is_valid() or tumbling or dead: gait.rest(dt)
-	if camera_owned: _camera(dt)
+	if camera_owned:
+		if film: film.before()
+		_camera(dt); if film: film.shoot(dt)
 	w.ents.own(dt)
-	_aim(); if target.get("use", "") in WORK and w.full(): target = {}
+	_aim(); if film or target.get("use", "") in WORK and w.full(): target = {}
 	_send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(_loud()) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
-		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, anim, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2]])
+		var seen := anim & ~31 if _chain > 0.0 else anim
+		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, seen, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2], arm(), only])
 
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.
@@ -787,7 +869,7 @@ func see(own: bool) -> void:
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
 var rest := 0.0   ## degrees the camera sees while nothing widens its view: no speed, no blow. 0: as many as it has. Dabs of paint keep to this, see World._lens
-func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite())
+func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite()) and not filmed
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); sky.step(dt); if cab.look(dt): rest = _fov; return
 	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var only := want and only_eyes(); if only: _in = 1.0; _sit = 0.0; _glass = 0.0   # at once
@@ -796,10 +878,11 @@ func _camera(dt: float) -> void:
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE else 1.58 if on >= 0 else 0.6); var d := dist; var side := _over_shoulder(dt, b.x); var py := pitch; var yw := yaw
 		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
+		if vehicle and Data.BIRDS.has(w.ents.view.get(vehicle, {}).get("kind", "")): var c: Vector2 = Flyer.BIRDS[w.ents.view[vehicle].kind].view; foc.y += c.y - 2.6; d *= c.x
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
-			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
-			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0), s); side = lerpf(0.55, 1.9 + sin(t * 0.17) * 0.4, s)
+			var s := smoothstep(0.0, 1.0, _sit); var g: float = maxf(1.0, EntView.girth(w.ents.view.get(worm, {}).get("sub", ""))); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
+			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3 * g, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0) * g, s); side = lerpf(0.55, (1.9 + sin(t * 0.17) * 0.4) * g, s)
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview and not sky.on(): foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
 		if _low > 0.0: var s := smoothstep(0.0, 1.0, _low); d = lerpf(d, 7.0, s); side *= 1.0 - s; py = lerpf(py, minf(py, -0.9), s); foc.y = lerpf(foc.y, minf(foc.y, pos.y + 0.6), s)
@@ -812,7 +895,7 @@ func _camera(dt: float) -> void:
 		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((water() - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
 		at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
-		at.y = maxf(at.y, _dry(at) + 0.4)
+		at.y = maxf(at.y, _dry(at) + 0.4); at = KeepWalls.eye(w.terrain, pos + Vector3.UP * 1.58, at)
 		var off := minf(absf(_shoulder - 0.55) * 4.0, 1.0); if off > 0.01 and on == 0: var o: Vector4 = w.terrain.nat.face(at.x, at.z); at += Vector3(o.x, o.y, o.z) * maxf(0.45 - (at.y - o.w) * o.y, 0.0) * off   # where the cliff bends behind you
 	if (glass or _glass > 0.0) and not only:
 		_glass = move_toward(_glass, float(glass != null), dt * 1.8); if glass: var ey: Array = glass.eye(pos, body_yaw + PI + glass.turned(), 1.2 + 0.28 * _room(pos + Vector3.UP * 1.5, Basis(Vector3.UP, body_yaw + PI + glass.turned()).z, 0.28)); _pane = ey
@@ -832,7 +915,7 @@ func _camera(dt: float) -> void:
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll + _bank.x * (1.0 - k))), at)
 	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; rest = 0.0; return
-	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + (0.0 if want else 18.0) * (1.0 - exp(-maxf(ground_speed - 5.0, 0.0) / 15.0)) + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	rest = _fov; cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + (0.0 if want else 18.0) * (1.0 - exp(-maxf(ground_speed - 5.0, 0.0) / 15.0)) + (minf(absf(vspd), 62.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## Metres the eye stands to the right behind you: over the shoulder that is not at a wall or a steep ramp.
 func _over_shoulder(dt: float, right: Vector3) -> float:
@@ -864,7 +947,7 @@ var _sinks := 0.0; var _side := 1.0; var _over_top := true   ## 1: behind a dive
 func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac.water)
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
-	var far: float = solid.reach(from, back, step * 12.0 + 0.3) - 0.29
+	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
 	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
@@ -887,6 +970,7 @@ func _aim() -> void:
 	if not stands():
 		if w.feature("flood").sits(): target = w.aim(o, d)
 		return
+	var trowel = w.feature("trowel"); if trowel and trowel.out: trowel.look(o, d); return
 	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
 	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0
@@ -896,13 +980,13 @@ func _aim() -> void:
 	if w.playing(): target = late; return   # no doors, wheels or boards in a game
 	for e in w.ents.view.values():
 		if e.sub in Data.LENT: continue
-		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
+		if e.kind in Data.DRIVEN and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
-			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = EntView.offer(e)}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
-			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
-		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
+			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy. Bring a harvester"}
+		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 * EntView.girth(e.sub) and w.has_gear("hooks") and w.feature("brood").answers(e): target = {use = "mount", id = e.id, text = "Climb on"}; return
 	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
 	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
 	if target: return
@@ -930,7 +1014,7 @@ func _aim() -> void:
 
 const PANELS := ["crafter", "sorter", "port", "stop"]   ## a window that opens from anywhere
 func _name(b: Factory.B) -> void:
-	var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
+	var bad: String = w.trouble(b); target = {b = b, text = b.def.name + w.feature("trowel").numeral(b) + ("   " + bad if bad else "")}
 	if not bad: for f: Feature in w.features.values(): var s := f.word(b); if s: target.text += "   " + s
 
 func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b) and not (b.kind in Factory.RAILS and Data.BUILDINGS[build].kind in Factory.RAILS)
@@ -1022,7 +1106,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(w.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
 	_tint()
 	if rails: return
 	for i in _ghosts.size():

@@ -9,7 +9,7 @@ One tree near home bears a fruit at every new rank. Eating it gives the whole cr
 
 - It stands on flat rock near the cottage, between 16 and 90 m away. A light over it can be seen from afar while a fruit hangs.
 - Nothing can be built within 7 m of it.
-- If there is no room for it, it looks for a place again every minute. Clear some flat rock near home.
+- If there is no room for it, it looks for a place again every minute. Clear some flat rock near home. If you have a rank by then, it bears a fruit at once.
 
 ## Ripening
 
@@ -76,7 +76,9 @@ The curse is drawn at random when the fruit ripens. Waiting does not change it. 
 - Abundance with Dust
 - Lightness with Sweat of thy face
 
-When Exile begins, whoever is in the air has 20 seconds to come down. After that the wings fold and you are put on the ground.
+When Exile begins, whoever is in the air has 20 seconds to come down. After that the wings fold and you are put on the ground. This goes for the wheel of eyes and the cherub.
+
+Two reach further than the table says. Under *Sweat of thy face* you cannot dash or dive either. *Toil* also raises the price of tablets, chariots and what you build on the [Behemoth's deck](behemoth-village.md).
 
 </details>
 

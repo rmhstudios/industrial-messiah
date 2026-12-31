@@ -7,7 +7,7 @@ You choose what your pilgrim looks like, and you can dye the robe with any colou
 
 ## Your likeness
 
-*Your likeness* is in the title menu and in the pause menu. In a world it opens only while you stand on your own feet. The crew sees every change at once, and your looks go with you into every world.
+*Your likeness* is in the title menu and in the pause menu under *Crew*. In a world it opens only while you stand on your own feet. The crew sees every change at once, and your looks go with you into every world.
 
 | Page | What you choose |
 |---|---|

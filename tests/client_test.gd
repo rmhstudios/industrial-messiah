@@ -70,7 +70,7 @@ func test_hints() -> void:
 	var all := {}; for o in Data.OBJECTIVES: all[o.text] = o.id
 	for t: String in found("\"([^\"\\n]*\\{[a-z]+\\}[^\"\\n]*)\""): all[t] = "script"
 	ok(all.size() > 30, "%d hints" % all.size()); var x := RegEx.create_from_string("\\{([a-z_]+)\\}"); var kept := [Pad.on, Pad.sony]
-	for t: String in all: for m in x.search_all(t): var a := m.get_string(1); ok(Pad.KEYS.has(a) or Pad.EXTRA.has(a) or Pad.find(a).size() > 0, "%s: {%s} in \"%s\" is no key" % [all[t], a, t.left(60)])
+	for t: String in all: for m in x.search_all(t): var a := m.get_string(1); ok(Binds.has(a) or Pad.find(a).size() > 0, "%s: {%s} in \"%s\" is no key" % [all[t], a, t.left(60)])
 	for mode in [[false, false], [true, false], [true, true]]: Pad.on = mode[0]; Pad.sony = mode[1]; for o in Data.OBJECTIVES: ok(not Pad.say(o.text).contains("{"), "%s for %s: %s" % [o.id, mode, Pad.say(o.text)])
 	Pad.on = kept[0]; Pad.sony = kept[1]
 
@@ -284,17 +284,18 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
-		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules" and t != "crew": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
+		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
-	var rules := Data.RULES; var ends := []
-	for q in [rules, {}]:   # one button more or less: two in a row, and only the way back and the way out may stand alone
-		Data.RULES = q; h.open("pause"); var rows: Array = h.win.find_children("*", "HBoxContainer", true, false).map(func(r): return r.get_children().filter(func(b): return b is Button and b.text != "✕").map(func(b): return b.text)).filter(func(r): return r); h.close(); await frames(1)
-		ends.append(rows[-1].size()); ok(rows[0] == ["Return"] and rows[-1][-1] == "Quit to desktop" and rows.slice(1, -1).all(func(r): return r.size() == 2), "the menu: %s" % [rows])
-	Data.RULES = rules; ends.sort(); ok(ends == [1, 2], "with an odd number quitting stands alone: %s" % [ends])
+	var rows := func(t: String) -> Array: h.open(t); var l: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return not b.text in ["✕", "Back"]).map(func(b): return b.text); h.close(); await frames(1); return l
+	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave planet", "Quit to desktop"], "the menu is short"); var book: Array = await rows.call("journal")
+	ok(book[0] == "Deeds" and w.features.values().all(func(f): return f.page().is_empty() or f.page()[1] in book), "every window of a feature is in the journal: %s" % [book])
+	var rules := Data.RULES; for q in [rules, {}]: Data.RULES = q; var l: Array = await rows.call("crew"); ok("Invite friends" in l and ("World rules" in l) == (not q.is_empty()), "the crew: %s" % [l])
+	Data.RULES = rules
+	for t in h.UP: h.open(t); h.pad_back(); ok(h.tab == h.UP[t], "back from %s to %s" % [t, h.tab]); h.close(); await frames(1)
 	if late:
 		for i in 4: h.market_tab = i; h.open("market"); h.market_tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
@@ -517,8 +518,28 @@ func test_market_above_full() -> void:
 		var row := l.get_parent(); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge):
 			seen += 1; ok(g.value <= 1.0, "%s: %.2f" % [l.text, g.value]); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "%s fits: %.0f of %.0f" % [l.text, row.get_combined_minimum_size().x, row.size.x])
 			if l.text == Data.ITEMS.plate.name: plain = g.size.x
-			else: ok(is_equal_approx(g.size.x, 225.0) and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
-	ok(seen == 2 and is_equal_approx(plain, 180.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
+			else: ok(absf(g.size.x - 112.5) < 1.0 and "◎ %.2f" % (s.value("refined") * 1.25) in row.get_children().filter(func(q): return q is Label).map(func(q): return q.text), "125 %%: %.0f wide" % g.size.x)
+	ok(seen == 2 and is_equal_approx(plain, 90.0), "both seen: %d, %.0f" % [seen, plain]); leave(w)
+## Numbers that are typed: how much of a good "All" leaves, and what a port leaves, beside its quick choices.
+func test_typed_numbers() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.fac.add("mast", Vector2i(60, 60), 0); s.storage = {plate = 500}; s.goals = [["build", "smelter", "Ada"]]; w.st = s.slow_state(); w.hud.market_tab = 0; w.hud.open("market"); await frames(40)
+	var need: int = s.cost_of("smelter").plate; var row: Control = w.hud.win.find_children("*", "Label", true, false).filter(func(l): return l.text == Data.ITEMS.plate.name)[0].get_parent(); var e: LineEdit = row.get_children().filter(func(q): return q is LineEdit)[0]; var all: Button = row.get_children().filter(func(q): return q is Button and q.text == "All")[0]
+	ok(e.text == "0" and "+%d" % need in row.find_children("*", "Label", true, false).map(func(l): return l.text), "what the goal takes stands beside it"); ok(row.get_combined_minimum_size().x <= row.size.x + 0.5, "it fits: %.0f of %.0f" % [row.get_combined_minimum_size().x, row.size.x])
+	e.grab_focus(); e.text = "1x20"; e.text_changed.emit(e.text); ok(e.text == "120", "only figures: " + e.text); all.pressed.emit(); ok(s.hoard == {plate = 120} and s.storage.plate == 120 + need, "typed and sold at once: %s, %s" % [s.hoard, s.storage]); w.st = s.slow_state(); w.hud._live(); ok(all.disabled, "nothing to spare")
+	s.hoard = {plate = 7}; w.st = s.slow_state(); w.hud._live(); ok(e.text == "7", "a friend changed it"); w.hud.close()
+	var b := s.fac.add("port", Vector2i(30, 30), 0); if not w.fac.all.has(b.id): w.fac.all[b.id] = b
+	var field := func() -> LineEdit: return w.hud.win.find_children("*", "LineEdit", true, false)[0]
+	w.hud.open_machine(b); await frames(3); e = field.call(); ok(e.text == str(Data.PORT_KEEP[1]), "as every new one"); e.grab_focus(); e.text = "345"; e.text_submitted.emit("345"); await frames(3); ok(Factory.keeps(b) == 345 and field.call().text == "345", "Enter: %d" % Factory.keeps(b))
+	var tabs: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "200"); ok(tabs.size() == 1, "the quick ones are still there"); e = field.call(); e.grab_focus(); e.text = "9"; tabs[0].pressed.emit(); await frames(3); ok(Factory.keeps(b) == 200 and field.call().text == "200", "the button counts, not what stood there half typed: %d" % Factory.keeps(b))
+	e = field.call(); e.grab_focus(); e.text = ""; e.text_submitted.emit(""); ok(Factory.keeps(b) == 200, "nothing typed is not 0"); e.grab_focus(); e.text = "77"; w.hud.close(); await frames(3); ok(Factory.keeps(b) == 77 and w.hud.win == null, "closing keeps it: %d" % Factory.keeps(b)); leave(w)
+## Goals from three windows, their order, and the card on the screen.
+func test_goal_list() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; s.level = 3; s.techs = {}; s.storage = {}; s.credits = 0.0; w.st = s.slow_state(); var h = w.hud; var words := func(c: Control) -> Array: return c.find_children("*", "Label", true, false).map(func(l): return l.text)
+	h._aim("tech", "refining"); h._aim("buy", "harvester"); h._aim("build", "study"); ok(s.goals.size() == 3 and h.pin_card.visible and Data.TECHS.refining.name in words.call(h.pin_card) and "Then Manna harvester, Scriptorium" in words.call(h.pin_card), "the first, and what comes then: %s" % [words.call(h.pin_card)])
+	h.open("research"); await frames(40); var press := func(t: String) -> void: h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == t)[-1].pressed.emit()
+	press.call("First"); ok(s.goals[0][1] == "study" and Data.BUILDINGS.study.name in words.call(h.pin_card), "to the front: %s" % [s.goals]); press.call("Drop"); ok(s.goals.map(func(g): return g[1]) == ["study", "refining"], "dropped: %s" % [s.goals]); h.close()
+	h._aim("build", "study"); h._aim("tech", "refining"); h._aim("buy", "harvester"); ok("Research %s first" % Data.TECHS.harvester.name in words.call(h.pin_card), "why it waits: %s" % [words.call(h.pin_card)]); h._aim("buy", "harvester"); ok(s.goals.is_empty() and not h.pin_card.visible, "none left")
+	h.cat = Data.CATS.find(Data.BUILDINGS.study.cat); h.open("build"); await frames(40); ok(h.win.find_children("*", "Button", true, false).any(func(q): return q.has_meta("also")), "flags: %s" % [h.cat]); var card: Button = h.win.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("also"))[0]; card.get_meta("also").pressed.emit(); ok(s.goals.size() == 1 and s.goals[0][0] == "build" and h.win != null and card.get_meta("also").tooltip_text == "Drop goal", "the flag on a card, and the menu stays open: %s" % [s.goals]); h.close(); leave(w)
 ## The day is as long in the sky as with the host.
 func test_day_covenant() -> void:
 	for k: float in [1.0, 3.0]:
@@ -981,7 +1002,7 @@ func test_deck_fallen() -> void:
 func test_deck_tablet() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var t = w.feature("tablets"); var never := func() -> bool: return false
 	for i in 4: s.fac.add("belt1", Vector2i(5 + i, 30), 1)
-	s.request(1, "carve", ["Row", Rect2i(5, 30, 4, 1)]); s.request(1, "tablet_read", [1]); await until.call(func(): return t.bodies.has(1), 2.0); t.hang(1); ok(t.mode == t.HANG, "on the ground it hangs before you"); await frames(2)
+	s.request(1, "carve", ["Row", Rect2i(5, 30, 4, 1)]); s.request(1, "tablet_read", [1]); await until.call(func(): return t.bodies.has(1), 2.0); t.hang(1); ok(t.mode == t.HANG, "on the ground it hangs before you"); await frames(2); p.command("overview"); ok(t.mode == t.HANG and not p.overview, "and goes with you on foot")
 	behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return p.decked(), 6.0), "up"); key_(KEY_W, false); await frames(2); ok(t.mode == t.NONE, "up there no longer"); t.hang(1); ok(t.mode == t.NONE, "nor anew"); w.hud.open("tablets"); await frames(2)
 	var off: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.disabled).map(func(b): return b.text); ok("Lay" in off and "Carve new" in off, "the page says so: %s" % [off]); w.hud.close(); t._have(1); await frames(2); ok(t.up == 1 and p.decked() and "lay" not in t.hint(), "the stone is still in your hands: %s" % t.hint())
 	t.press(); ok(t.mode == t.NONE, "and is not laid"); var n := s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(40, 20), 0]); await until.call(never, 0.5); ok(s.players[1].on == e.id and s.fac.all.size() == n, "nor does the host lay it"); s.request(1, "deck_off", [p.pos]); s.request(1, "tablet_lay", [1, Vector2i(40, 20), 0]); await until.call(never, 0.5); ok(s.fac.all.size() == n + 4, "from the ground it does: %d" % (s.fac.all.size() - n)); leave(w)
@@ -1792,7 +1813,7 @@ func test_console_key() -> void:
 	Con.deaf = true; await tap_(KEY_QUOTELEFT); ok(not Con.shown(), "nor without a picture"); Con.deaf = false; Pad.on = true; Con.open(); ok(Con.shown() and not Pad.on, "the keyboard takes over"); Pad._switch(true); ok(not Con.shown(), "a controller closes it"); quiet_()
 func test_console_world() -> void:
 	console_(); var w := world(); Con.w = w; await frames(3); var h = w.hud; var p := w.player; Con.close(); h.close(); var free := func() -> bool: return Pad._free
-	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key(KEY_W), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key(KEY_W) and free.call(), "nothing stays held")
+	ok(p.control and not free.call(), "playing"); p.lmb = true; key_(KEY_W, true); await frames(2); ok(p.key("walk_on"), "walks"); await tap_(KEY_QUOTELEFT); ok(Con.shown() and not p.control and not p.lmb and not p.key("walk_on") and free.call(), "nothing stays held")
 	var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.unicode = 119; e.pressed = true; e.echo = true; Input.parse_input_event(e); await frames(2); ok(Con.view.entry.text == "", "nor does it go on into the line"); key_(KEY_W, false)
 	await words_("bt1"); ok(h.win == null and p.weapon == 0 and Con.view.entry.text == "bt1", "no window opens under it: \"%s\"" % Con.view.entry.text); await tap_(KEY_F1); ok(h.root.visible, "nor F1")
 	Con.view.text.grab_focus(); await tap_(KEY_M, "m"); ok(h.win == null and Con.view.entry.text == "bt1m", "a letter finds its way back to the line"); p.control = true; Pad.mouse(false); await frames(2); ok(not p.control and free.call(), "whoever sets the player free has to wait"); await tap_(KEY_ESCAPE)
@@ -1928,13 +1949,13 @@ func test_con_binds() -> void:
 	c.run("bind k zz; bind KP_PLUS \"+zz; zz\"; bind mouse3 zz; bind w \"+back\"; bind o +forward"); key_(KEY_K, true); await frames(2); ok(log_ == ["zz"] and not Input.is_physical_key_pressed(KEY_K), "runs, and the game does not hear of it: %s" % [log_]); key_(KEY_K, false); await frames(2); ok(log_ == ["zz"], "nothing to end")
 	log_.clear(); key_(KEY_KP_ADD, true); await frames(3); ok(log_ == ["+zz", "zz"], "both: %s" % [log_]); key_(KEY_KP_ADD, false); await frames(2); ok(log_ == ["+zz", "zz", "-zz"], "and its end: %s" % [log_])
 	log_.clear(); var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_MIDDLE; b.pressed = true; Input.parse_input_event(b); await frames(2); ok(log_ == ["zz"], "a button"); b = b.duplicate(); b.pressed = false; Input.parse_input_event(b); await frames(2)
-	key_(KEY_W, true); await frames(3); ok(p.key(KEY_S) and not p.key(KEY_W), "one key is another"); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_S) and ConCommands._out.is_empty() and ConCommands._held.is_empty(), "and lets go")
-	c.run("bind w +forward"); key_(KEY_W, true); await frames(3); ok(p.key(KEY_W), "a key that presses itself"); await frames(5); key_(KEY_W, false); await frames(3); ok(not p.key(KEY_W) and not Input.is_physical_key_pressed(KEY_W), "does not stick")
+	key_(KEY_W, true); await frames(3); ok(p.key("walk_back") and not p.key("walk_on"), "one key is another"); key_(KEY_W, false); await frames(3); ok(not p.key("walk_back") and ConCommands._out.is_empty() and ConCommands._held.is_empty(), "and lets go")
+	c.run("bind w +forward"); key_(KEY_W, true); await frames(3); ok(p.key("walk_on"), "a key that presses itself"); await frames(5); key_(KEY_W, false); await frames(3); ok(not p.key("walk_on") and not Input.is_physical_key_pressed(KEY_W), "does not stick")
 	# whatever takes the keys away lets them go
 	var ways := {"a window": func(on: bool): w.hud.call.callv(["open", "map"] if on else ["close"]), "the focus": func(on: bool): Settings.away = on, "the console": func(on: bool): Con.deaf = not on; Con.call("open" if on else "close")}
 	for q: String in ways:
 		key_(KEY_O, true); await frames(3); ok(Input.is_physical_key_pressed(KEY_W), "walks before " + q); ways[q].call(true); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._held.is_empty(), "stands: " + q); key_(KEY_O, false); await frames(2); ways[q].call(false); await frames(3); ok(not Input.is_physical_key_pressed(KEY_W), "still stands")
-	Con.deaf = false; Con.open(); c.run("+forward"); await frames(2); ok(not Input.is_physical_key_pressed(KEY_W), "not while it is up"); Con.close(); Con.deaf = true; await frames(2); ok(p.key(KEY_W), "typed there it goes on after it"); c.run("-forward"); await frames(2); ok(not p.key(KEY_W), "until its end")
+	Con.deaf = false; Con.open(); c.run("+forward"); await frames(2); ok(not Input.is_physical_key_pressed(KEY_W), "not while it is up"); Con.close(); Con.deaf = true; await frames(2); ok(p.key("walk_on"), "typed there it goes on after it"); c.run("-forward"); await frames(2); ok(not p.key("walk_on"), "until its end")
 	said_(); c.run("bind escape zz"); c.run("bind ` zz"); ok(not ConCommands.binds.has("escape") and not ConCommands.binds.has("`") and said_().count("can't be bound") == 2, "not these two"); c.run("bind foo zz"); ok(said_() == "\"foo\" isn't a valid key", "no such key"); c.run("bind k"); ok(said_() == "\"k\" = \"zz\"", "what it does"); c.run("bind p"); ok(said_() == "\"p\" is not bound", "or not"); c.run("key_findbinding forward"); ok(said_() == "\"o\" = \"+forward\"\n\"w\" = \"+forward\"", "found"); c.run("unbind k"); ok(not ConCommands.binds.has("k"), "gone")
 	c.run("bind f7 zz"); log_.clear(); w.hud.open("map"); await frames(1); key_(KEY_F7, true); await frames(2); key_(KEY_F7, false); await frames(2); ok(log_ == ["zz"], "over a window too"); w.hud.close(); c.run("bind g \"bind g zz\""); key_(KEY_G, true); await frames(2); key_(KEY_G, false); await frames(2); ok(ConCommands.binds.g == "zz", "a bind may bind")
 	key_(KEY_O, true); await frames(3); await uncon_(w); ok(not Input.is_physical_key_pressed(KEY_W) and ConCommands._out.is_empty(), "nor when the world goes"); key_(KEY_O, false); for n in ["+zz", "-zz", "zz"]: c.cmds.erase(n)
@@ -2123,3 +2144,63 @@ func test_con_names() -> void:
 	DirAccess.remove_absolute(CFG_ + "b.cfg"); Con.c.run("unbindall"); wipe_(); ConCommands.dir = "user://cfg/"
 	for n in ["con", "NUL.txt", "com1.log", "../aux"]: Con.c.run("con_logfile \"%s\"" % n); ok(Con._file == null, "the log goes to no machine either: %s" % n)
 	Con.c.run("con_logfile \"\""); said_()
+
+## Looking from above: the eye flies, the body stays, and the pointer says what is meant. A short press of the right button ends what a long one only turns round.
+func test_free_camera() -> void:
+	var w := world(true); await frames(3); var p := w.player; var s: Sim = Net.sim; var f := w.feature("tablets"); s.worm_cd = 1e9; load("res://tests/client_bot.gd").make_room(s); var home := Vector2(0, 26); p.pos = w.terrain.at(home); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.yaw = 0.4; p.pitch = -0.2; await seconds(0.5)
+	var hit := func(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; p._unhandled_input(e)
+	var slide := func(v: Vector2) -> void: var e := InputEventMouseMotion.new(); e.relative = v; p._unhandled_input(e)
+	var to := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p.cam.unproject_position(w.terrain.at(at)); e.global_position = e.position; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
+	var held := func(k: Key, t: float) -> void: key_(k, true); await seconds(t); key_(k, false); await seconds(0.6)
+	p.command("overview"); await seconds(0.6); var o := p.cam.global_position; ok(p.sky.on() and Pad._points and o.distance_to(p.pos) > 30.0, "the eye goes up and the pointer is free: %.1f m" % o.distance_to(p.pos))
+	var stood := p.pos; await held.call(KEY_W, 0.5); var n := p.cam.global_position; ok(p.pos.distance_to(stood) < 0.05 and n.distance_to(o) > 5.0 and absf(n.y - o.y) < 0.5 and (n - o).normalized().dot(p.fwd()) > 0.95, "W flies ahead and the body stays: %s" % (n - o)); await held.call(KEY_S, 0.5)
+	o = p.cam.global_position; await held.call(KEY_SPACE, 0.4); ok(p.cam.global_position.y > o.y + 3.0 and p.grounded, "Space rises and nobody jumps"); await held.call(KEY_CTRL, 0.4); ok(absf(p.cam.global_position.y - o.y) < 3.0, "Ctrl comes down")
+	key_(KEY_SHIFT, true); await held.call(KEY_W, 5.0); key_(KEY_SHIFT, false); ok(Vector2(p.sky.at.x, p.sky.at.z).distance_to(home) < Data.SKY.reach + 0.5, "no further than its reach"); p.sky.at = Vector3.INF; await seconds(0.3)
+	for q in [Vector2(9, 30), Vector2(-11, 19)]: await to.call(q); ok(p.cursor.is_finite() and Vector2(p.cursor.x, p.cursor.z).distance_to(q) < 0.4, "the ground under the pointer: %s, wanted %s" % [p.cursor, q])
+	o = p.cam.global_position; hit.call(MOUSE_BUTTON_WHEEL_UP, true); await seconds(0.6); n = p.cam.global_position; ok((n - o).normalized().dot((w.terrain.at(Vector2(-11, 19)) - o).normalized()) > 0.97, "the wheel goes to what the pointer is on")
+	# building: drag with the pointer, turn the view with the plan in hand, a short press ends it
+	p.set_build("belt1"); await to.call(Vector2(1, 31)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(9, 31)); ok(p.path.size() == 5, "a line of %d" % p.path.size()); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.3); var line: Array = range(5).map(func(i): return w.fac.at(Vector2i(i, 15))); ok(line.all(func(b): return b != null and b.type == "belt1"), "laid: %s" % [line])
+	var yaw := p.yaw; var spot := p.sky.point(); hit.call(MOUSE_BUTTON_RIGHT, true); slide.call(Vector2(2, 0)); ok(p.yaw == yaw and not p.sky.turns, "a hand that shakes turns nothing"); slide.call(Vector2(80, 10)); ok(p.sky.turns and not Pad._points and p.yaw != yaw, "held it turns the view"); ok(p.sky.point().is_equal_approx(spot), "the plan stays where the pointer was"); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.build == "belt1" and Pad._points and not p.sky.turns, "and the plan stays in hand")
+	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.build == "" and not p.rmb, "a short press ends it")
+	# taking down and opening
+	await seconds(0.2); p.command("remove"); await to.call(Vector2(5, 31)); ok(p.target.get("b") == line[2], "points at the third: %s" % p.target); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.3); ok(w.fac.at(Vector2i(2, 15)) == null and w.fac.at(Vector2i(1, 15)) != null, "only that one is gone")
+	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(not p.removing, "a short press ends this, too")
+	p.sky.at = Vector3.INF; p.yaw = 0.4; p.pitch = -1.0; s.request(1, "build", ["smelter", Vector2i(-4, 6), 0]); await seconds(0.5); var b := w.fac.at(Vector2i(-4, 6)); ok(b != null, "a smelter"); if b: await to.call(b.center()); ok(p.target.get("b") == b and p.target.get("use", "") == "panel", "it can be opened from there: %s" % p.target); await frames(3); var tag: Rect2 = w.hud.prompt.get_global_rect(); ok(w.hud.prompt.visible and tag.get_center().distance_to(p.sky.point()) < 130.0 and w.hud.root.get_global_rect().encloses(tag), "its name stands by the pointer: %s, pointer %s" % [tag, p.sky.point()]); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await frames(2); ok(w.hud.tab == "machine" and w.hud.win != null and not p.lmb, "a click opens it"); w.hud.close(); await frames(2); ok(Pad._points, "and the pointer is free again")
+	# tablets use the very same view
+	o = p.sky.at; f._carve(); await frames(3); ok(f.mode == f.CARVE and p.sky.at.distance_to(o) < 0.1, "carving goes on from where you look"); await to.call(Vector2(-1, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 33)); ok(f._n == 4, "%d pieces in the frame" % f._n); hit.call(MOUSE_BUTTON_LEFT, false); await frames(2); ok(w.hud.tab == "tablets" and p.overview, "it asks for a name, and the view stays"); w.hud.close()
+	p.command("overview"); await seconds(0.6); ok(not p.overview and not Pad._points and is_equal_approx(p.yaw, 0.4) and is_equal_approx(p.pitch, -0.2), "back in your body you look where you did: %.2f %.2f" % [p.yaw, p.pitch])
+	f._carve(); await seconds(0.5); ok(p.sky.on(), "carving takes you up"); hit.call(MOUSE_BUTTON_RIGHT, true); slide.call(Vector2(60, 0)); hit.call(MOUSE_BUTTON_RIGHT, false); ok(f.mode == f.CARVE, "turning the view ends nothing"); hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(f.mode == f.NONE and not p.overview, "a short press does, and you are back")
+	s.request(1, "carve", ["Row", Rect2i(0, 15, 5, 1)]); s.request(1, "tablet_read", [1]); await seconds(0.5); f.hang(1); await seconds(0.5); ok(f.mode == f.HANG and p.sky.on(), "laying has the same view"); await to.call(Vector2(-9, 37)); await seconds(0.2); ok(Rect2i(f.at, f._way(f.turns).size).has_point(Vector2i(-5, 18)), "it hangs at the pointer: %s" % f.at); var many: int = w.fac.all.size(); hit.call(MOUSE_BUTTON_LEFT, true); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.6); ok(w.fac.all.size() == many + 4, "laid: %d more" % (w.fac.all.size() - many))
+	# keys of one's own hold up here, too
+	var kept := Binds.own; Binds.own = {}; Binds.put("guard", 0, KEY_KP_0); Binds.put("walk_on", 0, KEY_KP_8); Binds.put("jump", 0, KEY_KP_9); var own := func(down: bool, echo := false) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_KP_0; e.pressed = down; e.echo = echo; p._unhandled_input(e)
+	ok(Pad.say("{tilt} {climb}") == Pad.say("{guard} {jump}") and not "RMB" in Pad.say("{tilt}"), "the hint says it: %s" % Pad.say("{tilt} {climb}")); p.sky.at = Vector3.INF; await seconds(0.3); yaw = p.yaw; own.call(true); slide.call(Vector2(60, 0)); own.call(true, true); slide.call(Vector2(20, 0)); own.call(false); ok(p.yaw != yaw and not p.sky.turns and f.mode == f.HANG, "another key turns the view, however long it is held")
+	o = p.sky.at; await held.call(KEY_KP_8, 0.4); n = p.sky.at; ok((n - o).normalized().dot(p.fwd()) > 0.95, "and another flies ahead: %s" % (n - o)); o = p.sky.at; await held.call(KEY_KP_9, 0.4); ok(p.sky.at.y > o.y + 2.0, "or up"); o = p.sky.at; await held.call(KEY_W, 0.3); ok(p.sky.at.distance_to(o) < 0.5, "the old one does not")
+	own.call(true); own.call(false); ok(f.mode == f.NONE, "a short press of it ends the tablet"); Binds.own = kept; f.hang(1); await seconds(0.4)
+	p.command("overview"); ok(f.mode == f.HANG and not p.overview, "Tab goes back to your own eyes with it"); f.unhang(); p.command("overview"); await frames(2); p.fall(); ok(not p.overview and not p.sky.on(), "who falls comes back"); leave(w); ok(not Pad._points, "nothing is left of it")
+# ---------------------------------------------------------------- keys of one's own
+func _tap(code: int, down := true) -> void:
+	var e: InputEvent; if code < 16: e = InputEventMouseButton.new(); e.button_index = code; e.position = Vector2(-50, -50)
+	else: e = InputEventKey.new(); e.physical_keycode = code
+	e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+## The table alone: whatever is given away gets something for it, and nothing stands on two things.
+func test_binds() -> void:
+	var kept := Binds.own; Binds.own = {}; var once := func() -> bool: var l: Array = Binds.all().reduce(func(q, a): return q + Binds.codes(a).filter(func(c): return c != 0), []); return l.all(func(c): return l.count(c) == 1)
+	ok(once.call(), "as they come"); for a in Binds.all(): ok(Binds.codes(a).all(func(c): return Binds.may(a, c)), "%s may have its own key" % a); ok(Binds.label(a) != "" and Binds.name_of(a) != a, "%s has a name" % a)
+	ok(Binds.put("map", 0, KEY_E) == "use" and Binds.name_of("map") == "E" and Binds.name_of("use") == "M" and once.call(), "they change places"); ok(Binds.put("map", 0, KEY_M) == "use" and Binds.own.is_empty(), "and back, and nothing is left of it: %s" % Binds.own)
+	ok(Binds.put("jump", 1, KEY_E) == "use" and Binds.name_of("use") == "–" and Binds.codes("jump") == [KEY_SPACE, KEY_E], "nothing to give for it: %s" % [Binds.codes("use")]); ok(Binds.put("jump", 0, KEY_E) == "" and Binds.codes("jump") == [KEY_E, KEY_SPACE], "the two of one action")
+	ok(not Binds.may("run", MOUSE_BUTTON_WHEEL_UP) and Binds.may("swap", MOUSE_BUTTON_WHEEL_UP) and not Binds.may("map", MOUSE_BUTTON_LEFT) and Binds.may("map", MOUSE_BUTTON_MIDDLE) and not Binds.may("map", KEY_ESCAPE) and Binds.may("map", 0), "what may be where")
+	Binds.own = {}; Binds.put("turn", 0, MOUSE_BUTTON_WHEEL_UP); ok(Binds.codes("closer") == [KEY_R, 0], "the wheel for a key"); Binds.put("hit", 1, KEY_UP); Binds.put("hit", 0, 0); ok(Pad.say("{hit}, {dig}, {walk}, {turn_back}, {vote}") == "UP, UP, W A S D, SHIFT + WHEEL UP, 1-9", Pad.say("{hit}, {dig}, {walk}, {turn_back}, {vote}"))
+	Binds.own = Binds.clean({"map": [KEY_E, 0], "use": [KEY_E, KEY_U], "run": [KEY_ESCAPE, "x"], "nothing": [1, 2], "jump": 7, 3: 4}); ok(Binds.codes("map") == [KEY_E, 0] and Binds.codes("use") == [0, KEY_U] and Binds.codes("run") == [0, 0] and Binds.own.size() == 3 and once.call(), "a file with nonsense: %s" % Binds.own); ok(Binds.clean("x") == {}, "or none")
+	ok(Binds.codes("dye") == [0, 0] and Binds.who(KEY_U) == "use", "what was chosen wins over what comes"); Binds.own = kept; await frames(1)
+## In a world, with real keys: the page takes one, hints and game follow, and the way back.
+func test_keys_page() -> void:
+	var kept := Binds.own; Binds.own = {}; var on := Pad.on; Pad.on = false; var w := world(); await frames(3); var h = w.hud; var p := w.player; h.set_tab = 5; h.open("settings"); await frames(2)
+	var page: KeysPage = h.win.find_children("*", "KeysPage", true, false)[0]; ok(page._caps.size() == Binds.all().size() * 2, "two for each"); var cap := func(a: String) -> String: return page._caps[[a, 0]].text
+	page.ask("map", 0); ok(cap.call("map") == "Press a key", "it waits"); _tap(KEY_ESCAPE); ok(h.tab == "settings" and h.win != null and page.asks.is_empty() and cap.call("map") == "M", "Escape only ends that"); _tap(KEY_ESCAPE, false)
+	page.ask("map", 0); _tap(KEY_QUOTELEFT); ok(not Con.shown() and page.asks != [] and page.said.text != "", "not the key of the console"); _tap(KEY_QUOTELEFT, false); _tap(MOUSE_BUTTON_LEFT); ok(page.asks.is_empty() and Binds.own.is_empty(), "a click elsewhere: never mind"); _tap(MOUSE_BUTTON_LEFT, false)
+	page.ask("map", 0); _tap(KEY_G); _tap(KEY_G, false); ok(cap.call("map") == "G" and cap.call("shield") == "M" and "Halo" in page.said.text, "changed places: %s" % page.said.text)
+	page.ask("hit", 0); _tap(KEY_Z); _tap(KEY_Z, false); page.ask("walk_on", 1); _tap(KEY_UP); _tap(KEY_UP, false); page.ask("plant", 0); _tap(KEY_BACKSPACE); _tap(KEY_BACKSPACE, false); ok(cap.call("hit") == "Z" and page._caps[["walk_on", 1]].text == "UP" and cap.call("plant") == "–", "a key to strike, a second one, and none")
+	h.close(); await frames(2); p.control = true; p.weapon = 2; ok(Pad.say("{map} {hit}") == "G Z", "hints follow: " + Pad.say("{map} {hit}")); _tap(KEY_M); ok(h.win == null, "the old key opens nothing"); _tap(KEY_M, false); _tap(KEY_G); ok(h.win != null and h.tab == "map", "the new one does"); _tap(KEY_G, false); _tap(KEY_G); ok(h.win == null, "and closes it"); _tap(KEY_G, false); await frames(1)
+	p.vehicle = 0; p.dead = false; p.control = true; p.weapon = 2; _tap(KEY_Z); ok(p.lmb, "Z strikes"); _tap(KEY_Z, false); ok(not p.lmb, "until it is let go"); _tap(KEY_UP); ok(p.keys() == Vector2(0, -1), "walks by the second key"); _tap(KEY_UP, false); ok(p.keys() == Vector2.ZERO, "and stops")
+	_tap(KEY_2); _tap(KEY_2, false); ok(p.weapon == 2, "the tool"); _tap(KEY_3); _tap(KEY_3, false); ok(p.weapon == 0, "empty hands"); var c := ConfigFile.new(); c.set_value("options", "keys", Binds.own); var d := ConfigFile.new(); d.parse(c.encode_to_text()); ok(Binds.clean(d.get_value("options", "keys")) == Binds.own, "a file brings them back")
+	h.open("settings"); await frames(2); page = h.win.find_children("*", "KeysPage", true, false)[0]; page.reset(); ok(Binds.own.is_empty() and page._caps[["map", 0]].text == "M", "all as they came"); h.set_tab = 0; h.close(); Binds.own = kept; Pad.on = on; leave(w)

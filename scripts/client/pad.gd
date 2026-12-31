@@ -14,27 +14,21 @@ static var MAP := {
 	foot = FOOT, place = _with(FOOT, LAY), hang = _with(_with(FOOT, LAY), {lt = "mirror"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
-## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", rein = "S", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C", sneak = "CTRL"}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
-## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
+## name = [key, button, window, what the page of keys calls it]. button: one that is free under View, or the action whose button does this too. window: it opens
+## one, so it also counts while another is open. The player may choose another key, see `Binds`. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
 static var EXTRA := {
-	tablets = [KEY_O, "l3", true],
-	dye = [KEY_U, "x", false],
-	jawbone = [KEY_4, "swap", false],
-	mirror = [KEY_Z, "guard", false],
-	games = [KEY_Y, "r3", true],
+	tablets = [KEY_O, "l3", true, "Tablets"],
+	dye = [KEY_U, "x", false, "Dye your robe"],
+	jawbone = [KEY_4, "swap", false, "Jawbone"],
+	mirror = [KEY_Z, "guard", false, "Mirror a tablet"],
+	games = [KEY_Y, "r3", true, "Games"],
 }
-static func extra(k: Key, window: bool) -> String:
-	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a
-	return ""
 ## What a button does while View is held.
 static func under(b: String) -> String:
 	if MAP.more.has(b): return MAP.more[b]
 	for a in EXTRA: if EXTRA[a][1] == b: return a
 	return ""
-static func key_of(a: String) -> String: return KEYS[a] if KEYS.has(a) else OS.get_keycode_string(EXTRA[a][0]).to_upper() if EXTRA.has(a) else a
 const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", l3 = "LS", r3 = "RS", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", l3 = "L3", r3 = "R3", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
@@ -81,7 +75,9 @@ func _plug(d: int, here: bool) -> void:
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
-func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+var _points := false   ## the pointer is free for the world itself, whatever windows say, see SkyEye
+func point(on_: bool) -> void: if on_ != _points: _points = on_; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free and not _points else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
 
 # ---------------------------------------------------------------- playing
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.
@@ -123,7 +119,7 @@ func find(a: String) -> Array:
 	if a == "map": return ["back"]
 	if a == "vote": a = "tongue"   # it has no button of its own, see HUD.pad_do
 	if a == "kneel": return find("sneak") + find("run")   # both held, see Player.held
-	if EXTRA.has(a): var b: String = EXTRA[a][1]; return find(b) if KEYS.has(b) else ["back", b]
+	if EXTRA.has(a): var b: String = EXTRA[a][1]; return find(b) if Binds.has(b) else ["back", b]
 	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
 	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
 	for b in FOOT: if FOOT[b] == a: return [b]
@@ -131,7 +127,7 @@ func find(a: String) -> Array:
 	return [a]
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:
-	for a in KEYS.keys() + EXTRA.keys(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else key_of(a)))
+	if t.contains("{"): for a in Binds.all() + Binds.ALSO.keys() + Binds.SEVERAL.keys(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" and Binds.name_of(a) == "LMB" else Binds.name_of(a)))
 	return t
 
 # ---------------------------------------------------------------- menus
@@ -249,6 +245,7 @@ func _menu(b: String) -> void:
 	if view.board.visible and view.key(b): return
 	match b:
 		"a": _press()
+		"x": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("also"): at.get_meta("also").pressed.emit()   # a small button on a large one
 		"b": host.pad_back()
 		"lb": _tab(-1)
 		"rb": _tab(1)

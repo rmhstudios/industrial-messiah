@@ -89,6 +89,8 @@ static func button(t: String, f: Callable, primary := false, size := 14) -> Butt
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
+## Without a plate of its own: for a sign that lies on something larger.
+static func box_free(b: Button) -> void: for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, clear_box(Vector2(4, 4)) if k == "normal" else box(WARM, 6, Vector2(4, 4)))
 static func theme() -> Theme:
 	if _th == null: _th = Theme.new(); _th.default_font = font(); _th.set_stylebox("panel", "TooltipPanel", box(INK, 6, Vector2(12, 8))); _th.set_font("font", "TooltipLabel", font()); _th.set_font_size("font_size", "TooltipLabel", 14); _th.set_color("font_color", "TooltipLabel", BONE)
 	return _th
@@ -157,6 +159,21 @@ static func number(val: float, r: Array, show: Callable, unit: float, f: Callabl
 		else: was[0] = s.value)
 	e.text_submitted.connect(func(_t): stop.call(true)); e.focus_exited.connect(func(): stop.call(true)); e.gui_input.connect(func(q: InputEvent): if q is InputEventKey and q.pressed and q.physical_keycode == KEY_ESCAPE: e.accept_event(); stop.call(false))
 	row.add_child(l); row.add_child(e); row.add_child(s); return row
+## A whole number to type, up to `most`. `f` hears it once it is done: at Enter, when another field or button is used, or when the window goes. Left empty or
+## with Escape it stays what it was. Whoever listens to a button beside it calls `release_focus` first.
+static func typed(n: int, most: int, f: Callable, w := 64.0) -> LineEdit:
+	var e := edit(str(n), "", func(_t): pass, w); e.custom_minimum_size.y = 30; e.max_length = str(most).length(); e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.size_flags_vertical = Control.SIZE_SHRINK_CENTER; e.context_menu_enabled = false; e.select_all_on_focus = true; e.add_theme_constant_override("minimum_character_width", 0); e.set_meta("n", n)
+	e.add_theme_stylebox_override("normal", box(SUNK, 4, Vector2(8, 2), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 4, Vector2(8, 2), "down"))
+	e.text_changed.connect(func(t: String):
+		var d := ""; for c in t: if c >= "0" and c <= "9": d += c
+		if d != t: var at := e.caret_column; e.text = d; e.caret_column = maxi(0, at - t.length() + d.length()))
+	var done := func():
+		var was: int = e.get_meta("n"); var now := mini(int(e.text), most) if e.text != "" else was; e.text = str(now); if now != was: e.set_meta("n", now); f.call(now)
+	e.set_meta("done", func(_t): done.call()); e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); e.tree_exiting.connect(done)
+	e.gui_input.connect(func(q: InputEvent): if q is InputEventKey and q.pressed and q.physical_keycode == KEY_ESCAPE: e.accept_event(); e.text = str(e.get_meta("n")); e.release_focus())
+	return e
+## Somebody else changed it. Whoever is typing there goes on.
+static func retype(e: LineEdit, n: int) -> void: if e.get_meta("n") != n and not e.has_focus(): e.set_meta("n", n); e.text = str(n)
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
 	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
@@ -192,7 +209,7 @@ class Chip extends Control:
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {
 	rename = "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4", duplicate = "M9 9h11v11H9zM15 9V4H4v11h5", export = "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", import = "M12 3v12M7 10l5 5 5-5M4 14v6h16v-6",
-	delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
+	goal = "M6 21V4h12l-3 4 3 4H6", delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
 	saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
 	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9"}
 const CLOUD := "M7 19a4.7 4.7 0 0 1-.4-9.4A6 6 0 0 1 18.2 10a4.5 4.5 0 0 1-.7 9z"
@@ -307,7 +324,7 @@ class Keys extends Control:
 			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
 				var bit := []; var y := 0.0
 				for m in _re.search_all(part):
-					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.key_of(a)])
+					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Binds.name_of(a)])
 					for q: String in parts: var g := 0 if a == "" else (1 if Pad.on else 2); var ww := UI.glyph_w(q, _gh()) + 3.0 if g == 1 else (_cap_w(q) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x); bit.append([g, q, y]); y += ww
 				if row and x + 22.0 + y > room: _rows.append([row, x]); W = maxf(W, x); row = []; x = 0.0
 				if row: x += 22.0

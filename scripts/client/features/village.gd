@@ -319,7 +319,7 @@ func _firm_all() -> void: deck.solid.wipe(); for b: Factory.B in deck.fac.all.va
 func _load(a: Array) -> void: deck.load(a); _firm_all(); _mine.clear(); _felled.clear(); _undo.clear(); view.reset(); _show()
 
 # ---------------------------------------------------------------- the hand up there: plans, taking down, using
-func _eye() -> Array: return [on_deck(w.player.cam.global_position) - Deck.AT, (_is.basis.orthonormalized().inverse() * -w.player.cam.global_basis.z).normalized()]
+func _eye() -> Array: var r := w.player.sky.ray(); return [on_deck(r[0]) - Deck.AT, (_is.basis.orthonormalized().inverse() * r[1]).normalized()]
 ## The plan in your hand, on the tiles of the deck. Player.cursor counts from the corner of the deck then, so its own ways to snap work as on the ground.
 func ghost() -> void:
 	var p := w.player; var d: Dictionary = Data.BUILDINGS[p.build]; var e := _eye(); var high := Deck.Y + (Data.ROOM_H if d.get("layer", 0) == 1 else 0.0); p.path = []; p.why = ""; p.cursor = Vector3.INF
@@ -359,6 +359,7 @@ func lay() -> void:
 func pointed(far := V.reach) -> Factory.B:
 	if _deck == null or deck.pieces() == 0: return null
 	var e := _eye(); var o: Vector3 = e[0]; var d: Vector3 = e[1]; var me := q - Deck.AT + Vector3.UP * 1.5; var a := o + d * maxf(0.0, (me - o).dot(d)); var f := deck.fac
+	if w.player.sky.on() and d.y < -0.05: a = o + d * maxf(0.0, (o.y - Deck.Y - 6.0) / -d.y); far += 14.0   # from above: what stands there, not only what lies before your feet
 	for i in int(far / 0.25):
 		var b := a + d * 0.25; if b.y < Deck.Y: return null
 		var t := Factory.tile(b); var x := f.edge(Factory.tile(a), t); if x and b.y < x.level + Data.ROOM_H: return x

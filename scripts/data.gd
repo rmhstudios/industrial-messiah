@@ -559,7 +559,10 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
-const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
+const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default. Any other number can be typed
+const PORT_MOST := 99999           ## the highest of those
+const HOARD_MOST := 999999         ## as many of a good can be kept from "All" in the market
+const GOALS := 8                   ## so many goals a crew lines up
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it
 const ROOM_H := 4.0                ## metres from foundation to roof
@@ -568,6 +571,9 @@ const MEND_REACH := 14.0
 ## Tablets, see Pattern. Side: tiles. Back: seconds in which a lay can be taken back. Tick: pieces laid at a time. Text and raw: the most a shared text
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
+## The free camera, see SkyEye. start: metres it begins from you, so that 32 tiles have room in the picture. pitch: how it looks then. reach: metres
+## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
+const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
 const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
@@ -743,6 +749,26 @@ static func step_rank(i: int) -> int:
 static func port_keep(item: String) -> int:
 	for k in BUILDINGS: if BUILDINGS[k].get("cost", {}).has(item): return PORT_KEEP[1]
 	return PORT_KEEP[0]
+## Whether a port can have this word for how much it leaves. It may come from a stranger's tablet.
+static func port_word(r: String) -> bool: return r.length() <= 5 and r.is_valid_int() and str(int(r)) == r and int(r) >= 0 and int(r) <= PORT_MOST
+static func _word(x: Variant) -> bool: return x is String or x is StringName   # the keys of a table are the second
+## What a crew can save up for, see Sim.goals. kind: "tech", "build" for one building, "buy" for a vehicle.
+static func is_goal(kind: Variant, id: Variant) -> bool:
+	if not _word(kind) or not _word(id): return false
+	match kind:
+		"tech": return TECHS.has(id)
+		"build": return BUILDINGS.has(id) and id not in ["hub", "hatch"] and BUILDINGS[id].kind != "belt" and BUILDINGS[id].get("per", 1) < 2   # nobody saves up for a length of stream
+		"buy": return SOLD_AT.has(id)
+	return false
+static func goal_name(kind: String, id: String) -> String: return TECHS[id].name if kind == "tech" else BUILDINGS[id].name if kind == "build" else ware(id).name
+## The technology it needs first, or "".
+static func goal_needs(kind: String, id: String) -> String: return BUILDINGS[id].get("tech", "") if kind == "build" else id if kind == "buy" else ""
+## A vehicle, as the market offers it. The price is for one alone, and a harvester's grows with the fleet.
+static func ware(k: String) -> Dictionary:
+	match k:
+		"harvester": return {name = "Manna harvester", cost = HARVESTER_COST, price = HARVESTER_PRICE}
+		"thopter": return {name = "Wheel of eyes", cost = THOPTER.cost, price = THOPTER.price}
+	return GIANTS[k]
 static func step(id: String) -> int:
 	for i in OBJECTIVES.size(): if OBJECTIVES[i].id == id: return i
 	return OBJECTIVES.size()

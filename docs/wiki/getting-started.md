@@ -16,7 +16,7 @@ You land on a rock with 100 iron plates and 10 gearsets in the stores. In the fi
 ## The first half hour
 
 1. Pitch the cottage on the rock. It is free, you can have one, and you can take it down and pitch it elsewhere. It gives stores, water, shade, 40 kW and a place to wake.
-2. Sift manna at the edge of First Meadow. The field is 235 m away and yours from the start. Unload at the cottage.
+2. Sift manna at the edge of First Meadow. Its middle is 235 m from where you land, and it is yours from the start. Unload at the cottage.
 3. Build a trade mast and sell the manna. Without a mast nobody buys.
 4. Dig iron ore by hand, then put an ore miner on the vein. There are four iron and three copper veins 58 to 95 m from where you land.
 5. Lead the ore by stream to a refiner's fire and the plates to the cottage. Build the same line for copper wire.
@@ -73,11 +73,19 @@ Some things can only be done beside the right building. Elsewhere the window sho
 | Carpenter's shop | make your own gear. Every player makes their own |
 | Landing flower | buy [wheels of eyes and giants](giants-and-flight.md) |
 
-You can read about research anywhere. Away from the scriptorium the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing.
+You can read about research anywhere. Away from the scriptorium, or while something is missing, the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing. *Drop goal* takes it off again. Buildings and vehicles can be [goals](research.md#goals) too.
 
 ## When a machine stands still
 
-Within about 42 m a machine that has stopped shows a red mark: the colour of the item it lacks, or stacked bars when its output is full. A machine that cannot get rid of its product needs a stream leading away from it.
+Within about 42 m a machine that has stopped shows a mark with a red ring:
+
+| In the ring | What is wrong |
+|---|---|
+| A dot in the colour of an item | It lacks this item |
+| Stacked bars | Its output is full |
+| → | No stream leads away from it |
+| ? | Nothing is chosen yet. Press E on it |
+| … | A wellhouse holds back the last of an item in your stores |
 
 A damaged building shows its mending price when you stand beside it. One press mends everything damaged within 14 m, and rebuilds ruins there, for up to half the building price.
 

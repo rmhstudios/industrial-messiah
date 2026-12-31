@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/settings.gd scripts/sim/terrain.gd Data.ACHIEVEMENTS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/client/settings.gd scripts/sim/terrain.gd scripts/sim/parts/carry.gd scripts/client/world.gd scripts/client/hud.gd Data.ACHIEVEMENTS -->
 # Deeds
 
 Deeds mark what you have done for the first time. They give no reward and change no rule.
@@ -6,8 +6,8 @@ Deeds mark what you have done for the first time. They give no reward and change
 - J opens the list. Secret ones read *Hidden deed* until you earn them.
 - They are kept on your computer and count across all worlds.
 - A world in which somebody used a cheat of the [console](console.md) gives no more deeds.
-- What the crew achieves, such as a survived raid, counts for everyone who is there. What you do yourself, such as a parry or a ride, counts for you alone.
-- The notice may come late: it waits for a fight to end and for the first ten minutes to pass.
+- What the crew achieves counts for everyone who is there: the first stream, a sale, raids, the champion, slain serpents, lost harvesters and giants, manna taken, talents, pilgrims and buildings. What your own hands do counts for you alone: sifting, driving, parries, flying, rides and all secret deeds.
+- The notice may come late, though the deed is yours at once: it waits for a fight to end and for the first ten minutes to pass.
 
 ## The list
 
@@ -56,6 +56,24 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Shift Lead** | Work the same garden for 30 hours. |
 
 <!-- /data -->
+
+What the list does not say:
+
+| Deed | Exactly |
+|---|---|
+| Material Write-Off | A lost behemoth counts too |
+| Not Today | You are at the wheel when the serpent that hunts you gives up, or when a cherub lifts you with a serpent within 70 m |
+| Topped Off | You are at the wheel when it is full |
+| Convoy | Buy the tenth. Giants do not count |
+| Priced to Move | In the market, not by a Tower of Babel |
+| First Blood, Second Shift | By your own hand, or under the serpent you ride |
+| Untouchable | 10 in a row. Any wound starts the count anew |
+| Regime Change | A player has to strike the last blow |
+| More Subtil | Be within 120 m of it |
+| Frequent Rider | On one serpent, without getting off |
+| Bruise Thy Head | Any slain serpent counts |
+| For One Morsel of Meat | Lie down by yourself, and let the stream carry you into the Tower of Babel |
+| Shift Lead | The clock of the world counts, not your own time in it |
 
 ## Secret deeds
 

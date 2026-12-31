@@ -97,3 +97,7 @@ func test_bearer_passed_on() -> void:
 	B.lay(2, s.players[2].p2()); s.request(2, "bearer_take", []); B.time_left = 100.0
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2, 3])))); var T: Bearer = t.parts.bearer; ok(T.house == 2 and T.who == 0 and T.at == t.home() and T.time_left == 100.0, "lies at home: %s" % [T.keep()])
 	t.join(1, "Eve", EVE); run(t, 0.3); ok(T.who == 1, "and Eve bears it again")
+## A stronghold that is broken leaves its banner, squatters leave none.
+func test_bearer_laid() -> void:
+	var s := pair_(); s.raid_t = 0.0; var H: Strongholds = s.parts.strongholds; H._look(); var B: Bearer = s.parts.bearer; var of := func(k: int) -> Strongholds.Camp: return H.list.filter(func(h): return h.q.kind == k)[0]
+	H._break(of.call(Strongholds.SQUATTERS), s.players[1]); ok(B.house == -1, "nobody's banner"); var h: Strongholds.Camp = of.call(Strongholds.HOLD); H._break(h, s.players[1]); ok(B.house == h.q.house and B.at == h.q.at and B.who == 0, "it lies where it stood: %s" % [B.state()])

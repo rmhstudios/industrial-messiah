@@ -87,7 +87,7 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
-- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) on the map to send it home.
+- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) or [great eagle](birds.md#the-nest) on the map to send it home.
 
 ### Pins
 

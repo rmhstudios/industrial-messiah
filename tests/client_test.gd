@@ -2663,12 +2663,25 @@ func test_recall() -> void:
 	x.pos = out; s.ents.erase(y.id); s.ents.erase(z.id); ask.call(1, x.id); run.call(3.0); s.fac.remove(fb); s.fac.remove(fa); s.fac.add("silo", Vector2i(18, 10), 0); run.call(70.0); ok(x.state == "idle" and s._tile(x.pos) == null, "never in a building: %s" % x.state)
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.ents.has(x.id), "saved"); x.pos = out; s._mods.flight = 0.0; ok(ask.call(1, x.id) == "Nobody can fly now", "nobody flies: nor does it")
 
+## The great eagle goes to a nest, not to a landing flower. A dove finds home by itself.
+func test_recall_eagle() -> void:
+	var s := Sim.new(5); var said := []; s.emit = func(m, d, _to := 0): if m == "toast": said.append(d[0])
+	s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.raid_t = 1e9; s.storm_t = 1e9; s.fac.add("shack", Vector2i(-1, -1), 0); s._count_buildings()
+	var run := func(sec: float): for i in int(sec / Data.TICK): s.tick()
+	var out := Vector2(420, 180); var new := func(kind: String, at: Vector2) -> Sim.Ent: var e := s.spawn(kind, at); e.maxhp = Data.BIRDS[kind].hp; e.hp = e.maxhp; e.state = "idle"; return e
+	var ask := func(e: Sim.Ent) -> String: said.clear(); s.request(1, "recall", [e.id]); return said[-1] if said else ""
+	s.fac.add("airfield", Vector2i(16, 8), 0); var nest := s.fac.add("nest", Vector2i(-24, 8), 0); var x: Sim.Ent = new.call("eagle", out); var y: Sim.Ent = new.call("eagle", out + Vector2(20, 0)); var dove: Sim.Ent = new.call("dove", out)
+	x.driver = 2; ok(ask.call(x) == "Somebody sits in it", "not from under its pilot"); x.driver = 0; ok(ask.call(dove) == "" and dove.state == "idle", "a dove is not sent")
+	ok(ask.call(x) == "The great eagle flies home" and ask.call(y) != "" and x.to == nest.center() and y.to != nest.center(), "one into the nest, one beside it: %s %s" % [x.to, y.to]); run.call(4.0); ok(absf(angle_difference(x.yaw, atan2(x.pos.x - x.to.x, x.pos.y - x.to.y))) < 0.05, "its beak goes first"); run.call(66.0)
+	ok(x.state == "idle" and x.pos.distance_to(nest.center()) < 0.2 and y.state == "idle" and s._tile(y.pos) == null, "both are down: %s %s" % [x.state, y.state]); ok(ask.call(x) == "It is home already" and ask.call(y) == "It is home already", "and at home")
+
 func test_recall_seen() -> void:
 	var w := world(true); var s: Sim = Net.sim; var h = w.hud; var f: Feature = w.feature("recall"); var e := s.spawn("thopter", Vector2(400, 100)); e.hp = 200; e.maxhp = 200; e.state = "idle"; await seconds(0.6)
 	var one := func(c: Control) -> Array: return c.find_children("*", "Button", true, false).filter(func(b): return b.text == "Send home")
 	h.open("airfield"); await frames(4); var b: Array = one.call(h.win); ok(b.size() == 1 and b[0].visible, "a button in its row"); ok(f.spots().size() == 1 and f.spots()[0][1] == "Wheel of eyes", "and on the map")
 	f.spots()[0][2].call(); await frames(2); ok(one.call(h.over).size() == 1, "which asks first"); one.call(h.over)[0].pressed.emit(); await frames(2); ok(not is_instance_valid(h.over) and e.state == "land" and f.spots().is_empty(), "sent"); await seconds(0.5); ok(not b[0].visible, "not twice")
-	ok(f.button({id = 1, kind = "airlifter"}) == null, "the cherub finds home by itself"); leave(w)
+	ok(f.button({id = 1, kind = "airlifter"}) == null, "the cherub finds home by itself")
+	var g := s.spawn("eagle", Vector2(-400, 100)); g.hp = 260; g.maxhp = 260; g.state = "idle"; await seconds(0.6); h.open("nest"); await frames(4); b = one.call(h.win); ok(b.size() == 1 and b[0].visible, "the eagle has one at the nest"); b[0].pressed.emit(); await frames(2); ok(g.state == "land", "and goes"); leave(w)
 
 ## The page of the harvesters: what one chooses stands there at once and reaches the host, and what an order stops says so.
 func test_orders_page() -> void:

@@ -3,7 +3,6 @@ class_name Recall extends Part
 ## "land", see `Sim._land`.
 
 const H := Data.HOMING
-const LOW := 10.0                  ## metres up at which one flies at full speed
 var _was := {}                     ## id of one in the air -> where it was in the last tick
 
 ## What it is called, for both sides.
@@ -41,8 +40,7 @@ func _clear(e: Sim.Ent) -> bool:
 func tick(dt: float) -> void:
 	for e: Sim.Ent in s.ents.values():
 		if e.state != "land" or not Data.HOMES.has(e.kind): continue
-		var d := e.to - e.pos; if d.length() > 8.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.5)
-		if d.length() > 40.0 and _was.has(e.id): var up := e.y - s.fac.floor_at(e.pos, s.terrain.height(e.pos.x, e.pos.y)); e.pos = (_was[e.id] as Vector2).lerp(e.pos, clampf(up / LOW, 0.05, 1.0))   # it rises before it is off
+		if not Data.BIRDS.has(e.kind): var d := e.to - e.pos; if d.length() > 8.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.5)   # birds turn by themselves, see `Sim._land`
 		_was[e.id] = e.pos
 	for id_: int in _was.keys(): if not s.ents.has(id_) or s.ents[id_].state != "land": _was.erase(id_)
 func second() -> void: for id_: int in _was: var e: Sim.Ent = s.ents.get(id_); if e and e.state == "land" and not _clear(e): e.to = _goal(e)

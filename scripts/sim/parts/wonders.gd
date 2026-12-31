@@ -16,19 +16,19 @@ static func way(yaw: float) -> Vector2: return Vector2(-sin(yaw), -cos(yaw))
 ## The road through the water from whoever stands there and looks that way: [bank, other bank], or [] when there is no water or no other bank near enough.
 ## A sandbar on which two feet have no room is not the other bank.
 static func crossing(t: Terrain, at: Vector2, yaw: float) -> Array:
-	var d := way(yaw); var m := D.waters; if t.wet(at.x, at.y): return []
-	var s := 0.0; while s <= m.shore and not t.wet(at.x + d.x * s, at.y + d.y * s): s += STEP
+	var d := way(yaw); var m := D.waters; if t.open(at.x, at.y): return []
+	var s := 0.0; while s <= m.shore and not t.open(at.x + d.x * s, at.y + d.y * s): s += STEP
 	if s > m.shore: return []
 	var from := s; var land := 0.0
 	while s <= from + m.long:
-		s += STEP; land = land + STEP if not t.wet(at.x + d.x * s, at.y + d.y * s) else 0.0
+		s += STEP; land = land + STEP if not t.open(at.x + d.x * s, at.y + d.y * s) else 0.0
 		if land >= 3.0: return [at + d * maxf(0.0, from - 2.0), at + d * s]
 	return []
 ## Where the rock would stand, INF: not here.
 static func site(f: Factory, t: Terrain, at: Vector2, yaw: float) -> Vector2:
 	var q := at + way(yaw) * float(D.rock.ahead); var lo := INF; var hi := -INF
 	for i in 9:
-		var o := q + (Vector2.from_angle(i * TAU / 8.0) * float(D.rock.room) if i else Vector2.ZERO); var k := Factory.tile(Vector3(o.x, 0, o.y)); var y := t.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
+		var o := q + (Vector2.from_angle(i * TAU / 8.0) * float(D.rock.room) if i else Vector2.ZERO); var k := Factory.tile(Vector3(o.x, 0, o.y)); var y := t.bed_height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if t.wet(o.x, o.y) or f.kept(o) or f.at(k) or f.piece(k, 0) or maxf(absf(o.x), absf(o.y)) > 930.0: return Vector2.INF
 	return q if hi - lo <= D.rock.steep else Vector2.INF
 ## Is that on the road from a to b?

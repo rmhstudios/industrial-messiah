@@ -327,6 +327,14 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
+## Ice
+
+Still water freezes. `native/src/ice.rs` says which: the water lies in many separate bodies (heights under `Terrain.level` that touch, corners too), and a body whose mean run is below `STILL` freezes whole, so there is no edge in the middle of a lake. It is reckoned with the land, on the same thread, from the seed alone, before any keep levels its ground: host, guests and a loaded save agree without a message.
+
+`Terrain.freeze(on)` only flips a switch. While it is on, `height`, `normal`, `face`, `wall` and `raycast` answer with max(land, level) on still water, so everything that walks does so on ice by the rule it has. `bed_height` (`bed` in Rust) is the land itself. **Ask `bed_height` for anything that is built or made from the land**, or that must come out the same in winter: heights of buildings, where a camp or a spring is looked for, meshes, plants. `wet` is "water there, under ice or not", `open` is water one can get into. Nobody builds where `frozen` is true.
+
+The picture is separate: the water's sheet is the surface of the ice, `Garden.ice(k)` paints it from the banks inwards, with the still mask in the alpha of `flow_t`. `NativeWater` works its cells out anew after a freeze or thaw and finds them dry. Somebody under the ice as it forms is lifted onto it by their own machine (`Player._surface_up`); after a thaw they simply fall in. Whoever freezes takes care that there is no ice in the flood.
+
 ## Swift feet
 
 How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.

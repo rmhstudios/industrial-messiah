@@ -304,7 +304,7 @@ func _pin_size() -> void:
 	_size.reset_size(); _size.position = (cam.unproject_position(top) - _size.size * Vector2(0.5, 1.0)).clamp(Vector2.ZERO, w.hud.root.size - _size.size)
 var _high := 0.0
 func _enclose() -> void:
-	var a := Vector2(_rect.position) * 2.0; var s := Vector2(_rect.size) * 2.0; _high = -1e9; for y in _rect.size.y + 1: for x in _rect.size.x + 1: _high = maxf(_high, w.terrain.height(a.x + x * 2.0, a.y + y * 2.0))
+	var a := Vector2(_rect.position) * 2.0; var s := Vector2(_rect.size) * 2.0; _high = -1e9; for y in _rect.size.y + 1: for x in _rect.size.x + 1: _high = maxf(_high, w.terrain.bed_height(a.x + x * 2.0, a.y + y * 2.0))
 	_high += 0.15; _frame_m.albedo_color = FREE if _n <= Data.TABLET.pieces else Color(RED, 1.0); _size_l.text = "%d x %d   %d / %d" % [_rect.size.x, _rect.size.y, _n, Data.TABLET.pieces]; _size_l.add_theme_color_override("font_color", UI.BONE if _n <= Data.TABLET.pieces else UI.BAD)
 	for i in 4: var along := i < 2; var m: Node3D = _frame.get_child(i); m.scale = Vector3(s.x + 0.3 if along else 0.3, 0.08, 0.3 if along else s.y - 0.3); m.position = Vector3(a.x + (s.x * 0.5 if along else s.x * (i - 2)), _high, a.y + (s.y * i if along else s.y * 0.5))
 

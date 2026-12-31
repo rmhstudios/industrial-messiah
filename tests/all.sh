@@ -36,6 +36,9 @@ defence|1|tests/defence.sh|
 title|1|tests/title.sh|
 check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
 dye|1|tests/dye.sh|"
+# Suites the maintainer has waived, for exactly the rules named in tests/waived. Any change to them, and they run again. Asked for by name they always do.
+rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
+waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
@@ -49,13 +52,16 @@ say() { # passed|running|failed TEXT: one line in the pull request, for tools/ci
 	echo "Tests: $1, $2, on \`$TREE\`" >> "$KEEP/body"; gh api -X PATCH "repos/$r/pulls/$n" -F body=@"$KEEP/body" > /dev/null 2>&1; }
 clean() { [ -z "$(git status --porcelain)" ]; }
 TREE=$(git rev-parse 'HEAD^{tree}')
+if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
 if [ "$1" = --sign ]; then [ -f "$KEEP/$TREE" ] && say passed "$(cat "$KEEP/$TREE")" && echo "Signed" && exit; echo "These files have not passed here, or no pull request has this commit"; exit 1; fi
 D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say failed "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=
 [ $# != 0 ] || ! clean || { WHOLE=1; say running "since $(date -u +%H:%M) UTC"; }
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
-free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
+free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
 while IFS='|' read -r n c x w; do
-	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue; N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
+	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
+	if [ $# = 0 ] && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
+	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
 [ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; [ -z "$WHOLE" ] || say failed "does not build"; WHOLE=; exit 1; }
@@ -68,7 +74,7 @@ while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 		printf '%-10s %s %4.0f s, %4.0f s of work\n' "$n" "$([ "$r" = 0 ] && echo 'ok    ' || echo FAILED)" "$a" "$(awk "BEGIN{print $b + $c}")"; IFS='|' read -r x w < "$D/$n.what"
 		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
 done
-S="$N suites in $((SECONDS - T0)) s"
+S="$N suites in $((SECONDS - T0)) s"; [ -z "$OUT" ] || S+=", left out as tests/waived says:$OUT"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi
 if [ "$WHOLE" ]; then
 	WHOLE=; if ! clean || [ "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]; then say failed "the files changed meanwhile"; echo "The files changed meanwhile, so it says nothing about this commit"; exit 1; fi

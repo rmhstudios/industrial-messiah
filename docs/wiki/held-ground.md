@@ -44,7 +44,7 @@ The banner stands in the middle, and the main gate faces the field.
 
 1. **Come near.** They keep to their posts until one of them sees you, at 26 m with no wall between. On tiptoe you get within 12 m, on the [seventh day](seventh-day.md) within 10 m. Then all of them come at once. A blow from out of sight wakes them, too. Tents and stakes stand in their way as in yours, and they come round them.
 2. **Fell them all.** They follow no further than 45 m from the banner. As in a raid, no more than two strike at one person at a time, and two shoot. Back at their posts for 10 seconds, the living are whole again. The fallen stay away until nobody of you has been within 90 m for 10 minutes.
-3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters or a fortress comes down with it.
+3. **Cut the banner.** Look at it from within 3 m and hold E for 3 seconds, on foot. While anyone of the camp lives it says how many still hold it. Whoever falls or steps away begins anew. The banner falls, and a camp of squatters or a fortress comes down with it. A house's banner can then be [taken up](combat.md#the-banner).
 
 Breaking a stronghold angers its house, see [what angers them](houses-and-raids.md). As long as you hold it, the raids of that house are a fifth smaller, and the [field beside it](manna-and-ranks.md#fertile-ground) gives its full yield. Squatters have nobody to avenge them. Each raider there is worth a fifth of what one in a raid pays.
 
@@ -89,7 +89,7 @@ A house that holds the rock beside a field digs and refines manna there. Its wor
 
 <!-- /data -->
 
-A Group finds twice as much. Health grows with your rank like a raider's.
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) finds twice as much. Health grows with your rank like a raider's.
 
 While works lie broken:
 

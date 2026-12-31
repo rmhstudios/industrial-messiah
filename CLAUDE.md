@@ -141,6 +141,12 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 How it is written: what to do or know comes first. Second person, short sentences, words as they stand on screen, tables for what one looks up. Every sentence is of use to a player: no history, no code, no praise. What the game keeps secret goes under `<details>` with a warning.
 
+## Branches
+
+- **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
+- **Merged means gone.** Once the pull request is merged, delete its branch on the remote: `git push origin --delete NAME`. Look first that nothing was pushed to it after the merge.
+- **More work after the merge gets a new branch** with a name of its own, off a fresh `origin/main`: `git fetch origin main && git switch -c NAME --no-track origin/main`. Never go on with the merged one.
+
 ## Who does the work
 
 - **Opus plans and orchestrates.** It reads the code, writes the plan, splits the work, checks what comes back and commits.

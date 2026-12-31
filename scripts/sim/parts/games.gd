@@ -17,6 +17,9 @@ var _marks := {}                   ## id of a harvester in the ring -> {at, v, l
 
 ## They joined it of their own will, so what they do to each other in there is fair.
 func both(a: Sim.P, b: Sim.P) -> bool: return plays(a) and plays(b)
+## Two who may strike each other with blades in it, and what happens when one yields, see Duel.FRAYS.
+func foes(_by: Sim.P, _on: Sim.P) -> bool: return false
+func yielded(_by: Sim.P, _on: Sim.P) -> void: pass
 func plays(p: Sim.P) -> bool: return phase in ["set", "run"] and who.has(p.peer)
 func spare(p: Sim.P, n: float, _e: Sim.Ent) -> float: return 0.0 if plays(p) else n
 

@@ -837,7 +837,10 @@ func test_save_copy() -> void:
 	var g := Sim.from_save(bytes_to_var(var_to_bytes(h.to_save()))); ok(parts.size() > 20 and g.fac.save() == h.fac.save(), "a room of %d pieces survives" % parts.size()); ok(g.fac.all.size() == h.fac.all.size() and g.fac.all[parts[0].id].hp == parts[0].hp and not g.fac.all.has(parts[-1].id), "with its damage")
 	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
 ## A world as an older format would have it: until 5 all of the ground was in it.
-static func older(s: Sim, f: int) -> Dictionary: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("dug"); d.erase("held"); d.amt = s.spice.nat.amounts(); d.format = f; return d
+static func older(s: Sim, f: int) -> Dictionary:
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = f
+	if f < 6: d.erase("dug"); d.erase("held"); d.amt = s.spice.nat.amounts()   # up to 5 all of the ground, since then what is missing from it
+	return d
 func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := older(a, 1); d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
@@ -6672,7 +6675,7 @@ func test_held_saves() -> void:
 	for bad in [{p = 3, spoils = 4}, {p = {4: 1, 5: [], 6: [true, 1e300, "x", 3, NAN, INF, "y"]}, spoils = [1, [], ["gear", Vector2.ZERO, 9.0], ["seal", Vector2(NAN, 1), 9.0], ["seal", 3, 4]]}, {p = {4: [true, NAN, true, ["dragon", 5, "raider"], -5, NAN, INF], "x": 5, 99: [true, 0, true, null, 0, 0.0, 0.0]}, spoils = [["seal", Vector2(1e9, 0), 1e30]]}]:
 		u.take(bad); ok(u.list.size() == 7 and u.state().at.size() == 7 and t.fac.keep_out.filter(func(k): return k.size() > 3 and k[1] in [Data.HELD.build, Data.HELD.fort.build]).size() == u.list.filter(func(c): return not c.broken).size() and u.spoils.values().all(func(o): return o[2] <= Data.HELD.lie), "%s" % [u.state()]); run(t, 2)
 	# a world from before: what has something on it, or a charter beside it, is nobody else's
-	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = 4; d.parts.erase("strongholds")
+	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d := older(s, 6); d.parts.erase("strongholds"); t = Sim.from_save(d); ok(range(7).map(func(i): return t.parts.strongholds.list[i].broken) == [false, true, false, false, true, true, false], "from the last version before"); d = older(s, 4); d.parts.erase("strongholds")
 	t = Sim.from_save(d); t.raid_t = 0.0; t.join(1, "A"); run(t, 9); u = t.parts.strongholds; ok(range(7).map(func(i): return u.list[i].broken) == [false, true, false, false, true, true, false], "%s" % [range(7).map(func(i): return u.list[i].broken)]); ok(u.state().at.map(func(r): return r[0]) == [0, 2, 3, 6] and range(4).all(func(i): return u.held_from(i) == 0) and not u.won(4), "and it is as if nobody had ever been there")
 	t = again_(t); t.join(1, "A"); u = t.parts.strongholds; ok(u.list[5].free == 2 and u.list[4].free == 1, "also later"); for i in [4, 5]: u.list[i].empty = Data.HELD.back
 	t.fac.remove(t.fac.at(Vector2i((l[4].at / Data.TILE).floor()))); u.list[4].empty = Data.HELD.back; run(t, 9); ok(not u.list[4].broken and u.list[5].broken, "left empty the first is held after all, the one beside the charter never")

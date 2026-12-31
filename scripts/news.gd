@@ -30,6 +30,7 @@ const ALL := [
 		["Four captains", "They wait in the courts of the keeps: Og, Agag, Nimrod and Tubal-cain. Each fights in his own way and has a moment when he is open."],
 		["Angels fight beside you", "An angel you free from a keep fights at your side."],
 		["Entrance scenes", "Each keep and each captain shows himself as you arrive. Hold use to skip, or turn them off in the settings."],
+		["The banner of a house", "Break its stronghold with friends who have Blades on, take up the banner, and hold it against them to win its sash."],
 		["Fortresses of the houses", "On the rocks beside the first three fields. Find the way in, fell the guards and cut the banner."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],
 		["Your own keys", "Settings, Keys. Every hint on screen follows. Buttons of a controller can be moved there too."],

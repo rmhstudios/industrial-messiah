@@ -69,7 +69,8 @@ static func now(s: Sim, kinds: Array = FOES.keys()) -> Dictionary:
 		if not e.state in FOES[e.kind]: q.state = "leave" if e.kind == "worm" else "walk"; q.t = 0.0   # ridden, or in the air from a jawbone
 		l.append([e.id, e.kind, q])
 	var w: Wrath = s.parts.wrath; var b := {}; for id: int in w.bands: if w.bands[id].kind != "hold": b[id] = w.bands[id].duplicate(true)
-	return {raid = s.raid.duplicate(), foes = l, bands = b, ids = w._ids} if l or s.raid or b else {}
+	var raid := s.raid.duplicate(); if s.ents.values().any(func(e): return e.kind == "guard" and e.band != 0 and e.band == raid.get("band", 0)): raid.erase("helped")   # friends come once more: they are not kept
+	return {raid = raid, foes = l, bands = b, ids = w._ids} if l or s.raid or b else {}
 static var _names: PackedStringArray
 static func _vars() -> PackedStringArray:
 	if _names.is_empty(): for v in Sim.Ent.new().get_property_list(): if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not v.name in NOT: _names.append(v.name)

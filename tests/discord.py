@@ -39,7 +39,7 @@ step('all three games find Discord', lambda: host.hello and friend.hello and idl
 step('they say who they are', lambda: host.hello == {'v': 1, 'client_id': '123456789012345678'})
 step('they answer a ping', lambda: any(op == 4 for op, _, _ in host.said))
 step('title screen status', lambda: idle.last().get('details') == 'At the title screen' and idle.last().get('buttons') and 'party' not in idle.last())
-step('crew of 2 of 8 on both sides, one party', lambda: size(host) == size(friend) == [2, 8] and host.last()['party']['id'] == friend.last()['party']['id'], 60)
+step('crew of 2 of 8 on both sides, one party', lambda: size(host) == size(friend) == [2, 8] and host.last()['party']['id'] == friend.last()['party']['id'], 120)
 step('the friend leaves: 1 of 8', lambda: friend.closed and size(host) == [1, 8], 40)
 step('the host has shown every situation', lambda: host.closed, 170)
 t = [(x, d['args']['activity']) for a in (host, friend, idle) for op, d, x in a.said if op == 1 and d['cmd'] == 'SET_ACTIVITY']

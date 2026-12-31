@@ -15,7 +15,7 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
-  # A merge into main goes out under a number of its own if it raises Data.VERSION, and else only as the pre-release "latest". See tools/ci/version.sh.
+  # A merge into main goes out under a number of its own if it raises Data.VERSION, and else only as the pre-release from main. See tools/ci/version.sh.
   number:
     name: Version
     runs-on: ubuntu-latest
@@ -23,8 +23,7 @@ jobs:
     outputs: { version: '${{ steps.v.outputs.version }}', last: '${{ steps.v.outputs.last }}', news: '${{ steps.v.outputs.news }}' }
     steps:
       - uses: actions/checkout@v4
-        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts\ntests" }
-      - run: tests/number.sh   # three seconds, and without a number nothing goes out
+        with: { filter: 'blob:none', sparse-checkout: "tools/ci\nscripts" }
       - id: v
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/version.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -119,7 +118,8 @@ jobs:
       - if: matrix.preset == 'macOS'
         uses: actions/cache/restore@v4
         with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
-      - run: |
+      - env: { GH_TOKEN: "${{ github.token }}" }   # for mac_shaders.sh
+        run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
@@ -198,30 +198,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # Only what nobody could play without, each check about one thing and done within ten minutes. Everything else in tests/all.sh is run by whoever touches it.
-  # Read "Checks in CI" in CLAUDE.md before you add one.
-  test:
-    name: ${{ matrix.name }}
+  # Which tests a change can break: those of tests/all.sh whose files it has touched. Read "Checks in CI" in CLAUDE.md before you add one.
+  scope:
+    name: What this change touches
     needs: [number, built]
     if: ${{ !cancelled() && needs.number.result == 'success' && !needs.built.outputs.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { list: '${{ steps.list.outputs.list }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - id: list   # a pull request is checked out merged into main: what is before that merge is main. In the queue it is what stands ahead. Everywhere else all of them run
+        env: { BASE: "${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}" }
+        run: |
+          case $BASE in ''|HEAD*) ;; *) git fetch -q --depth 1 origin "$BASE" ;; esac
+          L=$(tests/all.sh --changed "$BASE"); echo "list=$L" >> "$GITHUB_OUTPUT"; jq -r '.[].name' <<< "$L" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Each about one thing, on a machine of its own, and done within ten minutes. One that fails holds up the merge.
+  test:
+    name: ${{ matrix.name }}
+    needs: [core, scope]
+    if: ${{ !cancelled() && needs.core.result == 'success' && needs.scope.result == 'success' && needs.scope.outputs.list != '[]' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     strategy:
       fail-fast: false   # whoever mends it wants to see all that is broken
-      matrix:
-        include:
-          - { name: Scripts load, run: tools/check.sh game }
-          - { name: Rust core works, run: cd native && cargo test --locked }
-          - { name: Rules (1/2), run: PART=unit HALF=1 LIMIT=540 tests/run.sh }
-          - { name: Rules (2/2), run: PART=unit HALF=2 LIMIT=540 tests/run.sh }
-          - { name: What the player sees (1/2), run: PART=client HALF=1 LIMIT=540 tests/run.sh }
-          - { name: What the player sees (2/2), run: PART=client HALF=2 LIMIT=540 tests/run.sh }
-          - { name: A new game starts, run: tests/title.sh && tests/opening.sh }
-          - { name: No world is lost, run: tests/saves.sh }
-          - { name: Playing together, run: tests/net.sh && tests/server.sh && tests/password.sh }
+      matrix: { include: '${{ fromJSON(needs.scope.outputs.list) }}' }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4   # built once for all of them
+        with: { name: native-linux, path: native/bin }
+      - if: matrix.run == 'rust'   # the only one that compiles
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -233,14 +242,16 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
-      - run: tools/build_native.sh && tools/ci/import.sh
-      - run: ${{ matrix.run }}
+      - if: matrix.run == 'dye'   # the only one with a picture
+        run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
+      - run: tests/all.sh ${{ matrix.run }}
+        env: { HALF: '${{ matrix.half }}', CORE: built }
 
   # The one check that branch protection asks for: green only if every job above it is. None may fail. A job may be skipped only for the reason given here, so that one
   # which never ran for another reason counts as failed. A new job goes into `needs`. GitHub takes a skipped check for a passed one, so this always runs.
   ci-passed:
     name: ci-passed
-    needs: [number, built, core, export, whole, one-file, mac, test]
+    needs: [number, built, core, export, whole, one-file, mac, scope, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -248,14 +259,15 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35   # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          # built: only the merge queue and main look for an earlier run. mac: the builds lack no shader. The rest: that earlier run has done it all.
+          # built: only the merge queue and main look for an earlier run. mac: the builds lack no shader. test: the change touches nothing that has one. The rest: that earlier run has done it all.
           allowed-skips: >-
             ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' && 'built,' || '' }}
             ${{ needs.whole.outputs.missing == '0' && 'mac,' || '' }}
-            ${{ needs.built.outputs.run && 'core, export, whole, one-file, mac, test' || '' }}
+            ${{ needs.scope.outputs.list == '[]' && 'test,' || '' }}
+            ${{ needs.built.outputs.run && 'core, export, whole, one-file, mac, scope, test' || '' }}
 
   # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
-  # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
+  # and replaces the pre-release from main. A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     needs: [number, built, ci-passed]

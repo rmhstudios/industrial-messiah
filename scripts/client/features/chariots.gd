@@ -246,7 +246,7 @@ static func _sheet(v: PackedVector3Array, no: PackedVector3Array, u: PackedVecto
 func bodies() -> Array:
 	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], _at(v, k)])
 	return r
-## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free. Each is asked seven times a second, a few in every picture.
+## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free, or as Hues has it. Each is asked seven times a second, a few in every picture.
 var _posts_ := []; var _held := PackedByteArray(); var _next := 0
 func _posts(dt: float) -> void:
 	var m := _lamp.multimesh; if w.builds.posts_new:
@@ -379,7 +379,7 @@ func _goods(what: Callable, room: Callable) -> Control:
 func _stop(v: Control, id: int) -> void:
 	var q: Array = stops[id]; var b := _building(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(_called(id), func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
 	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [id, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
-	w.feature("trowel").window(v, b, w.hud, 1)
+	w.feature("trowel").window(v, b, w.hud, v.get_child(0), 1)
 	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("No track before it.", 15, UI.BAD))
 	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [id, q[0], q[1], k])
 	var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var any := UI.button("Anything", pick.bind(""), q[2] == ""); any.custom_minimum_size = Vector2(108, 50); g.add_child(any)

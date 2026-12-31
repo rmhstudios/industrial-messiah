@@ -3,7 +3,6 @@ extends Feature
 ## the ghost of the build menu will have, and what the menus show of tiers. Everything you ask happens here at once, see `guess`.
 
 const NUMERAL := ["", "I", "II", "III", "IV"]
-const TRIM := Color(1.0, 0.78, 0.25); const NO := Color(1.0, 0.25, 0.12)   ## the light on what would be raised, and on what cannot
 
 static var chosen := {}            ## type -> the tier you last chose for building one, for as long as the game runs
 var out := false                   ## the trowel is in your hand
@@ -19,7 +18,7 @@ var _lit := {}; var _lit_key := -1; var _mats: Array[ShaderMaterial] = []
 var _card: PanelContainer; var _rows: VBoxContainer; var _card_key := 0
 
 func _ready() -> void:
-	for c: Array in [[TRIM, 0.25], [NO, 0.25], [TRIM, 0.7], [NO, 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); m.set_shader_parameter("col", c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
+	for c: Array in [["trim", 0.25], ["stuck", 0.25], ["trim", 0.7], ["stuck", 0.7]]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(m, c[0]); m.set_shader_parameter("body", c[1]); _mats.append(m)   # the last two: streams, on whose bright water light alone is lost
 	_card = UI.tag(Vector4(18, 12, 18, 12)); _card.visible = false; _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rows = UI.v(6); _card.add_child(_rows); w.hud.main.add_child(_card)
 
 # ---------------------------------------------------------------- what the part says
@@ -216,11 +215,11 @@ func card_pips(t: String) -> UI.Pips: return pips_of(t, build_tier(t)) if choosa
 func fleet_pips(tech: String) -> UI.Pips:
 	for k in Tiers.FLEET: var i: int = Tiers.FLEET[k].find(tech); if i >= 0: return UI.pips(i + 1, Tiers.FLEET[k].size())
 	return null
-## The window of a machine: pips beside its name, and a button for each tier it can be raised to now. The first child of `c` is the row with
+## The window of a machine: pips beside its name, and a button for each tier it can be raised to now. `head` is the row with
 ## the name, the pips go at `slot` in it.
-func window(c: Control, b: Factory.B, hud: Node, slot := 2) -> void:
+func window(c: Control, b: Factory.B, hud: Node, head: Control, slot := 2) -> void:
 	if not raisable(b.type): return
-	var head: Control = c.get_child(0); var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
+	var p := pips_of(b.type, Tiers.at(b.type, b.tier)); head.add_child(p); head.move_child(p, slot); var rows := c.get_child_count()
 	for t: int in Tiers.next(b.type, Tiers.at(b.type, b.tier)):
 		if not Tiers.known(b.type, t, w.st.techs): continue
 		var row := Tiers.row(b.type, t); var r := UI.h(14); r.add_child(UI.label(Tiers.says(b.type, t), 14, UI.DIM)); r.add_child(UI.gap()); var cost := UI.h(6); r.add_child(cost)

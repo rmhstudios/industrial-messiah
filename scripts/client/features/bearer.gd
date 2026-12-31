@@ -19,7 +19,7 @@ func who() -> int: return b.get("who", 0)
 func _lies() -> bool: return b.has("house") and who() == 0
 ## May you strike them with a blade? The mirror of Bearer.foes.
 func foes(q: int) -> bool: return who() != 0 and who() in [q, w.my_id] and Settings.v.blades and q in b.get("foes", [])
-func _color() -> Color: return (Data.HOUSES[b.house].color as Color).lightened(0.12)
+func _color() -> Color: return Hues.house(b.house).lightened(0.12)
 func _stands_at() -> Vector3: return w.terrain.at(b.at)
 func _takes() -> bool:
 	var p := w.player; var du := w.feature("duel")
@@ -40,7 +40,7 @@ func marks() -> Array:
 func map(c: Control, at: Callable) -> void:
 	if not b.has("house") or who() == w.my_id: return
 	var a: Dictionary = w.ents.people.get(who(), {}); if who() and not a.has("at"): return
-	var q: Vector2 = at.call(b.at if who() == 0 else Vector2(a.at.x, a.at.z)); if q.is_finite(): w.feature("wrath")._banner(c, q, Data.HOUSES[b.house].color)
+	var q: Vector2 = at.call(b.at if who() == 0 else Vector2(a.at.x, a.at.z)); if q.is_finite(): w.feature("wrath")._banner(c, q, b.house)
 
 func step(dt: float) -> void:
 	var p := w.player

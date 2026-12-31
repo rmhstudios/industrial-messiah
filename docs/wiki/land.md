@@ -15,6 +15,7 @@ Every place has its own share of life. Above 65 % you get all that living land g
 |---|---|---|
 | Machines that craft | 6 % more from the same goods | 12 % faster |
 | [Fields, vines, bees, sheep](farming.md) | Grow | Bear nothing |
+| [Fish](fishing.md) | Up to 8 in a shoal | None |
 | Dew lilies, wind flowers | 20 % more | 20 % less |
 | Emptied manna fields | Come back 25 % faster | |
 | Your health | 1 more a second, even right after a blow | |
@@ -56,5 +57,6 @@ About 7.5 % of the open ground lies under water.
 - In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest place of a garden has 6 to 7 m of water.
 - [Golden tracks](chariots.md) cannot lie in water, and beasts keep out of it.
 - Two of the [plagues](plagues.md) are ended at the water.
+- [Fish](fishing.md) live there.
 
 [All pages](README.md) · [Factory](factory.md) · [Pilgrims](pilgrims.md) · [Beasts](beasts.md)

@@ -48,7 +48,7 @@ func _flame(n: String) -> Vector3:
 ## The material of a surface, the cloth of the house in its colour.
 func _cloth(m: Material, house: int) -> Material:
 	if Mats.kind(m) != "house": return m
-	if not _dyed.has(house): _dyed[house] = m.duplicate(); _dyed[house].set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+	if not _dyed.has(house): _dyed[house] = m.duplicate(); Hues.dye(_dyed[house], house, 0.12)
 	return _dyed[house]
 ## The whole fortress as one mesh for each material, so that it costs a dozen draws and not one for each kind of piece.
 func _bake(kinds: Dictionary, house: int, far: bool) -> Array:

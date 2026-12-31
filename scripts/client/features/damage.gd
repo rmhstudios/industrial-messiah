@@ -109,7 +109,7 @@ func goal() -> Array: var t := _target(); return [t[0], t[1]] if t else []
 static func _still(c: Control) -> void: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; for q in c.get_children(): if q is Control: _still(q)
 static func _chips(cost: Dictionary, have: Dictionary, wide: float, size := 14) -> HFlowContainer:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 10); f.add_theme_constant_override("v_separation", 2); f.custom_minimum_size.x = wide
-	for k in cost: var q := UI.h(4); q.add_child(UI.Chip.make(k, size)); q.add_child(UI.label(UI.short(cost[k]), size, UI.BONE if have.get(k, 0) >= cost[k] else UI.BAD)); f.add_child(q)
+	for k in cost: var q := UI.h(4); q.add_child(UI.Chip.make(k, size)); q.add_child(UI.label(Hues.lack(UI.short(cost[k]), have.get(k, 0) < cost[k]), size, UI.BONE if have.get(k, 0) >= cost[k] else UI.BAD)); f.add_child(q)
 	return f
 ## The key that opens the report, where it has one for the device in hand. Else the map says it.
 func _hint_text() -> String:
@@ -160,7 +160,7 @@ func _count_broken() -> int:
 	return n
 ## Its row stands in the head of the map, beside "Charters": the legend beside the map is full to the bottom.
 func map_side(v: VBoxContainer) -> void:
-	var head: HBoxContainer = v.get_parent().get_parent().get_child(0); var r := UI.h(8); head.add_child(r); head.move_child(r, head.get_child_count() - 3)
+	var head: HBoxContainer = UI.band(v.get_parent().get_parent()); var r := UI.h(8); head.add_child(r); head.move_child(r, head.get_child_count() - 3)
 	var sign := Control.new(); sign.custom_minimum_size = Vector2(12, 12); sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sign.draw.connect(func(): sign.draw_set_transform(sign.size * 0.5); _cross(sign, 4.0)); r.add_child(sign)
 	var b := UI.button("", func(): w.hud.open("damage")); b.set_meta("what", "damage"); r.add_child(b)
 	var f := func(): var n := _count_broken(); r.visible = n > 0; b.text = "Damage %d" % n

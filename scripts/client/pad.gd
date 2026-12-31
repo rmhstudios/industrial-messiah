@@ -15,7 +15,7 @@ static var MAP := {
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = _with(SEAT, {ls = "rein", rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
 ## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", rein = "S", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C", sneak = "CTRL"}
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", tilt = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", rein = "S", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C", sneak = "CTRL"}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
 ## one, so it also counts while another is open. Free on the keyboard: the digits from 5 on. Free under View: none. tests/unit.gd notices what is given twice.
@@ -81,7 +81,9 @@ func _plug(d: int, here: bool) -> void:
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
-func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+var _points := false   ## the pointer is free for the world itself, whatever windows say, see SkyEye
+func point(on_: bool) -> void: if on_ != _points: _points = on_; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free and not _points else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
 
 # ---------------------------------------------------------------- playing
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.

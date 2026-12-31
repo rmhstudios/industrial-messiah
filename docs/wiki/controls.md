@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/sky_eye.gd Data.SKY scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
 # Controls
 
 Every key and every controller button, by situation. Hints on screen follow the device you used last.
@@ -28,7 +28,26 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
-| Tab | look from above |
+| Tab | [look from above](#from-above), and back |
+
+### From above
+
+Tab sends your view up into the air. Your body stays where it stands and can be hurt, so look after it. The mouse pointer is free: whatever it is on is what you build on, take down, frame or open. Carving and laying [tablets](tablets.md) take you up here by themselves and back down when you are done.
+
+| Key | |
+|---|---|
+| W A S D | fly |
+| Space, Ctrl | up, down |
+| Shift | faster |
+| Mouse wheel | towards what the pointer is on, or away from it |
+| Right mouse (hold and move) | turn and tilt the view |
+| Right mouse (short press) | done with the building or tablet in your hands |
+| Left mouse | place, take down, or open the machine you point at |
+| B, X, O, E and the other keys | as on foot |
+
+- You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
+- From above you cannot strike, guard, jump or dash. Press Tab first.
+- In a vehicle, on a mount or in a seat, Tab only moves the camera outside. The keys go on steering.
 
 ### Windows
 
@@ -59,7 +78,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 |---|---|
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
-| Right mouse or Esc | done |
+| Right mouse or Esc | done. [From above](#from-above) a short press |
 | X | take down: left mouse removes what you point at, X again to stop |
 
 ### Vehicles and mounts
@@ -82,7 +101,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, right mouse ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, a short press of the right mouse button ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -94,7 +113,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 | Button | |
 |---|---|
 | Left stick, press | walk, run until you stop |
-| Right stick, press | look, look from above |
+| Right stick, press | look, [look from above](#from-above) and back. Up there the left stick flies, A rises, RB sinks, and the middle of the screen is the pointer |
 | A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |

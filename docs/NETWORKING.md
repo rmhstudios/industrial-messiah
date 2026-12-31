@@ -154,7 +154,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, way]]`. The last two say which one: several can wait, and they need not end in order |
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
-| host to all | `blay [rows, size]`: up to 64 buildings that came in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
+| host to all | `blay [rows, size]`: buildings that came at once, up to 64 of a tablet, all of an area that is taken back, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.
 

@@ -7781,6 +7781,30 @@ func test_undo_deeds() -> void:
 	var n := s.fac.shell.size(); for t in ["floor", "panel", "roof"]: s.request(1, "build", [t, Vector2i(20, 30), 0])
 	ok(s.fac.shell.size() == n + 3, "a corner: %d" % s.fac.shell.size()); had[0] = stand_(s); s.request(1, "remove", [s.fac.piece(Vector2i(20, 30), 2).id]); ok(s.fac.shell.size() == n + 1, "the roof fell with the wall"); back.call("a wall with its roof")
 
+## A whole area in a frame: what goes, that everybody hears of it once, and that one undo brings all of it back.
+func test_undo_area() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = q[2]; var u: Undo = s.parts.undo
+	var pick := func(r: Rect2i, far := 60.0) -> Array: return Region.clear(s.fac, r, p.p2(), far).map(func(b): return b.id)
+	s.request(1, "build", ["room", Vector2i(20, 24), 0]); s.request(1, "build", ["smelter", Vector2i(14, 14), 0, 3]); s.request(1, "line", ["belt1", range(6).map(func(i): return [Vector2i(12 + i, 20), 0])]); s.request(1, "build", ["crate", Vector2i(20, 24), 0])
+	s.request(1, "build", ["track", Vector2i(12, 22), 0]); s.request(1, "build", ["beacon", Vector2i(12, 22), 0]); s.request(1, "build", ["bed", Vector2i(21, 25), 0]); ok(s.fac.at(Vector2i(21, 25)) != null and s.fac.at(Vector2i(20, 24)) != null, "in the room")
+	var chest := s.fac.at(Vector2i(20, 24)); chest.inv = {plate = 40}; s.storage.plate -= 40; var smelter := s.fac.at(Vector2i(14, 14)); smelter.hp = smelter.maxhp * 0.5
+	var all := Rect2i(10, 10, 30, 30); var had := stand_(s); var ids: Array = pick.call(all); ok(ids.size() == s.fac.all.values().filter(func(b): return b.type != "hub" and all.has_point(b.pos)).size() and ids.size() > 30, "all of it: %d" % ids.size())
+	said.clear(); s.request(1, "clear", [ids]); ok(ids.all(func(id): return not s.fac.all.has(id)) and s.fac.shell.is_empty() and s.fac.at(Vector2i(12, 22)) == null, "gone, the lamp with its track"); ok(told_(said, "bunlay").size() == 1 and told_(said, "bdel").size() == 1, "one word for all but the lamp: %s" % [said.map(func(x): return x[0])])
+	var word: Array = told_(said, "cleared"); ok(word.size() == 1 and word[0][2] == 1 and ids.all(func(id): return id in word[0][1][1]), "whoever asked hears which"); ok(u.deeds[1][-1].kind == "removed" and u.summary(1)[-1][0] == "removed", "one deed")
+	s.emit.call("clear_mark", [], 0); said.clear(); s.request(1, "undo", []); ok(stand_(s) == had, "one undo brings all back: %s" % spent_(had[1], s)); ok(told_(said, "blay").size() == 1 and told_(said, "badd").size() <= 1, "told of together: %s" % [said.map(func(x): return x[0])]); ok(s.fac.belts == 6, "streams run")
+	# a floor stays under what stays, a roof goes with its last wall
+	var floors: Array = Region.clear(s.fac, Rect2i(20, 24, 2, 2), p.p2(), 60.0).map(func(b): return b.type); ok(not "floor" in Region.clear(s.fac, Rect2i(20, 24, 1, 1), p.p2(), 60.0).map(func(b): return b.type), "a floor under what stays"); ok("crate" in floors and "floor" in floors and floors.find("crate") < floors.find("floor"), "a floor after what stood on it: %s" % [floors])
+	s.request(1, "remove", [chest.id if s.fac.all.has(chest.id) else 0]); s.request(1, "undo", [])
+	var n := s.fac.shell.size(); for t in ["floor", "panel", "roof"]: s.request(1, "build", [t, Vector2i(30, 32), 0])
+	ok(s.fac.shell.size() == n + 3, "a corner"); had = stand_(s); var edge: int = s.fac.piece(Vector2i(30, 32), 2).id; ids = [edge]; said.clear(); s.request(1, "clear", [ids]); ok(s.fac.piece(Vector2i(30, 32), 1) == null and s.fac.piece(Vector2i(30, 32), 0) != null, "the roof fell"); s.request(1, "undo", []); ok(stand_(s) == had, "both are back")
+	ok(s.fac.piece(Vector2i(30, 32), 2) != null and s.fac.shell.values().all(func(b): return s.fac.shell[Factory.key(b.type, b.pos, b.rot)] == b), "asking changed nothing")
+	# what is not in reach, not there, not a number, the hub
+	ok(pick.call(all, 1.0).is_empty(), "nothing out of reach"); had = stand_(s); var hub: int = s.fac.all.values().filter(func(b): return b.type == "hub")[0].id; said.clear()
+	for bad in [[], [[]], [[hub]], [["a", null, 1 << 40]], ["x"], [{}]]: s.request(1, "clear", bad)
+	ok(stand_(s) == had and told_(said, "cleared").size() == 6 and u.deeds[1][-1].seq != p.seq, "nothing of that does anything"); var here := p.pos; p.pos = s.terrain.at(Vector2(40, 260)); s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor from afar"); p.pos = here
+	p.dead = 5.0; s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor who is dead"); p.dead = 0.0
+	s.fac.all[edge].data.stays = true; s.request(1, "clear", [[edge]]); ok(s.fac.all.has(edge), "nor what stays"); s.fac.all[edge].data.erase("stays")
+
 func test_undo_rules() -> void:
 	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var a: Sim.P = q[2]; var u: Undo = s.parts.undo; var at := func(x: int) -> Factory.B: return s.fac.at(Vector2i(x, 14))
 	var last := func() -> String: var l: Array = told_(said, "toast"); return l[-1][1][0] if l else ""

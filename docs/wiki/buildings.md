@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -30,6 +30,7 @@ They are kept with your settings on this computer and hold in every world. One y
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
 | Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
 | Take down | X, then left mouse. Or *Dismantle* in the machine's window |
+| Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
 | Raise to a higher [tier](tiers.md) | Shift + X for the trowel. Q while building |
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
@@ -39,6 +40,20 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
+
+## Take down an area
+
+1. Press Tab to [look from above](controls.md#from-above), then X.
+2. Hold the left mouse button and drag a frame. What goes glows red, and beside the frame you read how many pieces that is and what comes back.
+3. Let go, and all of it comes down. The right mouse button lets it stand.
+
+![A red frame around a row of furnaces with their streams, all glowing red. A plate above it says how many come down and which goods come back](img/clear-area.jpg)
+
+- One press of Ctrl + Z [puts all of it up again](#taking-back).
+- Only what lies wholly inside goes. A roof beside the frame falls if it rested on nothing else, and glows with the rest.
+- The garden temple, the gopher ark, a begun temple of Solomon, a track with a chariot on it and a floor that still carries something stay.
+- The frame is up to 48 by 48 tiles and takes 1,024 pieces, within 60 m of you.
+- On a controller hold RT and move the view.
 
 ## Take one like it
 
@@ -72,7 +87,7 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 |---|---|
 | Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
 | Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
-| Took something down | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Took something down, or a whole area | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
 | Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
 
 - You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.

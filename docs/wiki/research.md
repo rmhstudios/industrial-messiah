@@ -14,7 +14,7 @@ Research opens buildings, recipes, vehicles and gear for the whole crew. It is b
 
 ![The scriptorium: jars full of scrolls, an open book and rings of gold round a basin](img/scriptorium.jpg)
 
-Anywhere else, or while something is missing, the card says *Set goal*. It stands on everybody's screen with what is still missing. The crew has one goal, and anyone can change or drop it.
+Anywhere else, or while something is missing, the card says *Set goal*. It stands on everybody's screen with what is still missing. The crew has one goal, and anyone can change or drop it. Psalms cannot be a goal.
 
 Learning a building does not pay for it, and gear and vehicles still have to be made or bought at their station:
 
@@ -51,6 +51,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel. Residue has a use after all. |
+| 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
@@ -102,7 +103,7 @@ Psalms are research without an end. Each can be learned again and again at the s
 
 - Every verse costs 1.38 times the talents and 1.19 times the goods of the one before. The fifth costs 3.6 times the talents of the first.
 - Verses add up: five verses of Labour make machines 20 % faster.
-- Labour speeds up miners and everything that crafts. Manna spires count with Harvest instead.
+- Labour speeds up miners, whelk pumps, dew lilies and everything that crafts. Manna spires count with Harvest instead.
 
 ## Gear
 

@@ -51,6 +51,12 @@ Nothing is lost on the way, not even if the game or the internet fails. Ships sa
 Goods from friends lie at the quay and are carried ashore bit by bit. How much a minute depends on your rank, so a rich garden cannot finish a young one with a single ship:
 
 <!-- data:ashore -->
+
+| Rank | 4 | 6 | 8 | 10 | 12 | 14 | 16 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Alone | 88 | 186 | 391 | 822 | 1,728 | 3,632 | 7,637 |
+| Together | 177 | 372 | 782 | 1,643 | 3,455 | 7,265 | 15,274 |
+
 <!-- /data -->
 
 What was not used of that while no goods waited is made up for, up to 30 minutes of it. Goods you cannot use yet wait at the quay until you have the [research](research.md).

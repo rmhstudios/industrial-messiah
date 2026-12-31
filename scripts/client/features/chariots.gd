@@ -160,7 +160,7 @@ func command(a: String) -> bool:
 func _reins(dt: float) -> void:
 	var id := mine(); var p := w.player; if id != _mine: _mine = id; _pull = [0.0, 0]; _pulled = 0.0
 	if id == 0: return
-	var v := Vector2(float(p.key(KEY_D)) - float(p.key(KEY_A)), float(p.key(KEY_W)) - float(p.key(KEY_S))); if p.control: v += Pad.move() * Vector2(1, -1)
+	var v := p.keys() * Vector2(1, -1); if p.control: v += Pad.move() * Vector2(1, -1)
 	var now := [snappedf(clampf(v.y, -1.0, 1.0), 0.1), int(signf(v.x)) if absf(v.x) > 0.4 else 0]; _rails().pull(id, now[0], now[1]); _pulled -= dt
 	if now != _pull and _pulled <= 0.0: _pull = now; _pulled = 0.1; Net.send("chariot_pull", [id, now[0], now[1]])
 ## Whoever rides looks where it goes: a turn of the track turns the view along, gently.

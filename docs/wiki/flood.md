@@ -10,14 +10,14 @@ When you have reached the last [rank](manna-and-ranks.md), you can let it rain. 
 A stone table stands beside the tree of the [forbidden fruit](forbidden-fruit.md), or near home if there is no tree.
 
 1. Press **E** at the table. Everybody in the game is asked.
-2. All of them have to choose *Let it rain* within 60 seconds. No answer counts as no.
+2. All of them have to choose *Let it rain* within 60 seconds. No answer counts as no, and a no stays even if whoever said it leaves.
 3. After a no the table rests for 5 minutes.
 
 It cannot be called during a raid, during a [plague](plagues.md) or on the [seventh day](seventh-day.md).
 
 On a [server](multiplayer.md) somebody can be away. Whoever has played there for an hour in all, and was there within the last 7 days, has to be there and agree. If all of them have been away for longer, one of them still has to be there.
 
-The world is saved first under its name with "before the flood". It is among the worlds of whoever hosts, so the old garden is not lost.
+The world is saved first under its name with "before the flood". It is among the worlds of whoever hosts, so the old garden is not lost. If it cannot be saved, no rain falls.
 
 ## The gopher ark
 
@@ -59,7 +59,7 @@ One of these takes one place. All research, talents, buildings and goods that ar
 | A gift of the forbidden fruit | It holds there too |
 | Ten [pilgrims](pilgrims.md) | They live there without a shrine |
 
-Streams that are faster, tracks, chariot stops and the stations that sell vehicles are not offered. Anybody can take out what another one put in. That one is told.
+Not offered are faster streams, the parting of waters, the discerning eye, the burrow, golden tracks, signal lamps, chariot stops, harvester pads, the Ark, the landing flower and the carpenter's shop. Anybody can take out what another one put in. That one is told.
 
 ## The water
 
@@ -72,6 +72,8 @@ Streams that are faster, tracks, chariot stops and the stations that sell vehicl
 
 - What is under water stands still, so hand over early what your factory still has to make.
 - There are no raids, serpents' attacks, plagues and contracts.
+- Pilgrims cannot be fed any more.
+- After 8 minutes riders come off their serpents. From 14 minutes on serpents that harm nobody swim past.
 - You [swim](movement.md#swimming) where it is deep, and nobody drowns. You stay on top: there is no diving, leaping or dashing.
 - Kinds of beasts with a name come to the ark two by two from the fourth minute on.
 
@@ -98,7 +100,7 @@ In the dark hold you see what you saved. After about 40 seconds it gets light an
 
 <!-- /data -->
 
-It holds in the next garden for good. Two of them in more detail:
+It holds in the next garden for good, but not in the one after it. Two of them in more detail:
 
 - **The full ear.** Only First Meadow, Singing Hills, Vale of Siddim and Land of Nod bear manna, and they bear all of it.
 - **Giants in the earth.** The first old serpent crosses the land after 5 minutes, then one every 15 minutes. It notices people and harvesters within 60 m on open ground. Before rank 6 it keeps 200 m away from home. From rank 6 on every second one goes for whatever is loudest. See [Serpents](serpents.md).

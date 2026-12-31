@@ -11,6 +11,8 @@ const CLOTH := ["house", "laurel", "sepal"]
 const HANGING := ["forts/gihon_screen"]
 const THROUGH := ["forts/euphrates_reeds", "forts/euphrates_creeper"]
 const CELLS := 140                               ## across a plan, half a metre each
+## The stretch of wall that a vision of the statue shows, by house: [its middle, how wide on both sides, how deep] in the fortress's own frame. The House of Euphrates has none: its ruin has two gaps already.
+static var WEAK := {1: [at(78.75, OUTER), 5.4, 2.4], 2: [Vector2(28.5, 0.0), 3.3, 2.2]}
 const PLANS := "res://assets/forts/plans.txt"   ## walls for the raiders, baked from the models: tools/forts_plan.gd
 
 ## -> [x, z] at so many degrees from the gate, so far from the middle.
@@ -161,6 +163,22 @@ static func plans() -> Dictionary:
 static func heading(ter: Terrain, field: int) -> float: var way: Vector2 = Data.erg_center(field) - ter.outposts[field]; return atan2(-way.x, -way.y)
 ## From the fortress's own frame into the world.
 static func out(ter: Terrain, field: int, p: Vector2) -> Vector2: return ter.outposts[field] + p.rotated(-heading(ter, field))
+
+## Where p, in the fortress's own frame, lies from the weak stretch of that house: x along the wall, y through it.
+static func _along(house: int, p: Vector2) -> Vector2: var m: Vector2 = WEAK[house][0]; var out_ := m.normalized() if house == 1 else Vector2.RIGHT; var d := p - m; return Vector2(d.dot(out_.orthogonal()), d.dot(out_))
+## Does that row of `rows` belong to it?
+static func weak(house: int, q: Array) -> bool:
+	if not WEAK.has(house) or not ("wall" in q[0] or "banner" in q[0]): return false
+	var d := _along(house, Vector2(q[1], q[2])); return absf(d.x) < WEAK[house][1] and absf(d.y) < WEAK[house][2]
+## Does somebody at p stand before it, or behind?
+static func at_weak(ter: Terrain, field: int, p: Vector2, reach: float) -> bool:
+	var house := field % Data.HOUSES.size(); if not WEAK.has(house): return false
+	var d := _along(house, (p - ter.outposts[field]).rotated(heading(ter, field))); return absf(d.x) < WEAK[house][1] + 1.0 and absf(d.y) < reach
+## The plan of its walls with that stretch lying down.
+static func broken(house: int) -> String:
+	var l: PackedStringArray = plans()[house].strip_edges().split("\n")
+	for y in l.size(): for x in l[y].length(): var d := _along(house, Vector2(x, y) * 0.5 - Vector2.ONE * (CELLS * 0.25 - 0.25)); if absf(d.x) < WEAK[house][1] and absf(d.y) < WEAK[house][2]: l[y][x] = "."
+	return "\n".join(l) + "\n"
 
 ## Where guards stand, in the fortress's own frame.
 static func posts(house: int) -> Array:

@@ -164,7 +164,8 @@ func _fence(h: Camp) -> void:
 	s.fac.keep_out.erase(h.row); h.row = []; if _on and not h.broken: h.row = bar(h.q.kind, h.q.house, h.q.at); s.fac.keep_out.append(h.row)
 	if h.q.kind != HOLD: return
 	if not _planned: _planned = true; var p := Forts.plans(); s.terrain.fort = fort; for n in p: fort.plan(n, p[n])
-	if _on and not h.broken: fort.put(h.q.id, h.q.house, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
+	if _on and not h.broken and s.parts.has("visions") and s.parts.visions.gap(h.q.field): fort.plan(0, Forts.broken(h.q.house)); fort.put(h.q.id, 0, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
+	elif _on and not h.broken: fort.put(h.q.id, h.q.house, h.q.at, Forts.heading(s.terrain, h.q.field), F.leash)
 	else: fort.drop_(h.q.id)
 var _planned := false
 func joined(_p: Sim.P) -> void: _look()

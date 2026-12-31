@@ -608,7 +608,7 @@ func test_tablet_shelf_page() -> void:
 	# the garden's list: a new name, and a new pattern
 	f._tab = 0; w.hud.open("tablets"); await seconds(0.6); name = slab_(w, "Oven").find_children("*", "LineEdit", true, false)[0]; name.text = "Kiln"; name.focus_exited.emit(); await seconds(0.3); var oven: Dictionary = part.list[1]; ok(oven.name == "Kiln" and f._head_of(oven.id)[1] == "Kiln" and f.bodies[oven.id].name == "Kiln", "renamed in the garden")
 	var at := Vector2i(40, 40); for i in 3: s.fac.add("belt1", at + Vector2i(i, 0), 0); w.placed([9000 + i, "belt1", at + Vector2i(i, 0), 0, 40.0, "", ""], false)
-	w.player.pos = w.terrain.at(Vector2(at) * 2.0); s.players[1].pos = w.player.pos; w.hud.close(); f._carve_anew(oven.id); ok(f.mode == f.CARVE, "carving again"); f._rect = Rect2i(at, Vector2i(3, 1)); f._n = 3; f._drawn = true; w.player.control = true; f.release(); await frames(2)
+	w.player.pos = w.terrain.at(Vector2(at) * 2.0); s.players[1].pos = w.player.pos; w.hud.close(); f._carve_anew(oven.id); ok(f.mode == f.CARVE, "carving again"); f._frame.rect = Rect2i(at, Vector2i(3, 1)); f._n = 3; f._frame.drawn = true; w.player.control = true; f.release(); await frames(2)
 	ok(f.mode == f.NONE and w.hud.win != null and f.bodies[oven.id].rows.size() == 3 and f._head_of(oven.id)[5] == 3, "drawn anew, no name asked, seen at once"); await seconds(2.0); ok(part.list[1].n == 3 and part.list[1].name == "Kiln" and f.bodies[oven.id].rows.size() == 3 and not f._loose.has(oven.id), "and as the host has it")
 	w.hud.close(); f._carve_anew(oven.id); f.unhang(); ok(f._redraw_id == 0, "Esc leaves the old one"); await frames(2)
 	f._tab = 0; f.shelf = Shelf.new(); wipe_dir_("user://test_page"); Shelf.dir = was; leave(w)
@@ -2855,6 +2855,20 @@ func test_undo() -> void:
 	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
 	Net.sim = s; leave(w)
 # ---------------------------------------------------------------- take one like it
+func test_clear_area() -> void:
+	var w := world(true); await frames(3); var p := w.player; var s: Sim = Net.sim; var f = w.feature("clear"); s.worm_cd = 1e9; load("res://tests/client_bot.gd").make_room(s); p.pos = w.terrain.at(Vector2(0, 26)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.yaw = 0.4; p.pitch = -0.2; await seconds(0.5)
+	var hit := func(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; p._unhandled_input(e)
+	var to := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p.cam.unproject_position(w.terrain.at(at)); e.global_position = e.position; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
+	s.request(1, "line", ["belt1", range(5).map(func(i): return [Vector2i(i, 15), 0])]); s.request(1, "build", ["smelter", Vector2i(1, 17), 0]); await seconds(0.3); var many := w.fac.all.size()
+	p.command("remove"); ok(not f.busy(), "on foot it is as ever"); p.command("remove"); p.command("overview"); await seconds(0.6); p.command("remove"); ok(f.busy() and w.hud.tab == "", "from above the frame waits")
+	await to.call(Vector2(5, 31)); await frames(2); ok(f.picks == [w.fac.at(Vector2i(2, 15))] and f._lit.size() > 0, "what a press would take glows: %s" % [f.picks]); await to.call(Vector2(-9, 31)); await frames(2); ok(f.picks.is_empty() and f._lit.is_empty(), "and nothing on bare ground")
+	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); await frames(2); ok(f.picks.size() == 6 and f._lit.size() > 1 and f._frame.plate.visible and f._frame.words.text == "Take down 6" and f._frame.more.get_child_count() > 0, "%d glow, and it says what comes back: %s" % [f.picks.size(), f._frame.words.text])
+	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.removing and not f._frame.drawn and f.picks.is_empty() and not f._frame.plate.visible, "the right button lets it stand"); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.2); ok(w.fac.all.size() == many, "nothing is gone")
+	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.4); ok(w.fac.all.size() == many - 6 and s.fac.at(Vector2i(2, 15)) == null and s.fac.at(Vector2i(1, 17)) == null and p.removing, "all six gone: %d of %d" % [w.fac.all.size(), many])
+	p.command("undo"); await seconds(0.4); ok(w.fac.all.size() == many and s.fac.at(Vector2i(1, 17)) != null, "one undo brings them back")
+	# a guest sees it at once, and what the host keeps stands again
+	var ids: Array = [w.fac.at(Vector2i(0, 15)).id, w.fac.at(Vector2i(1, 17)).id]; var had: Dictionary = w.st.storage.duplicate(); Net.sim = null; w.guess.act("clear", [ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage != had, "gone at once, and paid back")
+	w._on("cleared", [Net.sent, PackedInt32Array([ids[0]])]); ok(not w.fac.all.has(ids[0]) and w.fac.all.has(ids[1]) and w.feature("undo")._kept.is_empty(), "the host kept one"); Net.sim = s; leave(w)
 ## `masons_` with everything that stands put straight into the client's world, so that no place is too picky for it.
 func copiers_() -> Array:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; s.gifts.clear(); w.st.gifts = {}; var f = w.feature("copy")

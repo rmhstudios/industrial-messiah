@@ -843,6 +843,7 @@ const ALERT := {gap = 0.05, pins = 6}
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0, shelf = 400}
+const CLEAR := {side = 48, pieces = 1024}   ## a frame around what is to come down: tiles across, and how many pieces go at once
 ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const TABLET_NOT := [
 	"beacon",

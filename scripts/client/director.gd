@@ -232,14 +232,17 @@ func _blind(n: int) -> void:
 	RenderingServer.render_loop_enabled = true
 ## The pointer goes where that place is in the picture.
 func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
-## `--shot carve`: from above, a frame half drawn over the row of smelters.
+## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down.
 func _carving() -> void:
-	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true; await _blind(14)
+	var down: bool = a.has("down"); var f := w.feature("clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
+	if down: p.sky.show(true); p.command("remove")
+	else: f._carve()
+	w.hud.visible = true; await _blind(14)
 	for q in [Vector2(15, 23), Vector2(67, 41)]:
 		_point(w.terrain.at(q)); await _blind(4)
-		if not f._drawn: f.press()
+		if not f._frame.drawn: f.press()
 	for i in 6: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._frame.words.text); get_tree().quit()
 ## Three tablets in the list, with their pictures made at once, as staged pages are not stepped, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
 	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend
@@ -2277,6 +2280,8 @@ func _misfits(h, at: Control = h.root) -> Array:
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
 		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and (at == h.root or not Con.view.list in [c, o]) and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		for q: Control in c.find_children("*", "HBoxContainer", true, false):
+			if q.is_in_group("bands") and q.is_visible_in_tree() and (q.size.y > UI.HEAD - 2.0 * UI.AIR + 0.5 or absf((c.get_global_transform().affine_inverse() * q.get_global_transform() * q.size).x - c.size.x + UI.AIR) > 0.5): out.append("not in the middle of its band: %s" % _says(c))
 		var mid: Vector2 = h.radar.global_position + h.RC; if at == h.root and h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
 	var gone := at.get_children().filter(func(g): return g.is_queued_for_deletion())   # a window that was made anew: the old one is away before the next picture, as with the plates above
 	var seen := []

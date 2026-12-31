@@ -11,7 +11,7 @@ var mode := NONE; var up := 0                                             ## up:
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
 func _ready() -> void:
-	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame(); process_priority = 95   # after Between
+	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _frame = AreaFrame.new(w, Data.TABLET.side); _frame.process_priority = 95; add_child(_frame); process_priority = 95   # after Between
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
@@ -64,15 +64,15 @@ func press() -> bool:
 	if _building(): return false
 	match mode:
 		NONE: hang(up)
-		CARVE: if w.player.cursor.is_finite(): _from = Factory.tile(w.player.cursor); _drawn = true; _rect = Rect2i()
+		CARVE: _frame.begin()
 		HANG: w.player.gesture(Figures.PLACE); _wants = _g.visible; _lay()
 	return true
 func release() -> void:
-	if not _drawn: return
-	_drawn = false; var n := _n; if not w.player.control or mode != CARVE: return   # a window came between
+	if not _frame.drawn: return
+	_frame.drawn = false; var n := _n; if not w.player.control or mode != CARVE: return   # a window came between
 	if n > Data.TABLET.pieces: Sfx.play("bad")
-	elif n > 0 and _redraw_id: var k := _redraw_id; var r := _rect; unhang(); _drawn_anew(k, r); w.hud.open("tablets")   # it has its name already
-	elif n > 0: _new = _rect; _tab = 0; unhang(); w.hud.open("tablets")
+	elif n > 0 and _redraw_id: var k := _redraw_id; var r := _frame.rect; unhang(); _drawn_anew(k, r); w.hud.open("tablets")   # it has its name already
+	elif n > 0: _new = _frame.rect; _tab = 0; unhang(); w.hud.open("tablets")
 func guard(down: bool) -> bool:
 	if not down or _building(): return not _building()
 	if mode != NONE: unhang()
@@ -108,7 +108,7 @@ func warm(stand: Node3D) -> void:
 	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
 	for p in Mats.model("tablets"): var q := MeshInstance3D.new(); q.mesh = p.mesh; stand.add_child(q)
 	var tiny := {size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}; Plan.picture(tiny); var plan := Plan.of(tiny); plan.size = Plan.WIDE; stand.add_child(plan)
-	var f := _frame.duplicate(); f.visible = true; f.scale = Vector3.ONE * 0.05; stand.add_child(f)
+	for q in _frame.get_children(): var f := q.duplicate(); f.scale = Vector3.ONE * 0.05; stand.add_child(f)
 
 # ---------------------------------------------------------------- the pattern as light
 ## One MultiMesh for each part of each type, however many pieces there are. They lie as they were carved and the whole node is turned, so
@@ -164,7 +164,7 @@ func hang(tablet: int) -> void:
 	_g = _side(0)
 ## Ends hanging and carving.
 func unhang(stay := false) -> void:
-	_then = []; if mode == CARVE: _frame.visible = false; _size.visible = false; _drawn = false
+	_then = []; if mode == CARVE: _frame.away()
 	if _rose and not stay: _rose = false; w.player.sky.show(false)
 	for g in _sides: if g: g.queue_free()
 	_sides = [null, null]; _g = null
@@ -285,35 +285,16 @@ func _shake_on(dt: float) -> void:
 	_shake -= dt; for k in _lines: var l: Array = _lines[k]; if l[0].visible and l[2].visible: l[0].position.x = sin(_shake * 60.0) * 5.0 * maxf(0.0, _shake / 0.3)
 
 # ---------------------------------------------------------------- carving from above
-var _frame := Node3D.new(); var _size: UI.Plate; var _size_l: Label; var _frame_m := StandardMaterial3D.new()
-var _drawn := false; var _from := Vector2i.ZERO; var _rect := Rect2i(); var _n := 0; var _new := Rect2i()   ## _drawn: the button is down. _new: waits for its name
-func _make_frame() -> void:
-	_frame_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _frame_m.no_depth_test = true; var box := BoxMesh.new(); box.material = _frame_m
-	for i in 4: var m := MeshInstance3D.new(); m.mesh = box; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _frame.add_child(m)
-	_frame.visible = false; add_child(_frame); _size = UI.tag(Vector4(14, 6, 14, 7)); _size.mouse_filter = Control.MOUSE_FILTER_IGNORE; _size_l = UI.label("", 15, UI.BONE, "num", 600); _size.add_child(_size_l); _size.visible = false; w.hud._pin(_size, 0, 0, Vector2.ZERO, Vector2.ZERO)
+var _frame: AreaFrame; var _n := 0; var _new := Rect2i()   ## _n: pieces in it. _new: waits for its name
 var _rose := false   ## the view from above is there only for the pattern and goes with it
 func _rise() -> void: if not w.player.overview: _rose = true; w.player.sky.show(true)
-func _carve() -> void: unhang(true); w.hud.close(); w.player.set_build(""); _rise(); mode = CARVE; _rect = Rect2i(); _n = 0
+func _carve() -> void: unhang(true); w.hud.close(); w.player.set_build(""); _rise(); mode = CARVE; _frame.rect = Rect2i(); _n = 0
 ## Carving again what one of the garden's holds. Esc or the right button leaves it as it is.
 func _carve_anew(tablet: int) -> void: _carve(); _redraw_id = tablet
 func _outline() -> void:
-	var c := w.player.cursor; if not c.is_finite() and not _drawn: _frame.visible = false; return
-	if c.is_finite():
-		var to := Factory.tile(c); var a := _from if _drawn else to; var far := Vector2i.ONE * (int(Data.TABLET.side) - 1); to = a + (to - a).clamp(-far, far); var r := Rect2i(a.min(to), (to - a).abs() + Vector2i.ONE)
-		if r != _rect: _rect = r; _n = Pattern.take(w.fac, r).rows.size() if _drawn else 0; _enclose()
-	_frame.visible = true; _size.visible = _drawn; if not _drawn: return
-	_pin_size()
-## With frame generation the view turns in every frame, the world does not: what hangs on a place in it follows the view.
-func _process(_dt: float) -> void: if _size.is_visible_in_tree() and w.between and not w.between.fresh: _pin_size()
-func _pin_size() -> void:
-	var cam := w.player.cam; var top := Vector3.ZERO; var d := -1.0   # on the side away from you, where it hides nothing
-	for q in [Vector2(0.5, 0), Vector2(0.5, 1), Vector2(0, 0.5), Vector2(1, 0.5)]: var e: Vector2 = (Vector2(_rect.position) + Vector2(_rect.size) * q) * 2.0; var o := Vector3(e.x, _high + 1.0, e.y); var far := o.distance_squared_to(cam.global_position); if far > d: d = far; top = o
-	_size.reset_size(); _size.position = (cam.unproject_position(top) - _size.size * Vector2(0.5, 1.0)).clamp(Vector2.ZERO, w.hud.root.size - _size.size)
-var _high := 0.0
-func _enclose() -> void:
-	var a := Vector2(_rect.position) * 2.0; var s := Vector2(_rect.size) * 2.0; _high = -1e9; for y in _rect.size.y + 1: for x in _rect.size.x + 1: _high = maxf(_high, w.terrain.height(a.x + x * 2.0, a.y + y * 2.0))
-	_high += 0.15; _frame_m.albedo_color = FREE if _n <= Data.TABLET.pieces else Color(RED, 1.0); _size_l.text = "%d x %d   %d / %d" % [_rect.size.x, _rect.size.y, _n, Data.TABLET.pieces]; _size_l.add_theme_color_override("font_color", UI.BONE if _n <= Data.TABLET.pieces else UI.BAD)
-	for i in 4: var along := i < 2; var m: Node3D = _frame.get_child(i); m.scale = Vector3(s.x + 0.3 if along else 0.3, 0.08, 0.3 if along else s.y - 0.3); m.position = Vector3(a.x + (s.x * 0.5 if along else s.x * (i - 2)), _high, a.y + (s.y * i if along else s.y * 0.5))
+	if not _frame.follow(): return
+	var r := _frame.rect; _n = Pattern.take(w.fac, r).rows.size() if _frame.drawn else 0; var fits: bool = _n <= Data.TABLET.pieces
+	_frame.show_as("%d x %d   %d / %d" % [r.size.x, r.size.y, _n, Data.TABLET.pieces], FREE if fits else Color(RED, 1.0), not fits)
 
 # ---------------------------------------------------------------- the list
 var _soon: Array = []; var _name := ""; var _pasted := 0.0   ## _soon: what you carved or pasted and the host has not told of yet: {t, tablet}

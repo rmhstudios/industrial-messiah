@@ -155,8 +155,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		else: s._built(b, false)
 		s._reached("build", b.type)
 	if stream: s._built(stream, false)   # once for all of them, it tells everybody
-	if made: var raw := var_to_bytes(made); s.emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); s._count_buildings()
-	if higher: s.parts.trowel._said(higher)   # after they are told of, so that there is something to raise
+	s.tell_many(made, higher)
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price, paid = j.paid}

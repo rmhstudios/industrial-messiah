@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/vision_bones.gdshader" id="1_4ilab"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4ilab")
+shader_parameter/tone = Color(1, 0.76, 0.3, 1)
+shader_parameter/edge = Color(1, 0.95, 0.74, 1)
+shader_parameter/deep = Color(0.62, 0.24, 0.2, 1)
+shader_parameter/body = 0.34
+shader_parameter/power = 1.0
+shader_parameter/fade = 1.0
+shader_parameter/metal = 0.0
+shader_parameter/grit = 0.0
+shader_parameter/show = 1.0
+shader_parameter/along = Vector4(0, 0, 0, 0)
+shader_parameter/from = 0.0
+shader_parameter/grain = 1.0
+shader_parameter/thin = Vector4(0, 0, 0, 0)
+shader_parameter/thin_at = 0.0
+shader_parameter/off = Vector3(0, 0, 0)
+shader_parameter/part = 0
+shader_parameter/t = 0.0

@@ -21,10 +21,10 @@ const GATE := {keep = "nimrod", len = 13.0, enter = 1.6, out = 2.2,
 ## He rises from among the hides and cuts the lamps down. As long as `Data.KEEPS.waking`.
 const WAKE := {keep = "nimrod", len = 8.0, enter = 1.2, out = 1.6,
 	cam = [
-		[0.0, Vector3(3.0, 3.4, -22.0), Vector3(-1.0, 2.2, -32.0), 58.0],
-		[2.6, Vector3(3.6, 3.2, -27.0), Vector3(-1.0, 1.4, -32.0), 55.0],
-		[5.4, Vector3(-4.6, 3.3, -26.5), Vector3(-1.0, 2.6, -32.0), 60.0],
-		[8.0, Vector3(-1.5, 3.3, -22.0), Vector3(-1.0, 2.4, -32.0), 66.0]],
+		[0.0, Vector3(3.0, 3.4, -22.0), Vector3(-1.0, 2.2, -32.0), 46.0],
+		[2.6, Vector3(3.6, 3.2, -27.0), Vector3(-1.0, 1.4, -32.0), 44.0],
+		[5.4, Vector3(-4.6, 3.3, -26.5), Vector3(-1.0, 2.6, -32.0), 46.0],
+		[8.0, Vector3(-1.5, 3.3, -22.0), Vector3(-1.0, 2.4, -32.0), 52.0]],
 	cues = [
 		[0.0, "pose", "sit"],
 		[2.2, "pose", "rise"], [2.6, "sound", "drum", Vector3(0.0, 4.0, -40.0), 0.9, 1.30], [3.6, "sound", "drum", Vector3(0.0, 4.0, -40.0), 1.0, 1.30],

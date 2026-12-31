@@ -82,7 +82,7 @@ Within about 42 m a machine that has stopped shows a mark with a red ring:
 
 | In the ring | What is wrong |
 |---|---|
-| A dot in the colour of an item | It lacks this item |
+| A small picture of an item | It lacks this item |
 | Stacked bars | Its output is full |
 | → | No stream leads away from it |
 | ? | Nothing is chosen yet. Press E on it |

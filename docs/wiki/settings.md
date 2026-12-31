@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
@@ -14,7 +14,7 @@ Esc opens it.
 | | |
 |---|---|
 | *Return* | back into the garden |
-| *Journal* | deeds, and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
+| *Journal* | deeds, [news](controls.md#windows), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
 | *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
@@ -82,6 +82,8 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Game | **First person in vehicles** |  |
 | Controls | **Mouse sensitivity** |  |
 | Controls | **Invert look** |  |
+| Controls | **Run** | Press: until you stop or press it again. |
+| Controls | **Kneel** |  |
 | Controls | **Stick sensitivity** |  |
 | Controls | **Invert stick look** |  |
 | Controls | **Stick dead zone** | Raise it if the view drifts by itself. |
@@ -101,6 +103,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Sound | **Master volume** |  |
 | Sound | **Music** |  |
 | Sound | **Effects** |  |
+| Sound | **Captions** | Names the sounds that warn you, and where they come from. |
 | Sound | **Mute in background** | You still hear the voices of your crew. |
 | Sound | **Voice chat** | Hold N to talk. An open microphone needs headphones, or the others hear themselves. |
 | Sound | **Voices** |  |
@@ -109,7 +112,9 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 
 <!-- /data -->
 
-Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu under *Crew, World rules*. See [Multiplayer](multiplayer.md).
+**Captions** show up to three lines above your health: serpents, war horns and ram's horns, ravens and lions, locusts, bells, shots, things that burst and thunder. An arrow points to where it came from as you look now, a ring means everywhere or right beside you.
+
+How hard the world is, pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu under *Crew, World rules*. See [Multiplayer](multiplayer.md).
 
 ## Saves
 

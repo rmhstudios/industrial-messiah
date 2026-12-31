@@ -206,8 +206,8 @@ void fragment() {
 	float winter = year_at(p.x).w;
 	if (winter > 0.0) {
 		float lie = m2.r * 0.45 + m3.g * 0.30 + texture(noise_t, p * 0.47).r * 0.25, flat_ = rk > 0.01 ? normalize(n + g).y : n.y;
-		float cover = smoothstep(0.36, 0.43, lie + (winter - 1.0) * 0.8 - 0.015 - (1.0 - gd) * 0.08 - disturbed * 0.20) * smoothstep(rk > 0.01 ? 0.66 : 0.45, rk > 0.01 ? 0.86 : 0.75, flat_ + (m3.g - 0.5) * 0.25) * smoothstep(snow_level, snow_level + 0.35, wp.y + (m3.g - 0.5) * 0.3);
-		cover *= (1.0 - 0.92 * sp) * (1.0 - 0.45 * disturbed) * mix(0.75, 1.0, gd) * winter;
+		float cover = smoothstep(0.36, 0.43, lie + (winter - 1.0) * 0.8 + 0.02 - (1.0 - gd) * 0.035 - disturbed * 0.12) * smoothstep(rk > 0.01 ? 0.66 : 0.45, rk > 0.01 ? 0.86 : 0.75, flat_ + (m3.g - 0.5) * 0.25) * smoothstep(snow_level, snow_level + 0.35, wp.y + (m3.g - 0.5) * 0.3);
+		cover *= (1.0 - 0.92 * sp) * (1.0 - 0.45 * disturbed) * mix(0.88, 1.0, gd) * winter;
 		vec3 snow = mix(SNOW, SNOW_SHADE, clamp(smoothstep(-0.1, 0.9, cav) * 0.45 + smoothstep(0.55, 0.30, m2.g) * 0.35 + smoothstep(0.50, 0.38, lie) * 0.4, 0.0, 1.0)); snow = mix(snow, vec3(0.86, 0.72, 0.80), smoothstep(0.55, 0.75, m1.g) * 0.35);
 		snow *= mix(vec3(1.0), vec3(0.40, 0.52, 0.80), clamp(-def * 3.6, 0.0, 0.8)) * (1.0 + clamp(def * 1.6, 0.0, 0.1));   // a print in it is blue
 		c = mix(c, snow, cover); g = mix(g, g * 0.30 - vec3(dg.x, 0.0, dg.y) * 1.1, cover); ro = mix(ro, 0.93, cover); glint.w *= 1.0 - cover * (1.0 - sp);

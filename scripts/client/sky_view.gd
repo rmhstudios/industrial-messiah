@@ -93,7 +93,7 @@ func update() -> void:
 	var sc := _tint(dusk, h); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk); mat.set_shader_parameter("glare", day * (1.0 - dusk * 0.75))
 	var low := dusk * day; env.ambient_light_energy = lerpf(3.4, 0.72, day) + 1.5 * low; env.background_energy_multiplier = lerpf(1.0, 1.25, day) - 0.22 * low; env.tonemap_exposure = lerpf(1.6, 0.66, day) * (1.0 + 0.32 * low)   # a low sun grazes the meadow, so the pink sky has to light it
 	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; _clear = lerpf(0.00040, 0.030, storm * storm) + rain * 0.0032 - 0.00012 * season.x + 0.0009 * season.z + 0.0002 * season.w; env.fog_density = _clear; _thicken()
-	env.tonemap_exposure *= 1.0 - 0.18 * season.w * day   # so much white would dazzle
+	env.tonemap_exposure *= 1.0 - lerpf(0.38, 0.18, day) * season.w   # so much white would dazzle
 	env.fog_sky_affect = gloom; if grim > 0.0: env.ambient_light_energy *= 1.0 - 0.18 * grim; env.background_energy_multiplier *= 1.0 - 0.15 * grim
 	if gloom > 0.0:   # a fog the colour of plums that swallows sun, moon and sky. What stands in it is ink, and the eye opens as at night
 		hz = hz.lerp(PLUM, gloom); hz_c = hz; zn_c = zn.lerp(PLUM, gloom); fe = lerpf(fe, 0.9, gloom); env.fog_light_color = hz; env.fog_light_energy = fe

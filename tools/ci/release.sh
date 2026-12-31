@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packs the exported builds in dist/ and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
 # main publishes v$VERSION, the number from version.sh, if it is higher than $LAST, the newest one there, and always replaces the pre-release "latest". A pushed tag v1.2.3
-# works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title.
+# works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title,
+# and notes.py makes plain text of the titles.
 # For people there is one file for each system: IndustrialMessiah-1.2.3.exe, .dmg and .tar.gz. Beside them lie those the game fetches by itself, called by what they
 # are for: IndustrialMessiah-v1.2.3-windows.exe. Games out there update themselves: scripts/update.gd looks for exactly these four names, and for what is inside them
 # now. Another name, or one that is missing, and nobody gets the next version. mac_shaders.sh asks for the Mac build by that name, too.
@@ -28,15 +29,20 @@ called() { # NAME: out/ and notes.md for the release of that name, and in UP wha
 	for f in windows.exe windows.zip macos.zip linux.tar.gz; do ln "pack/$f" "out/IndustrialMessiah-$1-$f"; UP+=("out/IndustrialMessiah-$1-$f#for updates: $f"); done
 	sed -E "s#FILE(\.[a-z.]+)#[$n\1](https://github.com/$GITHUB_REPOSITORY/releases/download/$1/$n\1)#" notes.txt > notes.md
 }
+merged() { # NAME [SINCE]: adds what was merged to notes.md. GitHub counts up to the tag if there is one, so an old "latest" has to be gone by now
+	printf '\n' >> notes.md
+	gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$1" -f target_commitish="$GITHUB_SHA" ${2:+-f previous_tag_name="$2"} --jq .body | python3 -I tools/ci/notes.py >> notes.md
+}
 version() { # NAME: a permanent release. A second run for the same tag replaces its files. One that was stopped halfway has left a draft, which nobody sees
 	called "$1"; local d; d=$(gh release view "$1" $R --json isDraft --jq .isDraft 2> /dev/null || true)
 	if [ "$d" = true ]; then gh release delete "$1" --yes $R; fi
 	if [ "$d" = false ]; then gh release upload "$1" "${UP[@]}" --clobber $R
-	else gh release create "$1" "${UP[@]}" $R --latest --target "$GITHUB_SHA" --title "Industrial Messiah ${1#v}" --notes-file notes.md --generate-notes ${LAST:+--notes-start-tag "v$LAST"}; fi
+	else merged "$1" "${LAST:+v$LAST}"; gh release create "$1" "${UP[@]}" $R --latest --target "$GITHUB_SHA" --title "Industrial Messiah ${1#v}" --notes-file notes.md; fi
 }
 if [[ $GITHUB_REF == refs/tags/* ]]; then version "$GITHUB_REF_NAME"; exit; fi
 V=v$VERSION; [ "$V" != v ]
 if [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "Data.VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
 called latest; printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md
 gh release delete latest --cleanup-tag --yes $R 2> /dev/null || true
-gh release create latest "${UP[@]}" $R --prerelease --target "$GITHUB_SHA" --title "Latest build from main" --notes-file notes.md --generate-notes --notes-start-tag "$V"
+merged latest "$V"
+gh release create latest "${UP[@]}" $R --prerelease --target "$GITHUB_SHA" --title "Latest build from main" --notes-file notes.md

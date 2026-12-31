@@ -217,10 +217,13 @@ const SABBATH := {every = 7, clock = 0.27, till = 0.75, ask = 60.0, rest = 300.0
 ## near: metres from a gate that the host still believes, last: seconds the others have after the first is home, wait: at most, for whoever the
 ## line cut off. agree: the same metres for a find, apart: how fast two may have run from each other since, in m/s.
 ## see, look, touch: how near a seeker finds somebody, for how long they look, and how near without looking. least: players. size: of a young serpent.
+## The contest: apart between the two bases, take and home how near a banner is taken and brought, wins points that end it, slack and pace (m/s) what the host
+## allows beyond that for somebody who has walked on.
 const GAMES := {call = 20.0, soon = 3.0, set = 3.0,
 	race = {name = "Serpent race", gates = 8, ring = 150.0, wide = 14.0, near = 40.0, last = 1.0, wait = 10.0, most = 150.0, size = 0.6},
 	derby = {name = "Harvester derby", from = 45.0, to = 15.0, over = 90.0, most = 150.0, foes = 3, start = 0.7, reach = 5.6, back = 0.3, heavy = 1.6, loose = 0.8},
-	hide = {name = "Hide and seek", cover = 25.0, most = 180.0, area = 60.0, out = 5.0, see = 5.0, look = 0.7, touch = 1.2, least = 2, agree = 8.0, apart = 12.0}}
+	hide = {name = "Hide and seek", cover = 25.0, most = 180.0, area = 60.0, out = 5.0, see = 5.0, look = 0.7, touch = 1.2, least = 2, agree = 8.0, apart = 12.0},
+	contest = {name = "Contest of houses", least = 2, most = 480.0, apart = 44.0, wins = 3, take = 2.0, home = 3.0, slack = 4.0, pace = 10.0}}
 const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a game: nobody owns them, and no other rule sees them
 
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until

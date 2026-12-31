@@ -2,7 +2,7 @@
 # Mistreats a real dedicated server: killed while writing, stopped politely, given no disk space. No world may be lost.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); S=; trap '[ -n "$S" ] && kill -9 $S 2>/dev/null' EXIT; export XDG_DATA_HOME="$D/data" HOME="$D"; F=0; P=${PORT:-24690}
 say() { if [ "$1" = 0 ]; then echo "  ok   $2"; else echo "  FAIL $2"; F=1; fi; }
-up() { rm -f "$D/log"; : > "$D/log"; ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . --max-fps 60 -- --server x --port "$P" --name Rough "$@" ) > >(cat >> "$D/log") 2>&1 & S=$!; for _ in $(seq 100); do grep -q "SERVER listening" "$D/log" && return 0; sleep 0.1; done; return 1; }
+up() { rm -f "$D/log"; : > "$D/log"; ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . --max-fps 60 -- --server x --port "$P" --name Rough "$@" ) > >(cat >> "$D/log") 2>&1 & S=$!; for _ in $(seq 400); do grep -q "SERVER listening" "$D/log" && return 0; sleep 0.1; done; return 1; }
 seed() { grep -o 'seed [0-9]*' "$D/log"; }; look() { "$G" --headless --path . -s tests/saves_look.gd 2>/dev/null | grep '^LOOK'; }
 
 up --rich x || { cat "$D/log"; echo "SAVES FAILED: no start"; exit 1; }; A=$(seed); kill -TERM $S; wait $S; say $? "ends by itself when told to"

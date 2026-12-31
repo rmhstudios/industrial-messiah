@@ -61,7 +61,7 @@ impl Under<'_> { fn height(&self, x: f32, z: f32) -> f32 { self.0.height(x, z).m
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct NativeWorms { land: Option<Gd<NativeTerrain>>, #[init(val = f32::NEG_INFINITY)] sea: f32, w: FxHashMap<i64, Worm>, xf: Vec<Transform3D>, buf: Vec<f32> }
+pub struct NativeWorms { land: Option<Gd<NativeTerrain>>, #[init(val = f32::NEG_INFINITY)] sea: f32, w: FxHashMap<i64, Worm>, xf: Vec<Transform3D>, buf: Vec<f32>, apart: FxHashMap<i64, Vec<Transform3D>> }   // apart: whose rings somebody else draws
 
 #[godot_api]
 impl NativeWorms {
@@ -71,6 +71,10 @@ impl NativeWorms {
     #[func] fn sea(&mut self, y: f32) { self.sea = y; }
     /// Before the first worm of a frame.
     #[func] fn begin(&mut self) { self.xf.clear(); }
+    /// From now on the rings of that worm stay out of the common buffer: `own` gives them.
+    #[func] fn apart(&mut self, id: i64) { self.apart.entry(id).or_default(); }
+    /// The rings of such a one as they were last moved, neck first.
+    #[func] fn own(&self, id: i64) -> Array<Transform3D> { self.apart.get(&id).map_or_else(Array::new, |l| l.iter().copied().collect()) }
     /// Moves one worm on. `state` is what the simulation says it does and `t` for how long, `big` how many times the usual size. Returns where the head is.
     #[func] fn step(&mut self, id: i64, state: GString, t: f32, at: Vector2, yaw: f32, big: f32, dt: f32) -> Transform3D {
         let (unit, thick, neck) = (SIZE * big, R * big, NECK * big); let long = neck + GAP * big * RINGS as f32 + 14.0 * big;
@@ -152,11 +156,11 @@ impl NativeWorms {
         }
         let mut d = [f; RINGS]; let mut gap = [1.0; RINGS]; let nape = p - w.look * (neck - GAP * big);
         for k in 0..RINGS { let a = if k == 0 { nape } else { w.ring[k - 1] }; let b = if k + 1 < RINGS { w.ring[k + 1] } else { w.ring[k] * 2.0 - a }; d[k] = (a - b).try_normalized().unwrap_or(f); gap[k] = a.distance_to(b) / (GAP * size[k] / SIZE * 2.0); }
-        w.under = true;
+        w.under = true; let mut mine = self.apart.get_mut(&id); if let Some(l) = mine.as_mut() { l.clear(); }
         for k in 0..RINGS {
             let bend = d[(k + 2).min(RINGS - 1)].cross(d[k.max(2) - 2]).y * 0.25; let f_ = [-3.0, -1.5, 0.0, 1.5, 3.0].iter().fold(Vector3::ZERO, |q, o| { let (i, u) = find((dist[k] + o * big).max(0.0)); let n = way.len() - 1; q + way[i.max(1).min(n + 1) - 1].1.lerp(way[i.min(n)].1, u) }).try_normalized().unwrap_or(f); let flat = Vector3::new(d[k].x, 0.0, d[k].z); let f_ = f_.lerp(flat.try_normalized().unwrap_or(f_), s(0.2, 0.6, flat.length())).try_normalized().unwrap_or(f_); let (x, up) = frame(d[k], f_, (-bend * 1.0).clamp(-0.3, 0.3) * w.sway.min(1.0)); w.up[k] = up;
             let z = gap[k].clamp(0.8, 1.35); let fat = z.powf(-0.4) * (1.0 + 0.45 * w.full.x * bell((k as f32 - w.full.y) / 2.2)); w.fat[k] = fat; let q = w.ring[k]; if q.y > l.height(q.x, q.z) - size[k] * 3.1 { w.under = false; }
-            if self.xf.len() < MAX { let wide = size[k] * fat; self.xf.push(Transform3D::new(Basis::from_cols(x * wide, up * wide, -d[k] * (size[k] * z)), q)); }
+            let wide = size[k] * fat; let ring = Transform3D::new(Basis::from_cols(x * wide, up * wide, -d[k] * (size[k] * z)), q); if let Some(l) = mine.as_mut() { l.push(ring); } else if self.xf.len() < MAX { self.xf.push(ring); }
         }
         let (x, up) = frame(w.look, f, 0.0); Transform3D::new(Basis::from_cols(x * unit, up * unit, -w.look * unit), p)
     }
@@ -217,7 +221,7 @@ impl NativeWorms {
         } } }
         q - from
     }
-    #[func] fn forget(&mut self, id: i64) { self.w.remove(&id); }
+    #[func] fn forget(&mut self, id: i64) { self.w.remove(&id); self.apart.remove(&id); }
 }
 
 #[cfg(test)]

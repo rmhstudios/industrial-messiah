@@ -18,11 +18,11 @@ Many blades with bigger numbers (one is right, the others are waste). Parts to c
 
 | Class | Between quick blows | Quick | Heavy | Reach | Against a halo |
 |---|---|---|---|---|---|
-| Swords | 0.42 s | 18 | 42 | 3.2 m | The slow blade |
-| Daggers | 0.26 s | 11 | 28 | 2.2 m | From behind it does not help them |
-| Spears | 0.55 s | 22 | 46 | 4.4 m | A thrust at a run goes through |
+| Swords | 0.34 s | 18 | 42 | 3.2 m | The slow blade |
+| Daggers | 0.26 s | 12.5 | 28 | 2.2 m | From behind it does not help them |
+| Spears | 0.55 s | 26.5 | 46 | 4.4 m | A thrust at a run goes through |
 | Slings and bows | 0.9 s | 36 | 60 | 60 m | Only a full draw, and it is used up by it |
-| Breakers | 0.95 s | 42 | 80 | 2.9 m | The heavy blow puts it out for 6 s |
+| Breakers | 0.95 s | 46 | 80 | 2.9 m | The heavy blow puts it out for 6 s |
 | Staves and vessels | 0.5 s | 20 | 40 | 3.4 m | What burns or blinds passes it |
 
 ## The weapons

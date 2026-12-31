@@ -53,7 +53,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	match what:
 		"felled":
 			if who != "": _tally[who] = _tally.get(who, 0) + 1
-			if data == ["champion"]: praise(who, M.points.felled)
+			if data and (data[0] == "champion" or Data.ENEMIES.get(data[0], {}).get("lead", false)): praise(who, M.points.felled)
 		"raid": _tally.clear()
 		"raid_lost": _tally.clear()
 		"raid_won":   # all of them won it, so it is theirs who did most, or nobody would ever lead
@@ -96,7 +96,7 @@ func _join(p: Sim.P) -> void:
 	from = PackedInt32Array(_with.map(func(id): return _ids.find(id)))
 ## Raiders, and serpents that are up. Neither whom somebody rides, nor those of a game.
 func _foes() -> PackedVector2Array:
-	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT: l.append(e.pos)
+	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT and not Strongholds.idle(e): l.append(e.pos)
 	return l
 ## Up on the deck of a giant. They wait for them on the ground, where that one went up.
 func _above(p: Sim.P) -> bool: return p.peer == lead and Village.up(p)
@@ -169,7 +169,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
 	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
-	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
+	if b.id not in _ids: s.toast("Nobody eats here until the land lives", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true

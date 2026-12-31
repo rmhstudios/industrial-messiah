@@ -256,10 +256,10 @@ static func worth(b: B, covenant := "") -> Dictionary:
 	var r := (Tiers.step(b.type, 1, b.tier, covenant) if given(b) else price(b, covenant)).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
-## What it takes to build this here, and what is left over: [items, items]. Drawn over a stream of another kind, that one counts towards the price.
-func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Array:
+## What it takes to build this here, and what is left over: [items, items]. Drawn over a stream of another kind, that one counts towards the price. kept: as in Trowel.bill.
+func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "", kept := 1.0) -> Array:
 	var o := at(pos); if o == null or o.kind != "belt" or Data.BUILDINGS[type].kind != "belt" or o.type == type: return [cost, {}]
-	var due := cost.duplicate(); var left := worth(o, covenant)
+	var due := cost.duplicate(); var left := Data.scaled(worth(o, covenant), kept).duplicate()
 	for k in left.keys(): var n: int = mini(left[k], due.get(k, 0)); left[k] -= n; if n: due[k] -= n
 	for d: Dictionary in [due, left]: for k in d.keys(): if d[k] <= 0: d.erase(k)
 	return [due, left]
@@ -282,10 +282,11 @@ func stonework(p: Vector2i) -> Array:
 		if joint and run.all(func(w): return w != null and w.type != "door"): r.append(["bastion", _stand(v + o * 0.30 + Vector3.UP * joint.level, Vector3.BACK, Vector3(0.80, 0.93, 0.80))])
 	return r
 ## What a room still costs there, less the pieces it shares with its neighbours.
-func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
+## `k`: what building costs just now. Where that is less than usual every piece rounds up for itself, as it will when it is taken down.
+func kit_cost(pos: Vector2i, rot: int, k := 1.0) -> Dictionary:
 	var cost := {}
-	for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): var c: Dictionary = Data.BUILDINGS[q[0]].cost; for k in c: cost[k] = cost.get(k, 0) + c[k]
-	return cost
+	for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): var c := Data.scaled(Data.BUILDINGS[q[0]].cost, minf(1.0, k)); for i in c: cost[i] = cost.get(i, 0) + c[i]
+	return Data.scaled(cost, maxf(1.0, k))
 ## The first piece of a room along a line of sight.
 func look(from: Vector3, way: Vector3, reach := 12.0) -> B:
 	if shell.is_empty(): return null
@@ -384,6 +385,11 @@ func stop_tile(b: B) -> Vector2i:
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 
+## Whether it may be turned where it stands. A harbour looks at the water.
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore"
+## Where the ship lies that belongs to a harbour there: its middle, seen from above. It lies along the quay.
+static func berth(pos: Vector2i, rot: int, n: int) -> Vector2: return (Vector2(pos) + Vector2(n, n) * 0.5 + Vector2(DIRS[posmod(rot, 4)]) * (n * 0.5 + 2.2)) * Data.TILE
+
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -422,6 +428,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"solid":
 			if sand > 0: return "Needs solid rock"
 			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
+		"shore":
+			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
+			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"

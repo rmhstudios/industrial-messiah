@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
+<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -125,13 +125,27 @@ Hold **5** (View + RB on a controller), look at what you mean and let go. A ligh
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All are on at first. You can also set them under *New expedition*.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
 
 | Rule | Off means |
 |---|---|
 | Pranks | Nobody can carry, throw or strike a friend, and nobody is made the [scapegoat](scapegoat-and-chronicle.md). See [Pranks and rescue](pranks-and-rescue.md) |
 | Plagues | No [plagues](plagues.md) come |
 | Anyone may eat of the forbidden fruit | Only the host may eat. See [Forbidden fruit](forbidden-fruit.md) |
+
+### How hard the world is
+
+Four more rules have strengths. *Usual* is what every number in this wiki is about.
+
+| Rule | Choices | What it changes |
+|---|---|---|
+| Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
+| Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
+| Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
+| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
+
+- Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
+- Taking a building down gives back what it costs now, but never more than the usual price.
 
 The host can also rename [beasts](beasts.md) that others have named. On a dedicated server all this belongs to whoever has been there longest.
 

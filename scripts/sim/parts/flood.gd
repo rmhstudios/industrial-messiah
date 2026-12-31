@@ -180,8 +180,8 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
-	else: s.refund(Factory.price(b, s.covenant))
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(s.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
+	else: s.refund(s.back(Factory.price(b, s.covenant)))
 	s.refund(Factory.goods(b)); s._kill_building(b, false)
 
 # ---------------------------------------------------------------- handing over
@@ -210,7 +210,7 @@ func _load_in(p: Sim.P, part: String, what: String) -> void:
 	if phase != RAIN or not _by(p) or rows.size() >= room() or not s.parts.has(part) or _row(part, what) >= 0: return
 	for r: Dictionary in s.parts[part].cargo():
 		if r.id != what: continue
-		if r.kind == "item": s.pay(_stacks(what))
+		if r.kind == "item": s.storage[r.id] -= _stacks(r.id)[r.id]   # out of the stores alone: what friends sent stays here
 		r.part = part; r.who = p.name; rows.append(r); return
 func _take_out(p: Sim.P, i: int) -> void:
 	if phase != RAIN or not _by(p) or i < 0 or i >= rows.size(): return
@@ -225,7 +225,7 @@ func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
 	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k not in Data.NOT_ALONE and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
 	for k: String in s.psalms: if s.psalms[k] > 0: add.call("psalm", k, Data.PSALMS[k].name, "study")
-	for k: String in Data.ITEMS: if s.can_afford(_stacks(k)): add.call("item", k, Data.ITEMS[k].name, k)
+	for k: String in Data.ITEMS: if s.storage.get(k, 0) >= _stacks(k)[k]: add.call("item", k, Data.ITEMS[k].name, k)
 	for k: String in Data.GEAR: if s.gear.values().any(func(q): return k in q): add.call("gear", k, Data.GEAR[k].name, "gear_" + k)
 	return l
 func unload(r: Dictionary) -> void:
@@ -255,7 +255,7 @@ func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.vote
 ## The garden they step out into: nobody is in it yet, and what was aboard is.
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
-	for k in s.rules: n.rules[k] = s.rules[k]
+	n.take_rules(s.rules)
 	n.salt = s.salt; n.folk = s.folk.duplicate(true)   # who was away when they left is still known when they come
 	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
 	for r in rows:
@@ -267,7 +267,7 @@ func heir() -> Sim:
 ## From rank `hunts` on every second one goes for the loudest that is to be heard.
 func _giants() -> void:
 	if not s.promise().get("roam", false) or s.calm(): return
-	_walk -= s.mod("serpents"); if _walk > 0.0: return
+	_walk -= s.mod("serpents") * s.measure("serpents"); if _walk > 0.0: return
 	_walk += R.every; _walks += 1; var l := s.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
 	if l.is_empty(): _cross(); return
 	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.spawn_worm(most[0], false, false, "old", "loudest noise")
@@ -284,7 +284,7 @@ func roam(e: Sim.Ent, dt: float) -> void:
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
 	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
-func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
+func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm", 0, q)
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
 func _shun() -> void:
 	if s.level >= R.hunts or not s.promise().get("roam", false): return

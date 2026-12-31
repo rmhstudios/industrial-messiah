@@ -13,6 +13,8 @@ impl Rooms {
         let t = self.tiles.entry((x, y)).or_insert(0); *t &= !clear; if on { *t |= bits; } if *t == 0 { self.tiles.remove(&(x, y)); } self.known.clear();
     }
     fn has(&self, x: i32, y: i32) -> u8 { self.tiles.get(&(x, y)).copied().unwrap_or(0) }
+    /// A wall on the west edge of a tile, or on its north one: 0 none, 1 a wall, 2 a doorway.
+    pub fn wall(&self, x: i32, y: i32, north: bool) -> u8 { match self.has(x, y) >> if north { 4 } else { 2 } & 3 { 0 => 0, n if n & 2 != 0 => 2, _ => 1 } }
     pub fn indoors(&mut self, x: i32, y: i32) -> bool {
         if self.has(x, y) & (FLOOR | ROOF) != FLOOR | ROOF { return false; } if let Some(&k) = self.known.get(&(x, y)) { return k; }
         let mut seen = vec![(x, y)]; let mut met = rustc_hash::FxHashSet::default(); met.insert((x, y)); let mut i = 0; let (mut open, mut door) = (false, false);

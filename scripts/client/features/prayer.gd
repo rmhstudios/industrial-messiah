@@ -52,23 +52,25 @@ static func _disc(r: float, terrain: Variant, at: Vector3, curtain := 0.0) -> Ar
 ## Its point is at 0 and its pommel at the top. A long blade that widens towards the point like a flame, a guard of two leaves that turn upwards, a round pommel with rays.
 static func _sword() -> ArrayMesh:
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); var tone := PackedColorArray()
-	var tri := func(a: Vector3, b: Vector3, c: Vector3, k: float) -> void:
-		for p: Vector3 in [a, b, c]: ix.append(v.size()); v.append(p); tone.append(Color(k, k, k))
-	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, k: float) -> void: tri.call(a, b, c, k); tri.call(a, c, d, k)
+	# tone: r how pale, g 0 at an outer edge to 1 on the ridge, b which half of a face it is
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, k: float, g: Array, side: float) -> void:
+		var l := [a, b, c]
+		for i in 3: ix.append(v.size()); v.append(l[i]); tone.append(Color(k, g[i], side))
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, k: float, e: int) -> void: var o := float(e % 2); var h := 0.0 if e in [0, 3] else 1.0; tri.call(a, b, c, k, [o, o, 1.0 - o], h); tri.call(a, c, d, k, [o, 1.0 - o, 1.0 - o], h)
 	var limb := func(rows: Array, k: float) -> void:   # rows: [left edge, front ridge, right edge, back ridge], four faces between two of them
-		for i in rows.size() - 1: for e in 4: quad.call(rows[i][e], rows[i + 1][e], rows[i + 1][(e + 1) % 4], rows[i][(e + 1) % 4], k)
-	var blade := []; for q: Vector3 in [Vector3(0.0, 0.0, 0.0), Vector3(0.55, 0.26, 0.05), Vector3(1.4, 0.46, 0.10), Vector3(2.2, 0.50, 0.12), Vector3(3.4, 0.38, 0.12), Vector3(4.8, 0.31, 0.12), Vector3(6.2, 0.33, 0.13), Vector3(6.75, 0.40, 0.14)]: blade.append([Vector3(-q.y, q.x, 0), Vector3(0, q.x, q.z), Vector3(q.y, q.x, 0), Vector3(0, q.x, -q.z)])
+		for i in rows.size() - 1: for e in 4: quad.call(rows[i][e], rows[i + 1][e], rows[i + 1][(e + 1) % 4], rows[i][(e + 1) % 4], k, e)
+	var blade := []; for q: Vector3 in [Vector3(0.0, 0.0, 0.0), Vector3(0.7, 0.36, 0.07), Vector3(1.6, 0.64, 0.14), Vector3(2.3, 0.70, 0.17), Vector3(3.5, 0.55, 0.17), Vector3(4.9, 0.44, 0.17), Vector3(6.2, 0.45, 0.18), Vector3(6.75, 0.56, 0.20)]: blade.append([Vector3(-q.y, q.x, 0), Vector3(0, q.x, q.z), Vector3(q.y, q.x, 0), Vector3(0, q.x, -q.z)])
 	limb.call(blade, 1.0)
 	for s: float in [-1.0, 1.0]:
 		var leaf := []; for i in 9:
-			var u := i / 8.0; var mid := Vector2(s * (0.05 + 1.55 * u), 6.85 + 0.62 * u * u); var way := Vector2(s * 1.55, 1.24 * u).normalized(); var n := Vector2(-way.y, way.x) * s; var h := 0.05 + 0.24 * sin(PI * minf(0.35 + u * 0.65, 1.0)); var z := 0.16 * (1.0 - u) + 0.01
+			var u := i / 8.0; var mid := Vector2(s * (0.05 + 2.0 * u), 6.85 + 0.95 * u * u); var way := Vector2(s * 2.0, 1.9 * u).normalized(); var n := Vector2(-way.y, way.x) * s; var h := 0.05 + 0.32 * sin(PI * minf(0.35 + u * 0.65, 1.0)); var z := 0.16 * (1.0 - u) + 0.01
 			var up := mid + n * h; var low := mid - n * h; leaf.append([Vector3(up.x, up.y, 0), Vector3(mid.x, mid.y, z * s), Vector3(low.x, low.y, 0), Vector3(mid.x, mid.y, -z * s)])
 		limb.call(leaf, 0.35)
-	var grip := []; for i in 9: var h := 6.95 + 1.15 * i / 8.0; var r := 0.13 + 0.035 * (i % 2); grip.append([Vector3(-r, h, 0), Vector3(0, h, r), Vector3(r, h, 0), Vector3(0, h, -r)])
+	var grip := []; for i in 9: var h := 6.95 + 1.15 * i / 8.0; var r := 0.17 + 0.045 * (i % 2); grip.append([Vector3(-r, h, 0), Vector3(0, h, r), Vector3(r, h, 0), Vector3(0, h, -r)])
 	limb.call(grip, 0.0)
 	var o := Vector3(0, 8.45, 0); for i in 16:
-		var a := TAU * i / 16.0; var b := TAU * (i + 1) / 16.0; var ra := 0.44 if i % 2 == 0 else 0.30; var rb := 0.30 if i % 2 == 0 else 0.44
-		var pa := o + Vector3(cos(a) * ra, sin(a) * ra, 0); var pb := o + Vector3(cos(b) * rb, sin(b) * rb, 0); tri.call(o + Vector3(0, 0, 0.17), pb, pa, 0.8); tri.call(o - Vector3(0, 0, 0.17), pa, pb, 0.8)
+		var a := TAU * i / 16.0; var b := TAU * (i + 1) / 16.0; var ra := 0.62 if i % 2 == 0 else 0.40; var rb := 0.40 if i % 2 == 0 else 0.62
+		var pa := o + Vector3(cos(a) * ra, sin(a) * ra, 0); var pb := o + Vector3(cos(b) * rb, sin(b) * rb, 0); tri.call(o + Vector3(0, 0, 0.17), pb, pa, 0.6, [1.0, 0.0, 0.0], float(i % 2)); tri.call(o - Vector3(0, 0, 0.17), pa, pb, 0.6, [1.0, 0.0, 0.0], float(i % 2))
 	return _mesh(v, PackedVector2Array(), 0, ix, tone)
 
 # ---------------------------------------------------------------- what the host says

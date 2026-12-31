@@ -1318,7 +1318,7 @@ func _prayer() -> void:
 	p.pos = w.terrain.at(c); p.yaw = 0.0; p.body_yaw = 0.0; crew_[0].pos = w.terrain.at(c + Vector2(2.2, -0.7)); crew_[0].yaw = 1.0; crew_[1].pos = w.terrain.at(c + Vector2(0.9, -2.5)); crew_[1].yaw = PI - 0.3; w.hud.visible = o_hud(); await step.call(0.8)
 	var g := w.terrain.at(c)
 	if "pray" in only:
-		s.raid = {house = 0, state = "warn", t = 45.0, ang = 0.0, budget = 5.0, n = 0, band = 1, style = "plain"}; kneel.call(true); await step.call(5.5); from.call(g + Vector3(-5.2, 2.5, 4.6), g + Vector3(1.0, 0.8, -1.0), 48.0); await step.call(0.5); await snap.call("pray"); kneel.call(false); s.raid = {}; await step.call(1.0)
+		s.raid = {house = 0, state = "warn", t = 45.0, ang = 0.0, budget = 5.0, n = 0, band = 1, style = "plain", lost = 0, helped = -1}; kneel.call(true); await step.call(5.5); from.call(g + Vector3(-5.2, 2.5, 4.6), g + Vector3(1.0, 0.8, -1.0), 48.0); await step.call(0.5); await snap.call("pray"); kneel.call(false); s.raid = {}; await step.call(1.0)
 	if "aim" in only:
 		foes.call(); w.hud.visible = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.control = true; p.pitch = -0.04; p.kneel_t = 0.0; await step.call(1.5); await snap.call("aim"); print("SHOT tip ", f.tip()); w.hud.visible = o_hud()
 	for q: Array in [["fall", 0.47, Vector3(-9.5, 1.5, 3.5), 5.2, 62.0], ["blow", 0.62, Vector3(-8.0, 1.6, 1.5), 3.4, 58.0], ["stand", 0.95, Vector3(8.5, 1.8, 2.0), 3.9, 60.0]]:

@@ -10,8 +10,9 @@ void fragment() {
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW))), h = at.y / 9.0;
 	float top = 1.15 - gone * 1.35, edge = h + 0.10 * speck(vec2(at.x * 9.0 + at.z * 7.0, at.y * 5.0)) - top;
 	if (edge > 0.0) discard;
-	vec3 gold = vec3(0.98, 0.55, 0.13), warm = vec3(1.0, 0.82, 0.42), pale = vec3(1.0, 0.97, 0.86);
-	vec3 c = mix(gold, warm, smoothstep(0.18, 0.30, face)); c = mix(c, pale, smoothstep(0.52, 0.62, face) * COLOR.r);
+	vec3 rim = vec3(0.86, 0.42, 0.08), gold = vec3(1.0, 0.70, 0.22), warm = vec3(1.0, 0.86, 0.50), pale = vec3(1.0, 0.97, 0.86);
+	vec3 a = mix(gold, warm, COLOR.r), b = mix(warm, pale, COLOR.r), c = mix(a, b, step(0.5, COLOR.b));   // one half of a face in light, the other in shade
+	c = mix(c, pale, smoothstep(0.82, 0.88, COLOR.g) * (0.35 + 0.65 * COLOR.r)); c = mix(rim, c, smoothstep(0.10, 0.16, COLOR.g)); c = mix(c, gold, smoothstep(0.35, 0.05, face) * 0.5);
 	float run = fract(h * 1.6 + TIME * 1.7); c = mix(c, vec3(1.0), smoothstep(0.86, 0.98, run) * 0.7 * COLOR.r);
 	c = mix(c, vec3(1.0, 0.99, 0.94), max(heat, smoothstep(-0.12, 0.0, edge) * step(0.01, gone)));
 	ALBEDO = c * (1.05 + heat * 0.8); ALPHA = 1.0;

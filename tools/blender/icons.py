@@ -36,6 +36,12 @@ def seller():
         bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-1 if high else 15.5), plane_no=(0,0,1), clear_outer=True); b.to_mesh(o.data); b.free()
     for x, y, z, q, m in ((0,.4,15.6,2.6,'dawn'),(-2.6,.2,16.4,2.5,'cloud'),(2.7,.0,16.6,2.4,'cloud'),(.3,-.6,18.0,2.9,'cloud'),(-4.7,-.4,16.0,1.6,'cloud'),(4.8,-.6,16.2,1.5,'cloud')):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=q, location=(x,y,z)); o = bpy.context.object; o.scale = (1,1,.85); o.data.materials.append(mat(m)); bpy.ops.object.shade_smooth()
+def harbour():
+    """The quay without its feet in the water."""
+    import bmesh
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'harbour.glb'); bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); o.parent = None; bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.45), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
     import tempfile; from kit import Model; from detail import Quad
@@ -158,6 +164,7 @@ for n in sys.argv[1:]:
     elif n == 'lampstand': lampstand()
     elif n == 'cord': cord(); s = bpy.context.scene
     elif n == 'seller': seller()
+    elif n == 'harbour': harbour()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     elif n == 'blessing': blessing(n); s = bpy.context.scene

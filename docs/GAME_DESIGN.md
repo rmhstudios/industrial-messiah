@@ -55,6 +55,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the cherub, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
 | Wings are a skill | The silver dove from rank 5 and the great eagle from rank 9 do not hang in the air as the wheel of eyes does. Beating costs breath, gliding gives it back, a stoop buys speed with height, and air rises over windward slopes and over the crew's own fires: a factory that smokes carries its people into the sky. Slow or careless flying costs height and nothing else |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
+| Handwork has an end | From rank 9 on servants of clay do what was done by hand until then: they empty and fill chests, lay plans, raise rubble and restock the defences near their house. They want water, and somebody has to say what they do. Slow and few, so streams still carry the factory |
 | Moving is a skill | From the start, for everybody, without a limit of speed. What you win you keep: hops timed by hand, turns in the air, slides, three dashes, ramps to glide along, walls to run along, ledges to climb. Simply running is as easy as it was. Steep land is a road for whoever knows how, and serpents hear every fast foot on open ground, but none on a wall, a ramp or a cord. Burdened or bound you walk, jump and climb |
 | A cord beats a path | Scarlet cords, from the start (Joshua 2:18). A post ties itself to the nearest one within 80 m that it sees, four cords to a post, and anybody unties and ties them by hand. Hold on anywhere, from a leap or out of the water too: 14 m/s, or as fast as you came, more downhill. It goes over from cord to cord the way you look, and keeps your speed when you let go. Machines in the way throw you off, so lead it over them. A raid that breaks a post breaks the road |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
@@ -151,6 +152,14 @@ After a disaster (a raid lost, eight buildings within two minutes, a giant lost)
 Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders want them first, they are hurt a quarter less and hit a quarter harder. So blame is a job, and whoever still stands at the end is cleared in the chronicle.
 
 It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
+
+## Ships of Tarshish
+
+"For the king had at sea a navy of Tharshish with the navy of Hiram." Every garden used to be alone. A harbour lets friends who cannot play on the same evening do something for each other: one loads what they have too much of, the other finds a ship at the quay.
+
+- **It is an offer, not a parcel.** The other crew may agree, haggle or send it back. A gift is an offer that asks for nothing.
+- **It never costs the game its length.** Goods of friends come ashore at a pace that fits the rank, and are of use for building but not for money.
+- **Nobody is a stranger.** There is no list of gardens and no market for all. Whoever has the code is a friend.
 
 ## The multitude
 

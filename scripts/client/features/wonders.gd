@@ -97,7 +97,7 @@ func draw_page(c: Control) -> void:
 		v.add_child(UI.label(D[k].name, 18, UI.BONE, "body", 600)); v.add_child(UI.wrap(UI.label(_does(k), 14, UI.DIM), 300)); v.add_child(UI.gap()); var low := UI.h(12); v.add_child(low)
 		if k in spent: low.add_child(UI.label("Called today", 15, UI.EYES)); continue
 		if k in ready_: low.add_child(UI.button("Call it", summon.bind(k), true)); continue
-		var cost := Wonders.price(k, float(Data.CREWS[w.crew].cost)); low.add_child(UI.cost(cost, w.st.storage)); low.add_child(UI.gap()); var b := UI.button("Offer", offer.bind(k)); low.add_child(b)
+		var cost := Wonders.price(k, float(Data.CREWS[w.crew].cost)); low.add_child(UI.cost(cost, w.stock())); low.add_child(UI.gap()); var b := UI.button("Offer", offer.bind(k)); low.add_child(b)
 		var see := func() -> void: b.disabled = hud.off("altar") != 0.0 or w.cant_afford(cost) != ""
 		hud.live.append(see); see.call()
 func warm(stand: Node3D) -> void:

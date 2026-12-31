@@ -29,7 +29,7 @@ tests/password.sh              # who does not know the password stays out, and i
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world. FULL=1 for a world late in the game, KBIT=256 for narrow lines
 tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, in simulated time: all of them take 3 minutes on two cores. LAG=75 for a bad line, on the wall. New scene: see tests/crew_bot.gd
 tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. One host is killed on the way. RUNS="crew" picks some
-tests/online.sh [scene ...]     # worlds online: real games against a stand-in for the site and its crossing. Sign in, codes, hosts who leave, crash or freeze. JOBS=1 LOUD=1
+tests/online.sh [scene ...]     # worlds online: real games against a stand-in for the site and its crossing. Sign in, codes, hosts who leave, crash or freeze, ships between two gardens. JOBS=1 LOUD=1
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
@@ -61,6 +61,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/passing.gd` | What goes along when another machine takes over a world that people are in |
 | `scripts/core.gd`, `tools/ci/pck.py one` | Windows as one single exe: the Rust core inside it, and how it gets onto the disk |
 | `scripts/update.gd` | The game updates itself: asks GitHub, loads, unpacks. `scripts/core.gd` swaps at the next start. Read "Updates" in `docs/ARCHITECTURE.md` |
+| `scripts/sim/parts/harbour.gd`, `scripts/ships.gd` | Ships that trade goods with the gardens of friends, and who speaks of them with the site. Read "Ships between gardens" in `docs/NETWORKING.md` first. The site's side: `docs/harbours.md` in its repo |
 | `scripts/cloud.gd` | The player's own worlds on their account, so that they go on with them on any computer. Read "Worlds on the account" in `docs/NETWORKING.md` first |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
@@ -96,6 +97,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `carryall`, `dock` | seraph, seraph perch |
 | `airlifter`, `lifter` | cherub, which carries the giants |
 | `orbital`, `seller` | Tower of Babel |
+| `tarshish` (model), tech `ships` | ship, Ships of Tarshish |
 | `shield` | halo |
 | `blade3` | flaming sword |
 | `windtrap`, `turbine`, `solar` | dew lily, wind flower, great sunflower |

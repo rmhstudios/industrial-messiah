@@ -1,4 +1,4 @@
-<!-- from: scripts/tiers.gd scripts/sim/parts/trowel.gd scripts/client/features/trowel.gd Tiers.OF Tiers.WAYS Tiers.ROADS Tiers.FLEET Tiers.WORN -->
+<!-- from: scripts/tiers.gd scripts/sim/parts/trowel.gd scripts/client/features/trowel.gd Tiers.OF Tiers.WAYS Tiers.ROADS Tiers.FLEET -->
 # Tiers
 
 Most things you build come in tiers. A higher one does the same work better in the same place.

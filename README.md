@@ -70,6 +70,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the journal or under your deeds, says how.
 
+**Wake servants of clay.** Late in the game a potter's house gives you small helpers who carry goods between chests, lay your plans, raise what raiders broke and fill the defences. Bring them water, or they crack in the sun.
+
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
 
 **One tree is forbidden.** It stands near where you land and ripens a fruit at every rank. One bite gives the whole crew a gift for good. What else it does you will find out.

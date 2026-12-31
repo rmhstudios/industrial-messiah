@@ -165,7 +165,7 @@ func _unlay(j: Dictionary, n: int) -> int:
 		var b: Factory.B = s.fac.all.get(j.ids[j.at]); j.at += 1; if b == null: continue   # taken down or lost since, and settled then
 		var l := Pattern.layer(b.type); if l == 0 and loose: _fall(gone); loose = false   # or a roof about to fall would hold its floor
 		if s.fac.held(b) != "": continue
-		s.refund(_spent(j, b)); s.refund(b.inv); s.refund(b.out); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
+		s.refund(_spent(j, b)); s.refund(Factory.goods(b)); s.fac.remove(b); gone.append(b.id); loose = loose or l == 2
 	if loose: _fall(gone)
 	if gone: s.emit.call("bunlay", [gone], 0); s._count_buildings()
 	if j.at >= j.ids.size(): jobs.erase(j)

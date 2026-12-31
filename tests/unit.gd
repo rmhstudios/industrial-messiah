@@ -1518,7 +1518,7 @@ func test_features() -> void:
 	for a: String in P.ACTIONS: ok(P.ACTIONS[a][1] in P.GROUPS and (a in P.POLLED or src.contains('"%s"' % a)), "somebody answers the key of %s" % a)
 	for a in P.EXTRA:
 		var q: Array = P.EXTRA[a]; ok(q.size() in [3, 4] and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a)
-		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and P.MAP.values().any(func(m): return m.values().has(a)): continue   # done with the button of that one, or it has places of its own
+		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a == "damage" or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map: no button is free for it
 		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
@@ -6458,7 +6458,7 @@ func test_covenants() -> void:
 			else: b.hp = 0.0
 			var plates: int = s.storage.plate; s._mend(p); b = s.fac.at(row + Vector2i(1, 1)); var paid: int = plates - s.storage.plate; ok(b != null and b.hp == b.maxhp and paid == ceili(full * Data.MEND), "%s: %s for %d plates" % [id, "put up again" if broken else "mended", paid]); if b == null: break
 		if b == null: continue
-		s.storage = had.duplicate(); s.pay(s._part(Factory.price(b, s.covenant), 1.0)); for q in line_: s.pay(Factory.price(s.fac.at(q[0]), s.covenant))
+		s.storage = had.duplicate(); s.pay(Factory.part(Factory.price(b, s.covenant), 1.0)); for q in line_: s.pay(Factory.price(s.fac.at(q[0]), s.covenant))
 		var cash := 1e7; s.credits = cash; var had2 := s.storage.duplicate(); s.request(1, "chariot_buy", [b.id]); var c: Array = s.parts.chariots.list; ok(c.size() == 1, "%s: a chariot %s %s" % [id, said, s.fac.stop_tile(b)]); if c.size() != 1: continue
 		ok(is_equal_approx(cash - s.credits, Data.CHARIOT.price * s.cost_mul() * (0.5 if id == "narrow" else 1.0)) and had2.steel - s.storage.steel == (13 if id == "narrow" else 25), "it costs %.0f and %d steel" % [cash - s.credits, had2.steel - s.storage.steel]); s.request(1, "chariot_cart", [c[0].id, 1]); s.request(1, "chariot_cart", [c[0].id, -1]); s.parts.chariots.sell(c[0]); ok(s.storage == had2, "and gives back what it took")
 		for q in line_ + [[b.pos, 0]]: s.request(1, "remove", [s.fac.at(q[0]).id])
@@ -6519,6 +6519,7 @@ func _works(n: Sim, b: Factory.B, had: Dictionary) -> bool:
 		"repair": var o := n.fac.add("crate", b.pos + Vector2i(-3, 0), 0); n.hurt_building(o, 20.0); var was := o.hp; run(n, 2.0); return o.hp > was
 		"barracks": run(n, 40.0); return n.ents.values().any(func(e): return e.kind == "guard" and e.home == b.id)
 		"dock": var h := n.spawn("harvester", Data.erg_center(0)); return n._carryall(h)
+		"potter": n.storage.merge(Data.CLAY.cost.duplicate(), true); n.request(1, "clay_wake", [b.id]); run(n, 2.0); return n.parts.servants.house(b).all.size() == 1
 		"shrine": n.parts.land.fix(1.0); return n.parts.land.pilgrims() == 10
 		"altar":
 			for i: String in Data.WONDERS.rock.cost: n.storage[i] = 10000

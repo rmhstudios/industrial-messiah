@@ -16,7 +16,7 @@ The table shows the first [tier](tiers.md). Higher tiers see further, strike har
 
 ## Supplying them
 
-Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above.
+Lead a stream into an eye, a great bow or a watchmen's tower and it does more. Without one it works as above. [Servants of clay](servants.md) can bring it by hand.
 
 | Building | Takes | While it has some |
 |---|---|---|
@@ -76,7 +76,7 @@ A bulwark costs 8 plates and has 500 health, much more in a higher [tier](tiers.
 
 ## Mending
 
-- **By hand:** look at a damaged building or stand within 6 m of rubble, and press **E** for "Mend everything near". It does all within 14 m. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage. Serpent baskets and ram's horns leave no rubble.
+- **By hand:** look at a damaged building or stand within 6 m of rubble, and press **E** for "Mend everything near". It does all within 14 m. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage. Serpent baskets and ram's horns leave no rubble. The [damage report](raids.md#what-they-broke) lists all that is broken.
 - **Balm of Gilead:** free and by itself. It does not raise rubble and does not heal people.
 
 ## Lampstands

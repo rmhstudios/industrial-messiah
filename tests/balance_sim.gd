@@ -301,13 +301,14 @@ func rate() -> float:
 	return hand + Data.psalm(psalms, "harvest") * f_("digging") * (run * (HUNTED if vow.has("roam") else 1.0) * hv.rate * 60.0 * duty * f_("harvesters") + derr * 36.0 * (3.0 if techs.has("deep_drill") else 1.0) * 0.9 * minf(1.0, sat))
 
 var sat := 1.0; var util := {}; var starved := {}
+const SERVED := 0.04; var potters := 0   ## a potter's house: what its four servants lay, raise and carry is so much of a crew's own work. One stands by the factory, and two where the crew builds
 func _minute() -> void:
 	var rests := _rests(); if not rests: _plague()
 	if not rests: for k in curses.keys(): curses[k] -= 1.0; if curses[k] < 0.0: curses.erase(k)
 	for e in left.size(): left[e] = minf(reserve * share[e], left[e] + reserve * share[e] * 60.0 / Data.REGROW * f_("regrow") * (1.0 + (Data.STORM_GROW - 1.0) * _storms()))
 	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
 	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); if not rests: _work(room)
-	if plagued == "": labour = minf(labour + n * pow(n, -0.15) * (FOCUS + (RAIDS - _fights() if level >= 3 else 0.0)) * (HUNTED if vow.has("roam") else 1.0) * (1.0 + 0.25 * (f_("pace") - 1.0)) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
+	if plagued == "": labour = minf(labour + n * pow(n, -0.15) * (FOCUS + (RAIDS - _fights() if level >= 3 else 0.0)) * (HUNTED if vow.has("roam") else 1.0) * (1.0 + 0.25 * (f_("pace") - 1.0)) * (1.0 + SERVED * potters) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
 	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
 	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	if racks >= 9 and keep.values().any(func(v): return v > cap() * 0.7): trowel("rack")
@@ -429,6 +430,7 @@ func _expand() -> void:
 			if techs.has("fuel") and st.get("fuel", 0.0) > maxf(60.0, (gen.get("generator", 0) + 1) * 12.0 * 5.0) and build("generator", "generator", gen): continue
 			if techs.has("solar") and st.get("glass", 0.0) > 100 and st.get("circuit", 0.0) > 30 and build("solar", "solar", gen): continue
 			if build("turbine", "turbine", gen): continue
+		if techs.has("servants") and potters < 3 and build("potter", "x", {}): potters += 1; say("potter's house %d" % potters); continue
 		var want := ""; var worst := 1e9
 		for r in ["ore_fe", "ore_cu", "sand", "water"] + Data.RECIPES.keys():
 			var tech: String = Data.RECIPES[r].get("tech", "") if Data.RECIPES.has(r) else {"sand": "glasswork", "water": "windtraps"}.get(r, ""); if tech != "" and not techs.has(tech): continue

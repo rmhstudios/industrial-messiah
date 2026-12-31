@@ -88,6 +88,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
+| 8 | the [damage report](raids.md#what-they-broke) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
@@ -106,6 +107,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Right mouse or Esc | done. [From above](#from-above) a short press |
 | 1 to 9 | build that [favourite](buildings.md#search-and-favourites) instead. A free number does what it does without a building in hand |
 | Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
+| Left mouse button on a machine of the same kind | [paint its settings](buildings.md#paint-settings-onto-machines), hold for a row |
 | X | take down: left mouse removes what you point at, X again, right mouse or Esc to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
@@ -132,7 +134,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -182,7 +184,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 
 With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
-While a tablet's plan hangs, LT mirrors it and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
+While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
 When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 

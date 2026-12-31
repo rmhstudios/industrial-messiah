@@ -56,6 +56,9 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	copy = "res://scripts/client/features/copy.gd",
 	beckon = "res://scripts/client/features/beckon.gd",
 	ledger = "res://scripts/client/features/ledger.gd",
+	orders = "res://scripts/client/features/orders.gd",
+	pins = "res://scripts/client/features/pins.gd",
+	recall = "res://scripts/client/features/recall.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes

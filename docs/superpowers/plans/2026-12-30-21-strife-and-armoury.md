@@ -1,5 +1,7 @@
 # Strife and the armoury
 
+**Order, scope and state are in `2026-12-30-30-major-update.md` now.** Of this one "What the tasks agree on" still holds.
+
 Designs: `specs/2026-12-30-21-strife-design.md`, `specs/2026-12-30-22-armoury-design.md` and `specs/2026-12-30-23-strife-and-the-garden-design.md`, how both join the game that is there, and `specs/2026-12-30-24-swords-and-works-design.md`, what fights and works give each other. `_constraints.md` holds for all of it, but for two lines: `Sim.FORMAT` and `Data.VERSION` go up once, in task 2, when buildings, items and messages have changed. Every task ends with `tools/check.sh` clean and `tests/run.sh` green, and with a commit.
 
 | Task | What | Files it owns | After |

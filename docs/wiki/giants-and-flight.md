@@ -1,7 +1,7 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/player.gd scripts/client/hud.gd Data.GIANTS Data.AIRLIFTER Data.THOPTER Data.VILLAGE Data.HOMES Data.HOMING Data.FERTILE -->
 # Giants and flight
 
-The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you.
+The Behemoth and the Leviathan each do the work of many harvesters, and a cherub carries them between field and base. The wheel of eyes carries you. The first things that fly are the [silver dove and the great eagle](birds.md).
 
 ![The Leviathan, larger than the trees beside it](img/leviathan.jpg)
 
@@ -20,7 +20,7 @@ A crew can own one of each. You buy them at a landing flower, and they are set d
 | Health | 5200 | 2400 |
 | Way home | On its own feet or by air | On autopilot only by air |
 
-Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
+Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehicles). The rates go by the [ground](manna-and-ranks.md#fertile-ground), and the autopilot favours fertile spots. You can also build on the Behemoth's back, see [Behemoth village](behemoth-village.md).
 
 ## Unloading
 
@@ -58,6 +58,8 @@ Press L to call it. It comes for the giant you drive. If you drive none, it come
 
 F switches the autopilot on. The giant then calls the cherub itself when it is full, when the field is bare and when the old serpent comes within about 200 m. If the cherub is busy, the Behemoth walks home. It also goes home when it has lost half its health. The Leviathan has to wait, so with both giants out it can be lost.
 
+You can keep a giant to one field, or close fields to both, see [Orders](harvesters.md#orders).
+
 ## Flying the cherub yourself
 
 It stands by the landing flower. Press E to get in.
@@ -84,6 +86,14 @@ Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors
 
 It flies at 46 m/s and up to 260 m high. In the air you make no noise, so no serpent comes for you. Under the curse of Exile nobody can fly, and whoever is in the air has 20 seconds to come down, see [Forbidden fruit](forbidden-fruit.md).
 
+### Sending it home
+
+An empty wheel of eyes flies home by itself, from any distance. Press *Send home* beside it in the window of a landing flower, or press the wheel on the map.
+
+- It lands on the nearest free landing flower, or beside one if all are taken. Without any it comes down by the cottage.
+- Anybody in the crew can send any wheel, also one that a friend has just left.
+- It does not go while somebody sits in it, or under the curse of Exile.
+
 ## Taking friends along
 
 When somebody sits at the wheel, others can press E for "Ride along". They have to be within 5 m of its side and no more than 3 m below it.
@@ -92,6 +102,7 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 |---|---|
 | Harvester | 3 |
 | Wheel of eyes | 2 |
+| Great eagle | 1, see [Birds](birds.md) |
 | Cherub | 3 |
 | Leviathan | 6 |
 | Serpent | 4, see [Serpents](serpents.md#friends-on-its-back) |
@@ -99,4 +110,4 @@ When somebody sits at the wheel, others can press E for "Ride along". They have 
 
 They need free hands to get on: no building plan, and nobody on the shoulder. Once on, they can fight, and they can get off with E at any time. Whoever leaps off keeps the speed. Serpents and raiders do not go for those who ride along or stand on the deck. Raiders can still hit whoever sits at the wheel.
 
-[All pages](README.md) · [Harvesters](harvesters.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)
+[All pages](README.md) · [Harvesters](harvesters.md) · [Silver dove and great eagle](birds.md) · [Behemoth village](behemoth-village.md) · [Serpents](serpents.md)

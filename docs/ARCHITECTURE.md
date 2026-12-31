@@ -58,6 +58,10 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 - **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
 - Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
 
+### The walls of a keep
+
+A keep is no building: `NativeKeep` (`native/src/keep.rs`) takes its walls from the letters of its map and everything else as blocks that can be switched and moved. `KeepWalls` (`scripts/client/keep_walls.gd`) puts it into the world and is what both sides ask; it leans on nothing of the client. `Terrain.level_keep(id)` makes the ground flat and raises the walls, `KeepWalls.fall` and `raise` take them down and up. Its static functions are the hooks: each does nothing where no keep stands. Raiders there see and walk by it, see `native/src/foes.rs`.
+
 ## Parts and features
 
 A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
@@ -83,12 +87,15 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 | `luggage(p)`, `unpack(p, d)` | What somebody has in this part that goes along when another machine takes over, see `Passing`. `unpack` gets it from a strange machine, so check it |
 
+**Fertile land** is a grid beside the manna's, made by `native/src/fertile.rs` from the seed and `Data.FERTILE` alone, so host and clients build the same one and it is neither saved nor sent. Only which fields are held travels, as the part's `state()`. `SpiceField.fat_at` is what digging yields, `rich_soil` what the ground is by nature.
+
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
 | Method | Called |
 |---|---|
 | `_ready()` | When the world is set up. `w` and `id` are there, other features may not be. Make every node here |
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
+| `ghost_word(type, at)` | While a building of that type is about to be placed, its middle at `at`: a word behind its name in the line at the bottom |
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair, and what any other feature offers there. Whatever hangs on where you stand and not on where you look says both |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
@@ -101,6 +108,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
+| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]`, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
 | `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
 | `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
@@ -127,13 +135,18 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `joined` | | Somebody came |
 | `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
 | `built`, `removed` | type, and for tablets how many | By a player. A whole room is one `built`, of type `room` |
+| `raised` | how many | Somebody raised or lowered buildings with the trowel |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
 | `research` | technology | |
 | `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
-| `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | |
+| `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | Raiders who flee at dawn have lost, though nobody is paid for it |
+| `toll` | house | `who` paid a raid to go away |
+| `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `robbed` | house | A party took a load of manna |
+| `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
+| `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
@@ -150,12 +163,13 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `ate` | gift, curse | Somebody ate it |
 | `thrown` | name | `who` threw that friend |
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
+| `borne` | name | `who` seized that friend with the great eagle. Once for each pair within `Data.CARRY.rest` |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
 | `flood` | | The first drop falls. `who` called for it at the table |
-| `game` | race, derby or hide | `who` has won it. One for each winner |
+| `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
@@ -175,15 +189,50 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
+## Tiers
+
+`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires, `Tiers.WORN` for water skins. Tier I is the row of `Data.BUILDINGS`, number for number.
+
+A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
+
+The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id, tier], ...], who, which request]`. It saves the tiers itself, so the rows of buildings in a save are as before. Who builds a higher one at once and has been paid calls `set_tier`, or `_said` for many. On the deck of the Behemoth `Village` answers `deck_raise` with `draised` through the same `Trowel.work`, and the tier is the sixth element of a row in `Deck.rows`.
+
+A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
+
+**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
+
+The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
+
+## The offering
+
+From rank 5 on a rank asks for goods besides manna: `offer` in `Data.PROPHECIES`, `Data.offer(rank, crew)` for a crew. The part `offering` holds what is given for the next rank only. `Sim._progress` raises the rank when the manna is there and `lacks()` is empty. `Sim.rank_up` asks for nothing, so the console and tests put a rank there at once. `offer [item]` is answered at the scriptorium, `""` for everything asked. Everybody hears `offered [given, the rank it is for]`, whoever joins gets `{given}`. It is saved by the part, with the rank it was given for, so `Sim.FORMAT` stays.
+
 ## Who sends raiders
 
-No clock does. What the crew decides angers the house whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. `Data.WRATH` holds every number. A new decision is one call: `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
+No clock does. What the crew decides moves what the house thinks of it whose land it touches, and `Wrath` answers there with a party, or at the base with a raid. A new decision is two calls: `deed(house, key)`, with its number in `Data.BONDS` and its cause in `Wrath.WHY`, and `anger(house, points, ask)`, with `ask` as `{what, id}` or `{what, at}` if it has a place, and its word in `WRATH.say`.
 
-- **Wrath** is `full_of`, one number per house. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid comes at `full()`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
+- **The relationship** is `Sim.rep`, -100 to 100, one number per house, and the only one a player is told. `Wrath.move` alone writes it: it keeps rivals apart, holds a truce and says when a level changes. Friends and houses in a truce send nobody, neutral ones only parties, hostile ones raids as well (`friendly`, `at_peace`, `hostile`).
+
+- **Wrath** is `full_of`, one number per house, hidden from players: it only decides when somebody comes. A party comes for every `step` of it, once in `rest` seconds and only if what angered them is still there: somebody digs, tows or walks in the new field. A raid of a hostile house comes at `need(house)`, once in `raid_rest`. `Sim.raid_t` is what is left of that. `Wrath.coming` is the house that only waits for it, at least a minute, so that a hare can tell. A `raid_t` above `WRATH.never` keeps parties away as well: tests and films set it to 1e9.
 - **A band** is `Ent.band`, given by `muster(kind, house, at, budget, opts)`. Whatever counts raiders, frees something when they fall or sends them home asks `of_band(id)`, never for all enemies. Never more than `WRATH.awake` are awake. A part that musters a kind of its own, neither `party` nor `raid`, looks after that band itself, `drop(id)` included.
-- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings.
+- **What raiders are after** is in their row in `native/src/foes.rs`: somebody close by first, then a post they keep (`post`, `leash`), then a `goal` with the `reach` at which they stop, then buildings. `Ent.way` changes that order and how they walk, see `Raids.WAYS`. `Ent.heart` 0: they neither guard nor step aside.
+- **The course of a raid** is in the part `raids`: a style for each house, its leader (`lead` in `Data.ENEMIES`), the toll, shields on wheels (`thing`, never counted) and friends who help. `Sim.raid` may be a secret: clients get `Raids.told()`.
+- **A blow** goes through `Sim.struck`, which knows guards and halos, and whoever staggers somebody calls `Sim.reel`: nobody is staggered twice within `Data.FIGHT.firm` seconds, and those of `Sim.steadfast` by a parry alone. The client asks the same two, so it sees at once what the host will say. In a snapshot of an enemy `auto` means that they crouch to step aside, and `flag` that they have no heart left.
 - **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
 - **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
+
+## Held ground
+
+The part `strongholds` holds ground against the crew: squatters on four veins of the plateau, a house on the rock beside each of the fields 1 to 3. The numbers are in `Data.HELD`.
+
+- **Where, and what stands there, is never sent.** `Strongholds.places(terrain)`, `camp(terrain, id)` and `posts(terrain, id)` are static and give the same on every machine. `state().at` says who lives there and what is broken, `Strongholds.bar(kind, house, at)` is the row for `keep_out` on both sides.
+- **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
+- **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
+- **The houses on fields 1 to 3 live in fortresses.** `scripts/sim/forts.gd` says which models of `assets/models/forts/` stand where. The feature `forts` draws them, one mesh for each material of a fortress near and far, lights their lamps, bakes their triangles into blocks of 16 m of `NativeSolid` (`lay`: they claim only tiles no building has) and brings them down when `broken` turns true. Nothing of this is sent.
+- **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
+- **Keeps** on the rocks 4 to 7 are a part of their own, `keep` (`KeepRules`), with its numbers in `Data.KEEPS` and tests in `tests/keep_test.gd`. A garrison is a list per chamber until somebody comes or is heard, then a band of kind "hold" per chamber, never more awake than `Data.WRATH.awake`. Chambers are worked out from the map (`KeepRules.plan`). `KeepRules.rows(ter, id, flags)` gives the rows for `keep_out` on both sides. Whoever fells a captain calls `parts.keep.fallen(id, folk)`, who struck last first.
+
+`Sim.hurt_enemy` tells the part of everyone who falls. What they leave lies in `spoils` and goes out in `state` as whole numbers, four for each. It has its own dice, so nothing else in a world falls differently.
 
 ## Changing how the world runs
 
@@ -229,7 +278,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 
-**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too. Two more values, a reason and `true`, make it a circle that somebody holds: `Factory.holder(place)` gives that reason, and lines, ruins and the deck of the Behemoth ask it, for they are silent about everything else. Whatever puts something down goes through `can_place` or `can_shell`, and so refuses it.
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
@@ -304,6 +353,15 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
+
+## Weapons
+
+The part `arms` owns who has which weapon at what tier and what is set into it (`Arms.row(name)`), the shop's requests (`arm_make [weapon]`, `arm_raise [weapon]`, `arm_hold [first, second]`, `imbue_make [id]`, `imbue_set [weapon, place, id or ""]`) and every blow. Numbers: `Data.WEAPONS`, `ARM_TIERS`, `IMBUE`, `ARMS`.
+
+- **Pose:** one byte beside the pose, `Arms.byte(weapon, tier)`: number in bits 0 to 4, tier in bits 5 to 7, 0 for none. A second, `only`, is sent only while it is not 0 (1: the spear is set). A client appends both to `Net.send_state` as entries 13 and 14, everybody gets them as entries 15 and 16 of a people row. The host takes the tier from what they own.
+- **A blow:** `attack [heavy, yaw, hits, turned, weapon, blow]`, blows 0 to 2 quick, 3 heavy, 4 what only that weapon can. Without the last two it is the sword.
+- **One rule for both:** `Arms.meet(e, weapon, blow, ctx, up, now)` answers "halo", "guard" or "" as `Sim.struck` does, which it calls. `Arms.met` is reach and arc, `Arms.hit` the harm before imbuements.
+- **State:** `{name: {own, hold, have}}` for everybody who is there, and under `Arms.LIT` and `Arms.EYE`, keys no name can be, what burns or is slowed (`id << 6 | bits`) and whom the hunter's eye marks.
 
 ## Saves
 
@@ -425,18 +483,20 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
-**A key for the game itself**: one row in `Binds.ROWS` (`scripts/client/binds.gd`) and its name in `Player.command` or, if its kind is `WINDOW`, in `HUD.command`. That is all the page *Keys*, hints and settings files need. Never ask for a `KEY_`: the player may have chosen another. `Binds.of(event)` says which action a key or mouse button belongs to, `Player.key(a)` and `Player.held(a)` whether it is down. `ALSO` holds other names of the same key for hints, such as `climb` for `jump`. Only what the player has changed is saved, so a new default reaches everybody who has not. If they already use that key for something else, theirs wins and the new action starts without one.
+**A key for the game itself**: one row in `Binds.ACTIONS` (`scripts/client/keys.gd`) and its name in `Player.command` or `HUD.command`. Never ask for a `KEY_`: the player may have chosen another. `Binds.action(event)` says what a key or side button of the mouse is for, `Player.key(a)` and `Player.held(a)` whether it is down. Only what the player has changed is saved.
 
-**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
+**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller, hints with `{dye}` and the page *Keys* of the settings read the row, and the player can move it.
 
 ```gdscript
 static var EXTRA := {
-	dye = [KEY_U, "x", false, "Dye your robe"],      # U, or View + X
-	tablets = [KEY_O, "l3", true, "Tablets"],  # opens a window, so it also counts while another is open
-	jawbone = [KEY_4, "swap", false, "Jawbone"],  # no button of its own: Y does it too, hints say Y
+	dye = [KEY_U, "x", false, "Dye your robe"],  # U, or View + X. The fourth entry names it on the page, where the name itself reads badly
+	tablets = [KEY_O, "l3", true],     # opens a window, so it also counts while another is open
+	jawbone = [KEY_4, "swap", false],  # no button of its own: Y does it too, hints say Y
 }
 ```
 
-`Player.held("dye")` is true while it is held, and `released` says when that ends. `test_features` fails for a key or button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
+`Player.held("dye")` is true while it is held, and `released` says when that ends. A key that is only ever held goes into `Binds.HELD` too, so that nobody puts two keys on it. `test_features` fails for a key that another action has where both count, for a button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
+
+**Keys that can be changed** (`scripts/client/keys.gd`, `Binds`): the one table of what a key does, with where it counts (on foot, at a wheel or mount, both). Ask `Binds.down("jump")` or `Player.key("jump")` for what is held and `Binds.action(event)` for a press, never `KEY_` itself: the player may have moved it. Two keys together go before one alone. A new action of the game's own is one row in `Binds.ACTIONS` and a branch in `Player._unhandled_input` or `HUD._unhandled_input`. The controller keeps `Pad.MAP` as it is and exchanges buttons in front of it, one exchange table each for on foot, vehicles and View held. `settings.cfg` holds only what differs, in the sections `keys` and `pad`, and leaves out what it does not know.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

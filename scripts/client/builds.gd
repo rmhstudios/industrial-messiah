@@ -8,10 +8,11 @@ const CELL := 32
 const TRACKS := ["", "track_end", "track", "track_curve", "track_switch", "track_cross"]   ## by the kind of `NativeRails.shape`
 const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port", "track", "track_end", "track_curve", "track_switch", "track_cross"]
 var fac: Factory; var t: Terrain
-var cells := {}            ## "x,y,type" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
+var cells := {}            ## "x,y,type" or "x,y,type,tier" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
 var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
-const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2}
+const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
@@ -71,7 +72,11 @@ func track_at(pos: Vector2i, kind: int, rot: int) -> Array:
 
 ## moved: what came (1) and went (0) since the garden last looked, flat [x, z, side, 1 or 0] in tiles.
 ## Every change touches one instance. A cell is rewritten only when it runs out of room.
-func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(CELL)), floori(b.pos.y / float(CELL)), shape(b)]
+func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(CELL)), floori(b.pos.y / float(CELL)), shape(b)] + (",%d" % b.tier if b.tier > 1 else "")
+## What a building of this tier is drawn with: its own parts, and over them those of its trim (tools/blender/trims.py), which move with the
+## part of the same name. Streams have models of their own and no trim. A ghost of a higher tier can use it too.
+static func parts_of(type: String, tier := 1) -> Array:
+	var trim := "trim_%s_%d" % [type, tier]; return Mats.model(type) + Mats.model(trim) if tier > 1 and ResourceLoader.exists("res://assets/models/%s.glb" % trim) else Mats.model(type)
 func touch(b: Factory.B) -> void:
 	var k := _key(b)
 	if b.data.get("vk", "") != k:
@@ -85,10 +90,13 @@ func touch(b: Factory.B) -> void:
 	changed.emit(b, true)
 func _leave(b: Factory.B) -> void:
 	if not b.data.has("vk"): return
-	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); moved.append_array([b.pos.x, b.pos.y, b.size, 0]); c.ver += 1; changes += 1
+	var k: String = b.data.vk; var c: Dictionary = cells[k]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); moved.append_array([b.pos.x, b.pos.y, b.size, 0]); c.ver += 1; changes += 1
 	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o := _who(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
+	# a cell that was filled and is made smaller before it was ever drawn (tiers told right after a world is opened) comes out with what is left of it
+	# at nothing: it is made anew instead
+	if c.get("born", -1) == Engine.get_frames_drawn(): dirty[k] = true
 ## The clockwork. A building's four numbers (see clockwork() in surf.gdshaderinc) change only when it starts, stops or is hit. The
 ## shader works out from them where every wheel stands, so nothing here runs per frame or per machine.
 const LAG := 1.7; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
@@ -138,7 +146,7 @@ func hide_away(b: Factory.B) -> void:
 	for c: Dictionary in cells.values(): var i: int = c.ids.find(b.id); if i >= 0: c.xf[i] = b.data.xf; _write(c, i, false)
 func _write(c: Dictionary, i: int, count: bool) -> void:
 	var on := _state(c.ids[i])
-	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf if p != c.get("sky", -1) else _heaven(c, i, p)); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
+	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf if p != c.get("sky", -1) else _heaven(c, i, p)); m.set_instance_custom_data(i, on if not p in c.get("own", []) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
 
 ## Guns look about, turn to what comes near before it is in reach, and kick when they fire. Numbers of their own for the part that turns.
 var guns := {}; var thrown := {}; var _prey: Array = []; var _scan := 0.0   ## guns: id -> yaw, from, to, since, shot, wait. thrown: catapult -> when
@@ -147,12 +155,13 @@ func _own(id: int) -> Color:
 	var g: Dictionary = guns.get(id, {}); return Color(g.from, g.to, g.shot, g.since) if g else Color(0, 0, 0, thrown.get(id, -99.0))
 func _aim(id: int) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vk"): return
-	var c: Dictionary = cells[b.data.vk]; var i: int = c.get("own", -1); if i >= 0 and i < c.nodes.size() and b.data.vi < c.cap: c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
+	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
+	for i: int in c.get("own", []): if i < c.nodes.size(): c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
 static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.since) / 1.3, 0.0, 1.0); return lerpf(g.from, g.to, x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
 func _guns(dt: float, cam: Vector3) -> void:
 	if guns.is_empty(): return
 	_scan -= dt; if _scan <= 0.0:
-		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
+		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
 		for id: int in guns.keys():
 			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
 			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
@@ -181,7 +190,7 @@ func _doors(dt: float, cam: Vector3) -> void:
 	_knock -= dt; if _knock > 0.0 or doors.is_empty(): return
 	_knock = 0.1; var w := get_parent() as World; if w == null: return
 	var who: Array[Vector3] = [w.player.pos]; for p in w.ents.people.values(): who.append(p.pos)
-	for e in w.ents.view.values(): if e.kind == "enemy": who.append(Vector3(e.pos.x, w.player.pos.y, e.pos.y))
+	for e in w.ents.view.values(): if e.kind == "enemy" and e.sub != "works": who.append(Vector3(e.pos.x, w.player.pos.y, e.pos.y))
 	for id: int in doors:
 		var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("xf"): continue
 		var at: Vector3 = b.data.xf.origin; if at.distance_squared_to(cam) > 10000.0: continue
@@ -308,8 +317,8 @@ func removed(b: Factory.B, at_once := false) -> void:
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf" or type == "catapult" and p.name == "arm"); c.sky = c.parts.find_custom(func(p): return p.name == "cloud"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
-		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = parts_of(type, String(k).get_slice(",", 3).to_int()); c.own = range(c.parts.size()).filter(func(i): return c.parts[i].name in ["head", "leaf"] or type == "catapult" and c.parts[i].name == "arm"); c.sky = c.parts.find_custom(func(p): return p.name == "cloud"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n); c.born = Engine.get_frames_drawn()
 		for p in c.parts:
 			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
 			if p.name == "cloud": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # nobody builds in its shade
@@ -324,7 +333,7 @@ func set_active(ids: PackedInt32Array) -> void:
 func _act(id: int) -> void:
 	var b := _who(id); if b == null or not b.data.has("vi"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
-	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if p != c.own else _own(id))
+	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if not p in c.own else _own(id))
 ## How high its crop stands, how much lies in it, whether anything is on it: 0 to 1. For the rays it is a picture that stands still, so they get few of them.
 func fill(b: Factory.B, k: float) -> void:
 	var was: float = b.data.get("full", 0.0); b.data.full = k; _act(b.id); if (ceilf(was * 8.0) != ceilf(k * 8.0)) and b.data.has("vk"): cells[b.data.vk].ver += 1; changes += 1

@@ -241,6 +241,9 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 34: { float k = c.z > 0.5 ? c.x : 1.0; from = v; to = vec3(v.x, v.y * k, v.z) * step(0.001, k); break; }   // a crop as high as it has grown, and what lies on a table: at 0 all of it is one point. A single model has all of it
 		case 35: {   // bees go round their hives and up and down on the way. At 0 they stay at home
 			float a = TIME * 0.45 + seed * 6.28; mat3 m = about_y(a); from = v; to = m * (v + vec3(0.0, 0.09 * sin(TIME * 1.3 + 2.0 * atan(v.z, v.x)), 0.0)) * (c.z > 0.5 ? c.x : 1.0); return m; }
+		case 36: {   // a length of cloth that hangs from a rod at 3.9 m: the further down, the further it goes with the wind
+			float far = max(3.9 - v.y, 0.0), t = TIME + seed * 6.28; from = v;
+			to = v + vec3(0.0, 0.0, far * far * (0.022 + 0.05 * storm) * sin(t * 1.3 + v.x * 0.9) + far * 0.035 * (1.0 + 2.0 * storm) * sin(t * 2.9 - far * 2.1 + v.x * 2.3)); return mat3(1.0); }
 		case 25: {   // a windsock hangs, and stands out in a storm
 			float far = max(v.x - 0.45, 0.0), d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; vec3 q = v; q.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; q.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far;
 			mat3 m = about_y(sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2); from = v; to = m * q; return m; }
@@ -255,7 +258,7 @@ void vertex() {
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
 	if (UV.x < 0.999 && UV.y > 1.5) { m = float(o / 3 != int(texelFetch(joints, ivec2(48, row), 0).x + 0.5)) * 9.0; o = j; }   // a part of a tool: which one
-	const vec4 chest = vec4(0.0, 1.28, 0.02, 1.0); bool mine = false; bool away = m > 1.5; m = away ? 0.0 : m;
+	const vec4 chest = vec4(0.0, 1.28, 0.02, 1.0); bool mine = false, bare = false; bool away = m > 1.5; m = away ? 0.0 : m;
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
 	if (!cloth && !away && (j == 27 || o == 27 || j == 15 || o == 15)) {   // from the wrist down the hand turns with what it holds
@@ -263,7 +266,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { away = true; mine = true; } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold. That is 3: before your own eyes
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { bare = texelFetch(joints, ivec2(48, row), 0).y > 0.5; if (!(bare && (j == 15 || j == 27) && (o == 15 || o == 27 || m < 0.5))) { away = true; mine = true; } } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold, and forearms and hands while a weapon is in them. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -274,10 +277,15 @@ void vertex() {
 		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 		vec3 zz = unit(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = unit(mm * x); by = unit(mm * y); bz = unit(mm * zz);
 	} else {
+	if (bare && !away && op.y > 0.895) {   // through your own eyes a wide sleeve would fill the picture: it lies close about the forearm and begins only short of the elbow
+		float y = min(op.y, 1.06); vec3 axis = vec3(sign(op.x) * (0.240 - 0.002 * clamp((y - 0.815) / 0.345, 0.0, 1.0)), y, -0.045 * clamp((1.16 - y) / 0.345, 0.0, 1.0)); vec3 out_ = vec3(VERTEX.x - axis.x, 0.0, VERTEX.z - axis.z); float r = length(out_), lim = 0.040;
+		VERTEX = axis + out_ * (r > lim ? (lim + (r - lim) * 0.08) / r : 1.0);
+	}
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = unit(mm * bx + 1e-6); by = unit(mm * by + 1e-6); bz = unit(mm * bz + 1e-6);
 	if (away) VERTEX = mine ? vec3(dot(texelFetch(joints, ivec2(3, row), 0), chest), dot(texelFetch(joints, ivec2(4, row), 0), chest), dot(texelFetch(joints, ivec2(5, row), 0), chest)) : vec3(0.0, -50.0, 0.0);   // down there the seams of the sleeves reach after them, and who dives sees that
+	if (mine && bare) { int h = op.x > 0.0 ? 27 : 15; vec4 elbow = vec4(op.x > 0.0 ? 0.238 : -0.238, 1.16, 0.0, 1.0); VERTEX = vec3(dot(texelFetch(joints, ivec2(h, row), 0), elbow), dot(texelFetch(joints, ivec2(h + 1, row), 0), elbow), dot(texelFetch(joints, ivec2(h + 2, row), 0), elbow)); }   // a sleeve that is shown ends at the elbow
 	if (light) {   // a halo has no edge: whoever looks at it sees the whole ring, behind the head
 		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = unit(CAMERA_POSITION_WORLD - hw), sx = unit(cross(INV_VIEW_MATRIX[1].xyz, to));
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(hw - to * 0.15 + sx * op.x + cross(to, sx) * (op.y - 1.710), 1.0)).xyz;
@@ -315,6 +323,8 @@ void vertex() {
 			}
 		}
 	}
+	// the lamps on the trim of a higher tier: 34 burns steadily, 35 swells slowly. Both only glimmer without power, see tools/blender/trims.py
+	if (anim >= 34) { lamp = mod(c.z, 8.0) > 2.5 ? 0.15 : anim == 35 ? 0.62 + 0.5 * sin(TIME * 0.9 + fract(dot(MODEL_MATRIX[3].xz, vec2(0.131, 0.291))) * 6.28) : 1.0; }
 	if (chevrons) { run.xy = MODEL_MATRIX[3].xz; vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 h = ripple(q.xz, gears.x, run.z); VERTEX.y += clamp(h.x + pool(q.xz).r, -0.13, 0.15) * smoothstep(0.75, 0.45, abs(anim >= 7 ? length(op.xz - vec2(anim == 8 ? 1.0 : -1.0, -1.0)) - 1.0 : op.x)); }
 	if (anim == 29) {   // a horse's leg swings from the shoulder, what is below its knee trails behind. The same in steed.gdshader
 		vec3 e = unit(MODEL_MATRIX[1].xyz), f = unit(cross(vec3(0.0, 1.0, 0.0), MODEL_MATRIX[0].xyz)); float back = dot(e, f); mat3 b = about_x(-(max(back, 0.0) * 1.5 + max(-back, 0.0) * 0.25) * smoothstep(-0.46, -0.58, VERTEX.y)); vec3 k = vec3(0.0, -0.52, 0.0); VERTEX = k + b * (VERTEX - k); NORMAL = b * NORMAL;
@@ -346,6 +356,9 @@ vec4 stream(float L, float side, float lane, float v, float px) {
 void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
+#endif
+#ifdef FIGURE
+	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand
 #endif
 	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);

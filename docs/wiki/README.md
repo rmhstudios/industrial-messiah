@@ -35,7 +35,9 @@ flowchart LR
 |---|---|
 | [Manna and ranks](manna-and-ranks.md) | Fields, charters, all ranks and what they open |
 | [Factory](factory.md) | Streams, machines, stores, power, ratios |
+| [Tiers](tiers.md) | Making what stands better, step by step |
 | [Items and recipes](items-and-recipes.md) | Every item, its price, what it is made of |
+| [Writings](writings.md) | Second recipes: where they are found and what they take |
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
@@ -47,6 +49,7 @@ flowchart LR
 |---|---|
 | [Harvesters](harvesters.md) | Buying, driving, autopilot, towing wrecks |
 | [Giants and flight](giants-and-flight.md) | Behemoth, Leviathan, cherub, wheel of eyes |
+| [Silver dove and great eagle](birds.md) | Flying by beating wings, breath, rising air, claws |
 | [Behemoth village](behemoth-village.md) | Living on the back of the Behemoth |
 | [Chariots](chariots.md) | Golden tracks, stops, orders, signal lamps |
 | [Scarlet cords](scarlet-cords.md) | Posts and cords to ride along |
@@ -55,9 +58,16 @@ flowchart LR
 
 | Page | What it answers |
 |---|---|
-| [Serpents](serpents.md) | What calls them, escaping, killing, riding, keeping them |
-| [Houses and raids](houses-and-raids.md) | The four houses, standing, what angers them, parties, when raids come |
+| [Serpents](serpents.md) | What calls them, escaping, putting them to flight, riding, keeping them |
+| [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
+| [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
+| [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
+| [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |
+| [Angels](angels.md) | The four angels held in the keeps, and what each does for you |
+| [The crooked serpent](crooked-serpent.md) | Waking the great serpent, its four guards, its moves, taming it |
+| [Trophies](trophies.md) | What the captains and the crooked serpent leave for your home |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
+| [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
 | [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |
 
@@ -70,7 +80,7 @@ flowchart LR
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
-| [Seventh day](seventh-day.md) | Rest, blessing, three games |
+| [Seventh day](seventh-day.md) | Rest, blessing, four games |
 | [Flood](flood.md) | Ending a garden and beginning the next |
 
 ## Together

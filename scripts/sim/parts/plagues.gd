@@ -5,10 +5,10 @@ class_name Plagues extends Part
 
 const D := Data.PLAGUE
 const WORDS := {   ## what is read before one comes, what to do about it, and its end
-	frogs = ["Frogs", "And the frogs came up, and covered the land.", "A stream with a frog on it stands still. Take them to the water or over the edge", "The frogs are gone"],
-	locusts = ["Locusts", "They covered the face of the whole earth, so that the land was darkened.", "Smoke, a ram's horn or a blade drives them off", "The locusts are gone"],
-	darkness = ["Darkness", "And there was a thick darkness in all the land.", "Seven burning lampstands near home end it", "It is light"],
-	blood = ["Blood", "And all the waters that were in the river were turned to blood.", "Cast bitter wood into the three springs. Any tree has it, and the trade mast", "The waters are healed"]}
+	frogs = ["Frogs", "And the frogs came up, and covered the land.", "Frogs stop streams. Carry them to water or an edge", "The frogs are gone"],
+	locusts = ["Locusts", "They covered the face of the whole earth, so that the land was darkened.", "Smoke, horn or blade drives them off", "The locusts are gone"],
+	darkness = ["Darkness", "And there was a thick darkness in all the land.", "Light 7 lampstands near home", "It is light"],
+	blood = ["Blood", "And all the waters that were in the river were turned to blood.", "Cast bitter wood (trees, mast) into 3 springs", "The waters are healed"]}
 var now := {}                     ## the plague that is here or announced: {kind, on, t, cloud, driven, blows, fourth, out, springs, cut, wood, deeds}. out: lampstands that wait to be lit
 var frogs := []                   ## {i, at, by, x, z}: number, the stream it sits on or 0, whose hands it is in or 0, where it was last
 var heads := {}                   ## peer -> {i, t, by}: a frog on a friend's head, seconds left, who set it there

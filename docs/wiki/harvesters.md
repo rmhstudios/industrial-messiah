@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/wrath.gd scripts/client/player.gd scripts/client/hud.gd native/src/spice.rs Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd native/src/spice.rs Data.FERTILE Data.HARVESTER Data.HARVESTER_COST Data.HARVESTER_PRICE Data.HARVESTER_GROWTH Data.WRECKS Data.TOW Data.FLEET_NOISE Data.GIANTS Data.THOPTER Data.AIRLIFTER Data.WRATH scripts/sim/parts/wrath.gd scripts/sim/parts/orders.gd scripts/client/hud.gd -->
 # Harvesters
 
 A harvester digs far more manna than you can with your hands. It also calls serpents, so somebody has to keep an eye on it.
@@ -41,6 +41,7 @@ The two [giants](giants-and-flight.md) dig as well.
 - E gets you in and out, the left mouse button starts and stops digging.
 - It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
 - It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
+- The digging speeds above are those where Good ground begins. On Rich [ground](manna-and-ranks.md#fertile-ground) it takes about one and a half times as much a minute, on Stony ground less than three quarters.
 - It needs no fuel. Buildings stop it, but not streams, golden tracks and harvester pads.
 - Up to three friends can [ride along](giants-and-flight.md#taking-friends-along).
 - It has 600 health. Only a [balm of Gilead](defence.md) mends it, 10 health a second within 24 m.
@@ -50,26 +51,47 @@ The two [giants](giants-and-flight.md) dig as well.
 
 ## Unloading
 
-- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000 and passes it on by [stream](factory.md). When it is full, unloading stops.
+- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000, more in a higher [tier](tiers.md), and passes it on by [stream](factory.md). When it is full, unloading stops.
 - **At the cottage:** within 16 m the hold empties straight into your stores, 60 manna a second. What finds no room stays in the hold.
 
 ## Stronger harvesters
 
-Stronger harvesters (rank 6) and mighty harvesters (rank 10) improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
+Stronger harvesters (rank 6) and mighty harvesters (rank 10) are the higher [tiers](tiers.md#the-whole-fleet). They improve every one you own at once. Each verse of the Psalm of Harvest adds 5 % to the digging rate. See [Research](research.md).
 
 ## Autopilot
 
-Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for rich ground away from the others, digs until it is full, unloads and starts again.
+Research it at rank 3. At the wheel, F hands the harvester over and you get out. It looks for a spot away from the others that is near, holds much manna and is [fertile](manna-and-ranks.md#fertile-ground), digs until it is full, unloads and starts again.
 
 - It unloads at a pad that is near, not busy and not full. If there is no pad, or all are full, it goes to the cottage.
-- If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad* or *No manna left on your fields*. It goes on by itself once there is room.
+- If it stands still, a marker over it says why: *No room to unload*, *Needs a harvester pad*, *No manna left on your fields*, or that its [orders](#orders) leave it nothing to do. It goes on by itself once there is room.
 - When a serpent is after it, it runs for the nearest rock and waits there. It does not run from a [rogue serpent](serpents.md#rogue-serpents), which goes for buildings.
 - Whoever gets in at the wheel or ties a cable to it switches the autopilot off. Press F at the wheel to send it off again.
 - If you drive, you have to watch for serpents yourself.
 
+## Orders
+
+![The page Harvesters: a switch for each field, and a harvester with its own field and pad](img/orders.jpg)
+
+*Harvesters* on the map, or *Orders* at the Ark, lists every harvester and giant you own. Orders are for autopilots. Whoever drives does as they like.
+
+- **Open fields:** switch a field off, and no autopilot digs there or crosses it digging, not even one that has it as its own. A giant's cherub turns away from it too.
+- **Field:** the harvester digs only there. *Any field* lets it choose by itself.
+- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
+- Giants take a field but no pad. If none of their fields is open, they stay at home.
+
+Anybody in the crew can give orders. They hold at once, are kept while somebody drives, and are saved with the world. If you take a pad down, its harvesters go to any pad again.
+
+| Over a harvester that stands still | |
+|---|---|
+| Its field is closed | Open it, or give the harvester another one |
+| No manna left on its field | It goes on when manna has grown back |
+| All your fields are closed | Open one |
+| No manna left on your open fields | Open another, or wait |
+| No room on its pad | Empty the pad, or let the harvester use any |
+
 ## Noise and serpents
 
-A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
+A harvester on open ground is loud. One that digs calls a [serpent](serpents.md) in about 4 minutes, on Rich ground in about 2.5. All vehicles together count as no more than that, so ten harvesters call serpents no faster than one.
 
 - A serpent swims at 15 to 20 m/s, so you cannot outrun it. Leave for the rock as soon as the warning comes.
 - One bite takes 380 of its 600 health and three quarters of the manna in its hold. A second bite destroys it.
@@ -77,7 +99,7 @@ A harvester on open ground is loud. One that digs calls a [serpent](serpents.md)
 
 ## Chains
 
-Every load you dig at the wheel angers the house whose field it is, and it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
+Every load you dig at the wheel angers the house whose field it is, and unless that house is a friend it may send a [party](houses-and-raids.md#parties). If they reach the harvester, they lay it in chains:
 
 - It stands still and does not dig, whoever drives. It takes no damage from them.
 - *Chains 2:58* at the wheel, or over a harvester that you do not drive, says how long you have. Then its load is gone.
@@ -89,7 +111,7 @@ Every load you dig at the wheel angers the house whose field it is, and it may s
 
 From rank 8 you can build a perch for seraphs. When a serpent is within 130 m of the harvester it hunts, a seraph lifts the harvester into the air for 22 seconds and sets it down where it was. Each perch can hold up three at a time.
 
-It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
+Its second [tier](tiers.md) holds up five and draws more. It draws 20 kW and does nothing below 30 % power. It does not lift giants, but the [cherub](giants-and-flight.md#the-cherub) comes sooner when you have one.
 
 ## Lost harvesters
 

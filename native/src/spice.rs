@@ -18,6 +18,7 @@ pub struct NativeSpice {
     left: Vec<f64>, total: Vec<f64>, centers: Vec<(f32, f32, f32)>,
     pub claims: Vec<bool>,
     dirty: Vec<i32>, mark: Vec<bool>,
+    fat: Vec<f32>, held: Vec<bool>, most: f32,   // fertility of every cell, see `fertile`. Empty: 1 everywhere. most: what held ground gives
     base: Base<RefCounted>,
 }
 
@@ -34,6 +35,11 @@ impl NativeSpice {
         if !self.mark[k] { self.mark[k] = true; self.dirty.push(k as i32); }
         n
     }
+    /// What the ground of a cell gives by nature.
+    fn soil(&self, k: usize) -> f32 { self.fat.get(k).copied().unwrap_or(1.0) }
+    /// And what digging there yields now: a house that holds the field takes its share.
+    fn yields(&self, k: usize) -> f32 { let e = self.erg[k] as usize; if e > 0 && self.held[e - 1] { self.soil(k).min(self.most) } else { self.soil(k) } }
+    pub fn yield_at(&self, x: f32, z: f32) -> f32 { let k = cell(x, z); if k < 0 { 1.0 } else { self.yields(k as usize) } }
     pub fn take_at(&mut self, x: f32, z: f32, want: f32, radius: f32) -> f32 {
         let c = cell(x, z); if c < 0 { return 0.0; }
         let (cx, cy) = (c % W, c / W); let rr = (radius / CELL).ceil() as i32; let lim = (radius + 4.0) * (radius + 4.0); let mut got = 0.0;
@@ -55,7 +61,7 @@ impl NativeSpice {
     #[func]
     fn setup(&mut self, t: Gd<NativeTerrain>, seed: i64, total: f64, ergs: PackedFloat32Array) {
         let t = t.bind(); let n = (W * W) as usize; self.reserve = total; self.extracted = 0.0;
-        self.amt = vec![0.0; n]; self.first = vec![0.0; n]; self.erg = vec![0; n]; self.mark = vec![false; n]; self.left.clear(); self.total.clear(); self.centers.clear(); self.claims.clear();
+        self.amt = vec![0.0; n]; self.first = vec![0.0; n]; self.erg = vec![0; n]; self.mark = vec![false; n]; self.left.clear(); self.total.clear(); self.centers.clear(); self.claims.clear(); self.fat.clear(); self.held.clear();
         let noise = Noise::new(seed as i32 + 77, 0.016, 3);
         for (e, g) in ergs.as_slice().chunks(4).enumerate() {
             let (x, z, r, share) = (g[0], g[1], g[2], g[3] as f64); let mut sum = 0f64; let mut cells = vec![];
@@ -66,9 +72,33 @@ impl NativeSpice {
             }
             let m = (total * share / sum) as f32; let mut real = 0f64;
             for k in cells { self.amt[k] *= m; self.first[k] = self.amt[k]; real += self.amt[k] as f64; }
-            self.left.push(real); self.total.push(real); self.centers.push((x, z, r)); self.claims.push(e == 0);
+            self.left.push(real); self.total.push(real); self.centers.push((x, z, r)); self.claims.push(e == 0); self.held.push(false);
         }
         self.reserve = self.total.iter().sum();
+    }
+    /// Grades the land. rocks: the stronghold rock beside each field. k: see `fertile::map`, and last what held ground gives at most.
+    #[func]
+    fn fertilize(&mut self, seed: i64, rocks: PackedVector2Array, k: PackedFloat32Array) {
+        let r: Vec<(f32, f32)> = rocks.as_slice().iter().map(|v| (v.x, v.y)).collect(); let k = k.as_slice();
+        self.fat = crate::fertile::map(seed, &self.centers, &r, k, (W * W) as usize, |c| center(c as i32)); self.most = k[9];
+    }
+    #[func] fn set_held(&mut self, e: i64, on: bool) { self.held[e as usize] = on; }
+    /// What digging at p yields now, held ground counted.
+    #[func] fn fat_at(&self, p: Vector2) -> f32 { self.yield_at(p.x, p.y) }
+    /// The natural fertility of p, whoever holds it.
+    #[func] fn rich_soil(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 { 1.0 } else { self.soil(k as usize) } }
+    /// 256 x 256 R8 for the picture of the map: yield * 100, 0 where no field.
+    #[func] fn fat_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.first.len()).map(|k| if self.first[k] > 0.0 { (self.yields(k) * 100.0).round().min(255.0) as u8 } else { 0 }).collect::<Vec<_>>()) }
+    /// 256 x 256 RGBA8 for the map: every cell of a field in the colour of its grade. from: the least yield of each grade, as many as cols.
+    #[func]
+    fn fat_rgba(&self, from: PackedFloat32Array, cols: PackedColorArray) -> PackedByteArray {
+        let (from, cols) = (from.as_slice(), cols.as_slice()); let mut r = vec![0u8; self.first.len() * 4];
+        for (k, px) in r.chunks_exact_mut(4).enumerate() {
+            if self.first[k] <= 0.0 { continue; }
+            let y = self.yields(k); let c = cols[from.iter().rposition(|&f| y >= f - 0.0001).unwrap_or(0)];
+            px.copy_from_slice(&[c.r, c.g, c.b, c.a].map(|v| (v * 255.0).round() as u8));
+        }
+        PackedByteArray::from(r)
     }
     #[func] fn set_claim(&mut self, e: i64, on: bool) { self.claims[e as usize] = on; }
     #[func] fn index_of(&self, p: Vector2) -> i64 { cell(p.x, p.y) as i64 }
@@ -87,13 +117,15 @@ impl NativeSpice {
     /// The same, and `more` of it again where the land is alive.
     #[func]
     fn grow_on(&mut self, part: f32, land: Gd<NativeLand>, more: f32) { let l = land.bind(); self.regrow(|k| part * (1.0 + more * l.life.get(k).map_or(0.0, |&v| green(v)))); }
-    /// Best nearby cell for an automatic harvester: close, rich, and not where another one is heading.
+    /// Best nearby cell for an automatic harvester: close, rich, fertile, and not where another one is heading.
+    /// only: the one field it may be on, or -1. shut: a bit for each field that is closed.
     #[func]
-    fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
+    fn seek(&self, p: Vector2, avoid: PackedVector2Array, only: i64, shut: i64) -> i64 {
         let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
         for k in 0..self.amt.len() {
             let a = self.amt[k]; if a <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; }
-            let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)); if s >= best.1 { continue; }
+            let f = self.erg[k] as i64 - 1; if only >= 0 && f != only || shut >> f & 1 == 1 { continue; }
+            let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)) / self.yields(k); if s >= best.1 { continue; }
             if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
             best = (k as i64, s);
         }

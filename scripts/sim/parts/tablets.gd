@@ -129,6 +129,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b
 		else: s._built(b, false)
+		s._reached("build", b.type)
 	if stream: s._built(stream, false)   # once for all of them, it tells everybody
 	if made: var raw := var_to_bytes(made); s.emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); s._count_buildings()
 	if higher: s.parts.trowel._said(higher)   # after they are told of, so that there is something to raise

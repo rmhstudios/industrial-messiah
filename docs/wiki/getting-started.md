@@ -74,7 +74,7 @@ Some things can only be done beside the right building. Elsewhere the window sho
 | Landing flower | buy [wheels of eyes and giants](giants-and-flight.md) |
 | Nest | buy [silver doves and great eagles](birds.md) |
 
-You can read about research anywhere. Away from the scriptorium, or while something is missing, the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing. *Drop goal* takes it off again.
+You can read about research anywhere. Away from the scriptorium, or while something is missing, the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing. *Drop goal* takes it off again. Buildings and vehicles can be [goals](research.md#goals) too.
 
 ## When a machine stands still
 

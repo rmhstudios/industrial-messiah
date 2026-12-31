@@ -32,7 +32,7 @@ const PURE := [KEY_SHIFT, KEY_CTRL, KEY_ALT]
 ## What hints name and no key of this table is: digits of a vote, two or four keys in one, and the same key under another word.
 const FIXED := {vote = "1-9"}
 const SEVERAL := {walk = ["forward", "left", "back", "right"], wings = ["throttle", "rein"]}
-const ALIAS := {dig = "hit", done = "guard", beat = "climb", stoop = "descend"}
+const ALIAS := {dig = "hit", done = "guard", tilt = "guard", beat = "climb", stoop = "descend"}
 ## The buttons of a controller that can change places, in each of three groups. Sticks, View and Menu stay, and a vehicle's triggers are analog.
 const PADS := {foot = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "l3", "r3", "up", "down", "left", "right"], seat = ["a", "b", "x", "y", "lb", "rb", "l3", "r3", "up", "down", "left", "right"], more = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "l3", "r3", "up", "down", "left", "right"]}
 const SEATS := ["drive", "fly", "soar", "ride", "reins"]   ## rows of `Pad.MAP` that go by the group `seat`

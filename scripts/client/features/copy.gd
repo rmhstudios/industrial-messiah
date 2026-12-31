@@ -8,7 +8,7 @@ var _rot := 0
 func command(a: String) -> bool:
 	if a != "copy": return false
 	var p := w.player; if not p.hands() or not p.stands() or w.playing(): return true
-	var b: Factory.B = w.feature("village").pointed(Data.VILLAGE.reach) if p.decked() else under(p.cam.global_position, -p.cam.global_basis.z)
+	var b: Factory.B = w.feature("village").pointed(Data.VILLAGE.reach) if p.decked() else under(p.sky.ray()[0], p.sky.ray()[1])
 	if b: take(b)
 	elif last != "" and (not p.decked() or last in Data.DECK_MAY): if _hand(last, along): p.rot = _rot
 	return true

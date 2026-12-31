@@ -6,6 +6,9 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],
+	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
@@ -15,6 +18,9 @@ const ALL := [
 		["The Psalm of Skill", "Every verse makes raised machines faster, without end."],
 		["The silver dove", "From rank 5 on, bought at a nest. It flies by beating its wings, and that costs breath. Gliding gives it back. Leaves that climb show where the air does."],
 		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
+		["Orders for harvesters", "Harvesters on the map: give each a field and a pad, or close a whole field to all of them."],
+		["Pins on the map", "Press the ground on the map. A pin is for the crew or for you alone, and the compass can lead you there."],
+		["Flyers come home", "Press an empty wheel of eyes on the map, or ask for it at a landing flower."],
 		["Some land is richer", "Rich ground gives up its manna faster, and it lies beside the rocks of the outer fields. Switch on Fertility on the map to see it. Serpents hear you sooner there."],
 		["Each house is a friend or an enemy", "Gifts and filled contracts win it over, digging in its fields angers it. What one house gains, its rival takes from you."],
 		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],
@@ -45,11 +51,17 @@ const ALL := [
 		["No serpent dies", "Beaten, a serpent of the grass sheds its skin and flees. The scales and gall are yours as before."],
 		["The shepherd's crook is given", "Nobody researches it any more. It comes with the third captain."],
 		["Trophies", "Each captain and the crooked serpent leave one to set up in your garden."],
+		["A free camera over your base", "Tab lets you fly over it with W A S D while the mouse points, builds and takes down. Hold the right mouse button to turn the view."],
+		["Tablets are carved and laid from up there", "A short press of the right mouse button still ends it."],
 		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],
 		["Rename, duplicate, export, import, delete", "Press the three dots beside a world. A save from elsewhere can be dropped on the window."],
+		["Line up your goals", "Research, buildings and vehicles, up to 8. The next one moves up by itself."],
+		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
+		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
+		["A wellhouse leaves any number", "Type it beside the quick choices."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

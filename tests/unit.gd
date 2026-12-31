@@ -254,6 +254,57 @@ func test_autopilot_stops() -> void:
 	# nothing left on the fields
 	w = new.call([Vector2i(-6, 34)], true); s = w[0]; h = w[1]; s.claims[0] = false; s.spice.set_claims(s.claims); h.hopper = 50.0; s.request(1, "auto", [h.id]); run(s, 60); ok(h.state == "idle" and h.hopper == 0.0, "brings the rest home and stands idle: %s, %.1f" % [h.state, h.hopper])
 
+## What the crew orders binds autopilots and nobody else: a field, a pad, closed fields.
+func test_orders() -> void:
+	var f := SpiceField.new(Terrain.new(5), 100000.0); f.set_claims([true, true, true]); var c := Data.erg_center(0); var on := func(k: int) -> int: return f.erg_at(SpiceField.center(k)) if k >= 0 else -1
+	ok(on.call(f.seek(c, [])) == 0 and on.call(f.seek(c, [], 2)) == 2 and on.call(f.seek(c, [], -1, 1)) in [1, 2] and on.call(f.seek(c, [], -1, 3)) == 2, "one field only, or none that is closed"); ok(f.seek(c, [], 0, 1) == -1 and f.seek(c, [], 5) == -1 and f.seek(c, [], -1, 7) == -1, "closed beats chosen")
+	var said := []; var new := func() -> Array:
+		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.threat = -1e6; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
+		s.spice.set_claims(s.claims); for q in [Vector2i(-6, 34), Vector2i(-26, 30)]: s.fac.add("pad", q, 0)
+		var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 1e6; h.hp = 1e6; h.auto = true; h.state = "seek"; return [s, h]
+	var w: Array = new.call(); var s: Sim = w[0]; var h: Sim.Ent = w[1]; var o: Orders = s.parts.orders; var a: Factory.B = s.fac.of("pad")[0]; var b: Factory.B = s.fac.of("pad")[1]; var taken := func(i: int) -> float: return s.spice.erg_total[i] - s.spice.erg_left[i]
+	run(s, 5); ok(h.state in ["go", "dig"] and s.spice.erg_at(h.target) == 0 and o.state().is_empty() and not s.to_save().parts.has("orders"), "without orders all is as ever")
+	# nonsense is no order
+	for q in [["order", []], ["order", [h.id, 9, 0]], ["order", [h.id, 4, 0]], ["order", [h.id, -2, 0]], ["order", [h.id, 0, 999999]], ["order", [77777, 0, 0]], ["order", [h.id, "1", 0]], ["shut", [4, true]], ["shut", [-1, true]], ["shut", [0, 1]], ["shut", [0]]]: s.request(1, q[0], q[1])
+	ok(o.of.is_empty() and o.shut.is_empty(), "nonsense changes nothing: %s %s" % [o.of, o.shut])
+	# a field of its own: it leaves at once and digs nothing on the way
+	run(s, 20); var had: float = taken.call(0); s.request(1, "order", [h.id, 1, 0]); s.tick(); ok(s.spice.erg_at(h.target) == 1 and h.state == "go", "it sets out at once: %s" % h.state); run(s, 15); ok(taken.call(0) - had < 1.0, "and leaves the rest of the first field")
+	run(s, 150); ok(taken.call(1) > 50.0, "it digs on its own: %.0f" % taken.call(1))
+	# closed beats its own field, then it says why
+	s.request(1, "shut", [1, true]); had = taken.call(1); run(s, 30); ok(taken.call(1) - had < 1.0 and h.state in ["home", "unload", "idle"], "a closed field is left: %s" % h.state); h.hopper = 0.0; h.state = "seek"; h.cd = 0.0; run(s, 1); ok(h.state == "idle" and o.why(h) == "Its field is closed", "%s: %s" % [h.state, o.why(h)])
+	s.request(1, "order", [h.id, -1, 0]); ok(not o.of.has(h.id), "free again"); run(s, 6); ok(h.state != "idle" and s.spice.erg_at(h.target) != 1, "it takes an open field")
+	for i in 3: s.request(1, "shut", [i, true])
+	ok(o.why(h) == "All your fields are closed", o.why(h)); s.request(1, "shut", [0, false]); ok(o.why(h) == "No manna left on your open fields", o.why(h))
+	# across a closed field on the way to another one
+	h.pos = Data.erg_center(1); h.hopper = 0.0; h.state = "go"; h.target = Data.erg_center(0); h.cd = 0.0; had = taken.call(1); run(s, 8); ok(absf(taken.call(1) - had) < 1.0 and h.hopper == 0.0 and h.pos.distance_to(Data.erg_center(1)) > 20.0, "it digs nothing there on its way")
+	# whoever sits at the wheel digs where they like
+	h.pos = Data.erg_center(1); h.auto = false; h.driver = 1; s.players[1].vehicle = h.id; h.dig = true; s.request(1, "order", [h.id, 0, 0]); run(s, 5); ok(taken.call(1) - had > 5.0, "a driver digs on a closed field"); h.driver = 0; s.players[1].vehicle = 0
+	# said once to everybody, and only where there is somebody to hear it
+	s.emit = func(m: String, d: Variant, _to := 0) -> void: if m == "toast": said.append(d[0])
+	s.request(1, "shut", [0, true]); ok(said.is_empty(), "alone it says nothing"); s.join(2, "B"); said.clear(); s.request(2, "shut", [0, false]); s.request(2, "shut", [0, false]); ok(said == ["B opened First Meadow to harvesters"], str(said))
+	# its own pad, though the other one is nearer
+	w = new.call(); s = w[0]; h = w[1]; o = s.parts.orders; a = s.fac.of("pad")[0]; b = s.fac.of("pad")[1]; var full := func(x: Factory.B) -> void: s.fac.nat.put_out(x.id, 1, x.def.cap - s.fac.nat.out_of(x.id, 1))
+	h.hopper = 300.0; h.pos = a.center() + Vector2(3, 0); h.state = "home"; h.pad = a.id; s.request(1, "order", [h.id, -1, b.id]); run(s, 50); ok(s.fac.nat.out_of(a.id, 1) == 0 and s.fac.nat.out_of(b.id, 1) >= 299, "past the near pad to its own: %d, %d" % [s.fac.nat.out_of(a.id, 1), s.fac.nat.out_of(b.id, 1)])
+	full.call(b); h.hopper = 1e4; h.state = "home"; h.cd = 0.0; run(s, 60); ok(h.state == "wait" and h.pos.distance_to(b.center()) < 7.0 and s.fac.nat.out_of(a.id, 1) == 0, "full, it waits there: %s" % h.state); h.hopper = 300.0
+	s.fac.nat.put_out(b.id, 1, -int(b.def.cap)); run(s, 20); ok(s.fac.nat.out_of(b.id, 1) > 200, "until there is room")
+	full.call(b); h.hopper = 300.0; h.state = "home"; run(s, 40); ok(h.state == "wait", h.state); s.request(1, "order", [h.id, -1, a.id]); s.tick(); ok(h.state == "home" and h.pad == a.id, "another pad counts at once: %s" % h.state)
+	# saved, and gone with what it was about
+	s.request(1, "order", [h.id, 2, b.id]); s.request(1, "shut", [1, true]); var t := reopened(s); ok(t.parts.orders.of == {h.id: [2, b.id]} and t.parts.orders.shut == [1] and not t.parts.orders.may(t.ents[h.id], Data.erg_center(1)), "saved: %s" % [t.parts.orders.keep()])
+	s.fac.remove(b); run(s, 1.1); ok(o.of == {h.id: [2, 0]} and o.pad(h) == null, "the pad is gone: %s" % [o.of]); s.ents.erase(h.id); run(s, 1.1); ok(o.of.is_empty(), "and so is the harvester")
+	var d: Dictionary = bytes_to_var(var_to_bytes(t.to_save()))
+	for bad in [{shut = [1, 1, 99, -1, "x", 4, null], of = {"x": [1, 0], h.id: [1], 5: 3, 88888: [0, 0]}}, {shut = 3, of = []}, {of = {h.id: [77, 0]}}, {of = {h.id: [0.5, {}]}}]: d.parts.orders = bad; var q: Orders = Sim.from_save(d).parts.orders; ok(q.of.is_empty() and q.shut == ([1] if bad.get("shut") is Array else []), "rubbish is dropped: %s" % [q.keep()])
+## Giants keep to the fields too, and none stays behind on one that was closed.
+func test_orders_giants() -> void:
+	for sub: String in ["behemoth", "leviathan"]:
+		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
+		s.spice.set_claims(s.claims); var o: Orders = s.parts.orders; var pad := s.fac.add("pad", Vector2i(-6, 34), 0); s.spawn("airlifter", s.home()).state = "away"; s.spawn("harvester", s._yard(Data.GIANTS[sub]), sub); var g := s.giant(sub); g.maxhp = 1e6; g.hp = 1e6; g.quiet = 1e9; g.auto = true; g.state = "seek"; g.to = g.pos
+		s.request(1, "order", [g.id, 1, pad.id]); ok(o.of.is_empty(), "a giant has no pad"); s.request(1, "order", [g.id, 1, 0]); run(s, 1); ok(g.call > 0.0 and s.spice.erg_at(g.to) == 1, "%s is fetched for its field" % sub)
+		s.request(1, "shut", [1, true]); s.tick(); ok(g.call == 0.0 and o.may(g, g.to), "nobody comes for a closed one"); run(s, 12); ok(g.state == "idle" and g.call == 0.0 and g.lift == 0.0, "it waits at home: %s" % g.state)
+		s.request(1, "order", [g.id, 2, 0]); run(s, 90); ok(s.spice.erg_at(g.pos) == 2 and g.state in ["go", "dig"], "on to the next: %s on %d" % [g.state, s.spice.erg_at(g.pos)]); run(s, 5)
+		s.request(1, "shut", [2, true]); s.tick(); s.tick(); ok(not g.dig, "it stops at once"); g.hopper = 0.0; run(s, 100); ok(s.terrain.is_rock(g.pos.x, g.pos.y) and g.state == "idle", "%s comes home though it is empty: %s" % [sub, g.state])
+		s.request(1, "shut", [2, false]); run(s, 29); ok(g.lift > 0.0 and s.spice.erg_at(g.to) == 2, "opened again, it flies"); s.request(1, "shut", [2, true]); run(s, 70); ok(g.lift <= 0.0 and s.terrain.is_rock(g.pos.x, g.pos.y), "closed while it hung in the air, it turns back: %s" % g.state)
+		s.request(1, "order", [g.id, -1, 0]); run(s, 90); ok(s.spice.erg_at(g.pos) == 0, "free, it finds the open field: %d" % s.spice.erg_at(g.pos))
+
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
 	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())
@@ -3576,7 +3627,7 @@ func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
 	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
 		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
-		var s := Sim.from_save(d); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var s := Sim.from_save(d); var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) and Data.TECHS.has(d.pin[0]) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
 		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
 		if "latest" in f:
 			ok(c.track == 40 and c.stop == 2 and c.lampstand == 1 and c.grove == 1, "the new buildings: %s" % c); var l: Array = s.parts.chariots.list; ok(l.size() == 1 and l[0].carts == 1 and l[0].orders.size() == 2 and l[0].load == {gear = 40}, "the chariot, its orders and load: %s" % [l]); ok(s.parts.beasts.given.get("hart", []) == ["Mehetabel", "Ada", 1], "the beast's name")
@@ -3681,9 +3732,35 @@ func test_press() -> void:
 	s.request(1, "press", ["plate"]); s.request(1, "press", ["plate"]); ok(s.storage.ore_fe == 25 and p.press == "plate", "paid once, one job at a time"); var d := s.to_save(); ok(d.storage.ore_fe == 40, "saved halfway, the ore is back in the stores"); p.pos = s.terrain.at(Vector2(60, 60)); run(s, 11); ok(s.storage.get("plate", 0) == 5 and p.press == "", "five plates, wherever you went meanwhile")
 	p.pos = s.terrain.at(Vector2(0, 8)); s.request(1, "press", ["plate"]); s.leave(1); ok(s.storage.ore_fe == 25, "whoever leaves gives it back")
 func test_goal() -> void:
-	var s := base_sim(); s.join(2, "Bo"); s.request(1, "pin", ["refining"]); ok(s.slow_state().pin == ["refining", "Ada"], "everybody sees it and who set it"); s.request(2, "pin", ["orbital"]); ok(s.pin == ["orbital", "Bo"], "another one takes its place"); s.request(2, "pin", ["nonsense"]); ok(s.pin[0] == "orbital", "only what exists")
-	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.pin == ["orbital", "Bo"], "saved"); s.request(1, "pin", ["orbital"]); ok(s.pin.is_empty(), "the same again takes it down")
-	s.request(1, "pin", ["refining"]); s.request(1, "build", ["study", Vector2i(4, -1), 1]); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.pin.is_empty(), "reached"); s.request(1, "pin", ["refining"]); ok(s.pin.is_empty(), "nothing known is a goal"); ok(old_world().pin.is_empty(), "old worlds have none")
+	var s := base_sim(); s.join(2, "Bo"); var said := []; s.emit = func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	s.request(1, "goal", ["tech", "refining", true]); ok(s.slow_state().goals == [["tech", "refining", "Ada"]], "everybody sees it and who set it"); s.request(2, "goal", ["tech", "orbital", true]); s.request(2, "goal", ["tech", "orbital", true]); ok(s.goals.size() == 2 and s.goals[1] == ["tech", "orbital", "Bo"], "another one waits behind it, once")
+	for a in [["tech", "nonsense", true], ["build", "hub", true], ["build", "belt1", true], ["buy", "plate", true], ["x", "y", true], [1, 2, 3], ["tech"], []]: s.request(2, "goal", a)
+	ok(s.goals.size() == 2, "only what exists: %s" % [s.goals]); s.request(1, "goal", ["build", "study", true]); s.request(1, "goal", ["buy", "harvester", true]); s.request(1, "goal_first", ["build", "study"]); ok(s.goals.map(func(g): return g[1]) == ["study", "refining", "orbital", "harvester"], "to the front: %s" % [s.goals])
+	var t := reopened(s); ok(t.goals == s.goals, "saved"); s.request(1, "goal", ["tech", "orbital", false]); s.request(1, "goal", ["tech", "orbital", false]); ok(s.goals.size() == 3, "dropped")
+	s.request(1, "build", ["study", Vector2i(4, -1), 1]); ok(s.goals[0][1] == "refining", "built, and the next one moves up"); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.goals.size() == 1, "learned"); s.request(1, "goal", ["tech", "refining", true]); ok(s.goals.size() == 1, "nothing known is a goal"); ok(old_world().goals.is_empty(), "old worlds have none")
+	s.goals = []; for k in Data.TECHS: s.request(1, "goal", ["tech", k, true])
+	ok(s.goals.size() == Data.GOALS and said[-1].contains("already"), "no more than %d: %d, %s" % [Data.GOALS, s.goals.size(), said[-1]])
+	var d := s.to_save(); d.erase("goals"); d.pin = ["orbital", "Bo"]; ok(Sim.from_save(d).goals == [["tech", "orbital", "Bo"]], "the one goal of an older save"); d.goals = [["tech", "gone", "Bo"], 5, ["build", "smelter", "Bo"], ["build", "smelter"]]; d.hoard = {plate = 5, gone = 7, gear = "x", wire = -3}; var o := Sim.from_save(d); ok(o.goals == [["build", "smelter", "Bo"]] and o.hoard == {plate = 5}, "strange ones are left out: %s %s" % [o.goals, o.hoard])
+## "All" in the market leaves what somebody set and what the goals take.
+func test_hoard() -> void:
+	var s := base_sim(); if not s.fac.trading(): s.fac.add("mast", Vector2i(30, 30), 0)
+	s.storage = {plate = 500, wire = 90}; s.request(1, "hoard", ["plate", 120]); s.request(1, "hoard", ["nonsense", 5]); s.request(1, "hoard", ["wire", "x"]); s.request(1, "hoard", ["wire", -9]); ok(s.hoard == {plate = 120}, "set: %s" % s.hoard); ok(reopened(s).hoard == {plate = 120} and s.slow_state().hoard == {plate = 120}, "saved and told")
+	s.request(1, "goal", ["build", "smelter", true]); var need: int = s.cost_of("smelter").plate; ok(need > 0 and s.kept_back("plate") == 120 + need, "and the goal: %d" % s.kept_back("plate"))
+	s.request(1, "sell", ["plate", 999999, true]); ok(s.storage.plate == 120 + need, "All stops there"); var had := s.credits; s.request(1, "sell", ["plate", 999999, true]); ok(s.storage.plate == 120 + need and s.credits == had, "nothing more to spare"); s.request(1, "sell", ["plate", 50]); ok(s.storage.plate == 70 + need, "a number sells what it says")
+	s.request(1, "sell", ["wire", 999999, true]); ok(s.storage.wire == s.kept_back("wire"), "others as before"); s.request(1, "hoard", ["plate", 0]); ok(s.hoard.is_empty(), "none is nothing to remember")
+func test_contract_parts() -> void:
+	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 30}; s.credits = 0.0; s.contracts = [{house = 1, item = "plate", n = 50, pay = 400.0, left = 600.0, on = false}]; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 30, "not before it is accepted"); s.request(1, "accept", [0]); s.request(1, "deliver", [0, "plate", 2]); ok(s.storage.plate == 30, "not to another house")
+	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
+	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
+	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s._contracts_second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
+## Any number may be typed for what a port leaves.
+func test_port_any() -> void:
+	var s := base_sim(); var b := s.fac.add("port", Vector2i(30, 30), 0); s.request(1, "recipe", [b.id, "345"]); ok(Factory.keeps(b) == 345 and Factory.keeps(reopened(s).fac.all[b.id]) == 345, "345, saved too")
+	for x in ["-1", "+5", "007", "1e3", "", "abc", "100000", "99999999999999999999", 60]: s.request(1, "recipe", [b.id, x]); ok(Factory.keeps(b) == 345, "not %s" % x)
+	s.request(1, "filter", [b.id, "gear"]); ok(Factory.keeps(b) == 345, "another good leaves it"); s.request(1, "recipe", [b.id, "99999"]); ok(Factory.keeps(b) == 99999, "the most")
+	ok(Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["port", 0, 0, 0, "345", "plate"]]})[0].rows[0][4] == "345" and Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["port", 0, 0, 0, "0345", "plate"]]})[0].rows[0][4] == "", "a tablet knows them")
+	var rows := []; for i in 400: rows.append(["port", i % 32, i / 32, 0, str(i + 100), "plate"])
+	var back := Pattern.from_text(Pattern.to_text({name = "Many", size = Vector2i(32, 32), rows = rows})); ok(back[0] and back[0].rows.size() == 400 and back[1] == 0 and back[0].rows[0][4] == "100" and back[0].rows[399][4] == "", "hundreds of numbers do not break one")
 ## A shack may stand anywhere: harvesters unload there, not at the landing point.
 func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q
@@ -3807,7 +3884,7 @@ func test_tablet_text() -> void:
 	var got: Array = one.call([["hub", 0, 0, 0, "", ""], ["nonsense", 0, 0, 0, "", ""], b1]); ok(got[1] == 2 and got[0].rows == [b1], "unknown things are left out: %s" % [got]); ok(one.call([["hub", 0, 0, 0, "", ""]]) == none, "nothing left")
 	for r2 in [["belt1", 2, 2, 9, "", ""], ["belt1", 40, 2, 0, "", ""], ["belt1", 8, 2, 0, "", ""], ["crate", 7, 2, 0, "", ""], ["crate", 0, 0, 0, "", ""], ["panel", 2, 2, 2, "", ""], ["panel", 2, 8, 0, "", ""], ["panel", 8, 2, 1, "", ""]]: got = one.call([b1, r2]); ok(got[1] == 1 and got[0].rows == [b1], "left out: %s" % [r2])
 	for r2 in [["panel", 8, 2, 0, "", ""], ["panel", 2, 8, 1, "", ""], ["floor", 1, 1, 0, "", ""], ["roof", 1, 1, 3, "", ""]]: ok(one.call([b1, r2])[1] == 0, "fits: %s" % [r2])
-	ok(one.call([["panel", 1, 1, 0, "", ""], ["window", 1, 1, 0, "", ""]])[1] == 1, "two walls on one edge"); ok(one.call([["smelter", 0, 0, 0, "gear", "plate"], ["port", 4, 4, 0, "61", "plate"], ["sorter", 5, 5, 0, "plate", "res"]])[0].rows == [["smelter", 0, 0, 0, "", ""], ["port", 4, 4, 0, "", "plate"], ["sorter", 5, 5, 0, "", ""]], "recipes and filters that are none")
+	ok(one.call([["panel", 1, 1, 0, "", ""], ["window", 1, 1, 0, "", ""]])[1] == 1, "two walls on one edge"); ok(one.call([["smelter", 0, 0, 0, "gear", "plate"], ["port", 4, 4, 0, "061", "plate"], ["sorter", 5, 5, 0, "plate", "res"]])[0].rows == [["smelter", 0, 0, 0, "", ""], ["port", 4, 4, 0, "", "plate"], ["sorter", 5, 5, 0, "", ""]], "recipes and filters that are none")
 	var many := []; for i in 1025: many.append(["belt1", i % 32, i / 32, 0, "", ""])
 	ok(one.call(many, "x", Vector2i(32, 32)) == none, "1025"); ok(one.call(many.slice(0, 1024), "x", Vector2i(32, 32))[0].rows.size() == 1024, "1024"); ok(one.call([]) == none and one.call([b1], "x", Vector2i(33, 8)) == none and one.call([b1], "x", Vector2i(8, 0)) == none, "no rows, no size")
 	ok(one.call([b1], "A\n[b]" + "o".repeat(60))[0].name == "Ab" + "o".repeat(30), "a clean name"); ok(one.call([b1], " \t[]\u202e ")[0].name == "Tablet", "or a plain one")

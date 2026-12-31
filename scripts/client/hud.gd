@@ -50,6 +50,7 @@ func _ready() -> void:
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
+	for c: Control in [top, obj_card, pin_card, right, talk_box, breath, vit, hint_box, prompt, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
 func _clear() -> void:
 	var y := top.size.y + 2.0 if top.visible and top.position.x < obj_card.size.x + 6.0 else 14.0; if obj_card.position.y != y: obj_card.position.y = y   # no room beside the lintel: the goal hangs under it
@@ -268,6 +269,7 @@ func _hint() -> void:
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s\n%s" % [w.feature("trowel").build_hint(), w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
 	elif p.removing: t = "{hit} take down     {remove} done"
+	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {sneak} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
@@ -314,6 +316,7 @@ func _frame(dt: float) -> void:
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.text = Binds.name_of("use"); prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	var off := beside(prompt, Vector2(0, 44)) if w.player.sky.points() else Vector2(0, 84); prompt.offset_left = off.x; prompt.offset_right = off.x; prompt.offset_top = off.y; prompt.offset_bottom = off.y; prompt_g.position = main.size * 0.5 + off + Vector2(-90, 46)
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -330,9 +333,13 @@ func _cost(c: Dictionary) -> void:
 	_costs = now; for q in prompt_c.get_children(): q.queue_free()
 	prompt_c.add_child(UI.cost(c, w.st.storage))
 
+## Where something that hangs from the middle of the picture has to go to stand by the pointer instead, and whole.
+func beside(c: Control, by: Vector2) -> Vector2:
+	var mid := main.size * 0.5; var s := c.size; var o := w.player.sky.point() - mid + by; var x := s.x * 0.5 if c.grow_horizontal == Control.GROW_DIRECTION_BOTH else 0.0; var y := s.y * 0.5 if c.grow_vertical == Control.GROW_DIRECTION_BOTH else 0.0
+	return Vector2(clampf(o.x, x - mid.x + 8.0, maxf(mid.x + x - s.x - 8.0, x - mid.x + 8.0)), clampf(o.y, y - mid.y + 8.0, maxf(mid.y + y - s.y - 8.0, y - mid.y + 8.0)))
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; var dye = w.feature("dye"); var dyes: bool = dye != null and dye.held; if dyes: _draw_dye(c, dye)
-	elif win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(c, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	elif win == null and not p.dead and not p.vehicle and not (p.sky.points() and not p.sky.turns): var o := p.sky.point(); overlay.draw_circle(o, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(o, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(o, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:
@@ -398,6 +405,7 @@ func _draw_stuck() -> void:
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
 ## Why one on autopilot stands still, "" while it works.
 func _halt(e: Dictionary) -> String:
+	var own: String = w.feature("orders").halts(e); if own: return own
 	if e.state == "wait": return "No room to unload" if w.fac.home() or w.fac.of("pad") else "Needs a harvester pad"
 	return "No manna left on your fields" if e.state == "idle" and e.x <= 0.0 else ""
 ## What stands on the world with its name. In a belly nothing does but those who sit there with you.
@@ -670,6 +678,7 @@ func _build(c: Control) -> void:
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
 		if ok: b.pressed.connect(func(): close(); w.player.set_build(k); w.feature("copy").chose())
+		if not deck and Data.is_goal("build", k): var g := UI.signed("goal", "", _aim.bind("build", k), false, true); g.custom_minimum_size = Vector2(30, 28); g.position = Vector2(114, 6); UI.box_free(g); b.add_child(g); b.set_meta("also", g); live.append(func(): var on := _goal_is("build", k); g.tooltip_text = "Drop goal" if on else "Set goal"; g.modulate = UI.AMBER if on else Color(1, 1, 1, 0.45)); live.back().call()
 		r.add_child(b))
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
@@ -686,7 +695,7 @@ func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); w.feature("offering").card(v, self); w.feature("writings").card(v, self); _psalms(v)
+	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [Data.TECHS.keys().filter(w.st.techs.has).size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); _aims(v); w.feature("offering").card(v, self); w.feature("writings").card(v, self); _psalms(v)
 	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
@@ -724,16 +733,19 @@ func _market(c: Control) -> void:
 	match market_tab:
 		0:
 			_rows(Data.ITEMS.keys(), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
-				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 180.0 * maxf(1.0, full); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
+				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
+				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
+				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
+				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * maxf(1.0, full); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			_fleet(v, ["harvester", "dove", "thopter", "eagle"] + Data.GIANTS.keys())
 		2:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
 			for i in s.contracts.size():
-				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
+				var d: Dictionary = s.contracts[i]; var p := UI.card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 14, UI.DIM); t.add_child(l); var b := UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i, d.item, d.house]), true); live.append(func(): if i < w.st.contracts.size(): var q: Dictionary = w.st.contracts[i]; var got: int = q.get("got", 0); l.text = "Pays ◎ %s     %s left     %syou have %d" % [Data.fmt(d.pay), UI.clock(q.left), "%d delivered     " % got if got else "", w.st.storage.get(d.item, 0)]; b.disabled = d.on and w.st.storage.get(d.item, 0) < 1); live.back().call(); r.add_child(UI.gap()); r.add_child(b); v.add_child(p)
 			for i in 4: v.add_child(_house(i))
 		3:
 			_rows(range(Data.ERGS.size()).filter(w.spice.bears), func(i): var d: Dictionary = Data.ERGS[i]; var p := UI.card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s manna, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 14, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
@@ -778,8 +790,13 @@ func _machine(c: Control) -> void:
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
-		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), maxi(0, Data.PORT_KEEP.find(Factory.keeps(b))), func(i: int): var n := str(Data.PORT_KEEP[i]); w.fac.set_recipe(b, n); w.guess.act("recipe", [b.id, n]); _rebuild())); v.add_child(r)
+		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); var e := UI.typed(Factory.keeps(b), Data.PORT_MOST, _leaves.bind(b)); r.add_child(e); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), Data.PORT_KEEP.find(Factory.keeps(b)), func(i: int): e.release_focus(); _leaves(Data.PORT_KEEP[i], b))); v.add_child(r)
 	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
+## How much a port leaves in the stores. A field that closes with the window says so as well, and then there is nothing to draw again.
+func _leaves(n: int, b: Factory.B) -> void:
+	if w.fac.all.get(b.id) != b: return
+	w.fac.set_recipe(b, str(n)); w.guess.act("recipe", [b.id, str(n)]); if win != null and tab == "machine" and machine == b: _rebuild()
+func _hoard(n: int, k: String) -> void: Net.send("hoard", [k, n]); var h: Dictionary = w.st.get("hoard", {}).duplicate(); h[k] = n; w.st.hoard = h
 var _sure := false
 func _go(quit: bool) -> void:
 	if Net.keeper:   # the world goes to somebody else or to the site first, and the window lives on meanwhile
@@ -824,7 +841,7 @@ func _crew(c: Control) -> void:
 		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
 	var known := ids.map(Online.who)   # whose account it is may come a moment later
 	live.append(func(): var now: Array = w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]); if now != ids or now.map(Online.who) != known: _rebuild.call_deferred())
-func _live() -> void: for f in cur.live: f.call()
+func _live() -> void: if cur: for f in cur.live: f.call()
 
 ## The world we are in lives on the site and is ours.
 func _owner() -> bool: return Online.world.get("mine", false)
@@ -869,8 +886,9 @@ func _go_online() -> void:
 	if cur and tab == "invite": _live()
 
 func _map(c: Control) -> void:
-	_making.win.set_meta("pan", _pan); _head(c, "The garden", UI.button("Charters", func(): market_tab = 3; open("market")));
-	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(8); r.add_child(v)
+	_making.win.set_meta("pan", _pan); var ways := UI.h(8); var fleet := UI.button("Harvesters", open.bind("orders")); ways.add_child(UI.button("Pins", open.bind("pins"))); ways.add_child(fleet); live.append(func(): fleet.visible = w.st.techs.has("harvester")); live.back().call()
+	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); _head(c, "The garden", ways)
+	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(8); r.add_child(v)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep grass", UI.WATER]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in w.features.values(): f.map_side(v)
@@ -884,6 +902,16 @@ func _draw_map(m: Control) -> void:
 	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for f: Feature in w.features.values(): f.map(m, P)
 	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
+
+## The pointer on the map. What features offer in `spots` can be read and pressed, the nearest first. A press on anything else is one on the ground there.
+const TOUCH := 11.0   ## pixels from the middle of a mark that still count as on it
+func _touch_map(e: InputEvent, m: Control) -> void:
+	var press: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT; if not press and not e is InputEventMouseMotion: return
+	var k := 600.0 / 2048.0 * map_zoom; var at: Vector2 = (e.position - Vector2(300, 300)) / k + map_at * 2048.0 / 600.0 - Vector2(1024, 1024); var best := []; var least := TOUCH / k
+	for f: Feature in w.features.values(): for q: Array in f.spots(): var d: float = at.distance_to(q[0]); if d < least: least = d; best = q
+	m.tooltip_text = best[1] if best else ""; m.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if best else Control.CURSOR_ARROW; if not press: return
+	m.accept_event(); if best: best[2].call(); return
+	for f: Feature in w.features.values(): if f.touched(at): return
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
@@ -950,27 +978,42 @@ func _place(type: String) -> Button:
 	live.back().call(); return b
 ## At the station a card teaches. Anywhere else, or while something is missing, it sets the goal the crew saves up for.
 func _can_learn(it: Dictionary, co: float) -> bool: return off("study") == 0.0 and w.cant_afford(it) == "" and w.st.credits >= co
-func _learner(b: Button, it: Dictionary, co: float, k: String) -> void: b.disabled = false; b.text = "Learn" if _can_learn(it, co) else ("Drop goal" if _goal_is(k) else "Set goal")
+func _learner(b: Button, it: Dictionary, co: float, k: String) -> void: b.disabled = false; b.text = "Learn" if _can_learn(it, co) else ("Drop goal" if _goal_is("tech", k) else "Set goal")
 func _learn(k: String, it: Dictionary, co: float) -> void:
 	if _can_learn(it, co): Net.send("research", [k]); return
-	Net.send("pin", [k]); w.st.pin = [] if _goal_is(k) else [k, w.my_stat()[1]]; _pin_now()
-func _goal_is(k: String) -> bool: var q: Array = w.st.get("pin", []); return q.size() > 0 and q[0] == k
+	_aim("tech", k)
+func _goal_is(kind: String, k: String) -> bool: return w.st.get("goals", []).any(func(g): return g[0] == kind and g[1] == k)
+## Sets a goal or drops it, or moves it to the front.
+func _aim(kind: String, k: String, first := false) -> void:
+	var on := first or not _goal_is(kind, k); var l := Sim.aimed(w.st.get("goals", []), [kind, k, w.my_stat()[1]], on, first)
+	Net.send("goal_first" if first else "goal", [kind, k, on]); w.st.goals = l; _pin_now(); _live()
+func _aimer(kind: String, k: String) -> Button: var b := UI.button("", _aim.bind(kind, k), false, 13); live.append(func(): b.text = "Drop goal" if _goal_is(kind, k) else "Set goal"); live.back().call(); return b
+## All goals of the crew in their order, on top of the research.
+func _aims(v: Control) -> void:
+	var g := UI.grid(3, 12); v.add_child(g); live.append(func():
+		var l: Array = w.st.get("goals", []); g.visible = l.size() > 0; if not _changed(g, [l]): return
+		for q in g.get_children(): g.remove_child(q); q.queue_free()
+		for i in l.size():
+			var a: Array = l[i]; var p := UI.card(8, i == 0); p.custom_minimum_size.x = 310; var r := UI.h(8); p.add_child(r); r.add_child(UI.mark("goal", 15, UI.AMBER if i == 0 else UI.DIM)); var n := UI.label(Data.goal_name(a[0], a[1]), 15); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(n)
+			if i > 0: r.add_child(UI.button("First", _aim.bind(a[0], a[1], true), false, 13))
+			r.add_child(UI.button("Drop", _aim.bind(a[0], a[1]), false, 13)); g.add_child(p)); live.back().call()
 ## What can be bought: the same cards in the market, where they only say where to go, and at the station itself.
 func _fleet(v: Control, kinds: Array) -> void:
-	var cm: float = Data.CREWS[w.crew].cost; var seen := w.ents.view.values(); var hc: int = seen.filter(func(e): return e.kind == "harvester" and e.sub == "").size(); var tc: int = seen.filter(func(e): return e.kind == "thopter").size()
+	var seen := w.ents.view.values(); var hc: int = seen.filter(func(e): return e.kind == "harvester" and e.sub == "").size(); var tc: int = seen.filter(func(e): return e.kind == "thopter").size()
 	for k in kinds:
-		var q: Array = {harvester = ["Manna harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * cm, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = ["Wheel of eyes", Data.THOPTER.cost, Data.THOPTER.price * cm, "%d of %d in the field" % [tc, Data.THOPTER.most]]}.get(k, [])
-		if Data.BIRDS.has(k): var d: Dictionary = Data.BIRDS[k]; q = [d.name, d.cost, d.price * cm, "%d of %d in the field\n%s" % [seen.filter(func(e): return e.kind == k).size(), d.most, d.say]]
-		if q.is_empty(): var d: Dictionary = Data.GIANTS[k]; q = [d.name, d.cost, d.price * cm, d.say + (". You have it" if seen.any(func(e): return e.sub == k) else "")]
-		var p := UI.card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[0], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[3], 14, UI.DIM)); t.add_child(UI.cost(q[1], w.st.storage, q[2], w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
-		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
-		live.append(func(): var known_: bool = w.st.techs.has(k); var here: bool = at == "" or off(at) == 0.0; b.text = "Research first" if not known_ else ("Buy" if here else _off_text(at)); b.disabled = not known_ or here and (w.st.credits < q[2] or w.cant_afford(q[1]) != "")); live.back().call()
+		var q: Array = {harvester = [hc >= int(Data.CREWS[w.crew].fleet), "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = [tc >= int(Data.THOPTER.most), "%d of %d in the field" % [tc, Data.THOPTER.most]]}.get(k, [])
+		if Data.BIRDS.has(k): var d: Dictionary = Data.BIRDS[k]; var n: int = seen.filter(func(e): return e.kind == k).size(); q = [n >= int(d.most), "%d of %d in the field\n%s" % [n, d.most, d.say]]
+		if q.is_empty(): var there: bool = seen.any(func(e): return e.sub == k); q = [there, Data.GIANTS[k].say + (". You have it" if there else "")]
+		var cost: Dictionary = Data.ware(k).cost; var price: float = w.ware_price(k)
+		var p := UI.card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(Data.ware(k).name, 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[1], 14, UI.DIM)); t.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
+		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); var s := UI.v(8); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(s); s.add_child(b); if not q[0]: s.add_child(_aimer("buy", k))
+		live.append(func(): var known_: bool = w.st.techs.has(k); var here: bool = at == "" or off(at) == 0.0; b.text = "Research first" if not known_ else ("Buy" if here else _off_text(at)); b.disabled = not known_ or here and (w.st.credits < price or w.cant_afford(cost) != "")); live.back().call()
 func _fleet_key() -> String: return "%d,%s" % [w.st.techs.size(), w.ents.view.values().filter(func(e): return e.kind in Data.DRIVEN).map(func(e): return e.id)]
 func _order(k: String, at: String) -> void:
 	if at != "" and off(at) != 0.0: go_to(at); return
 	Net.send(k); _rebuild.call_deferred()
 func _garage(c: Control) -> void:
-	_head(c, Data.BUILDINGS.garage.name, _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
+	var ways := UI.h(8); ways.add_child(UI.button("Orders", open.bind("orders"))); ways.add_child(_place("garage")); _head(c, Data.BUILDINGS.garage.name, ways); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
 	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
 func _airfield(c: Control) -> void:
 	_head(c, Data.BUILDINGS.airfield.name, _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in ["thopter", "airlifter"] or Data.GIANTS.has(e.sub))
@@ -981,7 +1024,8 @@ func _mine(v: Control, which: Callable) -> void:
 	_rows(w.ents.view.values().filter(which), func(e):
 		var p := UI.card(12); var r := UI.h(14); p.add_child(r); var big: bool = Data.GIANTS.has(e.sub); var full: bool = e.kind == "harvester"
 		if full: var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); live.append(func(): var cap: float = Data.GIANTS[e.sub].cap if big else _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap))
-		var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 14, UI.DIM); r.add_child(m); v.add_child(p); var name_: String = Data.GIANTS[e.sub].name + ". " if big else (Data.BIRDS[e.kind].name + ". " if Data.BIRDS.has(e.kind) else "Wheel of eyes. " if e.kind == "thopter" else ("Cherub. " if e.kind == "airlifter" else ""))
+		var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 14, UI.DIM); r.add_child(m); var home: Control = w.feature("recall").button(e); if home: r.add_child(home)
+		v.add_child(p); var name_: String = Data.GIANTS[e.sub].name + ". " if big else (Data.BIRDS[e.kind].name + ". " if Data.BIRDS.has(e.kind) else "Wheel of eyes. " if e.kind == "thopter" else ("Cherub. " if e.kind == "airlifter" else ""))
 		live.append(func():
 			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else (_halt(e) if _halt(e) else "On autopilot") if e.auto and not w.feature("wrath").chained.has(e.id) else "In chains" if w.feature("wrath").chained.has(e.id) else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
 func _workshop(c: Control) -> void:
@@ -1015,18 +1059,25 @@ func _press(c: Control) -> void:
 		q.add_child(UI.gap()); var b := UI.button("Press", func(): Net.send("press", [k]), true, 13); b.custom_minimum_size.x = 70; q.add_child(b)
 		live.append(func():
 			var me := w.my_stat(); var busy: String = me[8] if me.size() > 9 else ""; b.disabled = busy != "" or w.st.storage.get(from, 0) < Data.PRESS[k][from]; b.text = "%d s" % ceili(me[9]) if busy == k else "Press"); live.back().call()
+## What stands before a goal besides its price, or "".
+func _goal_waits(kind: String, k: String) -> String:
+	if kind == "tech": return "" if w.st.level >= Data.TECHS[k].level else "Opens at rank %d" % Data.TECHS[k].level
+	return "" if w.st.techs.has(k) or kind == "build" and w.may_build(k) else "Research %s first" % Data.TECHS[Data.goal_needs(kind, k)].name
 ## What the crew saves up for, under the guide: what is missing, or that it is ready.
 var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
+func _pin_below() -> void: pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
+## A large interface on a small screen has no room for it below the guide: there it is read in the research window.
 func _pin_now() -> void:
-	var q: Array = w.st.get("pin", []); var on: bool = q.size() > 1 and not w.st.techs.has(q[0]); pin_card.visible = on; if not on: _pin_key = []; return
-	pin_card.modulate.a = obj_card.modulate.a; pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
-	var k: String = q[0]; var it := Data.tech_items(k, w.crew); var co := w.tech_cost(k); var open_: bool = w.st.level >= Data.TECHS[k].level; var ready_: bool = open_ and w.cant_afford(it) == "" and w.st.credits >= co
-	var key := [k, open_, ready_, co, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
+	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); pin_card.visible = l.size() > 0 and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty(): _pin_key = []; return
+	pin_card.modulate.a = obj_card.modulate.a; _pin_below()
+	var kind: String = l[0][0]; var k: String = l[0][1]; var it := w.goal_items(l[0]); var co := w.goal_price(l[0]); var why := _goal_waits(kind, k); var ready_: bool = why == "" and w.cant_afford(it) == "" and w.st.credits >= co; var at: String = "study" if kind == "tech" else Data.SOLD_AT.get(k, "")
+	var key := [root.size.y > 700.0, l, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
-	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
-	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 13, UI.GOOD), 214))
-	elif not open_: v.add_child(UI.label("Opens at rank %d" % Data.TECHS[k].level, 13, UI.DIM))
+	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.goal_name(kind, k), 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(l[0][2], 13, UI.DIM))
+	if ready_: v.add_child(UI.wrap(UI.label("Ready to build" if at == "" else "Ready. %s %s" % ["Go to the" if key[6] else "Build %s" % ("an" if Data.BUILDINGS[at].name[0] in "AEIOU" else "a"), Data.BUILDINGS[at].name.to_lower()], 13, UI.GOOD), 214))
+	elif why != "": v.add_child(UI.wrap(UI.label(why, 13, UI.DIM), 214))
 	else:
 		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
 		for i in it: var n: int = mini(w.st.storage.get(i, 0), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 13, UI.BONE if n >= it[i] else UI.BAD))
+	if l.size() > 1 and root.size.y > 700.0: v.add_child(UI.wrap(UI.label("Then " + ", ".join(l.slice(1, 4).map(func(g): return Data.goal_name(g[0], g[1]))) + (" and %d more" % (l.size() - 4) if l.size() > 4 else ""), 13, UI.DIM), 214))
 	pin_card.reset_size()

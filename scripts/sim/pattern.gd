@@ -8,7 +8,6 @@ const HEAD := "EDEN1."
 const _ROW := 6                        ## bytes a row takes in the packed form
 static var _fit := RegEx.create_from_string("\\A[A-Za-z0-9_-]++\\z")
 static var _crcs := _crc_table()
-static var _keeps: Array = Data.PORT_KEEP.map(func(n): return str(n))   ## as words: the engine complains in the log of every word it cannot make a number of
 
 static func layer(type: String) -> int: return Data.BUILDINGS[type].get("layer", -1)
 ## The tier a piece was carved with.
@@ -139,7 +138,7 @@ static func sound(t: Dictionary) -> Array:
 		if keys.any(func(k): return used.has(k)): continue
 		for k in keys: used[k] = true
 		var recipe: String = r[4]; var filter: String = r[5]
-		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and recipe in _keeps): recipe = ""
+		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and Data.port_word(recipe)): recipe = ""
 		if d.kind not in ["sorter", "port"] or not Data.ITEMS.has(filter): filter = ""
 		var up: Variant = r[6] if r.size() > 6 else 1   # a tier that is none is taken off, the piece stays
 		rows.append(_row([type, x, y, rot, recipe, filter], up if up is int and _tiered(type, up) else 1))
@@ -156,13 +155,14 @@ static func seen(text: String) -> String:
 		r += c
 	return r
 
+## A byte counts the words, so a tablet with hundreds of different numbers in its wellhouses loses the last ones: those leave what every new one leaves.
 ## Little endian: name, size, table of types, table of words (recipes and filters, 0 is none), rows of six bytes. The tier sits above the two
 ## bits of the turn, so a tablet without tiers packs to the same bytes as before there were any.
 static func pack(t: Dictionary) -> PackedByteArray:
 	var types := {}; var words := {}; var b := PackedByteArray(); var body := PackedByteArray()
 	for r in t.rows:
 		if not types.has(r[0]): types[r[0]] = types.size()
-		for w in [r[4], r[5]]: if w != "" and not words.has(w): words[w] = words.size() + 1
+		for w in [r[4], r[5]]: if w != "" and not words.has(w) and words.size() < 255: words[w] = words.size() + 1
 		body.append_array([types[r[0]], r[1], r[2], r[3] | (tier(r) - 1) << 2, words.get(r[4], 0), words.get(r[5], 0)])
 	_say(b, t.name); b.append_array([t.size.x, t.size.y])
 	for table: Dictionary in [types, words]: b.append(table.size()); for w in table: _say(b, w)

@@ -45,6 +45,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
 | `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
 | `Solid` | What of a building is in the way, see "Buildings are solid where their models are" |
+| `SkyEye` | The free camera, one for looking from above, carving and laying tablets. The body stays, the pointer is free. Whatever asks what is pointed at takes `Player.sky.ray()`, never the middle of the camera. A feature that wants the view from above calls `sky.show(true)`, see `Tablets._rise` |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
 
 ### Buildings are solid where their models are
@@ -107,6 +108,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
+| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]`, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
 | `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
 | `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |

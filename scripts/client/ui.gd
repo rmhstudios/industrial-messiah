@@ -126,6 +126,12 @@ static func journal(size := 14) -> RichTextLabel:
 	r.add_theme_font_override("normal_font", font("num", 500)); r.add_theme_font_size_override("normal_font_size", size); r.add_theme_color_override("default_color", BONE); r.add_theme_color_override("selection_color", MARK); r.add_theme_constant_override("line_separation", 0)
 	for k in ["normal", "focus"]: r.add_theme_stylebox_override(k, clear_box(Vector2.ZERO))
 	bars(r); return r
+## Running text with links and marks in BBCode, as tall as it needs to be.
+static func prose(t: String, w: float, size := 15) -> RichTextLabel:
+	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.scroll_active = false; r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r.custom_minimum_size.x = w; r.mouse_filter = Control.MOUSE_FILTER_PASS; r.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for q in [["normal", "body", 600], ["bold", "body", 800], ["italics", "slant", 600], ["bold_italics", "slant", 800], ["mono", "num", 700]]: r.add_theme_font_override(q[0] + "_font", font(q[1], q[2])); r.add_theme_font_size_override(q[0] + "_font_size", size)
+	r.add_theme_color_override("default_color", BONE); for k in ["normal", "focus"]: r.add_theme_stylebox_override(k, clear_box(Vector2.ZERO))
+	r.text = t; return r
 ## The corner of a window that can be pulled larger. Its lines stand inside the page of the window, clear of the line round that.
 class Grip extends Control:
 	var _over := false

@@ -21,6 +21,7 @@ const ALL := [
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["Crouch to stand fast in a stream", "Hold Ctrl and only a tenth of its push is left. You can walk against a rushing one."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
+		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

@@ -18,7 +18,7 @@ func _init(world: World) -> void:
 	w = world; var q := PlaneMesh.new(); q.size = Vector2(5000, 5000); roof.mesh = q; mat.shader = load("res://shaders/under.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); roof.material_override = mat; roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; roof.visible = false; add_child(roof)
 func _exit_tree() -> void: if under > 0.0: RenderingServer.global_shader_parameter_set("sunk", Vector4.ZERO)
 ## Is this place in open water? A cellar or a gallery may lie lower than any lake, but there the land is above it, and in a belly or a hold there is air.
-func covers(c: Vector3) -> bool: return c.y < w.garden.level and w.garden.level > -90.0 and not w.player.within and w.terrain.height(c.x, c.z) < c.y
+func covers(c: Vector3) -> bool: return c.y < w.garden.level and not w.dry(c) and w.garden.level > -90.0 and not w.player.within and w.terrain.height(c.x, c.z) < c.y
 
 func update(dt: float, c: Vector3) -> void:
 	var now := covers(c); var far := _eye.distance_squared_to(c) > 9.0

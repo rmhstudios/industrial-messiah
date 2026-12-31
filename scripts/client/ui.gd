@@ -46,7 +46,7 @@ static func head(c: Control, t: String) -> HBoxContainer:
 	var m := MarginContainer.new(); m.add_theme_constant_override("margin_right", int(AIR - SIDE)); c.add_child(m); var r := h(14); r.custom_minimum_size.y = HEAD - 2.0 * AIR; r.add_to_group("bands"); m.add_child(r)
 	var g := Control.new(); g.custom_minimum_size.x = 20; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(g); var l := title(t, 27, STAMP); var n := MarginContainer.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.add_child(l); r.add_child(n); r.add_child(gap())
 	for q in ["margin_top", "margin_bottom"]: n.add_theme_constant_override(q, -ceili(maxf(0.0, font("title", 600).get_height(l.get_theme_font_size("font_size")) - r.custom_minimum_size.y) * 0.5))   # its line is higher than the band has room for, its letters are not
-	var s := Control.new(); s.custom_minimum_size.y = AIR; c.add_child(s); return r
+	var s := Control.new(); s.custom_minimum_size.y = AIR; s.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(s); return r
 ## The row `head` made on this page.
 static func band(c: Control) -> HBoxContainer: return c.get_child(0).get_child(0)
 ## The button at its end that closes the window.

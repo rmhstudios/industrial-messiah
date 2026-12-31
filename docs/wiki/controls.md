@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -103,6 +103,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
+| 9 | the [camera for pictures](camera.md). Controller: *Journal*, *Camera* |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |

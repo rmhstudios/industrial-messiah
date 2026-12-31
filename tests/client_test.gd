@@ -329,7 +329,7 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return w.features[f].page().size() == 2):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue

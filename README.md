@@ -82,6 +82,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
+**A camera for pictures.** Press 9, or pick *Camera* in the journal: the view flies free of your body, with your choice of hour, lens, focus and blur. Alone, the world waits meanwhile.
+
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
 **It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.

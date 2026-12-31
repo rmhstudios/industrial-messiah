@@ -6,7 +6,7 @@ A tablet keeps the pattern of something you built, so that you can lay it again 
 ## Carving
 
 1. Press *Carve new*. You look [from above](controls.md#from-above) and can fly to the place.
-2. Hold the left mouse button and draw a frame over what you want. A short press of the right mouse button ends it. Held, it turns the view.
+2. Hold the left mouse button and draw a frame over what you want. A short press of the right mouse button or Esc ends it. Held, the right button turns the view.
 3. Give it a name.
 
 ![A frame drawn over machines from above](img/carve.jpg)
@@ -21,7 +21,7 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 
 1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
 2. You look [from above](controls.md#from-above), and its shape hangs at the mouse pointer. **R** turns it, **Z** mirrors it. **Tab** goes back to your own eyes with it.
-3. The left mouse button lays it. A short press of the right mouse button ends it.
+3. The left mouse button lays it. A short press of the right mouse button or Esc ends it.
 
 - It costs what its pieces cost one by one. The card shows the sum. If the stores lack anything, nothing is laid.
 - Red pieces cannot stand there, because the place is taken or the [research](research.md) is missing. They are left out and cost nothing.

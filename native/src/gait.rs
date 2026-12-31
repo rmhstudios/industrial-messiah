@@ -216,6 +216,8 @@ impl NativeGait {
     #[constant] const LOW: i64 = LOW; #[constant] const HEAVY: i64 = HEAVY; #[constant] const FLOWN: i64 = FLOWN; #[constant] const HOP: i64 = HOP;
     /// `Data.GAIT` and `Data.SWIM`.
     #[func] fn setup(&mut self, d: VarDictionary, water: VarDictionary) { self.g = Gait::new(Rules::of(&d), Water::of(&water)); }
+    /// How hard the ground pulls from now on: in the clouds everybody is light. All else goes on.
+    #[func] fn pull(&mut self, fall: f32) { self.g.r.fall = fall; }
     /// Something else had the body: nothing goes on but the breath.
     #[func] fn still(&mut self) { self.g.still(); }
     /// Time goes by in which nothing asks for a step: in a saddle, in somebody's arms.

@@ -23,11 +23,14 @@ func put(text: String, kind: String, at := Vector2.INF) -> void:
 static func page_of(l: Dictionary) -> int: return 3 if l.kind == "chat" else 2 if l.kind in ["worm", "raid"] or l.kind == "bad" and l.at != Vector2.INF else 1
 static func since(ms: int) -> String: var m := ms / 60000; return "now" if m < 1 else "%d min" % m if m < 60 else "%d h %02d" % [m / 60, m % 60]
 
-func lead(at: Vector2, word_: String) -> void: _to = [at, word_]
+var _pin := 0   ## the pin that was followed then. Whoever follows another one now wants to go there
+func lead(at: Vector2, word_: String) -> void: _to = [at, word_]; _pin = w.feature("pins").follow
 func _show(l: Dictionary) -> void:
 	if _to and _to[0] == l.at: _to = []; w.hud._rebuild(); return
 	var say: String = l.text.get_slice(".", 0).get_slice(":", 0); lead(l.at, say if say.length() <= LONG else "It was here"); w.hud.close()
-func goal() -> Array: return _to
+func goal() -> Array:
+	var f: int = w.feature("pins").follow; if f != _pin: _pin = f; if f: _to = []
+	return _to
 func step(_dt: float) -> void: if _to and w.player.p2().distance_to(_to[0]) < NEAR: _to = []
 
 func command(a: String) -> bool:

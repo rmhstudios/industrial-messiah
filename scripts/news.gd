@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Fish", "Research Nets and lines at rank 2. Shoals show as dark shapes under the water: throw a net from close by, cast a line further out and pull when one bites. More fish live where the land lives, and a feast with fish lasts longer."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [

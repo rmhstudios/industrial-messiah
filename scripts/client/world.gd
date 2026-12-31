@@ -25,6 +25,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	lazarus = "res://scripts/client/features/lazarus.gd",
 	cords = "res://scripts/client/features/cords.gd",   # before `carry`, which would take the jump that lets go of a cord
 	carry = "res://scripts/client/features/carry.gd",
+	fish = "res://scripts/client/features/fish.gd",
 	tablets = "res://scripts/client/features/tablets.gd",
 	dye = "res://scripts/client/features/dye.gd",
 	jonah = "res://scripts/client/features/jonah.gd",

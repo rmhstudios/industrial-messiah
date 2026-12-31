@@ -144,9 +144,10 @@ func _look_after(dt: float) -> void:
 ## Before the field sees it: the key that opened it is still down, Escape is not for the menu, and the key that hides everything would leave you standing before nothing.
 func _input(e: InputEvent) -> void:
 	if not open_ or not e is InputEventKey: return
-	var use := Binds.code("use") & KEY_CODE_MASK; if e.physical_keycode == use and _held: if not e.pressed: _held = false
+	var keys := func(a: String) -> bool: return Binds.codes(a).any(func(c): return c & KEY_CODE_MASK == e.physical_keycode)
+	var use: bool = keys.call("use"); if use and _held: if not e.pressed: _held = false
 	if e.physical_keycode == KEY_ESCAPE and e.pressed and not w.hud.chat.visible: get_viewport().set_input_as_handled(); drop()
-	elif e.physical_keycode == Binds.code("bare") & KEY_CODE_MASK or _held and e.physical_keycode == use and e.echo: get_viewport().set_input_as_handled()
+	elif keys.call("bare") or _held and use and e.echo: get_viewport().set_input_as_handled()
 func _answer(k: String, ok: bool, who: String, left: float) -> void:
 	if ok: if open_ and k == kind: _left = left
 	if ok: return

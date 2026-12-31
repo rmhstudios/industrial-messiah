@@ -484,7 +484,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		var goal := _hold(e); var far: float = goal.distance_to(e.hand); e.hand = e.hand.move_toward(goal, (Data.WORM_RIDE + 14.0) * dt); if e.perch >= 1.0 and far < 0.05: e.erase("hand")
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.fx.burst("worm", on); if big > 1.0: w.fx.burst("worm", on + Vector3(9, 0, 4))
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.shake(0.75 * hear); w.tv.stamp(on, 0.0, 9.0 * big, 9.0 * big, 0.6, 0.4)
-	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("swing_heavy", head, 1.4)   # six wings beat once
+	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("swing_heavy", head, 1.4); Sfx.caption("wings", head)   # six wings beat once
 	if leap and t0 < SLAM and e.t >= SLAM:   # forty tons of neck come down
 		var back := Vector3(sin(e.yaw), 0, cos(e.yaw)); w.shake(0.95 * hear); Sfx.play("land", on, 1.3); Sfx.play("explode", on, 0.5); w.fx.burst("worm", on + back * 7.0 * big); w.fx.burst("blast", on + back.cross(Vector3.UP) * 5.0 * big); w.fx.burst("blast", on - back.cross(Vector3.UP) * 5.0 * big)
 		w.tv.scuff(on, 20.0 * big, 0.8); w.tv.ripple(on, 17.0, 3.4, 0.16)

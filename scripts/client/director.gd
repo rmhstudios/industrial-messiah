@@ -129,6 +129,7 @@ func start() -> void:
 	if a.shot in FRUIT: _fruit(); return
 	if a.shot in MERCHANTS: _merchants(); return
 	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
+	if a.shot == "dream": _dream(); return
 	if a.shot == "damage": _damage(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "tiers": _tiers(); return
@@ -400,13 +401,14 @@ const STATION := {
 	st_airfield = [0.36, "airfield", Vector3(17, 5.0, -14), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56], st_airfield_near = [0.66, "airfield", Vector3(6.4, 1.8, -7.6), Vector3(-1.5, 1.6, 1.0), Vector3(4.2, 0, -5.4), 66], st_airfield_night = [0.93, "airfield", Vector3(-15, 5.0, -19), Vector3(0, 2.4, 0), Vector3(3.4, 0, -7.4), 56],
 	nest = [0.36, "nest", Vector3(9.5, 4.2, -12.5), Vector3(0.4, 1.9, 0.4), Vector3(3.2, 0, -6.6), 56], st_nest_near = [0.66, "nest", Vector3(5.6, 1.8, -7.4), Vector3(-0.6, 1.4, 0), Vector3(3.6, 0, -5.8), 66], st_win_nest = [0.36, "nest", Vector3(13, 5.0, -18), Vector3(-1, 2.0, 0), Vector3(3.4, 0, -6.6), 56, "nest"],
 	st_win_research = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_win_away = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48, "research"], st_goal = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48],
+	law = [0.36, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52], law_near = [0.40, "law", Vector3(0.5, 1.6, -1.9), Vector3(0.35, 1.25, 0), Vector3(-3.4, 0, -2.0), 62], law_night = [0.93, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52], law_win = [0.36, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52, "law"],
 	st_win_offer = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_offer = [0.36, "study", Vector3(4.6, 2.2, -12), Vector3(0, 1.2, 0), Vector3(3, 0, -8), 56],   # a rank that asks for two goods, part of one given
 	st_win_garage = [0.36, "garage", Vector3(15, 3.0, -24), Vector3(0, 3.6, -2), Vector3(5.4, 0, -7.6), 52, "garage"], st_win_airfield = [0.36, "airfield", Vector3(15, 6.0, -20), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56, "airfield"],
 	st_win_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48, "workshop"], st_win_stores = [0.36, "shack", Vector3(6, 2.4, -8), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -5.0), 48, "stores"],
 	st_harbour = [0.36, "harbour", Vector3(-15, 5.5, -15), Vector3(0, 1.6, -3), Vector3(1.2, 0, -2.0), 56], st_harbour_night = [0.93, "harbour", Vector3(-15, 5.5, -15), Vector3(0, 1.6, -3), Vector3(1.2, 0, -2.0), 56], st_harbour_near = [0.66, "harbour", Vector3(3.4, 2.4, 3.6), Vector3(-0.6, 1.5, -4.0), Vector3(-0.6, 0, -2.2), 66],
 }
 static func _stations(s: Sim, n: String) -> void:
-	Stage.stations(s); var q: Array = STATION[n]
+	Stage.stations(s); var q: Array = STATION[n]; if q[1] == "law": Stage.laws(s)
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
 	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.goals = [["tech", "carryall", "Ada"], ["build", "refinery", "Ada"], ["buy", "harvester", "Tahn"]]; s.storage.steel = 24
 	if n.ends_with("_offer"):
@@ -804,6 +806,27 @@ func tale(q: String) -> void:
 	if q == "reading": f._tell(9, [say.call("called", long, [long], 9)], 0); return
 	for i in 5: f._tell(77 + i, [["joined", []], ["starved", []], ["research", ["hooks"]], ["friend_sold", [long]], ["horn_eaten", []], ["giant_lost", ["leviathan"]]].slice(0, 2 + i % 5).map(func(k): return say.call(k[0], ["Ilyra", long][i % 2], k[1], 77 + i)), 0)
 	f._lines.clear(); if f.pages.is_empty(): for i in 3: f.put({key = "ate", line = say.call("ate", long, ["frogs"], 77 + i), day = 77 + i, tex = Mats.tex("noise"), kept = 2 * int(i == 1)})
+## The two goods with the longest riddles.
+func _riddling() -> Array:
+	var n := func(k: String) -> int: return maxi(Verses.DREAMS[k][0].length(), Verses.DREAMS[k][1].length())
+	var l := Verses.DREAMS.keys(); l.sort_custom(func(x, y): return n.call(x) > n.call(y)); return l.slice(0, 2)
+## Years as they go on, by the real rules' own state. The two riddles are the longest there are.
+func _years(phase: String, who := "Dana", goods := ["glass", "gear"]) -> void:
+	var y: Part = Net.sim.parts.years; y.phase = phase; y.who = who; y.goods = goods; y.time_left = 512.0; y.signs = []
+	for k in goods: var l: Array = Verses.DREAMS[k]; y.signs.append(int(l[1].length() > l[0].length()))
+	w.feature("years").state(y.state())
+## `--shot dream`: the dream before your eyes, the market while it is only told, and in the lean years. `--only lean` takes just that.
+func _dream() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("years"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT dream", n)
+	var drawn := func(n: int) -> void: RenderingServer.render_loop_enabled = true; for i in n: await get_tree().process_frame   # and not while anybody waits: needs --fixed-fps
+	place(); RenderingServer.render_loop_enabled = false; _years("told"); w._on("dream", [f.goods, f.signs]); while f._t < 2.0: await get_tree().process_frame
+	if not a.has("only"): await drawn.call(6); await snap.call("")
+	RenderingServer.render_loop_enabled = false; f._dream = ""; f._hide(); Net.sim.storage.merge({glass = 380, gear = 412, plate = 640, refined = 210, canned = 96}, true)
+	for q in ["told", "lean"]:
+		if a.has("only") and not q in String(a.only).split(","): continue
+		_years(q); w.st = Net.sim.slow_state(); w.hud.market_tab = 0; w.hud.open("market"); w.hud.market_tab = 0; w.hud._rebuild(); for i in 40: await get_tree().process_frame
+		await drawn.call(4); await snap.call("_" + q); RenderingServer.render_loop_enabled = false; w.hud.close()
+	get_tree().quit()
 ## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
 func _chronicle() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("chronicles"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT ", a.shot, n)
@@ -1517,7 +1540,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "farm", "mill", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "farm", "mill", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1704,8 +1727,8 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_farm = 3, build_far = 9, build_found = 0, recipes = 0, recipes_long = 0, recipes_spoil = 0, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, harbour = 0, harbour_load = 0, harbour_haggle = 0, harbour_new = 0, harbour_none = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
-const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
+const UI_WINDOWS := {build = 0, build_farm = 3, build_far = 9, build_found = 0, recipes = 0, recipes_long = 0, recipes_spoil = 0, research = 0, market = 0, famine = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, law = 0, law_none = 0, law_full = 0, law_change = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, harbour = 0, harbour_load = 0, harbour_haggle = 0, harbour_new = 0, harbour_none = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, tidings = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "dream", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small", "fed", "tend"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
 	var rows := []; var n := 0
@@ -1731,6 +1754,7 @@ func _ui() -> void:
 	else: for i in 20: await RenderingServer.frame_post_draw
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true, got = 14}]; s.goals = [["buy", "behemoth", "Ilyra"], ["build", "reactor", "Sabri of the long river"], ["tech", "blade3", "Ada"], ["build", "turret", "Ada"]]; s.hoard = {plate = 300, gear = 80}; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
+	var eye := cam.global_transform
 	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
@@ -1748,6 +1772,7 @@ func _ui() -> void:
 			"place", "place_calm": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
+			"law", "law_none", "law_full", "law_change": var f := w.feature("law"); Stage.laws(s, {law = 4, law_none = 0, law_full = 10, law_change = 10}[q]); f.on("law", [s.parts.law.laws.map(func(l): return [l[0], l[1], "W".repeat(20)]), [2, 5]]); f._at = 7 if q == "law_change" else 0; f._r = f.laws[6][1].duplicate() if f._at else []
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"harbour", "harbour_load", "harbour_haggle", "harbour_new", "harbour_none":
 				Ships.set_process(false); if s.fac.count.get("harbour", 0) == 0: var b := s.fac.add("harbour", Vector2i(p.p2() / Data.TILE) + Vector2i(3, 0), 0); s._count_buildings(); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
@@ -1782,6 +1807,12 @@ func _ui() -> void:
 		h._why_t = h.WHY if q in ["spawn", "early"] else 0.0; h._unfold()
 		if q == "place_calm": h._sit_t = -h.FADE; h._hint()
 		match q:
+			"omen": s.storm_t = 42.0; s.clock = 0.42
+			"signs":
+				var n := 0; w.stuck = {}; var keys := ["ore_fe", "plate", "gear", "water", "raw_spice", "wire", "fuel", "circuit"].filter(func(k): return Data.ITEMS.has(k)); for b in w.fac.machines: w.stuck[b.id] = Data.KEYS.find(keys[n % keys.size()]) if n % 5 < 4 else -1; n += 1
+				var near: Vector2 = w.fac.machines[0].center(); for b in w.fac.machines: if b.type == "smelter": near = b.center()
+				eye = cam.global_transform; cam.look_at_from_position(w.terrain.at(near + Vector2(9, 16)) + Vector3.UP * 9.0, w.terrain.at(near) + Vector3.UP * 1.0)
+			"captions": Settings.v.captions = true; Sfx.play("wormsign", p.pos + Vector3(30, 0, 0)); Sfx.play("horn"); Sfx.play("raven", p.pos + Vector3(-8, 0, -20)); w.feature("captions").step(0.01)
 			"toasts": h.toast("Not enough water in your stores", "bad"); h.toast("Contract delivered. House of Pison pays ◎ 3,900", "good"); secs = 0.5
 			"deed": h.ach_busy = false; h.ach_q = []; s.time = 9999.0; await get_tree().create_timer(0.6).timeout; h.achievement("first_harvester")
 			"console", "console_small":
@@ -1810,6 +1841,10 @@ func _ui() -> void:
 				if q == "game": f._times.assign([4.0, 9.0, 15.0]); f._t = 21.4; f.use({}); f._hold = 0.6
 				if q != "games_call": f._draw(true); f._go(true, 0.0); p.target = {}
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
+			"dream":
+				s.parts.caravan.camps = maxi(1, s.parts.caravan.camps); for x in h.toasts.get_children(): x.free()   # the merchants come without a word
+				var y := w.feature("years"); _years("told", "W".repeat(24), _riddling()); y.on("dream", [y.goods, y.signs]); y.step(0.01); y.step(2.0)
+			"famine": _years("lean", "W".repeat(24), _riddling()); w.st = s.slow_state()
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
 			"curses", "fed": w.feature("fruit").step(0.01); w.feature("farm").step(0.01)
@@ -1850,6 +1885,10 @@ func _ui() -> void:
 				var f := w.feature("pins"); if q != "pins_none": f.rows = [[1, Vector2(-240, 180), "Sapphire", "dig", false, "Ilyra", false], [2, Vector2(300, -260), "W".repeat(24), "warn", false, "W".repeat(24), false], [3, Vector2(60, 420), "", "eye", true, w.my_stat()[1], true]]; f.follow = 2
 				h.open("map" if q == "pin_plate" else "pins"); if q == "pin_plate": Net.online = true; f.ask(Vector2(300, -260), 3); Net.online = false
 			elif q == "chronicles": tale(q); h.open(q)
+			elif q == "tidings":
+				Tidings.lines.clear(); for n in [["Contract delivered. House of Pison pays ◎ 3,900", "good"], ["SERPENT", "worm", Vector2(140, -60)], ["%s approaches. \"%s\"" % [Data.HOUSES[0].name, Data.HOUSES[0].motto], "raid", Vector2(0, 215)], ["The wind turns. A whirlwind comes in a minute", "worm"], ["Not enough water in your stores", "bad"], ["Research complete: %s" % Data.TECHS.values()[3].name, "good"], ["%s   %s" % ["W".repeat(24), "the serpent took the harvester by the river, bring plates and a cable " + "M".repeat(60)], "chat"], ["A raven cries out. A serpent is under you", "bad"]]: w.feature(q).callv("put", n)
+				for n in 3: w.feature(q).put("Not enough iron plate", "bad")
+				h.open(q)
 			elif q in ["set_pad", "set_asks"]:   # the page of the keys for a controller, and with a key that is taken
 				Pad.on = q == "set_pad"; Pad.changed.emit(); h.open("settings"); var page: KeysPage = h.win.find_children("*", "KeysPage", true, false)[0]; if q == "set_asks": page._choose("use", KEY_W); await get_tree().process_frame; h.scroller.ensure_control_visible(page.rows.use.note)
 			elif q in ["flood", "flood_raft"]:
@@ -1857,7 +1896,7 @@ func _ui() -> void:
 				if q == "flood_raft": f.have = {}; f.rows = f.rows.slice(0, 3); f.rows[0] = ["beast", "W".repeat(24), "beast_lamb", "W".repeat(24), "beasts", "lamb"]
 				h.open("flood"); for k in 3: await get_tree().process_frame
 			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
-			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", workshop_hidden = "workshop", workshop_gear = "workshop", harbour_load = "harbour", harbour_haggle = "harbour", harbour_new = "harbour", harbour_none = "harbour", build_far = "build", build_farm = "build", build_found = "build", recipes_long = "recipes", recipes_spoil = "recipes", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings", set6 = "settings", set_pad = "settings", set_asks = "settings"}.get(q, q))
+			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", law_none = "law", law_full = "law", law_change = "law", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", workshop_hidden = "workshop", workshop_gear = "workshop", harbour_load = "harbour", harbour_haggle = "harbour", harbour_new = "harbour", harbour_none = "harbour", build_far = "build", build_farm = "build", famine = "market", build_found = "build", recipes_long = "recipes", recipes_spoil = "recipes", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings", set6 = "settings", set_pad = "settings", set_asks = "settings"}.get(q, q))
 			if q in ["harbour_load", "harbour_haggle"]:
 				var f := w.feature("harbour"); f._go(f.friends[0].id if q == "harbour_load" else f.voyages[0].id); f.left = {plate = 300, wire = 150, gear = 40}; f.right = {steel = 100}; h._rebuild()
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
@@ -1888,12 +1927,15 @@ func _ui() -> void:
 		if q.begins_with("pin"): w.feature("pins").rows = []; w.feature("pins").follow = 0
 		if q in Data.PLAGUE.names: s.parts.plagues.finish(false)
 		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
+		if q in ["dream", "famine"]: _years("", "", []); w.feature("years")._dream = ""; w.feature("years")._hide()
 		if q in ["beasts", "naming", "taming"]: var f := w.feature("beasts"); f.drop(); f._typed.clear(); f.given = {}; f.mine = []; f._tamer.visible = false; p.target = {}; p.control = false
 		if q == "fed": s.parts.farm.fed = {}; w.feature("farm").state({}); w.feature("farm").step(0.0)
 		if q in ["fruit", "curses", "fed"]: s.parts.fruit.hang = []; s.parts.fruit.curses = {}; w.feature("fruit").state({}); p.target = {}; w.feature("fruit").step(0.0)
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()
 		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
+		if q in ["omen", "captions"]: s.storm_t = 900.0; Settings.v.captions = false; w.feature("captions").step(9.0)
+		if q == "signs": cam.global_transform = eye; w.stuck = {}
 		w.feature("sabbath").rest = 0.0; s.parts.sabbath.phase = ""; s.parts.sabbath.till = 0; w._on("game", [{}]); w.feature("games")._draw(false); w.feature("games")._go(false, 0.0); p.control = false
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()

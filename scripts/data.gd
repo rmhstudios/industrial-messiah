@@ -7,6 +7,7 @@ const VERSION := "0.6.1"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
+const STORM_WARN := 60.0           ## seconds before one in which it is seen coming
 const LEGEND := 0.05              ## share of RESERVE for every step after the last rank. There is no last step
 const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
@@ -40,6 +41,7 @@ const GAIT := {
 	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
 	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
+	brace = 0.1,                                       ## what is left of a stream's push on whoever crouches in it
 }
 ## The same body in deep water, read by the same two.
 const SWIM := {
@@ -53,7 +55,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9, mill = 10.2}
+const TOP := {law = 2.3, shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5, field = 0.7, vineyard = 2.0, hive = 1.7, fold = 1.3, bakehouse = 3.4, table = 0.9, mill = 10.2}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -72,6 +74,18 @@ static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", 
 const RULE_HELP := {blades = "Friends may fight. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+
+## How hard a world is: beside the switches in `Sim.rules`, by the word chosen. usual: what every other number here was made for. raids and serpents: how
+## strong they are, none: none comes by itself. manna: how much the fields hold and a rank asks for. goods: what building and research take.
+const MEASURES := {
+	raids = {name = "Raids", steps = {none = 0.0, weak = 0.5, usual = 1.0, strong = 1.5}},
+	serpents = {name = "Serpents", steps = {none = 0.0, weak = 0.5, usual = 1.0, strong = 1.5}},
+	manna = {name = "Manna for a rank", steps = {less = 0.6, usual = 1.0, more = 1.5}},
+	goods = {name = "Goods to build and learn", steps = {less = 0.5, usual = 1.0, more = 1.5}},
+}
+## How much manna a garden holds.
+static func reserve(crew: int, planet: int, rules: Dictionary) -> float: return RESERVE * float(CREWS[crew].reserve) * pow(1.7, planet - 1) * measure(rules, "manna")
+static func measure(rules: Dictionary, k: String) -> float: return MEASURES[k].steps[rules.get(k, "usual")]
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
@@ -123,7 +137,7 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "hive", "table", "mill"]
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad", "law", "hive", "table", "mill"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -236,6 +250,11 @@ const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, cu
 ## The seventh day. every: days from one to the next. clock, till: the hours between which the crew is asked. Seconds: ask to answer, rest. bless: how much faster
 ## machines run until the next one, for whoever rested to the end. late: with fewer seconds left nobody asks any more whether to work on.
 const SABBATH := {every = 7, clock = 0.27, till = 0.75, ask = 60.0, rest = 300.0, bless = 1.08, late = 15.0}
+## The commandments, see the part `law`. most: on both tables. hold: seconds one is at least kept once it applies, so that nothing flutters. top: the largest amount it may name. ask: what is
+## offered at first. rest: machines that may be told to rest, as many of them are called. many: goods that are counted, all others are weighed ("wire is", but "plates are"). fed: machines that are never stopped: what lives in them would break out.
+const LAW := {most = 10, hold = 10.0, top = 1000000, ask = 500, fed = ["worm_pen"],
+	rest = {smelter = "refiner's fires", assembler = "craftsmen's halls", refinery = "refineries", miner = "ore miners", sandpump = "whelk pumps", windtrap = "dew lilies", derrick = "manna spires", seller = "Towers of Babel"},
+	many = {plate = "iron plates", gear = "gearsets", circuit = "circuits", canned = "pots of manna", motor = "motors", frame = "heavy frames", tooth = "serpent scales", core = "logic cores", brass = "brass fittings", goldwork = "gold fittings"}}
 ## The games of that day. Seconds: call to come together, soon when everybody has, set to stand in place, cover to hide, most a game may last. Metres: ring how far
 ## out the gates lie at least, wide a gate's half, from and to how large the ring of the derby is and how small it gets in `over` seconds,
 ## start where they stand in it, reach how near two harvesters push, area how far from home one may hide, for `out` seconds more. foes: who
@@ -426,6 +445,7 @@ const BUILDINGS := {
 	garage = {name = "Ark", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the ark", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
 	workshop = {name = "Carpenter's shop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
 	airfield = {name = "Landing flower", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the landing flower", desc = "Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it."},
+	law = {name = "Tables of stone", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, max = 1, safe = true, place = "solid", cost = {plate = 40, glass = 20}, tech = "law", prompt = "Read the commandments", desc = "Carve up to ten rules that your machines keep. Raiders leave them alone."},
 	nest = {name = "Nest", cat = "Base", size = 5, hp = 700, power = 0, kind = "station", use = 5.0, safe = true, place = "solid", cost = {plate = 80, steel = 20}, tech = "dove", also = ["eagle"], prompt = "Open the nest", desc = "Buy silver doves and great eagles here. A dove left alone flies back to it."},
 	belt1 = {name = "Stream", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute.", panel = "Where streams meet, one side can go first."},
 	belt2 = {name = "Fast stream", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute.", panel = "Where streams meet, one side can go first."},
@@ -540,6 +560,7 @@ const TECHS := {
 	silos = {name = "Granaries", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
 	canning = {name = "Pots of manna", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Pots of manna: the export standard."},
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
+	law = {name = "The law", level = 4, cost = 15000, items = {plate = 200, glass = 100}, desc = "Two tables of stone, and up to ten rules that your machines keep."},
 	ships = {name = "Ships of Tarshish", level = 4, cost = 14000, items = {plate = 200, gear = 60}, desc = "A harbour, for trade with the gardens of friends."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
 	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
@@ -604,8 +625,8 @@ const PSALMS := {
 }
 const PSALM_GROWTH := 1.38
 static func psalm_cost(id: String, had: int, crew: int) -> float: return snappedf(float(PSALMS[id].cost) * float(CREWS[crew].cost) * pow(PSALM_GROWTH, had), 1000.0)
-static func psalm_items(id: String, had: int, crew: int) -> Dictionary:
-	var r := {}; for k in PSALMS[id].items: r[k] = int(snappedf(PSALMS[id].items[k] * pow(1.0 + (PSALM_GROWTH - 1.0) * 0.5, had) * lerpf(1.0, CREWS[crew].cost, 0.6), 5.0))
+static func psalm_items(id: String, had: int, crew: int, k := 1.0) -> Dictionary:
+	var r := {}; for i in PSALMS[id].items: r[i] = maxi(5, int(snappedf(PSALMS[id].items[i] * pow(1.0 + (PSALM_GROWTH - 1.0) * 0.5, had) * lerpf(1.0, CREWS[crew].cost, 0.6) * k, 5.0)))
 	return r
 static func psalm(sung: Dictionary, id: String) -> float: return 1.0 + float(sung.get(id, 0)) * float(PSALMS[id].gain)
 
@@ -773,6 +794,10 @@ const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by 
 ## Merchants camped in the garden from rank `level` on. `sample` of one item raises its price as if `lift` of its depth had not been sold, less the more
 ## people there are (their number to the power of `crowd`), and never above `high` of its value. They stand near to far metres from home, `apart` from where they were, on ground no more than `flat` uneven.
 const CARAVAN := {level = 2, sample = 20, high = 1.25, lift = 0.9, crowd = 0.85, reach = 7.0, near = 220.0, far = 600.0, apart = 250.0, room = 7.0, flat = 1.6}
+## Seven fat years and seven lean ones, foretold in a dream, for two goods the crew has `made` so many of. From rank `level` on. Seconds: first, rest until a dream may come, wake from waking to the dream, soon from
+## the dream to the fat years, seven for each kind. fat, lean: times the value that is paid then. thin: how much of a good
+## the market takes in the lean years before its price falls, against other times, less the more people there are (their number to the power of `crowd`).
+const YEARS := {level = 3, first = Vector2(900, 1800), rest = Vector2(5400, 7800), wake = 5.0, soon = 300.0, seven = 840.0, goods = 2, made = 60, fat = 0.4, lean = 3.0, thin = 0.5, crowd = 0.3}
 
 ## Trade with the gardens of friends, see the part `harbour`. A ship has `hold` stacks of room. What comes from friends is carried ashore for `ashore`
 ## talents' worth in a minute at rank 0, `grows` times as much with every rank and more in a larger crew, and `heap` minutes of it are made up for at
@@ -815,9 +840,9 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 ## What a crew has to give, besides digging, for this rank: see the part `offering`.
-static func offer(rank: int, crew: int) -> Dictionary:
+static func offer(rank: int, crew: int, k := 1.0) -> Dictionary:
 	var r := {}; if rank < 1 or rank >= PROPHECIES.size(): return r
-	for k in PROPHECIES[rank].get("offer", {}): r[k] = int(snappedf(PROPHECIES[rank].offer[k] * float(CREWS[crew].cost), 5.0))
+	for i in PROPHECIES[rank].get("offer", {}): r[i] = maxi(5, int(snappedf(PROPHECIES[rank].offer[i] * float(CREWS[crew].cost) * k, 5.0)))
 	return r
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## What a decision of the crew stirs up in the house whose land it touches, see the part `wrath`. Field i belongs to house i % 4.
@@ -1042,17 +1067,17 @@ static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant :=
 static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:
 	var r := {}; for q in path: var c := tile_cost(type, q[0], cost, covenant); for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
-## The same, dearer. Never cheaper, because taking a building down gives back its full price.
+## The same, dearer or cheaper. Whoever makes building cheaper has to give back less as well, see `Sim.back`.
 static func scaled(cost: Dictionary, k: float) -> Dictionary:
-	if k <= 1.0: return cost
+	if k == 1.0: return cost
 	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
 	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
-static func tech_items(id: String, crew: int) -> Dictionary:
+static func tech_items(id: String, crew: int, k := 1.0) -> Dictionary:
 	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)
-	for k in TECHS[id].items: r[k] = int(ceil(TECHS[id].items[k] * m))
+	for i in TECHS[id].items: r[i] = ceili(ceilf(TECHS[id].items[i] * m) * k)
 	return r
 
 static func recipes_for(machine: String) -> Array:

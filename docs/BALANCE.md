@@ -146,6 +146,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
 | Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
 | An altar | `cost` and `last` in `WONDERS`. `wonders=1` lets the sun stand still every day, the only wonder that makes goods. It costs about what it gives, so the hours hardly feel it |
+| Visions | `VISIONS`: `every` for how often, `gives` of the wheels and `fast` of the writing for how much. `visions=1` to `5` plays all five in turn, beginning with that one. Over five orders of fruit: two people 48.1 h without and 48.5 h with them, four 43.1 and 42.7 h, eight 36.8 and 37.4 h. That is no more than one row alone moves by |
 | Plagues | `every` in `PLAGUE`. The hours hardly feel them, but a pay for them they would |
 | What a covenant is worth | its row in `COVENANTS`, and its `say` with it |
 | What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |

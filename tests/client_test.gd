@@ -781,6 +781,16 @@ func test_thorn_underfoot() -> void:
 		await frames(2); p.attack(heavy); var t := now(); while f.stands(mid.id) and now() - t < 1500: await frames(1)
 		ok(not f.stands(mid.id), "%s blow, looking %.1f, %.1f m past its middle" % ["a slow" if heavy else "a quick", look, past]); await frames(3); ok(not l.thorns.has(mid.id), "and the host knows"); l.clear([mid.id]); w._on("thorns", [PackedInt32Array(), PackedInt32Array([mid.id])])
 	leave(w)
+## A fast stream carries whoever stands on it metres on before the blade lands: what stood before them when they swung goes all the same.
+func test_thorn_carried() -> void:
+	var w := world(); await frames(4); var s: Sim = Net.sim; var l: Land = s.parts.land; var f = w.feature("land"); var p := w.player; var mid: Factory.B
+	for i in 9: var b := s.fac.add("belt2", Vector2i(-10, 10 + i), 1); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); if i == 2: mid = b
+	await frames(4); var c := mid.center(); p.control = true; p.weapon = 1; var far := 0.0
+	for heavy: bool in [false, true]: for from: float in [1.2, 1.8, 2.4]:
+		l._thorn(mid.id); w._on("thorns", [PackedInt32Array([mid.id]), PackedInt32Array()]); p.pos = w.terrain.at(c + Vector2(0, from)); p.vel = Vector3.ZERO; p.act = 0; p.yaw = 0.0; p.body_yaw = 0.0; p.grounded = true; p.attack(heavy)
+		while p._due >= 0.0: await frames(1)
+		far = maxf(far, p.p2().distance_to(c)); await frames(3); ok(not f.stands(mid.id) and not l.thorns.has(mid.id), "%s blow from %.1f m, landed at %.1f m" % ["a slow" if heavy else "a quick", from, p.p2().distance_to(c)]); l.clear([mid.id])
+	ok(far > Data.LAND.thorn.reach, "it did carry them out of reach: %.1f m" % far); leave(w)
 ## A thorn on a stream that lies hidden under another, as in worlds of older versions, and one the host knows nothing of: whatever is seen can be cut, and stays away.
 func test_thorn_hidden() -> void:
 	var w := world(); await frames(4); var s: Sim = Net.sim; var l: Land = s.parts.land; var f = w.feature("land"); var p := w.player; var at := Vector2i(-10, 14); var none := PackedInt32Array(); p.control = true; p.weapon = 1

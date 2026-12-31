@@ -46,10 +46,14 @@ func _grow(id: int) -> void: thorns[id] = true; _show(id); w.builds.hinder(id, "
 func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
-	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): by.append_array(_met(c + Vector2i(x, y), at.y))
-	var ids := Land.reach(by, Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most); if ids.is_empty(): return
+	var p := w.player; var ids := _reach(p.swung, way, most) if p.act in [Figures.LIGHT, Figures.HEAVY] else []   # first what you aimed at, though the stream has carried you off since
+	for id in _reach(at, way, most): if ids.size() < most and not id in ids: ids.append(id)
+	if ids.is_empty(): return
 	for id in ids: var o: Vector3 = (_row[id][1] if _row.has(id) else _place(id)).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
 	Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])
+func _reach(at: Vector3, way: Vector3, most: int) -> Array:
+	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): by.append_array(_met(c + Vector2i(x, y), at.y))
+	return Land.reach(by, Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most)
 ## What a blow from height `y` can clear on that tile, [[id, middle of its stream]]: whatever is seen there, and one that found no room to be shown.
 func _met(t: Vector2i, y: float) -> Array:
 	var l: Array = _on[t].keys() if _on.has(t) else []; var b := w.fac.at(t) if _late else null; if b and stands(b.id) and not b.id in l: l.append(b.id)

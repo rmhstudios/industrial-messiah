@@ -293,6 +293,7 @@ func _release() -> void:
 	if lmb and weapon == 1 and hands() and _may_strike(): attack(lmb_t > 0.24)
 	lmb = false
 var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
+var swung := Vector3.ZERO           ## where you stood when the blow began. A stream carries you metres on before a slow one lands
 ## Nothing in hand is at work, or the quick blow is far enough along for the next.
 func _may_strike() -> bool: return act == 0 or act == Figures.LIGHT and act_t >= _beat[NEXT]
 func attack(heavy: bool, special := false) -> void:
@@ -306,7 +307,7 @@ func attack(heavy: bool, special := false) -> void:
 	if act == Figures.LIGHT: _chain = 0.07
 	var me: Dictionary = w.ents.people.get(w.my_id, {}); if me and not heavy: w.figs.nat.lead(me.fig, stage)
 	if me and anim & 31 == Figures.LIGHT and not heavy: w.figs.nat.restart(me.fig)
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = _beat[LANDS]; swung = pos; _pushed = _beat[PUSH] <= 0.0 and not heavy; body_yaw = yaw; Sfx.play(n + "_swing", pos, 1.0, 0.85 if heavy else 1.0)
 	if _pushed and not heavy: _lunge(_beat[SPEED])
 func _cut(heavy: bool) -> void:
 	if dead: return

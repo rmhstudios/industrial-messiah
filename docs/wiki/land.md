@@ -45,7 +45,7 @@ Thorns grow only over streams on withered land. A stream under thorns runs at ha
 
 - One more grows every 4 minutes for each 100 streams that lie on withered land, and never over more than 6 % of them. Fewer than 17 such streams get none.
 - None grow in a closed room, with floor, roof, walls and a door.
-- One blow of a sword or of the tool clears one, a jawbone three at once. Face it from up to 2.6 m away, or stand on it and look anywhere. Of several the nearest goes first.
+- One blow of a sword or of the tool clears one, a jawbone three at once. Face it from up to 2.6 m away, or stand on it and look anywhere. Of several the nearest goes first. What counts is where you stood when you swung, so a stream that carries you off does not spoil the blow.
 - A balm of Gilead with power clears all within 24 m.
 
 ## Rivers

@@ -101,6 +101,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | N or the first side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
@@ -182,7 +183,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad up | research | LB | ram's horn |
 | D-pad right | market | RB (hold) | [look here](multiplayer.md#look-here) |
 | D-pad down | stores | LT | cherub |
-| D-pad left | deeds | RT (hold) | talk |
+| D-pad left (hold) | [gestures](multiplayer.md#gestures) | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |

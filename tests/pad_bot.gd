@@ -119,7 +119,8 @@ func windows() -> void:
 	var seen := []
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
 	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)
-	for q in [["up", "research"], ["right", "market"], ["down", "stores"], ["left", "deeds"]]: await chord(q[0]); await wait(0.3); check("View and %s: %s" % q, hud.win != null and hud.tab == q[1]); await press("b")
+	for q in [["up", "research"], ["right", "market"], ["down", "stores"]]: await chord(q[0]); await wait(0.3); check("View and %s: %s" % q, hud.win != null and hud.tab == q[1]); await press("b")
+	ev("back", true); ev("left", true); await frames(3); check("View and D-pad left: the gestures", w.feature("gestures").open); ev("left", false); ev("back", false); await frames(3); check("let go with nothing chosen: nothing", not w.feature("gestures").open and w.player.mime == 0)
 	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; w.player.pos = w.terrain.at(Vector2(0, 8)); await wait(0.7)   # beside the old hub, which is a research station, too
 	await chord("up"); await wait(0.6); var tries := 0
 	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")

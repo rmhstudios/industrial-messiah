@@ -63,6 +63,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	ledger = "res://scripts/client/features/ledger.gd",
 	wonders = "res://scripts/client/features/wonders.gd",
 	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
+	gestures = "res://scripts/client/features/gestures.gd",
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",

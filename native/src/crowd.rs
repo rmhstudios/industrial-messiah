@@ -23,6 +23,13 @@ pub const SNEAK: u8 = 8;
 pub const HANDS: u8 = 9;
 pub const SING: u8 = 10;
 pub const CARRY: u8 = 11;
+/// Signs that somebody makes and they copy. Each clip is the whole of it, from the first drawing to the last, where they stay.
+pub const WAVE: u8 = 12;
+#[allow(dead_code)] pub const NOD: u8 = 13;
+#[allow(dead_code)] pub const BOW: u8 = 14;
+#[allow(dead_code)] pub const CHEER: u8 = 15;
+pub const CALL: u8 = 16;
+fn once(act: u8) -> bool { act == JUMP || (WAVE..=CALL).contains(&act) }
 /// Drawings of a clip, and how many are shown in a second.
 pub const POSES: usize = 24;
 pub const RATE: f32 = 12.0;
@@ -190,7 +197,7 @@ impl Lead {
             let p = Vector2::new(p.x, p.z); let yaw = if yaw.is_finite() { yaw } else { self.did.back().map_or(0.0, |d| d.2) };
             let moved = self.at.map_or(0.0, |a| a.distance_to(p)); if self.at.is_none() || moved > 8.0 { self.lay_out(p, -ahead(yaw)); self.speed = 0.0; } else if dt > 0.0 { self.speed += ((moved / dt).min(20.0) - self.speed) * (1.0 - (-dt * 8.0).exp()); }
             self.at = Some(p); while let Some(&a) = self.way.front() { let d = a.distance_to(p); if d < GAP { break; } self.way.push_front(a + (p - a) * (GAP / d)); } self.way.truncate(KEPT + 1);
-            let act = match u8::try_from(act) { Ok(a) if matches!(a, WALK | RUN | KNEEL | LIE | JUMP | SNEAK | HANDS) => a, _ => STAND };
+            let act = match u8::try_from(act) { Ok(a) if matches!(a, WALK | RUN | SIT | KNEEL | LIE | JUMP | SNEAK | HANDS | WAVE..=CALL) => a, _ => STAND };
             self.did.push_back((t, act, yaw, self.speed < 0.3)); while self.did.len() > 1 && self.did[1].0 < t - self.wave as f64 - 0.5 { self.did.pop_front(); }
         }
         else if self.did.back().is_some_and(|d| d.1 != STAND || !d.3) { self.did.push_back((t, STAND, self.did[self.did.len() - 1].2, true)); self.speed = 0.0; }   // gone up somewhere: they wait, and don't kneel on
@@ -308,8 +315,8 @@ impl Person {
     }
     /// Which drawing. Whoever walks sets one foot before the other as fast as the way goes by.
     fn show(&mut self, act: u8, l: f32, dt: f32, beat: bool) {
-        let still = l <= 0.3 * dt; let new = act != self.act || self.fresh || act == SNEAK && still != self.still; if new { self.before = self.row; self.act = act; self.still = still; self.pose = if matches!(act, WALK | RUN | JUMP | SNEAK | CARRY) { 0.0 } else { rnd(self.own, act as i64, 12) * POSES as f32 }; }
-        let walks = |k: usize| l / WAY[k] * POSES as f32; self.pose += match act { WALK | CARRY => walks(0), RUN => walks(1), SNEAK => if still { 0.0 } else { walks(2) }, _ => dt * RATE }; if act == JUMP { self.pose = (self.hop.max(0.0) * RATE).min(POSES as f32 - 1.0); }
+        let still = l <= 0.3 * dt; let new = act != self.act || self.fresh || act == SNEAK && still != self.still; if new { self.before = self.row; self.act = act; self.still = still; self.pose = if once(act) || matches!(act, WALK | RUN | SNEAK | CARRY) { 0.0 } else { rnd(self.own, act as i64, 12) * POSES as f32 }; }
+        let walks = |k: usize| l / WAY[k] * POSES as f32; self.pose += match act { WALK | CARRY => walks(0), RUN => walks(1), SNEAK => if still { 0.0 } else { walks(2) }, _ => dt * RATE }; if act == JUMP { self.pose = self.hop.max(0.0) * RATE; } if once(act) { self.pose = self.pose.min(POSES as f32 - 1.0); }
         self.pose = self.pose.rem_euclid(POSES as f32); if beat || new || self.strides() { self.row = (act as usize * POSES + (self.pose as usize).min(POSES - 1)) as f32; }
         self.blend = if self.fresh { self.before = self.row; 1.0 } else if new { 0.0 } else { (self.blend + dt / 0.25).min(1.0) };
     }
@@ -551,7 +558,7 @@ mod tests {
     const WAVE: f32 = 1.5;
     const DT: f32 = 1.0 / 60.0;
     const NONE: Vector3 = Vector3::ZERO;
-    const ACTS: usize = CARRY as usize + 1;
+    const ACTS: usize = CALL as usize + 1;
     fn flat(_: f32, _: f32) -> f32 { 0.0 }
     fn hilly(x: f32, z: f32) -> f32 { (x * 0.05).sin() * 3.0 + (z * 0.04).cos() * 2.0 }
     fn grid(n: usize, gap: f32) -> Vec<Vector2> { (0..n).map(|i| Vector2::new((i % 8) as f32 * gap, (i / 8) as f32 * gap)).collect() }
@@ -651,9 +658,16 @@ mod tests {
         for k in 0..150 { let u = (k + 1) as f32 * DT; c.step(DT, t + u as f64, NONE, 0.7, KNEEL as i64, &[NONE], &flat); for i in 0..50 { if !seen[i] && c.act_of(i) == KNEEL { seen[i] = true; let r = row(&c, i); when[r] = when[r].min(u); latest[r] = latest[r].max(u); } } }
         assert!(seen.iter().all(|s| *s), "somebody does not kneel"); println!("rows kneel after {when:?}"); assert!(latest[0] <= 0.15, "{}", latest[0]); assert!(when[9] >= 1.4 && latest[9] <= 1.6, "{} {}", when[9], latest[9]); for r in 1..10 { assert!(when[r] > latest[r - 1], "row {r} is too early"); }
         for i in 0..50 { assert!(wrap(c.p[i].yaw - 0.7).abs() < 0.02, "{i} looks elsewhere"); }
-        let t = stay(&mut c, t + 2.5, 2.0, Vector2::ZERO, SIT as i64); assert!((0..50).all(|i| c.act_of(i) == STAND), "nobody can sit on a serpent that is not there");
-        for a in [LIE, HANDS, SNEAK] { stay(&mut c, t, 2.0, Vector2::ZERO, a as i64); assert!((0..50).all(|i| c.act_of(i) == a), "act {a}"); }
+        let t = stay(&mut c, t + 2.5, 2.0, Vector2::ZERO, TALK as i64); assert!((0..50).all(|i| c.act_of(i) == STAND), "what only they do is not asked of them");
+        for a in [SIT, super::WAVE, super::BOW, CALL, LIE, HANDS, SNEAK] { stay(&mut c, t, 2.0, Vector2::ZERO, a as i64); assert!((0..50).all(|i| c.act_of(i) == a), "act {a}"); }
         let mut hops = [0; 50]; let mut high = [0.0f32; 50]; for k in 0..180 { let a = if k < 20 { JUMP } else { STAND }; c.step(DT, t + k as f64 * DT as f64, NONE, 0.0, a as i64, &[NONE], &flat); for i in 0..50 { high[i] = high[i].max(c.place(i).y); hops[i] += (c.act_of(i) == JUMP) as i32; } } assert!(high.iter().all(|h| (0.3..0.7).contains(h)) && hops.iter().all(|h| *h > 0 && *h < 60), "{high:?} {hops:?}");
+    }
+    #[test] fn crowd_signs() {
+        // A sign runs through its drawings once and stays on the last, the same for everybody: neither a random drawing to begin with nor round again.
+        let (mut c, t) = behind(); let at = t + 2.0; c.step(DT, t + DT as f64, NONE, 0.0, CHEER as i64, &[NONE], &flat);
+        let t = stay(&mut c, t + DT as f64, 1.6, Vector2::ZERO, CHEER as i64); assert!((0..50).all(|i| c.act_of(i) == CHEER)); let drawing = |c: &Crowd, i: usize| c.p[i].row as usize - CHEER as usize * POSES;
+        for i in (0..50).filter(|&i| row(&c, i) == 0) { assert!((14..=22).contains(&drawing(&c, i)), "the first row is far into it: {}", drawing(&c, i)); }
+        stay(&mut c, t.max(at), 4.0, Vector2::ZERO, CHEER as i64); assert!((0..50).all(|i| drawing(&c, i) == POSES - 1), "it stays on the last drawing");
     }
     #[test] fn crowd_walls() {
         let shrines = grid(40, 26.0); let mut tiles = vec![]; for (i, p) in shrines.iter().enumerate() { let (x, y) = ((p.x / 2.0) as i32, (p.y / 2.0) as i32); tiles.extend([x - 1, y - 1, 2]); for k in 0..6 { let a = rnd(i as u64, k, 1) * TAU; let r = 3.0 + 4.0 * rnd(i as u64, k, 2); tiles.extend([x + (a.cos() * r) as i32, y + (a.sin() * r) as i32, 1 + (k % 3) as i32]); } }

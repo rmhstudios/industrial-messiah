@@ -214,7 +214,7 @@ func _work(room: float) -> void:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
 		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * (_bears(r) if _farms(r) else boost); var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
 		for k in rc.input:
-			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 140.0) else 0.0)) / rc.input[k]   # keep parts back for building
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 600.0) else 0.0)) / rc.input[k]   # keep parts back for building
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
 			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
 			q = minf(q, a)
@@ -259,7 +259,7 @@ func build(type: String, key: String, into: Dictionary) -> bool:
 	var def: Dictionary = Data.BUILDINGS[type]; if def.has("tech") and not techs.has(def.tech): return false
 	var it: Dictionary = def.cost.duplicate(); it["plate"] = it.get("plate", 0) + 6 * streams; it = Data.scaled(it, f_("build_cost"))
 	if labour < PLACE_MIN: return false
-	if not afford(it) and (techs.is_empty() or mach.get("plate", 0) == 0): # early on people top up at the hub
+	if not afford(it) and (techs.is_empty() or mach.get("plate", 0) == 0 or type in ["miner", "smelter"] and st.get("plate", 0.0) < 1.0 and credits > 1e5): # early on people top up at the hub, and later when not one plate is left to make more of them
 		for k in it: 
 			var miss: float = it[k] - st.get(k, 0.0); var c: float = Data.ITEMS[k].value * Data.BUY_MARKUP * miss
 			if miss > 0.0 and k in Data.BUYABLE and credits - c > 0.0: credits -= c; st[k] = it[k]

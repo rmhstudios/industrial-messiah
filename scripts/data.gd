@@ -307,11 +307,11 @@ const ITEMS := {
 	elixir = {name = "Living water", value = 950.0, depth = 260.0, color = Color("5ad6ff"), stack = 20},
 	wheat = {name = "Wheat", value = 0.8, depth = 300.0, color = Color("f0c850"), stack = 200},
 	grape = {name = "Grapes", value = 1.2, depth = 300.0, color = Color("8a5ac8"), stack = 200},
-	honey = {name = "Honey", value = 8.0, depth = 220.0, color = Color("ffb020"), stack = 100},
-	milk = {name = "Milk", value = 5.0, depth = 220.0, color = Color("fff8ea"), stack = 100},
-	bread = {name = "Bread", value = 5.0, depth = 260.0, color = Color("d89a58"), stack = 100},
-	wine = {name = "Wine", value = 12.0, depth = 240.0, color = Color("b03a68"), stack = 100},
-	cake = {name = "Honey cake", value = 34.0, depth = 260.0, color = Color("f4b866"), stack = 100},
+	honey = {name = "Honey", value = 7.0, depth = 150.0, color = Color("ffb020"), stack = 100},
+	milk = {name = "Milk", value = 5.0, depth = 150.0, color = Color("fff8ea"), stack = 100},
+	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
+	wine = {name = "Wine", value = 11.0, depth = 180.0, color = Color("b03a68"), stack = 100},
+	cake = {name = "Honey cake", value = 30.0, depth = 180.0, color = Color("f4b866"), stack = 100},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -460,8 +460,8 @@ const TECHS := {
 	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
 	groves = {name = "Olive groves", level = 4, cost = 16000, items = {water = 200, plate = 200}, desc = ""},
 	fields = {name = "Wheat and bread", level = 3, cost = 6000, items = {plate = 80, water = 100}, desc = "Grows on living land only."},
-	vines = {name = "Vines and bees", level = 4, cost = 15000, items = {plate = 150, bread = 80}, desc = ""},
-	flocks = {name = "Flocks", level = 5, cost = 28000, items = {bread = 150, honey = 80, steel = 60}, desc = ""},
+	vines = {name = "Vines and bees", level = 4, cost = 18000, items = {plate = 150, bread = 80}, desc = ""},
+	flocks = {name = "Flocks", level = 5, cost = 36000, items = {bread = 150, honey = 80, steel = 60}, desc = ""},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},

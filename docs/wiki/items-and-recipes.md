@@ -48,11 +48,11 @@ Some goods have a use that the table does not show:
 | Living water | 950 | 260 |  | Refinery |  |
 | Wheat | 0.8 | 300 |  | Wheat field | milk, bread |
 | Grapes | 1.2 | 300 |  | Vineyard | wine |
-| Honey | 8 | 220 |  | Beehives | honey cake |
-| Milk | 5 | 220 |  | Sheepfold | honey cake |
-| Bread | 5 | 260 |  | House of bread | honey cake |
-| Wine | 12 | 240 |  | House of bread |  |
-| Honey cake | 34 | 260 |  | House of bread |  |
+| Honey | 7 | 150 |  | Beehives | honey cake |
+| Milk | 5 | 150 |  | Sheepfold | honey cake |
+| Bread | 5 | 180 |  | House of bread | honey cake |
+| Wine | 11 | 180 |  | House of bread |  |
+| Honey cake | 30 | 180 |  | House of bread |  |
 
 <!-- /data -->
 

@@ -164,7 +164,7 @@ func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids
 ## What was paid for one that was laid, and since raised or lowered with the trowel: what that cost, or less what it gave back.
 func _spent(what: Dictionary, b: Factory.B) -> Dictionary:
 	var k: Array = what.paid[b.id]; var sum: Dictionary = what.price[k].duplicate(); var since := Tiers.step(k[0], Tiers.at(k[0], k[1]), Tiers.at(b.type, b.tier), s.covenant)
-	for item in since: sum[item] = sum.get(item, 0) + since[item]
+	for item in since: sum[item] = maxi(0, sum.get(item, 0) + signi(since[item]) * s.back({item: absi(since[item])})[item])
 	return sum
 func _unlay(j: Dictionary, n: int) -> int:
 	var gone := PackedInt32Array(); var loose := false; n = mini(n, j.ids.size() - j.at)
@@ -178,7 +178,7 @@ func _unlay(j: Dictionary, n: int) -> int:
 	if j.at >= j.ids.size(): jobs.erase(j)
 	return n
 ## Roofs of others that only rested on walls which are gone.
-func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(Factory.worth(r, s.covenant)); s.fac.remove(r); gone.append(r.id)
+func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(s.back(Factory.worth(r, s.covenant))); s.fac.remove(r); gone.append(r.id)
 ## The price of what is paid for and does not stand yet.
 func _owed(j: Dictionary) -> Dictionary:
 	var sum := {}; if j.has("back"): return sum

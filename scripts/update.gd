@@ -103,8 +103,8 @@ static func wipe(p: String) -> bool:
 	var d := DirAccess.open(p) if DirAccess.dir_exists_absolute(p) and not _link(p) else null; if d == null: return not (FileAccess.file_exists(p) or _link(p)) or DirAccess.remove_absolute(p) == OK
 	d.include_hidden = true; for f in d.get_files() + d.get_directories(): wipe(p + "/" + f)
 	return DirAccess.remove_absolute(p) == OK
-## Windows holds a program for a moment after it has ended. Nobody would come back for these 380 MB.
-func _rid(p: String) -> void: for i in 40: if wipe(p) or _stop: return; _nap(0.25)
+## Windows holds a program for a while after it has ended, sometimes longer than 15 s. If it is still held after a minute, `_sweep` comes back for it.
+func _rid(p: String) -> void: for i in 240: if wipe(p) or _stop: return; _nap(0.25)
 static func _link(p: String) -> bool: var d := DirAccess.open(p.get_base_dir()); return d != null and d.is_link(p)
 func _look() -> void:
 	var b: String = _here.beside; var r := Core.staged(_here); if r and r.by == Data.VERSION and Core.newer(r.version, Data.VERSION): _tell("ready", r.version); return
@@ -112,14 +112,23 @@ func _look() -> void:
 	var rel := _newest(); if rel.is_empty(): return   # nobody answered
 	if rel.has("none"): _tell(""); return
 	var was: String = Core.noted(Core.exe).tags.get(rel.tag, ""); if was == "installed" or _bad.has(rel.tag): _tell(""); return
+	if was == "failed": _sweep()
 	if was == "failed" or not _room(): _tell("byhand", rel.version); return
 	if not _there(func() -> bool: return _mine.take([b + "/lock"], true)): return   # another game is at it
 	var why := _bring(rel); if why == "": _tell("ready", rel.version); return
+	if why.begins_with("!") and not _stop: Core.note(Core.exe, rel.tag, "failed")   # first of all, so that it is not loaded again if the game ends meanwhile
+	_clear(b)
+	if _stop: return
+	if why.begins_with("!"): _tell("byhand", rel.version, why.trim_prefix("!"))
+	else: _tell("", "", why)
+
+## Throws away what was laid down beside the game, and lets go of it.
+func _clear(b: String) -> void:
 	for f in ["ready", "ready.tmp", "new", "tried", "trial.log", "trial2.log"]: _rid(b + "/" + f)
 	_there(func() -> bool: _mine.leave(); return true); wipe(b + "/lock"); DirAccess.remove_absolute(b)   # the folder only if no part of a file waits in it
-	if _stop: return
-	if why.begins_with("!"): Core.note(Core.exe, rel.tag, "failed"); _tell("byhand", rel.version, why.trim_prefix("!"))
-	else: _tell("", "", why)
+## What an earlier try could not throw away: 400 MB that would else lie there until the next version.
+func _sweep() -> void:
+	var b: String = _here.beside; if DirAccess.dir_exists_absolute(b) and _there(func() -> bool: return _mine.take([b + "/lock"], true)): _clear(b)
 
 ## Two games may lie in one folder, the single exe and the unpacked one. What waits there for the other stays, unless that one is gone.
 func _others() -> bool:

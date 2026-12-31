@@ -21,7 +21,7 @@ func act(a: String, d := []) -> void:
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"undo": w.feature("undo").guess(q)
-		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b, w.covenant), 0.0, -1); _gone(q, b)
+		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, w.back(Factory.worth(b, w.covenant)), 0.0, -1); _gone(q, b)
 		"rotate": if b and Factory.turns(b): w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
@@ -29,7 +29,7 @@ func act(a: String, d := []) -> void:
 		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1], d[2] if d.size() > 2 else 1)
 		"deck_raise": w.feature("trowel").guess(q, d, true)
 		"deck_remove":
-			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [Tiers.price(x.type, x.tier, w.covenant), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
+			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [w.back(Tiers.price(x.type, x.tier, w.covenant)), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
 			_spend(q, back, 0.0, -1)
 		"deck_load":
 			var f: Factory.B = w.feature("village").deck.piece(d[0]); var p: Dictionary = w.my_stat()[3].duplicate(); if f == null or f.kind != "crate": return
@@ -79,7 +79,7 @@ func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b)
 
 func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 1, set_up := []) -> void:
 	if type == "room":
-		var all := Data.scaled(w.fac.kit_cost(pos, rot), w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
+		var all: Dictionary = w.fac.kit_cost(pos, rot, w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
 		_pay(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)

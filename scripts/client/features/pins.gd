@@ -51,7 +51,7 @@ func map(c: Control, at: Callable) -> void:
 		for twice in 2: c.draw_texture_rect(UI.sign_(q[3]), Rect2(m - half, half * 2.0), false, UI.INK)   # its lines are thinner than a point here
 		if large and q[2] != "": w.hud._name(c, o + Vector2(0, 8), q[2], 11, col)
 func spots() -> Array:
-	return rows.filter(func(q): return q[0] > 0).map(func(q): return [q[1] - Vector2(0, STEM * LARGE * 0.75 * 2048.0 / 600.0), called(q), ask.bind(q[1], q[0])])   # one presses its head and not its foot
+	return rows.filter(func(q): return q[0] > 0).map(func(q): return [q[1], called(q), ask.bind(q[1], q[0]), Vector2(0, -STEM * LARGE * 0.75)])   # one presses its head and not its foot
 func touched(at: Vector2) -> bool: ask(at); return true
 
 # ---------------------------------------------------------------- the plate

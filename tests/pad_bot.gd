@@ -48,7 +48,7 @@ func title() -> void:
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
 	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); check("left switches it off", not Settings.v.invert)
-	await times("down", 5); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
+	await times("down", 7); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
 	var site = load("res://tests/site_double.gd").new(); var real := [m.me, m.there]; m.me = site; m.there = site; site.be("in"); await go("Worlds", "up"); await press("a"); await wait(0.2); check("the worlds", m.page == "worlds" and shows("The Long River"))
@@ -116,7 +116,7 @@ func building() -> void:
 func windows() -> void:
 	ev("back", true); await frames(2); ev("rt", true); await frames(3); check("View and RT: talk, and no throttle", Pad.held("talk") and Pad.trigger("rt") == 0.0); ev("back", false); await frames(3); check("still talking with View let go, no map", Pad.held("talk") and w.hud.win == null); ev("rt", false); await frames(3); check("RT up ends it", not Pad.held("talk"))
 	var z: bool = Settings.v.tongue; await chord("b"); check("View and B: the tongue of angels", Settings.v.tongue != z); await chord("b")
-	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.map_zoom, hud.map_zoom > 1.5); var m: Vector2 = hud.map_at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.map_at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
+	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.chart.zoom, hud.chart.zoom > 1.5); var m: Vector2 = hud.chart.at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.chart.at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
 	var seen := []
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
 	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)

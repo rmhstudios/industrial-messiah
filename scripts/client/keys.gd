@@ -8,21 +8,23 @@ const FOOT := 1; const SEAT := 2; const ALL := 3   ## where an action counts. Tw
 ## action: [words on the page, group, where, the key as the game comes]
 const ACTIONS := {
 	forward = ["Walk forward", "Moving", FOOT, KEY_W], back = ["Walk back", "Moving", FOOT, KEY_S], left = ["Left", "Moving", ALL, KEY_A], right = ["Right", "Moving", ALL, KEY_D],
-	run = ["Run", "Moving", FOOT, KEY_SHIFT], jump = ["Jump", "Moving", FOOT, KEY_SPACE], sneak = ["Broken steps", "Moving", FOOT, KEY_CTRL], roll = ["Roll", "Moving", FOOT, KEY_ALT], kneel = ["Kneel", "Moving", ALL, KEY_C],
+	run = ["Run", "Moving", FOOT, KEY_SHIFT], jump = ["Jump", "Moving", FOOT, KEY_SPACE], sneak = ["Broken steps, slide, dive", "Moving", FOOT, KEY_C], roll = ["Dash", "Moving", FOOT, KEY_CTRL], kneel = ["Kneel", "Moving", ALL, KEY_ALT],
 	hit = ["Strike, dig, place", "Hands", ALL, MOUSE_BUTTON_LEFT], guard = ["Guard, stop building", "Hands", ALL, MOUSE_BUTTON_RIGHT], use = ["Use, get in and out", "Hands", ALL, KEY_E], sword = ["Sword", "Hands", FOOT, KEY_1], tool = ["Tool", "Hands", FOOT, KEY_2], hands = ["Empty hands", "Hands", FOOT, KEY_3], swap = ["Next in hand, next tier", "Hands", FOOT, KEY_Q], shield = ["Halo", "Hands", ALL, KEY_G], plant = ["Ram's horn", "Hands", FOOT, KEY_H],
 	remove = ["Take down", "Building", FOOT, KEY_X], trowel = ["Trowel", "Building", FOOT, KEY_MASK_SHIFT | KEY_X], turn = ["Turn", "Building", FOOT, KEY_R], turn_back = ["Turn back", "Building", FOOT, KEY_MASK_SHIFT | KEY_R], copy = ["Take one like it", "Building", FOOT, MOUSE_BUTTON_MIDDLE],
 	throttle = ["Go", "Vehicles and mounts", SEAT, KEY_W], rein = ["Slow down, back", "Vehicles and mounts", SEAT, KEY_S], climb = ["Climb, beat the wings", "Vehicles and mounts", SEAT, KEY_SPACE], descend = ["Descend, stoop", "Vehicles and mounts", SEAT, KEY_CTRL], auto = ["Autopilot, orders", "Vehicles and mounts", ALL, KEY_F], lifter = ["Call the cherub", "Vehicles and mounts", ALL, KEY_L],
-	build = ["Build", "Windows", ALL, KEY_B], research = ["Research", "Windows", ALL, KEY_T], market = ["Market", "Windows", ALL, KEY_P], map = ["Map", "Windows", ALL, KEY_M], stores = ["Stores", "Windows", ALL, KEY_I], deeds = ["Deeds", "Windows", ALL, KEY_J], recipes = ["Recipes", "Windows", ALL, KEY_F2], find = ["Search the build menu", "Windows", ALL, KEY_SLASH],
+	build = ["Build", "Windows", ALL, KEY_B], research = ["Research", "Windows", ALL, KEY_T], market = ["Market", "Windows", ALL, KEY_P], map = ["Map", "Windows", ALL, KEY_M], map_in = ["Map: closer", "Windows", ALL, KEY_EQUAL], map_out = ["Map: farther", "Windows", ALL, KEY_MINUS], map_turn = ["Map: turn with you", "Windows", ALL, KEY_0], stores = ["Stores", "Windows", ALL, KEY_I], deeds = ["Deeds", "Windows", ALL, KEY_J], tidings = ["News", "Windows", ALL, KEY_F3], recipes = ["Recipes", "Windows", ALL, KEY_F2], find = ["Search the build menu", "Windows", ALL, KEY_SLASH],
 	chat = ["Write to the crew", "Crew", ALL, KEY_ENTER], talk = ["Talk", "Crew", ALL, KEY_N], tongue = ["Speak in another tongue", "Crew", ALL, KEY_K],
 	view = ["First or third person", "Screen", ALL, KEY_V], closer = ["Camera closer", "Screen", ALL, MOUSE_BUTTON_WHEEL_UP], farther = ["Camera farther", "Screen", ALL, MOUSE_BUTTON_WHEEL_DOWN], overview = ["Look from above", "Screen", ALL, KEY_TAB], bare = ["Hide the screen", "Screen", ALL, KEY_F1], picture = ["Save a picture", "Screen", ALL, KEY_F12],
 }
+## Where these came until 0.6.0. Whoever has put something of their own on the new key keeps both, see `read`.
+const BEFORE := {sneak = KEY_CTRL, roll = KEY_ALT, kneel = KEY_C}
 ## Second keys as the game comes. One of these gives way as soon as another action has it.
 const SECOND := {talk = MOUSE_BUTTON_XBUTTON1}
 const GROUPS := ["Moving", "Hands", "Building", "Vehicles and mounts", "Windows", "Crew", "Screen"]
 ## Held, not pressed: each of its keys is one key, never two together.
-const HELD := ["hit", "guard", "forward", "back", "left", "right", "run", "jump", "sneak", "kneel", "use", "throttle", "rein", "climb", "descend", "talk", "dye", "beckon"]
+const HELD := ["hit", "guard", "forward", "back", "left", "right", "run", "jump", "sneak", "kneel", "use", "throttle", "rein", "climb", "descend", "talk", "dye", "beckon", "map_in", "map_out"]
 ## Only asked for while held, so a press is never theirs.
-const POLLED := ["forward", "back", "left", "right", "run", "sneak", "kneel", "throttle", "rein", "climb", "descend", "talk"]
+const POLLED := ["forward", "back", "left", "right", "run", "sneak", "kneel", "throttle", "rein", "climb", "descend", "talk", "map_in", "map_out"]
 ## Never to be had: the way out of everything, the console, the window.
 const NEVER := [KEY_NONE, KEY_ESCAPE, KEY_QUOTELEFT, KEY_F11, KEY_META]
 const MOUSE := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB", MOUSE_BUTTON_WHEEL_UP: "WHEEL UP", MOUSE_BUTTON_WHEEL_DOWN: "WHEEL DOWN", MOUSE_BUTTON_XBUTTON1: "MOUSE 4", MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
@@ -71,7 +73,7 @@ static func down(a: String) -> bool: return codes(a).any(pressed)
 static func held_with(e: InputEventKey) -> int:
 	var m := (KEY_MASK_SHIFT if e.shift_pressed else 0) | (KEY_MASK_CTRL if e.ctrl_pressed or e.meta_pressed else 0) | (KEY_MASK_ALT if e.alt_pressed else 0)
 	var k := e.physical_keycode; return m & ~(KEY_MASK_SHIFT if k == KEY_SHIFT else KEY_MASK_CTRL if k == KEY_CTRL else KEY_MASK_ALT if k == KEY_ALT else 0)
-## The action a press is for, or "". Two keys together go first, then the key alone, so that Ctrl held to sneak blocks nothing.
+## The action a press is for, or "". Two keys together go first, then the key alone, so that Shift held to run blocks nothing.
 static func action(e: InputEvent) -> String:
 	if e is InputEventMouseButton:
 		for a: String in all(): if int(e.button_index) in codes(a) and not a in POLLED: return a
@@ -178,6 +180,7 @@ static func read(c: ConfigFile) -> void:
 		var x: Variant = c.get_value("keys", a); if x is int and known(a) and fits(a, x): _set_(a, x)
 	for a: String in c.get_section_keys("keys2") if c.has_section("keys2") else PackedStringArray():
 		var x: Variant = c.get_value("keys2", a); if x is int and known(a) and (x == 0 or x != code(a) and fits(a, x)): _set_(a, x, 1)
+	var theirs := BEFORE.keys().filter(func(a): return not own.has(a)); if theirs.any(func(a): return clash(a, code(a)) != ""): for a: String in theirs: own[a] = BEFORE[a]
 	for g: String in PADS:
 		var m := {}; for base: String in PADS[g]: var x: Variant = c.get_value("pad", g + "/" + base, ""); if x is String and x in PADS[g] and x != base: m[base] = x
 		var had := m.keys(); var gets := m.values(); had.sort(); gets.sort(); if had == gets: pads[g] = m   # each moved button takes the place of another

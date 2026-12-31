@@ -1,4 +1,4 @@
-<!-- from: scripts/tiers.gd scripts/sim/parts/trowel.gd scripts/client/features/trowel.gd Tiers.OF Tiers.WAYS Tiers.ROADS Tiers.FLEET Tiers.WORN -->
+<!-- from: scripts/tiers.gd scripts/sim/parts/trowel.gd scripts/client/features/trowel.gd Tiers.OF Tiers.WAYS Tiers.ROADS Tiers.FLEET -->
 # Tiers
 
 Most things you build come in tiers. A higher one does the same work better in the same place.
@@ -249,10 +249,6 @@ Harvesters and manna spires are raised by research alone. Learn it once and ever
 | Manna spire | II | [Deep drilling](research.md), 13 |
 
 <!-- /data -->
-
-## Water skins
-
-Water skins have three tiers as well. Each is made at the carpenter's shop after the one before it, and makes your water last longer. See [Gear](research.md#gear) and [Water](staying-alive.md#water).
 
 ## Tablets
 

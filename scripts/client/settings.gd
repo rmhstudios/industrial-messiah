@@ -9,19 +9,19 @@ signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
-enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
+enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
 const DEFS := {
-	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
+	upscaler = ["Upscaling", "Display", "opt", 1, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 1, 1, 0], "FSR 2.2 and MetalFX Temporal make thin lines shimmer. MetalFX needs a Mac."],
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
-	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "Up to four times as many pictures from the same graphics card. Best from 40 fps up without it."],
+	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "More pictures from the same graphics card. Pauses while they cannot come evenly, mostly on fast screens."],
 	swift = ["Low latency", "Display", "bool", false, [], [], "Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
-	aa = ["Edge smoothing", "Display", "opt", 0, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 0, 0, 0], "Leave off with FSR 2.2, which already does it."],
+	aa = ["Edge smoothing", "Display", "opt", 2, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 2, 2, 2], "Leave off with FSR 2.2, which already does it. TAA makes thin lines shimmer."],
 	bg = ["Limit to 15 fps in background", "Display", "bool", true, [], [], ""],
 	shadow = ["Shadow quality", "Lighting", "opt", 3, ["Off", "Low", "Medium", "High", "Ultra"], [0, 1, 2, 3, 4], ""],
 	shadow_dist = ["Shadow distance", "Lighting", "range", 260, [40, 600, 1], [60, 90, 160, 260, 420], ""],
@@ -46,15 +46,20 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Streams, partings of waters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
+	dabs = ["Paint texture", "World", "opt", Paint.OFF, ["Off", "Screen", "World"], [Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF], "Brush strokes over everything. Screen paints the whole picture, World the things themselves."],
+	wiggle = ["Wiggling outlines", "World", "bool", false, [], [], "Lines are drawn anew 8 times a second. Only on what is near, so nothing far away flashes."],
 	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
+	compass_turn = ["Compass turns with you", "Game", "bool", true, [], [], ""],
+	map_turn = ["Map turns with you", "Game", "bool", false, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Controls", "bool", false, [], [], ""],
+	run_press = ["Run", "Controls", "opt", 0, ["Hold", "Press"], [], "Press: until you stop or press it again."],
+	kneel_press = ["Kneel", "Controls", "opt", 0, ["Hold", "Press"], [], ""],
 	pad_sens = ["Stick sensitivity", "Controls", "range", 1.0, [0.2, 3.0, 0.01], [], ""],
 	pad_invert = ["Invert stick look", "Controls", "bool", false, [], [], ""],
 	pad_zone = ["Stick dead zone", "Controls", "range", 0.15, [0.05, 0.5, 0.01], [], "Raise it if the view drifts by itself."],
@@ -67,13 +72,14 @@ const DEFS := {
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
-	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
+	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
 	console = ["Developer console", "Game", "bool", true, [], [], "The key left of 1 opens it."],
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
 	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],
+	captions = ["Captions", "Sound", "bool", false, [], [], "Names the sounds that warn you, and where they come from."],
 	hush = ["Mute in background", "Sound", "bool", false, [], [], "You still hear the voices of your crew."],
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
@@ -106,19 +112,17 @@ func _ready() -> void:
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
 	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
+	elif preset >= 0: use_preset(preset, false, false)   # what a preset means may have changed with the version
 	apply()
 
-## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while, and `tongue` until Aramaic came.
-static func _carry(c: ConfigFile) -> void:
-	var b = c.get_value("options", "brush", -1); var x = c.get_value("options", "canvas", -1)
-	var t = c.get_value("options", "tongue", 0); if t is bool: c.set_value("options", "tongue", int(t))
-	if x is bool: c.set_value("options", "canvas", Paint.WORLD if x else Paint.OFF)
-	elif b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", Paint.WORLD if b > 0 else Paint.OFF); c.set_value("options", "fine", b > 1)
+## What older versions saved otherwise: `tongue` was a switch until Aramaic came.
+static func _carry(c: ConfigFile) -> void: var t = c.get_value("options", "tongue", 0); if t is bool: c.set_value("options", "tongue", int(t))
+## The paint texture was `brush` up to 0.5.1 and `canvas` up to 0.6.0, on by default: too restless a picture. What was saved under those names is let go on purpose, so that it is calm once for everybody.
 
 ## How the finished picture is painted, for every material of post.gdshader.
-func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.dabs == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
 ## How strongly things show strokes of their own: the global `strokes` of the surface shaders, see `apply`. Without the painter the picture stays bare.
-func strokes() -> float: return v.post if v.canvas == Paint.WORLD else 0.0
+func strokes() -> float: return v.post if v.dabs == Paint.WORLD else 0.0
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false
@@ -167,11 +171,10 @@ func put(k: String, val) -> void:
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
-	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
+	elif not DEFS[k][1] in ["Game", "Controls"]: rests = false; _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true, by_hand := true) -> void:
-	preset = i; auto = auto and not by_hand
+	preset = i; auto = auto and not by_hand; rests = false
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
-	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
 
 func apply() -> void:
@@ -181,22 +184,30 @@ func apply() -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
 	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
 	if not temp:
-		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
+		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if made() > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
 	cap(); get_window().content_scale_factor = v.ui; RenderingServer.global_shader_parameter_set("strokes", strokes())
 	changed.emit()
 
 ## The picture of the world: the window itself, or with frame generation one of its own. `shown` pictures come from each one that is drawn, see Between.
 var scene: Viewport; var shown := 1; var world_ms := 0.0
+var rests := false   ## frame generation pauses while its pictures cannot come evenly, see Pace
+## `gen` as it is carried out now.
+func made() -> int: return 0 if rests else int(v.gen)
+func rest(x: bool, why := "") -> void:
+	if rests == x: return
+	rests = x; print("GEN rests: " + why if x else "GEN goes on"); apply()
 func view(vp: Viewport) -> void:
-	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto or v.gen > 0); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
-	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if up > 0 or auto else v.scale)
+	# These two shift the picture by a part of a pixel from frame to frame and mix it with the ones before, but not where outlines are: those jump. At full size there is nothing to upscale, so nobody has to put up with that
+	var smooth: int = v.aa; if up in [2, 4] and v.scale >= 1.0 and not (auto or v.dynres): up = 0; smooth = 2 if smooth in [0, 3] else smooth
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if v.upscaler > 0 or auto else v.scale)
 	vp.fsr_sharpness = 0.3
-	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.aa] if v.aa < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.use_taa = v.aa == 3 and up != 2 and up != 4
-	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][v.aa - 4] if v.aa > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
+	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][smooth] if smooth < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = smooth == 3 and up != 2 and up != 4
+	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][smooth - 4] if smooth > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
 func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
 ## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame
@@ -220,7 +231,7 @@ func _calmer(x: bool) -> void: calm = x; cap()
 func cap() -> void:
 	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
 	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
-	Engine.max_fps = 15 if away and v.bg and not temp else n; NativeSwift.tune(v.swift and v.gen == 0, Engine.max_fps)
+	Engine.max_fps = 15 if away and v.bg and not temp else n; NativeSwift.tune(v.swift and made() == 0, Engine.max_fps)
 
 ## Dynamic resolution. Every change makes the engine rebuild its screen buffers, which is a hitch of its own, so there are
 ## few steps and they are taken rarely. Judged by graphics time, because a slower processor is not helped by fewer pixels.

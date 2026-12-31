@@ -1,27 +1,17 @@
 shader_type canvas_item;
 // The instruments. They move by themselves here, so a script only speaks up when a value changes.
-// 0 water in a glass tube, 1 blocks of a tally, 2 manna heaped in a hopper, 3 a paper strip that a needle writes on, 4 a sunk bar, 5 a tongue of flame, 6 a feather that fills from the quill
+// 1 blocks of a tally, 2 manna heaped in a hopper, 3 a paper strip that a needle writes on, 4 a sunk bar, 5 a tongue of flame, 6 a feather that fills from the quill
 uniform int kind = 0; uniform vec2 size = vec2(60.0); uniform float value = 1.0; uniform vec4 color : source_color = vec4(1.0); uniform float parts = 10.0;
 uniform float from = 0.0;   // paper: where the written part begins, 0..1
 uniform sampler2D grain_t : repeat_enable, filter_linear_mipmap;
 float oct(vec2 p, vec2 a, vec2 b, float c) { vec2 q = abs(p - (a + b) * 0.5) - (b - a) * 0.5; return max(max(q.x, q.y), (q.x + q.y + c) * 0.70711); }
-float cap(vec2 p, vec2 a, vec2 b) { float r = (b.x - a.x) * 0.5; vec2 q = p - (a + b) * 0.5; q.y = max(abs(q.y) - (b.y - a.y) * 0.5 + r, 0.0); return length(q) - r; }
 float fill(float d, float px) { return 1.0 - smoothstep(-0.5 * px, 0.5 * px, d); }
 vec3 sunk(vec3 c, float d, vec2 p, vec2 a, vec2 b, float px, inout float al) {   // an empty field with a plum line round it
 	float t = (p.y - a.y) / (b.y - a.y); float s = fill(d - 1.4, px); c = mix(c, vec3(0.228, 0.137, 0.286), s); al = max(al, s); return mix(c, mix(vec3(0.91, 0.87, 0.95), vec3(0.985, 0.965, 0.985), t), fill(d, px)); }
 float ink(float x) { return sin(x * 0.61) * 0.45 + sin(x * 1.37 + 1.0) * 0.35 + sin(x * 2.9 + 2.0) * 0.28; }
 void fragment() {
 	vec2 p = UV * size; float px = max(fwidth(p.y), 0.4); vec3 c = vec3(0.0); float al = 0.0; vec2 a = vec2(2.0); vec2 b = size - 2.0; float g = texture(grain_t, p / 260.0).r;
-	if (kind == 0) {
-		bool small = size.y < 52.0; float W = size.x - (small ? 2.0 : 14.0); float C = small ? 7.0 : 11.0; a = vec2(2.0, C - 4.0); b = vec2(W, size.y - C + 4.0); float d = cap(p, a, b); float u = (p.x - a.x) / (b.x - a.x); float round_ = sqrt(max(0.0, 1.0 - pow(u * 2.0 - 1.0, 2.0)));
-		al = fill(d - 1.4, px); c = vec3(0.228, 0.137, 0.286); vec3 glass = mix(vec3(0.80, 0.86, 0.95), vec3(0.965, 0.985, 1.0), round_ * 0.8);
-		float y = mix(small ? size.y - C : b.y - 3.0, small ? C : a.y + 5.0, clamp(value, 0.0, 1.0)) + sin(p.x * 0.35 + TIME * 1.7) * 0.7 + (1.0 - round_) * 1.0; float wet = smoothstep(y - 0.6, y + 0.6, p.y);
-		vec3 water = color.rgb * (0.80 + 0.26 * round_) * (1.08 - 0.20 * (p.y - y) / size.y); water += vec3(0.75, 0.95, 1.0) * 0.42 * (1.0 - smoothstep(0.0, 2.0, abs(p.y - y - 1.0)));
-		float bub = fract(p.y / 26.0 + TIME * 0.14); vec2 bp = vec2((u - 0.62 - 0.1 * sin(floor(p.y / 26.0 + TIME * 0.14) * 3.7)) * W, (bub - 0.5) * 26.0); water += vec3(0.4) * (1.0 - smoothstep(0.5, 1.5, abs(length(bp) - 1.5))) * smoothstep(0.0, 8.0, p.y - y);
-		vec3 in_ = mix(glass, water, value > 0.002 ? wet : 0.0); in_ += vec3(1.0, 0.95, 0.85) * (0.34 * exp(-pow((u - 0.24) * 13.0, 2.0)) + 0.10 * exp(-pow((u - 0.82) * 16.0, 2.0))); c = mix(c, in_, fill(d, px));
-		for (int i = 0; i < 2; i++) { float t = i == 0 ? 0.0 : size.y - C; float k = oct(p, vec2(0.0, t), vec2(W + 2.0, t + C), 2.5); float s = fill(k, px); al = max(al, s); vec3 cu = vec3(1.0, 0.84, 0.52) * (0.84 + 0.18 * round_) * (0.95 + 0.1 * g); cu *= 1.0 - 0.3 * (1.0 - smoothstep(0.6, 1.4, abs(p.y - t - C * 0.5))); c = mix(c, mix(cu, vec3(0.228, 0.137, 0.286), smoothstep(-1.3, -0.5, k)), s); }
-		for (int i = 0; i <= (small ? -1 : 8); i++) { float t = mix(size.y - 14.0, 14.0, float(i) / 8.0); float l = i % 4 == 0 ? 8.0 : 4.5; float s = fill(max(abs(p.y - t) - 0.75, max(W + 4.0 - p.x, p.x - W - 4.0 - l)), px); c = mix(c, vec3(0.43, 0.345, 0.52), s); al = max(al, s); }
-	} else if (kind == 1) {
+	if (kind == 1) {
 		float w = (b.x - a.x) / parts; float i = clamp(floor((p.x - a.x) / w), 0.0, parts - 1.0); vec2 q0 = vec2(a.x + i * w + 1.0, a.y); vec2 q1 = vec2(a.x + (i + 1.0) * w - 1.0, b.y); float d = oct(p, q0, q1, 3.0); c = sunk(c, d, p, q0, q1, px, al);
 		float k = clamp(value * parts - i, 0.0, 1.0); float dd = max(oct(p, q0 + 1.0, q1 - 1.0, 3.0), p.x - mix(q0.x, q1.x, k)); float t = (p.y - a.y) / (b.y - a.y); c = mix(c, color.rgb * (0.92 + 0.12 * g) * (1.08 - 0.12 * t) + 0.12 * (1.0 - smoothstep(0.0, 1.2, abs(p.y - a.y - 1.8))), fill(dd, px) * step(0.001, k));
 	} else if (kind == 2) {

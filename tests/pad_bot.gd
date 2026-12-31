@@ -48,7 +48,7 @@ func title() -> void:
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
 	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); check("left switches it off", not Settings.v.invert)
-	await times("down", 5); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
+	await times("down", 7); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
 	var site = load("res://tests/site_double.gd").new(); var real := [m.me, m.there]; m.me = site; m.there = site; site.be("in"); await go("Worlds", "up"); await press("a"); await wait(0.2); check("the worlds", m.page == "worlds" and shows("The Long River"))
@@ -85,7 +85,6 @@ func body() -> void:
 	await press("right"); check("shield asked for", w.me().get("shield_on", false)); await press("right")
 	var o = w.terrain.ores.filter(func(x): return x.item == "ore_fe")[0]; p.pos = w.terrain.at(o.pos); p.weapon = 2; await wait(0.3); ev("rt", true); var dug := await until(func(): return w.pack_load() >= 5, 15.0); check("dig: pack %d" % w.pack_load(), dug and p.anim & 31 == Figures.MINE); ev("rt", false); await wait(0.2); check("letting go stops", not p.lmb)
 	p.pos = w.terrain.at(Vector2(0, 13)); p.yaw = 0.0; p.pitch = -0.1; await wait(0.4); check("prompt shows the button", w.hud.prompt_b.visible and not w.hud.prompt_k.visible); await press("x"); await wait(0.6); check("X unloads", w.pack_load() == 0)
-	axis("ly", 0.0); await wait(0.5); p.pos = w.terrain.at(Vector2(0, 60)); p.yaw = PI; var me: Sim.P = Net.sim.players[w.my_id]; me.water = 10.0; await wait(0.6); axis("ly", -1.0); await press("l3"); await wait(0.8); check("too thirsty to run: %.1f m/s" % p.ground_speed, p.ground_speed > 3.0 and p.ground_speed < 5.0); axis("ly", 0.0); me.water = 100.0; await wait(0.5)
 
 func fight() -> void:
 	var p := w.player; p.weapon = 0; await press("y"); check("Y draws the sword", p.weapon == 1); var front := p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0
@@ -116,7 +115,7 @@ func building() -> void:
 func windows() -> void:
 	ev("back", true); await frames(2); ev("rt", true); await frames(3); check("View and RT: talk, and no throttle", Pad.held("talk") and Pad.trigger("rt") == 0.0); ev("back", false); await frames(3); check("still talking with View let go, no map", Pad.held("talk") and w.hud.win == null); ev("rt", false); await frames(3); check("RT up ends it", not Pad.held("talk"))
 	var z: int = Settings.v.tongue; await chord("b"); check("View and B: the tongue of angels", Settings.v.tongue != z); await chord("b")
-	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.map_zoom, hud.map_zoom > 1.5); var m: Vector2 = hud.map_at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.map_at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
+	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.chart.zoom, hud.chart.zoom > 1.5); var m: Vector2 = hud.chart.at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.chart.at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
 	var seen := []
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
 	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)
@@ -129,7 +128,7 @@ func windows() -> void:
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
-	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await plans(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("View and Y: everything on screen", hud.root.visible and hud.whole()); await chord("y"); check("again: interface away", not hud.root.visible); await chord("y")
 
 ## The chronicle and one page of it: B takes away the page first, then the window.
@@ -148,6 +147,15 @@ func herd(hud) -> void:
 	var f := w.feature("beasts"); var b: Beasts = Net.sim.parts.beasts; b.asks.lamb = [w.my_id, 40.0]; hud.close(); await wait(0.2); f._open("lamb"); await frames(3); check("a name is written with the controller", f.open_ and Pad.typing()); await press("a"); await press("start"); await wait(0.3); check("too short: the field stays, and can be used", f.open_ and Pad.root() == f.plate and f.plate.is_ancestor_of(Pad.at)); await go(f.edit.text, "left"); await press("a"); check("the letters again", Pad.typing()); await press("a"); await press("start"); await wait(0.3)
 	check("named: %s" % [b.given], b.given.has("lamb") and not f.open_ and w.player.control and Pad.root() == null); b.asks.hart = [w.my_id, 40.0]; f._open("hart"); await frames(3); await press("b"); await wait(0.3); check("B lets go of it", not f.open_ and w.player.control and not Pad.typing() and not b.asks.has("hart"))
 	await press("start"); await wait(0.2); check("Beasts", await in_menu("Beasts", "Journal")); await press("a"); await wait(0.4); check("opens", hud.tab == "beasts" and Pad.at != null); check("reach the button", await go("Take the name away")); await press("a"); await wait(0.4); check("the name is gone", b.given.is_empty() and hud.tab == "beasts"); await press("b"); check("B closes the beasts", hud.win == null and w.player.control)
+
+## The plans of the temple: a gift, the pack and the pilgrims by the highlight alone.
+func plans(hud) -> void:
+	var s := Net.sim; var t: Temple = s.parts.temple; var f := w.feature("temple"); var was: Vector3 = w.player.pos; var b := Stage.temple(s); if b == null: check("room for the temple", false); return
+	t.stage = 1; t.given = ["feet"]; t._look(); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); f.hello(t.state()); var d := Temple.desk(b); w.player.pos = w.terrain.at(d + (d - b.center()).normalized() * 2.0); s.players[w.my_id].pos = w.player.pos; s.players[w.my_id].pack = {gear = 7}; w.my_stat()[3] = {gear = 7}
+	hud.open("temple"); await wait(0.3); var on := func(what: String) -> bool: return is_instance_valid(Pad.at) and Pad.at.get_meta("what", "") == what
+	check("the plans open on what one came for: %s" % words(Pad.at), Pad.at != null and words(Pad.at) == "Hand over your pack"); await press("a"); await wait(0.2); check("handed over", t.have.get("gear") == 7 and s.players[w.my_id].pack.is_empty())
+	for i in 8: if not on.call("storehouse"): await press("right" if i < 2 else "up")
+	check("the highlight gets to a gift", on.call("storehouse")); await press("a"); await wait(0.3); check("chosen, and the highlight stays there", t.next == "storehouse" and on.call("storehouse")); await press("b"); await wait(0.2); check("B closes the plans", hud.win == null); w.player.pos = was; await wait(0.2)
 
 ## What you look like, by the controller alone.
 func mirror(hud) -> void:

@@ -75,7 +75,7 @@ func _values(e: Dictionary, dt: float, push: Vector3) -> void:
 	var by: Dictionary = g if g else e; var cap: float = (Data.GIANTS[by.sub] if Data.GIANTS.has(by.sub) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
 	var near := 0.0; for o in w.ents.view.values(): if o.kind == "worm" and not Brood.ours(o.sub) and o.state != "pen": near = maxf(near, 1.0 - o.pos.distance_to(p.vpos) / (520.0 if o.sub == "old" else 340.0))
 	var work := clampf(absf(th) * 0.45 + float(p.dig) * 0.35 + absf(p.vspd) / c.top * 0.15 + (up * 0.25 + 0.3 if air else 0.08) + (0.15 if g else 0.0), 0.0, 1.0); var high: float = hull_high(e)
-	var v := {breath = e.get("breath", 1.0), speed = clampf(absf(p.vspd) / top, 0.0, 1.05), power = work, hull = clampf(e.hp, 0.0, 1.0), water = clampf(w.my_stat()[6] / 100.0, 0.0, 1.0), spice = w.spice.nat.rich_at(nose) if not air else 0.0, alt = clampf(high / 160.0, 0.0, 1.05), climb = clampf(0.5 + (_v.y if air else 0.0) / 36.0, -0.02, 1.02), load = (0.25 + 0.6 * full + 0.1 * float(p.dig) if e.kind != "airlifter" else (e.get("dock", 0.0) * (0.55 + 0.35 * full))),
+	var v := {breath = e.get("breath", 1.0), speed = clampf(absf(p.vspd) / top, 0.0, 1.05), power = work, hull = clampf(e.hp, 0.0, 1.0), spice = w.spice.nat.rich_at(nose) if not air else 0.0, alt = clampf(high / 160.0, 0.0, 1.05), climb = clampf(0.5 + (_v.y if air else 0.0) / 36.0, -0.02, 1.02), load = (0.25 + 0.6 * full + 0.1 * float(p.dig) if e.kind != "airlifter" else (e.get("dock", 0.0) * (0.55 + 0.35 * full))),
 		hold = full, left = clampf(th - st * 0.8, -1.0, 1.0), right = clampf(th + st * 0.8, -1.0, 1.0), throttle = th, steer = st, lift = up, dig = 1.0 if p.dig else -1.0, hook = 1.0 if g else -1.0, stick_x = st, stick_y = th, go = maxf(th, 0.0), back = maxf(-th, 0.0)}
 	if air: v.steer = clampf(_spin * 0.9 + st * 0.4, -1.0, 1.0); v.go = clampf(-_spin, 0.0, 1.0); v.back = clampf(_spin, 0.0, 1.0)
 	for i in 4: v["engine%d" % i] = clampf(work * 1.6 - 0.8, -1.0, 1.0)
@@ -111,9 +111,9 @@ func _move(tilt: Basis, hy: float, dt: float, push: Vector3) -> void:
 				if id != "stick": m.basis = Basis(Vector3.RIGHT, r)
 			"w": m.basis = Basis(c.wheel, _x.steer.x * (0.95 if kind != "airlifter" else 0.7))
 			"p": m.basis = Basis(Vector3.RIGHT, -0.30 * _x["go" if id == "r" else "back"].x)
-	for k in ["f_hold", "f_hold2", "f_hold3", "f_water", "f_breath"]:
+	for k in ["f_hold", "f_hold2", "f_hold3", "f_breath"]:
 		if not _part.has(k): continue
-		var q: float = _x.water.x if k == "f_water" else (_x.breath.x if k == "f_breath" else _x.hold.x); var parts := 3.0 if _part.has("f_hold3") else (2.0 if _part.has("f_hold2") else 1.0); if k.begins_with("f_hold"): q = clampf(q * parts - (0.0 if k == "f_hold" else float(k.right(1)) - 1.0), 0.0, 1.0)
+		var q: float = _x.breath.x if k == "f_breath" else _x.hold.x; var parts := 3.0 if _part.has("f_hold3") else (2.0 if _part.has("f_hold2") else 1.0); if k.begins_with("f_hold"): q = clampf(q * parts - (0.0 if k == "f_hold" else float(k.right(1)) - 1.0), 0.0, 1.0)
 		_part[k].visible = q > 0.004; _part[k].basis = Basis.from_scale(Vector3(1, maxf(q, 0.004), 1))
 	if _part.has("ball"): _part.ball.basis = tilt.inverse()
 	if _part.has("card"): _part.card.basis = Basis(Vector3.UP, -hy)

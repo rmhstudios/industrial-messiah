@@ -33,7 +33,7 @@ func guess(q: int) -> void:
 	for id in ids:
 		var b: Factory.B = w.fac.all.get(id)
 		if b == null or b.type in ["hub", "hatch"] or Undo.held(w.fac, b) != "" or b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y): continue
-		rows.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, b.tier]); w.guess._spend(q, Factory.worth(b, w.covenant), 0.0, -1); w.guess._gone(q, b)
+		rows.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, b.tier]); w.guess._spend(q, w.back(Factory.worth(b, w.covenant)), 0.0, -1); w.guess._gone(q, b)
 	if rows: _kept[q] = rows
 ## The host's word on undo `q`: what it did not take stands again.
 func _restore(q: int, gone: Array) -> void:

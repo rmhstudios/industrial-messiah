@@ -373,7 +373,7 @@ static func _ping() -> void:
 static func _pause(what: String, x: bool) -> void:
 	var w := world(); if w == null or w.hud == null: say(LOST % what, "warn")
 	elif Net.online or Net.sim == null: say("Only alone can time stand still", "warn")
-	elif w.hud.frozen != x: w.hud._freeze(x); say("Paused" if x else "Unpaused")
+	elif w.hud.frozen != x: w.hud.waits = false; w.hud._freeze(x); say("Paused" if x else "Unpaused")
 
 # ---------------------------------------------------------------- views
 ## Sounds whose files still have an old name.

@@ -10,11 +10,11 @@ tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
-tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit with main merged in: CI only builds, this writes into the pull request that the tests pass
+tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
-tests/balance.sh               # campaign length for one person and groups of 2, 4 and 8, must stay 30 to 75 h
-tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
+tests/balance.sh               # by hand only, never needed for a merge: a bot plays the campaign for one person and groups of 2, 4 and 8 and says how long it takes. No length is wrong
+tests/balance.sh covenants     # the second garden with each covenant, alone and as four, compared with the others. `all`: every order of the fruit
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
@@ -44,7 +44,7 @@ tests/discord.sh               # the Discord status in every situation, with rea
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `readout` what is said of machines you look at, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `along` friends on everything that takes them, `village` the deck of the Behemoth, `tower` the Tower of Babel from its foot to heaven, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -104,7 +104,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `generator`, `reactor` | burning bush, pillar of fire |
 | `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
 | `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
-| `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `bile`, `tooth` | serpent gall, serpent scale |
 | `garage` | Ark, where harvesters come from |
 | `ark`, `hatch` (part `flood`) | gopher ark, always both words |
 | `track`, `beacon`, `stop` | golden track, signal lamp, chariot stop |
@@ -118,7 +118,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/NETWORKING.md`.
-3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
+3. **Numbers go in `data.gd`.**
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
 6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
@@ -128,7 +128,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
-13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release `latest`, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, together with `config/version` in `project.godot`: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number. Main has to work at any time all the same. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players. Who raises `Data.VERSION` calls that row by the new number, and the menu shows it once after the update.
+13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release *Latest build from main*, whose tag is `main-` and the commit, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, together with `config/version` in `project.godot`: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players. Who raises `Data.VERSION` calls that row by the new number, and the menu shows it once after the update.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
 ## The wiki
@@ -140,7 +140,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it.
 4. **Never write down by hand what `data.gd` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
 5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
-6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh`, which `tests/all.sh` runs before every merge, fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
+6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh` fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.
 
 The [wiki on GitHub](https://github.com/rmhstudios/industrial-messiah/wiki) is a copy: `.github/workflows/wiki.yml` writes it anew from `docs/wiki` after every merge that touches a page. Never edit it over there, the next copy writes over it.
 
@@ -151,6 +151,34 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
 - **Merged means gone.** Once the pull request is merged, delete its branch on the remote: `git push origin --delete NAME`. Look first that nothing was pushed to it after the merge.
 - **More work after the merge gets a new branch** with a name of its own, off a fresh `origin/main`: `git fetch origin main && git switch -c NAME --no-track origin/main`. Never go on with the merged one.
+
+## Pull requests
+
+- **Small, and whole in itself.** One feature, one fix or one step of a feature, off a fresh `origin/main` and back into `main` as soon as it is done, best on the same day. A pull request that changes the rules and also tidies up elsewhere is two.
+- **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
+- **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
+- **Test before you open it.** Commit, then `tests/all.sh --mine`: it runs here exactly those tests that CI will run for your branch, and none twice that passed with the same files. Open the pull request once all of them pass, and say so in it. The same before every later push. CI is there to confirm, not to find out: each red run costs everybody machines and you another commit.
+- **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
+- **Merging is putting it into the merge queue.** Once `ci-passed` is green and nothing conflicts: `gh api -X PUT repos/rmhstudios/industrial-messiah/pulls/N/ccr/auto_merge -f merge_method=merge`, or the button *Merge when ready*. The queue builds and tests `main` with your change and with those ahead of it, and `main` then moves to exactly that. Every other way is refused. Look afterwards whether it is in: a pull request that fails there drops out, and then it does not get along with what came in before it. Mend that, do not just queue it again.
+- **`main` has moved? That alone is no reason to do anything.** The queue tests the mix. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
+- **Something is broken in `main` all the same?** Then no test sees it. The mend brings the test that would have, or the missing file in the row of one that is there.
+
+## Checks in CI
+
+- **A test runs when its files have changed, and then it decides.** Every suite is a row in `tests/all.sh` with the files it depends on. If your change touches one of them, or the suite's own script, CI runs it, and nothing is merged while it is red. Else it is skipped. `tests/all.sh --mine` runs the same ones on your machine.
+- **Mind the list of files.** It names what the suite puts to the test, not all that it loads. Too wide, and it runs for nothing. Too narrow, and a fault gets through. New code that a suite is about goes into its row in the same pull request.
+- **What it guards must be worth a merge.** The game could not be started, played alone or together, saved or updated without it, or only far worse. A check for anything less stays out of `tests/all.sh`.
+- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, shared out over more machines or taken out.
+- **About one thing.** Its name says what is broken when it is red. Two things are two rows.
+- **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
+- **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
+
+## Releases
+
+- **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. It goes through the merge queue like any other. Once it is in, *Publish* puts the files that were built and tested there on the Releases page, a few minutes later, and the tag `v1.2.3` on that commit. Nothing is built or tested again. If that number has no tag after the run of *Publish*, look there for why.
+- **No tag by hand.** It publishes nothing, and it keeps that number from ever going out.
+- **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 
 ## Who does the work
 

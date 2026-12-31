@@ -25,7 +25,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return act == "sample"
 func _sample(p: Sim.P, k: String) -> void:
 	if not at.is_finite() or not Data.ITEMS.has(k) or k in Data.SPOILS or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
-	var now := s.price(k); var to := lifted(now, s.value(k), s.cost_mul(), s.players.size())
+	var now := s.price(k); var to := lifted(now, s.value(k) * minf(1.0, s.season(k)), s.cost_mul(), s.players.size())
 	if to <= now * 1.0001: s.toast("It cannot sell for more", "bad", p.peer); return
 	p.pack[k] -= C.sample; if p.pack[k] <= 0: p.pack.erase(k)
 	s.glut[k] = s.glut.get(k, 0.0) - s.depth(k) * log(to / now); last = k
@@ -44,7 +44,7 @@ func _look() -> void:
 	for i in TRIES:
 		var k := _next + camps * 131 + s.seed % 4096; _next += 1
 		var q := h + Vector2.from_angle(k * 2.399963) * lerpf(C.near, C.far, fposmod(k * 0.7548777, 1.0)); if not _good(q): continue
-		if camps == 0: s.toast("Merchants are here: %d of one thing lifts its price" % C.sample)
+		if camps == 0: s.toast("Merchants are here: %d of one thing lifts its price" % C.sample, "info", 0, q)
 		camps += 1; _pitch(q); return
 	if _next % GIVE_UP == 0: _from = Vector2.INF
 func _good(q: Vector2) -> bool:

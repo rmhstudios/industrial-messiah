@@ -39,7 +39,7 @@ static func between(a: Vector2, b: Vector2, at: Vector2, wide: float) -> bool:
 # ---------------------------------------------------------------- what the other rules ask
 func dry(at: Vector2) -> bool: return on.has("waters") and between(on.waters.a, on.waters.b, at, D.waters.wide)
 func under(at: Vector2) -> bool: return on.has("cloud") and on.cloud.at.distance_to(at) <= D.cloud.wide
-func by_rock(at: Vector2) -> bool: return on.has("rock") and on.rock.at.distance_to(at) <= D.rock.drink
+func by_rock(at: Vector2) -> bool: return on.has("rock") and on.rock.at.distance_to(at) <= D.rock.near
 func mod(key: String) -> float: return STILL if key == "day" and on.has("sun") else 1.0
 ## Under the cloud serpents hear nothing but giants and a ram's horn.
 func hidden(l: Array) -> Array: return l if not on.has("cloud") else l.filter(func(n): return n[1] >= D.cloud.loud or not under(n[0]))
@@ -105,8 +105,8 @@ func leader() -> Sim.P:
 		if p.name == on.cloud.who: return p
 		var d := p.p2().distance_to(on.cloud.at); if d < near: near = d; best = p
 	return best
-## After `Sim._suits`, which knows of neither. The rock gives water also while the rivers are blood.
-func second() -> void: for p: Sim.P in s.players.values(): p.shade = p.shade or under(p.p2()); p.well = p.well or by_rock(p.p2()) and s.afoot(p)
+## The rock heals whoever stands near, also right after a blow and while the rivers are blood.
+func second() -> void: for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and by_rock(p.p2()): p.hp = minf(Data.PLAYER_HP, p.hp + D.rock.mend)
 
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary:

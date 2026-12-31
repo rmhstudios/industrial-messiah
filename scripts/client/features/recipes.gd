@@ -70,7 +70,7 @@ func _recipe(k: String) -> Control:
 	else: l.free()
 	return p
 func _dug(k: String) -> Control:
-	var d: Dictionary = Data.BUILDINGS[k]; var p := UI.card(8); var v := UI.v(0); p.add_child(v); var r := UI.h(10); v.add_child(r); r.add_child(_house(k, 48)); r.add_child(UI.label(d.name, 15)); r.add_child(UI.gap()); r.add_child(UI.label("%s / min" % num(d.rate), 14, UI.DIM)); var l := _lacks(d, w.may_build(k)); if l.text: v.add_child(l)
+	var d: Dictionary = Data.BUILDINGS[k]; var p := UI.card(8); var v := UI.v(0); p.add_child(v); var r := UI.h(10); v.add_child(r); r.add_child(_house(k, 48)); r.add_child(UI.label(d.name, 15)); r.add_child(UI.gap()); r.add_child(UI.label("%s / min" % num(d.rate * Reckon.hard(item)), 14, UI.DIM)); var l := _lacks(d, w.may_build(k)); if l.text: v.add_child(l)
 	else: l.free()
 	return p
 func _uses() -> void:

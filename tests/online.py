@@ -1,6 +1,6 @@
 """What tests/online.sh runs: a stand-in for RMH Studios (sign in, the worlds, who hosts) and for its crossing, by the contract in docs/NETWORKING.md, and real
 games that play against them. Each scene has its own of all of it, so they run side by side. `online.py PORT [scene ...]`, `online.py browse URL` is the browser."""
-import base64, hashlib, hmac, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import atexit, base64, hashlib, hmac, json, os, re, secrets, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('=')
 def token(d, key): p = b64(json.dumps(d).encode()); return p + '.' + b64(hmac.new(key.encode(), p.encode(), 'sha256').digest())
@@ -24,7 +24,7 @@ class Site:
     def __init__(s, port, ttl=3600):
         s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.room = {}, False, False, 0, 1000; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
-        s.crossing = Crossing(port + 1, s.secret); site = s
+        s.crossing = RealCrossing(port + 5000, s.secret) if os.environ.get('CROSSING') else Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
             def log_message(s, *a): pass
@@ -186,7 +186,7 @@ class Site:
 class Crossing:
     """All goes through here, and nobody is told where the other is."""
     def __init__(s, port, secret):
-        s.port, s.secret = port, secret; s.main = s.bind(port); s.hosts, s.lines, s.passed, s.wrong = {}, {}, 0, 0; threading.Thread(target=s.run, daemon=True).start()
+        s.port, s.secret = port, secret; s.main = s.bind(port); s.hosts, s.lines, s.passed, s.wrong, s.deaf = {}, {}, 0, 0, ''; threading.Thread(target=s.run, daemon=True).start()
     def bind(s, p): u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(('127.0.0.1', p)); return u
     def run(s):
         while True:
@@ -202,6 +202,7 @@ class Crossing:
         rm = b[:4] == b'RMHX'
         if u is s.main:
             assert rm; k, t = chr(b[4]), b[5:]
+            if k in s.deaf: return
             if k == 'L': [l.update(ok=True) for l in s.lines.values() if l['port'] == int.from_bytes(t[:2], 'big') and len(t) == 2]; return
             d = opened(t.decode(), s.secret); at = (d['w'], d['e'])
             if k == 'H': assert d['r'] == 'host'; s.hosts.setdefault(at, {})['ctl'] = a; u.sendto(b'RMHXh', a)
@@ -219,6 +220,14 @@ class Crossing:
             return
         to = l['h'] if a == l['g'] else l['g'] if a == l['h'] else None
         if to: u.sendto(b, to); s.passed += len(b)
+
+class RealCrossing:
+    """The very service that runs at the site, built from web-rs/crates/crossing there: CROSSING=/path/to/rmh-crossing. Its lines take the ports after its own."""
+    def __init__(s, port, secret):
+        s.port = port; s.lines = {}; s.wrong = 0
+        s.p = subprocess.Popen([os.environ['CROSSING']], env={**os.environ, 'CROSSING_SECRET': secret, 'CROSSING_PORT': str(port), 'CROSSING_LINES': '20', 'CROSSING_BIND': '127.0.0.1', 'CROSSING_HEALTH_PORT': str(port)}); atexit.register(s.p.kill)
+    @property
+    def passed(s): return json.load(urllib.request.urlopen(f'http://127.0.0.1:{s.port}/health', timeout=5))['bytes']
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); GODOT = os.environ.get('GODOT', 'godot')
 class Game:
@@ -357,6 +366,13 @@ def line(s):
     s.ok(all(l['h'] and l['g'] for l in s.crossing.lines.values()), 'both ends have said who they are'); n = s.crossing.passed; adam('leave'); after = s.together([eve], 40, 'handed over through the crossing'); s.same(before[1:], after, 'by the line'); r = adam('enter', dict(id=w['id'])); s.ok(r.get('role') == 'guest', 'and back in on another line'); adam('stands', 60000); s.together([adam, eve], 20, 'two again')
     s.till(lambda: sorted(adam('state')['folk']) == ['u_adam', 'u_eve'], 5, 'the owner knows who is who'); s.ok(eve('state')['part'] == 'host', 'though she hosts'); adam.on('ban', w['id'], 'u_eve', True); s.together([adam], 40, 'he shuts her out, and holds it himself'); s.till(lambda: 'shut you out' in eve('state')['note'], 10, 'she reads why')
 
+def blocked(s):
+    if os.environ.get('CROSSING'): return
+    adam, eve = s.crew('Adam', 'Eve'); s.crossing.deaf = 'HG'; w = adam.on('create', 'Shut', 'unlisted', '')['world']; adam('enter', dict(id=w['id'])); adam('stands', 60000)
+    s.till(lambda: 'the crossing does not answer' in adam.log(), 20, 'the host hears that nobody can join'); r = eve('enter', dict(code=w['code'])); s.ok('server that connects players does not answer' in r.get('error', '') and r.get('code') == 'no_way', f'nothing gets through: {r}'); s.ok(not eve('state')['part'], 'and she is out again')
+    s.crossing.deaf = 'H'; r = eve('enter', dict(code=w['code'])); s.ok('has no line to the server' in r.get('error', ''), f'only the host does not get through: {r}')
+    s.crossing.deaf = ''; time.sleep(1.5); r = eve('enter', dict(code=w['code'])); s.ok(r.get('role') == 'guest', f'open again, and she is in: {r}'); eve('stands', 60000); s.together([adam, eve], 20, 'two in one garden')
+
 def two(s):
     adam, eve = s.crew('Adam', 'Eve'); s.play(adam, eve); s.places([adam, eve]); s.together([adam, eve], 10, 'built'); n = len(s.site.puts); adam('save'); s.till(lambda: len(s.site.puts) > n, 15, 'saved'); adam.kill(signal.SIGSTOP); s.till(lambda: eve('state')['part'] == 'host', 60, 'the host stands still for long, Eve takes over'); s.together([eve], 20, 'she plays on')
     adam.kill(signal.SIGCONT); adam('save'); s.together([adam, eve], 40, 'he wakes up, is not the host any more and joins her'); s.ok(any(l[1] == 'adam' and l[-1] == 'refused' for l in s.site.log), 'the site took nothing from him'); s.ok(eve('state')['part'] == 'host', 'she still is')
@@ -370,7 +386,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     for g, n in ((adam, 'Eden'), (eve, 'Nod')): s.ok(g('local', n) == '', n); s.ok(g('harbour', G), f'{n} has a harbour')
     see = lambda g: g('ships'); a = s.till(lambda: see(adam).get('code'), 30, 'Adam has a code'); s.till(lambda: see(eve).get('code'), 30, 'Eve too'); eve('send', 'ship_friend', ['nonsense']); time.sleep(1); s.ok(not see(eve)['friends'], 'a wrong code'); eve('send', 'ship_friend', [a.replace('-', ' ').lower()])
     f = s.till(lambda: see(adam)['friends'] and see(eve)['friends'], 20, 'friends on both sides'); to = see(adam)['friends'][0]['id']; frm = see(eve)['friends'][0]['id']; mine = lambda g, side: next((v for v in see(g)['voyages'] if v['side'] == side and v['id'] not in see(g)['landed']), None)
-    def total(k): return sum(sum(see(g)[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for g in (adam, eve))
+    def total(k): return sum(sum(q[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for q in (see(adam), see(eve)))   # one look at each: goods are carried from one place to the other all the time
     adam('send', 'ship_send', [to, dict(plate=300), dict(glass=200)]); s.till(lambda: see(adam)['storage']['plate'] == 700, 5, 'loaded'); v = s.till(lambda: (lambda v: v if v and v['wait'] == 0 else None)(mine(eve, 'to')), 40, 'it lies at Eve\'s quay'); s.ok(v['take'] == dict(plate=300), f'{v}')
     eve('send', 'ship_answer', [v['id'], v['rev'], 'offer', dict(plate=300), dict(glass=100)]); s.till(lambda: see(eve)['storage']['glass'] == 900, 5, 'she offers half and sets it aside'); v = s.till(lambda: (lambda v: v if v and v['turn'] == 'from' else None)(mine(adam, 'from')), 40, 'Adam reads it')
     s.site.gone = True; adam('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: see(eve)['lying'].get('plate', 0) + see(eve)['yard'].get('plate', 0) == 300, 40, 'agreed though the answer was lost: the plates are hers'); s.till(lambda: see(adam)['lying'].get('glass', 0) + see(adam)['yard'].get('glass', 0) == 100, 40, 'and the glass is his')
@@ -381,7 +397,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     eve('send', 'ship_answer', [v['id'], v['rev'], 'end', {}, {}]); s.till(lambda: see(adam)['storage']['wire'] == 1000, 40, 'sent back: all of it is in his stores again'); s.till(lambda: not s.site.ships, 40, 'and forgotten')
     # the save that knew of the last ship is undone: a copy of the world is opened
     adam('send', 'ship_send', [to, dict(wire=100), {}]); v = s.till(lambda: mine(eve, 'to'), 40, 'another gift'); s.till(lambda: mine(eve, 'to')['wait'] == 0, 20, 'there'); v = mine(eve, 'to'); eve('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: not s.site.ships, 60, 'taken'); s.ok(total('wire') == 2000 and total('plate') == 2000 and total('glass') == 2000, 'all is still there once')
-    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; time.sleep(8); s.site.down = False; s.ok(see(adam)['trouble'] != '', 'no line, and the window says so'); s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
+    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; s.till(lambda: see(adam)['trouble'] != '', 40, 'no line, and the window says so'); s.site.down = False; s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
 
 def away(s):
     adam, eve = s.crew('Adam', 'Eve'); s.ok(adam('local', 'Old garden') == '', 'a garden of his own'); adam('build', 'belt1', 12, 12); time.sleep(0.5); old = adam('state'); adam('stop')
@@ -391,14 +407,17 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 1, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:
             with lock:
                 if not todo: return
                 i, n = todo.pop(0)
-            s = Scene(n, port + 30 * i, top)
+            try: s = Scene(n, port + 30 * i, top)
+            except OSError as e:   # such as somebody else on its port
+                with lock: bad += 1; print(f'{n}: FAILED, it could not start: {e}', flush=True)
+                continue
             try: globals()[n](s)
             except Exception as e: import traceback; s.ok(False, f'broke off: {e!r}'); traceback.print_exc()
             s.end(); l = [x for x in s.said if not x.startswith('ok') or os.environ.get('LOUD')] 

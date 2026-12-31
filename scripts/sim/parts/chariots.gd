@@ -75,8 +75,8 @@ static func named(v: Variant, old: String) -> String:
 	var n := Pattern.clean(v.replace("{", "").replace("}", "") + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
 ## A chariot and its first cart. `k`: what building costs just now, see `Sim.mod`.
 static func price(k: float, covenant := "") -> Dictionary:
-	var d := Data.chariot(covenant); var cost: Dictionary = d.cost.duplicate(); for i in d.cart_cost: cost[i] = cost.get(i, 0) + d.cart_cost[i]
-	return Data.scaled(cost, k)
+	var d := Data.chariot(covenant); var cost := Data.scaled(d.cost, k).duplicate(); var cart := Data.scaled(d.cart_cost, k); for i in cart: cost[i] = cost.get(i, 0) + cart[i]
+	return cost
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d := Data.chariot(s.covenant); var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
@@ -97,7 +97,7 @@ func _add(name: String, carts: int) -> Dictionary:
 	list.append(c); _show(c); return c
 ## Taken apart, and what it cost goes back into the stores.
 func sell(c: Dictionary) -> void:
-	var d := Data.chariot(s.covenant); s.refund(d.cost); for i in c.carts: s.refund(d.cart_cost)
+	var d := Data.chariot(s.covenant); s.refund(s.back(d.cost)); for i in c.carts: s.refund(s.back(d.cart_cost))
 	_apart(c)
 ## Taken apart. Its load goes into the stores, over the limit if need be.
 func _apart(c: Dictionary) -> void:
@@ -108,7 +108,7 @@ func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials", "bad", p.peer); return
 	if not s.fac.rails.carts(c.id, n): s.toast("Track behind too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
-	s.refund(Data.chariot(s.covenant).cart_cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
+	s.refund(s.back(Data.chariot(s.covenant).cart_cost)); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
 	for k in c.load.keys():
 		var over := mini(_sum(c.load) - _cap(c), c.load[k]); if over <= 0: continue
 		s.refund({k: over}); c.load[k] -= over; if c.load[k] == 0: c.load.erase(k)
@@ -160,7 +160,7 @@ func _strike() -> void:
 ## A serpent had it between its teeth, and let go.
 func bitten(e: Sim.Ent) -> void:
 	var c := of(e.id); if c.is_empty() or c.low > 0.0 or e.state == "fly" or s.terrain.is_rock(e.pos.x, e.pos.y): return
-	c.low = Data.CHARIOT.low; s.toast("The fire of %s burns low" % c.name, "bad"); s.happen("chariot_bitten", "", [c.name])
+	c.low = Data.CHARIOT.low; s.toast("The fire of %s burns low" % c.name, "bad", 0, e.pos); s.happen("chariot_bitten", "", [c.name])
 func noises() -> Array:
 	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and e.state != "fly" and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id])
 	return r
@@ -255,7 +255,7 @@ func _again(r: Array) -> void:
 	if not rails.sits(id, r.size() > 9 and r[9] is bool and r[9]):
 		rails.take_off(id)
 		if not _near(id, start, carts):
-			var d := Data.chariot(s.covenant); s.refund(load); s.refund(d.cost); for i in carts: s.refund(d.cart_cost)
+			var d := Data.chariot(s.covenant); s.refund(load); s.refund(s.back(d.cost)); for i in carts: s.refund(s.back(d.cart_cost))
 			return
 	var c := _add(name, carts); c.load = load; c.orders = _orders(r[3]) if r[3] is Array else []; c.at = clampi(r[4], 0, maxi(0, c.orders.size() - 1)) if r[4] is int else 0; c.low = clampf(r[5], 0.0, Data.CHARIOT.low) if r[5] is float and is_finite(r[5]) else 0.0
 func _near(id: int, to: Vector2i, carts: int) -> bool:

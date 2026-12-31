@@ -189,7 +189,7 @@ func walk(dt: float) -> void:
 	if flown: p.ground_speed = Vector2(v.x, v.z).length()
 	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
 		var left := clampf((q.z - Deck.STAIR[0].x) / maxf(v.z, 0.1), 0.0, dt); q.z = Deck.STAIR[0].x; q.y = Deck.STAIR[0].y; _low = 0.0; _hold_on(0.0); _climb(left); return
-	var step := _rise(p.vel.y * dt); var f := _floor(q, step); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z)
+	var step := _rise(p.vel.y * dt); var f := _floor(q, step); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z); p._low_ = there.y   # a press in the air asks how near the floor is
 	if flown:
 		p._roll_on(dt); if q.y <= f: q.y = f; p.pos = there; p._alight()
 	else:
@@ -238,7 +238,7 @@ func _lies() -> bool: return w.ents.high(w.ents.view[_hull]) < 0.4
 func _rung() -> Vector3: return _is.affine_inverse() * (_tie() * Vector3(0, -_down, lerpf(-0.07, BACK, smoothstep(0.0, 1.0, _down))))
 func _hold_on(down: float) -> void: _down = maxf(down, 0.0); _slack = q - _rung(); w.player.gait.still(); w.player.grounded = true; w.player.vel = Vector3.ZERO
 func _climb(dt: float) -> void:
-	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.kneel_t = 0.0; p.ground_speed = 0.0; p.gait.rest(dt)
+	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.gait.still(); p.kneel_t = 0.0; p.ground_speed = 0.0; p.gait.rest(dt)
 	if p.tumbling: _down = -1.0; _leave(); return   # struck: off it, and through the air as from anywhere else
 	if not p.grounded: _down = -1.0; p.vel = t.basis.z * 2.0; _leave(); _shy = 0.4; return   # a jump lets go
 	var wd := p.wish(); var by := -wd.dot(t.basis.z) * CLIMB * (1.5 if p.held("run") else 1.0) * p.pace; var was := _down; var far := _gap()
@@ -372,7 +372,7 @@ func pointed(far := V.reach) -> Factory.B:
 const DO := {bed = ["deck_bed", "Make this bed yours"], mast = ["deck_market", "Open the market"]}
 func _offer() -> Dictionary:
 	var b := pointed(V.touch); if b == null: return {}
-	if DO.has(b.kind): return {use = DO[b.kind][0], b = b, text = DO[b.kind][1]}
+	if DO.has(b.kind): return {use = DO[b.kind][0], b = b, text = "Sleep here" if b.kind == "bed" and w.feature("years").sleep else DO[b.kind][1]}
 	if b.kind == "crate" and w.pack_load() > 0 and Deck.filled(b.data.chest) < b.def.cap: return {use = "deck_load", b = b, text = "Unload pack"}
 	if b.kind == "rack" and w.fac.extra.store > 0.0: return {use = "deck_stores", b = b, text = "Open the stores"}
 	return {}

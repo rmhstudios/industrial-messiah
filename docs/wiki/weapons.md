@@ -100,7 +100,7 @@ Made once at a carpenter's shop out of what [fallen enemies leave](held-ground.m
 | **Coal from the altar** | Burns on for 4 s, past any halo | 12 live ember, 10 broken blade, 1 seal of wrath |
 | **Hoary frost** | Each blow slows by 8 %, up to 40 % | 12 shroud, 10 broken blade, 1 seal of wrath |
 | **Lightning** | Every fourth blow leaps to two more within 6 m | 12 black quill, 10 broken blade, 1 seal of wrath |
-| **Living water** | Whoever you fell gives you 8 health and water | 10 shroud, 10 live ember, 1 seal of wrath |
+| **Living water** | Whoever you fell gives you 8 health | 10 shroud, 10 live ember, 1 seal of wrath |
 | **Bees and honey** | The third blow upon the same one stops them striking for 2 s | 10 black quill, 10 shroud, 2 seal of wrath |
 | **Almond blossom** | A parry heals you and friends within 5 m by 6 | 30 broken blade, 2 seal of wrath |
 | **Serpent gall** | Whoever is struck deals a quarter less for 5 s | 20 serpent gall, 10 live ember, 1 seal of wrath |

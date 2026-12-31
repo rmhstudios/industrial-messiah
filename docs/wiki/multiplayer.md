@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
+<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -82,7 +82,10 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 | This crew has a password | Type it below the address |
 | This crew is full | 8 players are in |
 | Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
-| No way was found to the host of that garden | The two computers could not be connected. Try again |
+| The server that connects players does not answer | The service of RMH Studios is off, or your router or firewall blocks UDP ports 24600 to 25000. If nobody can join, it is the service. Try another network, or play [on your own network](#without-an-account) |
+| Nobody can join: the server that connects players does not answer | The same, said to whoever hosts. Playing alone works |
+| The host of that garden has no line to the server that connects players | It is the host's router or firewall that blocks these ports |
+| The host of that garden does not answer | The host's game or line has just broken off. Try again |
 | That garden is changing hands | Another computer is taking it over. Try again in a moment |
 | The owner of this garden has shut you out | It holds for this world only |
 | You and the host both have the same version, but not the same build of it | Both should get the newest one |
@@ -129,13 +132,27 @@ Hold **5** (View + RB on a controller), look at what you mean and let go. A ligh
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All are on at first. You can also set them under *New expedition*.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
 
 | Rule | Off means |
 |---|---|
 | Pranks | Nobody can carry, throw or strike a friend, and nobody is made the [scapegoat](scapegoat-and-chronicle.md). See [Pranks and rescue](pranks-and-rescue.md) |
 | Plagues | No [plagues](plagues.md) come |
 | Anyone may eat of the forbidden fruit | Only the host may eat. See [Forbidden fruit](forbidden-fruit.md) |
+
+### How hard the world is
+
+Four more rules have strengths. *Usual* is what every number in this wiki is about.
+
+| Rule | Choices | What it changes |
+|---|---|---|
+| Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
+| Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
+| Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
+| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots, the stages of the [temple](temple.md) and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
+
+- Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
+- Taking a building down gives back what it costs now, but never more than the usual price.
 
 The host can also rename [beasts](beasts.md) that others have named. On a dedicated server all this belongs to whoever has been there longest.
 

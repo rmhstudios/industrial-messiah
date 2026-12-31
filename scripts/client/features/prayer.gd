@@ -11,7 +11,7 @@ const GROUP := 7.0                    ## metres between two who kneel within one
 var open := 0.0; var knees := {}; var who: Array = []; var gift: Array = []; var ready_in := 0.0
 var _blades: Array[Node3D] = []; var _rings: Array[Node3D] = []
 var _fall: Array[Dictionary] = []     ## {id, at, t, hit, yaw, mine}
-var _mine := 0.0; var _told := false; var _t := 0.0; var _groups: Array[Dictionary] = []
+var _mine := 0.0; var _told := false; var _t := 0.0; var _sung := 0; var _groups: Array[Dictionary] = []
 
 func _ready() -> void:
 	var gold := ShaderMaterial.new(); gold.shader = load("res://shaders/sword_light.gdshader"); var light := ShaderMaterial.new(); light.shader = load("res://shaders/holy_light.gdshader"); var blade := _sword(); var shaft := _flat(0, 2.6, FROM + 8.0); var rays := _flat(3, 4.6, 4.6)
@@ -143,7 +143,8 @@ func step(dt: float) -> void:
 		elif not f.hit: f.hit = true; _strike(f)
 		if f.t > W.fall + STAYS + GOES: _fall.erase(f)
 	for i in SWORDS: _blades[i].visible = i < _fall.size(); if i < _fall.size(): _draw_sword(_blades[i], _fall[i])
-	_pray(dt)
+	_pray(dt); var n := praying(); if n != _sung: _sung = n; Sfx.pray(n)   # the song, with one more voice for each friend
+func _exit_tree() -> void: if _sung: Sfx.pray(0)
 func _strike(f: Dictionary) -> void:
 	var at: Vector3 = w.terrain.at(f.at); w.fx.flash(at + Vector3.UP * 2.0, Color(1.0, 0.9, 0.65), 12.0, 22.0, 0.45); w.fx.burst("land", at); w.fx.burst("petals", at + Vector3.UP * 0.5); w.fx.sparks(at + Vector3.UP * 0.4, 30); Sfx.play("light_strike", at)
 	w.shake(0.55 * clampf(1.0 - at.distance_to(w.cam_pos()) / 60.0, 0.0, 1.0)); if f.mine: w.tempo.strike(2)

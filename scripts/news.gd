@@ -7,7 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
-		["Songs with words", "In the Aramaic of Daniel: one by night, one for a great rank."],
+		["Songs with words", "In the Aramaic of Daniel: one by night, one for a great rank, one while you pray and one in a raid."],
 		["Prayer before a raid", "Kneel at home for 8 seconds after the horn. You take less harm and strike harder until the raid is over, and more so with friends."],
 		["The sword of light", "Look at an enemy and press F4. It costs 10 refined manna, but the first after a prayer is free."],
 	]],

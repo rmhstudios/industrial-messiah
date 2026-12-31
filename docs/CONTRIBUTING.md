@@ -27,7 +27,7 @@ The music needs the piano named in `docs/ASSETS.md`. The finished piece is `tool
 PIANO=/tmp/piano/Samples python tools/trailer/verse_score.py /tmp/score.wav
 ```
 
-The two songs with words also need the voice model named there, and `pip install onnx onnxruntime pyworld`:
+The four songs with words also need the voice model named there, and `pip install onnx onnxruntime pyworld`:
 
 ```bash
 PIANO=/tmp/piano/Samples KOKORO=/tmp/kokoro-multi-lang-v1_0 python tools/audio/songs.py

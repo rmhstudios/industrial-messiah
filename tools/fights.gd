@@ -8,9 +8,9 @@ class NoWarm extends RefCounted:   ## the world takes it for a director, and so 
 
 ## Places in map metres of the keep, the middle of its court is near (0, 0). at: the captain, eye: the player, act and t: the blow and the second of it.
 const SHOTS := {
-	og = {keep = "og", at = Vector2(-2.6, -0.8), eye = Vector2(-9.6, 0.8), act = "sweep2", t = 0.62, up = 0.12},
+	og = {keep = "og", at = Vector2(-2.6, -0.8), eye = Vector2(-9.6, 0.8), act = "sweep2", t = 0.86, up = 0.12},
 	agag = {keep = "agag", at = Vector2(1.5, 0.0), eye = Vector2(-5.2, 0.6), act = "three", t = 0.66, up = 0.0},
-	nimrod = {keep = "nimrod", at = Vector2(2.6, -1.0), eye = Vector2(-4.4, 0.8), act = "arrow3", t = 0.6, up = 0.02},
+	nimrod = {keep = "nimrod", at = Vector2(2.0, -0.8), eye = Vector2(-4.0, 0.7), act = "arrow3", t = 0.6, up = 0.02, turn = 0.75},
 	tubal_cain = {keep = "tubal", at = Vector2(-4.0, -1.0), eye = Vector2(3.0, 1.6), act = "hot4", t = 0.78, up = -0.06, from_anvil = true},
 	veils = {keep = "agag", eye = Vector2(-15.6, -19.0), to = Vector2(0.0, -19.0), up = 0.02},
 	bound_angel = {keep = "og", up = 0.14},
@@ -57,7 +57,7 @@ func _take(name_: String, out: String) -> void:
 		k.state(up); p.pos = eye; p.vel = Vector3.ZERO
 		var left := (FRAMES + 3 - i) / 30.0
 		if o.has("act") and i == 0:
-			f.act(id, o.act, at, _yaw(eye - at), maxf(o.t - left - 1.0 / 30.0, 0.0)); f.hold(id, true); f.list[id].met = {0: true, 1: true, 2: true}
+			f.act(id, o.act, at, _yaw(eye - at) + o.get("turn", 0.0), maxf(o.t - left - 1.0 / 30.0, 0.0)); f.hold(id, true); f.list[id].met = {0: true, 1: true, 2: true}
 			if keep == "tubal": f.shows.tubal.on(["hot", 25.0]); for q: Array in [[1.8, 3.4, 1.2], [-3.2, -2.6, 1.3], [-1.0, 3.8, 0.9]]: var c := eye.lerp(at, 0.5) + v.transform.basis * Vector3(q[0], 0, q[1]); f.shows.tubal.on(["fire", c.x, c.z, q[2], 6.0, 0.0])
 			if keep == "nimrod":
 				for q: Array in [[0.45, 2.6], [0.62, -2.4]]: var c := eye.lerp(at, q[0]) + v.transform.basis * Vector3(0, 0, q[1]); f.shows.nimrod.on(["rain", c.x, c.z, FRAMES / 30.0 + 0.25])

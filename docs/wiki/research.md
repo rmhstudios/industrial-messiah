@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS Data.CONTRACT_WARN -->
 # Research
 
 Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time.
@@ -39,6 +39,7 @@ A goal stands on everybody's screen with what is still missing for it. The crew 
 - You can set a goal before you have the rank or the research for it. The card then says what comes first.
 - What all goals take stays in your stores when you sell with [*All*](trade.md#what-is-not-for-sale).
 - With a large interface on a small screen the goals show only in the research window while the guide is up.
+- [Contracts](trade.md#contracts) that the crew has accepted show below the goals.
 
 ## Crews pay more
 

@@ -1474,8 +1474,8 @@ func _guard(e: Ent, dt: float) -> void:
 # ---------------------------------------------------------------- once a second
 ## Seconds until a whirlwind that can be seen coming, or 0.
 func storm_in() -> float:
-	var k := mod("storm"); if storming or storm_t <= 0.0 or k <= 0.0 or calm(): return 0.0
-	var n := storm_t / k; return n if n <= Data.STORM_WARN else 0.0
+	var k := mod("storm"); if storming or storm_t <= 0.0 or k <= 0.0 or storm_t > Data.STORM_WARN * k or calm(): return 0.0
+	return storm_t / k
 func _second() -> void:
 	for k in glut.keys(): glut[k] *= exp(-1.0 / Data.MARKET_RECOVERY); if absf(glut[k]) < 0.5: glut.erase(k)
 	if not storming:

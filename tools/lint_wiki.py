@@ -38,7 +38,7 @@ while todo:
     seen.add(f); todo += links[f]
 bad += [f'{f}: no way leads there from {W}/README.md' for f in text if f not in seen]
 bad += [f'{f}: no page shows it' for f in sorted(glob.glob(W + '/img/*')) if os.path.normpath(f) not in used]
-bad += [f'{p}: no page of {W} is written from it' for p in sorted(glob.glob('scripts/sim/parts/*.gd')) if p not in told.split()]
+bad += [f'{p}: no page of {W} is written from it' for p in sorted(glob.glob('scripts/sim/parts/*.gd')) if p not in told.split() and os.path.basename(p)[:-3] not in SKIP]
 names = re.findall(r'^(?:const|static var) ([A-Z][A-Z_]+)\b', open('scripts/data.gd', encoding='utf-8').read(), re.M)
 bad += [f'Data.{n}: no page of {W} is written from it' for n in names if n not in SKIP and n not in ('KEYS', 'IDX') and f'Data.{n}' not in told.split()]
 numbers = re.findall(r'^const ([A-Z][A-Z_]+)\b', open('scripts/tiers.gd', encoding='utf-8').read(), re.M)

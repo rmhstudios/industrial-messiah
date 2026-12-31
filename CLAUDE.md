@@ -10,7 +10,7 @@ tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
-tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit with main merged in: CI only builds, this writes into the pull request that the tests pass
+tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. Before every merge, on a pushed commit: CI only builds, this writes into the pull request that the tests pass. Not again only because main has moved, see "Pull requests"
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for one person and groups of 2, 4 and 8, must stay 30 to 75 h
@@ -128,7 +128,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. **Changed messages or saves need no new version.** Raise `Net.WIRE` by one when network messages change without a new part, and `Sim.FORMAT` when there are new buildings or the save is laid out anew, once for each published version.
-13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release `latest`, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, together with `config/version` in `project.godot`: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number. Main has to work at any time all the same. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players. Who raises `Data.VERSION` calls that row by the new number, and the menu shows it once after the update.
+13. **A higher number is a release.** Whatever is merged into `main` replaces the pre-release `latest`, for people who want to try it early. Everybody else gets it once `Data.VERSION` is raised, together with `config/version` in `project.godot`: that merge is published under the number and every player's game goes over to it by itself, see "Updates" in `docs/ARCHITECTURE.md`. Raise it only when the maintainer asks for a release, by the last part if they name no number, and in a pull request that does nothing else, see "Releases". Main has to work at any time all the same. Anything players should hear of goes into the row `"next"` on top of `scripts/news.gd`, in words for players. Who raises `Data.VERSION` calls that row by the new number, and the menu shows it once after the update.
 14. **The wiki is part of every change.** Whatever a player can see, do or run into is in `docs/wiki`, and the pages change in the same commit as the game. A change that leaves them wrong or incomplete is not finished. See "The wiki".
 
 ## The wiki
@@ -151,6 +151,21 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **A name says what the work is.** `claude/keybind-menu`, not `claude/magical-fermi-spve59`. If you were given a random name, make a branch with a real one before the first push. The same goes for the title of a thread.
 - **Merged means gone.** Once the pull request is merged, delete its branch on the remote: `git push origin --delete NAME`. Look first that nothing was pushed to it after the merge.
 - **More work after the merge gets a new branch** with a name of its own, off a fresh `origin/main`: `git fetch origin main && git switch -c NAME --no-track origin/main`. Never go on with the merged one.
+
+## Pull requests
+
+- **Small, and whole in itself.** One feature, one fix or one step of a feature, off a fresh `origin/main` and back into `main` as soon as it is done, best on the same day. A pull request that changes the rules and also tidies up elsewhere is two.
+- **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
+- **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
+- **`main` has moved? That alone is no reason to do anything.** Green, tests passed and no conflict: merge as it is. Merge `main` in and test again only if GitHub reports a conflict, or if what came in changes the very thing you build on. `main` tests every new mix of files by itself before it publishes them.
+- **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.
+
+## Releases
+
+- **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. Its merge builds, tests and publishes the version, and puts the tag `v1.2.3` on that commit by itself. If that number has no tag after the run on `main` is through, look at why before anything is tagged by hand.
+- **A tag pushed by hand publishes to every player at once.** So only when the maintainer asks for it, and only on a commit that is in `main`, never on one of a branch.
+- **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 
 ## Who does the work
 

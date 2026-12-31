@@ -48,7 +48,7 @@ func dismantle(p: Sim.P, b: Factory.B) -> String:
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
 func _snap(b: Factory.B) -> Dictionary:
 	var shell := b.kind == "shell"
-	return {id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, hp = b.hp, recipe = b.recipe, filter = b.filter, inv = {} if shell or b.kind in Factory.RAILS else b.inv, out = {} if shell or b.kind in Factory.RAILS else b.out, gave = Factory.worth(b, s.covenant), gift = Factory.given(b)}
+	return {id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, hp = b.hp, recipe = b.recipe, filter = b.filter, inv = {} if shell or b.kind in Factory.RAILS else b.inv, out = {} if shell or b.kind in Factory.RAILS else b.out, gave = s.back(Factory.worth(b, s.covenant)), gift = Factory.given(b)}
 ## A lamp that comes down leaves a new tile of track: whoever knew the old one knows this one now.
 func _track(snap: Dictionary) -> void:
 	var o := s.fac.at(snap.pos) if snap.type == "beacon" else null; if o == null or o.type != "track": return
@@ -108,7 +108,7 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 		if r.has("turn"):
 			if b.rot == r.turn[1]: s.fac.set_rot(b, r.turn[0]); s._upd(b); done += 1
 			continue
-		var w := Factory.worth(b, s.covenant); var hurt := 1.0 - b.hp / b.maxhp; var unchanged: bool = b.type == r.type and b.tier == r.tier
+		var w := s.back(Factory.worth(b, s.covenant)); var hurt := 1.0 - b.hp / b.maxhp; var unchanged: bool = b.type == r.type and b.tier == r.tier
 		var why := held(s.fac, b); if why == "": why = _down(b)
 		if why == "" and r.was != null and r.was.type != "track": why = _owed(r, unchanged, w)
 		if why != "" or s.fac.all.has(r.id):
@@ -135,7 +135,7 @@ func _owed(r: Dictionary, unchanged: bool, w: Dictionary) -> String:
 ## `Sim.take_down`, and a floor that only meets walls which stood before it and rest on the floor beyond: a room beside another one goes again.
 func _down(b: Factory.B) -> String:
 	if s.fac.held(b) == "": return s.take_down(b)
-	s.refund(Factory.worth(b, s.covenant)); s._kill_building(b, false); return ""
+	s.refund(s.back(Factory.worth(b, s.covenant))); s._kill_building(b, false); return ""
 ## Why this cannot be taken back, or "". Your machine asks the same.
 static func held(fac: Factory, b: Factory.B) -> String:
 	var why := fac.held(b); if why == "" or b.def.layer != 0 or fac.at(b.pos) or fac.piece(b.pos, 1): return why

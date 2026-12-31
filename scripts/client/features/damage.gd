@@ -75,9 +75,9 @@ static func worth(c: Dictionary) -> float:
 static func _add(to: Dictionary, c: Dictionary) -> void: for k in c: to[k] = to.get(k, 0) + c[k]
 ## One entry for each kind, the dearest first: {type, rubble, n, cost, ids: keys of rubble or ids of buildings, at: their places}.
 func groups() -> Array:
-	if _low_of != [_ver, w.covenant]:   # thousands of rows are priced only when they change
-		_low = {}; _low_of = [_ver, w.covenant]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant))
-	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant))
+	if _low_of != [_ver, w.covenant, w.kept()]:   # thousands of rows are priced only when they change
+		_low = {}; _low_of = [_ver, w.covenant, w.kept()]; for k: Array in rows: var r: Array = rows[k]; _into(_low, r[0], true, k, r[5], Sim.mend_cost(r, w.covenant, w.kept()))
+	var by := {}; for b: Factory.B in w.fac.all.values(): if hurt(b): _into(by, b.type, false, b.id, b.center(), Sim.hurt_cost(b, w.covenant, w.kept()))
 	var l := _low.values() + by.values(); l.sort_custom(func(a, b): return worth(a.cost) > worth(b.cost) if a.rubble == b.rubble else a.rubble); return l
 static func _into(by: Dictionary, type: String, rubble: bool, id: Variant, at: Vector2, c: Dictionary) -> void:
 	var g: Dictionary = by.get_or_add(type, {type = type, rubble = rubble, n = 0, cost = {}, ids = [], at = PackedVector2Array()})

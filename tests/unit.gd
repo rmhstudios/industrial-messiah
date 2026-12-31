@@ -1041,6 +1041,28 @@ func test_games() -> void:
 	s = seventh(1); var w := s.spawn("thopter", Vector2(40, 60)); w.maxhp = 100.0; w.hp = 100.0; s.request(1, "enter", [w.id]); w.y = s.terrain.height(40, 60) + 80.0; s.players[1].pos = Vector3(40, w.y, 60); g = play(s, "race"); var back: Vector3 = g.who[1].back; ok(absf(back.y - s.terrain.height(back.x, back.z)) < 1.0, "back on the ground, not in the sky"); run(s, 30.0); ok(w.state == "idle" and w.y < s.terrain.height(w.pos.x, w.pos.y) + 2.0, "the wheel of eyes comes down by itself")
 	s = seventh(2); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.players[2].dead = 50.0; run(s, 3.1); ok(s.parts.games.phase == "" and s.players[1].pos.distance_to(s.terrain.at(Vector2(34, 30))) < 0.1, "one is no crew to hide from")
 ## Nobody waits for somebody who is not there, and nothing is called that the end of the rest would swallow.
+## The contest of houses: two sides as even as they can be, a banner taken and brought counts, and nobody takes one from afar.
+func contest_(n := 2) -> Sim:
+	var s := seventh(n); play(s, "contest"); return s
+func at_(s: Sim, peer: int, q: Vector2) -> void: s.players[peer].pos = s.terrain.at(q)
+func test_contest() -> void:
+	var s := morning(1, 7); s.trust = true; s.parts.sabbath.begin(); s.request(1, "game_call", ["contest"]); ok(s.parts.games.phase == "", "not alone")
+	s = seventh(2); s.rules.blades = false; s.request(1, "game_call", ["contest"]); ok(s.parts.games.phase == "", "not without blades")
+	s = contest_(5); var g: Games = s.parts.games; var a := g._side(0); var b := g._side(1); ok(absi(a.size() - b.size()) == 1 and a.size() + b.size() == 5 and g.houses[0] != g.houses[1], "dealt: %s %s, houses %s" % [a, b, g.houses])
+	ok(absf(g.bases[0].distance_to(g.bases[1]) - Data.GAMES.contest.apart) < 0.1 and s.players.values().all(func(p): return p.p2().distance_to(g.bases[g.who[p.peer].score]) < 8.0), "everybody at home")
+	var me: int = a[0]; var p: Sim.P = s.players[me]; ok(g.foes(p, s.players[b[0]]) and not g.foes(p, s.players[a[1]]), "the other side only")
+	s.request(me, "flag_take", [0.0]); ok(g.bear == [0, 0], "too far from it")
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); ok(g.bear == [0, me], "taken"); at_(s, b[0], g.bases[0]); s.request(b[0], "flag_home", [0.0]); ok(g.points == [0, 0], "what one does not carry")
+	s.request(me, "flag_home", [0.0]); ok(g.points == [0, 0], "not from over there"); at_(s, me, g.bases[0]); s.request(me, "flag_home", [0.0]); ok(g.points == [1, 0] and g.bear == [0, 0], "brought: %s" % [g.points])
+	for i in 2: at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); at_(s, me, g.bases[0]); s.request(me, "flag_home", [0.0])
+	ok(g.phase == "" and g.wreaths.size() == a.size(), "three win, and all of the side wear it: %s" % g.wreaths)
+func test_contest_yield() -> void:
+	var s := contest_(2); var g: Games = s.parts.games; var me: int = g._side(0)[0]; var foe: int = g._side(1)[0]; var p: Sim.P = s.players[me]
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); g.yielded(s.players[foe], p); ok(g.bear == [0, 0] and p.p2().distance_to(g.bases[0]) < 8.0, "the banner and the carrier go home: %s" % p.p2())
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); p.vehicle = 99; s.tick(); ok(g.bear == [0, 0], "not from a seat"); p.vehicle = 0
+	var at: Vector3 = g.who[foe].back; s.request(foe, "game_leave", []); ok(g.phase == "" and g.wreaths.keys() == [p.name] and s.players[foe].pos.distance_to(at) < 1.0, "a side left empty: the other wins: %s" % g.wreaths)
+	s = contest_(2); g = s.parts.games; g.time_left = 0.05; s.tick(); ok(g.phase == "" and g.wreaths.is_empty() and g.bear == [0, 0] and g.points == [0, 0] and g.houses == [], "time over and even: nobody")
+	s = contest_(4); g = s.parts.games; g.points = [1, 2]; var won := g._side(1).map(func(q): return s.players[q].name); g.time_left = 0.05; s.tick(); ok(g.wreaths.keys() == won, "most points: %s" % g.wreaths)
 func test_games_call() -> void:
 	var said := []; var s := seventh(3, said); var g: Games = s.parts.games; s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); run(s, 5.0); ok(g.phase == "call" and absf(g.time_left - 15.0) < 0.11, "one may still come: %.1f s" % g.time_left)
 	s.leave(3); run(s, 0.2); ok(g.phase == "call" and g.time_left <= 3.0 and said[-1][0] == "game" and said[-1][1][0].left == 3.0, "all who are here are in it, and read that: %.1f s" % g.time_left); run(s, 3.0); ok(g.phase == "set", "so it begins")

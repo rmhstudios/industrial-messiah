@@ -276,7 +276,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { bare = texelFetch(joints, ivec2(48, row), 0).y > 0.5; if (!(bare && (j == 15 || j == 27) && (o == 15 || o == 27 || m < 0.5))) { away = true; mine = true; } } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold, and forearms and hands while a weapon is in them. That is 3: before your own eyes
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { float shows = texelFetch(joints, ivec2(48, row), 0).y; bare = shows > 0.5; if (shows > 1.5) { limb = 0.75; } if (!(bare && (j == 15 || j == 27) && (o == 15 || o == 27 || m < 0.5))) { away = true; mine = true; } } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold, and forearms and hands while a weapon is in them or they climb. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -368,7 +368,7 @@ void fragment() {
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
 #endif
 #ifdef FIGURE
-	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand
+	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (limb < 0.9 ? 0.02 : op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand. Whoever climbs, 0.75, stretches them out: all of them is far enough
 #endif
 	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);

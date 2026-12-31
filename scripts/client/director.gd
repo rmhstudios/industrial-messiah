@@ -624,7 +624,7 @@ const SWIFT := {slide = ["flat", "W^", 10.0, 0.5, Vector3(0.9, 1.2, 3.2)], slide
 	surf_l = ["ramp_l", "A", 12.0, 0.6, Vector3(1.6, 1.0, 4.2)], surf_r = ["ramp_r", "D", 12.0, 0.6, Vector3(1.6, 1.0, -4.2)],
 	dash_w = ["flat", "W>", 6.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_s = ["flat", "S>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_a = ["flat", "A>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_d = ["flat", "D>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_air = ["air", "W>", 8.0, 0.16, Vector3(1.4, 0.8, 3.6)],
 	vault_low = ["low", "W_", 6.0, 0.12, Vector3(0.9, 1.2, 3.6)], vault_high = ["high", "W_", 6.0, 0.2, Vector3(0.9, 1.4, 3.8)], cord = ["cord", "W", 8.0, 0.8, Vector3(0.6, 1.2, 3.8)], cord_off = ["cord", "W_", 8.0, 0.75, Vector3(0.6, 1.2, 3.8)],
-	climb = ["face", "W", 0.0, 2.4, Vector3(-2.6, 0.9, 2.6)], climb_side = ["face", "WA", 0.0, 2.2, Vector3(-3.4, 0.2, -1.6)]}
+	climb = ["face", "W", 0.0, 2.4, Vector3(-2.6, 0.9, 2.6)]}
 func _swift() -> void:
 	var p := w.player; var s := Net.sim; var o: Sim.P = s.players[2]; w.looks[2] = o.guise; w.ents.dress(2); w.hud.visible = o_hud(); cam = p.cam; p.dist = float(a.get("dist", "4.4")); var only := String(a.get("only", "")).split(",", false); var own := a.has("own"); Settings.v.eyes = own; p.first_person = own; p.camera_owned = own; p._in = float(own)
 	var line := []; var note := func() -> void:

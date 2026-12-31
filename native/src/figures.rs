@@ -265,7 +265,8 @@ fn upper(f: &Fig, act: i32, r: &mut [[f32; 3]; J]) -> Vector3 {
                 to(a, [0.98 + 0.05 * y - 0.25 * down, 0.0, e * 0.06]); to(b, [-1.32 + 0.45 * down, 0.0, 0.0]); to(c, [-0.22 + 0.04 * z + 0.30 * down, 0.0, e * -0.06]); to(d, [-0.42 - 0.05 * y, 0.0, 0.0]); to(ARML, [-0.42 + 0.5 * down + 0.05 * z, 0.0, -0.82 - 0.06 * y]); to(ARMR, [-0.42 + 0.5 * down - 0.05 * z, 0.0, 0.82 - 0.06 * y]); to(FOREL, [0.38, 0.0, 0.0]); to(FORER, [0.38 + 0.25 * (f.tool != 0) as i32 as f32, 0.0, 0.0]); to(TORSO, [-0.16, 0.05 * z, 0.03 * y]); to(HEAD, [0.20, 0.0, 0.0]); } }
         // Hand over hand, as far as they rise and no further. The hand goes up on the side whose knee is stretched.
         CLIMB => { let k = (f.rung * TAU / 0.8).sin(); r[ARML] = [2.05 + 0.42 * k, 0.0, -0.10]; r[ARMR] = [2.05 - 0.42 * k, 0.0, 0.10]; r[FOREL][0] = 0.72 - 0.42 * k; r[FORER][0] = 0.72 + 0.42 * k; r[LEGL][0] = 0.72 - 0.50 * k; r[LEGR][0] = 0.72 + 0.50 * k; r[SHINL][0] = -1.05 + 0.62 * k; r[SHINR][0] = -1.05 - 0.62 * k;
-            r[14][0] = 0.25; r[15][0] = 0.25; r[TORSO] = [-0.10, 0.0, 0.05 * k]; r[HEAD][0] = 0.22; off = Vector3::new(0.03 * k, 0.04, 0.0); }
+            r[14][0] = 0.25; r[15][0] = 0.25; r[TORSO] = [-0.10, 0.0, 0.05 * k]; r[HEAD][0] = 0.22; off = Vector3::new(0.03 * k, 0.04, 0.0);
+            if f.eyes.is_some() { r[ARML] = [1.35 + 0.24 * k, -0.18, 0.0]; r[ARMR] = [1.35 - 0.24 * k, 0.18, 0.0]; r[FOREL][0] = 1.10 - 0.10 * k; r[FORER][0] = 1.10 + 0.10 * k; } }   // lower and further ahead through one's own eyes, or the hands would be above the picture
         SIT | POUND => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02;
             if f.anim == POUND { let k = s(0.0, 0.10, t); let h = s(0.10, 0.17, t); let o = s(0.24, 0.50, t); let (k, h) = (k * (1.0 - h), h * (1.0 - o)); r[TORSO] = [0.06 * k - 0.22 * h, 0.55 * h - 0.50 * k, 0.0]; r[HEAD][1] = -(r[TORSO][1]) * 0.8; r[ARMR] = [0.8 - 0.55 * k + 0.95 * h, 0.0, 0.10 + 0.35 * k]; r[FORER][0] = 0.6 + 1.30 * k - 0.50 * h; } }
         KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2;
@@ -632,9 +633,9 @@ impl Fig {
         }
     }
     /// Seen through your own eyes, whatever the hands hold follows the view: the arms hang from a neck that looks where you
-    /// look. Empty hands stay with the body.
+    /// look. Empty hands stay with the body, and those that climb.
     fn arms_in_view(&mut self, m: &mut [Transform3D; J], r: &[[f32; 3]; J], q: &[Basis; J], yaw: f32, pitch: f32, dt: f32) {
-        let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | PLACE | USE | SMITE) || self.tool != 0; let hold = if self.anim == DEAD || !busy { 0.0 } else { 1.0 }; let hold = self.hold.to(hold, if hold > 0.5 { 0.045 } else { 0.08 }, dt).clamp(0.0, 1.0);
+        let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | PLACE | USE | SMITE) || self.tool != 0; let hold = if matches!(self.anim, DEAD | CLIMB) || !busy { 0.0 } else { 1.0 }; let hold = self.hold.to(hold, if hold > 0.5 { 0.045 } else { 0.08 }, dt).clamp(0.0, 1.0);
         let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt);
         // Swings keep a part of the turn of the body, else the blade would leave the picture.
         let own = if self.now[0] > 0 && self.tool == 1 { 0.10 } else { match self.anim { LIGHT => 0.22, HEAVY => 0.25, SMITE => 0.50, _ => 0.0 } }; for (k, w) in [r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own].into_iter().enumerate() { self.swing[k].to(w, 0.014, dt); }
@@ -864,7 +865,7 @@ impl NativeFigures {
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), drawn, &ground, &mut made);
             if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, true, &ground, &mut made); } // must not happen, but nobody disappears for good
             for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
-            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = if f.armed().is_some() { 0.0 } else { f.tool as f32 }; base[J * 12 + 1] = (f.eyes.is_some() && f.armed().is_some()) as i32 as f32;
+            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = if f.armed().is_some() { 0.0 } else { f.tool as f32 }; base[J * 12 + 1] = if f.eyes.is_none() { 0.0 } else if f.anim == CLIMB { 2.0 } else { f.armed().is_some() as i32 as f32 };
             for j in 0..J {
                 let mut o = f.out[j]; if (j == W1 || j == W2) && f.eyes.is_none() { let k = 1.0 - f.stow.powi(3); o = o * Transform3D::new(Basis::from_scale(Vector3::new(k, k, k)), v3(PIVOT[j]) * (1.0 - k)); }
                 if j == W1 || j == W2 { o = o * Transform3D::new(Basis::IDENTITY, PALM); }

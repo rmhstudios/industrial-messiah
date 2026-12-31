@@ -529,7 +529,10 @@ func test_swim_banks() -> void:
 	for fps: float in [30.0, 144.0]: for i in 12:
 		var a := i * TAU / 12.0; into(q, Sw.eyes, Vector3.ZERO, a); keys([KEY_W, KEY_SHIFT]); var x := [0.0, p.pos, 0.0]
 		var t := go(40.0, fps, func(_t): x[0] = minf(x[0], p.pos.y - w.terrain.height(p.pos.x, p.pos.z)); x[2] = maxf(x[2], p.pos.distance_to(x[1])); x[1] = p.pos; return not p.swims and deep(p.p2()) < 0.8 or absf(p.pos.x) > 990.0 or absf(p.pos.z) > 990.0)
-		worst = minf(worst, x[0]); ok(x[2] < 0.6, "no jerk: %.2f m in a picture at %d" % [x[2], fps]); if t < 39.9: outs += 1; ok(p.hands() and p.grounded, "stands there")
+		worst = minf(worst, x[0]); ok(x[2] < 0.6, "no jerk: %.2f m in a picture at %d" % [x[2], fps]); if t < 39.9: 
+			# where the bank is a cliff the hands take hold of it, and it goes on up to where one can stand
+			outs += 1; var rose := p.clings(); if rose: go(30.0, fps, func(_t): return p.hands() and p.grounded)
+			ok(p.hands() and p.grounded and not p.swims, "stands there%s" % (", on top of the cliff" if rose else ""))
 		else:
 			keys([KEY_W, KEY_SPACE]); p.command("jump"); t = go(2.0, fps, func(_t): return not p.swims and p.grounded and deep(p.p2()) < 0.8); if t < 1.9: outs += 1
 			else: shut += 1; print("  %s: %.1f m under, the bed %.1f m, face %s" % [p.pos, under(), deep(p.p2()), w.terrain.nat.face(p.pos.x, p.pos.z)])

@@ -288,9 +288,11 @@ func test_menu_pages() -> void:
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
 func test_news() -> void:
-	ok(Data.VERSION in [News.ALL[0][0], News.ALL[1][0]], "scripts/news.gd says what %s brought, and at most the next one stands above it" % Data.VERSION); for q in News.ALL: ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	ok(News.ALL[0][0] == "next" and News.ALL.filter(func(q): return q[0] == "next").size() == 1, "one row \"next\", on top"); for q in News.ALL: ok((q[1].size() > 0 or q[0] == "next") and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	var a := [["next", [["Bread", ""]]], ["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.0") == a, "what is not out yet"); ok(News.rows(a, "1.0.1") == [["1.0.1", a[0][1]], a[1]], "raising the number is enough"); ok(News.rows([["next", []], a[1]], "1.0.1") == [a[1]], "a version without news has no row")
+	var first := "news" if News.rows().any(func(q): return q[0] == Data.VERSION) else "home"
 	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
-	for t in [[true, "", "news"], [true, "0.0.1", "news"], [true, Data.VERSION, "home"], [false, "", "home"]]:
+	for t in [[true, "", first], [true, "0.0.1", first], [true, Data.VERSION, "home"], [false, "", "home"]]:
 		S._known = t[0]; S.profile.seen = t[1]; var m = Menu_.new(); add_child(m); ok(m.page == t[2], "%s opens %s, not %s" % [t, t[2], m.page]); ok(S.profile.seen == Data.VERSION and not S.updated(), "and only once"); m.free()
 	S._known = known; S._save_in = -1.0; S.temp = true
 ## Everybody moves and holds what they hold in the second world of an evening, too, and after a look into the mirror of the menu.

@@ -144,6 +144,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
+| `ship_sent` | [name of the garden] | `who` loaded a ship for a friend |
+| `ship_traded` | [name of the garden] | A trade with that garden is done. Nobody is named: it may have been agreed while nobody was here |
 | `robbed` | house | A party took a load of manna |
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
@@ -185,6 +187,14 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 **A new happening**: a row in `Verses.ROWS` with a weight and at least three wordings, or a place in `Verses.QUIET`. `test_verses` asks for it. If it is worth a page, also in `Verses.GREAT`. Something to be said at once and not at dusk: weight 0 and `s.parts.chronicles.tell(key, who, data)`.
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
+
+**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms and chariots (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
+
+**News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
+
+**Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
+
+**Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
@@ -357,6 +367,14 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
 
+## Ships
+
+The part `harbour` decides which goods go where, the feature shows it, and `scripts/ships.gd` (autoload `Ships`) carries words between the part and RMH Studios. The part never waits and never calls the site. How nothing gets lost is told in "Ships between gardens" in `docs/NETWORKING.md`.
+
+- **Two places for goods of friends.** `lying` is at the quay, `yard` is ashore. `second` carries from one to the other for `Data.ashore(level, crew)` talents' worth a minute. Only `Sim.can_afford` and `Sim.pay` know of the yard, and `World.have` and `World.stock` on the client. So a rule that costs goods asks these and never `storage`. Selling, streams, withdrawing, offerings for a rank and loading ships look at `storage` alone.
+- **`place = "shore"`** asks for dry ground under all of it and open water at `Factory.berth`, along the length of a ship. `Factory.turns` says that such a building stays as it stands.
+- **The ship is a picture.** It lies there when a friend's offer waits or none of ours is out, and finds its way along the river by itself (`_course`).
+
 ## The multitude
 
 **Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
@@ -494,7 +512,7 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
-**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back.
+**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back. So do the servants of clay (`native/src/clay.rs`): their rules are in GDScript, `NativeFactory.way` finds their way round buildings, `NativeClayView` plays them back.
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 

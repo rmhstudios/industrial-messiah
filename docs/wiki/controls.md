@@ -1,7 +1,9 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
+
+Run and kneel are held down. If you would rather press once, choose *Press* in *Settings, Controls*. Then you run until you stop or press again, and kneel until you walk, jump or press again.
 
 Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
 
@@ -33,10 +35,10 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 | W A S D | walk |
 | Shift | run |
 | Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
-| Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
+| Ctrl | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
 | Alt | [dash](movement.md#dash), in the air too |
 | Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
-| C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
+| C | kneel: raise a friend, tame a beast, lie down in a stream |
 | E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
@@ -79,6 +81,9 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
+| F3 | news | | |
+
+*News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
 ### Always
 
@@ -88,6 +93,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
+| 8 | the [damage report](raids.md#what-they-broke) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
@@ -106,6 +112,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Right mouse or Esc | done. [From above](#from-above) a short press |
 | 1 to 9 | build that [favourite](buildings.md#search-and-favourites) instead. A free number does what it does without a building in hand |
 | Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
+| Left mouse button on a machine of the same kind | [paint its settings](buildings.md#paint-settings-onto-machines), hold for a row |
 | X | take down: left mouse removes what you point at, X again, right mouse or Esc to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
@@ -132,7 +139,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -182,7 +189,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 
 With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
-While a tablet's plan hangs, LT mirrors it and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
+While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
 When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 

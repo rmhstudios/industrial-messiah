@@ -2496,7 +2496,7 @@ func test_temple_rises() -> void:
 	await seconds(1.0); ok(p.feet.loose == 0 and p.surface(p.pos).size() == 2 and p.pos.y > in_.y + 0.4, "who stood there stands on it: %.2f %d" % [p.pos.y - in_.y, p.feet.loose]); ok(b.data.stays and w.fac.held(b) != "", "and it stays"); ok(f.bodies()[0][0] == "temple1", "rays see it")
 	for k: String in Data.TEMPLE.gifts: if k not in t.given: t.next = k; t.have = Data.temple_cost(t.stage, s.crew); t._look()
 	told.call(); ok(t.done() and f._joy, "all of it"); ok(await till.call(func(): return f._firm == [7, 0, false] and f._joy.is_empty(), 25.0), "stands and was praised: %s" % [f._firm]); ok(f._rise == null and f._works == null and f._up.size() == 7 and f.bodies().size() == 7, "nothing is left of the work")
-	f.state({}); await frames(2); ok(not f.visible and f.bodies().is_empty(), "and a world without one shows none"); leave(w)
+	f.state({}); f.step(0.0); ok(not f.visible and f.bodies().is_empty(), "and a world without one shows none"); leave(w)   # at once, for the host goes on telling of it
 func test_temple_plans() -> void:
 	var w: World = await temple_(2); var s: Sim = Net.sim; var f := w.feature("temple"); var p := w.player; var t: Temple = s.parts.temple; var b: Factory.B = f.site(); var h = w.hud; p.control = true; p.first_person = true; p._in = 1.0
 	var at := Temple.desk(b); var from := at + (at - b.center()).normalized() * 2.2; p.pos = w.terrain.at(from); s.players[1].pos = p.pos; await frames(3); var d := (Vector3(at.x, b.data.xf.origin.y + 1.1, at.y) - p.cam.global_position).normalized(); p.yaw = atan2(-d.x, -d.z); p.pitch = asin(d.y); await frames(3)

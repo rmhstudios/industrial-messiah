@@ -293,7 +293,7 @@ func _again(id_: Variant) -> String:
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
-	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false)
+	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false); sim.greeted(id)
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
 	_stands.erase(id); _told = {}; _busy = [-1]   # from here on everything anew, for whoever has only the welcome. No machine has this number, so also that none works

@@ -45,6 +45,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	trophies = "res://scripts/client/features/trophies.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
+	recipes = "res://scripts/client/features/recipes.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",
@@ -224,8 +225,13 @@ func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
-## What a whole line costs. The first of them are gifts, as long as there are any.
-func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
+## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
+func line_cost(type: String, path: Array) -> Dictionary:
+	if gratis: return {}
+	var each := Data.scaled(Data.cost_in(type, covenant), mod("build_cost")); var free := int(st.gifts.get(type, 0)); if Data.BUILDINGS[type].kind != "belt": return Data.line_cost(type, path.slice(free), each, covenant)
+	var r := {}
+	for q in path.filter(func(t): var o := fac.at(t[0]); return o == null or o.type != type).slice(free): var due: Dictionary = fac.bill(type, q[0], each, covenant)[0]; for k in due: r[k] = r.get(k, 0) + due[k]
+	return r
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 ## What a goal of the crew takes, see Sim.goals: goods, and talents.
 func goal_items(g: Array) -> Dictionary: return Data.tech_items(g[1], crew) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
@@ -276,6 +282,7 @@ func trouble(b: Factory.B) -> String:
 		-1: return "output is full"
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
+		-5: return "no manna left in reach"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.

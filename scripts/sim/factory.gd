@@ -374,6 +374,13 @@ func station(type: String, p: Vector2) -> B:
 ## Metres from the edge of a building.
 static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
 static func use(b: B) -> float: return b.def.get("use", 16.0)
+## Burrows. SPAN: tiles from one end to the other at most, as in `rebuild` in native/src/factory.rs. near_burrow: the nearest end ahead (1) or behind (-1) that
+## opens this way. comes_up: whether that one is the end where goods come up. Several in one line pair off from the back.
+const SPAN := 6
+static func near_burrow(f: Factory, at_: Vector2i, rot: int, way: int) -> B:
+	for k in range(1, SPAN + 1): var q := f.at(at_ + DIRS[rot] * k * way); if q and q.kind == "tunnel" and q.rot == rot: return q
+	return null
+static func comes_up(f: Factory, b: B) -> bool: var q := near_burrow(f, b.pos, b.rot, -1); return q != null and not comes_up(f, q)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
 ## (kind, quarter turns) of a tile of track by what it joins, one bool for each of DIRS. The same as `NativeRails.shape`, for tiles nobody has laid yet.
 static func track_shape(has: Array) -> Vector2i:

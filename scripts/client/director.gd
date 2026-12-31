@@ -13,6 +13,7 @@ var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	frogs = [0.36, Vector3(8.8, 1.7, 42.4), Vector3(4.0, 0.3, 33.5), 55], locusts = [0.36, Vector3(-28, 2.4, 71), Vector3(-43, 3.4, 54), 60], darkness = [0.36, Vector3(-3, 1.75, 40), Vector3(-3, 1.3, 25), 65], blood = [0.36, Vector3.ZERO, Vector3.ZERO, 60], lampstand = [0.36, Vector3(-0.6, 1.5, 28.6), Vector3(-3, 1.0, 25), 45],
+	dive = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	reach = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	flows = [0.36, Vector3.ZERO, Vector3.ZERO, 55], readout = [0.36, Vector3.ZERO, Vector3.ZERO, 55], swift = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], cords = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
@@ -81,6 +82,8 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n in ["flows", "ui"]: Stage.flows(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "reach": Stage.base(s); Stage.farm(s, REACH_FARM); Stage.put(s, "potter", Vector2i(16, 24)); Stage.put(s, "crate", Vector2i(20, 25)); Stage.put(s, "repair", Vector2i(8, 9))
+	if n == "dive": Stage.base(s); for i in 2: Stage.belt(s, "belt2", Vector2i(14 + i * 6, 40), Vector2i(14 + i * 6, 32))
+	if n == "dive": Stage.put(s, "smelter", Vector2i(24, 35))
 	if n == "readout": Stage.readout(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "rest": Stage.base(s)
 	if n == "fishing": s.techs.merge(Data.TECHS); Stage.crew(s, 2)
@@ -143,6 +146,7 @@ func start() -> void:
 	if a.shot == "flows": _flows(); return
 	if a.shot == "readout": _readout(); return
 	if a.shot == "reach": _reach(); return
+	if a.shot == "dive": _dive(); return
 	if a.shot == "tower": _tower(); return
 	if a.shot == "smite": _smite(); return
 	if a.shot == "caverns": _caverns(); return
@@ -1064,6 +1068,13 @@ func _reach() -> void:
 		get_viewport().disable_3d = false; var till := t + 2.5; while t < till: cam.look_at_from_position(c + q[2], c + Vector3.UP * (0.0 if q[0] else 1.0)); RenderingServer.render_loop_enabled = t > till - 0.35; await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % k); print("SHOT %s %s %s" % [k, p.why, p.target.get("text", "")]); get_viewport().disable_3d = true
 	get_tree().quit()
+## `--shot dive`: a stream is drawn across two others and a machine, not let go of yet. `--row 60` draws it elsewhere
+func _dive() -> void:
+	var p := w.player; cam = p.cam; cam.fov = 58; w.hud.visible = o_hud(); p.camera_owned = false; p.control = true; var y := int(a.get("row", 36)); var at := func(x: int) -> Vector3: return w.terrain.at((Vector2(x, y) + Vector2.ONE * 0.5) * Data.TILE)
+	get_viewport().disable_3d = true; while t < float(a.get("after", 4.0)): await get_tree().process_frame
+	p.pos = at.call(19) + Vector3(0, 0, 12); p.set_build("belt2"); var from: Vector3 = at.call(27) + Vector3(-19, 15, 15); var step := func(x: int, n: int) -> void: for i in n: cam.look_at_from_position(from, at.call(x)); await get_tree().process_frame
+	await step.call(10, 4); p._press(); await step.call(27, 4); get_viewport().disable_3d = false; await step.call(27, 12)
+	p.cursor = at.call(27); await RenderingServer.frame_post_draw; print("SHOT dive %s %s %s" % [p.path, p.under, p.why]); get_viewport().get_texture().get_image().save_png(String(a.out)); get_tree().quit()
 ## `--shot readout`: the card about each machine of a small base as one looks at it, then with too little power, then by the pointer from above.
 func _readout() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := Vector2i((_flat(s) / Data.TILE).floor()); var only := String(a.get("only", "")).split(",", false); w.hud.visible = true
@@ -1758,7 +1769,7 @@ const PLAYED := [
 	"works",
 ]
 func tick(dt: float) -> void:
-	if a.shot in ["clear", "reach"]: t += dt; return
+	if a.shot in ["clear", "dive", "reach"]: t += dt; return
 	if a.shot in PLAYED + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + TEMPLE.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return

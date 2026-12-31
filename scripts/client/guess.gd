@@ -17,7 +17,10 @@ func act(a: String, d := []) -> void:
 	if a in ["build", "line", "remove", "raise", "clear"]: w.feature("undo").asked = q
 	match a:
 		"build": _put(q, d[0], d[1], d[2], false, d[3] if d.size() > 3 else 1, d.slice(4))
-		"line": for t in d[1]: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
+		"line":
+			for t in d[1]:
+				if t.size() > 2: _put(q, "tunnel", t[0], t[1], false, t[2])
+				else: _put(q, d[0], t[0], t[1], false, d[2] if d.size() > 2 else 1, d.slice(3))
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"clear": w.feature("undo").guess_clear(q, d[0])

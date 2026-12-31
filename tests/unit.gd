@@ -452,6 +452,42 @@ func test_belts() -> void:
 		var b0: int = d.inv.get("plate", 0); for i in 300: s.fac.tick(0.1)
 		var rate: int = (d.inv.plate - b0) * 2; ok(absf(rate - q[1]) <= q[1] * 0.08, "%s moves %d/min (want %d)" % [q[0], rate, q[1]])
 
+## A line drawn over what is in its way: which tiles become burrows, and that goods come through.
+func test_dive() -> void:
+	var s := sim(); var f := s.fac; var o := Vector2i(12, 20); var line := func(n: int, from := Vector2i(12, 20)) -> Array: return range(n).map(func(i): return [from + Vector2i(i, 0), 0])
+	var plan := func(path: Array, type := "belt1", tier := 1) -> Dictionary: return Dive.plan(f, type, path, tier)
+	var ends := func(d: Dictionary) -> Array: return d.path.filter(func(q): return q.size() > 2).map(func(q): return q[0].x - d.path[0][0].x)
+	var q: Dictionary = plan.call(line.call(12)); ok(q == {path = line.call(12), under = [], why = ""}, "nothing in the way")
+	f.add("belt1", o + Vector2i(3, 0), 1); q = plan.call(line.call(12)); ok(ends.call(q) == [2, 4] and q.path.size() == 11 and q.under.map(func(u): return u[0].x - o.x) == [3] and q.why == "", "under one stream: %s" % [q])
+	f.add("belt1", o + Vector2i(5, 0), 3); q = plan.call(line.call(12)); ok(ends.call(q) == [2, 6], "up only where the next one can begin, or go on: %s" % [ends.call(q)])
+	f.add("belt1", o + Vector2i(8, 0), 1); q = plan.call(line.call(12)); ok(ends.call(q) == [2, 6, 7, 9], "one burrow after another: %s" % [ends.call(q)])
+	q = plan.call(line.call(4)); ok(q.why == "" and q.under.is_empty() and q.path == line.call(4), "it ends in the middle: as it was")
+	# what it costs and that it carries
+	for k in s.storage: s.storage[k] = 0
+	s.storage.plate = 500; s.storage.gear = 50; var p: Sim.P = s.join(1, "Seth"); p.pos = s.terrain.at(Vector2(o) * 2.0); s.techs.erase("sorting"); q = plan.call(line.call(12)); s.request(1, "line", ["belt1", q.path]); ok(f.count.get("tunnel", 0) == 0, "nobody digs who has not learned it"); s.request(1, "undo", [])
+	s.techs.sorting = true; var had := s.storage.duplicate(); s.request(1, "line", ["belt1", q.path]); ok(f.count.tunnel == 4 and f.at(o + Vector2i(3, 0)).rot == 1 and had.plate - s.storage.plate == 4 * 6 + q.path.size() - 4 and had.gear - s.storage.gear == 4, "laid and paid: %d plates" % (had.plate - s.storage.plate))
+	var from := f.add("crate", o + Vector2i(-2, 0), 0); from.inv = {wire = 30}; from.acc = 30; var to := f.add("crate", o + Vector2i(12, 0), 0); for i in 600: f.tick(0.1)
+	ok(to.inv.get("wire", 0) == 30, "all of it comes through: %s" % to.inv)
+	q = plan.call(line.call(12), "belt2"); ok(q.why == "" and q.path.all(func(t): return t.size() == 2 and f.at(t[0]).kind == "belt" and f.at(t[0]).type == "belt1") and q.path.size() == 4, "drawn over again with a faster one: the burrows stay: %s" % [q.path.size()])
+	s.request(1, "undo", []); ok(f.count.get("tunnel", 0) == 0 and s.storage.plate == had.plate and s.storage.gear == had.gear, "one deed, taken back as one")
+	# what cannot be
+	o = Vector2i(12, 26); for i in 5: f.add("wall", o + Vector2i(3 + i, 0), 0)
+	q = plan.call(line.call(12, o)); ok(ends.call(q) == [2, 8] and q.under.size() == 5, "five tiles"); f.add("wall", o + Vector2i(8, 0), 0); q = plan.call(line.call(12, o)); ok(q.why == Dive.LONG and q.path == line.call(12, o), "six are too many: %s" % q.why)
+	o = Vector2i(12, 29); f.add("wall", o + Vector2i(1, 0), 0); f.add("belt1", o, 0); ok(plan.call(line.call(6, o)).why == Dive.BEFORE, "it has to go down somewhere")
+	o = Vector2i(12, 32); f.add("wall", o + Vector2i(2, 0), 0); q = plan.call([[o, 0], [o + Vector2i(1, 0), 0], [o + Vector2i(2, 0), 1], [o + Vector2i(2, 1), 1]]); ok(q.why == Dive.BEHIND, "no bend below: %s" % q.why)
+	o = Vector2i(12, 36); f.add("tunnel", o, 0); f.add("wall", o + Vector2i(3, 0), 0); ok(plan.call(line.call(8, o).slice(1)).why == Dive.OTHER, "a lone end behind it would take this one for its own"); f.add("tunnel", o + Vector2i(6, 0), 0); ok(plan.call(line.call(5, o).slice(1)).why == Dive.OTHER, "nor in the middle of another")
+	o = Vector2i(12, 40); f.add("tunnel", o, 1); f.add("tunnel", o + Vector2i(0, 4), 1); o += Vector2i(-2, 0); ok(ends.call(plan.call(line.call(6, o))) == [1, 3], "under the end of one that runs across"); o += Vector2i(0, 2); ok(ends.call(plan.call(line.call(6, o))) == [], "over one that runs below")
+	o = Vector2i(12, 48); f.add("splitter", o + Vector2i(2, 0), 0); ok(plan.call(line.call(6, o)).path.size() == 6, "a parting stays, and the line goes on behind it")
+	ok(Dive.tier("belt2", s.techs) == 1 and Dive.tier("belt3", {}) == 1 and Dive.tier("belt3", {express_belts = true}) == 2, "as swift as the stream, if they can")
+	# every line that is given back lies as it says, whatever stands there: goods come out at the far end
+	seed(7); var some := 0; for round_ in 40:
+		var t := sim(); var y := Vector2i(12, 20); for i in range(1, 15): if randf() < 0.4: t.fac.add(["belt1", "wall", "tunnel", "belt2"].pick_random(), y + Vector2i(i, 0), 1 + randi() % 3)
+		var d := Dive.plan(t.fac, "belt1", range(16).map(func(i): return [y + Vector2i(i, 0), 0]), 1); if d.why != "" or d.under.is_empty(): continue
+		some += 1
+		for r: Array in d.path: t.fac.add("tunnel" if r.size() > 2 else "belt1", r[0], r[1])
+		var a := t.fac.add("crate", y + Vector2i(-2, 0), 0); a.inv = {wire = 5}; a.acc = 5; var b := t.fac.add("crate", y + Vector2i(16, 0), 0); for i in 300: t.fac.tick(0.1)
+		ok(b.inv.get("wire", 0) == 5, "through %s: %s" % [d.path, b.inv])
+	ok(some > 8, "enough of them: %d" % some)
 func test_logic() -> void:
 	var s := sim(); var c := s.fac.add("crate", Vector2i(10, 10), 0); c.inv = {plate = 60, gear = 60}; c.acc = 120
 	s.fac.add("belt3", Vector2i(12, 10), 0); var so := s.fac.add("sorter", Vector2i(13, 10), 0); so.filter = "gear"

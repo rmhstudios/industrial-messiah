@@ -79,6 +79,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	village = "res://scripts/sim/parts/village.gd",
 	multitude = "res://scripts/sim/parts/multitude.gd",
 	flood = "res://scripts/sim/parts/flood.gd",
+	law = "res://scripts/sim/parts/law.gd",
 	dev = "res://scripts/sim/parts/dev.gd",
 	caravan = "res://scripts/sim/parts/caravan.gd",
 	harbour = "res://scripts/sim/parts/harbour.gd",
@@ -255,7 +256,7 @@ var gear := {}   ## name -> what this person made at a workshop, see Data.GEAR. 
 ## The station they stand at. If there is none within reach it says where to go and gives null.
 func _at(p: P, type: String) -> Factory.B:
 	var b := fac.station(type, p.p2()); var n: String = Data.BUILDINGS[type].name.to_lower()
-	if b == null: toast("Build a%s %s first" % ["n" if n[0] == "a" else "", n], "bad", p.peer); return null
+	if b == null: toast("Build %s%s first" % ["" if type == "law" else "an " if n[0] == "a" else "a ", n], "bad", p.peer); return null
 	var d := Factory.gap(b, p.p2()); if d > Factory.use(b) + (20.0 if trust else 0.0): toast("Go to the %s, %d m away" % [n, d], "bad", p.peer); return null   # a bad line never says no to someone who stands there
 	b.timer = 5.0; return b
 ## Open ground for a delivery, as close to the wanted spot as it gets.
@@ -1821,7 +1822,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know.
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
-## 8 after 0.6.0: the altar, the harbour and the potter's house are new buildings.
+## 8 after 0.6.0: the altar, the harbour, the potter's house and the tables of stone are new buildings.
 const FORMAT := 8
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

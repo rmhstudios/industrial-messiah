@@ -396,13 +396,14 @@ const STATION := {
 	st_airfield = [0.36, "airfield", Vector3(17, 5.0, -14), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56], st_airfield_near = [0.66, "airfield", Vector3(6.4, 1.8, -7.6), Vector3(-1.5, 1.6, 1.0), Vector3(4.2, 0, -5.4), 66], st_airfield_night = [0.93, "airfield", Vector3(-15, 5.0, -19), Vector3(0, 2.4, 0), Vector3(3.4, 0, -7.4), 56],
 	nest = [0.36, "nest", Vector3(9.5, 4.2, -12.5), Vector3(0.4, 1.9, 0.4), Vector3(3.2, 0, -6.6), 56], st_nest_near = [0.66, "nest", Vector3(5.6, 1.8, -7.4), Vector3(-0.6, 1.4, 0), Vector3(3.6, 0, -5.8), 66], st_win_nest = [0.36, "nest", Vector3(13, 5.0, -18), Vector3(-1, 2.0, 0), Vector3(3.4, 0, -6.6), 56, "nest"],
 	st_win_research = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_win_away = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48, "research"], st_goal = [0.36, "study", Vector3(4.6, 2.2, -45), Vector3(0, 1.2, -20), Vector3(1, 0, -40), 48],
+	law = [0.36, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52], law_near = [0.40, "law", Vector3(0.5, 1.6, -1.9), Vector3(0.35, 1.25, 0), Vector3(-3.4, 0, -2.0), 62], law_night = [0.93, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52], law_win = [0.36, "law", Vector3(1.9, 1.75, -4.3), Vector3(0.1, 1.05, 0), Vector3(-1.25, 0, -2.2), 52, "law"],
 	st_win_offer = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48, "research"], st_offer = [0.36, "study", Vector3(4.6, 2.2, -12), Vector3(0, 1.2, 0), Vector3(3, 0, -8), 56],   # a rank that asks for two goods, part of one given
 	st_win_garage = [0.36, "garage", Vector3(15, 3.0, -24), Vector3(0, 3.6, -2), Vector3(5.4, 0, -7.6), 52, "garage"], st_win_airfield = [0.36, "airfield", Vector3(15, 6.0, -20), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56, "airfield"],
 	st_win_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48, "workshop"], st_win_stores = [0.36, "shack", Vector3(6, 2.4, -8), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -5.0), 48, "stores"],
 	st_harbour = [0.36, "harbour", Vector3(-15, 5.5, -15), Vector3(0, 1.6, -3), Vector3(1.2, 0, -2.0), 56], st_harbour_night = [0.93, "harbour", Vector3(-15, 5.5, -15), Vector3(0, 1.6, -3), Vector3(1.2, 0, -2.0), 56], st_harbour_near = [0.66, "harbour", Vector3(3.4, 2.4, 3.6), Vector3(-0.6, 1.5, -4.0), Vector3(-0.6, 0, -2.2), 66],
 }
 static func _stations(s: Sim, n: String) -> void:
-	Stage.stations(s); var q: Array = STATION[n]
+	Stage.stations(s); var q: Array = STATION[n]; if q[1] == "law": Stage.laws(s)
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
 	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.goals = [["tech", "carryall", "Ada"], ["build", "refinery", "Ada"], ["buy", "harvester", "Tahn"]]; s.storage.steel = 24
 	if n.ends_with("_offer"):
@@ -1658,7 +1659,7 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, build_found = 0, recipes = 0, recipes_long = 0, recipes_spoil = 0, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, harbour = 0, harbour_load = 0, harbour_haggle = 0, harbour_new = 0, harbour_none = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_turned = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, tidings = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_WINDOWS := {build = 0, build_far = 8, build_found = 0, recipes = 0, recipes_long = 0, recipes_spoil = 0, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, marks = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, law = 0, law_none = 0, law_full = 0, law_change = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, harbour = 0, harbour_load = 0, harbour_haggle = 0, harbour_new = 0, harbour_none = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, eye = 0, parting = 0, meeting = 0, power = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, orders = 0, orders_none = 0, pins = 0, pins_none = 0, pin_plate = 0, pause = 0, journal = 0, rules = 0, tidings = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
 const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "omen", "captions", "signs", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
@@ -1703,6 +1704,7 @@ func _ui() -> void:
 			"place", "place_calm": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
+			"law", "law_none", "law_full", "law_change": var f := w.feature("law"); Stage.laws(s, {law = 4, law_none = 0, law_full = 10, law_change = 10}[q]); f.on("law", [s.parts.law.laws.map(func(l): return [l[0], l[1], "W".repeat(20)]), [2, 5]]); f._at = 7 if q == "law_change" else 0; f._r = f.laws[6][1].duplicate() if f._at else []
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"harbour", "harbour_load", "harbour_haggle", "harbour_new", "harbour_none":
 				Ships.set_process(false); if s.fac.count.get("harbour", 0) == 0: var b := s.fac.add("harbour", Vector2i(p.p2() / Data.TILE) + Vector2i(3, 0), 0); s._count_buildings(); s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""], 0)
@@ -1799,8 +1801,7 @@ func _ui() -> void:
 			elif q == "ledger": await _ledger_page(s)
 			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
 			elif q == "map_damage": h.open("map")
-			elif q == "map_land": h.open("map"); w.feature("land").light(true)
-			elif q == "map_turned": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)
+			elif q == "map_land": Settings.v.map_turn = true; h.open("map"); h.chart.find(p.p2()); w.feature("land").light(true)   # closer and turned
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)
 			elif q in ["orders", "orders_none"]:
 				var f := w.feature("orders"); if q == "orders_none": s.techs.erase("autopilot")
@@ -1821,7 +1822,7 @@ func _ui() -> void:
 				if q == "flood_raft": f.have = {}; f.rows = f.rows.slice(0, 3); f.rows[0] = ["beast", "W".repeat(24), "beast_lamb", "W".repeat(24), "beasts", "lamb"]
 				h.open("flood"); for k in 3: await get_tree().process_frame
 			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
-			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", workshop_hidden = "workshop", workshop_gear = "workshop", harbour_load = "harbour", harbour_haggle = "harbour", harbour_new = "harbour", harbour_none = "harbour", build_far = "build", build_found = "build", recipes_long = "recipes", recipes_spoil = "recipes", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings", set6 = "settings", set_pad = "settings", set_asks = "settings"}.get(q, q))
+			else: h.open({invite_in = "invite", invite_online = "invite", crew_online = "crew", games_call = "games", tablets_name = "tablets", tablets_none = "tablets", law_none = "law", law_full = "law", law_change = "law", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", chariots_full = "chariots", chariots_idle = "chariots", workshop_hidden = "workshop", workshop_gear = "workshop", harbour_load = "harbour", harbour_haggle = "harbour", harbour_new = "harbour", harbour_none = "harbour", build_far = "build", build_found = "build", recipes_long = "recipes", recipes_spoil = "recipes", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings", set6 = "settings", set_pad = "settings", set_asks = "settings"}.get(q, q))
 			if q in ["harbour_load", "harbour_haggle"]:
 				var f := w.feature("harbour"); f._go(f.friends[0].id if q == "harbour_load" else f.voyages[0].id); f.left = {plate = 300, wire = 150, gear = 40}; f.right = {steel = 100}; h._rebuild()
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
@@ -1845,7 +1846,7 @@ func _ui() -> void:
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
 		if q in ["chariots_full", "chariots_idle"]: w.feature("chariots")._asked = 0
-		if q in ["map_land", "map_turned"]: w.feature("land").light(false); Settings.v.map_turn = false
+		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false
 		if q == "map_fertile": w.feature("fertile").light(false)
 		if q == "withered": s.parts.land.fix(-1.0)
 		if q.begins_with("orders"): s.parts.orders.take({})

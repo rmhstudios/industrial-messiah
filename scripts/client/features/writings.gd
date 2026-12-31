@@ -48,6 +48,6 @@ func card(v: Control, hud: Node) -> void:
 		r.add_child(UI.label("→", 16, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 20))
 		if not open_: q.add_child(UI.label("Opens at rank %d" % Writings.rank(id), 13, UI.DIM)); continue
 		var row := UI.h(8); q.add_child(row); var it := Writings.price(id, w.crew); var co: float = float(Data.WRITING_PRICES[d.field].cost) * float(Data.CREWS[w.crew].cost) * w.mod("research")
-		row.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); row.add_child(UI.gap()); var b := UI.button("Learn", func(): w.guess.act("writ", [id]), true, 13); row.add_child(b)
+		row.add_child(UI.cost(it, w.stock(), co, w.st.credits)); row.add_child(UI.gap()); var b := UI.button("Learn", func(): w.guess.act("writ", [id]), true, 13); row.add_child(b)
 		var f := func() -> void: b.disabled = hud.off("study") != 0.0 or w.cant_afford(it) != "" or w.st.credits < co
 		f.call(); hud.live.append(f)

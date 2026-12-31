@@ -38,7 +38,7 @@ Land dies in 4 minutes and takes 10 minutes to come back once the cause is gone.
 
 Research *Olive groves* at rank 4. A grove takes 2 × 2 tiles, 10 iron plates and 40 water, and no power. It gives the land within 10 m 60 % more life, and less and less up to 26 m. Right beside a single machine one is usually enough. Several add up. No thorns grow within 26 m of one, and those that are there go.
 
-For the thrift of living land put groves between your machines. For the speed of withered land leave them out there, and put one where the pilgrim shrines, dew lilies and wind flowers stand.
+For the thrift of living land put groves between your machines. For the speed of withered land leave them out there, and put one where the pilgrim shrines, dew lilies and wind flowers stand. [Servants of clay](servants.md) without water crack in the sun there.
 
 ## Thorns
 

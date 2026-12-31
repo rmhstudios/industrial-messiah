@@ -86,7 +86,7 @@ func _rock(dt: float, r: Dictionary) -> void:
 	var at: Vector2 = r.get("at", Vector2.INF); if at != _stands: _set_rock(at, r)
 	if not _stands.is_finite(): return
 	if _rose < 1.0:
-		_rose = minf(1.0, _rose + dt / ROSE); rock.position.y = w.terrain.height(at.x, at.y) - 0.08 - 2.8 * pow(1.0 - _rose, 2.0); w.player.trauma = maxf(w.player.trauma, 0.25 * smoothstep(25.0, 4.0, w.player.pos.distance_to(rock.position)))
+		_rose = minf(1.0, _rose + dt / ROSE); rock.position.y = w.terrain.height(at.x, at.y) + 0.07 - 2.8 * pow(1.0 - _rose, 2.0); w.player.trauma = maxf(w.player.trauma, 0.25 * smoothstep(25.0, 4.0, w.player.pos.distance_to(rock.position)))
 		if _rose == 1.0: w.fx.burst("splash", _lip()); Sfx.play("splash", _lip(), 0.7)
 	_spill += dt; if _spill > 0.45 and _rose == 1.0 and w.cam_pos().distance_to(rock.position) < 30.0: _spill = 0.0; w.fx.burst("drip", _lip())
 func _lip() -> Vector3: return rock.transform * Vector3(0, 0.25, -0.75)
@@ -95,7 +95,7 @@ func _set_rock(at: Vector2, r: Dictionary) -> void:
 	_stands = at; if rock: rock.visible = at.is_finite()
 	if at.is_finite():
 		if rock == null: rock = Mats.node("horeb"); add_child(rock)
-		rock.transform = Transform3D(Basis(Vector3.UP, r.yaw + PI), w.terrain.at(at) + Vector3.DOWN * 0.08); _row = ["horeb", rock.transform]; w.statics.append(_row); _bare = [at, D.rock.room, "Nothing may stand by the rock"]; w.fac.keep_out.append(_bare); w.garden.root(at, 0.0, 3); _rose = 1.0 if r.t < D.rock.last - 5.0 else 0.0
+		rock.transform = Transform3D(Basis(Vector3.UP, r.yaw + PI), w.terrain.at(at) + Vector3.UP * 0.07); _row = ["horeb", rock.transform]; w.statics.append(_row); _bare = [at, D.rock.room, "Nothing may stand by the rock"]; w.fac.keep_out.append(_bare); w.garden.root(at, 0.0, 3); _rose = 1.0 if r.t < D.rock.last - 5.0 else 0.0
 		if _rose < 1.0: Sfx.play("thunder", rock.position, 0.6); w.fx.burst("land", rock.position)
 	if w.rt: w.rt._rocks.clear(); w.rt._key = []   # what stands still is told to the rays only once
 ## Where somebody of radius r ends up who comes to p.

@@ -8,6 +8,9 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
+		["Orders for harvesters", "Harvesters on the map: give each a field and a pad, or close a whole field to all of them."],
+		["Pins on the map", "Press the ground on the map. A pin is for the crew or for you alone, and the compass can lead you there."],
+		["Flyers come home", "Press an empty wheel of eyes on the map, or ask for it at a landing flower."],
 		["A free camera over your base", "Tab lets you fly over it with W A S D while the mouse points, builds and takes down. Hold the right mouse button to turn the view."],
 		["Tablets are carved and laid from up there", "A short press of the right mouse button still ends it."],
 		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],

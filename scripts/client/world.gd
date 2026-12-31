@@ -157,7 +157,7 @@ var daubs := Daubs.new()
 func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
-	var on: bool = Settings.v.post > 0.0 and Settings.v.canvas == Settings.Paint.SCREEN; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
+	var on: bool = Settings.v.post > 0.0 and Settings.v.dabs == Settings.Paint.SCREEN; daubs.drift = _turn; daubs.clip = Vector2(c.near, c.far); daubs.layers = 2 if Settings.v.fine else 1; if on and c.compositor == null: c.compositor = Compositor.new()
 	if c.compositor and on != c.compositor.compositor_effects.has(daubs):
 		var l := c.compositor.compositor_effects
 		if on: l.append(daubs)
@@ -172,7 +172,7 @@ func _lens() -> void:
 	if not is_equal_approx(calm / now, _calm): _calm = calm / now; RenderingServer.global_shader_parameter_set("strokes_lens", _calm)
 var _calm := 0.0   ## as told last. 0: not yet, so that a new world does not go on with what the one before it said
 func _opts() -> void:
-	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
+	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); ink.set_shader_parameter("wiggle", float(Settings.v.wiggle)); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
 var road := []   ## the dry one through the water, as wide as it is seen: [bank, bank, metres to either side of its middle]. [] while there is none
@@ -349,9 +349,9 @@ func _scenery() -> void:
 	ambient = fx.emitter("thin", 110, fx.proc(5.0, 3.2, Vector2(3, 8), Vector3(0.86, 0.02, 0.51), 9.0, Vector3(34, 0.6, 34), Vector3(0.6, 0.0, 0.3), 2.2, 0.55), 5.0); ambient.visibility_aabb = AABB(Vector3(-90, -20, -90), Vector3(180, 60, 180)); ambient.local_coords = false; add_child(ambient)
 	var fall := fx.proc(11.0, 0.20, Vector2(0.3, 1.1), Vector3(0.86, -0.25, 0.51), 40.0, Vector3(15, 4, 15), Vector3(0.10, -0.16, 0.06), 1.0); fall.turbulence_enabled = true; fall.turbulence_noise_strength = 0.9; fall.turbulence_noise_scale = 5.0; fall.turbulence_influence_min = 0.05; fall.turbulence_influence_max = 0.16
 	var hang := fx.proc(9.0, 0.10, Vector2(0.05, 0.35), Vector3.UP, 180.0, Vector3(13, 3, 13), Vector3(0.02, 0.01, 0.01), 1.0)
-	for q in [["blossom", 340, fall, 11.0], ["mote", 150, hang, 9.0]]: var g := fx.emitter(q[0], q[1], q[2], q[3]); g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; add_child(g); drifting.append(g)
+	for q in [["blossom", 90, fall, 11.0], ["mote", 60, hang, 9.0]]: var g := fx.emitter(q[0], q[1], q[2], q[3]); g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; add_child(g); drifting.append(g)
 
-## The air is full of petals and points of light. After a jump they start anew, as if they had always been here.
+## A few petals and points of light in the air. Few on purpose: each is a speck that blinks as it turns. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
 		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = g != drifting[0] or not player.within and not Data.below(c.x) and depths.under == 0.0

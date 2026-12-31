@@ -1,11 +1,11 @@
 //! How feet, momentum and gravity make a speed: friction and acceleration of the ground, turns in the air, hops, slides, dashes, slopes one glides
 //! along and walls one runs along. It knows no world. Whoever asks says what is touched and what is wished for, and hears the new velocity and which
 //! move it is, see `Player`. So it works on the back of the Behemoth as well. Small steps, so that every frame rate gives the same. In deep water the
-//! same body swims, see `swim`.
+//! same body swims, see `swim`, and hand over hand it goes up a wall, see `climb`.
 use godot::prelude::*;
 
 const H: f32 = 1.0 / 480.0;
-const AIR: i64 = 0; const GROUND: i64 = 1; const SLIDE: i64 = 2; const SURF: i64 = 3; const WALL: i64 = 4; const SWIM: i64 = 5;
+const AIR: i64 = 0; const GROUND: i64 = 1; const SLIDE: i64 = 2; const SURF: i64 = 3; const WALL: i64 = 4; const SWIM: i64 = 5; const CLIMB: i64 = 6;
 /// What is asked of a step besides the wish.
 const LOW: i64 = 1; const HEAVY: i64 = 2; const FLOWN: i64 = 4; // the key for sliding is held, no moves but walking and jumping, thrown by the palm catapult
 
@@ -15,7 +15,7 @@ macro_rules! rules { ($t:ident, $from:literal, $($n:ident),+) => {
     impl $t { fn of(d: &VarDictionary) -> $t { $t { $($n: d.get(stringify!($n)).and_then(|v| v.try_to::<f64>().or_else(|_| v.try_to::<i64>().map(|i| i as f64)).ok()).unwrap_or_else(|| { godot_error!("{} has no {}", $from, stringify!($n)); 0.0 }) as f32),+ } } }
 } }
 rules!(Rules, "Data.GAIT", fall, friction, stop, accel, crest, crest_from, air, sway, stray, stray_push, thrown, jump, early, late, edge, slide_from, slide_to, slide_push, slide_most, slide_rest, slide_rub, slide_drag, slide_turn,
-    breaths, breath, dash, dash_time, dash_ease, dash_least, dash_keep, floor, ramp, surf_least, surf_push, wall_from, wall_time, wall_free, wall_top, wall_push, wall_out, wall_up, wall_jumps, wall_again, wade, wade_drag);
+    breaths, breath, dash, dash_time, dash_ease, dash_least, dash_keep, floor, ramp, surf_least, surf_push, wall_from, wall_time, wall_free, wall_top, wall_push, wall_out, wall_up, wall_jumps, wall_again, wade, wade_drag, climb, climb_run, climb_ease, climb_cost, climb_haste, climb_hold, climb_least, climb_tired);
 rules!(Water, "Data.SWIM", eyes, drag, stop, stroke, bob, hold, float, rise, near, stay, leap, out);
 
 fn flat(v: Vector3) -> Vector3 { Vector3::new(v.x, 0.0, v.z) }
@@ -52,7 +52,7 @@ impl Gait {
     }
     /// Off a wall, outwards and up, and on the way one was going.
     fn kick(&mut self, v: Vector3, n: Vector3) -> Option<Vector3> {
-        let r = self.r; if self.mode != WALL { if self.kicks >= r.wall_jumps { return None; } self.kicks += 1.0; }
+        let r = self.r; if self.mode != WALL && self.mode != CLIMB { if self.kicks >= r.wall_jumps { return None; } self.kicks += 1.0; }
         self.mode = AIR; self.last = n; self.wanted = 0.0; self.leapt = true; self.off = 9.0; let h = flat(v); Some(h - n * h.dot(n).min(0.0) + n * r.wall_out + Vector3::UP * r.wall_up)
     }
     fn may_dash(&self, stands: bool) -> bool { self.breaths >= 1.0 && self.dash <= 0.0 && (stands || !self.dashed) }
@@ -68,7 +68,7 @@ impl Gait {
     /// Steep land is met: a ramp is glided along, a wall leads along itself, and whoever has hardly any speed left stands there as one always could,
     /// if the land is near under the feet.
     fn meet(&mut self, v: Vector3, n: Vector3, near: bool) -> Vector3 {
-        let r = self.r; let c = clip(v, n); if near && c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
+        let r = self.r; let c = clip(v, n); if self.mode == CLIMB { return c; } if near && c.length() < r.surf_least && self.dash <= 0.0 { self.fresh(); self.mode = GROUND; self.leapt = false; self.off = 0.0; self.stood = Vector3::ZERO; return flat(c); }
         if n.y >= r.ramp { self.fresh(); if self.mode != SURF { self.mode = SURF; self.leapt = false; } self.off = 9.0; } else if self.mode != WALL { self.mode = AIR; self.off = self.off.max(r.edge); } c
     }
 
@@ -131,12 +131,28 @@ impl Gait {
     /// One step of a body that touches what `a` says. `turn`: how far the wish turned meanwhile. -> its velocity, and the way it went.
     fn step(&mut self, dt: f32, v: Vector3, a: Ask, turn: f32) -> (Vector3, Vector3) {
         let (mut v, mut way) = (v, Vector3::ZERO); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
-        if self.mode == SWIM { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; } if self.wanted <= 0.0 { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
+        if self.mode == SWIM || self.mode == CLIMB { self.mode = AIR; } let mut stands = a.floor != Vector3::ZERO; if stands && self.mode == SURF { let out = v.dot(a.floor); if out > (a.floor.y * self.r.fall).max(1.0) * dt { stands = false; } else { v -= a.floor * out; } } else if stands { if self.mode == AIR || self.mode == WALL { self.mode = GROUND; } if self.wanted <= 0.0 { v = self.follow(dt, v, &a); stands = self.mode != AIR; } }
         let n = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / n as f32;
         for i in 0..n {
             let mut a = a; a.wish = turned(a.wish, -turn * (1.0 - (i as f32 + 0.5) / n as f32)); self.rest = (self.rest - h).max(0.0); self.breathe(h);
             if stands && self.mode != SURF && self.wanted > 0.0 { v = self.leap(v, a.wade, a.top); stands = false; }
             let was = v; v = if !stands { self.in_air(h, v, &a) } else if self.mode == SURF { self.on_ramp(h, v, &a) } else { self.on_ground(h, v, &a) }; way += (was + v) * (0.5 * h); self.wanted = (self.wanted - h).max(0.0);
+        }
+        (v, way)
+    }
+
+    /// The hands take hold of a wall. On a built one that takes some breath.
+    fn grab(&mut self, rock: bool) -> bool { if !rock && self.breaths < self.r.climb_least { return false; } self.mode = CLIMB; self.dash = 0.0; self.wanted = 0.0; self.leapt = false; self.off = 9.0; self.stood = Vector3::ZERO; true }
+    /// One step of a body on a wall with the way out `n`, `wish` along that wall, up or down it. Climbing takes breath. In rock the hands find holds: there one
+    /// rests when still, and without breath goes on slowly. On what is built holding on costs some too, and without breath one falls: then the mode is AIR.
+    fn climb(&mut self, dt: f32, v: Vector3, n: Vector3, wish: Vector3, runs: bool, rock: bool) -> (Vector3, Vector3) {
+        let (r, mut v, mut way) = (self.r, v, Vector3::ZERO); let dt = dt.clamp(0.0, 0.25); if dt <= 0.0 || !v.is_finite() || self.mode != CLIMB { return (if v.is_finite() { v } else { Vector3::ZERO }, way); }
+        let wish = wish - n * wish.dot(n); let wish = sized(wish, wish.length().min(1.0)); let w = wish.length(); let steps = (dt / H - 0.01).ceil().max(1.0) as i32; let h = dt / steps as f32;
+        for _ in 0..steps {
+            self.rest = (self.rest - h).max(0.0); let tired = self.breaths <= 0.0; let fast = runs && !tired;
+            if w > 0.05 { self.breaths = (self.breaths - w * h * if fast { r.climb_haste } else { r.climb_cost }).max(0.0); } else if rock { self.breathe(h); } else { self.breaths = (self.breaths - r.climb_hold * h).max(0.0); }
+            if tired && !rock { self.mode = AIR; return (v, way); }
+            let to = wish * (r.climb * if fast { r.climb_run } else if tired { r.climb_tired } else { 1.0 }); let was = v - n * v.dot(n); v = to + (was - to) * (-r.climb_ease * h).exp(); way += (was + v) * (0.5 * h);
         }
         (v, way)
     }
@@ -186,7 +202,7 @@ impl Gait {
 pub struct NativeGait { g: Gait, way: Vector3, base: Base<RefCounted> }
 #[godot_api]
 impl NativeGait {
-    #[constant] const AIR: i64 = AIR; #[constant] const GROUND: i64 = GROUND; #[constant] const SLIDE: i64 = SLIDE; #[constant] const SURF: i64 = SURF; #[constant] const WALL: i64 = WALL; #[constant] const SWIM: i64 = SWIM;
+    #[constant] const AIR: i64 = AIR; #[constant] const GROUND: i64 = GROUND; #[constant] const SLIDE: i64 = SLIDE; #[constant] const SURF: i64 = SURF; #[constant] const WALL: i64 = WALL; #[constant] const SWIM: i64 = SWIM; #[constant] const CLIMB: i64 = CLIMB;
     #[constant] const LOW: i64 = LOW; #[constant] const HEAVY: i64 = HEAVY; #[constant] const FLOWN: i64 = FLOWN;
     /// `Data.GAIT` and `Data.SWIM`.
     #[func] fn setup(&mut self, d: VarDictionary, water: VarDictionary) { self.g = Gait::new(Rules::of(&d), Water::of(&water)); }
@@ -194,7 +210,7 @@ impl NativeGait {
     #[func] fn still(&mut self) { self.g.still(); }
     /// Time goes by in which nothing asks for a step: in a saddle, in somebody's arms.
     #[func] fn rest(&mut self, dt: f32) { self.g.breathe(dt); }
-    /// Which move it is: AIR, GROUND, SLIDE, SURF, WALL or SWIM.
+    /// Which move it is: AIR, GROUND, SLIDE, SURF, WALL, SWIM or CLIMB.
     #[func] fn mode(&self) -> i64 { self.g.mode }
     /// Breaths left for a dash, 2.4: the third is not quite back. `most`: how many there are.
     #[func] fn breaths(&self) -> f32 { self.g.breaths }
@@ -227,6 +243,11 @@ impl NativeGait {
     /// One step in deep water, `deep` metres from the feet to the surface, with a wish that may point up and down. free: may one dive and leap? A pressed
     /// jump counts as on the ground, see `want`. Afterwards the mode says whether one is still in it.
     #[func] fn swim(&mut self, dt: f32, v: Vector3, wish: Vector3, top: f32, deep: f32, free: bool) -> Vector3 { let (v, way) = self.g.swim(dt, v, wish, top, deep, free); self.way = way; v }
+    /// The hands take hold of a wall, unless it is built and there is too little breath. rock: it is land.
+    #[func] fn grab(&mut self, rock: bool) -> bool { self.g.grab(rock) }
+    #[func] fn let_go(&mut self) { if self.g.mode == CLIMB { self.g.mode = AIR; self.g.off = 9.0; } }
+    /// One step on the wall with the way out `n`. wish: along it, up or down it. Afterwards the mode says whether one still holds on.
+    #[func] fn climb(&mut self, dt: f32, v: Vector3, n: Vector3, wish: Vector3, runs: bool, rock: bool) -> Vector3 { let (v, way) = self.g.climb(dt, v, n, wish, runs, rock); self.way = way; v }
     /// Is one under water because one dived, so that the wish goes where one looks?
     #[func] fn dived(&self) -> bool { self.g.mode == SWIM && self.g.dived }
     #[func] fn surge(&mut self, v: Vector3, way: Vector3, below: bool) -> Vector3 { self.g.surge(v, way, below) }
@@ -238,7 +259,7 @@ mod tests {
     const UP: Vector3 = Vector3::UP; const FWD: Vector3 = Vector3::FORWARD;
     /// As in `Data.GAIT`, tests/gait_test.gd compares.
     fn rules() -> Rules { Rules { fall: 19.0, friction: 6.5, stop: 2.0, accel: 11.0, crest: 1.6, crest_from: 10.0, air: 5.0, sway: 0.7, stray: 4.6, stray_push: 14.0, thrown: 6.0, jump: 6.8, early: 0.10, late: 0.06, edge: 0.10, slide_from: 6.0, slide_to: 4.0, slide_push: 2.0, slide_most: 11.0, slide_rest: 1.5, slide_rub: 1.0, slide_drag: 0.25, slide_turn: 0.9,
-        breaths: 3.0, breath: 4.5, dash: 13.0, dash_time: 0.42, dash_ease: 0.12, dash_least: 8.2, dash_keep: 0.85, floor: 0.70, ramp: 0.38, surf_least: 3.5, surf_push: 48.0, wall_from: 5.0, wall_time: 1.75, wall_free: 0.8, wall_top: 9.5, wall_push: 12.0, wall_out: 5.0, wall_up: 6.8, wall_jumps: 3.0, wall_again: 0.8, wade: 0.25, wade_drag: 4.0 } }
+        breaths: 3.0, breath: 4.5, dash: 13.0, dash_time: 0.42, dash_ease: 0.12, dash_least: 8.2, dash_keep: 0.85, floor: 0.70, ramp: 0.38, surf_least: 3.5, surf_push: 48.0, wall_from: 5.0, wall_time: 1.75, wall_free: 0.8, wall_top: 9.5, wall_push: 12.0, wall_out: 5.0, wall_up: 6.8, wall_jumps: 3.0, wall_again: 0.8, wade: 0.25, wade_drag: 4.0, climb: 3.0, climb_run: 1.6, climb_ease: 14.0, climb_cost: 0.2, climb_haste: 0.5, climb_hold: 0.05, climb_least: 0.5, climb_tired: 0.6 } }
     fn water() -> Water { Water { eyes: 1.15, drag: 1.0, stop: 2.5, stroke: 3.0, bob: 0.8, hold: 0.3, float: 4.0, rise: 0.7, near: 0.2, stay: 0.25, leap: 7.5, out: 4.2 } }
     fn ask(wish: Vector3) -> Ask { Ask { wish, top: 8.2, floor: UP, ..Default::default() } }
     /// Hops over level ground, pressed `off` seconds after the feet come down (before, if below 0). side: strafes, turning so many rad/s.
@@ -273,6 +294,18 @@ mod tests {
         assert!(!slide(0.0, 5.5, 60.0, 0.5).2, "too slow for one"); for fps in [30.0, 144.0, 240.0] { let q = slide(0.35, 8.2, fps, 2.0).1 / slide(0.35, 8.2, 60.0, 2.0).1; assert!((q - 1.0).abs() < 0.02, "{fps}: {q}"); }
         // no speed is made by letting go and pressing again
         let mut g = Gait::new(rules(), water()); let mut v = FWD * 8.2; let mut most = 0.0f32; for i in 0..240 { let mut a = ask(FWD); a.low = i % 6 < 3; v = g.step(1.0 / 60.0, v, a, 0.0).0; most = most.max(v.length()); } assert!(most <= 11.0, "{most}");
+    }
+    #[test] fn climbs() {
+        let n = Vector3::RIGHT; let up = |wish: Vector3, runs: bool, rock: bool, fps: f32, long: f32| { let mut g = Gait::new(rules(), water()); assert!(g.grab(rock)); let (mut v, mut at, mut t) = (Vector3::ZERO, Vector3::ZERO, 0.0); while t < long - 1e-4 && g.mode == CLIMB { let (w, way) = g.climb(1.0 / fps, v, n, wish, runs, rock); v = w; at += way; t += 1.0 / fps; } (at, t, g) };
+        for fps in [30.0, 60.0, 240.0] {
+            let (at, t, _) = up(UP, false, false, fps, 60.0); assert!((at.y - 44.8).abs() < 0.8 && (t - 15.0).abs() < 0.1, "all breath: {} m in {t} s at {fps}", at.y);
+            let (at, t, _) = up(UP, true, false, fps, 60.0); assert!((at.y - 28.5).abs() < 0.8 && (t - 6.0).abs() < 0.1, "in a hurry: {} m in {t} s at {fps}", at.y);
+        }
+        let (at, _, g) = up(UP, true, true, 60.0, 14.0); assert!(g.mode == CLIMB && at.y > 42.0 && at.y < 44.0, "in rock one goes on, slowly: {}", at.y);
+        let (_, t, _) = up(Vector3::ZERO, false, false, 60.0, 90.0); assert!((t - 60.0).abs() < 0.3, "holding on: {t} s"); let (at, _, g) = up(Vector3::new(-1.0, 0.0, 0.0), false, true, 60.0, 5.0); assert!(at.length() < 1e-3 && g.mode == CLIMB, "never into it");
+        let mut g = Gait::new(rules(), water()); g.breaths = 0.1; assert!(!g.grab(false) && g.grab(true)); for _ in 0..270 { g.climb(1.0 / 60.0, Vector3::ZERO, n, Vector3::ZERO, false, true); } assert!((g.breaths - 1.1).abs() < 0.01, "rock gives rest: {}", g.breaths);
+        let v = g.kick(Vector3::ZERO, n).unwrap(); assert!(v.x > 4.9 && v.y > 6.0 && g.mode == AIR && g.kicks == 0.0); assert!(g.grab(true)); g.step(0.01, v, Ask::default(), 0.0); assert_eq!(g.mode, AIR, "whatever else moves it ends it");
+        g.grab(true); let v = g.climb(0.5, Vector3::DOWN * 20.0, n, Vector3::ZERO, false, true).0; assert!(v.length() < 0.7, "a fall is caught: {v}");
     }
     #[test] fn breath() {
         let mut g = Gait::new(rules(), water()); let mut v = FWD * 4.0; let mut n = 0; let mut t = 0.0;

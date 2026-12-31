@@ -371,6 +371,18 @@ class Ear extends Part:
 	func _init(to: Array) -> void: l = to
 	func heard(what: String, who: String, data: Array) -> void: l.append([what, who, data])
 
+## Only parts that have an answer are asked. Whoever comes or goes is seen at once, also one that a test takes out by hand, or puts in the place of another.
+class Loud extends Ear:
+	func _init() -> void: super([])
+	func mod(key: String) -> float: return 3.0 if key == "sun" else 1.0
+func test_having() -> void:
+	var s := sim(); var all: Array = s.parts.values()
+	for what: StringName in [&"mod", &"tick", &"second", &"heard", &"noises", &"state", &"safe", &"spare", &"pack_room"]:
+		var l := s.having(what); ok(l == all.filter(func(q): return q in l) and l.size() < all.size(), "%s: %d of %d, in their order" % [what, l.size(), all.size()])
+		for q: Part in all: if not q in l: ok(not RegEx.create_from_string("(?m)^func %s\\(" % what).search((q.get_script() as Script).source_code), "%s has a %s of its own" % [q.id, what])
+	ok(not s.parts.land in s.having(&"mod") and s.parts.land in s.having(&"tick"), "the land ticks and has no mod")
+	var was := s.mod("sun"); var l := Loud.new(); s.add_part("loud", l); ok(l in s.having(&"mod") and l in s.having(&"heard") and not l in s.having(&"tick") and is_equal_approx(s.mod("sun"), was * 3.0), "a new one, and what it has from the one it is made of")
+	s.add_part("loud", Ear.new([])); ok(not s.having(&"mod").any(func(q): return q.id == "loud"), "another in its place"); s.add_part("loud", l); s.parts.erase("loud"); s.mods_changed(); ok(not l in s.having(&"mod") and s.mod("sun") == was, "and gone")
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share
@@ -4597,9 +4609,10 @@ func test_land_followed() -> void:
 ## Which thorns a blow reaches: before you, near, the nearest first.
 func test_land_blow() -> void:
 	var F := Land; var o := Vector2(10, 10); var way := Vector2(0, -1); var at := func(x: float, z: float) -> Vector2: return o + Vector2(x, z)
-	ok(F.reach([[1, at.call(0, 1.0)]], o, way, 1) == [], "one behind you stands"); ok(F.reach([[1, at.call(0, -2.7)]], o, way, 1) == [], "so does one at 2.7 m"); ok(F.reach([[1, at.call(2.0, -0.1)]], o, way, 1) == [], "and one beside you")
+	ok(F.reach([[1, at.call(0, 1.6)]], o, way, 1) == [], "one behind you stands"); ok(F.reach([[1, at.call(0, -2.7)]], o, way, 1) == [], "so does one at 2.7 m"); ok(F.reach([[1, at.call(2.0, -0.1)]], o, way, 1) == [], "and one beside you")
 	var four := [[1, at.call(0, -2.4)], [2, at.call(0.5, -1.0)], [3, at.call(-0.4, -1.6)], [4, at.call(0.2, -2.0)]]
-	ok(F.reach(four, o, way, 1) == [2], "of four the nearest, %s" % [F.reach(four, o, way, 1)]); ok(F.reach(four, o, way, 3) == [2, 3, 4], "a wide swing takes three, %s" % [F.reach(four, o, way, 3)]); ok(F.reach([[7, o]], o, way, 1) == [7], "and one you stand in"); ok(F.reach([], o, way, 3) == [], "nothing from nothing")
+	ok(F.reach(four, o, way, 1) == [2], "of four the nearest, %s" % [F.reach(four, o, way, 1)]); ok(F.reach(four, o, way, 3) == [2, 3, 4], "a wide swing takes three, %s" % [F.reach(four, o, way, 3)]); ok(F.reach([[7, o]], o, way, 1) == [7], "and one you stand in"); for q in [Vector2(0, 0.6), Vector2(0, 1.1), Vector2(1, 1), Vector2(-1, 1)]: ok(F.reach([[7, o + q]], o, way, 1) == [7], "wherever on its stream you stand, and wherever you look: %s" % q)
+	ok(F.reach([], o, way, 3) == [], "nothing from nothing")
 func test_land_wire() -> void:
 	var s := sim(); var host := land_of(s); rest(host, s); host.fill(host.bytes()); var guest := NativeLand.new(); guest.fill(host.told()); fires(s); s.fac.add("grove", Vector2i(80, 60), 0); for i in 20: s.fac.add("refinery", Vector2i(60 + i % 5 * 4, -60 + i / 5 * 4), 0)
 	var most := 0; var late := NativeLand.new()
@@ -6953,7 +6966,7 @@ func test_console_complete() -> void:
 	ok(c.complete("toggle cl_fo") == [["toggle cl_fog", ""], ["toggle cl_fov", ""]] and c.complete("toggle cl_fog h") == [["toggle cl_fog high", ""]] and c.complete("unalias cl_foa") == [["unalias cl_foam", ""]] and c.complete("help cl_fork") == [["help cl_fork", ""]], "its own"); ok(c.complete("echo c") == [] and c.complete("nothing c") == [], "no arguments known")
 	for i in 600: c.add_var("%s_name_%d" % [["cl", "sv", "r", "mat"][i % 4], i], str(i), "Help", 0, {read = func(): return str(i)})
 	c.complete("c"); var worst := 0; for l in ["c", "s", "cl_name_1", "say x; mat_name_59", "toggle s", "zz"]: var best := 1000000; for i in 5: var t := Time.get_ticks_usec(); c.complete(l); best = mini(best, Time.get_ticks_usec() - t); worst = maxi(worst, best); if i == 4: print("  complete '%s': %d us, %d rows" % [l, best, c.complete(l).size()])
-	ok(worst < 3000, "in no time: %d us" % worst)   # a tenth of that by itself, but other tests run on the same cores
+	ok(worst < 30000, "in no time: %d us" % worst)   # a hundredth of that by itself. Only for what grows far too fast: machines and what else runs on them differ by ten times
 
 func test_console_flood() -> void:
 	var log := []; var c := cvars(log); var t := Time.get_ticks_msec()

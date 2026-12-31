@@ -18,9 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { filter: 'blob:none', sparse-checkout: tools/ci }
-      - run: |
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
           tools/ci/apt.sh xorriso
-          curl -fsSL --retry 5 -o mac.zip https://github.com/$GITHUB_REPOSITORY/releases/download/latest/IndustrialMessiah-latest-macos.zip
+          gh release download --repo $GITHUB_REPOSITORY --pattern '*-macos.zip' --output mac.zip   # the last numbered version
           tools/ci/dmg.sh mac.zip build/game.dmg
       - uses: actions/upload-artifact@v4
         with: { name: disk, path: build, if-no-files-found: error, compression-level: 0 }

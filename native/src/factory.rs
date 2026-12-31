@@ -400,6 +400,11 @@ impl NativeFactory {
     /// What a serpent out of its pit goes for: the harvest first, the middle of the garden last.
     #[func] fn lured(&self, x: f32, z: f32) -> i64 { self.best(x, z, |m, cx, cz, d| if m.lure > 0.0 { Some(d * m.lure + if cx.hypot(cz) < 75.0 { 300.0 } else { 0.0 }) } else { None }) }
     #[func] fn id_at(&self, x: i64, y: i64) -> i64 { let s = self.at(x as i32, y as i32); if s == NONE { 0 } else { self.id_of[s as usize] } }
+    /// The first thing that stands within r tiles of one, row by row, or 0. For who asks about a whole place: tile by tile from a script that took a third of a millisecond.
+    #[func] fn first_in(&self, x: i64, y: i64, r: i64) -> i64 {
+        for dy in -r..=r { for dx in -r..=r { if dx * dx + dy * dy <= r * r { let id = self.id_at(x + dx, y + dy); if id != 0 { return id; } } } }
+        0
+    }
     #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
     /// What a sorter sends straight on, or what it does not.

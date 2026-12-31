@@ -1,77 +1,76 @@
 #!/usr/bin/env bash
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
-# CI only builds, and tries what needs a real Windows. So whoever wants to merge runs this, best while CI builds: neither waits for the other.
-# All of them on a commit without other changes: the pull request says so in the last line of its description, and "running" from the start. main publishes nothing without
-# that line: it waits while they are running, and runs this script itself where nobody has, see tools/ci/tested.sh. No pull request yet: --sign writes it afterwards.
-# The line is about these very files. If main has moved since, it tests the mix by itself: no reason to merge main in and run this again, see "Pull requests" in CLAUDE.md.
+# CI runs those that a change can break, each on a machine of its own. Here one runs them by name, to know sooner.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
-# --part 2/5: the second of five shares of all of them, about the same work in each, for as many machines. Only all shares together are all. The pull request is not told.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
-# name | cores it keeps busy | seconds of work on GitHub's machines, only to share them out | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
-# Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
-RULES='scripts native project.godot :!scripts/client :!scripts/rt'
-SUITES="frames|all|24|LIMIT_MS=40 tests/frames.sh|
-feel|all|47|tests/feel.sh|
-leviathan|1|319|tests/leviathan.sh|
-covenants|2|1262|tests/balance.sh covenants|$RULES
-crew|2|1158|tests/crew.sh|
-play|1|499|LIMIT=900 tests/play.sh|
-client|2|1100|PART=client LIMIT=1500 tests/run.sh|
-unit|2|1161|PART=unit LIMIT=1500 tests/run.sh|
-flood|1|404|tests/flood.sh|
-balance|2|790|tests/balance.sh|$RULES
-rust|2|335|(cd native && cargo test --locked)|native
-net|1|240|tests/net.sh|
-online|2|627|tests/online.sh|
-saves|1|138|tests/saves.sh|
-ui|1|146|tests/ui.sh|
-pad|1|86|tests/pad.sh|
-voice|1|143|tests/voice.sh|
-server|1|50|tests/server.sh|
-opening|1|39|tests/opening.sh|
-discord|1|42|tests/discord.sh|
-raid|2|427|tests/raid.sh|
-tow|1|134|tests/tow.sh|
-password|1|6|tests/password.sh|
-defence|1|178|tests/defence.sh|
-title|1|28|tests/title.sh|
-check|1|19|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
-dye|1|52|tests/dye.sh|"
-# Suites the maintainer has waived, for exactly the rules named in tests/waived. Any change to them, and they run again. Asked for by name they always do.
-rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
-waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
+# name | what is broken if it fails, the name of the check in CI | cores it keeps busy | on how many machines CI shares it out | what is run | the files it depends on
+# CI runs a suite only if one of those files has changed, or its own script, and then nothing is merged that fails. So list what it plays with, not all that it loads: what is too wide runs
+# for nothing, what is too narrow lets a fault through. Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
+RULES='scripts/data.gd scripts/sim native/src native/Cargo.toml native/Cargo.lock'
+HEART='scripts/data.gd scripts/net.gd scripts/wire.gd scripts/sim/sim.gd scripts/client/main.gd scripts/client/world.gd scripts/client/player.gd project.godot native/Cargo.toml native/Cargo.lock native/src/lib.rs'
+FIGHT='scripts/data.gd scripts/sim/sim.gd scripts/sim/forts.gd scripts/sim/keeps.gd scripts/sim/parts/raids.gd scripts/sim/parts/strongholds.gd scripts/sim/parts/arms.gd scripts/sim/parts/captains.gd scripts/sim/parts/captains scripts/sim/parts/damage.gd scripts/sim/parts/watchmen.gd scripts/sim/parts/servants.gd scripts/sim/parts/duel.gd native/src/foes.rs native/src/fort.rs native/src/captain.rs native/src/captain native/src/arms.rs native/src/imbue.rs native/src/strokes.rs native/src/tempo.rs'
+BOT='tests/client_bot.gd'
+SUITES="frames|No hitches|all|1|LIMIT_MS=40 tests/frames.sh|scripts/tiers.gd native/src shaders scripts/client/world.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/figures.gd scripts/client/terrain_view.gd scripts/client/garden.gd scripts/client/crowns.gd scripts/client/drift.gd scripts/client/solid.gd scripts/client/fx.gd scripts/client/mats.gd scripts/client/warm.gd scripts/client/features/tablets.gd scripts/client/features/trowel.gd scripts/client/features/village.gd scripts/client/features/land.gd scripts/client/features/beasts.gd scripts/client/features/plagues.gd
+feel|Quick to answer on a bad line|all|1|tests/feel.sh|$BOT scripts/net.gd scripts/wire.gd scripts/client/guess.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/world.gd native/src/track.rs native/src/gait.rs tools/lag_proxy.py
+leviathan|Giants|1|1|tests/leviathan.sh|$BOT scripts/net.gd scripts/sim/sim.gd scripts/sim/deck.gd scripts/sim/spice.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/lifter.gd scripts/client/ents.gd scripts/client/cockpit.gd scripts/client/player.gd native/src/ride.rs native/src/track.rs native/src/worm.rs native/src/spice.rs
+crew|Two play together|2|1|tests/crew.sh|$HEART scripts/sim scripts/client/features scripts/client/ents.gd scripts/client/guess.gd scripts/client/hud.gd native/src tests/crew tests/crew_bot.gd tests/crew_pair.gd tests/crew_scene.gd tools/lag_proxy.py
+play|The guide leads to the first serpent|1|1|LIMIT=560 tests/play.sh|$RULES $BOT scripts/client/player.gd scripts/client/hud.gd scripts/client/hold.gd
+client|What the player sees|2|2|PART=client LIMIT=560 tests/run.sh|scripts native shaders assets project.godot tests/*.gd
+unit|Rules|2|2|PART=unit LIMIT=560 tests/run.sh|scripts native assets/forts project.godot tests/*.gd tests/data
+flood|Over into the next garden|1|1|tests/flood.sh|$BOT tests/flood.gd scripts/net.gd scripts/saves.gd scripts/sim/sim.gd scripts/sim/passing.gd scripts/sim/vote.gd scripts/sim/parts/votes.gd scripts/sim/parts/flood.gd scripts/sim/parts/fruit.gd scripts/client/ark.gd scripts/client/ark_page.gd scripts/client/crossing.gd scripts/client/rain.gd scripts/client/features/flood.gd scripts/client/features/votes.gd scripts/client/main.gd scripts/client/world.gd native/src/saves.rs tools/lag_proxy.py
+rust|Rust core works|2|1|(cd native && cargo test --locked)|native
+net|Eight people in one world|1|1|tests/net.sh|scripts native project.godot $BOT tools/lag_proxy.py
+online|Online worlds|2|2|JOBS=2 tests/online.sh|tests/online.py tests/online_bot.gd tests/site_double.gd tests/cloud_double.gd scripts/online.gd scripts/account.gd scripts/crossing_line.gd scripts/errand.gd scripts/cloud.gd scripts/ships.gd scripts/invite.gd scripts/net.gd scripts/saves.gd scripts/sim/passing.gd scripts/sim/parts/harbour.gd scripts/client/menu.gd scripts/client/main.gd scripts/client/world.gd
+saves|No world is lost|1|1|tests/saves.sh|scripts/saves.gd scripts/net.gd scripts/sim/sim.gd scripts/sim/part.gd scripts/sim/parts/flood.gd scripts/client/main.gd scripts/client/settings.gd native/src/saves.rs project.godot tests/saves_flood.gd tests/saves_look.gd
+ui|Every window fits|1|1|tests/ui.sh|scripts/data.gd scripts/look.gd scripts/news.gd scripts/client assets/fonts :!scripts/client/voice.gd :!scripts/client/discord.gd
+pad|Playing with a controller|1|1|tests/pad.sh|tests/pad_bot.gd scripts/client/pad.gd scripts/client/pad_view.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/ui.gd scripts/client/hud.gd scripts/client/menu.gd scripts/client/player.gd scripts/client/builds.gd scripts/client/hold.gd scripts/client/settings.gd scripts/client/features
+voice|Voices|1|1|tests/voice.sh|$BOT scripts/talk.gd scripts/net.gd scripts/client/voice.gd native/src/voice.rs native/src/tongue.rs native/src/mic.rs tools/lag_proxy.py
+server|A server rests and goes on|1|1|tests/server.sh|scripts/net.gd scripts/saves.gd scripts/sim/sim.gd scripts/client/main.gd project.godot
+opening|The first minutes|1|1|tests/opening.sh|scripts native project.godot $BOT
+discord|Discord status|1|1|tests/discord.sh|$BOT tests/discord.py scripts/net.gd scripts/client/discord.gd native/src/discord.rs
+raid|One alone against raids|2|1|tests/raid.sh|$FIGHT $BOT scripts/client/player.gd scripts/client/figures.gd scripts/client/features/raids.gd scripts/client/features/arms.gd native/src/gait.rs
+tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/sim/terrain.gd scripts/client/player.gd native/src/ride.rs native/src/terrain.rs
+password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
+defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
+title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
+load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py
+words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
+releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
+dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
+# Whether a suite is about something that differs from BASE. All of them are without one, or after a change to how suites are run.
+touched() { # BASE COMMAND PATHS
+	local -a p; read -ra p <<< "$3 $(grep -oE 'tests/[a-z]+\.sh' <<< "$2" | xargs)"
+	[ -z "$1" ] || ! git diff --quiet "$1" HEAD -- tests/all.sh tools/ci/import.sh tools/build_native.sh "${p[@]}"; }
+# CORE=built takes the Rust core as it lies in native/bin.
+# --mine: runs what CI will run for this branch. Before the pull request is opened. Commit first.
+if [ "$1" = --mine ]; then
+	[ -z "$(git status --porcelain)" ] || { echo "Commit first: CI only sees what is committed"; exit 1; }
+	git fetch -q origin main; B=$(git merge-base origin/main HEAD); set --; while IFS='|' read -r n _ _ _ x w; do ! touched "$B" "$x" "$w" || set -- "$@" "$n"; done <<< "$SUITES"
+	[ $# != 0 ] || { echo "Nothing here that a test is about"; exit; }; echo "This branch touches: $*"
+fi
+# --changed BASE: the same as a list for the matrix in .github/workflows/build.yml.
+if [ "$1" = --changed ]; then
+	O=; while IFS='|' read -r n t _ k x w; do
+		touched "${2:-}" "$x" "$w" || continue
+		for i in $(seq "$k"); do if [ "$k" = 1 ]; then O+=",{\"name\":\"$t\",\"run\":\"$n\",\"half\":\"\"}"; else O+=",{\"name\":\"$t ($i/$k)\",\"run\":\"$n\",\"half\":\"$i\"}"; fi; done
+	done <<< "$SUITES"; echo "[${O#,}]"; exit
+fi
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
 	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
 	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
-say() { # passed|running|failed TEXT: one line in the pull request, for tools/ci/tested.sh. Without one, or before this commit is pushed, nothing happens
-	local r h n; r=$(git remote get-url origin | sed -E 's#(\.git)?/?$##; s#.*[:/]([^/]+/[^/]+)$#\1#'); h=$(git rev-parse HEAD)
-	n=$(gh api "repos/$r/pulls?state=all&head=${r%/*}:$(git branch --show-current)&per_page=1" --jq ".[] | select(.head.sha == \"$h\") | .number" 2> /dev/null); [ -n "$n" ] || return 1
-	gh api "repos/$r/pulls/$n" --jq '.body // ""' | tr -d '\r' | sed '/^Tests: .* on `[0-9a-f]*`$/d' > "$KEEP/body" && [ -z "$(tail -n 1 "$KEEP/body")" ] || echo >> "$KEEP/body"
-	echo "Tests: $1, $2, on \`$TREE\`" >> "$KEEP/body"; gh api -X PATCH "repos/$r/pulls/$n" -F body=@"$KEEP/body" > /dev/null 2>&1; }
-clean() { [ -z "$(git status --porcelain)" ]; }
-TREE=$(git rev-parse 'HEAD^{tree}')
-if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
-if [ "$1" = --sign ]; then [ -f "$KEEP/$TREE" ] && say passed "$(cat "$KEEP/$TREE")" && echo "Signed" && exit; echo "These files have not passed here, or no pull request has this commit"; exit 1; fi
-D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say failed "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=; PART=
-# The longest first, each to the share that has the least so far.
-if [ "$1" = --part ]; then
-	PART=$2; [[ $PART =~ ^([1-9])/([1-9])$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "--part 1/5 is the first of five"; exit 1; }
-	read -ra names <<< "$(sort -t '|' -k3,3nr -k1,1 <<< "$SUITES" | awk -F '|' -v k="${PART%/*}" -v n="${PART#*/}" '{ b = 1; for (i = 2; i <= n; i++) if (w[i] < w[b]) b = i; w[b] += $3; if (b == k) printf "%s ", $1 }')"
-	set -- "${names[@]}"; echo "Part $PART: $*"
-fi
-[ $# != 0 ] || ! clean || { WHOLE=1; say running "since $(date -u +%H:%M) UTC"; }
+D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM;
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
-free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
-while IFS='|' read -r n c _ x w; do
+free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
+while IFS='|' read -r n _ c _ x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
-	if { [ $# = 0 ] || [ "$PART" ]; } && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
+	[ $# != 1 ] || c=all   # alone it may have the whole machine
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
-[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; [ -z "$WHOLE" ] || say failed "does not build"; WHOLE=; exit 1; }
+[ ${#todo[@]} = 0 ] || { { [ -n "${CORE:-}" ] || tools/build_native.sh; } && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
@@ -81,10 +80,6 @@ while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 		printf '%-10s %s %4.0f s, %4.0f s of work\n' "$n" "$([ "$r" = 0 ] && echo 'ok    ' || echo FAILED)" "$a" "$(awk "BEGIN{print $b + $c}")"; IFS='|' read -r x w < "$D/$n.what"
 		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
 done
-S="$N suites in $((SECONDS - T0)) s"; [ -z "$OUT" ] || S+=", left out as tests/waived says:$OUT"
+S="$N suites in $((SECONDS - T0)) s"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi
-if [ "$WHOLE" ]; then
-	WHOLE=; if ! clean || [ "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]; then say failed "the files changed meanwhile"; echo "The files changed meanwhile, so it says nothing about this commit"; exit 1; fi
-	if [ $R = 0 ]; then echo "$S" > "$KEEP/$TREE"; say passed "$S" || echo "No pull request has this commit yet. Once one does: tests/all.sh --sign"; else say failed "${BAD# }"; fi
-fi
 exit $R

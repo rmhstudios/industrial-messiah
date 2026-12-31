@@ -246,7 +246,7 @@ func second() -> void:
 	if not _on: return
 	_turn += 1
 	for i in list.size():
-		var h := list[i]; var due := _turn % list.size() == i   # looking for buildings takes a third of a millisecond, so one place a second
+		var h := list[i]; var due := _turn % list.size() == i   # looking for buildings takes a while, so one place a second
 		if h.free == 2: continue
 		if h.broken:
 			if not due: continue
@@ -271,9 +271,7 @@ func _retake(h: Camp) -> void:
 func _stands(h: Camp, far: float = H.build) -> bool:
 	var b: Factory.B = s.fac.all.get(h.by); var c: Vector2 = h.q.at; if b and b.center().distance_to(c) < far: return true
 	var r := int(far / Data.TILE); var m := Vector2i((c / Data.TILE).floor())
-	for y in range(-r, r + 1): for x in range(-r, r + 1):
-		if x * x + y * y > r * r: continue
-		var id := s.fac.nat.id_at(m.x + x, m.y + y); if id: h.by = id; return true
+	var id := s.fac.nat.first_in(m.x, m.y, r); if id: h.by = id; return true
 	for k in s.fac.shell: if k.z == 0 and Vector2(k.x - m.x, k.y - m.y).length() < r: h.by = s.fac.shell[k].id; return true
 	return false
 ## A world from before anybody held ground: whoever has a charter for the field or anything on the ground keeps it.

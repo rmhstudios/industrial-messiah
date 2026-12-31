@@ -7,6 +7,9 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Orders for harvesters", "Harvesters on the map: give each a field and a pad, or close a whole field to all of them."],
+		["Pins on the map", "Press the ground on the map. A pin is for the crew or for you alone, and the compass can lead you there."],
+		["Flyers come home", "Press an empty wheel of eyes on the map, or ask for it at a landing flower."],
 		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
 		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],

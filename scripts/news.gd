@@ -18,6 +18,7 @@ const ALL := [
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 		["Autopilots from afar", "Orders at the Ark, or Harvesters on the map: switch each on or off, or send them all."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
+		["The screen says how to see more", "F1 stands under the compass: once for everything, again to hide it all."],
 		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
 		["Frame generation pauses when it would stutter", "On a fast screen the made pictures could rush by and then stand still."],
 		["People and beasts move as often as the picture", "They changed their pose 12 times a second, like in a painted film. Drawn movement in the settings brings that back."],

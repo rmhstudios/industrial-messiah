@@ -47,12 +47,12 @@ Prices: [Items and recipes](items-and-recipes.md).
 
 ![Friends at the feast table, laid with bread, wine, grapes and honey](img/feast.jpg)
 
-Press E at a feast table. You eat 2 bread, 1 wine and 1 honey out of your stores. For 10 minutes
+Press E at a feast table. You eat 2 bread, 1 wine and 1 honey out of your stores, and 2 [fish](fishing.md) if there are any. For 10 minutes
 
 - you run 8 % faster,
 - your sword strikes 15 % harder.
 
-Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Eating again later starts anew at 10 minutes and never shortens what you have.
+Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Once somebody at the table had fish, it is 5 minutes more for everybody there. Eating again later starts anew at 10 minutes and never shortens what you have.
 
 A green ring beside your health shows the time left. It stands still on the [day of rest](seventh-day.md).
 

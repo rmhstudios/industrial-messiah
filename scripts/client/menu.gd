@@ -69,7 +69,7 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(0); row.alignment = BoxContainer.ALIGNMENT_CENTER; panel.add_child(row); _some = not Saves.list().is_empty() or safe.used() > 0; var small := UI.h(6); small.alignment = BoxContainer.ALIGNMENT_CENTER
 		if _some: row.add_child(_word("Continue", func(): go("continue"); safe.look(), 42))
 		for q in [["New expedition", "new"], ["Worlds", "worlds"], ["Your likeness", "likeness"]]: row.add_child(_word(q[0], go.bind(q[1])))
-		for q in [["What's new", go.bind("news")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
+		for q in [["What's new", go.bind("news")], ["Wiki", go.bind("wiki")], ["Settings", go.bind("settings")], ["Credits", go.bind("credits")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
 		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
 	else:
@@ -117,6 +117,7 @@ func go(p: String, anim := true) -> void:
 				for q in all[told][1]:
 					var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); l.add_child(d)
 					if q[1] != "": t.add_child(UI.wrap(UI.label(q[1], 15), 610))
+			"wiki": sz = Vector2(1156, 704); _top(c, "Wiki"); c.add_child(WikiView.new(576.0))
 			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home"))
 			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
@@ -169,8 +170,8 @@ func _gate(dt: float) -> void:
 	if page != "worlds" or me.state != "in" or there.busy != "": return
 	_again -= dt; if _again <= 0.0 and not Pad.typing(): _fetch()
 func _worlds(c: Control) -> void:
-	var h: HBoxContainer = hud_tools.head(c, "Worlds")
-	if me.state == "in": h.add_child(UI.tabs(["Yours", "Everybody's"], tab, func(i): tab = i; go("worlds", false)))
+	var h: HBoxContainer = UI.head(c, "Worlds")
+	if me.state == "in": h.add_child(UI.tabs(["Yours", "Everybody's"], tab, func(i): tab = i; go("worlds", false), 13, true))
 	h.add_child(UI.button("Back", go.bind("home")))
 	if me.state != "in":
 		if me.state == "asking": var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label("Go on in your browser", 16)); r.add_child(UI.gap()); r.add_child(UI.button("Cancel", func(): me.cancel())); c.add_child(r)
@@ -275,7 +276,7 @@ const SIGN := {here = "computer", there = "cloud", same = "saved", up = "upload"
 const SORTS := ["Last played", "Last opened", "Created", "Name", "Time played", "My order"]; enum { PLAYED, OPENED, CREATED, NAME, TIME, MINE }
 var _look := ""; var _mine: DragList; var _count: Label; var _by: OptionButton
 func _own_worlds(c: Control) -> void:
-	var h: HBoxContainer = hud_tools.head(c, "Continue"); _count = UI.label("", 14, UI.DIM); h.add_child(_count); h.add_child(UI.button("Back", go.bind("home")))
+	var h: HBoxContainer = UI.head(c, "Continue"); _count = UI.label("", 14, UI.DIM); h.add_child(_count); h.add_child(UI.button("Back", go.bind("home")))
 	var b := UI.h(10); c.add_child(b); b.add_child(UI.edit(_look, "Search", func(t): _look = t; _list_worlds(), 240)); b.add_child(UI.gap()); b.add_child(UI.label("Sort by", 14, UI.DIM)); _by = UI.choice(SORTS, _kept().sort, func(i): _kept().sort = i; Settings.save(); _list_worlds(), 150); b.add_child(_by); b.add_child(UI.signed("import", "Import", _import))
 	_mine = DragList.new(); _mine.dropped.connect(_dropped); c.add_child(UI.scroll(_mine, Vector2(850, 420 if me.state != "in" else 480))); _list_worlds()
 	if me.state == "in": return
@@ -431,7 +432,7 @@ func _clash(c: Control) -> void:
 	_top(c, "Which one do you keep playing?", "continue"); c.add_child(UI.wrap(UI.label("%s was played on two computers. Nothing is lost: the one you do not choose is kept under Earlier saves." % _cut(own.title), 15), 620)); c.add_child(UI.gap())
 	var t: Dictionary = safe.other(own.name); var from: String = " (%s)" % t.device if t.get("device", "") != "" else ""
 	for q in [["This computer", own, true], ["The other one" + from, t, false]]: c.add_child(_saved(q[0], q[1], UI.button("Choose", func(): if _safe(await safe.choose(own.name, q[2])): _host({save = own.name}), true)))
-func _top(c: Control, t: String, back := "home") -> void: hud_tools.head(c, t).add_child(UI.button("Back", go.bind(back)))
+func _top(c: Control, t: String, back := "home") -> void: UI.head(c, t).add_child(UI.button("Back", go.bind(back)))
 func _row(t: String, x: Control) -> Control: var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(t, 15)); r.add_child(UI.gap()); r.add_child(x); return r
 ## A save with the time it was written and how long had been played by then.
 func _saved(t: String, s: Dictionary, x: Control, where := "") -> Control:

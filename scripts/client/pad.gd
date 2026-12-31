@@ -28,6 +28,7 @@ static var EXTRA := {
 	beckon = [KEY_5, "", false, "Look here"],
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 	damage = [KEY_8, "", true, "Damage report"],
+	wiki = [KEY_F4, "", true, "Wiki, on what you look at"],
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""
 ## What a button does while View is held.
@@ -229,11 +230,14 @@ func _go(s: String) -> void:
 		if not near and not seen and pass_ == 0:   # nothing to pick on this part of the page: back to the closest thing in the list, not out to the close button
 			for c: Control in _targets(sc): var far := absf(c.get_global_rect().get_center().y - sc.get_global_rect().get_center().y) + absf(c.get_global_rect().get_center().x - a.get_center().x) * 0.25; if far < best: best = far; near = c
 		if near: break
+	if d.x > 0.0 and at.has_meta("beside"):   # a list of pages: right leads onto the page, level with the row or not
+		best = INF; var page: Control = at.get_meta("beside"); for c: Control in _targets(page): var b := c.get_global_rect(); var far := absf(b.get_center().y - a.get_center().y) * 4.0 + b.position.x - a.end.x; if far < best and page.get_global_rect().intersects(b): best = far; near = c
 	if near: _focus(near); Sfx.play("click", null, 0.3)
 	elif d.y != 0.0: _roll(d * 90.0)
-## The list to scroll: the one you are in, else the window's.
+## The list to scroll: the page that the row you are on belongs to, the one you are in, else the window's.
 func _list() -> ScrollContainer:
-	var r := root(); var sc := _box(at) if is_instance_valid(at) and r.is_ancestor_of(at) else null; if sc: return sc
+	var r := root(); if is_instance_valid(at) and at.has_meta("beside"): return at.get_meta("beside")
+	var sc := _box(at) if is_instance_valid(at) and r.is_ancestor_of(at) else null; if sc: return sc
 	for q in r.find_children("*", "ScrollContainer", true, false): if q.is_visible_in_tree(): return q
 	return null
 func rolls() -> bool: var sc := _list(); return sc != null and sc.get_child_count() > 0 and ((sc.get_child(0) as Control).size.y > sc.size.y + 8.0 or (sc.get_child(0) as Control).size.x > sc.size.x + 8.0)

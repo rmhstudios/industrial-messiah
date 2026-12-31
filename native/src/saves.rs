@@ -91,9 +91,13 @@ fn spare(t: &[u64]) -> Vec<usize> {
     }
     (0..t.len()).filter(|i| !keep[*i]).collect()
 }
-fn thin(dir: &Path) {
-    let all = shelf(dir);
-    for (end, most) in [("-keep", PINNED), ("-damaged", DAMAGED)] { for x in all.iter().filter(|x| x.1 == end).skip(most) { let _ = fs::remove_file(&x.2); } }
+/// but: this one stays and takes the place of another.
+fn thin(dir: &Path, but: Option<&Path>) {
+    let all = shelf(dir); let but = but.and_then(|b| b.file_name()); let chosen = |x: &(u64, String, PathBuf)| but.is_some() && x.2.file_name() == but;
+    for (end, most) in [("-keep", PINNED), ("-damaged", DAMAGED)] {
+        let most = most - all.iter().any(|x| x.1 == end && chosen(x)) as usize;
+        for x in all.iter().filter(|x| x.1 == end && !chosen(x)).skip(most) { let _ = fs::remove_file(&x.2); }
+    }
     let plain: Vec<_> = all.iter().filter(|x| x.1.is_empty()).collect();
     for i in spare(&plain.iter().map(|x| x.0).collect::<Vec<_>>()) { let _ = fs::remove_file(&plain[i].2); }
 }
@@ -106,7 +110,7 @@ fn commit(file: &Path, dir: &Path, data: &[u8], gap: u64) -> io::Result<()> {
         else if shelf(dir).iter().any(|x| x.0 == t && (x.1 == "-keep" || x.1 == "-first") && fs::read(&x.2).is_ok_and(|b| b == now)) {} // there already
         else if shelf(dir).iter().find(|x| x.1.is_empty()).is_none_or(|x| t >= x.0 + gap) { let _ = twin(file, &dir.join(format!("{t}.sav"))); }
     }
-    swap(&tmp, file)?; thin(dir); Ok(())
+    swap(&tmp, file)?; thin(dir, None); Ok(())
 }
 
 #[derive(GodotClass)]
@@ -157,7 +161,11 @@ impl NativeSaves {
     }
     /// Keeps this file as a copy that is not thinned out.
     #[func] fn pin(file: GString, dir: GString) -> bool {
-        let d = path(&dir); let r = hold(&path(&file), &d, "-keep").is_ok(); thin(&d); r
+        let d = path(&dir); let r = hold(&path(&file), &d, "-keep").is_ok(); thin(&d, None); r
+    }
+    /// The same, while the copy `but` is being opened: nothing else has what is in it until the world is saved anew, so it does not make room.
+    #[func] fn pin_but(file: GString, dir: GString, but: GString) -> bool {
+        let d = path(&dir); let r = hold(&path(&file), &d, "-keep").is_ok(); thin(&d, Some(&path(&but))); r
     }
     /// Keeps this file for good, whatever else is kept.
     #[func] fn seal(file: GString, dir: GString) -> bool {

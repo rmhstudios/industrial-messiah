@@ -16,6 +16,12 @@ const ALL := [
 		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
 		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
 		["A damage report", "After a raid you read what broke and what it costs. The map shows where, and nothing is forgotten."],
+		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
+		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
+		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
+		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

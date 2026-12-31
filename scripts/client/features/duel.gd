@@ -33,11 +33,11 @@ func _facing(at: Vector3) -> bool: var to := at - w.player.pos; return Vector2(t
 
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	if not w.st.rules.get("blades", false) or not Settings.v.blades: return {}
-	var p := w.player; if mine() or p.vehicle or p.worm or p.on or p.dead: return {}
+	var p := w.player; if mine() or p.vehicle or p.worm or p.on or p.dead or w.feature("bearer").who() == w.my_id: return {}
 	if offers.has(w.my_id): var o: Array = offers[w.my_id]; return {text = "{guard} meet %s's blade" % _name(o[0]), bar = o[1] / D.answer}
 	if not _drawn(): return {}
 	for q: int in w.ents.people:
-		var a: Dictionary = w.ents.people[q]; if q == w.my_id or not a.has("at") or a.dead or a.vehicle or a.worm or a.on or p.pos.distance_to(a.at) > D.ask or not _facing(a.at): continue
+		var a: Dictionary = w.ents.people[q]; if q == w.my_id or q == w.feature("bearer").who() or not a.has("at") or a.dead or a.vehicle or a.worm or a.on or p.pos.distance_to(a.at) > D.ask or not _facing(a.at): continue
 		if offers.has(q): return {text = "Waiting for %s" % _name(q)} if offers[q][0] == w.my_id else {}
 		return {use = "duel", id = q, text = "Hold to challenge %s" % _name(q)}
 	return {}

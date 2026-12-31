@@ -68,7 +68,7 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 ## window, no option. tests/unit.gd reminds you.
 static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
-const RULE_HELP := {blades = "Friends may duel. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
+const RULE_HELP := {blades = "Friends may fight. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 

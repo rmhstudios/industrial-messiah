@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd Data.DUEL native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
+<!-- from: scripts/client/player.gd scripts/client/ents.gd scripts/sim/sim.gd scripts/sim/parts/jawbone.gd scripts/sim/parts/duel.gd scripts/client/features/duel.gd scripts/sim/parts/bearer.gd scripts/client/features/bearer.gd Data.DUEL Data.BEARER native/src/strokes.rs native/src/tempo.rs native/src/foes.rs Data.LIGHT_DMG Data.HEAVY_DMG Data.JAWBONE Data.ENEMIES Data.FIGHT Data.WEAPONS -->
 # Combat
 
 You fight raiders and serpents with a sword, by timing your blows and your guard. Whoever only swings wins the first raid and loses most later ones. Watch what each enemy does and answer it.
@@ -105,6 +105,20 @@ Friends may cross blades when both wish it. Each turns on **Blades** in the [set
 | Broken off | Without a loser when a raider or a serpent comes within 30 m, or one of you falls, drives off, is carried or leaves |
 
 ![Through your own eyes in a duel: the two bars at the top with a round won, the friend across from you, and the ring of pale stones](img/duel.jpg)
+
+## The banner
+
+When you [cut down the banner of a house](held-ground.md#taking-it) and at least two of you have **Blades** on, its banner lies there for 60 seconds. Squatters leave none. Stand within 3 m on foot and hold **E** for a second to take it up.
+
+| | |
+|---|---|
+| Who fights | The bearer and everybody with Blades on. The others are no foes of each other |
+| Passing on | Whoever strikes the bearer down bears it on. It costs the fallen nothing, as in a duel |
+| Falling | It lies for 60 seconds when the bearer dies, boards a vehicle or serpent, is carried, turns Blades off or leaves |
+| Time | 5 minutes of bearing, over all who had it. The time stops while it lies |
+| The sash | Whoever has it when the time is over wears a sash in the house's colour until the next seventh day |
+
+The line at the top says who bears it and how long is left. The bearer cannot duel. There is only one banner in the world at a time.
 
 ## Fighting together
 

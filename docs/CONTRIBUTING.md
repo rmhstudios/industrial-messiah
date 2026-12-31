@@ -3,9 +3,9 @@
 1. Read `CLAUDE.md`, then the document for your area.
 2. Make the change. Keep functions short and lines dense, as in the code around you. Comments say why.
 3. Bring `docs/wiki` in line with what you changed and run `tools/wiki.sh`, see "The wiki" in `CLAUDE.md`.
-4. Run `tools/check.sh` and `tests/run.sh`. Then, by area: numbers, `tests/balance.sh`. Client, `tests/opening.sh`. Messages, `tests/net.sh`. What players do to each other, `tests/crew.sh`. Saves, `tests/saves.sh`. How the game updates itself, `tests/update.sh BUILD`. Visuals, `tools/shot.sh` and look at the picture.
-5. Keep it small, see "Pull requests" in `CLAUDE.md`. Commit, run the suites of `tests/all.sh` that your change can break, push and open a pull request. CI builds for three systems, tries the builds on Windows and runs the tests that nobody could play without, see "Checks in CI" in `CLAUDE.md`. The check `ci-passed` is green once all of that is. Then put it into the merge queue, also if `main` has moved meanwhile, as long as nothing conflicts. The queue does all of that again with `main` and your change together, unless a run has already passed with exactly these files. After the merge nothing is done again: the release takes its builds (`tools/ci/built.sh`), unless their number was given to another merge meanwhile. A new job in `build.yml` goes into the `needs` of `ci-passed`. A new suite gets a row in `tests/all.sh`, and one in `test` in `build.yml` only if it fits there. What can be checked without a screen belongs into a unit test. Run `blink` yourself when you touch what it looks at.
-6. A merge is in the pre-release `latest` at once. With a higher `Data.VERSION` it goes to every player by itself, see rule 13 and "Releases" in `CLAUDE.md` and "Updates" in `docs/ARCHITECTURE.md`. A mistake in it is mended only by a higher version. If the updater itself is broken, nobody gets that one either: try it with `tests/update.sh` first.
+4. Run `tools/check.sh` and `tests/run.sh`. Then, by area: client, `tests/opening.sh`. Messages, `tests/net.sh`. What players do to each other, `tests/crew.sh`. Saves, `tests/saves.sh`. How the game updates itself, `tests/update.sh BUILD`. Visuals, `tools/shot.sh` and look at the picture.
+5. Keep it small, see "Pull requests" in `CLAUDE.md`. Commit and run `tests/all.sh --mine`: the tests that CI will run for what you changed. Once they pass, push and open a pull request. CI builds for three systems, tries the builds on Windows and runs the tests whose files you have changed, see "Checks in CI" in `CLAUDE.md`. The check `ci-passed` is green once all of that is. Then put it into the merge queue, also if `main` has moved meanwhile, as long as nothing conflicts. The queue does all of that again with `main` and your change together, unless a run has already passed with exactly these files. After the merge nothing is done again: *Publish* takes its builds (`tools/ci/built.sh`). A new job in `build.yml` goes into the `needs` of `ci-passed`. A new suite gets a row in `tests/all.sh` with the files it depends on. What can be checked without a screen belongs into a unit test. Run `blink` yourself when you touch what it looks at.
+6. A merge is in the pre-release *Latest build from main* at once. With a higher `Data.VERSION` it goes to every player by itself, see rule 13 and "Releases" in `CLAUDE.md` and "Updates" in `docs/ARCHITECTURE.md`. A mistake in it is mended only by a higher version. If the updater itself is broken, nobody gets that one either: try it with `tests/update.sh` first.
 
 ## Trailer and store artwork
 
@@ -38,7 +38,7 @@ python tools/trailer/verse_cut.py /tmp/film /tmp/score.wav trailer.mp4
 `tools/trailer/still.gd` is the seat under the old tree as a small world of its own, for artwork only. `--at` takes pictures at these seconds. `--view` places the camera: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
 ```
 
 | Picture | Size | View |
@@ -53,11 +53,11 @@ VIEW=-7.2,11.0,5.0,0,4.85,2.55,40,70,3.4
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
 ```
 
 ```bash

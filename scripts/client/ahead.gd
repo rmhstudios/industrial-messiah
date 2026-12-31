@@ -13,7 +13,7 @@ func _ready() -> void:
 	_listed = true; var seen := {}
 	for q: String in FIRST + REST:
 		for f: String in ([q] if q.contains(".") else Array(ResourceLoader.list_directory("res://assets/" + q)).map(func(n): return q + "/" + n)):
-			if f.get_extension() in ["glb", "png"] and not seen.has(f): seen[f] = true; _left.append("res://assets/" + f)
+			if f.get_extension() in ["glb", "png"] and not seen.has(f) and not f.begins_with("models/temple"): seen[f] = true; _left.append("res://assets/" + f)
 	_left.reverse()
 func _process(_dt: float) -> void:
 	for p in _on.duplicate():

@@ -1,24 +1,28 @@
 class_name Chart extends RefCounted
-## What part of the garden the large map shows, and which way it is turned. Places are in metres, points in pixels of the map.
+## What part of the garden, or of the caverns, the large map shows, and which way it is turned. Places are in metres, points in pixels of the map.
 
 const SIDE := 600.0; const LAND := 2048.0
 const NEAR := 8.0                  ## so many times larger than the whole garden
 const FAR := 0.7                   ## turned, its corners need room as well
 const ME := 3.0                    ## at least this close when asked where you are
 const FIRM := 5.0                  ## a press that moves farther than this many pixels pulls the map and presses nothing
+var mid := Vector2.ZERO; var land := LAND   ## the square it shows: the garden, or the caverns beside it
 var at := Vector2.ZERO; var zoom := 1.0
 var yaw := 0.0: set = _turn        ## 0: north is up
 var with_me := false               ## you stay in its middle until somebody moves it
 var _from := Vector2.INF; var pulled := false   ## where the button went down, or INF, and has the map moved since
 
 func _turn(x: float) -> void: yaw = x; fit()
-func scale() -> float: return SIDE / LAND * zoom
+func scale() -> float: return SIDE / land * zoom
 func spot(p: Vector2) -> Vector2: return ((p - at) * scale()).rotated(yaw) + Vector2(SIDE, SIDE) * 0.5
 func place(px: Vector2) -> Vector2: return (px - Vector2(SIDE, SIDE) * 0.5).rotated(-yaw) / scale() + at
-func whole() -> void: at = Vector2.ZERO; zoom = 1.0; with_me = false; drop()
+## Another land from now on, all of it at first.
+func over(r: Rect2) -> void:
+	if r.get_center() != mid or r.size.x != land: mid = r.get_center(); land = r.size.x; whole()
+func whole() -> void: at = mid; zoom = 1.0; with_me = false; drop()
 ## North up it never shows what lies outside. Turned it has to, or nobody could look into a corner.
 func fit() -> void:
-	zoom = clampf(zoom, 1.0 if yaw == 0.0 else FAR, NEAR); var half := LAND * 0.5; var h := maxf(0.0, half - half / zoom * (1.0 if yaw == 0.0 else 0.5)); at = at.clamp(Vector2(-h, -h), Vector2(h, h))
+	zoom = clampf(zoom, 1.0 if yaw == 0.0 else FAR, NEAR); var half := land * 0.5; var h := maxf(0.0, half - half / zoom * (1.0 if yaw == 0.0 else 0.5)); at = at.clamp(mid - Vector2(h, h), mid + Vector2(h, h))
 ## The place under `px` stays there.
 func closer(by: float, px := Vector2(SIDE, SIDE) * 0.5) -> void:
 	var p := place(px); zoom *= by; fit(); if not with_me: at += p - place(px); fit()

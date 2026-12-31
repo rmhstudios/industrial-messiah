@@ -231,7 +231,7 @@ const SIGNS := {
 	closer = "M12 5v14M5 12h14", farther = "M5 12h14", me = "M12 7a5 5 0 1 0 .01 0M12 2v5M12 17v5M2 12h5M17 12h5",
 	rename = "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4", duplicate = "M9 9h11v11H9zM15 9V4H4v11h5", export = "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", import = "M12 3v12M7 10l5 5 5-5M4 14v6h16v-6",
 	goal = "M6 21V4h12l-3 4 3 4H6", delete = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", dots = "M5 12v.01M12 12v.01M19 12v.01", grip = "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
-	saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
+	check = "M5 12.5l4.5 4.5L19 7", saved = CLOUD + "M9 13.5l2 2 4-4", upload = CLOUD + "M12 16v-5M9.8 13l2.2-2.2 2.2 2.2", download = CLOUD + "M12 11v5M9.8 14l2.2 2.2 2.2-2.2", off = CLOUD + "M4 4l16 17", cloud = CLOUD,
 	computer = "M3 4h18v12H3zM8 20h8M12 16v4", choose = "M12 4L2.5 20h19zM12 10v5M12 17.6v.01", restore = "M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5M12 8.5V13l3 2", leave = "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
 	flag = "M6 21V4M6 4.5h13l-3.5 4.5 3.5 4.5H6", star = "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2-5.6 3.2 1.3-6.2L3 9.5l6.3-.7z", warn = "M12 4v10M12 19.5v.01", home = "M3 11.5L12 4l9 7.5M6 10v10h12V10",
 	dig = "M5 20L15 9M8 5c5-1.5 9 2.5 10.5 8", fight = "M5 4l13 13M19 4L6 17M4 15l5 5M20 15l-5 5", drop = "M12 3c4 5 6.5 8 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z", eye = "M2.5 12C6 6.5 18 6.5 21.5 12 18 17.5 6 17.5 2.5 12zM12 12v.01"}   ## the last eight stand on pins, see `Data.PINS`
@@ -291,7 +291,7 @@ class Ring extends Control:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := int(size.x * 0.27); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 ## An instrument of the main view, see shaders/gauge.gdshader. It is only touched when its value moves.
 class Gauge extends Control:
-	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME, FEATHER}
+	enum {BLOCKS = 1, HEAP, PAPER, BAR, FLAME, FEATHER}
 	var value := 1.0; var shown := 1.0; var color := UI.BONE: set = _tint; var text := "": set = _say; var face := ColorRect.new(); var m := ShaderMaterial.new(); var l: Label
 	func _init(kind: int, s: Vector2, c: Color, fs := 0, ink := UI.BONE, o := {}) -> void:
 		custom_minimum_size = s; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.shader = load("res://shaders/gauge.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("kind", kind); m.set_shader_parameter("size", s); m.set_shader_parameter("value", 1.0); face.material = m; face.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(face); color = c; m.set_shader_parameter("color", c); for k in o: m.set_shader_parameter(k, o[k])

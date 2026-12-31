@@ -21,7 +21,7 @@ The world is saved first under its name with "before the flood". It is among the
 
 ## The gopher ark
 
-It is laid down on the nearest flat rock with enough room, 20 × 7 tiles. If there is none, what stands in the way is removed and you get all of it back. Within 20 minutes you build its storeys:
+It is laid down on the nearest flat rock with enough room, 20 × 7 tiles, but never on the [temple of Solomon](temple.md). If there is none, what stands in the way is removed and you get all of it back. Within 20 minutes you build its storeys:
 
 <!-- data:ark -->
 

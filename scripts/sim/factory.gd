@@ -4,7 +4,7 @@ extends RefCounted
 ## The server ticks it. Clients keep an un-ticked mirror for placement checks and belt order.
 
 const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
-const LOGISTICS := ["belt", "splitter", "sorter", "tunnel"]
+const LOGISTICS := ["belt", "splitter", "sorter", "tunnel", "hoist"]
 const RAILS := ["track"]               ## kinds that carry chariots. Thousands of tiles, so they are no machines: nothing walks over them in a loop
 
 ## One building. Fast-changing numbers are read through to the native core on demand.
@@ -67,6 +67,7 @@ var worn := {}                         ## ids of what could be mended
 var struck := {}                       ## id -> B: hit since the crew was last told
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
+var vents := {}                         ## id -> hoist that stands in the caverns: air comes down through it
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
 var keep_out: Array = []              ## [middle, metres] or [middle, metres, why]: squares where nothing may be built, with a fourth value that is true a circle. Whoever puts something there says so, it is not saved here
 var water := -INF                      ## how high the flood stands, on both sides. What lies deeper than DROWN under it stands still, and nothing is built there
@@ -240,8 +241,11 @@ func stir(dream: Dictionary) -> void:
 	if dream.is_empty(): return
 	dream.rooms = {}; for k in dream.shell.keys(): if shell.has(k): dream.shell.erase(k)
 var _dreamt: Array[Vector3i] = []      ## keys in `shell` that are only supposed
+## Whether it can still be turned. A harbour looks at the water. What has begun of a temple lies where it lies, and the crew has chosen the way it looks. `begun` and `stays` are written by the part `temple`
+## and, on clients, by its feature.
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore" and not b.data.get("begun", false)
 ## Why this cannot be taken down yet, or "".
-func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
+func held(b: B) -> String: return "The temple stays" if b.data.get("stays", false) else "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
 static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
@@ -360,10 +364,12 @@ func fed(b: B) -> float: return maxf(0.12, share(b))
 func share(b: B) -> float: return nat.shares()[group(b)]
 ## Whether one of a type has enough to do its work.
 func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
-static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
 ## How many of its item a storage port leaves.
 static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
-func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
+func present(b: B) -> void:
+	var q := mark(b.kind); if b.kind != "grower": b.recipe = q[0]
+	b.filter = q[1]
 const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
@@ -393,11 +399,29 @@ func stop_tile(b: B) -> Vector2i:
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 
-## Whether it may be turned where it stands. A harbour looks at the water.
-static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore"
 ## Where the ship lies that belongs to a harbour there: its middle, seen from above. It lies along the quay.
 static func berth(pos: Vector2i, rot: int, n: int) -> Vector2: return (Vector2(pos) + Vector2(n, n) * 0.5 + Vector2(DIRS[posmod(rot, 4)]) * (n * 0.5 + 2.2)) * Data.TILE
 
+## Why it may not stand in the caverns, or may not lead there. "" if nothing of them is against it.
+func _cave(type: String, pos: Vector2i, deep: bool) -> String:
+	var nat: NativeTerrain = sim.terrain.nat; var n: int = Data.BUILDINGS[type].size
+	if deep and not type in Data.CAVERN.may: return "Not under the rock"
+	if not deep and type == "pillar": return "Only under the rock"
+	for y in n: for x in n:
+		var t := pos + Vector2i(x, y); var o := Data.other_end(t); var c := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE; var there := at(o)
+		if deep:
+			if not nat.hollow(t): return "Dig here first"
+			if nat.ceiling(c.x, c.y) - sim.terrain.height(c.x, c.y) < Data.TOP.get(type, 2.0): return "The rock is too low"
+			if there and there.kind == "shaft": return "The ladder stands here"
+		if type == "shaft":
+			if not nat.solid(o) and not nat.hollow(o): return "Too far from your landing"
+			if there: return "Something stands below it"
+		elif type == "hoist":
+			if not deep and not nat.hollow(o): return "Nothing is dug below it"
+			if there: return "Something stands %s it" % ("above" if deep else "below")
+			if deep: var no := _barred((Vector2(o) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
+			if deep and sim.terrain.wet(c.x - Data.CAVERN.aside * Data.TILE, c.y): return "Water stands above it"
+	return ""
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]
@@ -407,13 +431,14 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): some = true; if q[0] == "floor": var no := can_shell("floor", q[1], 0); if no != "": return no
 		return "" if some else "Something is already here"
 	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
-	var decks := 0; var under := 0.0
+	var decks := 0; var under := 0.0; var deep := Data.below(pos.x * Data.TILE)
+	if deep or def.kind in ["shaft", "pillar", "hoist"]: var no := _cave(type, pos, deep); if no: return no
 	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
-		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
+		if not deep and absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var no := _barred(p); if no: return no
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
@@ -435,7 +460,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 			return _flat(pos, n)
 		"solid":
 			if sand > 0: return "Needs solid rock"
-			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
+			if decks == 0 and hi - lo > def.get("even", 0.3 * n): return "Needs flat rock"
 		"shore":
 			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
 			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
@@ -451,8 +476,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 
 ## What the native core is told of a machine: see `add` in native/src/factory.rs.
 func _nums(b: B, product: int) -> PackedFloat32Array:
-	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b), float(b.tier > 1)])
+	var deep := Data.below(b.pos.x * Data.TILE); var out_: bool = b.def.get("safe", false) or deep
+	return PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)) * float(Data.ITEMS[Data.KEYS[product]].get("hard", 1.0) if product else 1.0), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+		0.0 if b.kind == "wall" or out_ else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or b.type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or out_ else (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0), float(out_), 0.0 if deep else _air(b), float(b.tier > 1)])
 var raised := {}                       ## id -> tier, of all that are not the first. A stream has its tier in its type
 ## Another tier of the same thing, in place: what is in it, on it and set stays, and so does how worn it is. `to` as in Tiers.at. hp: false while a world is
 ## opened, where the health of it is already known.
@@ -463,7 +489,7 @@ func refit(b: B, to: int, hp := true) -> void:
 	b.tier = q[1]; b.def = Tiers.row(b.type, b.tier); b.maxhp = b.def.hp; b.hp = b.maxhp * share if hp else b.hp
 	if b.tier > 1: raised[b.id] = b.tier
 	else: raised.erase(b.id)
-	if b.kind != "shell": nat.refit(b.id, _nums(b, 0))
+	if b.kind != "shell": nat.refit(b.id, _nums(b, Data.IDX.get(b.data.get("item", ""), 0)))
 
 func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
@@ -482,6 +508,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
+	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
 	if beltlike(b): belts += 1
 	elif b.kind in RAILS: rails.lay(pos.x, pos.y, type == "beacon")
 	else:
@@ -491,7 +518,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 			lists[k].append(b)
 	if b.def.has("reach"): stores.append(b)
 	if b.kind in Data.POWER.first: heed(b)
-	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
+	if b.kind in ["crafter", "grower"]: set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "belt" and side: b.filter = side
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
@@ -518,7 +545,7 @@ func remove(b: B) -> void:
 	if b.kind == "shell": nat.drop_wall(b.id); var k := key(b.type, b.pos, b.rot); nat.piece(k.x, k.y, k.z, false, false); shell.erase(k); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
-	if beltlike(b): belts -= 1
+	if beltlike(b): belts -= 1; vents.erase(b.id)
 	elif b.kind in RAILS: rails.lift(b.pos.x, b.pos.y)
 	else:
 		machines.erase(b); for k in [b.kind] if b.kind == b.type else [b.kind, b.type]: lists[k].erase(b)
@@ -528,8 +555,8 @@ func set_rot(b: B, r: int) -> void:
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
 	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
-	b.recipe = r
-	nat.set_recipe(b.id, RECIPE_IDS.find(r))
+	b.recipe = Data.recipes_for(b.type)[0] if b.kind == "grower" else r   # it bears one thing, whatever anybody says
+	nat.set_recipe(b.id, RECIPE_IDS.find(b.recipe))
 func set_filter(b: B, item: String) -> void: b.filter = GIFT + item if b.filter.begins_with(GIFT) and not item.begins_with(GIFT) else item
 ## The rules of the requests "recipe" and "filter", for the host and for a guess alike. False: it may not be, and nothing changed.
 func ask_recipe(b: B, r: Variant, can: Callable) -> bool:

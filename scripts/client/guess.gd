@@ -12,7 +12,7 @@ var mine := 0                         ## last request that changed your own heal
 func act(a: String, d := []) -> void:
 	if a == "deck_remove" and int(d[0]) >= TEMP: w.feature("village").fell(0, d[0]); w.hud.refresh(); return
 	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
-	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter"] else null; if b and b.id >= TEMP: return
+	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter", "tend"] else null; if b and b.id >= TEMP: return
 	var q := Net.send(a, d); if Net.sim: return
 	if a in ["build", "line", "remove", "raise"]: w.feature("undo").asked = q
 	match a:
@@ -36,8 +36,8 @@ func act(a: String, d := []) -> void:
 			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
 			w.my_stat()[3] = p; mine = q
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market")
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0])) * deep * (1.0 - exp(-n / deep)))
+			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market") * w.feature("years").deep(d[0])
+			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0]) * w.season(d[0])) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}
@@ -47,8 +47,12 @@ func act(a: String, d := []) -> void:
 		"sample":
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q
+		"tend":   # the harvest. What it eats out of your pack the host knows better
+			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
+		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Data.FEAST.cost)
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
 		"ark_give": _spend(q, {d[0]: d[1]})
+		"temple_give": w.my_stat()[3] = w.feature("temple").rest(); mine = q
 		"feed": if w.have("canned") >= Data.MULTITUDE.feed: _pay(q, {canned = Data.MULTITUDE.feed})
 		"withdraw":
 			var n := mini(d[1], mini(w.st.storage.get(d[0], 0), w.pack_max() - w.pack_load())); var p: Dictionary = w.my_stat()[3].duplicate(); if n > 0: _spend(q, {d[0]: n}); p[d[0]] = p.get(d[0], 0) + n; w.my_stat()[3] = p; mine = q

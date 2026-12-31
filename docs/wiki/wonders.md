@@ -40,14 +40,14 @@ Larger crews offer more, like for everything else.
 
 - The day stops for 4 minutes, and [great sunflowers](factory.md) give what they give at that hour. Around noon it is worth most.
 - It works only between dawn and dusk.
-- Everything else goes on: machines, prices, thirst.
+- Machines and prices go on.
 
 ## Water from the rock
 
 ![A cleft rock with a stream that runs into a basin](img/wonder-rock.jpg)
 
 - The rock rises 3.5 m before you and stays for a whole day. It needs dry and nearly level ground with nothing built within 2 m.
-- Within 9 m of it you drink, as at a [dew lily](staying-alive.md), but it needs no power. It gives water also while the rivers are blood.
+- Within 9 m of it you heal 4 [health](staying-alive.md#health) a second, also right after a blow. It does so also while the rivers are blood.
 - *Water* marks it in the garden and on the map.
 
 ## Pillar of cloud
@@ -55,7 +55,6 @@ Larger crews offer more, like for everything else.
 ![A broad cloud with a pillar on it, over a crew in the open field](img/wonder-cloud.jpg)
 
 - The cloud goes with whoever called it, 25 m around them. If they leave the game, it goes to whoever is nearest.
-- Under it everybody is in the shade.
 - [Serpents](serpents.md) hear nothing that is under it: no running, no digging, no harvester. They do hear a ram's horn and giants. One that is already circling does not strike there.
 - It flies at 24 m/s, so a chariot or a wheel of eyes leaves it behind for a while.
 - By night a fire burns in it and gives light.

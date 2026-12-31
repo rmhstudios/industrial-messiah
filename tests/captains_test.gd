@@ -89,7 +89,7 @@ func test_og_answers_what_somebody_does() -> void:
 func test_og_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 420.0:
-		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0; p.dodge = maxf(0.0, p.dodge); p.water = 100.0
+		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0; p.dodge = maxf(0.0, p.dodge);
 		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.6; if not s.parts.captains._in_court(O, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.6)
 		at = at.move_toward(want, 5.0 * Data.TICK); if not s.parts.captains._in_court(O, at): at = p.p2()
 		for w: float in Captains.when(O, f.act, at.distance_to(e.pos)):

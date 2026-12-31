@@ -5,12 +5,13 @@ class_name Dev extends Part
 const D := Data.DEV; const C := Cvars.CHEAT | Cvars.SERVER; const A := Cvars.ADMIN | Cvars.SERVER; const N := Cvars.NOTIFY; const S := Cvars.SERVER
 ## name -> [help, flags, for each argument the list that `choices` knows or "", how it is used]. What it does is in the function `_do_` and its name.
 const CMDS := {
-	god = ["Toggle. Nothing hurts you, and you do not thirst.", C, ["player"], ""], buddha = ["Toggle. You are hurt, but never fall.", C, ["player"], ""], notarget = ["Toggle. Raiders and serpents do not notice you.", C, ["player"], ""],
-	kill = ["You fall.", S, ["player"], ""], hurtme = ["Hurts you.", C, ["", "player"], "<health>"], sethealth = ["Sets your health.", C, ["", "player"], "<health>"], drink = ["Your water is full again.", C, ["player"], ""],
-	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], arm = ["Gives you a weapon at a tier, 1 to 5.", C, ["weapon", "", "player"], "<weapon | all> [tier]"], imbue = ["Gives you an imbuement.", C, ["imbue", "player"], "<imbuement | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
+	god = ["Toggle. Nothing hurts you.", C, ["player"], ""], buddha = ["Toggle. You are hurt, but never fall.", C, ["player"], ""], notarget = ["Toggle. Raiders and serpents do not notice you.", C, ["player"], ""],
+	kill = ["You fall.", S, ["player"], ""], hurtme = ["Hurts you.", C, ["", "player"], "<health>"], sethealth = ["Sets your health.", C, ["", "player"], "<health>"],
+	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], arm = ["Gives you a weapon at a tier, 1 to 5.", C, ["weapon", "", "player"], "<weapon | all> [tier]"], imbue = ["Gives you an imbuement.", C, ["imbue", "player"], "<imbuement | all>"], impulse = ["101: all gear and health.", C, ["", "player"], "<number>"],
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
 	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	dream = ["You dream of years to come. Again: they come, and pass.", C, ["player"], ""],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
 	ent_remove = ["Removes what you look at, or the one with that number.", C, [""], "[number]"], ent_remove_all = ["Removes all of a kind.", C, ["thing"], "<kind>"],
@@ -27,7 +28,7 @@ const VARS := {
 const RULE := {blades = "Friends may duel.", pranks = "Players may carry, throw and sell each other.", plagues = "Plagues may come.", fruit_free = "Anyone may eat of the forbidden fruit, not only the host."}
 const MOD := {machines = "Speed of machines.", streams = "0: streams, machines and power stand still.", digging = "Speed of harvesters, giants and spires.", harvesters = "Speed of harvesters and giants. 0: they fill no more.", strike = "Strength of eyes, bows and watchmen.",
 	sight = "How far watching eyes see.", market = "Goods the market takes before prices fall.", pace = "Speed of walking and running.", run = "0: nobody runs.", stores = "Room in the stores.", regrow = "Speed at which manna returns.", research = "Talents a technology costs.",
-	serpent_ears = "How soon noise calls serpents.", serpents = "0: noise calls no serpents.", raids = "How fast the houses grow angry, and how soon they come again. 0: no raid and no party comes.", contracts = "Speed of the clocks of contracts.", thirst = "Water you lose.", wane = "Speed at which curses pass. 0: they rest.",
+	serpent_ears = "How soon noise calls serpents.", serpents = "0: noise calls no serpents.", raids = "How fast the houses grow angry, and how soon they come again. 0: no raid and no party comes.", contracts = "Speed of the clocks of contracts.", heal = "Speed at which wounds heal.", wane = "Speed at which curses pass. 0: they rest.",
 	sun = "Light for sunflowers.", halo = "0: no halo works.", flight = "0: nobody flies.", build_cost = "Materials for building. Never below the usual price.", land_heal = "Speed at which withered land heals.", dry_gift = "What withered land gives machines.",
 	day = "Length of the day. Nights stay.", storm = "Speed of the clock to the next whirlwind.", price = "What the market pays.", scales = "What the market pays for serpent scales.", draw = "Power that everything needs."}
 const LEAST := {market = 0.01, day = 0.1}   ## the world divides by these
@@ -214,7 +215,6 @@ func _do_hurtme(q: Ask) -> void:
 func _do_sethealth(q: Ask) -> void:
 	var n := _num(q.word(0), 1.0, Data.PLAYER_HP); if is_nan(n): _usage(q, "sethealth"); return
 	var p := _who(q, 1); if p: p.hp = n; _did(q)
-func _do_drink(q: Ask) -> void: var p := _who(q, 0); if p: p.water = 100.0; p.parched = 0; _did(q)
 func _do_give(q: Ask) -> void:
 	var k := pick(Data.ITEMS, q.word(0)); var n := _num(q.word(1), 1.0, D.goods, 1.0); if k == "" or is_nan(n): _usage(q, "give"); return
 	var p := _who(q, 2); if p == null: return
@@ -244,7 +244,7 @@ func _do_impulse(q: Ask) -> void:
 	if q.word(0) == "": _usage(q, "impulse"); return
 	if q.word(0) != "101": _no(q, "Nothing answers impulse %s" % q.word(0).left(20)); return
 	var p := _who(q, 1); if p == null: return
-	_equip(p, Data.GEAR.keys()); _arm_all(p, 5); p.hp = Data.PLAYER_HP; p.water = 100.0; p.parched = 0; _did(q)
+	_equip(p, Data.GEAR.keys()); _arm_all(p, 5); p.hp = Data.PLAYER_HP; _did(q)
 
 # ---------------------------------------------------------------- of the world
 func _do_talents(q: Ask) -> void:
@@ -315,6 +315,13 @@ func _do_sabbath(q: Ask) -> void:
 	if not on: b._end(false); _did(q); return
 	var why := "Not during a raid" if s.raid else "Not during a plague" if s.parts.plagues.now else _calm(); if why != "": _no(q, why); return
 	b._take_back(Sabbath.KEY); b.begin(); _did(q)
+## One after the other: the dream, the fat years, the lean ones, their end.
+func _do_dream(q: Ask) -> void:
+	var y: Years = s.parts.years; var why := _calm(); if why != "": _no(q, why); return
+	if y.phase != "": y._next(); _did(q); return
+	var p := _who(q, 0); if p == null: return
+	if y.known().size() < Data.YEARS.goods: _no(q, "The crew has not made enough yet"); return
+	y.dream(p); _did(q)
 func _do_fruit(q: Ask) -> void:
 	var k := pick(Data.FRUIT.gifts, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "fruit"); return
 	var n := 0; for g in [k] if k != "" else Data.FRUIT.gifts.keys(): n += int(s.parts.fruit.give(str(g)))

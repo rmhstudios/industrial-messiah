@@ -10,7 +10,7 @@ global uniform float dark;
 varying vec3 at; varying vec4 fire;   // where in the model; how far along its tongue, what it is, heat, how much it flares
 varying flat vec2 mood;   // seed, held
 void vertex() {
-	float t = floor(TIME * 12.0) / 12.0, seed = lamp ? fract(float(INSTANCE_ID) * 0.618) : INSTANCE_CUSTOM.z, heat = lamp ? 0.9 : clamp(INSTANCE_CUSTOM.y, 0.0, 1.0), flare = lamp ? 0.0 : clamp(INSTANCE_CUSTOM.y - 1.0, 0.0, 1.0); mood = vec2(seed, lamp ? INSTANCE_CUSTOM.w : 0.0); at = VERTEX;
+	float t = TIME, seed = lamp ? fract(float(INSTANCE_ID) * 0.618) : INSTANCE_CUSTOM.z, heat = lamp ? 0.9 : clamp(INSTANCE_CUSTOM.y, 0.0, 1.0), flare = lamp ? 0.0 : clamp(INSTANCE_CUSTOM.y - 1.0, 0.0, 1.0); mood = vec2(seed, lamp ? INSTANCE_CUSTOM.w : 0.0); at = VERTEX;
 	float l = 0.0; if (UV.x > 9.0) {
 		vec3 root = vec3(UV.y, UV2.x, UV2.y), d = VERTEX - root; l = clamp(length(d) / (UV.x - 10.0), 0.0, 1.0); float s = seed * 40.0 + root.x * 9.0 + root.z * 7.0 + root.y * 5.0;
 		float n = textureLod(noise_t, vec2(s * 0.13, t * 0.9), 0.0).r, tall = mix(0.42, 1.0, heat) * (0.74 + 0.62 * n) * (1.0 + flare); d *= mix(1.0, tall, smoothstep(0.0, 0.5, l));
@@ -38,7 +38,7 @@ float licks(vec2 as_, vec2 size, float run, float seed) {
 	return clamp((1.0 - y) * 1.25 - x * (0.55 + 0.9 * y), 0.0, 1.0) * smoothstep(0.0, 0.10, y);
 }
 void fragment() {
-	float t = floor(TIME * 12.0) / 12.0, heat = fire.z, flare = fire.w, l = fire.x, h, cut = 1.0;
+	float t = TIME, heat = fire.z, flare = fire.w, l = fire.x, h, cut = 1.0;
 	if (fire.y > 9.0) {   // a tongue: hot at its root, torn along its end
 		float n = texture(noise_t, vec2(at.z * 0.62 - t * 1.25 + mood.x, at.y * 0.85 + at.x * 0.4 - t * 0.55)).r, m = texture(noise_t, vec2(at.z * 1.9 - t * 1.9, at.y * 2.1 - at.x * 1.3 - t * 1.1 + mood.x * 3.0)).b;
 		h = 0.92 - l * 0.74 + (n - 0.48) * 0.55 + (m - 0.5) * 0.40; cut = h - 0.10;

@@ -34,11 +34,11 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 |---|---|
 | W A S D | walk |
 | Shift | run |
-| Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
-| Ctrl | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
-| Alt | [dash](movement.md#dash), in the air too |
-| Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
-| C | kneel: raise a friend, tame a beast, lie down in a stream |
+| Space | jump, off a wall too. At a ledge: climb. Held at a high wall: [climb it](movement.md#climbing). Pressed in the air: [second jump](movement.md#second-jump). Held: [hop on and on](movement.md#hops) |
+| C | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
+| Ctrl | [dash](movement.md#dash), in the air too |
+| Space, C in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
+| Alt | kneel: raise a friend, tame a beast, lie down in a stream |
 | E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
@@ -135,7 +135,7 @@ The world goes on while a window or the menu is open, also when you play alone.
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
 | Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
-| Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
+| Serpent | mouse steers, S holds it back | E leap off, Alt (hold) make it cough up a friend |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets

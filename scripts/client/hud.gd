@@ -558,7 +558,7 @@ func pad_back() -> void:
 	elif UP.has(tab): open(UP[tab])
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
-const READS := ["deeds", "chronicles", "recipes", "tidings"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
+const READS := ["deeds", "chronicles", "recipes", "tidings", "wiki"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
 ## Nobody else can be here, so the world may wait for you: while the menu is open, or until the controller is back.
 static func alone() -> bool: return Net.sim != null and not Net.online
 static func _may() -> bool: return alone() and not (is_instance_valid(Loading.now) and Loading.now.visible)   # the cover over a world being made could not lift
@@ -956,17 +956,17 @@ func _go_online() -> void:
 func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); var ways := UI.h(8); var fleet := UI.button("Harvesters", open.bind("orders")); ways.add_child(UI.button("Pins", open.bind("pins"))); ways.add_child(fleet); live.append(func(): fleet.visible = w.st.techs.has("harvester")); live.back().call()
 	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var deep := _deep(); chart.over(_span()); _head(c, "The caverns" if deep else "The garden", ways)
-	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v)
-	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
-	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] in ["Crew", "Building"]): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
+	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v); var two := UI.h(28); v.add_child(two); var left := UI.v(8); if not deep: two.add_child(left)
+	two.add_child(w.feature("layers").column())
+	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); left.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
+	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] == "Crew"): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in [w.features.caverns] if deep else w.features.values(): f.map_side(v)
 func _draw_map(m: Control) -> void:
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.land + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", 1.0 / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
-	Chart.ground(m, P, k); for b: Factory.B in w.fac.all.values(): var z := maxf(1.0 / k, b.size * 2.0); m.draw_rect(Rect2(b.center() - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
-	Chart.done(m)
+	w.feature("layers").plot(m, P, k)
 	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for f: Feature in w.features.values(): f.map(m, P)
 	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(_level(Vector2(a.pos.x, a.pos.z))); var f := Vector2(-sin(a.yaw), -cos(a.yaw)).rotated(chart.yaw); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
@@ -1002,7 +1002,9 @@ func _map_buttons(m: Control) -> void:
 	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Closer", "map_in"); tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Farther", "map_out"); tell.call(UI.signed("me", "", func(): chart.find(w.player.p2()); _redraw_map(), false, true), "Where you are", "")
 	v.position = Vector2(Chart.SIDE - 38.0 - 10.0, 10.0)
 
+## Of something on the large map. A number is no name: it says how many are there, or which pad it is.
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
+	if not s.is_valid_int() and not w.feature("layers").shows("names"): return
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func redo_settings() -> void: _rebuild()

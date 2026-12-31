@@ -248,7 +248,7 @@ func _make_card() -> void:
 func _show_card() -> void:
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
-		var have: int = w.st.storage.get(k, 0); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; l[1].add_theme_color_override("font_color", UI.BONE if have >= need else UI.BAD); l[2].visible = have < need; l[2].text = "%s short" % UI.short(need - have)
+		var have: int = w.have(k); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; l[1].add_theme_color_override("font_color", UI.BONE if have >= need else UI.BAD); l[2].visible = have < need; l[2].text = "%s short" % UI.short(need - have)
 	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return

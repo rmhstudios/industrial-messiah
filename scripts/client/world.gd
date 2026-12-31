@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var solid: NativeSolid; var pool: Pool; var depths: Depths; var guess := Guess.new(); var blows: Array = []   ## blows: what was struck at us and is not yet on screen
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", cords = "res://scripts/client/features/cords.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", caravan = "res://scripts/client/features/caravan.gd", wrath = "res://scripts/client/features/wrath.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", cords = "res://scripts/client/features/cords.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd", caravan = "res://scripts/client/features/caravan.gd", harbour = "res://scripts/client/features/harbour.gd", wrath = "res://scripts/client/features/wrath.gd", dev = "res://scripts/client/features/dev.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -185,9 +185,15 @@ func pack_load() -> int:
 	return n
 ## Whether the stores have room for any of it.
 func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
+## The mirror of Sim.stock, and all of it.
+func have(item: String) -> int: return maxi(0, st.storage.get(item, 0) + _yard().get(item, 0))
+func stock() -> Dictionary:
+	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
+	return d
+func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
-	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
+	for k in cost: if have(k) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
 	return ""
 ## The nearest good spice in a claimed field, on the side you come from.
 var _spot := Vector2.INF; var _spot_t := -1e9

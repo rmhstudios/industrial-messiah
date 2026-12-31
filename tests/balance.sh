@@ -3,6 +3,7 @@
 # rank, in the order of gifts that came out shortest (docs/BALANCE.md), and all of it once more with a rest every seventh day. Extra args go to
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
 # subdue take over 12 % longer than the other.
+# ships=1: friends of a finished world send whatever is short, as much as comes ashore. It has to hold with that, too.
 # grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # all: every order of fruit for every crew and way, with and without the rest, some 20 minutes on 4 cores. Prints the shortest of each, to be
 # written into the lists below.

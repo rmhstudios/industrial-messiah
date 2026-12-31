@@ -182,6 +182,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
+| What friends can send | `ashore` and `grows` in `SHIPS`. Goods of friends cannot be sold, and money and digging are what holds a crew up, so they save work and hardly any hours. `tests/balance.sh ships=1` plays with friends who always send just what is short, as much as comes ashore: 31 h and more for every crew. `ships=3` is three times as fast |
 | Crew scaling | `CREWS[].cost` and `raid` |
 
 Use `tests/balance.sh --verbose` to see what the bot bought and when each rank fell.

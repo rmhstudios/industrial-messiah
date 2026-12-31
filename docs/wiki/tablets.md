@@ -15,7 +15,7 @@ A tablet keeps the pattern of something you built, so that you can lay it again 
 - It takes everything that lies wholly inside, with recipes, chosen items and what a wellhouse keeps back. It does not take the goods.
 - Carving costs nothing. The list holds 40 tablets.
 
-These are left out: garden temple, cottage, Colossus, golden tracks, signal lamps, chariot stops and the hatches of the gopher ark.
+These are left out: garden temple, cottage, Colossus, golden tracks, signal lamps, chariot stops, the harbour and the hatches of the gopher ark.
 
 ## Laying
 

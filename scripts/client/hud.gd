@@ -274,7 +274,7 @@ func _cost(c: Dictionary) -> void:
 	prompt_c.visible = not c.is_empty(); if c.is_empty(): return
 	var now := "%s %s" % [c, w.cant_afford(c)]; if now == _costs: return
 	_costs = now; for q in prompt_c.get_children(): q.queue_free()
-	prompt_c.add_child(UI.cost(c, w.st.storage))
+	prompt_c.add_child(UI.cost(c, w.stock()))
 
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; var dye = w.feature("dye"); var dyes: bool = dye != null and dye.held; if dyes: _draw_dye(c, dye)
@@ -620,14 +620,14 @@ func _build(c: Control) -> void:
 func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
 func _price(co: Control, type: String) -> void: _fill_cost(co, w.build_cost(type))
 func _fill_cost(co: Control, cost: Dictionary) -> void:
-	if not _changed(co, [cost] + cost.keys().map(func(i): return w.st.storage.get(i, 0) >= cost[i])): return
+	if not _changed(co, [cost] + cost.keys().map(func(i): return w.have(i) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
 	if cost.is_empty(): co.add_child(UI.label("Free", 13, UI.GOOD))
-	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(str(cost[i]), 13, UI.BONE if w.st.storage.get(i, 0) >= cost[i] else UI.BAD))
+	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(str(cost[i]), 13, UI.BONE if w.have(i) >= cost[i] else UI.BAD))
 func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
-	if not _changed(holder, it.keys().map(func(i): return w.st.storage.get(i, 0) >= it[i]) + [w.st.credits >= co]): return
+	if not _changed(holder, it.keys().map(func(i): return w.have(i) >= it[i]) + [w.st.credits >= co]): return
 	for z in holder.get_children(): z.queue_free()
-	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
+	holder.add_child(UI.cost(it, w.stock(), co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
 	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); _psalms(v)
@@ -683,7 +683,7 @@ func _market(c: Control) -> void:
 
 func _stores(c: Control) -> void:
 	_head(c, "Stores", _count("Capacity %s of each" % UI.short(w.st.cap))); _press(c); var g := UI.grid(3, 10); _scroll(c, g, Vector2(796, 400))
-	_rows(Data.ITEMS.keys(), func(k): var p := UI.card(12); p.custom_minimum_size = Vector2(252, 60); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var l := UI.label("", 13, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 13); r.add_child(b); live.append(func(): l.text = "%s   made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.fac.store_near(w.player.p2()) != null and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p))
+	_rows(Data.ITEMS.keys(), func(k): var p := UI.card(12); p.custom_minimum_size = Vector2(252, 60); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 15)); var l := UI.label("", 13, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 13); r.add_child(b); live.append(func(): var more: int = w._yard().get(k, 0); l.text = "%s%s   made %s" % [Data.fmt(w.st.storage.get(k, 0)), " + %s from friends" % Data.fmt(more) if more else "", UI.short(w.st.made.get(k, 0))]; b.visible = w.fac.store_near(w.player.p2()) != null and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.have(k) > 0 else 0.45); live.back().call(); g.add_child(p))
 func _deeds(c: Control) -> void:
 	var far := UI.h(16); far.add_child(_count("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()])); far.add_child(UI.button("Beasts", open.bind("beasts"))); _head(c, "Deeds", far); var g := UI.grid(3, 10); _scroll(c, g, Vector2(976, 520))
 	_rows(Data.ACHIEVEMENTS.keys(), func(k):
@@ -881,7 +881,7 @@ func _fleet(v: Control, kinds: Array) -> void:
 	for k in kinds:
 		var q: Array = {harvester = ["Manna harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * cm, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = ["Wheel of eyes", Data.THOPTER.cost, Data.THOPTER.price * cm, "%d of %d in the field" % [tc, Data.THOPTER.most]]}.get(k, [])
 		if q.is_empty(): var d: Dictionary = Data.GIANTS[k]; q = [d.name, d.cost, d.price * cm, d.say + (". You have it" if seen.any(func(e): return e.sub == k) else "")]
-		var p := UI.card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[0], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[3], 14, UI.DIM)); t.add_child(UI.cost(q[1], w.st.storage, q[2], w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
+		var p := UI.card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[0], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[3], 14, UI.DIM)); t.add_child(UI.cost(q[1], w.stock(), q[2], w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
 		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 		live.append(func(): var known_: bool = w.st.techs.has(k); var here: bool = at == "" or off(at) == 0.0; b.text = "Research first" if not known_ else ("Buy" if here else _off_text(at)); b.disabled = not known_ or here and (w.st.credits < q[2] or w.cant_afford(q[1]) != "")); live.back().call()
 func _fleet_key() -> String: return "%d,%s" % [w.st.techs.size(), w.ents.view.values().filter(func(e): return e.kind in ["harvester", "thopter", "airlifter"]).map(func(e): return e.id)]
@@ -909,7 +909,7 @@ func _workshop(c: Control) -> void:
 		var p := UI.card(12); if not known_: p.modulate.a = 0.42
 		var r := UI.h(20); p.add_child(r); r.add_child(UI.icon("gear_" + k, 84)); var t := UI.v(5); r.add_child(t); t.add_child(UI.label(d.name, 19, UI.BONE, "body", 600)); t.add_child(UI.label(Pad.say(d.say), 14, UI.DIM)); r.add_child(UI.gap()); v.add_child(p)
 		if have: r.add_child(UI.label("Yours", 14, UI.GOOD)); return
-		if known_: t.add_child(UI.cost(d.cost, w.st.storage, 0.0, w.st.credits))
+		if known_: t.add_child(UI.cost(d.cost, w.stock(), 0.0, w.st.credits))
 		var b := UI.button("", _make.bind(k), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 		live.append(func(): var here := off("workshop") == 0.0; b.text = "Rank %d: %s" % [Data.TECHS[d.tech].level, Data.TECHS[d.tech].name] if not known_ else ("Make" if here else _off_text("workshop")); b.disabled = not known_ or here and w.cant_afford(d.cost) != ""); live.back().call())
 	_rows(w.features.values(), func(f: Feature): f.bench("workshop", v))
@@ -926,19 +926,19 @@ func _press(c: Control) -> void:
 		for i in [[from, Data.PRESS[k][from]], [k, Data.PRESS_MAKES]]: q.add_child(UI.label(str(i[1]), 14)); q.add_child(UI.Chip.make(i[0], 22)); if i[0] == from: q.add_child(UI.label("→", 16, UI.DIM))
 		q.add_child(UI.gap()); var b := UI.button("Press", func(): Net.send("press", [k]), true, 13); b.custom_minimum_size.x = 70; q.add_child(b)
 		live.append(func():
-			var me := w.my_stat(); var busy: String = me[8] if me.size() > 9 else ""; b.disabled = busy != "" or w.st.storage.get(from, 0) < Data.PRESS[k][from]; b.text = "%d s" % ceili(me[9]) if busy == k else "Press"); live.back().call()
+			var me := w.my_stat(); var busy: String = me[8] if me.size() > 9 else ""; b.disabled = busy != "" or w.have(from) < Data.PRESS[k][from]; b.text = "%d s" % ceili(me[9]) if busy == k else "Press"); live.back().call()
 ## What the crew saves up for, under the guide: what is missing, or that it is ready.
 var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_now() -> void:
 	var q: Array = w.st.get("pin", []); var on: bool = q.size() > 1 and not w.st.techs.has(q[0]); pin_card.visible = on; if not on: _pin_key = []; return
 	pin_card.modulate.a = obj_card.modulate.a; pin_card.position.y = obj_card.position.y + obj_card.size.y + 12.0 if obj_card.visible else 22.0
 	var k: String = q[0]; var it := Data.tech_items(k, w.crew); var co := w.tech_cost(k); var open_: bool = w.st.level >= Data.TECHS[k].level; var ready_: bool = open_ and w.cant_afford(it) == "" and w.st.credits >= co
-	var key := [k, open_, ready_, co, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
+	var key := [k, open_, ready_, co, w.st.credits >= co] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
 	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 15, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
 	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 14, UI.GOOD), 276))
 	elif not open_: v.add_child(UI.label("Opens at rank %d" % Data.TECHS[k].level, 14, UI.DIM))
 	else:
 		var g := UI.h(12); v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 14, UI.BONE if w.st.credits >= co else UI.BAD))
-		for i in it: var n: int = mini(w.st.storage.get(i, 0), it[i]); g.add_child(UI.Chip.make(i, 16)); g.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 14, UI.BONE if n >= it[i] else UI.BAD))
+		for i in it: var n: int = mini(w.have(i), it[i]); g.add_child(UI.Chip.make(i, 16)); g.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 14, UI.BONE if n >= it[i] else UI.BAD))
 	pin_card.reset_size()

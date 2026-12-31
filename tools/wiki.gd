@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings}
+	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, ashore = _ashore, deck = _deck, press = _press, settings = _settings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -98,6 +98,8 @@ func _crews() -> Array:
 func _guide() -> Array:
 	var keys := {build = "B", hit = "left mouse", use = "E", market = "P", swap = "1", plant = "H", auto = "F"}
 	return _table([">Step", "Do", "Why"], range(Data.OBJECTIVES.size()).map(func(i): var d: Dictionary = Data.OBJECTIVES[i]; return [i + 1, d.text.format(keys), d.why.format(keys)]))
+func _ashore() -> Array:
+	var from: int = Data.TECHS.ships.level; return _table(["Rank"] + [from, 6, 8, 10, 12, 14, 16].map(func(l): return ">%d" % l), PLAYED.map(func(c): return [Data.CREWS[c].name] + [from, 6, 8, 10, 12, 14, 16].map(func(l): return _num(roundf(Data.ashore(l, c))))))
 func _ark() -> Array: return _table([">Storey", "Goods"], range(Data.ARK.storeys.size()).map(func(i): return [i + 1, _goods(Data.ARK.storeys[i])]))
 func _deck() -> Array: return ["", ", ".join(Data.DECK_MAY.map(func(k): return "%s %s" % [_pic(k, 28), Data.BUILDINGS[k].name])) + ".", ""]
 func _settings() -> Array:

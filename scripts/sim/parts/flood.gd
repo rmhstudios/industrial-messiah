@@ -212,7 +212,7 @@ func _load_in(p: Sim.P, part: String, what: String) -> void:
 	if phase != RAIN or not _by(p) or rows.size() >= room() or not s.parts.has(part) or _row(part, what) >= 0: return
 	for r: Dictionary in s.parts[part].cargo():
 		if r.id != what: continue
-		if r.kind == "item": s.pay(_stacks(what))
+		if r.kind == "item": s.storage[r.id] -= _stacks(r.id)[r.id]   # out of the stores alone: what friends sent stays here
 		r.part = part; r.who = p.name; rows.append(r); return
 func _take_out(p: Sim.P, i: int) -> void:
 	if phase != RAIN or not _by(p) or i < 0 or i >= rows.size(): return
@@ -227,7 +227,7 @@ func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
 	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k not in Data.NOT_ALONE and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
 	for k: String in s.psalms: if s.psalms[k] > 0: add.call("psalm", k, Data.PSALMS[k].name, "study")
-	for k: String in Data.ITEMS: if s.can_afford(_stacks(k)): add.call("item", k, Data.ITEMS[k].name, k)
+	for k: String in Data.ITEMS: if s.storage.get(k, 0) >= _stacks(k)[k]: add.call("item", k, Data.ITEMS[k].name, k)
 	for k: String in Data.GEAR: if s.gear.values().any(func(q): return k in q): add.call("gear", k, Data.GEAR[k].name, "gear_" + k)
 	return l
 func unload(r: Dictionary) -> void:

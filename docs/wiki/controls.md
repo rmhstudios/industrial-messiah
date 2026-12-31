@@ -1,9 +1,21 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/voice.gd scripts/client/features/tablets.gd -->
+<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/voice.gd scripts/client/features/tablets.gd -->
 # Controls
 
-Every key and every controller button, by situation. Hints on screen follow the device you used last.
+Every key and every controller button, by situation. Hints on screen follow the device you used last, and the keys you have chosen.
 
-Keys go by their place on an English keyboard. The settings cannot change them. The [console](console.md#keys) can put walking, striking and commands on other keys.
+This page names the keys as they come, by their place on an English keyboard.
+
+## Change a key
+
+Open *Settings, Keys*, in the title menu or in a world. Press the button beside an action, then the key or mouse button you want. Each action has room for two.
+
+- If the key belonged to something else, the two change places. The line above the list says what moved.
+- **Esc**, or a click anywhere else, cancels. **Backspace** leaves the place empty.
+- *Reset all* brings back every key on this page.
+- The mouse wheel only takes what happens at one press, so nothing you hold. The left and right mouse button do not open windows.
+- Esc, the key left of 1, the digits that answer a question, and the controller stay as they are.
+
+Your keys are kept with your settings on this computer and hold in every world. The [console](console.md#keys) can put commands on keys as well.
 
 ## Keyboard and mouse
 
@@ -38,7 +50,7 @@ Keys go by their place on an English keyboard. The settings cannot change them. 
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| Esc | close, or the menu | Enter | write to the crew |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
 ### Always
 

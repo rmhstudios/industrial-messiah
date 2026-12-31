@@ -44,7 +44,7 @@ Leaving and coming back does not help. If you still stand when the raid ends, th
 - At 18:00 up to 4 lines about the last day are read out. At most 6 are kept for each day. They wait while you have a window open.
 - It names names: who took away a stream within a minute before the machines stopped, who sounded the ram's horn within 3 minutes before a serpent took the harvester, who ate the fruit, who sold a friend.
 - The same kind of event is not told again for 3 days.
-- *Chronicles* in the menu keeps the last 60 days.
+- *Journal, Chronicles* in the pause menu keeps the last 60 days.
 
 ### Pages
 

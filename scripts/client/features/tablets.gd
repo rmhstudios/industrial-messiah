@@ -144,13 +144,14 @@ var _level := 0.0; var _red := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
 func hang(tablet: int) -> void:
 	if not _aground(): return
-	unhang(); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
+	unhang(bodies.has(tablet)); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _cost = {}; _show_card()
+	w.player.set_build(""); _rise(); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _cost = {}; _show_card()
 	_g = _side(0)
 ## Ends hanging and carving.
-func unhang() -> void:
-	_then = []; if mode == CARVE: w.player.overview = _over; w.player.aloft = 0.0; w.player.pitch = _look; _frame.visible = false; _size.visible = false; _drawn = false
+func unhang(stay := false) -> void:
+	_then = []; if mode == CARVE: _frame.visible = false; _size.visible = false; _drawn = false
+	if _rose and not stay: _rose = false; w.player.sky.show(false)
 	for g in _sides: if g: g.queue_free()
 	_sides = [null, null]; _g = null
 	mode = NONE; _wants = false; _card.visible = false
@@ -184,6 +185,7 @@ func _stand(corner: Vector2i, k: int) -> Transform3D:
 func _follow(dt: float) -> void:
 	var c := w.player.cursor
 	if not _wants:   # what you have laid stays where it is until all of it is asked
+		var o: Vector2 = w.hud.beside(_card, Vector2(28, 0)) if w.player.sky.points() else Vector2(84, 0); _card.offset_left = o.x; _card.offset_right = o.x; _card.offset_top = o.y; _card.offset_bottom = o.y
 		_card.visible = c.is_finite(); if not c.is_finite(): _g.visible = false; return
 		at = w.player.tile_at(c) - _way(turns).size / 2
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true
@@ -256,13 +258,14 @@ func _shake_on(dt: float) -> void:
 
 # ---------------------------------------------------------------- carving from above
 var _frame := Node3D.new(); var _size: UI.Plate; var _size_l: Label; var _frame_m := StandardMaterial3D.new()
-var _over := false; var _drawn := false; var _from := Vector2i.ZERO; var _rect := Rect2i(); var _n := 0; var _new := Rect2i()   ## _drawn: the button is down. _new: waits for its name
-const ALOFT := 30.0; var _look := 0.0   ## metres over your head from which you carve. A side of 32 tiles has room in the picture
+var _drawn := false; var _from := Vector2i.ZERO; var _rect := Rect2i(); var _n := 0; var _new := Rect2i()   ## _drawn: the button is down. _new: waits for its name
 func _make_frame() -> void:
 	_frame_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _frame_m.no_depth_test = true; var box := BoxMesh.new(); box.material = _frame_m
 	for i in 4: var m := MeshInstance3D.new(); m.mesh = box; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _frame.add_child(m)
-	_frame.visible = false; add_child(_frame); _size = UI.tag(Vector4(14, 6, 14, 7)); _size_l = UI.label("", 15, UI.BONE, "num", 600); _size.add_child(_size_l); _size.visible = false; w.hud._pin(_size, 0, 0, Vector2.ZERO, Vector2.ZERO)
-func _carve() -> void: unhang(); w.hud.close(); w.player.set_build(""); mode = CARVE; _over = w.player.overview; _look = w.player.pitch; w.player.overview = true; w.player.aloft = ALOFT; w.player.pitch = -1.0; _rect = Rect2i(); _n = 0
+	_frame.visible = false; add_child(_frame); _size = UI.tag(Vector4(14, 6, 14, 7)); _size.mouse_filter = Control.MOUSE_FILTER_IGNORE; _size_l = UI.label("", 15, UI.BONE, "num", 600); _size.add_child(_size_l); _size.visible = false; w.hud._pin(_size, 0, 0, Vector2.ZERO, Vector2.ZERO)
+var _rose := false   ## the view from above is there only for the pattern and goes with it
+func _rise() -> void: if not w.player.overview: _rose = true; w.player.sky.show(true)
+func _carve() -> void: unhang(true); w.hud.close(); w.player.set_build(""); _rise(); mode = CARVE; _rect = Rect2i(); _n = 0
 func _outline() -> void:
 	var c := w.player.cursor; if not c.is_finite() and not _drawn: _frame.visible = false; return
 	if c.is_finite():

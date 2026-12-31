@@ -33,7 +33,7 @@ for c in "${C[@]}"; do   # as many at a time as there are cores
 	while [ "$(jobs -pr | wc -l)" -ge "${JOBS:-$(nproc)}" ]; do sleep 0.1; done
 	{ timeout 100 "$G" --headless --path . -s tests/balance_sim.gd -- $c "$@" >"$D/${c//[ =]/}" 2>&1 || echo "$c" >>"$D/.bad"; } &
 done
-BARE=(); [ $# -gt 0 ] || [ "$VOW$ALL" ] || BARE=("${CREWS[@]}")
+BARE=(); [ $# -gt 0 ] || [ "$VOW$ALL" ] || for c in "${CREWS[@]}"; do BARE+=("$c" "$c sabbath=1" "$c land=dress"); done
 for c in "${BARE[@]}"; do   # these may well fail what the others must pass
 	while [ "$(jobs -pr | wc -l)" -ge "${JOBS:-$(nproc)}" ]; do sleep 0.1; done
 	{ timeout 100 "$G" --headless --path . -s tests/balance_sim.gd -- $c tiers=0 >"$D/bare${c//[ =]/}" 2>&1 || true; } &
@@ -55,8 +55,9 @@ if [ "$VOW" ]; then
 fi
 cat "$D"/[!b]* | grep -vE '^Godot|^$'
 hours() { sed -nE 's/.*: ([0-9.]+) h, earned.*/\1/p' "$D/$1"; }
-for c in "${BARE[@]}"; do
-	awk -v a="$(hours "${c//[ =]/}")" -v b="$(hours "bare${c//[ =]/}")" -v c="$c" 'BEGIN { f = !(a > 0 && b >= a * 1.1); printf "tiers, %s: with %s h, without %s h%s\n", c, a, b, (f ? "  FAIL" : ""); exit f }' || F=1
+mean() { local r; for r in "" sabbath1 landdress; do hours "$1$r"; done | awk '{ s += $1 } END { printf "%.1f", (NR == 3 ? s / 3 : 0) }'; }   # as in docs/BALANCE.md. A single run moves by up to 15 % when anything new can be learned
+[ ${#BARE[@]} = 0 ] || for c in "${CREWS[@]}"; do
+	awk -v a="$(mean "${c//[ =]/}")" -v b="$(mean "bare${c//[ =]/}")" -v c="$c" 'BEGIN { f = !(a > 0 && b >= a * 1.1); printf "tiers, %s: with %s h, without %s h%s\n", c, a, b, (f ? "  FAIL" : ""); exit f }' || F=1
 done
 [ $# -gt 0 ] || for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do
 	n=${c//[ =]/}; q=${r//[ =]/}; awk -v a="$(hours "${n}landdress$q")" -v b="$(hours "${n}landsubdue$q")" -v c="$c$r" 'BEGIN { m = a < b ? a : b; d = a > 0 && b > 0 ? (a > b ? a - b : b - a) / m * 100 : 999; f = (d > 12); printf "land, %s: dressed %s h, subdued %s h, %.0f %% apart%s\n", c, a, b, d, (f ? "  FAIL" : ""); exit f }' || F=1

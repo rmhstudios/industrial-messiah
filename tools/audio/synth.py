@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps|arms]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps|birds|arms|farm]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -435,6 +435,45 @@ def cord():
     t = T(.9); f = 146.8*(1 + .5*np.exp(-t*16)); p = np.cumsum(f)/SR; twang = sum(np.sin(TAU*p*k + k)*np.exp(-t*(5 + 2.6*k))/k**.9 for k in range(1, 9))*np.clip(t/.002, 0, 1)
     save('cord_take', verb(mix(1.0, (0, filt(noise(.07), 700, 4200)*env(.07, .001, .06, 3)*.55), (0, thump(.16, 190, 80)*.45), (.012, filt(twang, 110)*.42), (.05, brass(.8, 1174.7, 5.5)*.07), (.05, brass(.8, 880., 5.)*.05)), 1.2, .18, 4200)[:int(1.1*SR)], .6); R = keep
 
+def farm():
+    """A handful of corn cut and laid over the arm, cups that meet over bread, and bees: eight seconds in a circle, some near and some far, each on a note of its own round A."""
+    global R; keep, R = R, np.random.default_rng(90)
+    for i in range(2):
+        d = .8; k = 1 + .14*i; cut = lambda l: filt(noise(l), 1500*k, 7000)*env(l, .05, None, 2.2)*wobble(l, 60, .75)
+        save(f'reap{i+1}', mix(d, (0, cut(.30)), (.15, cut(.40)*.7), (.02, filt(noise(.4), 350, 1300)*env(.4, .06, None, 2.)*.5), (.10, wood(.10, 760*k, 70, 31 + i)*.35)), .45)
+    ting = lambda f, a: brass(1.3, f, 4.2)*a + filt(noise(1.3), 2500, 7000)*env(1.3, .001, .04, 3)*a*.5
+    save('feast', verb(mix(2.2, (0, ting(1174.7, .5)), (.035, ting(880., .4)), (.26, ting(1318.5, .28)), (.05, wood(.25, 220, 26, 41)*.5), (.45, wood(.25, 185, 26, 42)*.3), *[(.62 + i*.085, drop(520 + 45*i, .10)*.22) for i in range(6)]), 1.4, .22, 5200)[:int(2.2*SR)], .55)
+    d = 8.
+    def swarm(l):
+        t = T(l); x = np.zeros((len(t), 2))
+        for i in range(9):
+            f = round(R.uniform(205, 262)*d)/d; m = R.integers(1, 4); p = R.uniform(0, 6, 3); a = TAU*f*t + 5*np.sin(TAU*m/d*t + p[0]) + 1.6*np.sin(TAU*(m + 3)/d*t + p[1]); g = (.25 + .75*(.5 + .5*np.sin(TAU*m/d*t + p[2]))**2)*R.uniform(.4, 1)
+            x += (sum(np.sin(a*k)/k**1.15 for k in range(1, 9))*g)[:, None]*np.array([1 - i/8, i/8])**.5
+        return filt(x, 160, 2600)
+    save('bees', ring(d, 1., swarm), .5, 3, None); R = keep
+
+def birds():
+    """Small birds in the trees, half a minute in a circle. Five of them, each with a phrase of its own that it varies, near and far, with rests between. The game plays it by day and lets it fall silent before a storm."""
+    r = np.random.default_rng(327); d = 30.; n = int(d*SR); x = np.zeros((n, 2))
+    def note(l, f0, f1, bend=0., trill=0., deep=0.):   # a whistle that glides from f0 to f1, over an arch, with a trill in it
+        t = T(l); u = t/l; f = f0*(f1/f0)**u*(1 + bend*np.sin(np.pi*u))*(1 + deep*np.sin(TAU*trill*t)); p = np.cumsum(f)/SR
+        return (np.sin(TAU*p) + .10*np.sin(TAU*p*2 + .5))*np.sin(np.pi*u**.7)**1.4
+    songs = [   # at, length, from, to, arch, trill, its depth, loudness: written round D and A, far up
+        [(0, .10, 3520, 3960, .05, 0, 0, .7), (.15, .10, 3960, 3520, .04, 0, 0, .8), (.31, .34, 3136, 2960, .03, 26, .05, 1.)],
+        [(i*.115, .075, 4700, 3700, .08, 0, 0, .5 + .08*i) for i in range(6)],
+        [(0, .24, 2349, 2640, .02, 0, 0, .9), (.30, .38, 2640, 2349, .03, 0, 0, 1.)],
+        [(0, .16, 2960, 3520, .06, 0, 0, .8), (.20, .07, 4400, 4100, 0, 0, 0, .6), (.29, .07, 4400, 4100, 0, 0, 0, .6), (.40, .50, 3136, 3000, .02, 34, .07, .9)],
+        [(0, .09, 5000, 4300, .05, 0, 0, .6), (.13, .09, 5000, 4300, .05, 0, 0, .6)]]
+    for s, (song, side, loud, rest) in enumerate(zip(songs, (.2, .85, .5, .7, .1), (.9, .45, .8, .55, .4), (6.5, 5.2, 9., 7.5, 3.8))):
+        at = r.uniform(.3, rest)
+        while at < d - .5:
+            up = 2**(r.choice((-2, 0, 0, 0, 2, 3))/12); a = loud*r.uniform(.55, 1.)
+            for q, l, f0, f1, bend, trill, deep, g in song[:len(song) if r.random() < .75 else max(1, len(song) - 1)]:
+                y = note(l, f0*up, f1*up, bend, trill, deep)*g*a; i = np.arange(len(y)) + int((at + q)*SR); x[i % n, 0] += y*np.sqrt(1 - side); x[i % n, 1] += y*np.sqrt(side)
+            at += rest*r.uniform(.6, 1.5)
+    y = verb(np.concatenate([x, x]), 1.6, .55, 5200)[n:2*n]   # what rings on from the end is there at the beginning
+    save('birds', filt(y, 900, 7500), .5, 3, None)
+
 def arms():
     """Five weapons, four sounds each: it moves, it meets flesh, it meets a guard or a halo, it is drawn or set down. Told apart by weight: the hammer is stone and low air, the great
     sword long, the spear wood and a thin whistle, the sword the bell, the fang bone and the hiss of the serpent it came from. What rings is in D or A."""
@@ -471,4 +510,4 @@ def arms():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, clay=clay, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, arms=arms)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, clay=clay, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, birds=birds, arms=arms, farm=farm)[a]()

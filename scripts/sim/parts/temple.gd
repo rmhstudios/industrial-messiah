@@ -24,9 +24,10 @@ static func desk(b: Factory.B) -> Vector2: return _from(b, T.desk)
 static func stair(b: Factory.B) -> Vector2: return _from(b, Vector2(STAIR, 0.0))
 ## So many metres ahead of the middle and to the right of it. The front of a model turns like `BuildView.yaw`, which is this way.
 static func _from(b: Factory.B, q: Vector2) -> Vector2: return b.center() + Vector2(Factory.DIRS[b.rot]) * q.x + Vector2(Factory.DIRS[(b.rot + 1) % 4]) * q.y
+func cost() -> Dictionary: return Data.temple_cost(stage, s.crew, s.measure("goods"))
 ## item -> what is still missing for the stage at work. A crew that grew wants more at once.
 func wants() -> Dictionary:
-	var r := {}; var c := Data.temple_cost(stage, s.crew); for k in c: var n: int = c[k] - have.get(k, 0); if n > 0: r[k] = n
+	var r := {}; var c := cost(); for k in c: var n: int = c[k] - have.get(k, 0); if n > 0: r[k] = n
 	return r
 
 # ---------------------------------------------------------------- what players ask for
@@ -113,5 +114,5 @@ func take(d: Dictionary) -> void:
 	given = []; if d.get("given") is Array: for g in d.given: if (g is String or g is StringName) and T.gifts.has(g) and not String(g) in given: given.append(String(g))
 	stage = clampi(d.stage, 0, given.size()) if d.get("stage") is int else 0; given = given.slice(0, stage)
 	next = String(d.next) if (d.get("next") is String or d.get("next") is StringName) and T.gifts.has(d.next) and not String(d.next) in given and not done() else ""; haul = d.get("haul") is bool and d.haul and not done()
-	have = {}; var c := Data.temple_cost(stage, s.crew); if d.get("have") is Dictionary: for k in c: var n: Variant = d.have.get(k); if (n is int or n is float) and is_finite(n) and n >= 1: have[k] = mini(int(minf(n, 1e9)), c[k])
+	have = {}; var c := cost(); if d.get("have") is Dictionary: for k in c: var n: Variant = d.have.get(k); if (n is int or n is float) and is_finite(n) and n >= 1: have[k] = mini(int(minf(n, 1e9)), c[k])
 	_said = false; _load = 0.0; _walk = 0.0; _brought = false; s.mods_changed(); var b := site(); if b: _collect(b); _look()

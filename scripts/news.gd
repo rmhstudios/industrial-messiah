@@ -8,6 +8,15 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],
+		["Seven fat years, seven lean", "From rank 3 on a bed sometimes says Sleep here. The dream hints at two goods that will sell for little, and then for three times as much."],
+		["The Ten Commandments", "Learn The law and build the tables of stone. Carve up to ten rules, such as: when iron plates are over 2,000, thou shalt not make iron plates. Your machines keep them."],
+		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
+		["News to read again", "F3 keeps the news and chat of the session. Show leads you to where it happened."],
+		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
+		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
+		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
+		["Feasts", "Whoever eats at the same table runs faster, strikes harder and thirsts less for a while, and longer with every guest."],
+		["Caverns below the rock", "Research steelwork, mark out a shaft and dig it together with your picks. Sapphire and onyx lie down there, and it is dark."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],

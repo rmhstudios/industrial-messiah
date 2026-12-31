@@ -52,13 +52,13 @@ All three take goods straight from a machine only if they face away from it. You
 - It gives goods to every stream that leads away from it, in turn. A stream that only begins beside it and runs along its side counts as well. One that merely passes by does not.
 - Press E on a refiner's fire, craftsmen's hall, refinery or serpent basket to choose what it makes. You see what you have learned, each [writing](writings.md) right after the usual recipe. If you change it, everything inside goes back to your stores, also above the limit: what it had taken in, the piece it was at and what was finished.
 - It takes only what its recipe needs, and of each good at most three pieces' worth, or four items if that is more. Anything else at the end of a stream blocks that stream for good. Give each ingredient its own stream, or separate mixed goods with a discerning eye first.
-- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
+- **Ore miners** stand on a vein, 60 ore a minute. By hand you dig 54. Sapphire and onyx in the [caverns](caverns.md) come at a fifth of that. Veins never run dry. Whelk pumps give sand and dew lilies give water anywhere. A miner stops when no stream leads away.
 
 A sign floats over a machine that has stood still for a few seconds, and looking at it says why:
 
 | Sign | Meaning |
 |---|---|
-| A dot in the colour of a good | It waits for that good |
+| A small picture of a good | It waits for that good |
 | Three bars | No room for what it makes. On a manna spire also: no manna left within reach |
 | → | No stream leads away |
 | ? | Nothing chosen yet |
@@ -137,7 +137,7 @@ The marks are the same for the whole crew, and anybody can change them.
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.

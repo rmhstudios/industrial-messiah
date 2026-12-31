@@ -37,14 +37,18 @@ func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS
 func key(a: String) -> bool: return control and Binds.down(a)
 ## The four keys to walk with: x to the right, y back.
 func keys() -> Vector2: return Vector2(float(key("right")) - float(key("left")), float(key("back")) - float(key("forward")))
-## The same for either device. A stick pressed in keeps you running until you stop.
+## The same for either device. A stick pressed in keeps you running until you stop, and so does the key for whoever wants to press it once.
+var _knelt := false; var _went := false
+func latch(dt: float, walks: bool) -> void:
+	if walks: _knelt = _knelt and worm != 0; _went = true; _slow = 0.0
+	elif _run and _went: _slow += dt; if _slow > 0.2: _run = false
 func held(a: String) -> bool:
 	if a in ["run", "jump", "sneak", "kneel"] and sky.on(): return false   # they move the eye and not the body
 	match a:
-		"run": return key("run") or control and _run
+		"run": return key("run") and Settings.v.run_press == 0 or control and _run
 		"jump": return key("jump") or control and Pad.held("jump")
 		"sneak": return key("sneak") or control and Pad.held("sneak")
-		"kneel": return key("kneel") or control and Pad.held("sneak") and Pad.held("run")
+		"kneel": return key("kneel") and Settings.v.kneel_press == 0 or control and _knelt or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key("use") or control and Pad.held("use")
 		"climb": return key("jump") or control and Pad.held("jump")
 		"descend": return key("sneak") or control and Pad.held("sneak")
@@ -97,6 +101,7 @@ func _pressed(e: InputEvent) -> void:
 	if e is InputEventKey:
 		if e.echo: return
 		_secret(c)
+	for a in ["run", "kneel"]: if c in Binds.codes(a): command(a)   # held, unless the settings say press
 	var deed := Binds.action(e)
 	match deed:
 		"hit", "guard":
@@ -171,6 +176,8 @@ func command(a: String) -> void:
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
 		"overview": if not only_eyes(): sky.show(not overview)
+		"run": if Settings.v.run_press: _run = not _run; _went = false; _slow = 0.0
+		"kneel": if Settings.v.kneel_press: _knelt = not _knelt
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and stands() and not tumbling and not guide.is_valid() and not sky.on(): _jump()
@@ -231,7 +238,7 @@ func _lay_down() -> void: var t = w.feature("trowel"); if t: t.away()
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
-	_drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+	_drop(); lmb = false; rmb = false; _run = false; _knelt = false; drag = Vector2i(9999, 0); path = []
 var _turned := 0.0
 ## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
 func turn(dt: float) -> void:
@@ -242,6 +249,7 @@ func steers() -> bool: return control and camera_owned and _glass <= 0.0 and not
 ## What the view turns around: your own head, or yourself from behind.
 func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0 and vehicle == 0 else pos + Vector3.UP * (1.58 if vehicle == 0 else 5.0 if vy == 0.0 else 2.6)
 func _pad(dt: float) -> void:
+	if not Pad.on: latch(dt, keys() != Vector2.ZERO or key("jump"))
 	if not Pad.on or not control: return
 	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): _away(exp(-dt * 1.7))
@@ -523,7 +531,7 @@ func _beside_wall(aside := false) -> Vector3:
 	return best
 ## How high the roof of a room over that place is, for whoever is below it. Buildings: `NativeSolid.head`.
 func _ceiling(p: Vector3) -> float:
-	if w.fac.shell.is_empty(): return INF
+	if w.fac.shell.is_empty() or Data.below(p.x): return w.terrain.nat.ceiling(p.x, p.z)
 	var r: Factory.B = w.fac.piece(Factory.tile(p), 1); return r.level + Data.ROOM_H if r and p.y + 0.55 < r.level + Data.ROOM_H else INF
 ## The same with whatever hangs or stands there.
 func _above(p: Vector3) -> float: return minf(_ceiling(p), solid.head(p))
@@ -654,7 +662,7 @@ func slid(from: Vector3, mv: Vector3) -> Array: return _past(KeepWalls.body(w.te
 ## Round what grows and stands about.
 func _past(r: Array) -> Array:
 	var at: Vector3 = r[0]; var free: Vector3 = r[1]; var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
-	return [Vector3(clampf(past.x, -EDGE, EDGE), at.y, clampf(past.y, -EDGE, EDGE)), free]
+	past = w.terrain.nat.hem(past, EDGE); return [Vector3(past.x, at.y, past.y), free]
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
@@ -962,13 +970,13 @@ func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
 	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
-	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
+	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or not overview and w.terrain.nat.ceiling(n.x, n.z) < n.y + 0.3 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 const ARM := 60.0      ## metres from your body to where you may build, as Sim._build has it
-const WORK := ["deposit", "mend", "tow", "thump", "bed"]   ## what nobody does with full hands
+const WORK := ["deposit", "mend", "tow", "thump", "bed", "tend", "feast"]   ## what nobody does with full hands
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var ray := sky.ray(); var o := ray[0]; var d := ray[1]; var fly := sky.on(); var hit: Vector3 = w.terrain.nat.raycast(o, d, Data.SKY.sight if fly else 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < ARM else Vector3.INF
@@ -1015,8 +1023,9 @@ func _aim() -> void:
 			elif b.kind == "stop": target.use = "panel"; target.text = w.feature("chariots").called(b)
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
+			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
+			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or w.feature("flow").forks(b)): target.use = "panel"
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
@@ -1042,7 +1051,7 @@ func _ends() -> void:
 	if not build.begins_with("belt") or to and _taken(to.pos): return
 	var e: Array = path[-1]; if w.fac.at(e[0] + Factory.DIRS[e[1]]): return
 	for i in 4:
-		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
+		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "grower", "crate", "seller", "burner"]: e[1] = i; rot = i; return
 ## start: also whether the tile it begins on leads somewhere else. That is a warning: whoever draws from there wants it to turn.
 func _blocked(start := true) -> String:
 	if Data.BUILDINGS[build].kind in Factory.RAILS and path.size() > 1:   # tracks go on over tracks
@@ -1065,7 +1074,7 @@ func _unfit() -> String:
 func _ghost_room() -> void:
 	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = w.build_cost(build); var n := 1
 	if d.kind == "kit":
-		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = Data.scaled(w.fac.kit_cost(path[0][0], rot), w.mod("build_cost"))
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot, w.mod("build_cost"))
 		if _kit_rot != rot or _ghosts.size() != 1:
 			for g in _ghosts: g.queue_free()
 			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot

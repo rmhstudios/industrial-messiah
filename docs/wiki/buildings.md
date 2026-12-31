@@ -159,6 +159,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/garage.png" width="48" alt=""> | **Ark** | 6×6 | 25 iron plate, 6 gearset |  | 900 | [Manna harvester](research.md), 1 | Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone. |
 | <img src="../../assets/icons/workshop.png" width="48" alt=""> | **Carpenter's shop** | 2×2 | 30 iron plate, 10 copper wire, 6 gearset |  | 400 | [Tempered blade](research.md), 2 | Make your own gear here. Raiders leave it alone. |
 | <img src="../../assets/icons/airfield.png" width="48" alt=""> | **Landing flower** | 6×6 | 120 iron plate, 40 fireforged steel, 4 motor |  | 900 | [Wheel of eyes](research.md), 7 | Buy wheels of eyes and giants here. Wheels land on the deck and the cherub stands beside it. |
+| <img src="../../assets/icons/law.png" width="48" alt=""> | **Tables of stone** | 2×2 | 40 iron plate, 20 glass |  | 400 | [The law](research.md), 4 | Carve up to ten rules that your machines keep. Raiders leave them alone. |
 | <img src="../../assets/icons/nest.png" width="48" alt=""> | **Nest** | 5×5 | 80 iron plate, 20 fireforged steel |  | 700 | [Silver dove](research.md), 5 | Buy silver doves and great eagles here. A dove left alone flies back to it. |
 | <img src="../../assets/icons/trophy_bed.png" width="48" alt=""> | **Og's bed** | 2×2 | free |  | 100 |  | You wake here after a fall. |
 | <img src="../../assets/icons/trophy_veils.png" width="48" alt=""> | **The veils of Agag** | 3×3 | free |  | 100 |  |  |
@@ -184,6 +185,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits, or fills one of them first. |
 | <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides. |
 | <img src="../../assets/icons/tunnel.png" width="48" alt=""> | **Burrow** | 1×1 | 6 iron plate, 1 gearset |  | 80 | [Eyes and burrows](research.md), 3 | Place two in a line, up to 6 tiles apart. Items pass underneath. |
+| <img src="../../assets/icons/hoist.png" width="48" alt=""> | **Hoist** | 1×1 | 6 fireforged steel, 6 gearset |  | 120 | [Fireforged steel](research.md), 4 | Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above. |
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |
 | <img src="../../assets/icons/silo.png" width="48" alt=""> | **Granary** | 3×3 | 60 iron plate, 10 gearset |  | 500 | [Granaries](research.md), 2 | +1500 company storage for every item. |
@@ -201,6 +203,8 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/shaft.png" width="48" alt=""> | **Shaft** | 2×2 | 40 iron plate, 10 gearset |  | 600 | [Fireforged steel](research.md), 4 | The way into the caverns. Once it is marked out, all of you dig it with the pick. |
+| <img src="../../assets/icons/pillar.png" width="48" alt=""> | **Pillar** | 1×1 | 6 iron plate |  | 300 | [Fireforged steel](research.md), 4 | Holds up the rock within 7 m. |
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
 | <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. Fills your water when you stand close. |
@@ -212,6 +216,23 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 <!-- /data -->
 
 What the machines can make: [Items and recipes](items-and-recipes.md#recipes). What an olive grove does: [Living and withered land](land.md).
+
+## Farming
+
+<!-- data:buildings:Farming -->
+
+|  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
+|---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/field.png" width="48" alt=""> | **Wheat field** | 3×3 | 8 iron plate |  | 120 | [Wheat and bread](research.md), 3 | 6 wheat a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/vineyard.png" width="48" alt=""> | **Vineyard** | 3×3 | 16 iron plate, 2 gearset |  | 160 | [Vines and bees](research.md), 4 | 6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
+| <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
+| <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows, less thirst. |
+
+<!-- /data -->
+
+How to tend them, and what a feast gives: [Farming and feasts](farming.md).
 
 ## Manna
 

@@ -115,7 +115,7 @@ func step(dt: float) -> void:
 	_make_room(); _look(); if crowd.count() + crowd.leaving() == 0:
 		for m in _mms: m.visible = false
 		_glow(dt, []); return
-	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and not alarm and not _dark and _wet == -INF)
+	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and w.omen < 0.5 and not alarm and not _dark and _wet == -INF)
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
 	for id: int in w.ents.people: if id != w.my_id and _afoot(w.ents.people[id]): all.append(w.ents.people[id].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})

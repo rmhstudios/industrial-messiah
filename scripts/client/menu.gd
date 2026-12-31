@@ -78,6 +78,7 @@ func go(p: String, anim := true) -> void:
 			"new":
 				_top(c, "New expedition"); var called := UI.edit(o.name, "", func(t): o.name = t, 300); called.max_length = 60; c.add_child(_row("Name", called)); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300)))
 				for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 15)); r.add_child(UI.gap()); r.add_child(UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x)); c.add_child(r); sz.y += 53.0
+				for k in Data.MEASURES: c.add_child(UI.measure(k, o.rules.get(k, "usual"), func(v): o.rules[k] = v; go("new", false))); sz.y += 53.0 - 40.0   # they take up what was left free
 				c.add_child(UI.gap()); var land := UI.button("Go", func(): _host({name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"continue": sz = Vector2(940, 664); _own_worlds(c)
 			"past": sz = Vector2(870, 664); _past(c)

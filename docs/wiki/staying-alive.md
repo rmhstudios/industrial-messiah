@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -6,6 +6,8 @@ Sun, serpents and raiders are what wears you down. Dying costs you the pack you 
 ## Health
 
 You have 100 health. Six seconds after the last hit it comes back at 6 a second, as long as you have water. On living [land](land.md) you also heal 1 a second, even right after a blow.
+
+In the [caverns](caverns.md) the air is bad far from a shaft, and dug rock without a pillar comes down on you.
 
 Falling never hurts, from any height. A hard landing only breaks a tablet in your hands.
 
@@ -20,14 +22,14 @@ You have 100 water and lose it in the sun on open ground.
 | Open ground by day, walking | 8 minutes |
 | Open ground by day, running | 5½ minutes |
 | On foot outside in a storm, day or night, even on rock | 5½ minutes |
-| Without a storm: on rock, in shade or at night. Always: indoors or in a vehicle | for ever |
+| Without a storm: on rock, in shade or at night. Always: indoors, in a vehicle or in the [caverns](caverns.md) | for ever |
 
 - Living land dries you up to half as fast. Withered land dries you by day even in shade and on rock. Only a room, a vehicle or the night helps there.
 - Riding a serpent does not shade you.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
 - You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power, or of the [rock that gives water](wonders.md#water-from-the-rock). A full drink takes 7 seconds. In a [river of blood](plagues.md) only that rock still gives water.
-- A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times.
+- A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times. A [feast](farming.md#a-feast) adds half as much again.
 
 Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count. A [pillar of cloud](wonders.md#pillar-of-cloud) brings its own.
 
@@ -40,6 +42,8 @@ A day lasts 24 minutes. It is light from 06:00 to 18:00 and dark for the other 1
 ## Storms
 
 The first storm comes after 15 minutes, the next ones 15 to 28 minutes apart. Each lasts 90 to 170 seconds. Get indoors or into a vehicle.
+
+You have a minute. Before each storm the wind rises and turns, the birds fall silent, and the clock counts down to it.
 
 A storm also makes manna grow five times as fast and wind flowers give more, while sunflowers lose 70 % of their power.
 
@@ -55,7 +59,7 @@ A finished room is shade and shelter, and beds and shelves can only stand in one
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on. A bed you build is yours at once.
+Press E on a bed to wake there from now on. A bed you build is yours at once. When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
 
 ## Dying and waking
 

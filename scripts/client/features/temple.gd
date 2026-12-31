@@ -44,7 +44,7 @@ func on(m: String, d: Variant) -> bool:
 	return true
 func site() -> Factory.B: var b: Factory.B = w.fac.all.get(_id) if _id else null; return b if b and b.data.has("xf") else null
 func done() -> bool: return stage >= LAST
-func cost() -> Dictionary: return Data.temple_cost(stage, w.crew)
+func cost() -> Dictionary: return Data.temple_cost(stage, w.crew, Data.measure(w.st.rules, "goods"))
 ## Of all goods for the stage at work, each kind counting alike, else a few of the dear ones would never show.
 func share() -> float:
 	var c := cost(); if c.is_empty(): return 0.0

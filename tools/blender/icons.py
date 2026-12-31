@@ -27,6 +27,15 @@ def lampstand():
     bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.03), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
+def law():
+    """Without the court they stand in, which would leave little room for them, and with the writing that the game puts on them."""
+    import bmesh; from kit import mat
+    bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + 'law.glb'); bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        court = [k for k, m in enumerate(o.data.materials) if m.name in ('concrete2', 'stone', 'bough', 'petal')]; b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in court], context='FACES'); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,.13), plane_no=(0,0,1), clear_inner=True)
+        loose = [v for v in b.verts if v.co.z < .44 and (abs(v.co.x) > 1.5 or v.co.y < -.9)]; bmesh.ops.delete(b, geom=loose, context='VERTS'); b.to_mesh(o.data); b.free()
+    for s in (-1, 1):
+        for k, (a, w) in enumerate(((0,.62),(0,.66),(-.06,.54),(0,.66),(-.10,.46))): bpy.ops.mesh.primitive_cube_add(size=1, location=(s*.52-a, .165, 1.84-k*.29)); o = bpy.context.object; o.scale = (w, .02, .085); o.data.materials.append(mat('hull2'))
 def seller():
     """The Tower of Babel is 300 m high. Its picture has the steps and two floors, and the cloud comes down to them."""
     import bmesh; from kit import mat
@@ -81,6 +90,11 @@ def gear(n):
         for q in range(7): z = .36-q*.082; M.box('white', (.115-.008*q+(.045 if q == 0 else .015 if q == 1 else 0),0,z), (.13-.006*q,.085,.066), (1,1), (0,4*q-10,0), .016)
         for q in range(3): M.box('white', (.150-.010*q,0,-.495-.046*q), (.10,.05,.036), (1,1), (0,28+10*q,0), .012)
         M.tube('leather', [(-.012-.022*q/8,0,-.40+q*.034) for q in range(9)], .112, 16); [M.tube('cloth2', [(-.013-.020*q/4+.118*cos_(k*15),.118*sin_(k*15),-.38+q*.058+.012*sin_(k*15)) for k in range(25)], .012, 7) for q in range(5)]
+    elif n == 'gear_ephod':   # Exodus 28: a breastplate with twelve stones between two onyx clasps
+        flat('sail', [(-.44,-.56),(.44,-.56),(.40,.42),(.24,.62),(-.24,.62),(-.40,.42)], .06, (0,-.05,0), .02); flat('gild', [(-.34,-.36),(.34,-.36),(.34,.38),(-.34,.38)], .05, (0,.01,0), .015); flat('scarlet', [(-.46,-.56),(.46,-.56),(.46,-.46),(-.46,-.46)], .08, (0,-.04,0), .01)
+        for r in range(4):
+            for c in range(3): M.ball(('water','lilac','copper','stem')[(r*2+c) % 4], ((c-1)*.21,.045,.28-r*.18), .075, (1.1,.6,.95), 12)
+        for s in (-1,1): M.ball('dark', (s*.31,.03,.56), .10, (1,.6,1), 14); M.lathe('gild', (s*.31,-.01,.56), [(.10,-.03),(.13,0),(.10,.03)], 18, rot=(90,0,0)); M.tube('gild', [(s*.31,.03,.47),(s*.335,.04,.42),(s*.32,.04,.37)], .016, 6)
     elif n == 'gear_bells':   # three on their ring, see eden.py
         from eden import jingle; jingle(M, 6)
     else:   # a shepherd's crook
@@ -173,13 +187,20 @@ def cord():
     M.tube('scarlet', [Vector((.125+.02,0,0))+Vector((-.145+.145*math.cos(a)*1.0, .145*math.sin(a), -.44+.030*a)) for a in [k*math.tau/16 for k in range(16*2+9)]], .050, 10)
     for s in (-1,1): M.tube('scarlet', [R+Vector((s*.86*u, -s*.10*u, (.36 if s > 0 else .02)*u-.16*4*u*(1-u)*.5-.02)) for u in [k/12 for k in range(13)]], .056, 12)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/cord.glb')
+def feast():
+    """A cup of wine and a loaf, as large as they go: read at 34 px."""
+    import tempfile; from kit import Model; from farm import loaf
+    M = Model('feast'); M.fine = .3; M.lathe('gild', (-.20,0,-.62), [(.02,0),(.27,0),(.26,.06),(.09,.13),(.075,.42),(.13,.50),(.30,.62),(.37,.84),(.38,1.08),(.32,1.08),(.30,.86),(.02,.80)], 40); M.lathe('scarlet', (-.20,0,-.62), [(.325,1.02),(.02,1.03)], 36)
+    loaf(M, (.30,.34,-.62), .36, 12, long=1.15); d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/feast.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
     elif n == 'chariot': chariot()
     elif n == 'lampstand': lampstand()
+    elif n == 'law': law()
     elif n == 'cord': cord(); s = bpy.context.scene
+    elif n == 'feast': feast(); s = bpy.context.scene
     elif n == 'seller': seller()
     elif n == 'temple': temple()
     elif n == 'harbour': harbour()
@@ -204,9 +225,9 @@ for n in sys.argv[1:]:
     bpy.context.view_layer.update()
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
-    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_')) else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter', 'lampstand', 'blessing', 'dove', 'eagle', 'cord') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
+    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_', 'feast')) else -.15); c = (lo + hi)/2
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.48, 1, .30) if n == 'law' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_', 'feast')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter', 'lampstand', 'law', 'blessing', 'dove', 'eagle', 'cord', 'feast') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

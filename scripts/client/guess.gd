@@ -12,7 +12,7 @@ var mine := 0                         ## last request that changed your own heal
 func act(a: String, d := []) -> void:
 	if a == "deck_remove" and int(d[0]) >= TEMP: w.feature("village").fell(0, d[0]); w.hud.refresh(); return
 	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
-	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter"] else null; if b and b.id >= TEMP: return
+	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter", "tend"] else null; if b and b.id >= TEMP: return
 	var q := Net.send(a, d); if Net.sim: return
 	if a in ["build", "line", "remove", "raise"]: w.feature("undo").asked = q
 	match a:
@@ -21,7 +21,7 @@ func act(a: String, d := []) -> void:
 		"raise": w.feature("trowel").guess(q, d)
 		"offer": w.feature("offering").guess(q, d[0])
 		"undo": w.feature("undo").guess(q)
-		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b, w.covenant), 0.0, -1); _gone(q, b)
+		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, w.back(Factory.worth(b, w.covenant)), 0.0, -1); _gone(q, b)
 		"rotate": if b and Factory.turns(b): w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
@@ -29,15 +29,15 @@ func act(a: String, d := []) -> void:
 		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1], d[2] if d.size() > 2 else 1)
 		"deck_raise": w.feature("trowel").guess(q, d, true)
 		"deck_remove":
-			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [Tiers.price(x.type, x.tier, w.covenant), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
+			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [w.back(Tiers.price(x.type, x.tier, w.covenant)), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
 			_spend(q, back, 0.0, -1)
 		"deck_load":
 			var f: Factory.B = w.feature("village").deck.piece(d[0]); var p: Dictionary = w.my_stat()[3].duplicate(); if f == null or f.kind != "crate": return
 			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
 			w.my_stat()[3] = p; mine = q
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market")
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0])) * deep * (1.0 - exp(-n / deep)))
+			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market") * w.feature("years").deep(d[0])
+			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0]) * w.season(d[0])) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}
@@ -47,6 +47,9 @@ func act(a: String, d := []) -> void:
 		"sample":
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q
+		"tend":   # the harvest. What it eats out of your pack the host knows better
+			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
+		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Data.FEAST.cost)
 		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
 		"ark_give": _spend(q, {d[0]: d[1]})
 		"temple_give": w.my_stat()[3] = w.feature("temple").rest(); mine = q
@@ -80,7 +83,7 @@ func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b)
 
 func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false, tier := 1, set_up := []) -> void:
 	if type == "room":
-		var all := Data.scaled(w.fac.kit_cost(pos, rot), w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
+		var all: Dictionary = w.fac.kit_cost(pos, rot, w.mod("build_cost")); if w.fac.can_place(type, pos, rot) != "" or w.cant_afford(all) != "": return
 		_pay(q, all); for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2], true)
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)

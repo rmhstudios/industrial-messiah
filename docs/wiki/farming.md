@@ -1,0 +1,65 @@
+<!-- from: scripts/sim/parts/farm.gd scripts/client/features/farm.gd native/src/factory.rs Data.FARM Data.FEAST -->
+# Farming and feasts
+
+Wheat, vines, bees and sheep grow only on [living land](land.md). You tend them by hand at first and by streams later. Bread, wine, honey and honey cakes sell well, and a shared feast makes you faster and stronger for a while.
+
+![Wheat fields, a house of bread, beehives and a vineyard on living land, watered by a stream](img/farm.jpg)
+
+## Growing
+
+| | Bears, a minute | Needs, a minute | Holds |
+|---|---|---|--:|
+| Wheat field | 6 wheat, 8 near bees | 3 water, 4 near bees | 48 |
+| Vineyard | 6 grapes, 8 near bees | 4½ water, 6 near bees | 48 |
+| Beehives | 3 honey | 4 blossoms within 20 m | 20 |
+| Sheepfold | 6 milk | 6 wheat, 6 water | 24 |
+
+- **Land.** All of this holds where at least 65 % of the land lives. Below that everything grows slower, and at 45 % it stops. What has grown already is not lost.
+- **Bees.** Fields, vineyards, [olive groves](land.md#olive-groves) and great sunflowers blossom. With fewer than four of them within 20 m of the hives you get a part of the honey, with none nothing. Bees serve every field and vineyard within 20 m.
+- **No power.** None of the four needs any, nor do they wither the land. [Pilgrims](pilgrims.md) and [psalms](research.md) make them no faster.
+- Once one is full it stops until something is taken.
+
+Keep machines that draw power away from your fields, or put olive groves between them.
+
+## By hand
+
+Walk up to a field and press E. What is ripe goes into your pack, as much as you can carry, and the field gets water for 16 harvests, about 8 minutes. The water costs nothing. A sheepfold also takes its wheat, from your pack first and then from your stores.
+
+When you look at one you see how much is ripe and what it lacks.
+
+## By stream
+
+Lead a stream of water to a field and another one away from it. It then needs nobody. One dew lily waters ten fields. A sheepfold needs wheat and water, and both can come on one stream.
+
+## The house of bread
+
+It bakes, presses and makes honey cakes, whichever you choose in its window. It draws power, but does not wither the land.
+
+| | From | One house makes, a minute | What feeds it, near bees |
+|---|---|--:|---|
+| Bread | 2 wheat, 1 water | 15 | 4 wheat fields |
+| Wine | 4 grapes | 7½ | 4 vineyards |
+| Honey cake | 1 bread, 1 honey, 1 milk | 6 | 2 beehives, 1 sheepfold, and bread |
+
+Prices: [Items and recipes](items-and-recipes.md).
+
+## A feast
+
+![Friends at the feast table, laid with bread, wine, grapes and honey](img/feast.jpg)
+
+Press E at a feast table. You eat 2 bread, 1 wine and 1 honey out of your stores. For 10 minutes
+
+- you run 8 % faster,
+- your sword strikes 15 % harder,
+- your water lasts half as long again, on top of a water skin.
+
+Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Eating again later starts anew at 10 minutes and never shortens what you have.
+
+A green ring beside your health shows the time left. It stands still on the [day of rest](seventh-day.md).
+
+## What harms a farm
+
+- [Locusts](plagues.md#locusts) settle on fields and vineyards.
+- While the [waters are blood](plagues.md) you cannot water anything, and what needs water stands still.
+
+[All pages](README.md) · [Living and withered land](land.md) · [Factory](factory.md) · [Trade](trade.md)

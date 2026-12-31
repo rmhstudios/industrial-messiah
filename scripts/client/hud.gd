@@ -321,6 +321,9 @@ func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANT
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
 func _frame(dt: float) -> void:
+	if frozen: w.feature("chronicles").still(dt)
+	if frozen and not _may(): _freeze(false)   # opened to others from the menu
+	elif waits and not frozen and _may(): _freeze(true); if tab == "pause": _rebuild()
 	if cur and cur.jobs: _fill(cur, FILL_US)
 	if _late and not _pressed(): var here: bool = _late == tab and win != null; _late = ""; if here: _rebuild()
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
@@ -549,12 +552,17 @@ func pad_back() -> void:
 	elif UP.has(tab): open(UP[tab])
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
-## Alone, the world waits until the controller is back or someone takes the mouse.
+const READS := ["deeds", "chronicles", "recipes", "tidings"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
+## Nobody else can be here, so the world may wait for you: while the menu is open, or until the controller is back.
+static func alone() -> bool: return Net.sim != null and not Net.online
+static func _may() -> bool: return alone() and not is_instance_valid(Loading.now)   # the cover over a world being made could not lift
+var waits := false   ## a window is open for which the world waits as soon as it may
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")
-	if not Net.online and win == null and not is_instance_valid(last): _freeze(true); open("pause")
+	if alone() and win == null and not is_instance_valid(last): open("pause")
 var frozen := false
 func _freeze(x: bool) -> void:
+	if x and w.cine: w.cine.stop()   # it could not end by itself, and lies over the window
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
 func _exit_tree() -> void: _freeze(false)
 func _device() -> void:
@@ -592,7 +600,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
-	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
+	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
 	Pad.mouse(true); _rebuild(true); Sfx.play("open"); if t == "build": _shelf().clear()
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -601,7 +609,7 @@ func close() -> void:
 	lift()
 	if nxt: nxt.win.queue_free(); nxt = {}
 	if cur: _put_away(cur); cur = {}; win = null
-	_freeze(false); aside = null; w.player.control = not Con.shown(); Pad.mouse(Con.shown()); Sfx.play("close"); Settings.save()
+	waits = false; _freeze(false); aside = null; w.player.control = not Con.shown(); Pad.mouse(Con.shown()); Sfx.play("close"); Settings.save()
 func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the

@@ -56,6 +56,7 @@ const ALL := [
 		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],
 		["The map comes closer", "Turn the wheel, and pull the map with the left button. The keys that walk move it too."],
 		["North up, or turned with you", "The needle in the corner of the map, or 0. Settings, Game has the same for the compass."],
+		["The menu pauses a world you play alone", "Esc, or Menu on a controller. It goes on when you close it, or once you open the world to others."],
 	]],
 	["0.6.1", [
 		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],

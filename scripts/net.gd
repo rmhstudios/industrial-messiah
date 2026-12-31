@@ -17,7 +17,7 @@ var sim: Sim; var dedicated := false; var online := false; var save_name := ""; 
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var _nth := 0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## a world for artwork, tools/trailer/still.gd: never saved, never open to others
-var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
+var halt := false   ## Time stands still. Only alone: while the menu is open, see `hud.alone`, or by the console
 ## Set while we are in a world that lives on the site, or on the way into one: Online. It decides then who comes in, what becomes of a dead line and what
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""

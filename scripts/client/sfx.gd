@@ -13,8 +13,8 @@ func _ready() -> void:
 		if f.ends_with(".ogg") and not f.begins_with("music_"): bank[f.trim_suffix(".ogg").rstrip("0123456789")].append(load("res://assets/audio/" + f))
 	for f in ResourceLoader.list_directory("res://assets/audio"): if f.begins_with("music_") and f.ends_with(".ogg"): ResourceLoader.load_threaded_request("res://assets/audio/" + f)
 	for i in VOICES: var p := AudioStreamPlayer3D.new(); p.bus = "Effects"; p.unit_size = 9.0; p.max_distance = 420.0; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); pool.append(p)
-	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Effects"; add_child(p); flat.append(p)
-	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
+	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Effects"; p.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(p); flat.append(p)   # clicks and music go on while the world waits
+	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; p.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(p); mus.append(p)
 	Settings.sound.connect(_vol); _vol()
 func _buses() -> void:
 	for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master"); var f := AudioEffectLowPassFilter.new(); f.db = AudioEffectFilter.FILTER_12DB; f.resonance = 0.3; AudioServer.add_bus_effect(AudioServer.bus_count - 1, f); AudioServer.set_bus_effect_enabled(AudioServer.bus_count - 1, 0, false)

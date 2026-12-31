@@ -17,7 +17,7 @@ var sim: Sim; var dedicated := false; var online := false; var save_name := ""; 
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var _nth := 0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## a world for artwork, tools/trailer/still.gd: never saved, never open to others
-var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
+var halt := false   ## Time stands still. Only alone: while the menu is open, see `hud.alone`, or by the console
 ## Set while we are in a world that lives on the site, or on the way into one: Online. It decides then who comes in, what becomes of a dead line and what
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""
@@ -470,7 +470,9 @@ func _process(dt: float) -> void:
 	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if keeper and keeper.stands_still(): return
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
-	if halt and not online: _said(saver.poll()); return
+	if halt and not online:   # what stands in an open window follows all the same: who has signed in, a rule just changed
+		_said(saver.poll()); _ts += dt; if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state()
+		return
 	if _rest(): _said(saver.poll()); _beacon(real); return
 	var most := maxi(4, ceili(Engine.time_scale * 0.7))   # ticks in one frame. More with `host_timescale`, or a host at the 15 pictures a second of a window in the background would do 6 times where everybody's clock does 10
 	Probe.go(); _acc = minf(_acc + dt, (most + 1) * Data.TICK); var t := Time.get_ticks_usec(); var n := 0

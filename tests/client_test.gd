@@ -5,7 +5,10 @@ func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 ## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
 var _now := 0.0
-func _process(dt: float) -> void: _now += dt / maxf(Engine.time_scale, 0.01)
+class Clock extends Node:   ## goes on while the world of a test waits. By itself: the worlds hang under the test and would go on with it
+	func _init() -> void: process_mode = Node.PROCESS_MODE_ALWAYS
+	func _process(dt: float) -> void: get_parent()._now += dt / maxf(Engine.time_scale, 0.01)
+func _ready() -> void: add_child(Clock.new())
 func now() -> int: return int(_now * 1000.0)
 func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < e: await get_tree().process_frame
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
@@ -425,13 +428,13 @@ func test_invite_page() -> void:
 	var says := func() -> Array: return h.win.find_children("*", "", true, false).filter(func(c): return c is Label or c is Button).map(func(c): return c.text)
 	var addresses := func() -> bool: return says.call().any(func(t): return RegEx.create_from_string("\\d+\\.\\d+\\.\\d+\\.\\d+").search(t) != null)
 	var was := [Online.world, Account.state, Net._joined, Net.party, Net.online]; Online.world = {}; Account.state = "out"; h.open("invite"); await frames(2); ok("Sign in with RMH Studios" in says.call() and "Open" in says.call(), "not signed in: %s" % [says.call()])
-	Account.state = "in"; for i in 200: if not "Put this world online" in says.call(): await get_tree().process_frame
+	Account.state = "in"; var till := now() + 3000; while now() < till and not "Put this world online" in says.call(): await get_tree().process_frame
 	ok("Put this world online" in says.call(), "the page follows: %s" % [says.call()]); h.close(); await frames(1); Net.party = {id = "x", at = ["203.0.113.9:24545"]}; Net.online = true; h.open("invite"); await frames(2); ok(not addresses.call() and "Open to your network" in says.call(), "open to the network, without an address: %s" % [says.call()]); h.close(); await frames(1); Net.online = was[4]
 	Online.world = {id = "w", code = "KQ7M-2XHD", mine = false, locked = false}; h.open("invite"); await frames(2); ok("KQ7M-2XHD" in says.call() and "Copy link" in says.call() and not addresses.call() and not "Put this world online" in says.call(), "a code: %s" % [says.call()]); h.close(); await frames(1); Online.world = {}
 	var sim = Net.sim; Net.sim = null; Net._joined = "messiah.example"; h.open("invite"); await frames(2); ok("messiah.example" in says.call() and not addresses.call(), "where you went yourself: %s" % [says.call()]); h.close(); Net.sim = sim
 	# only the owner sends people away
 	Net.sim.join(2, "Ilyra"); for i in 60: if w.st.players.size() < 2: await get_tree().process_frame
-	h.open("crew"); await frames(2); ok(not "Never again" in says.call(), "in a world of one's own computer: %s" % [says.call()]); h.close(); await frames(1); Online.world = {id = "w", mine = true}; h.open("crew"); await frames(2); ok(not "Never again" in says.call() and "Send away" in says.call(), "whose account it is, is not known yet"); Online._people = {2: "u2"}; for i in 200: if not "Never again" in says.call(): await get_tree().process_frame
+	h.open("crew"); await frames(2); ok(not "Never again" in says.call(), "in a world of one's own computer: %s" % [says.call()]); h.close(); await frames(1); Online.world = {id = "w", mine = true}; h.open("crew"); await frames(2); ok(not "Never again" in says.call() and "Send away" in says.call(), "whose account it is, is not known yet"); Online._people = {2: "u2"}; till = now() + 3000; while now() < till and not "Never again" in says.call(): await get_tree().process_frame
 	ok("Never again" in says.call() and "Send away" in says.call(), "the owner: %s" % [says.call()])
 	var b: Button = h.win.find_children("*", "Button", true, false).filter(func(x): return x.text == "Never again")[0]; b.pressed.emit(); ok(b.text == "Really?", "asked once more"); h.close(); await frames(1)
 	Online._people = {}; Online.world = was[0]; Account.state = was[1]; Net._joined = was[2]; Net.party = was[3]; Net.online = was[4]; leave(w)
@@ -1032,10 +1035,17 @@ func test_deed_heard() -> void:
 	var was: String = Net.my_name; var got := []; var hear := func(m: String, d: Variant): if m in ["welcome", "ach"]: got.append(m if m == "welcome" else d)
 	Net.my_name = "Ruth"; Net.message.connect(hear); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); ok(got == ["welcome", "egg_name"], "in this order: %s" % [got])
 	Net.message.disconnect(hear); Net.stop(false); Net.my_name = was
-## The menu says Paused only while the world stands still.
+## Alone, the menu makes the world wait, and says so. What is only read out of it does too. With others it never waits.
 func test_pause_word() -> void:
-	var w := world(); var h: Node = w.hud; var head := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
-	h.open("pause"); ok("Menu" in head.call() and not "Paused" in head.call() and not Net.halt, "it goes on: %s" % [head.call()]); h.close(); h.pad_lost(); ok("Paused" in head.call() and Net.halt, "it stands still: %s" % [head.call()]); h.close(); ok(not Net.halt, "and goes on"); leave(w)
+	var w := world(); var h: Node = w.hud; var said := func(t: String) -> bool: return h.win.find_children("*", "Label", true, false).any(func(l): return l.text == t)
+	var still := func() -> bool: return Net.halt and get_tree().paused
+	h.open("pause"); ok(said.call("Paused") and still.call(), "it stands still"); var t: float = Net.sim.time; await frames(20); ok(Net.sim.time == t and h.win.is_visible_in_tree(), "for as long as it is open")
+	for q in ["settings", "pause", "crew", "invite", "rules", "journal"] + h.READS: h.open(q); await frames(2); ok(still.call(), q + ": still")
+	h.close(); ok(not Net.halt and not get_tree().paused, "goes on"); await frames(20); ok(Net.sim.time > t, "time too")
+	for q in h.READS + ["map", "build", "stores"]: h.open(q); ok(not Net.halt, q + " by its key: goes on"); h.close()
+	var l := Loading.new(); Loading.now = l; h.open("pause"); await frames(2); ok(not Net.halt, "a world being made is not held up"); l.free(); await frames(2); ok(still.call() and said.call("Paused"), "once it stands it is"); h.close(); await frames(2); ok(not Net.halt, "closed")
+	h.open("pause"); h.open("map"); ok(not Net.halt, "a window to act in lets it go on"); h.close(); h.pad_lost(); ok(said.call("Paused") and still.call(), "no controller"); h.close(); ok(not Net.halt, "and goes on")
+	h.open("pause"); h.open("invite"); Net.online = true; await frames(2); ok(not Net.halt and not get_tree().paused, "opened to others, it goes on"); h.close(); h.open("pause"); ok(said.call("Menu") and not said.call("Paused") and not Net.halt, "and the menu no longer stops it"); h.close(); h.pad_lost(); ok(not Net.halt, "nor does a lost controller"); Net.online = false; h.close(); leave(w)
 
 # ---------------------------------------------------------------- wings
 func bird_(w: World, kind: String, at: Vector2) -> Sim.Ent:

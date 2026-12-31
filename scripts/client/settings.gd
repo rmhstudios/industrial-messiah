@@ -92,7 +92,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, favourites = [], pins = []}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, favourites = [], pins = [], hidden = ["idle"]}   ## hidden: what the large map leaves out
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
@@ -145,7 +145,7 @@ func learnt(a: String) -> bool: return profile.used.get(a, 0) >= LEARNT
 ## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # not every one has words of its own
+	profile.seen = Data.VERSION; save(); return _known and News.rows().any(func(q): return q[0] == Data.VERSION)   # not every one has words of its own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

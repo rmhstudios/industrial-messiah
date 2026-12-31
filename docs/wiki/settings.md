@@ -11,14 +11,14 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 
 Esc opens it, or Menu on a controller.
 
-While you play alone, the world stands still as long as it is open, also in *Settings*, *Crew* and *Journal* and in what you only read there: *Deeds*, *Chronicles*, *Recipes* and *News*. Every other window lets it go on, and so do these when you open them with their own key. A controller that comes loose opens the menu too.
+While you play alone, the world stands still as long as it is open, also in *Settings*, *Crew* and *Journal* and in what you only read there: *Deeds*, *Chronicles*, *Recipes*, *News* and *Wiki*. Every other window lets it go on, and so do these when you open them with their own key. A controller that comes loose opens the menu too.
 
 A world that is open to others never stops, even while nobody else is in it. The title of the menu says which it is: *Paused* or *Menu*.
 
 | | |
 |---|---|
 | *Return* | back into the garden |
-| *Journal* | deeds, [news](controls.md#windows), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
+| *Journal* | deeds, [news](controls.md#windows), the [wiki](controls.md#the-wiki-in-the-game), and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [recipes](items-and-recipes.md#the-book-of-recipes), [commandments](commandments.md) once their tables stand, [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
 | *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
 | *Settings* | this page |
 | *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |

@@ -1,0 +1,162 @@
+extends Feature
+## Fish as you see them, and fishing by hand. A net is thrown from close by onto as many as swim under it, a line is cast further out and pulled in when one
+## bites. What you catch your own machine decides. How many there are the host knows, see scripts/sim/parts/fish.gd, where they swim native/src/fish.rs.
+
+const F := Data.FISH
+const SEEN := 70.0; const ROOM := 160      ## metres from which one sees them, and how many at most
+const FLY := 0.55; const SINK := 0.5       ## seconds a net flies, and until it is gone from sight
+const CAST := 0.7                          ## seconds until the cork lies on the water
+const LEAP := Vector2(3.0, 8.0)            ## seconds between two that leap for no reason
+var nat := NativeFish.new(); var low := {}   ## see Fish.low
+var lines := {}                            ## peer -> [cell, where the cork lies], others' alone
+var _line := {}                            ## yours: {i, cell, at, t, wait, bite: seconds it still holds on, or 0}
+var _nets := []; var _leaps := []          ## in the air: [node, from, to, seconds, what happens when it falls], [node, from, to, how high, seconds, of so many, splash]
+var _sea := 0.0; var _look := 0.0; var _tick := 0.0; var _next := 4.0; var _out := 0.0; var _t := 0.0
+var _mm: MultiMeshInstance3D; var _skin := ShaderMaterial.new(); var _cords: MultiMeshInstance3D; var _corks: MultiMeshInstance3D; var _spare_nets := []; var _spare_fish := []
+
+func _ready() -> void:
+	_sea = w.garden.level; if _sea > -90.0: nat.setup(w.terrain.nat, _sea)
+	var all := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 600, 2400))
+	_skin.shader = load("res://shaders/fish.gdshader"); _skin.set_shader_parameter("sea", _sea); _mm = Mats.multi(Mats.model("fish")[0].mesh, ROOM); _mm.material_override = _skin; _mm.multimesh.visible_instance_count = 0
+	var cord := ShaderMaterial.new(); cord.shader = load("res://shaders/cord.gdshader"); cord.set_shader_parameter("col", Mats.SLOTS.cloth[1]); cord.set_shader_parameter("thick", 0.011); _cords = Mats.multi(load(World.FEATURES.cords)._tube(cord), 8); _cords.multimesh.visible_instance_count = 0
+	var ball := SphereMesh.new(); ball.radius = 0.075; ball.height = 0.13; ball.radial_segments = 12; ball.rings = 6; ball.material = Mats.slot("scarlet"); _corks = Mats.multi(ball, 8); _corks.multimesh.visible_instance_count = 0
+	for m: MultiMeshInstance3D in [_mm, _cords, _corks]: m.custom_aabb = all; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	var net := _netting(); for i in 4: var n := MeshInstance3D.new(); n.mesh = net; n.visible = false; add_child(n); _spare_nets.append(n)
+	for i in 10: var n := Mats.node("fish"); n.visible = false; add_child(n); _spare_fish.append(n)
+## A round throwing net, spread out, its middle a little higher than its hem.
+static func _netting() -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array(); var R := 6; var S := 32
+	for r in R + 1: for s in S + 1: var k := float(r) / R; var d := Vector2.from_angle(s * TAU / S) * k * F.wide; v.append(Vector3(d.x, 0.45 * (1.0 - k * k), d.y)); n.append(Vector3.UP); uv.append(d); uv2.append(Vector2(k, 0))
+	for r in R: for s in S: var o := r * (S + 1) + s; ix.append_array([o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1])
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/net.gdshader"); m.surface_set_material(0, mat); return m
+func warm(stand: Node3D) -> void:
+	for n: MeshInstance3D in [_spare_nets[0].duplicate()]: n.visible = true; n.scale = Vector3.ONE * 0.05; stand.add_child(n)
+	for m: MultiMeshInstance3D in [_mm, _cords, _corks]: var n := MeshInstance3D.new(); n.mesh = m.multimesh.mesh; n.material_override = m.material_override; n.scale = Vector3.ONE * 0.05; stand.add_child(n)
+
+# ---------------------------------------------------------------- what the host tells
+func hello(d: Dictionary) -> void: low = d.get("low", {}).duplicate(); state(d)
+func state(d: Dictionary) -> void: lines = d.get("lines", {}).duplicate(); lines.erase(w.my_id)
+func on(m: String, d: Variant) -> bool:
+	if m != "fish": return false
+	if d[5] > 0.0: low[d[1]] = d[5]
+	else: low.erase(d[1])
+	var i := nat.find(d[1]); if i < 0: return true
+	_count(i); if d[0] == w.my_id: return true
+	if d[4]: _haul(i, d[2], _on(d[3]), d[0])
+	else: _throw(d[0], d[3], func() -> void: nat.scare(i); _haul(i, d[2], _on(d[3]), d[0]))
+	return true
+
+# ---------------------------------------------------------------- how many
+func knows() -> bool: return "fishing" in w.st.techs
+func _life(i: int) -> float: return w.feature("land").nat.at(nat.at(i))
+func many(i: int) -> int: return 0 if w.feature("plagues").here("blood") else Fish.stay(_life(i), low.get(nat.cell(i), 0.0))
+func _count(i: int) -> void: nat.fill(i, many(i))
+func _on(p: Vector2) -> Vector3: return Vector3(p.x, _sea, p.y)
+func _room() -> int: return w.pack_max() - w.pack_load()
+
+# ---------------------------------------------------------------- what a hand can do
+func _able() -> bool: var p := w.player; return knows() and p.hands() and p.on == 0 and not p.extra and not w.playing() and not w.feature("flood").now != Flood.NONE
+## The nearest shoal to a place on the water, or -1.
+func _shoal(q: Vector2) -> int:
+	var best := -1; var near: float = F.near; for i in nat.near(q, F.near): var d := nat.at(i).distance_to(q); if d < near: near = d; best = i
+	return best
+func aim(o: Vector3, dir: Vector3) -> Dictionary:
+	if _line: return {use = "fish_pull", text = "Pull it in" if _line.bite > 0.0 else "Take in the line"}
+	if _sea < -90.0 or _out > 0.0 or o.y <= _sea or dir.y > -0.02 or not _able(): return {}
+	var hit := o + dir * ((o.y - _sea) / -dir.y); var q := Vector2(hit.x, hit.z); var far := q.distance_to(w.player.p2()); if far > F.line or not w.terrain.wet(q.x, q.y): return {}
+	var i := _shoal(q); if i < 0 or nat.away(i): return {}
+	var n := many(i); if n == 0: return {text = "No fish left here", late = true} if low.has(nat.cell(i)) else {}
+	if _room() <= 0: return {text = "Your pack is full", late = true}
+	return {use = "fish_net", text = "Throw the net", i = i, at = q, late = true} if far <= F.net else {use = "fish_cast", text = "Cast a line", i = i, at = q, late = true}
+func use(t: Dictionary) -> bool:
+	if w.player.idle(): return false
+	match t.get("use", ""):
+		"fish_net": _net(t.i, t.at)
+		"fish_cast": _cast(t.i, t.at)
+		"fish_pull": pull()
+		_: return false
+	return true
+func busy() -> bool: return not _line.is_empty()
+func press() -> bool: pull(); return true
+func guard(down: bool) -> bool:
+	if down and _line: _take_in()
+	return down
+
+# ---------------------------------------------------------------- a net
+func _net(i: int, at: Vector2) -> void:
+	_out = FLY + SINK; w.player.gesture(Figures.USE); Sfx.play("cloth", w.player.pos); _throw(w.my_id, at, _fell.bind(i, at))
+func _fell(i: int, at: Vector2) -> void:
+	var n := mini(mini(nat.under(i, at, F.wide), F.haul), mini(many(i), _room())); nat.scare(i); _catch(i, n, at, false)
+func _catch(i: int, n: int, at: Vector2, line: bool) -> void:
+	var c := nat.cell(i); if n > 0: low[c] = low.get(c, 0.0) + n; _count(i); _haul(i, n, _on(at), w.my_id)
+	w.guess.act("fish", [c, n, at, line])
+func _throw(peer: int, at: Vector2, then: Callable) -> void:
+	if _spare_nets.is_empty(): then.call(); return
+	var n: MeshInstance3D = _spare_nets.pop_back(); n.visible = true; _nets.append([n, _hand(peer), _on(at), 0.0, then])
+## Those that were caught fly into the hand.
+func _haul(_i: int, n: int, at: Vector3, peer: int) -> void:
+	w.fx.burst("splash", at); Sfx.play("splash", at, 0.6)
+	for k in n: _jump(at + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), _hand(peer), 0.9, 0.55 + 0.09 * k, false)
+func _jump(a: Vector3, b: Vector3, high: float, t: float, falls: bool) -> void:
+	if _spare_fish.is_empty(): return
+	var n: Node3D = _spare_fish.pop_back(); n.visible = true; _leaps.append([n, a, b, high, 0.0, t, falls]); _fly(_leaps[-1])
+func _hand(peer: int) -> Vector3:
+	var e: Dictionary = w.ents.people.get(peer, {}); return w.figs.nat.hand(e.fig).origin if e else w.player.pos + Vector3.UP
+
+# ---------------------------------------------------------------- a line
+func _cast(i: int, at: Vector2) -> void:
+	_line = {i = i, cell = nat.cell(i), at = at, t = 0.0, wait = 0.0, bite = 0.0}; _rest(); w.player.gesture(Figures.USE); Sfx.play("cord_take", w.player.pos); Net.send("angle", [_line.cell, at])
+func _rest() -> void: _line.bite = 0.0; _line.wait = CAST + randf_range(F.bite.x, F.bite.y) * sqrt(F.full / maxf(1.0, many(_line.i)))
+func _take_in() -> void: _line = {}; Sfx.play("cloth", w.player.pos); Net.send("angle")
+func pull() -> void:
+	if _line.is_empty(): return
+	if _line.bite <= 0.0: _take_in(); return
+	w.player.gesture(Figures.USE); _catch(_line.i, mini(1, mini(many(_line.i), _room())), _line.at, true); if many(_line.i) > 0 and _room() > 0: _rest()
+	else: _take_in()
+func _angle(dt: float) -> void:
+	if _line.is_empty(): return
+	if not _able() or w.player.p2().distance_to(_line.at) > F.away or many(_line.i) == 0: _take_in(); return
+	_line.t += dt; if _line.t - dt < CAST and _line.t >= CAST: w.fx.burst("drip", _on(_line.at)); Sfx.play("splash", _on(_line.at), 0.2)
+	if _line.bite > 0.0:
+		_line.bite -= dt; if _line.bite <= 0.0: _rest()
+	elif not nat.away(_line.i):
+		_line.wait -= dt; if _line.wait <= 0.0: _line.bite = F.pull; w.fx.burst("splash", _on(_line.at)); Sfx.play("splash", _on(_line.at), 0.7); Pad.buzz(0.4, 0.2, 0.25)
+## Where a cork lies, thrown `t` seconds ago, pulled under while something bites.
+func _cork(at: Vector2, from: Vector3, t: float, bite: float) -> Vector3:
+	var to := _on(at); if t < CAST: var u := t / CAST; return from.lerp(to, u) + Vector3.UP * sin(u * PI) * 1.6
+	return to + Vector3(0, 0.02 + 0.015 * sin(_t * 2.1 + at.x) - (0.09 + 0.05 * sin(_t * 31.0) if bite > 0.0 else 0.0), 0)
+func _strings() -> void:
+	var l := []; for k: int in lines: if w.ents.people.has(k): l.append([_hand(k), _cork(lines[k][1], Vector3.ZERO, INF, 0.0), 0.05])
+	if _line: var h := _hand(w.my_id); l.append([h, _cork(_line.at, h, _line.t, _line.bite), 0.05 if _line.bite <= 0.0 else 0.0])
+	var n := mini(l.size(), 8); _cords.multimesh.visible_instance_count = n; _corks.multimesh.visible_instance_count = n
+	for i in n:
+		var a: Vector3 = l[i][0]; var b: Vector3 = l[i][1]; var d := b - a; if d.length() < 0.05: d = Vector3(0.05, 0, 0)
+		_cords.multimesh.set_instance_transform(i, Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP).normalized() if absf(d.x) + absf(d.z) > 0.01 else Vector3.RIGHT), a)); _cords.multimesh.set_instance_custom_data(i, Color(l[i][2] * d.length(), 0.0, 0.0, 0.0)); _corks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, b))
+
+# ---------------------------------------------------------------- each frame
+func _fly(q: Array) -> void:
+	var u: float = q[4] / q[5]; var at: Vector3 = q[1].lerp(q[2], u) + Vector3.UP * q[3] * 4.0 * u * (1.0 - u); var v: Vector3 = q[2] - q[1] + Vector3.UP * q[3] * 4.0 * (1.0 - 2.0 * u); var x := v.normalized(); var z := x.cross(Vector3.UP); z = z.normalized() if z.length() > 0.01 else Vector3.BACK
+	q[0].transform = Transform3D(Basis(x, z.cross(x), z).rotated(x, sin(_t * 26.0) * 0.4), at)
+func step(dt: float) -> void:
+	if _sea < -90.0: return
+	_t += dt; _out = maxf(0.0, _out - dt); var eye := w.cam_pos(); var p := w.player; _tick -= dt; _look -= dt
+	if _tick <= 0.0: _tick = 1.0; if low and not w.resting(): Fish.heal(low, func(c: int) -> float: var i := nat.find(c); return _life(i) if i >= 0 else 0.0, 1.0)
+	if _look <= 0.0:
+		_look = 0.25; for i in nat.near(Vector2(eye.x, eye.z), SEEN + 10.0): _count(i)
+		if not p.vehicle and not p.worm and (p.ground_speed > F.run or p.swims): for i in nat.near(p.p2(), F.hear): nat.scare(i)
+	_skin.set_shader_parameter("above", float(w.depths.under == 0.0)); _mm.visible = w.fac.water < _sea + 0.1; nat.swim(dt, eye, SEEN, ROOM, w.terrain.nat, _mm.multimesh.get_rid())
+	_next -= dt; if _next <= 0.0 and _mm.visible: _next = randf_range(LEAP.x, LEAP.y); _play(Vector2(eye.x, eye.z))
+	for q: Array in _nets.duplicate():
+		var was: float = q[3]; q[3] += dt; var u := minf(q[3] / FLY, 1.0); var n: Node3D = q[0]; n.position = q[1].lerp(q[2], u) + Vector3.UP * (sin(u * PI) * 1.3 - maxf(0.0, q[3] - FLY) * 1.2); n.basis = Basis(Vector3.UP, u * 2.5).scaled(Vector3(1, 1, 1) * lerpf(0.15, 1.0, smoothstep(0.0, 0.85, u)))
+		if was < FLY and q[3] >= FLY: q[4].call()
+		if q[3] > FLY + SINK: n.visible = false; _spare_nets.append(n); _nets.erase(q)
+	for q: Array in _leaps.duplicate():
+		q[4] += dt; if q[4] < q[5]: _fly(q); continue
+		q[0].visible = false; _spare_fish.append(q[0]); _leaps.erase(q); if q[6]: w.fx.burst("splash", q[2]); Sfx.play("splash", q[2], 0.35)
+	_angle(dt); _strings()
+## One leaps out of the water somewhere near, so that whoever goes by sees where they are.
+func _play(eye: Vector2) -> void:
+	var l := Array(nat.near(eye, SEEN)).filter(func(i): return nat.count(i) > 1 and not nat.away(i)); if l.is_empty(): return
+	var i: int = l.pick_random(); var a := _on(nat.fish(i, randi() % nat.count(i))); var b := a + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 0.9; if not w.terrain.wet(b.x, b.z): return
+	w.fx.burst("drip", a); _jump(a, b, 0.7, 0.75, true)

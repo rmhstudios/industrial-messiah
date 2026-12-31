@@ -24,6 +24,8 @@ func go() -> void:
 	for n in TABLES: if n not in ["buildings", "tiers"] and not made.has(n): print("docs/wiki: the table %s is on no page" % n); bad += 1
 	for c in Data.CATS: if not made.has("buildings:" + c): print("docs/wiki: buildings:%s is on no page" % c); bad += 1
 	for way in Tiers.WAYS: if not made.has("tiers:" + way): print("docs/wiki: tiers:%s is on no page" % way); bad += 1
+	for g in Wiki.groups(): for id: String in g[1]:   # the window of the game shows the same pages, see Wiki.parse
+		for b: Dictionary in Wiki.page(id).blocks: for l: Array in ([b.runs] if b.has("runs") else [b.head] + b.rows if b.k == "table" else []): var t := Wiki.plain(l) if b.k != "table" else " ".join(l.map(Wiki.plain)); for left in ["**", "](", "<img", "<!--", "<details"]: if left in t: print("docs/wiki/%s.md: the game cannot read %s in: %s" % [id, left, t]); bad += 1
 	if not bad: print("wiki tables ok (%d)" % made.size())
 	quit(1 if bad else 0)
 

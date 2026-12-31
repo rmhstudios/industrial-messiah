@@ -45,6 +45,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	serpent = "res://scripts/client/features/serpent.gd",
 	brood = "res://scripts/client/features/brood.gd",
 	trophies = "res://scripts/client/features/trophies.gd",
+	scrolls = "res://scripts/client/features/scrolls.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	law = "res://scripts/client/features/law.gd",
@@ -76,7 +77,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
-	scrolls = "res://scripts/client/features/scrolls.gd",
+	wiki = "res://scripts/client/features/wiki.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes

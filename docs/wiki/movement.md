@@ -109,3 +109,5 @@ In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
 You only walk, jump and get up ledges while both your hands are full, while a friend holds you, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
 
 [Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope, on a [scarlet cord](scarlet-cords.md) or while you swim.
+
+[All pages](README.md) · [Controls](controls.md) · [Scarlet cords](scarlet-cords.md) · [Staying alive](staying-alive.md)

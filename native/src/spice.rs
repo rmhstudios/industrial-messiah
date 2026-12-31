@@ -88,11 +88,13 @@ impl NativeSpice {
     #[func]
     fn grow_on(&mut self, part: f32, land: Gd<NativeLand>, more: f32) { let l = land.bind(); self.regrow(|k| part * (1.0 + more * l.life.get(k).map_or(0.0, |&v| green(v)))); }
     /// Best nearby cell for an automatic harvester: close, rich, and not where another one is heading.
+    /// only: the one field it may be on, or -1. shut: a bit for each field that is closed.
     #[func]
-    fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
+    fn seek(&self, p: Vector2, avoid: PackedVector2Array, only: i64, shut: i64) -> i64 {
         let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
         for k in 0..self.amt.len() {
             let a = self.amt[k]; if a <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; }
+            let f = self.erg[k] as i64 - 1; if only >= 0 && f != only || shut >> f & 1 == 1 { continue; }
             let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)); if s >= best.1 { continue; }
             if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
             best = (k as i64, s);

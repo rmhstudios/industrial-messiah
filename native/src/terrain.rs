@@ -1,4 +1,5 @@
 //! Planet surface: 2049 x 2049 heights at 2 m. Same seed, same planet, on every machine.
+use crate::net::Net;
 use crate::noise::{lerp, smooth, Noise};
 use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
@@ -109,17 +110,15 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
     let gully = |x: f32, z: f32| gully(&cut, x, z);
     // The slow waves: how far the dunes wander, how high both of their trains are, the swell of the land and where its mountains stand. They take most of the
     // time. In the wild land they are only reckoned every 8 m and drawn round between that, which nobody can measure. The settled square stays exact.
-    let slow = |x: f32, z: f32| [warp.at(x, z), dune.at(x * 1.7 + 300.0, z * 1.7), dune.at(x * 1.7 + 300.0 * 0.30, z * 1.7), dune.at(x + 900.0, z), mesa.at(x + 5000.0, z - 3000.0)];
-    const G: usize = 4; const M: usize = (N - 1) / G + 4; // points of 2 m between two of these, and how many of them to a side: one more before, two behind
-    let line = |j: usize| -> Vec<[f32; 5]> { let at = |i: usize| (i as f32 - 1.0) * G as f32 * STEP - HALF; (0..M).map(|i| slow(at(i), at(j))).collect() };
-    let net: Vec<Vec<[f32; 5]>> = if all_cores { (0..M).into_par_iter().map(line).collect() } else { (0..M).map(line).collect() };
-    let four = |t: f32| [((-0.5 * t + 1.0) * t - 0.5) * t, (1.5 * t - 2.5) * t * t + 1.0, ((-1.5 * t + 2.0) * t + 0.5) * t, (0.5 * t - 0.5) * t * t];
+    let slow = |x: f32, z: f32| [warp.at(x, z), dune.at(x * 1.7 + 300.0, z * 1.7), dune.at(x * 1.7 + 300.0 * 0.30, z * 1.7), dune.at(x + 900.0, z), mesa.at(x + 5000.0, z - 3000.0), ridge.at(x, z)];
+    let deep_in = |x: f32, z: f32| x.abs().max(z.abs()) < INNER - 40.0; let net = Net::new(all_cores, |x, z| if deep_in(x, z) { [0.0; 6] } else { slow(x, z) });
     let row = |j: usize| -> Land {
         let z = j as f32 * STEP - HALF; let mut hs = vec![0f32; N]; let mut rs = vec![0u8; N];
-        let w = four((j % G) as f32 / G as f32); let across: Vec<[f32; 5]> = (0..M).map(|i| std::array::from_fn(|f| (0..4).map(|k| w[k] * net[(j / G + k).min(M - 1)][i][f]).sum())).collect();
+        let across = net.row(j);
         for i in 0..N {
             let x = i as f32 * STEP - HALF; let d = (x * x + z * z).sqrt();
-            let [far, one, two, swell, high] = if x.abs().max(z.abs()) <= INNER { slow(x, z) } else { let w = four((i % G) as f32 / G as f32); std::array::from_fn(|f| (0..4).map(|k| w[k] * across[(i / G + k).min(M - 1)][f]).sum()) };
+            let wild = x.abs().max(z.abs()) > INNER; if wild && crate::sea::open(x, z) { continue; }   // nothing of the land is left there
+            let [far, one, two, swell, high, rough] = if wild { Net::at(&across, i) } else { slow(x, z) };
             // Two crossing dune trains. Long windward slopes, sharp slip faces, crests that wander and fade.
             let w = far * 120.0; let mut y = 0.0;
             for (dx, dz, len, amp, tall) in [(0.86f32, 0.51f32, 112.0f32, 1.0f32, one), (0.98, -0.19, 47.0, 0.30, two)] {
@@ -130,7 +129,7 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
                 y += c * amp * fade * 13.0;
             }
             y *= lerp(0.45, 1.25, smooth(150.0, 700.0, d));
-            y += swell * 9.0 + ridge.at(x, z) * 0.9;
+            y += swell * 9.0 + rough * 0.9;
             let mut rm = 0f32;
             let m = high;
             if m > 0.28 && d > plateau_r + 25.0 {
@@ -166,9 +165,10 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
     let mut out = (Vec::with_capacity(N * N), Vec::with_capacity(N * N)); for (a, b) in rows { out.0.extend(a); out.1.extend(b); }
     // How high the water stands is known only now. Then the sea is dug, and the places have the last word.
     let level = crate::garden::water_line(&out.0, &out.1, seed, crate::land::WATER);
-    let wild = |(j, (hs, rs)): (usize, (&mut [f32], &mut [u8]))| { let z = j as f32 * STEP - HALF; for i in 0..N {
+    let sea = crate::sea::Sea::new(seed, level, all_cores);
+    let wild = |(j, (hs, rs)): (usize, (&mut [f32], &mut [u8]))| { let z = j as f32 * STEP - HALF; let coast = sea.coast.row(j); for i in 0..N {
         let x = i as f32 * STEP - HALF; if x.abs().max(z.abs()) <= INNER { continue; } let (was, r) = (hs[i], rs[i] as f32 / 255.0);
-        let (y, rm) = crate::sea::sea(seed, x, z, was, r, level); let (y, rm) = region(seed, x, z, y, rm); if y != was || rm != r { hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0).round() as u8; }
+        let (y, rm) = sea.at(Net::at(&coast, i), x, z, was, r); let (y, rm) = region(seed, x, z, y, rm); if y != was || rm != r { hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0).round() as u8; }
     } };
     if all_cores { out.0.par_chunks_mut(N).zip(out.1.par_chunks_mut(N)).enumerate().for_each(wild); } else { out.0.chunks_mut(N).zip(out.1.chunks_mut(N)).enumerate().for_each(wild); }
     out
@@ -287,9 +287,12 @@ impl NativeTerrain {
         const B: usize = 16; const C: usize = (N - 1) / B; let mut own = vec![f32::MIN; C * C];
         for (b, v) in own.iter_mut().enumerate() { for j in b / C * B..=(b / C + 1) * B { for i in b % C * B..=(b % C + 1) * B { *v = v.max(hs[j * N + i]); } } }
         let near: Vec<f32> = (0..C * C).map(|b| { let (i, j) = (b % C, b / C); let mut m = f32::MIN; for v in j.max(1) - 1..=(j + 1).min(C - 1) { for u in i.max(1) - 1..=(i + 1).min(C - 1) { m = m.max(own[v * C + u]); } } m }).collect();
+        const D: usize = 4; const E: usize = C / D; let wide: Vec<f32> = { let own: Vec<f32> = (0..E * E).map(|b| (0..D * D).map(|k| own[(b / E * D + k / D) * C + b % E * D + k % D]).fold(f32::MIN, f32::max)).collect(); (0..E * E).map(|b| { let (i, j) = (b % E, b / E); let mut m = f32::MIN; for v in j.max(1) - 1..=(j + 1).min(E - 1) { for u in i.max(1) - 1..=(i + 1).min(E - 1) { m = m.max(own[v * E + u]); } } m }).collect() };
+        let sky = |x: f32, z: f32| { let q = |v: f32| (((v + HALF) / ((B * D) as f32 * STEP)) as usize).min(E - 1); wide[q(z) * E + q(x)] };   // the same over squares of 128 m
         let roof = |x: f32, z: f32| { let q = |v: f32| (((v + HALF) / (B as f32 * STEP)) as usize).min(C - 1); near[q(z) * C + q(x)] };
         let sees = |x: f32, y: f32, z: f32, i: usize, side: f32| { let d = way[i]; let (mut t, mut step) = (5.0f32, 4.0f32); loop {
             let (px, py, pz) = (x + d.x * side * t, y + d.y * t, z + d.z * t); if py > top || px.abs() > HALF || pz.abs() > HALF { return true; }
+            if py > sky(px, pz) { t += (B * D) as f32 * STEP; continue; }
             if py > roof(px, pz) { t += B as f32 * STEP; continue; }
             if level(hs, px, pz) > py { return false; } t += step; step = (step * 1.05).min(12.0);
         } };
@@ -451,7 +454,8 @@ impl NativeChunks {
     /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
     #[func]
     fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
-        let mut r = vec![];
+        // from high up one looks over the cliffs that hide where the land ends, so it reaches farther. Out there a piece is 128 triangles
+        let view = view + 8.0 * (cam.y - 40.0).max(0.0); let mut r = vec![];
         for (i, c) in self.at.iter_mut().enumerate() {
             let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let k = detail * c.1; let want = if d < 90.0 * k { 0 } else if d < 260.0 * k { 1 } else if d < 620.0 * k { 2 } else { 3 }; let seen = d < view;
             if want != c.2 || seen != c.3 { c.2 = want; c.3 = seen; r.extend([i as i32, want, seen as i32]); }

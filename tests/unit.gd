@@ -278,7 +278,7 @@ func test_settled_square() -> void:
 	for i in 400: var a := i * TAU / 400.0; var e := Vector2.from_angle(a); e *= 1.0 / maxf(absf(e.x), absf(e.y)); up += int(t.height(e.x * 2040.0, e.y * 2040.0) > 25.0); wild += int(not t.is_rock(e.x * 960.0, e.y * 960.0))
 	ok(up > 150, "cliffs shut the land in in the south and east, %d of 400" % up); ok(wild > 250, "and none stand any more where they stood before, %d of 400 are open" % wild)
 ## Ships reach every place out there: from the harbour bay to each landing 24 m of water to both sides together and 4 m of it below, on every planet.
-const LANDINGS := {"Lebanon" = [Vector2(-125, -1441), 200.0], "Babel" = [Vector2(-1516, -1061), 225.0], "the Red Sea" = [Vector2(-1139, 1728), 200.0], "Jericho" = [Vector2(1194, 210), 200.0], "Mount Sinai" = [Vector2(1090, -1260), 385.0], "the haven" = [Vector2(-1690, -430), 40.0]}
+const LANDINGS := {"Lebanon" = [Vector2(-125, -1441), 200.0], "Babel" = [Vector2(-1516, -1061), 225.0], "the Red Sea" = [Vector2(-1139, 1728), 200.0], "Jericho" = [Vector2(1194, 210), 200.0], "Mount Sinai" = [Vector2(1090, -1260), 300.0], "the haven" = [Vector2(-1690, -430), 40.0]}
 func test_sea_lanes() -> void:
 	for sd in [1, 5, 7, 42, 90210]:
 		var t := Terrain.new(sd); var y := t.level; var wide := 512; var way := {}
@@ -295,6 +295,12 @@ func test_sea_lanes() -> void:
 		for n in LANDINGS: ok(near[n] <= LANDINGS[n][1], "seed %d: by water to %.0f m from %s" % [sd, near[n], n])
 		ok(l.size() > 30000, "seed %d: %d hundred m of open sea" % [sd, l.size() * 64 / 10000]); ok(not l.any(func(c): var p: Vector2 = at.call(c); return maxf(absf(p.x), absf(p.y)) < Data.SQUARE * 0.5), "seed %d: and none of it in the settled square" % sd)
 		var deep := range(-2040, 2041, 40).map(func(z): return y - t.height(-2046.0, z)); ok(deep.min() > 11.0 and deep.max() < 27.0, "seed %d: the west is open sea, %.1f to %.1f m" % [sd, deep.min(), deep.max()])
+## On foot the land is drawn as far as the setting says, from the air all of it.
+func test_land_from_above() -> void:
+	var tall := PackedFloat32Array(); tall.resize(1024); var seen := func(y: float) -> int:
+		var n := NativeChunks.new(); n.setup(tall, 32); var hid := 0; var l := n.look(Vector3(800, y, -900), 1.0, 1100.0); for i in range(0, l.size(), 3): hid += int(l[i + 2] == 0)
+		return 1024 - hid
+	ok(seen.call(12.0) < 420, "on foot %d of 1024 pieces" % seen.call(12.0)); ok(seen.call(180.0) > 700, "from 180 m up %d" % seen.call(180.0)); ok(seen.call(320.0) == 1024, "from high up all of it: %d" % seen.call(320.0))
 func test_sea_still() -> void:
 	var t := Terrain.of(7); var g := NativeGarden.new(); g.setup(t.nat, 7, PackedFloat32Array(), PackedFloat32Array(), Data.WATER_SHARE); g.flow_bytes()
 	ok(g.stream_at(Vector2(-1700, -800)).length() < 0.01 and g.stream_at(Vector2(1745, -700)).length() < 0.01, "no current out there"); var b := g.stream_at(Vector2(-2015, 600)); ok(b.x > 5.0 and absf(b.y) < 0.01, "but at the end of the world it carries you back: %s" % b)

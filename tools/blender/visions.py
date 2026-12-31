@@ -163,14 +163,14 @@ def vision_statue(M):
 def table_(z, rows): return np.interp(z, [r[0] for r in rows], [r[1] for r in rows]).astype(np.float32)
 @model
 def vision_town(M):
-    """What stands at his feet, so that one sees how high he is: houses with flat roofs, a wall with a gate, cypresses. In his own metres, 2.1 to one."""
+    """What stands at his feet, so that one sees how high he is: houses with flat roofs and lamps in them, cypresses. In his own metres, 2.1 to one."""
     M.fine = .5; r = np.random.default_rng(8)
     def house(x, y, w, d, h):
-        M.box('clay', (x,y,h/2), (w,d,h), bevel=.03); M.box('clay', (x,y,h+.04), (w*1.08,d*1.08,.10), bevel=.02); M.box('dark', (x+w*.18,y-d/2-.01,.26), (.22,.04,.50)); [M.box('gild', (x+q*w,y-d/2-.01,h*.68), (.10,.05,.16)) for q in (-.28,.0,.30) if r.random() < .75]
-    for k in range(26):   # none before his feet
-        x = -15+30*(k+.5)/26+r.uniform(-.4,.4); x += (4.2 if x > 0 else -4.2)*(abs(x) < 3.8); y = -(4.4+r.uniform(0,3.2)); house(x, y, r.uniform(.8,1.5), r.uniform(.8,1.3), r.uniform(.8,1.7))
-    [M.cyl('clay', (x,-8.4,0), .42, 1.9, .40, seg=14) for x in (-14,-8,-4,4,8,14)]; [M.box('clay', (x,-8.4,.62), (w,.28,1.24)) for x, w in ((-11,6),(-6,4),(6,4),(11,6))]
-    for k in range(20): x, y = r.uniform(3.9,17)*(-1)**k, -(3.6+r.uniform(0,6.5)); h = r.uniform(1.8,3.0); M.lathe('leaf', (x,y,0), [(.05,0),(.06,.25),(.30,.45),(.34,h*.35),(.20,h*.75),(.02,h)], 10)
+        M.box('clay', (x,y,h/2), (w,d,h), bevel=.015); M.box('clay', (x,y,h+.015), (w*1.08,d*1.08,.05), bevel=.01); M.box('dark', (x+w*.18,y-d/2-.01,.11), (.09,.03,.22)); [M.box('gild', (x+q*w,y-d/2-.01,h*.68), (.045,.03,.075)) for q in (-.28,.0,.30) if r.random() < .75]
+    for k in range(70):   # none before his feet
+        q = r.random()**.8; side = -1 if k % 2 else 1; x = side*(3.0+15*q); y = r.uniform(-5.5,3.5); house(x, y, r.uniform(.45,.85), r.uniform(.45,.8), r.uniform(.4,.75)*(1.7 if r.random() < .12 else 1))
+    for k in range(46): x, y = r.uniform(2.9,19)*(-1)**k, r.uniform(-6.5,3.5); h = r.uniform(.7,1.35); M.lathe('leaf', (x,y,0), [(.02,0),(.025,.10),(.10,.18),(.12,h*.35),(.07,h*.75),(.01,h)], 8)
+
 @model
 def vision_hand(M):
     """Daniel 5:5: the fingers of a man's hand. The tip of the first finger is at 0, the arm fades out to the right. About 2 m, front +Y."""

@@ -1269,7 +1269,7 @@ func _visions() -> void:
 				"wall": v.signs.statue = {field = field, blows = 0, open = true, until = INF}; at = Forts.out(w.terrain, field, Forts.WEAK[field][0] * 1.7); here = w.terrain.at(at); look = Vector3(w.terrain.outposts[field].x, 0, w.terrain.outposts[field].y) - Vector3(at.x, 0, at.y); look = look.normalized(); side = look.cross(Vector3.UP)
 			if n == "host": for i in 7: var e := s.spawn("guard", at + way.orthogonal() * (i - 3.0) * 1.8 + way * (5.0 + i % 2), "light"); e.house = 0; e.band = 9; e.maxhp = 9e9; e.hp = 9e9; e.state = "idle"; e.post = e.pos; e.yaw = atan2(way.x, way.y)
 			p.control = false; p.camera_owned = eyes; p.first_person = eyes; p._in = float(eyes); p.pos = here; p.vel = Vector3.ZERO; p.weapon = 0; p.yaw = atan2(-look.x, -look.z); p.body_yaw = p.yaw; p.pitch = f.PITCH.get(kind, 0.0); p.kneel_t = 1e9 if VISION[n] > 0.0 else 0.0
-			w.tv.update(here, 0.0); w._on("state", s.slow_state()); w.garden.update(here, 0.0, true); await _blind(8); if VISION[n] > 0.0: f.begin(kind, at, d)
+			w.tv.update(here, 0.0); w._on("state", s.slow_state()); w.garden.update(here, 0.0, true); await _blind(8); if VISION[n] > 0.0: f.begin(kind, at, d); w.garden.update(here, 0.0, true)
 			await _blind(20); var times := Array(String(asked.get("at", str(VISION[n]))).split(",", false)) if VISION[n] > 0.0 else [0.0]
 			if asked.has("film"): times = range(int(float(asked.film) * float(Data.VISIONS.time[kind]))).map(func(i): return i / float(asked.film))
 			for i in times.size():

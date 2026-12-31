@@ -146,8 +146,8 @@ func _stop() -> void:
 ## No plants stand where it is seen, for as long. Where somebody has built the ground is theirs already.
 func _clear() -> void:
 	var size: Vector2 = {bones = Vector2(17, 32), wheels = Vector2(6, 30), statue = Vector2(9, 48), writing = Vector2(6, 9), ladder = Vector2(5, 22)}[kind]; var seen := {}
-	for z in range(1, ceili(size.y / 8.0) + 1): for x in range(-ceili(size.x / 8.0), ceili(size.x / 8.0) + 1):
-		var p := _set.transform * Vector3(x * 8.0, 0, -z * 8.0 + 3.0); var c := Vector3i(floori(p.x / 8.0) * 4, floori(p.z / 8.0) * 4, 4); if absf(x * 8.0) > size.x + 3.0 or seen.has(c): continue
+	for z in range(0, ceili(size.y / 3.0) + 1): for x in range(-ceili(size.x / 3.0), ceili(size.x / 3.0) + 1):   # closer than the squares are wide, for they lie askew
+		var p := _set.transform * Vector3(x * 3.0, 0, -z * 3.0); var c := Vector3i(floori(p.x / 8.0) * 4, floori(p.z / 8.0) * 4, 4); if seen.has(c): continue
 		seen[c] = true; if not w.fac.all.values().any(func(b): return b.center().distance_to(Vector2(c.x + 2, c.y + 2) * Data.TILE) < 9.0): _bare.append(c); w.garden._turf(c, 1)
 func _lay_bones() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4; _vm.set_shader_parameter("bare", Vector4(where.x + _way.x * 18.0, where.z + _way.y * 18.0, 27.0, 0))

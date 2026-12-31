@@ -78,6 +78,7 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n in ["flows", "ui"]: Stage.flows(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if n == "rest": Stage.base(s)
+	if n == "mill": s.techs.merge(Data.TECHS); Stage.crew(s, 2); Stage.mill(s)
 	if n == "farm": s.techs.merge(Data.TECHS); Stage.crew(s, 3); Stage.farm(s, _meadow(s))
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n == "baskets": for q in [["shack", Vector2i(-8, 34)], ["silo", Vector2i(-14, 36)]]: Stage.put(s, q[0], q[1])
@@ -112,6 +113,7 @@ func start() -> void:
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
+	if a.shot == "mill": _mill(); return
 	if a.shot == "farm": _farm(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "depths": _depths(); return
@@ -1250,6 +1252,24 @@ static func _meadow(s: Sim) -> Vector2i:
 		if free and b - a < low: low = b - a; best = q
 	return best
 ## `--shot farm`: fields, vines, hives and a flock at work, and a feast. `--only all,crops,bees,table,eyes,feast` takes some of the pictures, `--bare` clears the table, `--eye x,y,z,x,y,z` in metres from the middle of the table another look.
+## `--shot mill`: the mill on its bank, what is baked behind it, and what you see while you eat. --only wide,wheel,yard,dusk,fed,stores
+func _mill() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; var m: Factory.B = w.fac.of("mill")[0]; var o: Vector3 = m.data.xf.origin; var out := String(a.out).trim_suffix(".png")
+	var to := Vector3(Factory.DIRS[(m.rot + 1) % 4].x, 0, Factory.DIRS[(m.rot + 1) % 4].y); var door := Vector3(Factory.DIRS[m.rot].x, 0, Factory.DIRS[m.rot].y); var spot := func(x: float, z: float) -> Vector3: var q := o + to * x + door * z; return w.terrain.at(Vector2(q.x, q.z))
+	for q: Sim.P in s.players.values(): if q.peer != w.my_id: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
+	var put := func() -> void: for i in 2: var q: Sim.P = s.players[2 + i]; q.pos = spot.call([-3.0, -5.6][i], [6.2, 7.4][i]); var c: Vector3 = spot.call([-5.6, -3.0][i], [7.4, 6.2][i]) - q.pos; q.yaw = atan2(-c.x, -c.z); q.anim = [Figures.USE, 0][i]; q.stamp = s.time
+	p.pos = spot.call(-7.0, 9.0); put.call(); await _friends(3.0)
+	for v in [["wide", 0.38, [15, 13], 5.0, [-3, 0], 3.2, 55], ["wheel", 0.40, [11, 7], 1.7, [1.5, 0], 3.6, 58], ["yard", 0.40, [-4, 16], 2.2, [-5, 0], 3.0, 58], ["dusk", 0.735, [14, 12], 3.4, [-2, 0], 3.6, 55], ["fed", 0.38, [], 0, [], 0, 0], ["stores", 0.38, [], 0, [], 0, 0]]:
+		if a.has("only") and not v[0] in String(a.only).split(","): continue
+		s.clock = v[1]; w.st.clock = s.clock; w.sky.clock = s.clock; w.sky._last = -1.0; var f: Feature = w.feature("provision")
+		if v[2]: cam.fov = v[6]; var e: Vector3 = spot.call(v[2][0], v[2][1]); e.y = maxf(e.y, w.terrain.level) + v[3]; cam.look_at_from_position(e, spot.call(v[4][0], v[4][1]) + Vector3.UP * v[5])
+		else:
+			w.hud.visible = true; p.control = true; p.camera_owned = true; p.pos = spot.call(-1.0, 12.0); var c: Vector3 = o - p.pos; p.yaw = atan2(-c.x, -c.z); p.body_yaw = p.yaw; p.pitch = 0.05; var n: String = w.my_stat()[1]; s.parts.provision.bag[n] = ["wafer", 4]; s.parts.provision.good.erase(n)
+			if v[0] == "fed": s.parts.provision.good[n] = ["wafer", 523.0]
+			if v[0] == "stores": s.storage.merge({flour = 240, wafer = 38, manna_bread = 24, oilcake = 12, oil = 30}, true); w.hud.open("stores")
+			f._bitten = -9.0
+		put.call(); await _friends(1.6); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % v[0]); print("SHOT mill ", v[0], "  ", p.target.get("text", ""), " ", w.my_stat()[2])
+	get_tree().quit()
 func _farm() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; var b: Factory.B = w.fac.of("table")[0]; var o := Vector3(b.center().x, w.builds.base_y("table", b.pos), b.center().y); var out := String(a.out).trim_suffix(".png")
 	s.clock = float(a.get("clock", "0.38")); w.sky.clock = s.clock; w.sky._last = -1.0; for q: Sim.P in s.players.values(): if q.peer != w.my_id: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
@@ -1408,7 +1428,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "farm", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "farm", "mill", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

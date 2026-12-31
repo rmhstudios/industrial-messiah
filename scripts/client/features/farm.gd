@@ -7,7 +7,7 @@ const UNTOLD := 0.6; const SOWN := 0.3   ## how high a crop stands of which the 
 const RISE := 0.7; const CUT := 3.0      ## of their height in a second, where the host's word is far from what you see
 const WAIT := 1.5                        ## seconds until the host must have heard that you were there
 const HUM := 16.0                        ## metres
-const TAKE := {field = "Harvest", vineyard = "Harvest", hive = "Take", fold = "Take"}
+const TAKE := {field = "Harvest", vineyard = "Harvest", hive = "Take", fold = "Take", grove = "Take"}
 var fed := 0.0; var tables := []         ## seconds a feast still does you good, and the ids of tables with one on them
 var _all := T.time                       ## how long that was when it began
 var _moves := {}; var _done := {}; var _ate := {}   ## id -> how high it is to stand. Tended just now: id -> seconds. Tables you ate at -> since when
@@ -62,7 +62,7 @@ static func item(b: Factory.B) -> String: return Data.recipes_for(b.type)[0]
 func _says(b: Factory.B) -> String:
 	if alive(b) <= 0.01: return "nothing grows on withered land"
 	if b.type == "hive": var n := blossoms(b); return "" if n >= F.full else "%d of %d blossoms" % [n, F.full] if n else "no blossoms within %d m" % F.bees
-	return "no bees within %d m" % F.bees if b.type != "fold" and not Farm.bees(b.center(), w.fac) else ""
+	return "no bees within %d m" % F.bees if not b.type in ["fold", "grove"] and not Farm.bees(b.center(), w.fac) else ""
 func word(b: Factory.B) -> String:
 	if b.kind != "grower": return ""
 	var l := ["%d ripe" % b.data.ripe] if b.data.get("ripe", 0) > 0 else []; var s := _says(b); if s: l.append(s)

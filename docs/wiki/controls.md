@@ -82,6 +82,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | N or a side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| 8 | [eat what you carry](farming.md#food-to-carry), also at the wheel. Or kneel and press E |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |

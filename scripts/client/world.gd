@@ -60,6 +60,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
 	farm = "res://scripts/client/features/farm.gd",
+	provision = "res://scripts/client/features/provision.gd",
 	flow = "res://scripts/client/features/flow.gd",
 }
 var features := {}     ## id -> Feature

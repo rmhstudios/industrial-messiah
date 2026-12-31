@@ -50,6 +50,7 @@ func act(a: String, d := []) -> void:
 		"tend":   # the harvest. What it eats out of your pack the host knows better
 			var n := mini(b.data.get("ripe", 0), w.pack_max() - w.pack_load()) if b else 0; if n > 0: var p: Dictionary = w.my_stat()[3].duplicate(); var k: String = Data.recipes_for(b.type)[0]; p[k] = p.get(k, 0) + n; w.my_stat()[3] = p; mine = q
 		"feast": if w.cant_afford(Data.FEAST.cost) == "": _pay(q, Data.FEAST.cost)
+		"provide": w.feature("provision").guess(q, d[0])
 		"ark_give": _spend(q, {d[0]: d[1]})
 		"feed": if w.st.storage.get("canned", 0) >= Data.MULTITUDE.feed: _pay(q, {canned = Data.MULTITUDE.feed})
 		"withdraw":

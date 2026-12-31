@@ -4,6 +4,7 @@ extends RefCounted
 
 ## slot: [texture, tint, uv scale, detail, bump, metallic, roughness, dust, seams]
 const SLOTS := {
+	crust = ["leather", Color("e2a25c"), 1.2, 0.3, 0.3, 0.0, 0.75, 0.0, 0.0], biscuit = ["leather", Color("ffe2ae"), 1.2, 0.3, 0.3, 0.0, 0.75, 0.0, 0.0], honey = ["metal", Color("ffb52e"), 0.5, 0.1, 0.1, 0.0, 0.18, 0.0, 0.0], boughpink = ["cloth", Color("ff9dbd"), 1.2, 0.3, 0.3, 0.0, 0.8, 0.0, 0.0],
 	rind = ["leather", Color("cc1230"), 1.0, 0.1, 0.1, 0.0, 0.12, 0.0, 0.0], pulp = ["leather", Color("ffe9c8"), 1.0, 0.1, 0.1, 0.0, 0.6, 0.0, 0.0], sepal = ["leather", Color("1f7a5c"), 1.0, 0.3, 0.3, 0.0, 0.7, 0.0, 0.0],   # the forbidden fruit: a red that nothing at home has
 	iris = ["leather", Color("8a4e30"), 1.5, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0], pupil = ["leather", Color("2a1a20"), 1.5, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0], sclera = ["leather", Color("f4e2d4"), 1.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 	laurel = ["leather", Color("8fc48a"), 1.0, 0.3, 0.3, 0.0, 0.75, 0.0, 0.0], laurel2 = ["leather", Color("bfe0a8"), 1.0, 0.3, 0.3, 0.0, 0.75, 0.0, 0.0], twig = ["leather", Color("a57862"), 1.0, 0.3, 0.3, 0.0, 0.8, 0.0, 0.0], drupe = ["leather", Color("6e5a8c"), 1.0, 0.1, 0.1, 0.0, 0.45, 0.0, 0.0],
@@ -62,7 +63,7 @@ const SAME := {hoar = "worm", hoar2 = "worm", hoarunder = "worm", crownhorn = "s
 ## what each part does, see clockwork() in surf.gdshaderinc. 9: the body has small moving parts of its own, made with M.rig in models.py
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 12, "miner/drill": 11, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "assembler/body": 9, "thumper/ram": 3, "thumper/call": 26, "hub/dish": 5, "repair/arm": 16, "turret/head": 13, "harpoon/head": 18, "solar/panel": 14, "seller/pod": 15, "seller/cloud": 33, "catapult/arm": 17, "door/leaf": 19, "harvester/tread": 10,
 	"smelter/body": 9, "refinery/body": 9, "generator/body": 9, "reactor/body": 9, "windtrap/body": 9, "splitter/body": 9,
-	"track_switch/body": 27, "track_cross/body": 27, "track_curve/body": 28, "steed/leg": 29, "steed/body": 30, "chariot/body": 30, "chariot_wheel/body": 30, "cart/body": 30, "cart_load/body": 30, "stop/goods": 31, "field/crop": 34, "vineyard/crop": 34, "table/dishes": 34, "hive/bees": 35, "bakehouse/body": 9,
+	"track_switch/body": 27, "track_cross/body": 27, "track_curve/body": 28, "steed/leg": 29, "steed/body": 30, "chariot/body": 30, "chariot_wheel/body": 30, "cart/body": 30, "cart_load/body": 30, "stop/goods": 31, "field/crop": 34, "vineyard/crop": 34, "table/dishes": 34, "hive/bees": 35, "bakehouse/body": 9, "mill/body": 9,
 	"garage/gate": 20, "study/orrery": 21, "study/sand": 22, "workshop/ram": 23, "workshop/stone": 24, "airfield/sock": 25, "pennon/cloth": 25, "trophy_veils/cloth": 36,
 	"beast_lamb/body": 32, "beast_hart/body": 32, "beast_fox/body": 32, "beast_hare/body": 32, "beast_dove/body": 32, "beast_raven/body": 32, "beast_ass/body": 32, "beast_lion/body": 32}
 static var _tex := {}; static var _mat := {}; static var _model := {}

@@ -13,6 +13,7 @@ const ALL := [
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+		["Food of manna", "A mill on a river bank grinds raw manna into flour, and the house of bread bakes it. Carry five along from the stores and eat with 8, or kneel and press use."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

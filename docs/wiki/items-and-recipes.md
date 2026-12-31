@@ -29,7 +29,7 @@ Some goods have a use that the table does not show:
 
 | Item | Price | Depth | Market sells at | Made in | Goes into |
 |---|--:|--:|--:|---|---|
-| Raw manna | 2 | 1,500 |  |  | refined manna |
+| Raw manna | 2 | 1,500 |  |  | refined manna, manna flour |
 | Iron ore | 0.5 | 300 |  |  | iron plate, copper wire, fireforged steel |
 | Copper ore | 0.5 | 300 |  |  | copper wire |
 | White sand | 0.2 | 300 |  |  | glass |
@@ -63,11 +63,16 @@ Some goods have a use that the table does not show:
 | Serpent's tooth | 10 | 30 |  |  |  |
 | Wheat | 0.8 | 300 |  | Wheat field | milk, bread |
 | Grapes | 1.2 | 300 |  | Vineyard | wine |
-| Honey | 7 | 150 |  | Beehives | honey cake |
+| Honey | 7 | 150 |  | Beehives | honey cake, honey wafer |
 | Milk | 5 | 150 |  | Sheepfold | honey cake |
 | Bread | 5 | 180 |  | House of bread | honey cake |
 | Wine | 12 | 180 |  | House of bread |  |
 | Honey cake | 32 | 180 |  | House of bread |  |
+| Manna flour | 3.2 | 200 |  | Manna mill | manna bread, honey wafer, oil cake |
+| Olive oil | 2 | 120 |  | Olive grove | oil cake |
+| Manna bread | 7 | 200 |  | House of bread |  |
+| Honey wafer | 9 | 200 |  | House of bread |  |
+| Oil cake | 8 | 200 |  | House of bread |  |
 
 <!-- /data -->
 
@@ -108,6 +113,11 @@ You carry up to 120 items in your pack, of any kinds, and 60 more with a tame [a
 | 1 bread | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 2 wheat, 1 water | 4 | 15 | [Wheat and bread](research.md), 3 |
 | 1 wine | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 4 grapes | 8 | 7.5 | [Vines and bees](research.md), 4 |
 | 1 honey cake | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 1 bread, 1 honey, 1 milk | 10 | 6 | [Flocks](research.md), 5 |
+| 2 manna flour | <img src="../../assets/icons/mill.png" width="28" alt=""> Manna mill | 3 raw manna | 3 | 40 | [The manna mill](research.md), 3 |
+| 1 olive oil | <img src="../../assets/icons/grove.png" width="28" alt=""> Olive grove | free | 30 | 2 | [Olive groves](research.md), 4 |
+| 1 manna bread | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 2 manna flour | 6 | 10 | [The manna mill](research.md), 3 |
+| 2 honey wafer | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 3 manna flour, 1 honey | 10 | 12 | [Vines and bees](research.md), 4 |
+| 2 oil cake | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 3 manna flour, 1 olive oil | 10 | 12 | [Olive groves](research.md), 4 |
 
 <!-- /data -->
 

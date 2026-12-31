@@ -26,6 +26,7 @@ static var EXTRA := {
 	games = [KEY_Y, "r3", true],
 	undo = [KEY_MASK_CTRL | KEY_Z, "", false],
 	beckon = [KEY_5, "", false, "Look here"],
+	eat = [KEY_8, "use", false, "Eat what you carry"],   # on a controller: kneel, then use
 	angel = [KEY_7, "swap", false, "Choose your angel"],   # at a watchmen's tower
 }
 static func extra(e: InputEventKey, window: bool) -> String: var a := Binds.action(e); return a if EXTRA.has(a) and EXTRA[a][2] == window else ""

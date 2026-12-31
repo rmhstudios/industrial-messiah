@@ -6,9 +6,11 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 `shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. *Paint texture* says where the patterned part comes from: dabs, relief, canvas and chalk.
 
-- **Off:** nowhere. Colours and lines stay
+- **Off:** nowhere. Colours and lines stay. The normal choice on every preset: strokes on everything are a restless picture
 - **Screen:** this pass lays it over the whole picture. Whatever hides behind a stroke need not be drawn finely
-- **World:** the pass leaves it out, and surface shaders show strokes of their own, as strong as the global `strokes` says (0 to 1, set in `Settings.apply`). The normal choice on every preset but Potato
+- **World:** the pass leaves it out, and surface shaders show strokes of their own, as strong as the global `strokes` says (0 to 1, set in `Settings.apply`).
+
+**The picture holds still.** Players got headaches from it. While nothing moves, no pixel changes: the pen has one even line with no wobble, there is no film grain that changes from picture to picture, and no drawing changes in steps of its own. Far things are only a few pixels wide, so there anything of that kind flips whole houses on and off. Judge a change to `ink.gdshader` or `post.gdshader` with `--shot clear --still 8 --walk 8`, never by one picture. `test_calm` keeps the clock out of both.
 
 **With *Screen*, dabs still keep to the world.** `Daubs` (`scripts/client/daubs.gd`, `shaders/daubs.glsl`) remembers for every dab the place in the world it was set down on, and says each picture where that is seen now. So strokes stay on the ground, a wall or a passing harvester while you walk, and near ones go by faster than far ones.
 
@@ -115,7 +117,7 @@ Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac
 
 What it has found so far, and the rules that follow:
 
-- **Outlines read whole pixels.** `ink.gdshader` compares depths. `snap` puts every sample in the middle of a pixel, `lean` is how the surface itself falls away. Without them a floor or wall seen at a low angle is one long edge and turns black, in patches that change 8 times a second
+- **Outlines read whole pixels.** `ink.gdshader` compares depths. `snap` puts every sample in the middle of a pixel, `lean` is how the surface itself falls away. Without them a floor or wall seen at a low angle is one long edge and turns black
 - **`pow` needs a base of at least 0, `normalize` a length above 0.** `1 - abs(dot(NORMAL, VIEW))` may round to just below 0. Use `max(..., 0.0)`, and `unit` in `surf.gdshaderinc`. On Apple chips the result is not a number, and one such pixel becomes a black dab
 - **The paint and the tracer's memory refuse broken pixels** with `bad`, which reads the bits. `isnan` may be optimized away
 - **Do not turn `NORMAL` round on back faces.** With `cull_disabled` the engine has done so already. Only a direction worked out in the fragment part itself needs it
@@ -124,7 +126,7 @@ What it has found so far, and the rules that follow:
 
 ## Upscaling
 
-FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
+FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. No preset uses it, nor MetalFX Temporal or TAA: they shift the picture by a part of a pixel from frame to frame, and outlines, which are drawn after the solid things, jump with it. With the camera still 2.4 % of a distant view changed by more than 30 of 255 from one picture to the next, 0.6 % with SMAA. At full size `Settings.view` takes SMAA in their place. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
 
 ## Frame generation
 
@@ -135,6 +137,7 @@ FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing.
 - **Nothing in the world moves in between.** The engine takes motion from one frame to the next, and upscaling needs all of it. `World._process` asks `Between.step` first; anything else with a `_process` that moves things in the world must look at `between.fresh`
 - **What moves by itself goes on across the screen as it did**, and only what the mouse did since is added. It is not moved as part of the world with its own motion taken out again: that is a straight line through a curve, and a dashboard 70 cm away jumped 10 pixels
 - In a vehicle the world's step turns the view as well (`_carry`). The mouse alone would leave that out
+- **It rests while it cannot keep the beat.** With vsync each picture stands for one refresh. When the next drawn one takes longer than n of them, the made ones rush by and the screen stands still: at 4x and 280 Hz a picture has to be drawn every 14 ms. `Pace` averages the real time between drawn pictures over 2 s, and after two stretches beyond n + 0.5 refreshes `Settings.rests` turns it off (`Settings.made`). Under a frame rate limit nothing queues up, so there the graphics time of the world counts as well. It tries again after 20 s with room to spare, twice as long after each rest, up to 10 minutes. A changed graphics option starts anew
 - `Settings.fit` moves the render scale a little: the engine shifts the picture by parts of a pixel in a round, and every second frame would only meet half of a round of even length
 - The engine loses the graphics time of a picture that is not drawn every frame. `Between._clock` reads it from the `RenderingDevice`, and `Settings.spent` is what each shown picture costs
 - The painting is 3 % wider on both sides, for what a turn brings in
@@ -147,5 +150,5 @@ NVIDIA Reflex (`VK_NV_low_latency2`, Windows and Linux) and AMD Anti-Lag 2 (`VK_
 - The setting writes `user://swift`. The next start finds it before the graphics card is opened and tells Vulkan's loader about the layer. Without the file nothing is loaded and nothing changes
 - The wait is at the end of `vkQueuePresentKHR`: the engine reads the mouse right after it
 - A driver that refuses gets the engine's own request again. `user://swift.try` lies there until 30 pictures were shown. A start that finds it knows that the last one crashed, and does without
-- It rests while frame generation is on: there one picture in n is heavy, and the driver would pace all of them after it
+- It rests while frame generation is on, and works again while that rests: there one picture in n is heavy, and the driver would pace all of them after it
 - **Never run on a real card so far.** `tests/latency/run.sh` checks every call against a pretend driver of each maker, which knows the order and the numbers the specifications ask for

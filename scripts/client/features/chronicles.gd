@@ -68,7 +68,9 @@ func _unsay(was: String, name_: String) -> void:
 	var gone := func(p: Dictionary) -> bool: return p.key == "named" and p.kept != 1 and Verses.speaks("named", p.line, was)
 	for l: Array in [_due, pages]: for p in l.filter(gone): l.erase(p)
 	_fresh()
-func step(dt: float) -> void: _aloud(dt); _shoot(dt); _write()
+func step(dt: float) -> void: _aloud(dt); still(dt)
+## Goes on while the world stands still, see `hud.frozen`: the picture for the save is taken just then, and without this the gauges would stay hidden after it.
+func still(dt: float) -> void: _shoot(dt); _write()
 
 # ---------------------------------------------------------------- reading
 func _tell(day: int, lines: Array, from: int) -> void:

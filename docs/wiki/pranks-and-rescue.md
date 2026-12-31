@@ -16,7 +16,7 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 ### Streams and the Tower of Babel
 
 - Carry a friend to a running stream and press **E** to lay them in from up to 3 m away, or throw them in. They float where the goods go.
-- To float yourself, hold **C** on a running stream for half a second. Walk or jump to stand up, but not inside a burrow.
+- To float yourself, hold **Alt** on a running stream for half a second. Walk or jump to stand up, but not inside a burrow.
 - Machines do not take people. They spit you out beside them.
 - The Tower of Babel does. The crew gets 20 talents, and whoever was sold falls from the sky over the trade mast 3 seconds later, or over home if there is none. Within 2 minutes the same person is not sold again but spat out beside it.
 - Everybody reads who sold whom.
@@ -34,7 +34,7 @@ The [great eagle](birds.md#the-claws-of-the-eagle) seizes friends and drops them
 <img src="../../assets/icons/gear_bells.png" width="48" alt="">
 
 1. Make three bells at the carpenter's shop for 2 plates.
-2. Walk up behind a friend with broken steps (**Ctrl**), to within 1.6 m.
+2. Walk up behind a friend with broken steps (**C**), to within 1.6 m.
 3. Press **E**. Your friend is not told.
 
 The bells ring at every step and are heard 40 m away. They come off after 3 minutes, after kneeling for 2 seconds or on a fall. Then everybody reads who pinned them. Kneel and press **E** to pin them on yourself.
@@ -77,7 +77,7 @@ If everybody alive is inside, it lets go after 8 seconds. You can strike the wal
 | | Call them forth | Raise them |
 |---|---|---|
 | Where | Within 8 m of any bed, or 14 m of the cottage | Where they lie |
-| How | Hold **C** for 2 seconds | Hold **C** for 10 seconds |
+| How | Hold **Alt** for 2 seconds | Hold **Alt** for 10 seconds |
 | Health | 60 | 25 |
 | Pack | All of it | Half of each item |
 | Not possible | | With a raider or a surfaced serpent within 12 m |

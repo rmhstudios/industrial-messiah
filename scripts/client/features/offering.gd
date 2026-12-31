@@ -11,7 +11,7 @@ func on(m: String, d: Variant) -> bool:
 	given = d[0].duplicate(); at = d[1]; w.hud.refresh(); return true
 
 ## What the next rank asks for, {} for nothing.
-func asks() -> Dictionary: return Data.offer(w.st.level + 1, w.crew)
+func asks() -> Dictionary: return w.offer(w.st.level + 1)
 ## How many of `k` are given, what you have just handed over among them.
 func got(k: String) -> int:
 	var next: int = w.st.level + 1; var n: int = given.get(k, 0) if at == next else 0

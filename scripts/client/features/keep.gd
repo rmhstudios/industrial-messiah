@@ -172,12 +172,14 @@ func map(c: Control, at: Callable) -> void:
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	for n: String in keeps:
 		if not stands(n): continue
-		var f := Keeps.frame(w.terrain, n); var cell := Vector2.ONE * (Keeps.TILE * k + 0.6); var walls := {}; var floors := []
+		var f := Keeps.frame(w.terrain, n); var cell := Vector2.ONE * (Keeps.TILE + 0.6 / k); var walls := {}; var floors := []
 		var bits: int = rows[n][2] | rows[n][3]
 		for i: int in _rooms[n]:
 			if not _seen[n].has(i) and not bits & 1 << i: continue
 			for t: Vector2i in _rooms[n][i]:
 				floors.append(t)
 				for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]: if "#U".contains(Keeps.at(n, t.x + d.x, t.y + d.y)): walls[t + d] = true
+		Chart.ground(m, to_map, k)
 		for l in [[floors, Color(UI.BONE, 0.75)], [walls.keys(), Color(UI.INK, 0.9)]]:
-			for t: Vector2i in l[0]: m.draw_rect(Rect2(to_map.call(f * Keeps.spot(t.x, t.y)) - cell * 0.5, cell), l[1])
+			for t: Vector2i in l[0]: m.draw_rect(Rect2(f * Keeps.spot(t.x, t.y) - cell * 0.5, cell), l[1])
+		Chart.done(m)

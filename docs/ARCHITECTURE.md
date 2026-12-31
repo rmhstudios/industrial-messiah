@@ -53,7 +53,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 `Solid.tris` takes the triangles of a model, `NativeSolid` (`native/src/solid.rs`) turns them into columns of 12.5 cm, once per game and behind the loading cover. Whoever changes a model changes its shape with it, there is nothing to set by hand. What no body can get to is filled, and a shape ends at the tiles of its building.
 
 - **What counts.** The part `body`, and those in `Data.BODY` that move only within their own shape. Leaves, flowers, cloth and flames are listed in `Data.SOFT`, by material, or by model and material where the same material is solid elsewhere. `thin` is for stalk and leaves in one surface: only pieces as thin as a leaf are left out.
-- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (shade, sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
+- **Who asks.** `World.solid` holds what stands on the ground and hears of it by `BuildView.changed`, `Deck.solid` what stands on the Behemoth. The feature `village` puts it there. The host has neither: its rules (sight, where somebody lies) ask `Data.TOP`, one height for a whole building.
 - **`Player.surface(p)`** gives `[height, building of the tile]`, and a third entry where no body can stand. `Player.slid` moves any body, `Solid.go` your own.
 - **Nobody gets stuck.** Whoever is in something solid, or in a pocket without a way out, walks through everything until they stand on a tile without a building. Walls of rooms still hold, unless there is no way between them.
 - Streams, tracks and the pieces of rooms have no shape. Streams are waded in, the others go by `Factory.wall` and `Factory.deck`.
@@ -107,8 +107,8 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
-| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
-| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]`, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
+| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend. The map can be closer and turned (`Chart`, `scripts/client/chart.gd`): what lies on the ground is drawn in metres between `Chart.ground` and `Chart.done`, a picture of all of it with `Chart.sheet`. Names and signs go to `to_map` and stay upright |
+| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]` with the pixels from there to the mark as a fourth entry where they differ, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
 | `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
 | `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
@@ -176,7 +176,14 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
+| `feast` | guests | `who` sat down at a table, as the last of so many |
+| `dreamed` | | `who` dreamed of fat and lean years |
+| `famine` | [both goods] | `who` is `""`. The lean years begin |
+| `shaft` | | A shaft into the caverns is through. `who` struck the last blow |
+| `cavein` | | Dug rock without a pillar came down |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
+| `temple` | [how many stages stand] | Another stage of the temple stands. `who` is `""` |
+| `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
 
@@ -188,11 +195,19 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
+**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms, chariots and the stages of the temple (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
+
+**News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
+
+**Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
+
+**Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.
+
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
 ## Tiers
 
-`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires, `Tiers.WORN` for water skins. Tier I is the row of `Data.BUILDINGS`, number for number.
+`scripts/tiers.gd` holds every tier and what follows from it: `Tiers.OF` per type, `Tiers.ROADS` for streams, whose tiers are types of their own, `Tiers.FLEET` for what a lesson gives to all harvesters or spires. Tier I is the row of `Data.BUILDINGS`, number for number.
 
 A tier belongs to one building: `Factory.B.tier`. Its `type` stays, and `b.def` is `Tiers.row(type, tier)`. Whoever asks for a type never has to know of tiers. Whoever wants a number of a standing building asks `b.def`, never `Data.BUILDINGS`, and for its price `Factory.price` or `Factory.worth`. `Factory.refit` changes it in place and `NativeFactory.refit` the numbers in Rust.
 
@@ -200,7 +215,7 @@ The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id,
 
 A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
 
-**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
+**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh` and `test_every_tier`.
 
 The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
 
@@ -259,7 +274,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
 | `raids` | Wrath that decisions stir up, and the time until another raid or party may come. 0: neither comes | The part `wrath`, `_raid_second` |
 | `contracts` | Clocks of contracts | `_contracts_second` |
-| `thirst` | Water lost | `_thirst` |
+| `heal` | How fast health comes back by itself. Living land heals as always | `_players` |
 | `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
 | `sun` | Light for sunflowers | `Sim.sunlight` |
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
@@ -274,6 +289,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `draw` | Power that everything asks for | `NativeFactory.draw_by` |
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
+
+**The commandments.** The part `law` keeps up to ten rules that the crew carves. A rule is `[when, good, amount, act, aim]`, and `Law.sound` says whether something is one, `Law.says` puts it into words, `Law.aims` whether it is about a machine: host and clients ask the same. Once a second it stops what has to stand with `Factory.hinder(id, "law", 0.0)`. For power it asks only `fac.gen` and `fac.draw`, so whatever divides the power that is there gets along with it. A new kind of machine that may be told to rest goes into `Data.LAW.rest`.
 
 **Lent for a game.** Serpents and harvesters whose `sub` is in `Data.LENT` belong to a game of the seventh day. They go over the wire like any other, but nobody owns them. Whatever counts, saves, hears, tows, bites or sells animals and vehicles leaves them out, on the client too.
 
@@ -295,7 +312,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. `Sim.kept_as` is the name it found, which can have a number behind it, and that is what everybody reads. Nothing else in the flood may touch a save.
 - **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
 - **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
-- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
+- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole, but never what is in `Flood.STAYS`: the hub and the temple.
 - **Whatever drives** stands still in more than `FLOOD.stall`, giants too (`Sim.stalled`). `Sim.swamped` lets go of whoever sits under water, or walks on a deck so deep in it that they swim, and `hold` takes nobody back there. The village stays behind: only what the ark has a place for goes along. The keel is never laid under the Behemoth.
 - **Cargo.** A part offers rows in `cargo`. Buildings that do nothing by themselves are in `Data.NOT_ALONE` and are not offered. `test_aboard_alone` fails for any other that cannot be used without its technology. `id` tells those of one part apart, `data` never goes to a client. Goods are paid for when they go aboard and paid back when they are taken out. When the door shuts, each row is read once more. `Flood.heir()` makes the new `Sim`, calls `follow` on every part and `unload` for each row. A row whose part no longer exists stays behind.
 - **Landing.** `Sim.hush` for 3 s, then `Sim.heir` is there and `Net.pass_on` takes everybody over, see "Passing over into another world" in `docs/NETWORKING.md`. Alone in a `Sim`, as in tests, nothing comes of it: whoever drives it looks at `heir`.
@@ -314,13 +331,15 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 
 How a body on foot moves, in three layers. Design and reasons: `docs/superpowers/specs/2026-12-30-20-movement-design.md`. Every number: `Data.GAIT`.
 
-- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same.
+- **`native/src/gait.rs` (`NativeGait`)** makes the velocity and knows no world. It is told the wish, the way out of what the feet or a wall beside them touch, and which keys count (`LOW`, `HEAVY`, `FLOWN`, `HOP`: the jump key is held, so every landing leaps at once, after a dash), and says the new velocity, the way gone (`way()`) and the move: `AIR`, `GROUND`, `SLIDE`, `SURF`, `WALL`. It works in steps of 1/480 s with the wish turning in between, so 30 and 240 pictures a second win the same. It also keeps the `breaths`, which dashes, jumps in the air and further wall jumps without a run are paid with. A dash (`dashing()`) lasts longer than one is unhurt in it (`Player.dodge_t`).
 - **`Player._physics`** finds what is touched and where the body may go, in pieces of 0.3 m at most, so nothing is passed through at any speed. `slid` is for what is built, `_steep` for land one cannot stand on, `_beside_wall` for walls, `_climbs` and `_vault` for ledges.
 - **`NativeTerrain.face`, `clear`, `wall`** give the land rounded over a few metres. Its triangles would throw a fast body about.
 
 `_stride` is shared with the deck of the Behemoth, where all of it counts from the hull. Whatever else moves the body (`guide`, `unbind`, a saddle) calls or leads to `gait.still()`, and sets `vel` when it lets go: that speed is kept. A new limit of speed would be a mistake; what holds somebody back is `heavy()`.
 
 **Deep water** is another mode of the same body, `SWIM`. `Player._swim` decides by `water()`, the height of all open water, less the ground (`Flood.swims`), and asks `NativeGait.swim` for the velocity with a wish that may point up and down and the metres from the feet to the surface. `_go` finds the contacts as on land, but its floor is `_bed`, along which one glides. A fall changes over in the middle of a picture, and who leaves the water flies for the rest of theirs. `_loose()` says who may go under: nobody in the flood, and nobody who is `heavy()`. `dives()` says the same of those who have their keys, which no window does. Every entry costs speed: no leap before `Data.SWIM.stay`, and `want()` waits for it. For raiders whoever swims is out of reach (`Sim._out_of_reach`). The camera is never less than `Data.SWIM.eye` from the surface (`_beside_top`). Numbers: `Data.SWIM`, tests: `test_swim_*`, design: `docs/superpowers/specs/2026-12-30-21-swimming-design.md`.
+
+**Hand over hand** is one more, `CLIMB`, and `clings()` says so. `Player._grips` decides when the hands take hold: of rock by walking into it (`climb_from`, only where it is really high), of what is built by a leap with the key held. `_climb` feels for the wall in every piece (`_beside_wall(false, true)`, which asks `NativeSolid.hold`: narrower than what one runs along, and past joints), asks `NativeGait.climb` for the velocity and lets `_go` find the contacts. A step that would leave the hands empty is taken back, except where rock gets so flat that feet stand on it. Under a ledge the body leans out (`_out_by`) to get past. The end at the top is an ordinary `_vault`. Whoever is `heavy()` does not climb and walks up cliffs as before, so no place is out of anybody's reach. Without breath one falls only off what is built, for the same reason. The pose is the one of the ladder.
 
 A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
 
@@ -337,6 +356,7 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 - **Power** is given out group by group in `NativeFactory.power`, each at least 12 %. Never ask `fac.sat` how well a building is fed, that is the whole garden: ask `fac.fed(b)` on the host and `World.fed(b)` on a client, which hears of the three `shares` in `state`.
 - **Reading a stream.** The core keeps a `Meter` for each tile and answers with the mean of the stretch between two forks. A client that looks at one asks with `flow [id]`, nobody else is told.
+- **Reading a machine.** The same question about a machine is answered from `gauge` in the core: pace, power, progress and what is inside. `Readout` (`scripts/client/readout.gd`) shows it under the name. A kind it does not know shows what it holds and its power, so a new building needs nothing there unless it has more to say.
 
 ## Scarlet cords
 
@@ -346,6 +366,17 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **What bars a cord** is land and water, never a building. What bars a rider is a building: they draw up their legs over a low one and let go before a high one or a wall.
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
+
+## The caverns
+
+`native/src/caverns.rs` makes the rock, `scripts/sim/parts/caverns.gd` has the rules, `scripts/client/features/caverns.gd` what one sees and does.
+
+- **They lie beside the planet, not under it.** The ground has one height for each place, and feet, tiles, streams, messages and saves count on that. So the caverns are the same tiles `Data.CAVERN.aside` further along x. `Data.below(x)` says whether a place is down there, `Data.across(p)` and `Data.other_end(tile)` give what is straight above or below it. `Terrain.height` answers for both.
+- **Rock is two heights**, a floor that rises and a ceiling that comes down, a point a metre. `hem` keeps a body out of it, by the metres each point has to the next wall, so there are no shapes to collide with.
+- **What is saved is what was dug**, pairs of tiles. The halls come out of the seed. The host decides when a tile is gone or falls (`rock`, `cavein`), whoever digs sees it at once.
+- **A hoist is two buildings** in the core's list of streams, linked like the ends of a tunnel. The part sets and removes the second.
+- **Only one of the two worlds is drawn.** While the eye is below, land, plants and sky are off. The rock is 64 pieces, drawn anew when something in them was dug, and only as far as one can walk from an open shaft: neither the view from above nor the map gives a hall away that nobody has found.
+- **What may stand there** is `Data.CAVERN.may`. Machines there are no prey, make no noise that serpents hear and do nothing to the land.
 
 ## Golden tracks
 
@@ -374,6 +405,15 @@ The part `harbour` decides which goods go where, the feature shows it, and `scri
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 **In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
+
+## The temple
+
+One building, `temple`, whose part `scripts/sim/parts/temple.gd` keeps how many stages stand, what lies there for the next one, and the gifts. Numbers: `Data.TEMPLE`, and `Data.temple_cost(stage, crew)` for what a crew needs.
+
+- **Goods come four ways**, and none can bring more than is missing. By stream: the core takes what `NativeFactory.set_want` names, and the part collects it once a second. Out of chariot stops that unload and touch it side by side (`Temple.touches`). Out of a pack at the plans (`Temple.desk`). And on the shoulders of pilgrims, out of what the stores hold over `keep` and over what the pinned technology costs.
+- **Pilgrims who haul** are a sum, not people: so many a second for each that the shrines count. `temple_haul` says every 10 s how many set out, and `NativeCrowd.haul` shows them on every client.
+- **It stays.** `b.data.begun`, once anything lies there, stops it from being turned (`Factory.turns`). `b.data.stays`, from the first stage on, stops it from being taken down (`Factory.held`). Before that, taking it down pays everything back. The feature sets both on the client's building from the state.
+- **Gifts** go through `Sim.mod` like everything else that changes the world. Under water nothing is brought. It is no cargo: another garden begins without it.
 
 ## What a client is told about machines
 
@@ -450,7 +490,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/core.gd` swaps, `native/src/install.rs` has the locks and the renaming. `main.update` is null in the editor, in tests, under Steam (`SteamAppId`) and where there is no build for the system. The menu shows its `state`. A server does it only with `--update x`.
 
-1. **Ask.** 2 s after the menu is up and every hour, for the newest numbered release on GitHub. `latest` is a pre-release and never counts. Versions are compared number by number.
+1. **Ask.** 2 s after the menu is up and every hour, for the newest numbered release on GitHub. The build from `main` is a pre-release and never counts. Versions are compared number by number.
 2. **Load**, in a thread, also while somebody plays: at full speed alone, at most 500 KB/s with others in the game. A line that was cut goes on where it stopped. The SHA-256 has to be the one that GitHub names, and without one nothing is loaded.
 3. **Unpack** beside the game, never over it. The new version is started once from there without a window (`--trial FILE`, answered at the top of `core.gd`) and has to write that file. Then `ready`, last of all.
 4. **Swap** at the next start, or when the player says so: `core.gd` runs before everything else, moves the old files to `old/` and the new ones into their place, and starts the game again with the same arguments. Names that the player gave to the game stay. The `.pck` goes last: until then the old rules are the ones that start, and they finish the work. The new version tidies up.
@@ -461,7 +501,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 |---|---|
 | No line, GitHub does not answer, the line is cut | Five tries without a byte, then again in an hour. What has come is kept, also when the game ends |
 | The file is not what GitHub says it is | Thrown away. The next start of the game tries again |
-| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. The menu says *Get* |
+| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. What the system still holds after a minute goes at the next look. The menu says *Get* |
 | The folder may not be written, or macOS runs the app from a hidden copy (`AppTranslocation`) | Nothing is loaded. The menu says *Get* and opens the page |
 | Disk nearly full | Three times the size has to be free, else nothing is loaded |
 | Another game or server runs from the same folder | No swap: it would read its new `.pck` at the old places. The next start tries again |
@@ -476,9 +516,9 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release `latest`. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build of `latest` and the version published before it have the same number and yet are different builds: they do not get into each other's games. A pushed tag `v1.2.3` is published from its own commit. While a number has its tag on another commit, `main` never touches the files of that number and only renews `latest`. A run on `main` is not stopped by the next merge, so a version gets out while more is merged; of the runs that wait, only the newest is built. `tests/number.sh` tries all of it.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release *Latest build from main*. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build from `main` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `main` builds and tests nothing: `.github/workflows/publish.yml` looks for the run of `build.yml` that passed with exactly the files of this commit (`tools/ci/built.sh`), a pull request's or the merge queue's, and publishes what that one packed (`tools/ci/pack.sh`). It puts the tag there, too. A tag pushed by hand publishes nothing, and while a number has its tag on another commit, only the pre-release is made. Releases are immutable on GitHub: files that are out can never be replaced, and a tag that was taken away can never be used again. So each pre-release has a tag of its own, `main-` and the commit, and once it is out the one before is deleted. `tests/number.sh` tries all of it.
 
-**The files of a release**, see `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`.github/workflows/disk.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
+**The files of a release**, packed by `tools/ci/pack.sh`, published by `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`disk` in `.github/workflows/build.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 
 ## Adding things
 
@@ -488,7 +528,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 
 **Something that can go aboard the ark**: `cargo` and `unload` in its part, see "The flood". What belongs to a person and needs no place: `follow`.
 
-**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. Then `tests/balance.sh covenants`. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
+**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. `tests/balance.sh covenants` compares them, if you want to know how one changes the hours. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 

@@ -89,7 +89,7 @@ func _redraw() -> void:
 	_sign = s; if w.hud.win and w.hud.tab == "wonders": w.hud._rebuild()
 static func _does(k: String) -> String:
 	var m := roundi(float(D[k].last) / 60.0)
-	return {waters = "A dry road over a river, for %d minute. Whoever is on it then has to swim." % m, sun = "%d more minutes of daylight" % m, rock = "A spring before your feet to drink from, for %d minutes" % m, cloud = "For %d minutes it goes with you: shade for %d m around, and no serpent hears what is under it" % [m, D.cloud.wide]}[k]
+	return {waters = "A dry road over a river, for %d minute. Whoever is on it then has to swim." % m, sun = "%d more minutes of daylight" % m, rock = "A spring before your feet that heals whoever stands near, for %d minutes" % m, cloud = "For %d minutes it goes with you, and no serpent hears what is under it, %d m around" % [m, D.cloud.wide]}[k]
 func draw_page(c: Control) -> void:
 	var hud = w.hud; hud._head(c, "Signs and wonders", hud._place("altar")); var g := UI.grid(2, 14); c.add_child(g)
 	for k: String in D:

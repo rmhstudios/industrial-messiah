@@ -32,7 +32,7 @@ The next serpent comes no sooner than 45 seconds after the last. One is about at
 ## Staying quiet and safe
 
 - **[Pillar of cloud](wonders.md#pillar-of-cloud):** nothing under it is heard, not even a harvester.
-- **Broken steps:** hold Ctrl. You move at 2.1 m/s and make no noise.
+- **Broken steps:** hold C. You move at 2.1 m/s and make no noise.
 - **Rock:** serpents cannot cross it. The rock around the landing reaches about 135 m. A serpent that finds only rock in its way gives up after 12 seconds.
 - **Edges:** its bite reaches 10 m, so stand further back than that.
 - No serpent comes on the [seventh day](seventh-day.md), and no new one during the [flood](flood.md).

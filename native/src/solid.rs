@@ -247,16 +247,19 @@ impl Space {
     }
     /// The wall beside a body, no further than `far` from its middle: the way out of it and how far it is. It reaches from the knee over the hip, and
     /// is wide enough to run along: no pole. Felt with a wide ball, so that one runs along battlements and joints as along something smooth.
-    fn beside(&self, p: P3, far: f32) -> Option<(P2, f32)> {
-        const LONG: f32 = 0.7; const KNEE: f32 = 0.6; const HIP: f32 = 1.2; const BALL: f32 = 0.6; const SIDE: f32 = 0.4; const FLAT: f32 = 0.25; // metres. SIDE: how far to both sides the ball is laid on, FLAT: how much further than the nearest what counts for the width may be
+    fn beside(&self, p: P3, far: f32) -> Option<(P2, f32)> { self.felt(p, far, 0.7, 0.6, 1.2) }
+    /// The same for hands that hold on: something as wide as a pillar will do, before the chest, or over or under a joint there.
+    fn hold(&self, p: P3, far: f32) -> Option<(P2, f32)> { [1.0, 0.7, 1.4].iter().find_map(|y| self.felt(p, far, 0.3, y - 0.1, y + 0.1)) }
+    fn felt(&self, p: P3, far: f32, broad: f32, knee: f32, hip: f32) -> Option<(P2, f32)> {
+        const BALL: f32 = 0.6; const SIDE: f32 = 0.4; const FLAT: f32 = 0.25; // metres. SIDE: how far to both sides the ball is laid on, FLAT: how much further than the nearest what counts for the width may be
         if !sane(&p) || far.is_nan() || self.all.is_empty() { return None; } let r = (far.clamp(0.0, 1.0) / CELL).ceil() as i32 + 2; let o = [(cell(p[0]) - r) as f32 * CELL, (cell(p[2]) - r) as f32 * CELL]; let q = [p[0] - o[0], p[2] - o[1]]; let mut l: Vec<Edge> = Vec::with_capacity(96);
-        self.each([p[0], p[2]], r, |i, j, w, c, up| if let Some(s) = c.iter().find(|s| s.hi + up > p[1] + HIP) { if s.lo + up < p[1] + KNEE { l.push((i, j, w.part(s.b))); } });
+        self.each([p[0], p[2]], r, |i, j, w, c, up| if let Some(s) = c.iter().find(|s| s.hi + up > p[1] + hip) { if s.lo + up < p[1] + knee { l.push((i, j, w.part(s.b))); } });
         let to = |q: P2, e: &Edge| gap(q[0] - e.0 as f32 * CELL, q[1] - e.1 as f32 * CELL, &e.2); let near = |q: P2| l.iter().map(|e| to(q, e)).fold((f32::MAX, [0.0; 2]), |m, v| { let d = long(v); if d < m.0 { (d, v) } else { m } });
         let (m, v) = near(q); if m >= far || m < HAIR { return None; } let mut n = [v[0] / m, v[1] / m]; let mut d = m;
         for _ in 0..2 {
             let c = [q[0] + n[0] * BALL, q[1] + n[1] * BALL]; let at = |s: f32| near([c[0] - n[1] * s, c[1] + n[0] * s]).0; let s = ((at(SIDE) - at(-SIDE)) / (2.0 * SIDE)).clamp(-0.9, 0.9); let k = (1.0 - s * s).sqrt(); d = at(0.0) - BALL; n = [n[0] * k - n[1] * s, n[1] * k + n[0] * s];
         }
-        let (a, b) = l.iter().map(|e| to(q, e)).filter(|v| v[0] * n[0] + v[1] * n[1] < m + FLAT).fold((f32::MAX, f32::MIN), |(a, b), v| { let t = v[1] * n[0] - v[0] * n[1]; (a.min(t), b.max(t)) }); (b - a >= LONG).then_some((n, d))
+        let (a, b) = l.iter().map(|e| to(q, e)).filter(|v| v[0] * n[0] + v[1] * n[1] < m + FLAT).fold((f32::MAX, f32::MIN), |(a, b), v| { let t = v[1] * n[0] - v[0] * n[1]; (a.min(t), b.max(t)) }); (b - a >= broad).then_some((n, d))
     }
     /// Where a body comes to that wants to go that way.
     fn slide(&self, from: P3, mv: P2, step: f32) -> P2 {
@@ -324,12 +327,22 @@ fn p3(v: Vector3) -> P3 { [v.x, v.y, v.z] }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeSolid { s: Space, base: Base<RefCounted> }
+pub struct NativeSolid { s: Space, soon: Option<(String, std::thread::JoinHandle<Option<Shape>>)>, base: Base<RefCounted> }
 #[godot_api]
 impl NativeSolid {
     /// Makes the shape of a model for a square of `size` tiles: three points a triangle, y up, its middle at 0, 0. Says how many cells of the square
     /// are solid at any height. 0: nothing to collide with, and then nothing is kept.
     #[func] fn shape(&mut self, name: GString, size: i64, tris: PackedVector3Array) -> i64 { let t: Vec<P3> = tris.as_slice().iter().map(|v| p3(*v)).collect(); self.s.shape(&name.to_string(), size.clamp(0, 99) as usize, &t) }
+    /// Begins to make one on a thread of its own, for a shape that changes while people play: the largest take a third of a second. Until `made` takes it
+    /// over the old one of that name stays. One at a time: a second `begin` forgets the first. Not on the WorkerThreadPool, see `NativeTerrain::begin`.
+    #[func] fn begin(&mut self, name: GString, size: i64, tris: PackedVector3Array) {
+        let (t, n) = (tris.to_vec(), size.clamp(0, 99) as usize); self.soon = Some((name.to_string(), std::thread::spawn(move || { let t: Vec<P3> = t.into_iter().map(p3).collect(); Shape::new(n, &t) })));
+    }
+    /// Whether what was begun is there now. True once, and from then on `put` stands it there by its name. `wait`: until it is.
+    #[func] fn made(&mut self, wait: bool) -> bool {
+        if !self.soon.as_ref().is_some_and(|q| wait || q.1.is_finished()) { return false; } let (name, q) = self.soon.take().unwrap();
+        match q.join().ok().flatten() { Some(s) => { self.s.shapes.insert(name, Arc::new(s)); } None => { self.s.shapes.remove(&name); } } true
+    }
     /// `shape` for several at once, the triangles of each in `tris`.
     #[func] fn shapes(&mut self, names: PackedStringArray, size: i64, tris: Array<PackedVector3Array>) -> PackedInt64Array {
         let all: Vec<(String, Vec<P3>)> = names.as_slice().iter().zip(tris.iter_shared()).map(|(n, t)| (n.to_string(), t.as_slice().iter().map(|v| p3(*v)).collect())).collect();
@@ -355,6 +368,8 @@ impl NativeSolid {
     #[func] fn head(&self, p: Vector3) -> f32 { self.s.head(p3(p)) }
     /// The wall beside a body, up to `far` metres from its middle: xz the way out of it, y how far it is, ZERO for none. A pole does not count.
     #[func] fn beside(&self, p: Vector3, far: f32) -> Vector3 { self.s.beside(p3(p), far).map_or(Vector3::ZERO, |(n, d)| Vector3::new(n[0], d, n[1])) }
+    /// The same for hands that hold on, before the chest. It need not be broad.
+    #[func] fn hold(&self, p: Vector3, far: f32) -> Vector3 { self.s.hold(p3(p), far).map_or(Vector3::ZERO, |(n, d)| Vector3::new(n[0], d, n[1])) }
     /// How far the camera can go that way, `far` when nothing is in between. A pole does not count.
     #[func] fn reach(&self, from: Vector3, way: Vector3, far: f32) -> f32 { self.s.reach(p3(from), p3(way), far) }
 }

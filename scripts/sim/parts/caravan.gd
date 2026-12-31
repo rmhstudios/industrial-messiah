@@ -44,7 +44,7 @@ func _look() -> void:
 	for i in TRIES:
 		var k := _next + camps * 131 + s.seed % 4096; _next += 1
 		var q := h + Vector2.from_angle(k * 2.399963) * lerpf(C.near, C.far, fposmod(k * 0.7548777, 1.0)); if not _good(q): continue
-		if camps == 0: s.toast("Merchants are camped in the garden. Bring them %d of one thing, and its price rises" % C.sample)
+		if camps == 0: s.toast("Merchants are camped in the garden. Bring them %d of one thing, and its price rises" % C.sample, "info", 0, q)
 		camps += 1; _pitch(q); return
 	if _next >= GIVE_UP: _next = 0; _from = Vector2.INF
 func _good(q: Vector2) -> bool:

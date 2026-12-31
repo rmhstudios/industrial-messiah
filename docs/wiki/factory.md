@@ -46,7 +46,7 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 | Sign | Meaning |
 |---|---|
-| A dot in the colour of a good | It waits for that good |
+| A small picture of a good | It waits for that good |
 | Three bars | No room for what it makes |
 | → | No stream leads away |
 | ? | Nothing chosen yet |

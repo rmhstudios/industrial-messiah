@@ -14,7 +14,7 @@ const ROWS := {
 	sword = ["Sword", 1, TAP, KEY_1, 0], tool = ["Tool", 1, TAP, KEY_2, 0], bare_hands = ["Empty hands", 1, TAP, KEY_3, 0], shield = ["Halo", 1, TAP, KEY_G, 0], plant = ["Plant a ram's horn", 1, TAP, KEY_H, 0],
 	turn = ["Turn. With Shift: back", 2, TAP, KEY_R, 0], remove = ["Take down", 2, TAP, KEY_X, 0],
 	auto = ["Autopilot, chariot orders", 3, TAP, KEY_F, 0], lifter = ["Call the cherub", 3, TAP, KEY_L, 0], overview = ["Look from above", 3, TAP, KEY_TAB, 0], sight = ["First or third person", 3, TAP, KEY_V, 0], closer = ["Camera closer", 3, TAP, MOUSE_BUTTON_WHEEL_UP, 0], farther = ["Camera farther", 3, TAP, MOUSE_BUTTON_WHEEL_DOWN, 0],
-	build = ["Build", 4, WINDOW, KEY_B, 0], research = ["Research", 4, WINDOW, KEY_T, 0], market = ["Market", 4, WINDOW, KEY_P, 0], map = ["Map", 4, WINDOW, KEY_M, 0], stores = ["Stores", 4, WINDOW, KEY_I, 0], deeds = ["Deeds", 4, WINDOW, KEY_J, 0],
+	build = ["Build", 4, WINDOW, KEY_B, 0], research = ["Research", 4, WINDOW, KEY_T, 0], market = ["Market", 4, WINDOW, KEY_P, 0], map = ["Map", 4, WINDOW, KEY_M, 0], stores = ["Stores", 4, WINDOW, KEY_I, 0], deeds = ["Deeds", 4, WINDOW, KEY_J, 0], tidings = ["News", 4, WINDOW, KEY_F2, 0],
 	chat = ["Write to the crew", 5, WINDOW, KEY_ENTER, 0], talk = ["Talk", 5, HOLD, KEY_N, MOUSE_BUTTON_XBUTTON1], tongue = ["Tongue of angels", 5, WINDOW, KEY_K, 0], bare = ["Hide everything on screen", 5, WINDOW, KEY_F1, 0], full = ["Full screen", 5, WINDOW, KEY_F11, 0], picture = ["Save a picture", 5, WINDOW, KEY_F12, 0]}
 ## Other names in hints for what the same key does somewhere else.
 const ALSO := {dig = "hit", done = "guard", throttle = "walk_on", rein = "walk_back", climb = "jump", descend = "sneak"}

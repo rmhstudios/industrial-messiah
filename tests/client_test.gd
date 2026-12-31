@@ -37,7 +37,7 @@ func test_sounds_there() -> void:
 	var all := found("Sfx\\.play\\(\"([a-z_]+)\""); ok(all.size() > 40, "%d sounds named" % all.size())
 	for s: String in all: ok(have.has(s), "%s plays %s" % [all[s], s])
 	for s: String in Sfx.LOOPS: ok(have.has(s), "loop " + s)
-	for s: String in ["wind", "storm"]: ok(have.has(s), s)
+	for s: String in ["wind", "storm", "birds"]: ok(have.has(s), s)
 	for s in ["battle", "night", "work", "calm", "title"]: ok(ResourceLoader.exists("res://assets/audio/music_%s.ogg" % s), "music " + s)
 ## What one side says the other must know.
 func test_heard() -> void:
@@ -301,6 +301,67 @@ func _windows(late: bool) -> void:
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
 		h.close()
 	await seconds(0.6); ok(h.root.get_child_count() <= here + h.KEEP.size() + 14, "nothing piles up: %d, then %d" % [here, h.root.get_child_count()]); leave(w)
+## Whatever was said can be read again, by its kind, and where it happened can be found.
+func test_tidings() -> void:
+	Tidings.lines.clear(); var w := world(); await frames(3); var h = w.hud; var f: Tidings = w.feature("tidings"); f.lines.clear(); var shown := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
+	h.open("tidings"); await frames(10); ok("Nothing yet" in shown.call(), "empty at first: %s" % [shown.call()]); h.close(); await frames(1)
+	var spot := Vector2(140, -60); h.on_message("toast", ["Research complete: Streams", "good"]); h.on_message("toast", ["SERPENT", "worm", spot]); h.on_message("toast", ["House Pison approaches. \"We dig\"", "raid"]); h.on_message("chat", ["Eve", "hi {x}"]); for i in 3: h.on_message("toast", ["Not enough plates", "bad"])
+	h.on_message("prophecy", 2); h.achievement("raid_clean"); ok(f.lines.size() == 7, "each once, and the same thing again only counts: %s" % [f.lines])
+	h.open("tidings"); await frames(10); var all: Array = shown.call(); for t in ["Research complete: Streams", "Serpent", "House Pison approaches. \"We dig\"", "Eve   hi {x}", "Not enough plates   ×3", "%s. %s" % [Data.ACHIEVEMENTS.raid_clean.name, Data.ACHIEVEMENTS.raid_clean.desc]]: ok(t in all, "%s in %s" % [t, all])
+	ok(all.any(func(t): return t.begins_with(Data.PROPHECIES[2].title)), "a rank, too"); ok(all.find("Eve   hi {x}") < all.find("Serpent"), "the newest on top")
+	f.pick(3); await frames(10); all = shown.call(); ok("Eve   hi {x}" in all and not "Serpent" in all, "only the chat"); f.pick(2); await frames(10); all = shown.call(); ok("Serpent" in all and all.any(func(t): return "Pison" in t) and not "Eve   hi {x}" in all and not "Research complete: Streams" in all, "only dangers"); f.pick(1); await frames(10); all = shown.call(); ok("Research complete: Streams" in all and not "Serpent" in all, "only news"); f.pick(0); await frames(10)
+	var go: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Show"); ok(go.size() == 1, "one of them has a place: %d" % go.size()); go[0].pressed.emit(); await frames(2); ok(h.win == null and h.goal() == [spot, "Serpent"], "the mark leads there: %s" % [h.goal()])
+	h.open("tidings"); await frames(10); go = h.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Stop"); ok(go.size() == 1, "and can be sent away"); go[0].pressed.emit(); await frames(1); ok(f.goal().is_empty(), "gone"); h.close(); await frames(1)
+	f.lead(spot, "Serpent"); w.player.pos = w.terrain.at(spot + Vector2(3, 0)); f.step(0.1); ok(f.goal().is_empty(), "or when you are there"); for i in 400: f.put("News %d" % i, "info")
+	h.open("tidings"); ok(h.cur.jobs.size() == 1, "many lines come bit by bit"); await frames(30); ok(h.win.find_children("*", "Label", true, false).size() > 550, "until all are there"); h.close(); await frames(1)
+	ok(f.lines.size() == Tidings.MOST and f.lines[-1].text == "News 399", "only so many are kept: %d, %s" % [f.lines.size(), f.lines[-1]])
+	h.on_message("toast", ["Serpent {jump}", "info", "nowhere"]); ok(f.lines[-1].at == Vector2.INF and not "{" in f.lines[-1].text, "a strange place is none, and keys are named"); var e := InputEventKey.new(); e.physical_keycode = KEY_F2; e.pressed = true; h._unhandled_input(e); ok(h.tab == "tidings" and h.win != null, "a key opens it"); h.close(); await frames(1); leave(w)
+	w = world(); await frames(2); ok(w.feature("tidings").lines.size() == Tidings.MOST, "the same garden again: still there"); leave(w); Tidings.lines.clear()
+## A minute before a whirlwind the clock says so, the wind rises and turns, and what sings falls silent.
+func test_storm_seen() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var h = w.hud; s.storm_t = 1e9; s.clock = 0.4; w._on("state", s.slow_state()); h._state(); ok(not "Storm" in h.clock.text and w.omen == 0.0 and w.figs.turned == 0.0, "a calm day: %s" % h.clock.text); await seconds(1.0); ok(w.sky.storm < 0.01 and w.birdsong() > 0.5, "birds sing: %.2f" % w.birdsong())
+	s.storm_t = 42.0; w._on("state", s.slow_state()); h._state(); ok("Storm 0:4" in h.clock.text, "by the clock: %s" % h.clock.text); await seconds(8.0); ok(w.omen > 0.9 and w.sky.storm > 0.05 and w.sky.storm < 0.2 and absf(w.figs.turned) > 1.0, "the wind rises and turns: %.2f, %.2f" % [w.sky.storm, w.figs.turned]); ok(w.birdsong() < 0.05, "and no bird sings: %.2f" % w.birdsong()); ok(s.storm == 0.0, "nothing of it is a storm yet")
+	s.storming = true; s.storm = 1.0; s.storm_t = 100.0; w._on("state", s.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm   "), "then it says: %s" % h.clock.text); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; w._on("state", s.slow_state()); await seconds(12.0); ok(w.birdsong() > 0.4 and absf(w.figs.turned) < 0.2, "and after it they sing again: %.2f" % w.birdsong())
+	s.clock = 0.0; w._on("state", s.slow_state()); await seconds(0.3); ok(w.birdsong() < 0.01, "not at night"); leave(w)
+## Whoever hears nothing reads which sound warns them, and from where.
+func test_captions() -> void:
+	var w := world(); await frames(3); var f: Captions = w.feature("captions"); var p := w.player; p.yaw = 0.0; var read := func() -> Array: return f.rows.filter(func(r): return r.visible).map(func(r): return r.get_meta("say"))
+	Settings.v.captions = false; Sfx.play("wormsign", p.pos + Vector3(30, 0, 0)); f.step(0.1); ok(read.call().is_empty() and f.said.is_empty(), "off, it is silent")
+	Settings.v.captions = true; for q in [["wormsign", 30, 0], ["raven", 0, -20], ["click", 5, 5]]: Sfx.play(q[0], p.pos + Vector3(q[1], 0, q[2]))
+	Sfx.play("horn")
+	f.step(0.1); ok(read.call() == [Sfx.CAPTIONS.horn, Sfx.CAPTIONS.raven, Sfx.CAPTIONS.wormsign], "only what warns, the newest on top: %s" % [read.call()])
+	ok(absf(f.way(f.said[2]) - PI * 0.5) < 0.1 and absf(f.way(f.said[1])) < 0.1 and is_nan(f.way(f.said[0])), "to the right, ahead, everywhere"); p.yaw = PI * 0.5; ok(absf(absf(f.way(f.said[2])) - PI) < 0.1, "behind, once you turn: %.2f" % f.way(f.said[2]))
+	Sfx.play("wormsign", p.pos + Vector3(0, 0, 30)); f.step(0.1); ok(f.said.size() == 3 and f.said[0].text == Sfx.CAPTIONS.wormsign, "the same again moves up, it is not told twice")
+	Sfx.play("drum", p.pos); f.step(0.1); ok(read.call().size() == 3 and f.said.size() == 3, "never more than three"); Sfx.play("lion", p.pos + Vector3(900, 0, 0)); f.step(0.1); ok(f.said[0].text != Sfx.CAPTIONS.lion, "too far to be heard")
+	f.step(9.0); ok(read.call().is_empty(), "they go by"); for k: String in Sfx.CAPTIONS: ok(k in ["wings"] or FileAccess.file_exists("res://assets/audio/%s.ogg.import" % k) or FileAccess.file_exists("res://assets/audio/%s1.ogg.import" % k), "a sound: " + k)
+	Settings.v.captions = false; leave(w)
+## A sign over a machine shows the good in the same form as everywhere, not by its colour alone.
+func test_good_shapes() -> void:
+	var c := Control.new(); add_child(c); var drew := []; c.draw.connect(func(): for k in Data.ITEMS: UI.good(c, k, Rect2(0, 0, 18, 18), 0.5); drew.append(k)); c.queue_redraw(); await frames(2); ok(drew.size() == Data.ITEMS.size(), "all of them: %d" % drew.size()); c.free()
+	ok(FileAccess.get_file_as_string("res://scripts/client/hud.gd").contains("UI.good(overlay"), "over machines, too")
+## Running and kneeling can be held or pressed once.
+func test_press_once() -> void:
+	var w := world(); await frames(3); var p := w.player; var pad_: bool = Pad.on; Pad.on = false; p.control = true
+	var press := func(k: int): for d in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = d; p._unhandled_input(e)
+	Settings.v.run_press = 0; Settings.v.kneel_press = 0; press.call(KEY_SHIFT); press.call(KEY_C); ok(not p.held("run") and not p.held("kneel"), "held, as ever")
+	Settings.v.run_press = 1; Settings.v.kneel_press = 1; press.call(KEY_SHIFT); ok(p.held("run"), "pressed once"); press.call(KEY_SHIFT); ok(not p.held("run"), "and once more"); press.call(KEY_SHIFT); p.latch(1.0, false); ok(p.held("run"), "it waits for you to go"); p.latch(0.5, true); p.latch(0.1, false); ok(p.held("run"), "a change of key is no stop"); p.latch(0.3, false); ok(not p.held("run"), "it ends when you stop")
+	press.call(KEY_C); ok(p.held("kneel"), "on your knees"); p.latch(0.1, false); ok(p.held("kneel"), "still"); p.latch(0.1, true); ok(not p.held("kneel"), "until you go"); press.call(KEY_C); press.call(KEY_C); ok(not p.held("kneel"), "or press again"); press.call(KEY_C); p.command("jump"); p.latch(0.1, true); ok(not p.held("kneel"), "or jump")
+	press.call(KEY_SHIFT); press.call(KEY_C); p.pad_let_go(); ok(not p.held("run") and not p.held("kneel"), "a window ends both"); Settings.v.run_press = 0; Settings.v.kneel_press = 0; Pad.on = pad_; leave(w)
+## How hard the world is can be chosen when it begins and later in its rules, and everybody pays what the host says.
+func test_measures_chosen() -> void:
+	var press := func(at: Node, row: String, word: String) -> bool:
+		for l: Label in at.find_children("*", "Label", true, false): if l.text == row: for b: Button in l.get_parent().find_children("*", "Button", true, false): if b.text == word: b.pressed.emit(); return true
+		return false
+	var chosen := func(at: Node, row: String) -> String:
+		for l: Label in at.find_children("*", "Label", true, false): if l.text == row: for t: Node in l.get_parent().get_children(): if t.is_in_group("tabs"): return t.find_children("*", "Button", true, false)[t.get_meta("i")].text
+		return ""
+	var m = load("res://scripts/client/menu.gd").new(); add_child(m); m.go("new", false); await frames(1); ok(Data.MEASURES.keys().all(func(k): return chosen.call(m.panel, Data.MEASURES[k].name) == "Usual"), "a new world is as ever")
+	ok(press.call(m.panel, "Raids", "Weak"), "a choice"); await frames(2); ok(m.o.rules.get("raids") == "weak" and chosen.call(m.panel, "Raids") == "Weak" and chosen.call(m.panel, "Serpents") == "Usual", "it shows: %s" % [m.o.rules]); m.free()
+	var w := world(true); await frames(3); var h = w.hud; h.open("rules"); await frames(2); ok(press.call(h.win, "Goods to build and learn", "Less"), "in the rules of the world"); await frames(2); ok(Net.sim.rules.goods == "less" and chosen.call(h.win, "Goods to build and learn") == "Less", "the host has it, and it shows: %s" % [Net.sim.rules]); h.close(); await frames(1)
+	w._on("state", Net.sim.slow_state()); var s: Sim = Net.sim; s.gifts = {}; for k in ["smelter", "room", "belt1", "track"]: ok(w.build_cost(k) == s.cost_of(k), "both ask the same for %s: %s, %s" % [k, w.build_cost(k), s.cost_of(k)])
+	for k in ["thumpers", "refining"]: ok(w.tech_items(k) == s.tech_items(k), "and for %s" % k)
+	ok(w.back(Data.BUILDINGS.smelter.cost) == s.back(Data.BUILDINGS.smelter.cost), "and give back the same"); var had := w.spice.reserve; s.request(1, "rule", ["manna", "more"]); await frames(2); ok(is_equal_approx(w.spice.reserve, s.spice.reserve) and w.spice.reserve > had * 1.4, "more manna for everybody at once: %.0f, %.0f" % [w.spice.reserve, s.spice.reserve])
+	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; ok(is_equal_approx(d.stats.reserve, w.spice.reserve), "whoever comes later knows it, too"); leave(w)
 ## How friends are let in: with a code where the world lives on the site, else it can be put there. Nobody reads an address, but for whoever typed one.
 func test_invite_page() -> void:
 	var w := world(false); await frames(3); var h = w.hud

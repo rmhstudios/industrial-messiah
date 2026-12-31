@@ -1,7 +1,9 @@
-<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd -->
+<!-- from: scripts/client/binds.gd scripts/client/keys_page.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/features/tidings.gd -->
 # Controls
 
 Every key and every controller button, by situation. Hints on screen follow the device you used last, and the keys you have chosen.
+
+Run and kneel are held down. If you would rather press once, choose *Press* in *Settings, Controls*. Then you run until you stop or press again, and kneel until you walk, jump or press again.
 
 This page names the keys as they come, by their place on an English keyboard.
 
@@ -29,7 +31,7 @@ Your keys are kept with your settings on this computer and hold in every world.
 | Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
 | Alt | [dash](movement.md#dash), in the air too |
 | Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
-| C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
+| C | kneel: raise a friend, tame a beast, lie down in a stream |
 | E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
@@ -50,7 +52,10 @@ Your keys are kept with your settings on this computer and hold in every world.
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
+| F2 | news | Enter | write to the crew |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | | |
+
+*News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
 ### Always
 

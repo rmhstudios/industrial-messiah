@@ -161,7 +161,7 @@ func _unlay(j: Dictionary, n: int) -> int:
 	if j.at >= j.ids.size(): jobs.erase(j)
 	return n
 ## Roofs of others that only rested on walls which are gone.
-func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(Factory.worth(r, s.covenant)); s.fac.remove(r); gone.append(r.id)
+func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(s.back(Factory.worth(r, s.covenant))); s.fac.remove(r); gone.append(r.id)
 ## The price of what is paid for and does not stand yet.
 func _owed(j: Dictionary) -> Dictionary:
 	var sum := {}; if j.has("back"): return sum

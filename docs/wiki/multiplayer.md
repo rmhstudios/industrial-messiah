@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.VOTE_SHOWN -->
+<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -104,13 +104,27 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 
 ## The host
 
-The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All are on at first.
+The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. They can also be chosen under *New expedition*. All switches are on at first.
 
 | Rule | Off means |
 |---|---|
 | Pranks | Nobody can carry, throw or strike a friend. See [Pranks and rescue](pranks-and-rescue.md) |
 | Plagues | No [plagues](plagues.md) come |
 | Anyone may eat of the forbidden fruit | Only the host may eat. See [Forbidden fruit](forbidden-fruit.md) |
+
+### How hard the world is
+
+Four more rules have strengths. *Usual* is what every number in this wiki is about.
+
+| Rule | Choices | What it changes |
+|---|---|---|
+| Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
+| Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
+| Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
+| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, research, psalms, chariots. Talents stay the same |
+
+- Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
+- Taking a building down gives back what it costs now, but never more than the usual price.
 
 The host can also rename [beasts](beasts.md) that others have named. On a dedicated server all this belongs to whoever has been there longest.
 

@@ -256,10 +256,11 @@ func stonework(p: Vector2i) -> Array:
 		if joint and run.all(func(w): return w != null and w.type != "door"): r.append(["bastion", _stand(v + o * 0.30 + Vector3.UP * joint.level, Vector3.BACK, Vector3(0.80, 0.93, 0.80))])
 	return r
 ## What a room still costs there, less the pieces it shares with its neighbours.
-func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
+## `k`: what building costs just now. Where that is less than usual every piece rounds up for itself, as it will when it is taken down.
+func kit_cost(pos: Vector2i, rot: int, k := 1.0) -> Dictionary:
 	var cost := {}
-	for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): var c: Dictionary = Data.BUILDINGS[q[0]].cost; for k in c: cost[k] = cost.get(k, 0) + c[k]
-	return cost
+	for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): var c := Data.scaled(Data.BUILDINGS[q[0]].cost, minf(1.0, k)); for i in c: cost[i] = cost.get(i, 0) + c[i]
+	return Data.scaled(cost, maxf(1.0, k))
 ## The first piece of a room along a line of sight.
 func look(from: Vector3, way: Vector3, reach := 12.0) -> B:
 	if shell.is_empty(): return null

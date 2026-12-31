@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd Data.WATER Data.STORM_WARN Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -40,6 +40,8 @@ A day lasts 24 minutes. It is light from 06:00 to 18:00 and dark for the other 1
 ## Storms
 
 The first storm comes after 15 minutes, the next ones 15 to 28 minutes apart. Each lasts 90 to 170 seconds. Get indoors or into a vehicle.
+
+You have a minute. Before each storm the wind rises and turns, the birds fall silent, and the seconds that are left stand by the clock.
 
 A storm also makes manna grow five times as fast and wind flowers give more, while sunflowers lose 70 % of their power.
 

@@ -34,13 +34,17 @@ func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and 
 func key(a: String) -> bool: return control and Binds.down(a)
 ## The four keys to walk with: x to the right, y back.
 func keys() -> Vector2: return Vector2(float(key("walk_right")) - float(key("walk_left")), float(key("walk_back")) - float(key("walk_on")))
-## The same for either device. A stick pressed in keeps you running until you stop.
+## The same for either device. A stick pressed in keeps you running until you stop, and so does the key for whoever wants to press it once.
+var _knelt := false; var _went := false
+func latch(dt: float, walks: bool) -> void:
+	if walks: _knelt = _knelt and worm != 0; _went = true; _slow = 0.0
+	elif _run and _went: _slow += dt; if _slow > 0.2: _run = false
 func held(a: String) -> bool:
 	match a:
-		"run": return key(a) or control and _run
+		"run": return key(a) and Settings.v.run_press == 0 or control and _run
 		"jump": return key(a) or control and Pad.held("jump")
 		"sneak": return key(a) or control and Pad.held("sneak")
-		"kneel": return key(a) or control and Pad.held("sneak") and Pad.held("run")
+		"kneel": return key(a) and Settings.v.kneel_press == 0 or control and _knelt or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key(a) or control and Pad.held("use")
 	return Pad.EXTRA.has(a) and (key(a) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
@@ -111,7 +115,9 @@ func command(a: String) -> void:
 		"overview": if not only_eyes(): overview = not overview
 		"sight": see(not seeing())
 		"sword", "tool", "bare_hands": _take({sword = 1, tool = 2, bare_hands = 0}[a])
-		"run", "sneak", "kneel", "talk", "walk_on", "walk_back", "walk_left", "walk_right": pass   # looked at every frame
+		"run": if Settings.v.run_press: _run = not _run; _went = false; _slow = 0.0
+		"kneel": if Settings.v.kneel_press: _knelt = not _knelt
+		"sneak", "talk", "walk_on", "walk_back", "walk_left", "walk_right": pass   # looked at every frame
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and stands() and not tumbling and not guide.is_valid(): _jump()
@@ -161,7 +167,7 @@ func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); re
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
-	_drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+	_drop(); lmb = false; rmb = false; _run = false; _knelt = false; drag = Vector2i(9999, 0); path = []
 var _turned := 0.0
 ## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
 func turn(dt: float) -> void:
@@ -172,6 +178,7 @@ func steers() -> bool: return control and camera_owned and _glass <= 0.0 and not
 ## What the view turns around: your own head, or yourself from behind.
 func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0 and vehicle == 0 else pos + Vector3.UP * (1.58 if vehicle == 0 else 5.0 if vy == 0.0 else 2.6)
 func _pad(dt: float) -> void:
+	if not Pad.on: latch(dt, keys() != Vector2.ZERO or key("jump"))
 	if not Pad.on or not control: return
 	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): _away(exp(-dt * 1.7))
@@ -941,7 +948,7 @@ func _unfit() -> String:
 func _ghost_room() -> void:
 	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = w.build_cost(build); var n := 1
 	if d.kind == "kit":
-		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = Data.scaled(w.fac.kit_cost(path[0][0], rot), w.mod("build_cost"))
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot, w.mod("build_cost"))
 		if _kit_rot != rot or _ghosts.size() != 1:
 			for g in _ghosts: g.queue_free()
 			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot

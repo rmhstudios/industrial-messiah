@@ -37,8 +37,13 @@ func loud(b: String) -> float: return 0.0 if Settings.v.hush and Settings.away e
 func _vol() -> void: _bus("Master", Settings.v.master); for b in ["Music", "Effects"]: _bus(b, loud(b))
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 
+## Sounds that warn, in words, for whoever does not hear them. `heard` tells of each, with its place or null.
+const CAPTIONS := {wormsign = "A serpent stirs", worm_roar = "A serpent roars", rumble = "The ground rumbles", wings = "Great wings beat", horn = "A war horn", drum = "A ram's horn", raven = "A raven cries out", lion = "A lion roars", locusts = "Locusts swarm", bell = "A bell", dart = "Shots", explode = "Something bursts", thunder = "Thunder"}
+signal heard(text: String, at: Variant)
+func caption(n: String, at = null) -> void: if Settings.v.captions and CAPTIONS.has(n): heard.emit(CAPTIONS[n], at)
+
 func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:
-	if muted or not bank.has(n): return
+	caption(n, at); if muted or not bank.has(n): return
 	var now := Time.get_ticks_msec(); if now - _last.get(n, -999) < 35: return
 	_last[n] = now; var s: AudioStream = bank[n].pick_random(); var list := flat if at == null else pool; var p = list[0]
 	for q in list: if not q.playing: p = q; break
@@ -60,7 +65,7 @@ func leave() -> void: inner = 0.0; sink(0.0); still("rumble"); rain = Vector2.ZE
 
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
-	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within else 1.0 - 0.85 * sunk; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within else 1.0 - 0.85 * sunk; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner); _amb("birds", 0.30 * w.birdsong() * out * (1.0 - inner) * clampf(1.0 - alt / 60.0, 0.0, 1.0))
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
 	if sunk > 0.0 or amb.has("rumble"): _amb("rumble", 0.45 * sunk); if sunk == 0.0 and amb.rumble.volume_db < -45.0: still("rumble")   # the weight of the water
 	var near := {}; var danger := 0
@@ -77,6 +82,7 @@ func scene(w: World, dt: float) -> void:
 	var many = w.feature("multitude"); var heard: Array = many.heard_at() if many else []
 	for i in heard.size(): if heard[i][0].is_finite(): near[["choir", "murmur"][i]] = [0.0, heard[i][0], null, 1.0, heard[i][1]]
 	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, choir = 0.55, murmur = 0.4, locusts = 0.7, cord = 0.6}[k] * (n[4] if n.size() > 4 else 1.0), (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
+	for k in ["rumble", "locusts"]: if near.has(k): caption(k, near[k][1])
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
 	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0

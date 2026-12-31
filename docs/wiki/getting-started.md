@@ -77,7 +77,7 @@ You can read about research anywhere. Away from the scriptorium the button becom
 
 ## When a machine stands still
 
-Within about 42 m a machine that has stopped shows a red mark: the colour of the item it lacks, or stacked bars when its output is full. A machine that cannot get rid of its product needs a stream leading away from it.
+Within about 42 m a machine that has stopped shows a red mark: a small picture of the item it lacks, or stacked bars when its output is full. A machine that cannot get rid of its product needs a stream leading away from it.
 
 A damaged building shows its mending price when you stand beside it. One press mends everything damaged within 14 m, and rebuilds ruins there, for up to half the building price.
 

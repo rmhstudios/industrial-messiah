@@ -63,10 +63,10 @@ func voices() -> bool:
 		"Mouth":
 			ok = step("someone listens", await until(Voice.company, 10.0)) and ok; await wait(3.0); ok = step("the microphone is closed", not Voice._open) and ok; var h := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host; _sent(h); _sum = [0.0, 0.0]; await wait(4.0); var before := _sent(h)
 			key(KEY_N, true); await wait(4.0); ok = step("it is open while the key is down", Voice._open and Voice.live and Voice.speaking().size() > 0) and ok; var with := _sent(h); key(KEY_N, false); note("speaking adds %.1f kbit/s and %.0f packets/s with all headers" % [(with[0] - before[0] * 2.0 + (with[1] - before[1] * 2.0) * 28) * 8 / 4000.0, (with[1] - before[1] * 2.0) / 4.0])
-			await wait(1.0); ok = step("nothing goes out with the key up", not Voice.live) and ok; w.player.pos = w.terrain.at(w.player.p2() + Vector2(220, 0)); await wait(1.5); await tap(KEY_K); ok = step("K: the tongue of angels", Settings.v.tongue) and ok; key(KEY_N, true); await wait(4.0); key(KEY_N, false); await wait(1.0)
+			await wait(1.0); ok = step("nothing goes out with the key up", not Voice.live) and ok; w.player.pos = w.terrain.at(w.player.p2() + Vector2(220, 0)); await wait(1.5); await tap(KEY_K); ok = step("K: the tongue of angels", Settings.v.tongue == 1) and ok; key(KEY_N, true); await wait(4.0); key(KEY_N, false); await wait(1.0)
 			w.hud._chat(true); key(KEY_N, true); await wait(0.5); ok = step("typing an n does not speak", not Voice.live) and ok; key(KEY_N, false); w.hud._chat(false); Settings.put("voice", 0); await wait(0.3); ok = step("voice off closes the microphone", not Voice._open) and ok; await wait(2.0)
 		"Flood":
-			var m := NativeMouth.at(48000.0, 1); var good := []; while good.size() < 40: good.append_array(m.feed(speech(0.1), true, false))
+			var m := NativeMouth.at(48000.0, 1); var good := []; while good.size() < 40: good.append_array(m.feed(speech(0.1), true, 0))
 			await until(func(): return _got.has(id), 30.0); var e := t + 8.0; var sent := 0; var odd := [PackedByteArray(), PackedByteArray([1, 2, 3]), good[0] + good[1] + good[2]]; var bad := PackedByteArray(); bad.resize(120); odd.append(bad)
 			while t < e:
 				for i in 12: Net.talk(good[(sent + i) % good.size()] if i % 3 else odd[i / 3]); sent += 1

@@ -104,7 +104,8 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Sound | **Voice chat** | Hold N to talk. An open microphone needs headphones, or the others hear themselves. |
 | Sound | **Voices** |  |
 | Sound | **Microphone** |  |
-| Sound | **Tongue of angels** | The crew hears a heavenly tongue in your voice. Your words never leave this machine. |
+| Sound | **Speak in another tongue** | The crew hears your voice with other words, not a translation. Your own never leave this machine. |
+| Sound | **Hear everyone in Aramaic** | Their voice and tune with lines of Daniel and Ezra. It does not translate what they said. |
 
 <!-- /data -->
 

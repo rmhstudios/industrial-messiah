@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Voices in Aramaic", "Speak in it yourself, or hear everyone in it: Settings, Sound. Your voice and tune stay, the words become lines of Daniel and Ezra. It does not translate."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],

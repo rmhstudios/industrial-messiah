@@ -12,7 +12,7 @@ const ACTIONS := {
 	remove = ["Take down", "Building", FOOT, KEY_X], trowel = ["Trowel", "Building", FOOT, KEY_MASK_SHIFT | KEY_X], turn = ["Turn", "Building", FOOT, KEY_R], turn_back = ["Turn back", "Building", FOOT, KEY_MASK_SHIFT | KEY_R],
 	throttle = ["Go", "Vehicles and mounts", SEAT, KEY_W], rein = ["Slow down, back", "Vehicles and mounts", SEAT, KEY_S], climb = ["Climb, beat the wings", "Vehicles and mounts", SEAT, KEY_SPACE], descend = ["Descend, stoop", "Vehicles and mounts", SEAT, KEY_CTRL], auto = ["Autopilot, orders", "Vehicles and mounts", ALL, KEY_F], lifter = ["Call the cherub", "Vehicles and mounts", ALL, KEY_L],
 	build = ["Build", "Windows", ALL, KEY_B], research = ["Research", "Windows", ALL, KEY_T], market = ["Market", "Windows", ALL, KEY_P], map = ["Map", "Windows", ALL, KEY_M], stores = ["Stores", "Windows", ALL, KEY_I], deeds = ["Deeds", "Windows", ALL, KEY_J],
-	chat = ["Write to the crew", "Crew", ALL, KEY_ENTER], talk = ["Talk", "Crew", ALL, KEY_N], tongue = ["Tongue of angels", "Crew", ALL, KEY_K],
+	chat = ["Write to the crew", "Crew", ALL, KEY_ENTER], talk = ["Talk", "Crew", ALL, KEY_N], tongue = ["Speak in another tongue", "Crew", ALL, KEY_K],
 	view = ["First or third person", "Screen", ALL, KEY_V], overview = ["Look from above", "Screen", ALL, KEY_TAB], bare = ["Hide the screen", "Screen", ALL, KEY_F1], picture = ["Save a picture", "Screen", ALL, KEY_F12],
 }
 const GROUPS := ["Moving", "Hands", "Building", "Vehicles and mounts", "Windows", "Crew", "Screen"]

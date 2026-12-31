@@ -78,7 +78,8 @@ const DEFS := {
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
 	mic = ["Microphone", "Sound", "mic", "Default", [], [], ""],
-	tongue = ["Tongue of angels", "Sound", "bool", false, [], [], "The crew hears a heavenly tongue in your voice. Your words never leave this machine."],
+	tongue = ["Speak in another tongue", "Sound", "opt", 0, ["Off", "Tongue of angels", "Aramaic"], [], "The crew hears your voice with other words, not a translation. Your own never leave this machine."],
+	aramaic = ["Hear everyone in Aramaic", "Sound", "bool", false, [], [], "Their voice and tune with lines of Daniel and Ezra. It does not translate what they said."],
 }
 var v := {}
 var preset := 3
@@ -107,9 +108,10 @@ func _ready() -> void:
 	if auto: _choose()
 	apply()
 
-## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while.
+## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while, and `tongue` until Aramaic came.
 static func _carry(c: ConfigFile) -> void:
 	var b = c.get_value("options", "brush", -1); var x = c.get_value("options", "canvas", -1)
+	var t = c.get_value("options", "tongue", 0); if t is bool: c.set_value("options", "tongue", int(t))
 	if x is bool: c.set_value("options", "canvas", Paint.WORLD if x else Paint.OFF)
 	elif b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", Paint.WORLD if b > 0 else Paint.OFF); c.set_value("options", "fine", b > 1)
 

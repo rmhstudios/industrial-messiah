@@ -80,7 +80,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | Key | |
 |---|---|
 | N or a side button of the mouse (hold) | talk |
-| K | tongue of angels |
+| K | another tongue |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
@@ -162,7 +162,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad down | stores | LT | cherub |
 | D-pad left | deeds | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
-| B | tongue of angels, or answer a question | Right stick press | games |
+| B | another tongue, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
 | Menu | the [trowel](tiers.md) | | |
 

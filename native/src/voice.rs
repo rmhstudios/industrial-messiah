@@ -3,7 +3,7 @@
 //! only passes packets on (scripts/net.gd). See "Voices" in docs/NETWORKING.md.
 //!
 //! A packet: flags and burst number (1 byte), place in the burst (2 bytes), 40 ms of Opus at 16 kHz.
-use crate::tongue::{soft, Biquad, Dice, Tongue, HOP, SR};
+use crate::tongue::{soft, Biquad, Dice, Lang, Tongue, HOP, LAG, SR};
 use godot::prelude::*;
 use std::collections::BTreeMap;
 use unsafe_libopus::{self as opus, opus_decoder_ctl, opus_encoder_ctl};
@@ -13,7 +13,7 @@ const FRAME: usize = 640;
 const HEAD: usize = 3;
 /// No packet of ours is longer. The host and every listener throw away anything that is.
 pub const MOST: usize = 160;
-const TONGUE: u8 = 1;
+const TONGUE: u8 = 1; // not the words of the speaker any more, whichever tongue it is
 const LAST: u8 = 2;
 /// First bytes of 40 ms of speech in one piece, narrow to wide. Nothing else is given to the decoder.
 const KINDS: [u8; 3] = [0x10, 0x30, 0x50];
@@ -206,7 +206,7 @@ pub struct Mouth {
     hang: i32,
     key: i32,
     tongue: Tongue,
-    secret: bool,
+    secret: Option<Lang>,
     wait: [[f32; HOP]; WAIT],
     open: f32,
     tail: usize,
@@ -220,18 +220,19 @@ pub struct Mouth {
 impl Mouth {
     pub fn new(rate: f64, seed: u32) -> Self {
         Mouth {
-            down: Down::new(rate), raw: vec![], low: Biquad::high(80.0, 0.7), gain: 2.0, floor: -60.0, hang: 0, key: 0, tongue: Tongue::new(seed), secret: false,
+            down: Down::new(rate), raw: vec![], low: Biquad::high(80.0, 0.7), gain: 2.0, floor: -60.0, hang: 0, key: 0, tongue: Tongue::new(seed, Lang::Angels), secret: None,
             wait: [[0.0; HOP]; WAIT], open: 0.0, tail: 0, frame: vec![], enc: Encoder::new(), burst: seed as u8, seq: 0, live: false, level: 0.0,
         }
     }
-    /// talk: the key is down, or the microphone is open for good. secret: speak the tongue of angels.
-    pub fn feed(&mut self, x: impl Iterator<Item = f32>, talk: bool, secret: bool, out: &mut Vec<Vec<u8>>) {
+    /// talk: the key is down, or the microphone is open for good. secret: the tongue to speak instead.
+    pub fn feed(&mut self, x: impl Iterator<Item = f32>, talk: bool, secret: Option<Lang>, out: &mut Vec<Vec<u8>>) {
         if secret != self.secret {
             // at once, in the middle of a word if need be: what was not sent yet is dropped
             self.frame.clear();
             self.finish(out);
             self.wait = [[0.0; HOP]; WAIT];
             (self.secret, self.tail, self.open) = (secret, 0, 0.0);
+            if let Some(l) = secret { self.tongue.speak_in(l) }
         }
         let mut raw = std::mem::take(&mut self.raw);
         self.down.run(x, &mut raw);
@@ -259,7 +260,7 @@ impl Mouth {
         x.iter_mut().for_each(|v| *v = soft(*v * self.gain));
         let mut y = [0f32; HOP];
         let sound;
-        if self.secret {
+        if self.secret.is_some() {
             self.tongue.run(&x, on, &mut y);
             sound = on || self.tongue.sounding();
         } else {
@@ -291,7 +292,7 @@ impl Mouth {
     }
     fn send(&mut self, flags: u8, out: &mut Vec<Vec<u8>>) {
         self.frame.resize(FRAME, 0.0);
-        let mut b = vec![flags | if self.secret { TONGUE } else { 0 } | self.burst << 2];
+        let mut b = vec![flags | if self.secret.is_some() { TONGUE } else { 0 } | self.burst << 2];
         b.extend(self.seq.to_le_bytes());
         if self.enc.run(self.frame.as_slice().try_into().unwrap(), &mut b) {
             out.push(b);
@@ -308,7 +309,7 @@ impl Mouth {
 }
 
 // ---------------------------------------------------------------- the listener's side
-/// The hall that the tongue of angels brings along: the voice doubled a little beside itself, its octave above, and a
+/// The hall that another tongue brings along: the voice doubled a little beside itself, its octave above, and a
 /// long soft echo of both. Made where it is heard, so it costs nothing on the line.
 struct Hall {
     past: [f32; 2048],
@@ -385,6 +386,11 @@ pub struct Ear {
     ripe: std::collections::VecDeque<f32>,
     fade: f32,
     foreign: bool,
+    pub all: bool, // the listener wants everybody in Aramaic
+    turned: bool,  // so this sentence, which came plain, is changed here
+    tongue: Option<Box<Tongue>>, // made with the first such sentence. It knows the speaker's voice
+    rest: usize,   // hops of it still to come after the last packet
+    seed: u32,
     pub count: Count,
     pub level: f32,
     half: [f32; 32],
@@ -400,12 +406,18 @@ pub struct Ear {
 }
 const LEAST: usize = 960; // 60 ms
 const LONGEST: usize = 3840;
+const REST: usize = 40; // hops
 impl Ear {
     pub fn new(seed: u32) -> Self {
         Ear {
-            dec: Decoder::new(), bridge: Bridge { last: [0.0; 800], round: vec![], at: 0, gain: 0.0 }, box_: BTreeMap::new(), later: vec![], burst: -1, next: 0, end: -1, going: false, wait: 0, want: LEAST, gaps: 0, ripe: Default::default(), fade: 0.0, foreign: false, count: Count::default(), level: 0.0, half: [0.0; 32],
+            dec: Decoder::new(), bridge: Bridge { last: [0.0; 800], round: vec![], at: 0, gain: 0.0 }, box_: BTreeMap::new(), later: vec![], burst: -1, next: 0, end: -1, going: false, wait: 0, want: LEAST, gaps: 0, ripe: Default::default(), fade: 0.0, foreign: false, all: false, turned: false, tongue: None, rest: 0, seed, count: Count::default(), level: 0.0, half: [0.0; 32],
 hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biquad::low(2300.0, 0.6)], dice: Dice::new(seed), breeze: Biquad::band(600.0, 500.0), gust: [600.0, 0.5, 0.0], echo: vec![0.0; 2720], echo_at: 0, tail: 0,
         }
+    }
+    /// As new, for whoever speaks again after a long pause. What the tongue has learnt about the voice stays, and so does its phrase.
+    pub fn again(&mut self) {
+        let (seed, all, tongue) = (self.seed, self.all, self.tongue.take());
+        *self = Ear { all, tongue, ..Ear::new(seed) };
     }
     pub fn push(&mut self, b: &[u8]) -> bool {
         if !sane(b) {
@@ -424,6 +436,7 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
             self.box_.clear();
             (self.burst, self.next, self.end, self.going, self.wait, self.gaps) = (burst, seq, -1, false, 0, 0);
             self.foreign = b[0] & TONGUE != 0;
+            self.turned = self.all && !self.foreign;
         }
         if !self.going && seq < self.next {
             self.next = seq;
@@ -440,7 +453,7 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
         true
     }
     pub fn speaking(&self) -> bool {
-        self.going || !self.ripe.is_empty()
+        self.going || !self.ripe.is_empty() || self.rest > 0
     }
     pub fn busy(&self) -> bool {
         self.speaking() || !self.box_.is_empty() || self.tail > 0 || self.hall.rings()
@@ -460,24 +473,29 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
                 self.dec.reset();
                 self.bridge.round.clear();
                 self.bridge.last = [0.0; 800];
-                self.fade = 0.0;
+                if self.rest == 0 || !self.turned { self.fade = 0.0 } // else the end of the last word is still sounding
+                self.rest = 0;
                 self.want = (self.want - 40).max(LEAST); // a calm line earns a shorter wait
             }
         }
         while self.going && self.ripe.len() < out.len() {
             self.step();
         }
+        while !self.going && self.rest > 0 && self.ripe.len() < out.len() {
+            self.rest = if self.turn(&[0.0; HOP], false) || self.rest > REST - 2 * LAG { self.rest - 1 } else { 0 };
+        }
         let mut e = 0.0;
         for o in out.iter_mut() {
             let v = self.ripe.pop_front();
-            self.fade = if self.going || self.ripe.len() > 80 { (self.fade + 0.0125).min(1.0) } else { (self.fade - 0.0125).max(0.0) };
+            self.fade = if self.going || self.rest > 0 || self.ripe.len() > 80 { (self.fade + 0.0125).min(1.0) } else { (self.fade - 0.0125).max(0.0) };
             *o = v.unwrap_or(0.0) * self.fade;
             e += *o * *o;
         }
         let l = (e / out.len().max(1) as f32).sqrt();
         self.level = l.max(self.level * 0.8);
-        if self.foreign || self.hall.rings() {
-            let k = self.foreign as i32 as f32;
+        let sung = self.foreign || self.turned;
+        if sung || self.hall.rings() {
+            let k = sung as i32 as f32;
             out.iter_mut().for_each(|v| *v = self.hall.run(*v * k, *v));
         }
     }
@@ -516,7 +534,24 @@ hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biq
             }
             self.over();
         }
+        if self.turned {
+            for h in y.chunks_exact(HOP) {
+                let e = h.iter().map(|v| v * v).sum::<f32>() / HOP as f32;
+                self.turn(h.try_into().unwrap(), e > 4e-6);
+            }
+            self.rest = REST;
+        } else {
+            self.ripe.extend(y);
+        }
+    }
+    /// Another 10 ms through the tongue. Is it still sounding?
+    fn turn(&mut self, x: &[f32; HOP], on: bool) -> bool {
+        let seed = self.seed;
+        let t = self.tongue.get_or_insert_with(|| Box::new(Tongue::new(seed, Lang::Aramaic)));
+        let mut y = [0f32; HOP];
+        t.run(x, on, &mut y);
         self.ripe.extend(y);
+        t.sounding()
     }
     fn over(&mut self) {
         if self.end == self.next as i32 || self.next == u16::MAX {
@@ -580,11 +615,11 @@ impl NativeMouth {
     fn at(rate: f64, seed: i64) -> Gd<Self> {
         Gd::from_object(Self { m: Mouth::new(rate.clamp(8000.0, 384000.0), seed as u32) })
     }
-    /// Sound from the microphone in, packets out.
+    /// Sound from the microphone in, packets out. tongue: 0 plain, 1 of angels, 2 Aramaic.
     #[func]
-    fn feed(&mut self, x: PackedVector2Array, talk: bool, secret: bool) -> Array<PackedByteArray> {
+    fn feed(&mut self, x: PackedVector2Array, talk: bool, tongue: i64) -> Array<PackedByteArray> {
         let mut out = vec![];
-        self.m.feed(x.as_slice().iter().map(|v| if v.x.is_finite() && v.y.is_finite() { (v.x + v.y) * 0.5 } else { 0.0 }), talk, secret, &mut out);
+        self.m.feed(x.as_slice().iter().map(|v| if v.x.is_finite() && v.y.is_finite() { (v.x + v.y) * 0.5 } else { 0.0 }), talk, match tongue { 1 => Some(Lang::Angels), 2 => Some(Lang::Aramaic), _ => None }, &mut out);
         out.iter().map(|b| PackedByteArray::from(b.as_slice())).collect()
     }
     #[func]
@@ -608,6 +643,16 @@ impl NativeEar {
     #[func]
     fn at(seed: i64) -> Gd<Self> {
         Gd::from_object(Self { e: Ear::new(seed as u32), far: PackedVector2Array::new() })
+    }
+    /// As new, but with the voice still known. See `Ear::again`.
+    #[func]
+    fn again(&mut self) {
+        self.e.again();
+    }
+    /// From the next sentence on: whoever speaks plainly is heard in Aramaic.
+    #[func]
+    fn aramaic(&mut self, on: bool) {
+        self.e.all = on;
     }
     #[func]
     fn sane(b: PackedByteArray) -> bool {
@@ -677,7 +722,7 @@ mod tests {
             s * 0.12 * (0.55 - 0.45 * (TAU * 4.0 * t).cos())
         }).collect()
     }
-    fn say(m: &mut Mouth, x: &[f32], key: bool, secret: bool) -> Vec<Vec<u8>> {
+    fn say(m: &mut Mouth, x: &[f32], key: bool, secret: Option<Lang>) -> Vec<Vec<u8>> {
         let mut out = vec![];
         x.chunks(800).for_each(|c| m.feed(c.iter().copied(), key, secret, &mut out));
         out
@@ -700,12 +745,12 @@ mod tests {
     }
     #[test]
     fn a_voice_arrives_plain_and_in_the_tongue_of_angels() {
-        for secret in [false, true] {
+        for secret in [None, Some(Lang::Angels), Some(Lang::Aramaic)] {
             let mut m = Mouth::new(48000.0, 3);
             let mut p = say(&mut m, &talk(4.0), true, secret);
             p.extend(say(&mut m, &[0.0; 48000], true, secret));
             assert!((95..120).contains(&p.len()), "{} packets", p.len());
-            assert!(p.iter().all(|b| sane(b) && (b[0] & TONGUE != 0) == secret));
+            assert!(p.iter().all(|b| sane(b) && (b[0] & TONGUE != 0) == secret.is_some()));
             let bytes = p.iter().map(|b| b.len()).sum::<usize>() / p.len();
             assert!((40..110).contains(&bytes), "{bytes} bytes");
             let mut e = Ear::new(1);
@@ -716,20 +761,44 @@ mod tests {
             assert!(y.iter().all(|v| v.abs() <= 1.0) && !e.busy());
         }
     }
+    /// A listener who wants Aramaic gets it from whoever speaks plainly: 60 ms later, to the last syllable, as loud, and silent at the end.
+    #[test]
+    fn a_listener_can_have_everybody_in_aramaic() {
+        let mut m = Mouth::new(48000.0, 3);
+        let mut p = say(&mut m, &talk(4.0), true, None);
+        p.extend(say(&mut m, &[0.0; 48000], true, None));
+        let plain = hear(&mut Ear::new(1), &p, |_| false);
+        let mut e = Ear::new(1);
+        e.all = true;
+        let y = hear(&mut e, &p, |i| i % 11 == 5);
+        let k = loud(&y[8000..56000]) / loud(&plain[8000..56000]);
+        assert!((0.5..2.0).contains(&k), "{k} times as loud");
+        assert!(!e.foreign && e.turned && !e.busy() && y.iter().all(|v| v.abs() <= 1.0));
+        // the tongue remembers the voice when they speak again after a pause
+        let had = e.tongue.as_ref().unwrap().known();
+        e.again();
+        assert!(had > 10.0 && e.all && e.tongue.as_ref().unwrap().known() == had && e.burst == -1);
+        // what comes changed already is left alone
+        let mut m = Mouth::new(48000.0, 3);
+        let p = say(&mut m, &talk(2.0), true, Some(Lang::Angels));
+        let (a, mut e) = (hear(&mut Ear::new(1), &p, |_| false), Ear::new(1));
+        e.all = true;
+        assert!(hear(&mut e, &p, |_| false) == a && e.tongue.is_none());
+    }
     #[test]
     fn silence_and_a_key_that_is_up_send_nothing() {
         let mut m = Mouth::new(44100.0, 3);
-        assert!(say(&mut m, &talk(2.0), false, false).is_empty());
+        assert!(say(&mut m, &talk(2.0), false, None).is_empty());
         let mut d = Dice::new(5);
         let hiss: Vec<f32> = (0..96000).map(|_| d.noise() * 0.001).collect();
-        assert!(say(&mut m, &hiss, true, false).is_empty());
+        assert!(say(&mut m, &hiss, true, None).is_empty());
     }
     #[test]
     fn the_switch_of_tongues_is_immediate() {
         let mut m = Mouth::new(48000.0, 3);
         let x = talk(3.0);
-        let a = say(&mut m, &x[..60000], true, false);
-        let b = say(&mut m, &x[60000..], true, true);
+        let a = say(&mut m, &x[..60000], true, None);
+        let b = say(&mut m, &x[60000..], true, Some(Lang::Angels));
         assert!(a.iter().all(|b| b[0] & TONGUE == 0));
         assert!(b[0][0] & LAST != 0, "the plain burst ends");
         assert!(b.len() > 20 && b[1..].iter().all(|b| b[0] & TONGUE != 0));
@@ -738,7 +807,7 @@ mod tests {
     #[test]
     fn lost_packets_are_bridged() {
         let mut m = Mouth::new(48000.0, 3);
-        let p = say(&mut m, &talk(6.0), true, false);
+        let p = say(&mut m, &talk(6.0), true, None);
         let whole = hear(&mut Ear::new(1), &p, |_| false);
         let mut e = Ear::new(1);
         let y = hear(&mut e, &p, |i| i % 10 == 7);
@@ -756,7 +825,7 @@ mod tests {
     #[test]
     fn packets_out_of_order_are_sorted() {
         let mut m = Mouth::new(48000.0, 3);
-        let mut p = say(&mut m, &talk(3.0), true, false);
+        let mut p = say(&mut m, &talk(3.0), true, None);
         (4..p.len() - 1).step_by(6).for_each(|i| p.swap(i, i + 1));
         let mut e = Ear::new(1);
         hear(&mut e, &p, |_| false);
@@ -765,8 +834,9 @@ mod tests {
     #[test]
     fn rubbish_is_harmless() {
         let mut m = Mouth::new(48000.0, 3);
-        let p = say(&mut m, &talk(3.0), true, true);
+        let p = say(&mut m, &talk(3.0), true, Some(Lang::Aramaic));
         let mut e = Ear::new(1);
+        e.all = true;
         assert!(!e.push(&[]) && !e.push(&[1, 2]) && !e.push(&[0; 2000]) && !e.push(&[7; 40]));
         let n: usize = std::env::var("FUZZ").ok().and_then(|x| x.parse().ok()).unwrap_or(4000);
         let mut s = 1u32;

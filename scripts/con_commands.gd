@@ -98,7 +98,7 @@ const NAMES := {scale = "mat_viewportscale", target = "mat_dynres_target", gen =
 	shadow = "r_shadows", shadow_dist = "r_shadowdist", glow = "mat_bloom", view = "r_farz", lod = "r_lodscale", sand = "r_ground", meadow = "cl_detaildist", soft = "mat_depthfeather_enable", crowd = "r_people",
 	fov = "fov", eyes = "cl_firstperson", cab = "cl_firstperson_vehicle", ui = "hud_scaling", pranked = "cl_pranks", hush = "snd_mute_losefocus", console = "con_enable",
 	sens = "sensitivity", invert = "m_invert", pad_sens = "joy_sensitivity", pad_invert = "joy_inverty", pad_zone = "joy_deadzone", pad_buzz = "cl_rumblescale", pad_face = "joy_labels",
-	master = "volume", music = "snd_musicvolume", voice = "voice_enable", voice_vol = "voice_scale", mic = "voice_device", tongue = "voice_tongue"}
+	master = "volume", music = "snd_musicvolume", voice = "voice_enable", voice_vol = "voice_scale", mic = "voice_device", tongue = "voice_tongue", aramaic = "voice_aramaic"}
 const GROUPS := {Display = "mat_", Lighting = "r_", World = "r_", Game = "cl_", Controls = "joy_", Sound = "snd_"}
 static var kept := {}                  ## name of a variable -> the setting that keeps it, so that no file has to
 static func named(k: String) -> String: return NAMES.get(k, GROUPS.get(Settings.DEFS[k][1], "cl_") + k)

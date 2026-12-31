@@ -16,6 +16,7 @@ const ALL := [
 		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
 		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
 		["Feasts", "Whoever eats at the same table runs faster and strikes harder for a while, and longer with every guest."],
+		["Caverns below the rock", "Research steelwork, mark out a shaft and dig it together with your picks. Sapphire and onyx lie down there, and it is dark."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Hold Space to hop", "No timing any more. Turning in the air still wins speed."],
 		["A dash instead of the roll", "Now on Ctrl. 8 m any way you walk, also once in the air."],

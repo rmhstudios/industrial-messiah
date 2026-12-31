@@ -73,6 +73,11 @@ def gear(n):
         for q in range(7): z = .36-q*.082; M.box('white', (.115-.008*q+(.045 if q == 0 else .015 if q == 1 else 0),0,z), (.13-.006*q,.085,.066), (1,1), (0,4*q-10,0), .016)
         for q in range(3): M.box('white', (.150-.010*q,0,-.495-.046*q), (.10,.05,.036), (1,1), (0,28+10*q,0), .012)
         M.tube('leather', [(-.012-.022*q/8,0,-.40+q*.034) for q in range(9)], .112, 16); [M.tube('cloth2', [(-.013-.020*q/4+.118*cos_(k*15),.118*sin_(k*15),-.38+q*.058+.012*sin_(k*15)) for k in range(25)], .012, 7) for q in range(5)]
+    elif n == 'gear_ephod':   # Exodus 28: a breastplate with twelve stones between two onyx clasps
+        flat('sail', [(-.44,-.56),(.44,-.56),(.40,.42),(.24,.62),(-.24,.62),(-.40,.42)], .06, (0,-.05,0), .02); flat('gild', [(-.34,-.36),(.34,-.36),(.34,.38),(-.34,.38)], .05, (0,.01,0), .015); flat('scarlet', [(-.46,-.56),(.46,-.56),(.46,-.46),(-.46,-.46)], .08, (0,-.04,0), .01)
+        for r in range(4):
+            for c in range(3): M.ball(('water','lilac','copper','stem')[(r*2+c) % 4], ((c-1)*.21,.045,.28-r*.18), .075, (1.1,.6,.95), 12)
+        for s in (-1,1): M.ball('dark', (s*.31,.03,.56), .10, (1,.6,1), 14); M.lathe('gild', (s*.31,-.01,.56), [(.10,-.03),(.13,0),(.10,.03)], 18, rot=(90,0,0)); M.tube('gild', [(s*.31,.03,.47),(s*.335,.04,.42),(s*.32,.04,.37)], .016, 6)
     elif n == 'gear_bells':   # three on their ring, see eden.py
         from eden import jingle; jingle(M, 6)
     else:   # a shepherd's crook

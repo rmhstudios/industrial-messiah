@@ -183,6 +183,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits, or fills one of them first. |
 | <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides. |
 | <img src="../../assets/icons/tunnel.png" width="48" alt=""> | **Burrow** | 1×1 | 6 iron plate, 1 gearset |  | 80 | [Eyes and burrows](research.md), 3 | Place two in a line, up to 6 tiles apart. Items pass underneath. |
+| <img src="../../assets/icons/hoist.png" width="48" alt=""> | **Hoist** | 1×1 | 6 fireforged steel, 6 gearset |  | 120 | [Fireforged steel](research.md), 4 | Lifts what a stream brings it out of the caverns, 300 items a minute. Its upper end stands straight above. |
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |
 | <img src="../../assets/icons/silo.png" width="48" alt=""> | **Granary** | 3×3 | 60 iron plate, 10 gearset |  | 500 | [Granaries](research.md), 2 | +1500 company storage for every item. |
@@ -200,6 +201,8 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/shaft.png" width="48" alt=""> | **Shaft** | 2×2 | 40 iron plate, 10 gearset |  | 600 | [Fireforged steel](research.md), 4 | The way into the caverns. Once it is marked out, all of you dig it with the pick. |
+| <img src="../../assets/icons/pillar.png" width="48" alt=""> | **Pillar** | 1×1 | 6 iron plate |  | 300 | [Fireforged steel](research.md), 4 | Holds up the rock within 7 m. |
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
 | <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. |

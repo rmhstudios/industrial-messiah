@@ -7,6 +7,8 @@ Serpents and raiders are what wears you down. Dying costs you the pack you carry
 
 You have 100 health. Six seconds after the last hit it comes back at 6 a second. On living [land](land.md) you also heal 1 a second, even right after a blow.
 
+In the [caverns](caverns.md) the air is bad far from a shaft, and dug rock without a pillar comes down on you.
+
 Falling never hurts, from any height. A hard landing only breaks a tablet in your hands.
 
 Guard, dash and the halo are on the [Combat](combat.md) page.

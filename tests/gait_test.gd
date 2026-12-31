@@ -305,6 +305,17 @@ func test_gait_hands() -> void:
 	keys([KEY_A]); go(0.6); ok(p.clings() and Vector2(p.pos.x - at.x, p.pos.z - at.z).length() > 1.0 and absf(p.pos.y - at.y) < 0.3, "sideways: %s" % (p.pos - at)); p.gait.spend(-9.0); at = p.pos; keys([KEY_S]); go(0.4); ok(p.pos.y < at.y - 0.7, "down: %.2f" % (p.pos.y - at.y)); go(6.0, 60.0, func(_t): return p.grounded); ok(p.grounded and not p.clings(), "onto the ground")
 	up.call(); keys([]); p.command("jump"); ok(not p.clings() and p.vel.dot(out) > 4.0 and p.vel.y > 6.0, "a leap off it: %s" % p.vel); up.call(); keys([KEY_C]); go(0.1); ok(not p.clings(), "let go")
 	up.call(); p.act = 0; p.pace = 0.5; go(0.1); ok(not p.clings(), "nobody climbs who is heavy"); close()
+## The walls of the caverns are there to be dug: the hands take no hold of them, neither walking into them nor at a leap.
+func test_gait_below() -> void:
+	open(); var halls: Array = Array(w.terrain.nat.halls()).slice(0, 3); var walls := 0; var held_ := 0; var rose := 0.0
+	for h: Vector3 in halls:
+		for i in 8:
+			var d := Vector2.from_angle(TAU * i / 8.0)
+			for jumps in [false, true]:
+				var at: Vector3 = w.terrain.at(Vector2(h.x, h.z) + d * h.y * 0.5); put(at, atan2(-d.x, -d.y)); keys([KEY_W, KEY_SPACE] if jumps else [KEY_W]); var x := {on = 0}
+				go(4.0, 60.0, func(t: float): x.on += int(p.clings()); if jumps and fmod(t, 1.0) < 0.016: p.command("jump"))
+				held_ += x.on; walls += int(w.terrain.nat.wall(p.pos, Gd.climb_reach, Gd.climb_from).w > 0.0); if not jumps: rose = maxf(rose, p.pos.y - at.y)
+	ok(walls > 20, "up against the rock %d times of 48" % walls); ok(held_ == 0, "no hold in it: %d" % held_); print("  rose %.1f m at most" % rose); close()
 ## What is built takes a leap at it, the held key and breath.
 func test_gait_grip() -> void:
 	open(); var at := dry(); var t := Factory.tile(at) - Vector2i(0, 8); var b := box("silo", t); var top := 0.0; var mid := Vector3(b.center().x, at.y, b.center().y + b.size + 1.0)

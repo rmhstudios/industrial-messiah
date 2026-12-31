@@ -209,11 +209,12 @@ func test_full() -> void:
 func _tap(g: Node) -> Dictionary:
 	var l := {msgs = [], ents = 0, people = 0, belts = 0, swift = 0, voice = 0}
 	g.message.connect(func(m, d): l.msgs.append([m, d])); g.ents.connect(func(_a, _b, _c, _d): l.ents += 1); g.people.connect(func(_a): l.people += 1); g.belts.connect(func(_a): l.belts += 1); g.swift.connect(func(_a, _b): l.swift += 1); g.voice.connect(func(_a, _b): l.voice += 1); return l
+## sec: by the wall and by the clock of the game, whichever takes longer. What fades goes by pictures, 60 to a second, and a busy machine makes fewer.
 func _within(sec: float, f: Callable) -> bool:
-	var end := Time.get_ticks_msec() + int(sec * 1000)
-	while Time.get_ticks_msec() < end:
+	var end := Time.get_ticks_msec() + int(sec * 1000); var left := int(sec * 60)
+	while Time.get_ticks_msec() < end or left > 0:
 		if f.call(): return true
-		await get_tree().process_frame
+		left -= 1; await get_tree().process_frame
 	return false
 ## ENet throws away what is not reliable as soon as the round trip gets uneven, and here that is the length of a picture: up to 97 of 100 were gone,
 ## for as long as the test ran. So these lines never slow down. Otherwise nothing comes, or what must not come seems to be held back.

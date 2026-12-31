@@ -381,7 +381,7 @@ def ships(s):   # two gardens of two players who are never asked whether the oth
     eve('send', 'ship_answer', [v['id'], v['rev'], 'end', {}, {}]); s.till(lambda: see(adam)['storage']['wire'] == 1000, 40, 'sent back: all of it is in his stores again'); s.till(lambda: not s.site.ships, 40, 'and forgotten')
     # the save that knew of the last ship is undone: a copy of the world is opened
     adam('send', 'ship_send', [to, dict(wire=100), {}]); v = s.till(lambda: mine(eve, 'to'), 40, 'another gift'); s.till(lambda: mine(eve, 'to')['wait'] == 0, 20, 'there'); v = mine(eve, 'to'); eve('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: not s.site.ships, 60, 'taken'); s.ok(total('wire') == 2000 and total('plate') == 2000 and total('glass') == 2000, 'all is still there once')
-    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; time.sleep(8); s.site.down = False; s.ok(see(adam)['trouble'] != '', 'no line, and the window says so'); s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
+    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; s.till(lambda: see(adam)['trouble'] != '', 40, 'no line, and the window says so'); s.site.down = False; s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
 
 def away(s):
     adam, eve = s.crew('Adam', 'Eve'); s.ok(adam('local', 'Old garden') == '', 'a garden of his own'); adam('build', 'belt1', 12, 12); time.sleep(0.5); old = adam('state'); adam('stop')

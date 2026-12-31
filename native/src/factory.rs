@@ -16,9 +16,9 @@ const WHILE: f32 = 100.0; // ticks over which the flow of a stream is told
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Grower, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Grower, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Temple, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "grower" => Grower, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "grower" => Grower, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, "temple" => Temple, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 5 }
     /// Two of them with nothing between that anybody sees: a burrow goes along the ground, a hoist up out of the caverns.
     fn pair(self) -> bool { matches!(self, Kind::Tunnel | Kind::Hoist) }
@@ -39,9 +39,12 @@ struct Mach {
     slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
     acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32, prey: f32, lure: f32, safe: bool, group: u8,
     air: f32, pace: f32, gift: f32, luck: f32, hinder: f32,
+    want: Vec<i32>, // what a temple still takes of each item. Empty for everything else
     raised: bool,
 }
 impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> bool { self.hinder == 0.0 }
+    /// One more for the temple, if it still wants any. So nothing that comes by stream is ever too much.
+    fn brought(&mut self, item: usize) -> bool { let Some(w) = self.want.get_mut(item).filter(|w| **w > 0) else { return false }; *w -= 1; self.inv[item] += 1; self.total += 1; true }
     /// Takes what one piece needs and begins it, if everything is there, `no` of it is forbidden and there is room for more.
     fn begin(&mut self, rc: &Recipe, no: &[bool], dt: f32) -> bool {
         let lacks = rc.input.iter().any(|q| no[q.0 as usize] || self.inv[q.0 as usize] < q.1); if lacks { self.idle += dt; }
@@ -193,6 +196,7 @@ impl NativeFactory {
             Kind::Hub => { if self.storage[it] >= self.cap { return false; } self.storage[it] += 1; true }
             Kind::Crate | Kind::Seller => { if m.total >= m.cap { return false; } m.inv[it] += 1; m.total += 1; true }
             Kind::Stop => { if m.total >= m.cap || m.acc < 1.0 { return false; } m.acc -= 1.0; m.inv[it] += 1; m.total += 1; true }
+            Kind::Temple => m.brought(it),
             Kind::Burner | Kind::Supplied => { if item != m.burn || m.inv[it] >= 20 { return false; } m.inv[it] += 1; true }
             _ => false,
         }
@@ -320,7 +324,7 @@ impl NativeFactory {
         let i = s as usize; self.slow[i] = 1.0; self.first[i] = EVEN; self.pick[i] = Pick::default(); self.meter[i] = Meter::default(); self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.bare() {
             self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0) });
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0, want: vec![], group: 1, raised: n.get(11).is_some_and(|v| *v > 0.0) });
         }
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
@@ -439,6 +443,8 @@ impl NativeFactory {
     }
     /// A port leaves this many of its item in the hub.
     #[func] fn set_keep(&mut self, id: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].cap = n.max(0) as i32; } }
+    /// How many of each item a temple takes from streams from now on, besides what already lies there for `fetch`.
+    #[func] fn set_want(&mut self, id: i64, n: PackedInt32Array) { if let Some(m) = self.mach(id) { if self.b[self.m[m].slot as usize].kind == Kind::Temple { self.m[m].want = dict_vec(&n, self.items); } } }
     /// All of it asks for so many times the power.
     #[func] fn draw_by(&mut self, f: f32) { self.dearer = f - 1.0; }
     /// How much faster whatever is raised above the first tier crafts and digs.
@@ -575,5 +581,8 @@ mod tests {
         let mut d = full(); assert!(d.begin(&dry, &no, 0.1) && d.busy); assert_eq!(d.inv, [0, 10, 8, 0]);
         no[WATER as usize] = false; assert!(m.begin(&wet, &no, 0.1)); assert_eq!(m.inv, [0, 9, 8, 0]);
         let mut f = full(); f.out[OUT] = 4; assert!(!f.begin(&dry, &no, 0.1)); assert_eq!(f.idle, 0.0, "no room is not hunger");
+    }    #[test] fn temple_takes_what_it_wants() {
+        let mut m = Mach { inv: vec![0; 4], ..Default::default() }; assert!(!m.brought(1), "nothing was asked for"); m.want = vec![0, 2, 0, -3];
+        assert!(m.brought(1) && m.brought(1) && !m.brought(1) && !m.brought(2) && !m.brought(3) && !m.brought(99)); assert_eq!((m.inv, m.total, m.want), (vec![0, 2, 0, 0], 2, vec![0, 0, 0, -3]));
     }
 }

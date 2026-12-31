@@ -67,6 +67,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
+	temple = "res://scripts/client/features/temple.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",

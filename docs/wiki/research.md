@@ -101,6 +101,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Servants of clay** | 160,000 | 600 water, 200 circuit, 40 heavy frame | Potter's house. Build a potter's house and wake them there. |
+| 9 | **Temple of Solomon** | 160,000 | 500 fireforged steel, 1,000 iron plate | Temple of Solomon. A house to build for many hours. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |

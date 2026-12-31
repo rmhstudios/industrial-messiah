@@ -128,7 +128,7 @@ func windows() -> void:
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
-	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await in_menu("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await herd(hud); await plans(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("View and Y: everything on screen", hud.root.visible and hud.whole()); await chord("y"); check("again: interface away", not hud.root.visible); await chord("y")
 
 ## The chronicle and one page of it: B takes away the page first, then the window.
@@ -147,6 +147,15 @@ func herd(hud) -> void:
 	var f := w.feature("beasts"); var b: Beasts = Net.sim.parts.beasts; b.asks.lamb = [w.my_id, 40.0]; hud.close(); await wait(0.2); f._open("lamb"); await frames(3); check("a name is written with the controller", f.open_ and Pad.typing()); await press("a"); await press("start"); await wait(0.3); check("too short: the field stays, and can be used", f.open_ and Pad.root() == f.plate and f.plate.is_ancestor_of(Pad.at)); await go(f.edit.text, "left"); await press("a"); check("the letters again", Pad.typing()); await press("a"); await press("start"); await wait(0.3)
 	check("named: %s" % [b.given], b.given.has("lamb") and not f.open_ and w.player.control and Pad.root() == null); b.asks.hart = [w.my_id, 40.0]; f._open("hart"); await frames(3); await press("b"); await wait(0.3); check("B lets go of it", not f.open_ and w.player.control and not Pad.typing() and not b.asks.has("hart"))
 	await press("start"); await wait(0.2); check("Beasts", await in_menu("Beasts", "Journal")); await press("a"); await wait(0.4); check("opens", hud.tab == "beasts" and Pad.at != null); check("reach the button", await go("Take the name away")); await press("a"); await wait(0.4); check("the name is gone", b.given.is_empty() and hud.tab == "beasts"); await press("b"); check("B closes the beasts", hud.win == null and w.player.control)
+
+## The plans of the temple: a gift, the pack and the pilgrims by the highlight alone.
+func plans(hud) -> void:
+	var s := Net.sim; var t: Temple = s.parts.temple; var f := w.feature("temple"); var was: Vector3 = w.player.pos; var b := Stage.temple(s); if b == null: check("room for the temple", false); return
+	t.stage = 1; t.given = ["feet"]; t._look(); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); f.hello(t.state()); var d := Temple.desk(b); w.player.pos = w.terrain.at(d + (d - b.center()).normalized() * 2.0); s.players[w.my_id].pos = w.player.pos; s.players[w.my_id].pack = {gear = 7}; w.my_stat()[3] = {gear = 7}
+	hud.open("temple"); await wait(0.3); var on := func(what: String) -> bool: return is_instance_valid(Pad.at) and Pad.at.get_meta("what", "") == what
+	check("the plans open on what one came for: %s" % words(Pad.at), Pad.at != null and words(Pad.at) == "Hand over your pack"); await press("a"); await wait(0.2); check("handed over", t.have.get("gear") == 7 and s.players[w.my_id].pack.is_empty())
+	for i in 8: if not on.call("storehouse"): await press("right" if i < 2 else "up")
+	check("the highlight gets to a gift", on.call("storehouse")); await press("a"); await wait(0.3); check("chosen, and the highlight stays there", t.next == "storehouse" and on.call("storehouse")); await press("b"); await wait(0.2); check("B closes the plans", hud.win == null); w.player.pos = was; await wait(0.2)
 
 ## What you look like, by the controller alone.
 func mirror(hud) -> void:

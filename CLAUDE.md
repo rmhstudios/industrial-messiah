@@ -148,6 +148,16 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Merged means gone.** Once the pull request is merged, delete its branch on the remote: `git push origin --delete NAME`. Look first that nothing was pushed to it after the merge.
 - **More work after the merge gets a new branch** with a name of its own, off a fresh `origin/main`: `git fetch origin main && git switch -c NAME --no-track origin/main`. Never go on with the merged one.
 
+## Tell the others
+
+Several people and their agents merge into `main`. Agents read the comments on their own pull requests, so that is where to tell them. Comment on every open pull request into `main`:
+
+- **Before a release or a large merge:** ask for a hold, say why and about how long. Do it before the last tests start. Whoever reads it merges nothing until the hold is lifted: each push to `main` cancels the build of the one before, its publishing too.
+- **Right after it:** which files of that pull request conflict now (`git merge-tree --write-tree --name-only origin/main BRANCH`), what was renamed or taken out, and the new `Data.VERSION`, `Sim.FORMAT` and `Net.WIRE`.
+- **When merging is clear again.**
+
+Look for such comments on your own pull request before you merge it. An ordinary small merge needs none.
+
 ## Who does the work
 
 - **Opus plans and orchestrates.** It reads the code, writes the plan, splits the work, checks what comes back and commits.

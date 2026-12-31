@@ -1,16 +1,11 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first.
-## What players should hear of goes into the row "next", each on a line of its own and in its place by the alphabet: at the end every new one would be in the
-## way of the others. That row always stays on top, and a release does not touch it: when a game is built, tools/ci/news.py sorts what is in it into the versions
-## it came out with. What is in none yet is called "latest" in the pre-release.
+## What is new since 0.6.2 lies in scripts/news/, one file for each: its name on the first line, below it the text, if it needs one. A release touches none of them:
+## when a game is built, tools/ci/news.py puts them in here, sorted into the versions they came out with. What is in none yet is called "latest" in the pre-release.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["next", [
-		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
-		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
-	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],
 		["Climb cliffs and walls", "Walk into a cliff, or jump at a wall and hold Space. It takes stamina, which rock gives back while you hang still. Space leaps off, C lets go."],
@@ -198,7 +193,8 @@ const ALL := [
 	]],
 ]
 
-## The rows as the menu shows them. In a game that is not built but run from the repository, "next" goes under the present number once that is out.
-static func rows(all: Array = ALL, version: String = Data.VERSION) -> Array:
-	var named := all.any(func(q): return q[0] == version)
-	return all.filter(func(q): return not q[1].is_empty()).map(func(q): return [version, q[1]] if q[0] == "next" and not named else q)
+## The rows as the menu shows them. A game that is not built but run from the repository reads scripts/news/ itself. Under "next", or the present number once that is out.
+static func rows(all: Array = ALL, version: String = Data.VERSION, dir := "res://scripts/news") -> Array:
+	var new := []; for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():
+		if f.ends_with(".txt"): var t := FileAccess.get_file_as_string(dir + "/" + f).strip_edges().split("\n"); new.append([t[0], " ".join(t.slice(1)).strip_edges()])
+	return all if new.is_empty() else [["next" if all.any(func(q): return q[0] == version) else version, new]] + all

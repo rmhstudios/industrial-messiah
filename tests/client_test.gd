@@ -288,8 +288,12 @@ func test_menu_pages() -> void:
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
 func test_news() -> void:
-	ok(News.ALL[0][0] == "next" and News.ALL.filter(func(q): return q[0] == "next").size() == 1, "one row \"next\", on top"); for q in News.ALL: ok((q[1].size() > 0 or q[0] == "next") and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
-	var a := [["next", [["Bread", ""]]], ["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.0") == a, "what is not out yet"); ok(News.rows(a, "1.0.1") == [["1.0.1", a[0][1]], a[1]], "raising the number is enough"); ok(News.rows([["next", []], a[1]], "1.0.1") == [a[1]], "a version without news has no row")
+	for q in News.rows(): ok(q[1].size() > 0 and q[1].all(func(x): return x.size() == 2 and x[0] != ""), q[0])
+	const D := "user://some_news"; DirAccess.make_dir_recursive_absolute(D); var put := func(n: String, s: String): var f := FileAccess.open(D + "/" + n, FileAccess.WRITE); f.store_string(s); f.close()
+	var a := [["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.1", D) == a and News.rows(a, "1.0.1", "res://none") == a, "a version without news has no row"); put.call("wine.txt", "Wine\nIt keeps.\n"); put.call("bread.txt", "Bread\n")
+	var n := [["Bread", ""], ["Wine", "It keeps."]]; ok(News.rows(a, "1.0.0", D) == [["next", n], a[0]], "what is not out yet: %s" % [News.rows(a, "1.0.0", D)]); ok(News.rows(a, "1.0.1", D) == [["1.0.1", n], a[0]], "raising the number is enough")
+	for f in DirAccess.get_files_at(D): DirAccess.remove_absolute(D + "/" + f)
+	DirAccess.remove_absolute(D)
 	var first := "news" if News.rows().any(func(q): return q[0] == Data.VERSION) else "home"
 	var S = Settings; var Menu_: GDScript = load("res://scripts/client/menu.gd"); var known: bool = S._known; S.temp = false
 	for t in [[true, "", first], [true, "0.0.1", first], [true, Data.VERSION, "home"], [false, "", "home"]]:

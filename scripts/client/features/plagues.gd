@@ -134,9 +134,9 @@ func stand_at(i: int) -> Vector3:
 	var b: Factory.B = w.fac.all.get(i); return w.terrain.at(b.center()) if b else Vector3.INF
 ## Those up there need no power.
 func _wick(o: Vector3, dir: Vector3) -> int:
-	var best := 0; var near := 0.7; var up := w.player.decked(); if not up and w.st.sat <= 0.3: return 0
+	var best := 0; var near := 0.7; var up := w.player.decked()
 	for i: int in _unlit:
-		if _lit.has(i) or (i < 0) != up: continue
+		if _lit.has(i) or (i < 0) != up or not up and w.fac.all.has(i) and w.fed(w.fac.all[i]) <= 0.3: continue
 		var at := stand_at(i); if not at.is_finite() or Vector2(at.x, at.z).distance_to(w.player.p2()) > D.darkness.reach: continue
 		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.darkness.reach + 2.0), at, at + Vector3.UP * PlagueView.FLAME * 1.2); var d := l[0].distance_to(l[1]); if d < near: near = d; best = i
 	return best
@@ -256,7 +256,7 @@ func line() -> String:
 	match seen.kind:
 		"frogs": var k := frogs.values().filter(func(f): return not f.head).size(); t = ["Frogs", "%d left" % k] if k else ["Frogs"]
 		"locusts": t = ["Locusts", "driven off %d of %d" % [n, D.locusts.driven]]
-		"darkness": t = ["Darkness", "lampstands lack power" if w.st.sat <= 0.3 and w.fac.count.get("lampstand", 0) > 0 else "%d of %d lampstands burn" % [n + _new(), D.darkness.stands]]
+		"darkness": t = ["Darkness", "lampstands lack power" if not w.fac.of("lampstand").is_empty() and w.fac.of("lampstand").all(func(b): return w.fed(b) <= 0.3) else "%d of %d lampstands burn" % [n + _new(), D.darkness.stands]]
 		"blood":
 			var k: int = seen.springs.size(); t = ["Blood", "%d of %d springs healed" % [range(k).filter(healed).size(), D.blood.springs]]; if wood(): t.append("%d wood" % wood())
 	t.append(UI.clock(ceilf(_left))); return "   ·   ".join(t)

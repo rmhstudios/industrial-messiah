@@ -9,6 +9,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
+		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

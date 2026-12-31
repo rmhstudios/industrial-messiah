@@ -26,7 +26,7 @@ Open the map and switch on *Land* to see where it lives. The window of a machine
 
 ## What withers it
 
-- **Buildings that draw power.** Close to one the land loses up to 80 %. The bigger it is, the further it reaches: 20 m from the middle for 2 × 2 tiles, 25 m for 3 × 3, 30 m for 4 × 4, 40 m for 6 × 6. Dew lilies and lampstands do no harm. Neither do wind flowers, great sunflowers, burning bushes and pillars of fire.
+- **Buildings that draw power.** Close to one the land loses up to 80 %. The bigger it is, the further it reaches: 15 m from the middle for one tile, 20 m for 2 × 2 tiles, 25 m for 3 × 3, 30 m for 4 × 4, 40 m for 6 × 6. Dew lilies and lampstands do no harm. Neither do wind flowers, great sunflowers, burning bushes and pillars of fire.
 - **Harvesters that dig.** 15 m round them, 34 m for the giants.
 - **Emptied fields.** A field without manna is withered until its manna comes back.
 - **All the manna you ever took.** The more of the garden's manna is gone, the more the whole land wears, some patches before others.
@@ -35,7 +35,7 @@ Land dies in 4 minutes and takes 10 minutes to come back once the cause is gone.
 
 ## Olive groves
 
-Research *Olive groves* at rank 4. A grove takes 2 × 2 tiles, 10 iron plates and 40 water, and no power. It heals the land fully within 10 m and less and less up to 26 m, even right beside machines. Several add up. No thorns grow within 26 m of one, and those that are there go.
+Research *Olive groves* at rank 4. A grove takes 2 × 2 tiles, 10 iron plates and 40 water, and no power. It gives the land within 10 m 60 % more life, and less and less up to 26 m. Right beside a single machine one is usually enough. Several add up. No thorns grow within 26 m of one, and those that are there go.
 
 For the thrift of living land put groves between your machines. For the speed of withered land leave them out there, and put one where the pilgrim shrines, dew lilies and wind flowers stand. [Servants of clay](servants.md) without water crack in the sun there.
 
@@ -43,9 +43,9 @@ For the thrift of living land put groves between your machines. For the speed of
 
 Thorns grow only over streams on withered land. A stream under thorns runs at half its speed.
 
-- One more grows every 4 minutes for each 100 streams that lie on withered land, and never over more than 6 % of them.
-- None grow under a roof.
-- One blow of a sword clears one, a jawbone three at once.
+- One more grows every 4 minutes for each 100 streams that lie on withered land, and never over more than 6 % of them. Fewer than 17 such streams get none.
+- None grow in a closed room, with floor, roof, walls and a door.
+- One blow of a sword or of the tool clears one, a jawbone three at once.
 - A balm of Gilead with power clears all within 24 m.
 
 ## Rivers
@@ -53,7 +53,7 @@ Thorns grow only over streams on withered land. A stream under thorns runs at ha
 About 7.5 % of the open ground lies under water.
 
 - Wading slows you, by up to 42 % where it is 1 m deep. The current pushes you along.
-- In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest places have 5 to 7 m of water.
+- In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest place of a garden has 6 to 7 m of water.
 - A river does not fill your water. The cottage does, and so does a dew lily within 9 m. See [Staying alive](staying-alive.md).
 - [Golden tracks](chariots.md) cannot lie in water, and beasts keep out of it.
 - Two of the [plagues](plagues.md) are ended at the water.

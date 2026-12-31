@@ -5,7 +5,9 @@ The key left of 1 opens and closes it, in the menu and while you play. *Settings
 
 `find raid` searches names and descriptions, `help NAME` explains one, `cvarlist` and `cmdlist` show all of them, `differences` what is not at its default. The console completes as you type: up, down or Tab choose. On an empty line up and down go through what you typed before. Ctrl+C copies what is marked in the log.
 
-A name alone shows a variable, a name and a value set it. `;` separates commands, `//` begins a comment, `"` holds words together.
+A name alone shows a variable, a name and a value set it. `;` separates commands, `//` begins a comment, `"` holds words together. `reset NAME` puts one back to its default, `toggle NAME` switches it, `incrementvar` and `multvar` step through numbers.
+
+`clear` empties the log, `history` lists what you typed, `echo` prints a line, `version` tells which game this is.
 
 ## Cheats
 
@@ -20,6 +22,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 | `setpos x y z`, `setang pitch yaw`, `getpos` | `z` is the height. `getpos` prints a line that takes you back |
 | `give ITEM NUMBER`, `gear all`, `impulse 101` | into your pack, tools, everything at once |
 | `sethealth`, `hurtme`, `drink`, `kill` | `kill` needs no cheats |
+| `shake`, `fadeout`, `fadein` | the picture only. A time and a colour may follow a fade |
 
 | For the world | |
 |---|---|
@@ -44,21 +47,21 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## Sessions
 
-`map GARDEN`, `load NAME`, `saves_list`, `connect ADDRESS`, `password WORD`, `retry`, `disconnect`, `pause`, `quit`. A dedicated server refuses `map`, `load` and `connect`: its world is chosen when it starts.
+`map NUMBER`, `maps`, `load NAME`, `saves_list`, `connect ADDRESS`, `password WORD`, `retry`, `disconnect`, `killserver`, `name WORD`, `ping`, `pause`, `unpause`, `quit`. `maps` tells the number of this garden. Only a world that is not open to others can be paused. A dedicated server refuses `map`, `load` and `connect`: its world is chosen when it starts.
 
 ## Keys
 
-`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`.
+`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`, `key_findbinding WORD`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`.
 
 `+forward +back +moveleft +moveright +jump +duck +speed +use +attack +attack2 +voicerecord +showscores`
 
-A bind works while you walk about and no window is open, F keys always. `alias NAME "commands"` makes a command of your own, `wait 10` holds the rest of a line for ten frames, `toggle VARIABLE` switches one.
+A bind works while you walk about and no window is open, F keys always. `alias NAME "commands"` makes a command of your own, `unalias NAME` removes it, `wait 10` holds the rest of a line for ten frames.
 
 ## What you see
 
-`cl_showfps`, `cl_showpos`, `net_graph 3`, `host_speeds`, `cl_drawhud 0`, `firstperson`, `thirdperson`, `cam_idealdist`, `screenshot`. Every option of the settings page is a variable too, `fov` or `fps_max` for example.
+`cl_showfps`, `cl_showpos`, `net_graph 3`, `host_speeds`, `cl_drawhud 0`, `firstperson`, `thirdperson`, `cam_idealdist`, `stats`, `screenshot`. Every option of the settings page is a variable too, `fov` or `fps_max` for example. `soundlist` names every sound, `play NAME` plays one, `stopsound` ends them.
 
-`developer 1` also shows what the engine and the scripts print. `con_filter_enable 1` with `con_filter_text` thins the log out, `con_logfile NAME` and `condump` write it to a file.
+`developer 1` also shows what the engine and the scripts print. `con_filter_enable 1` with `con_filter_text` keeps only rows with a text, with `con_filter_text_out` it leaves them out. `con_logfile NAME` and `condump` write the log to a file.
 
 ## Files
 
@@ -70,7 +73,9 @@ They are in the folder `cfg` of the game's user folder:
 | Linux | `~/.local/share/godot/app_userdata/Industrial Messiah/cfg` |
 | macOS | `~/Library/Application Support/Godot/app_userdata/Industrial Messiah/cfg` |
 
-`config.cfg` is written by the game: binds, aliases and variables that are kept. `autoexec.cfg` is yours and runs at every start, `server.cfg` in every world that you host. `exec NAME` runs any other. `--exec "line; line"` behind `--` on the command line does the same once.
+`config.cfg` is written by the game: binds, aliases and variables that are kept. `autoexec.cfg` is yours and runs at every start, `server.cfg` in every world that you host. `exec NAME` runs any other, `host_writeconfig NAME` writes one. `--exec "line; line"` behind `--` on the command line does the same once.
+
+The folder above `cfg` also holds what `condump` and `con_logfile` write, your worlds in `saves` and your pictures in `shots`.
 
 Passwords are never written there, nor into the log.
 

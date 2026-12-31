@@ -7,7 +7,7 @@ You fight raiders and serpents with a sword, by timing your blows and your guard
 
 ## Blows
 
-Press 1 to draw the sword, or Q to go through sword, tool and empty hands.
+Press 1 to draw the sword, or Q to go through sword, tool, empty hands and the [jawbone](#the-jawbone-of-an-ass) once you have it.
 
 | | Quick blow | Slow blow |
 |---|---|---|
@@ -18,7 +18,7 @@ Press 1 to draw the sword, or Q to go through sword, tool and empty hands.
 | Next blow after | 0.27 s | 0.62 s |
 | Against a halo | Bounces off | Goes through |
 | Against a raised guard | Does nothing | Breaks it |
-| Also | Carries you a small step forward | Staggers a raider for 0.9 s, see below. You hardly move meanwhile |
+| Also | Carries you a small step forward | Staggers a raider for 0.9 s and breaks off a blow he is drawing back for, see below. You hardly move until a step forward just before it lands |
 
 Every blow hits everybody in front of you, up to about 70° to each side.
 
@@ -53,9 +53,9 @@ You have 100 health. It comes back by 6 a second once you have not been hurt for
 
 Research it at rank 5 and make it at a carpenter's shop. G switches it on and off.
 
-- It takes 60 damage before it is spent. It refills by 12 a second once you have not been hurt for 6 seconds.
+- It takes 60 damage before it is spent. Switched on, it starts empty and is full after 5 seconds. It refills by 12 a second once you have not been hurt for 6 seconds.
 - It stops every dart and every blow under 25 damage.
-- Blows from champions always go through. From saboteurs they do from rank 6, and from shrouded duelists from rank 13. In later gardens they do so earlier.
+- Blows from champions always go through. From saboteurs they do from rank 6, and from shrouded duelists from rank 13. In later gardens they do so earlier. With your guard up it takes those too, because only a quarter of the blow is left.
 - On open ground it calls [serpents](serpents.md), even while you stand still. Switch it off away from rock.
 
 ## Weapons
@@ -72,7 +72,7 @@ The numbers of each enemy are in [Raids](raids.md#how-big-a-raid-is).
 | Shrouded duelist | Halo. Draws back for 0.6 s | Slow blows only, once he has jumped. A parry gives you 2.5 s for them |
 | Dart gunner | Aims for 0.8 s from up to 22 m, shoots every 2.2 s | Move sideways or put a wall between you. The halo stops his darts |
 | Saboteur | Runs for buildings, ignores you beyond 6 m. Draws back for 1.6 s | Reach him before he reaches the building |
-| Champion of wrath | Halo. Draws back for 0.9 s and hits hard | Parry or dash, then slow blows. They do not stop his own. Your halo does not help |
+| Champion of wrath | Halo. Draws back for 0.9 s and hits hard | Parry or dash, then slow blows. They do not stop his own. Your halo helps only while you guard |
 
 ## The jawbone of an ass
 
@@ -89,7 +89,7 @@ You can make it at a carpenter's shop for 20 gearsets and 10 steel once [Tempere
 
 ## Duels
 
-Friends may cross blades when both wish it. Each turns on **Blades** in the [settings](settings.md). The host can forbid it for the world.
+Friends may cross blades when both wish it: in a duel, over the banner of a house, or in the [contest of houses](seventh-day.md#contest-of-houses), for which joining is enough. For the first two each turns on **Blades** in the [settings](settings.md). The host can forbid it for the world.
 
 1. Face a friend from close by with a weapon drawn and hold **E**.
 2. They have 10 seconds to raise their blade towards you (right mouse button).

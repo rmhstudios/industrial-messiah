@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/parts/brood.gd Data.BROOD scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs scripts/sim/parts/fertile.gd Data.FERTILE Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE -->
+<!-- from: scripts/sim/sim.gd scripts/sim/parts/brood.gd Data.BROOD scripts/client/player.gd scripts/sim/parts/jonah.gd scripts/sim/parts/village.gd native/src/ride.rs scripts/sim/parts/fertile.gd Data.FERTILE Data.WORM_HP Data.WORM_TURN Data.WORM_RIDE Data.WORM_TIRE Data.DEEP_R Data.DEEPS Data.DRUM_TIME Data.DRUM_CALL Data.PEN Data.OLD_WORM Data.ROGUE scripts/sim/factory.gd scripts/sim/parts/chariots.gd scripts/client/features/jonah.gd Data.TOW Data.FLEET_NOISE Data.CHARIOT -->
 # Serpents
 
 Serpents swim under the grass and hunt by noise. One can kill you or wreck a harvester. No serpent can be killed, and none of the grass can be ridden.
@@ -13,9 +13,13 @@ Everything loud on open ground fills the serpent gauge, the arc round the compas
 |---|---|
 | Standing, kneeling, broken steps | Never |
 | Walking | Never by itself |
+| One [serpent basket](#serpent-baskets) | Never by itself |
+| Two serpent baskets | 25 minutes |
 | Running | 18 minutes |
+| A manna spire at work | 17 minutes |
 | Harvester driving | 10 minutes |
-| Harvester digging, or any number of vehicles together | 4 minutes |
+| [Chariot](chariots.md) running | 7 minutes |
+| Harvester digging or towing, or any number of vehicles together | 4 minutes |
 | Wearing a [halo](combat.md#halo), even standing still | 2.5 minutes |
 | Ram's horn | 1.5 minutes |
 
@@ -23,7 +27,7 @@ These times are for Stony and Lean ground. Noise made on [fertile ground](manna-
 
 Noises add up, but the gauge never fills faster than in about 1.5 minutes, or a little under 1 minute on Rich ground. On rock, in a vehicle's seat and on a serpent's neck you make no noise yourself. Neither do you on a wall, a steep slope or a [scarlet cord](scarlet-cords.md).
 
-The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12.
+The next serpent comes no sooner than 45 seconds after the last. One is about at a time, two from rank 6 and three from rank 12. While that many are about, the gauge does not fill.
 
 ## Staying quiet and safe
 
@@ -40,7 +44,7 @@ It appears about 330 m away and needs around 20 seconds to reach you. It heads f
 2. It rises, and 1.1 seconds later it bites. Dash or parry at that moment and you are unhurt. See [Combat](combat.md#guard-parry-and-dash).
 3. It circles for 32 seconds and then dives. Stay more than 5 m from its head, or you lose 15 health every half second.
 
-A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 from buildings within about 7 m. If a friend is alive in the garden, it may swallow you instead. How to get out is in [Pranks and rescue](pranks-and-rescue.md).
+A bite takes 85 health from everybody within 10 m, 380 from a harvester and 420 from buildings within about 7 m. If a friend is alive in the garden, it may swallow you instead. A parry does not help against that, only a dash. How to get out is in [Pranks and rescue](pranks-and-rescue.md).
 
 ## Rogue serpents
 
@@ -106,10 +110,10 @@ A serpent basket gives gall and scales without a hunt. Research it at rank 6. It
 | 1 serpent gall | 2 feed | 6 s |
 | 1 serpent scale (Shed scales, rank 9) | 10 feed and 4 water | 24 s |
 
-Feed comes from a refinery, see [Items and recipes](items-and-recipes.md). A basket that goes hungry warns you after 3 minutes. After 7 minutes the serpent breaks out, the basket is gone and a rogue serpent stands in your base. The same happens when raiders destroy it. A new basket is safe until its first feed, and you can take one down at any time.
+Feed comes from a refinery, see [Items and recipes](items-and-recipes.md). A basket without feed, or without the water for scales, warns you after 3 minutes. One that only lacks power or room for what it makes does not go hungry. After 7 minutes the serpent breaks out, the basket is gone and a rogue serpent stands in your base. The same happens when raiders destroy it. A new basket is safe until its first feed, and you can take one down at any time.
 
 ## The old serpent
 
-It is twice the size and has four times the health. It comes for a [giant](giants-and-flight.md) that digs, and under the covenant Giants in the earth it roams by itself ([Flood](flood.md)). It comes from 480 m away, its bite reaches 28 m and it destroys an ordinary harvester at once.
+It is twice the size and has four times the health. It comes for a [giant](giants-and-flight.md) that digs, and under the covenant Giants in the earth it roams by itself ([Flood](flood.md)). It comes from 480 m away, its bite reaches 28 m and it destroys an ordinary harvester at once. One that only passes through on its roaming cannot be struck.
 
 [All pages](README.md) · [Combat](combat.md) · [Harvesters](harvesters.md) · [Pranks and rescue](pranks-and-rescue.md)

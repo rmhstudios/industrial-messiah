@@ -562,7 +562,6 @@ func pad_lost() -> void:
 	if alone() and win == null and not is_instance_valid(last): open("pause")
 var frozen := false
 func _freeze(x: bool) -> void:
-	if x and w.cine: w.cine.stop()   # it could not end by itself, and lies over the window
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
 func _exit_tree() -> void: _freeze(false)
 func _device() -> void:
@@ -600,6 +599,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
+	if w.cine: w.cine.stop()   # it lies over the window, and could not end by itself while the world waits
 	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
 	Pad.mouse(true); _rebuild(true); Sfx.play("open"); if t == "build": _shelf().clear()
 func open_machine(b: Factory.B) -> void:

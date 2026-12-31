@@ -470,7 +470,9 @@ func _process(dt: float) -> void:
 	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if keeper and keeper.stands_still(): return
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
-	if halt and not online: _said(saver.poll()); return
+	if halt and not online:   # what stands in an open window follows all the same: who has signed in, a rule just changed
+		_said(saver.poll()); _ts += dt; if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state()
+		return
 	if _rest(): _said(saver.poll()); _beacon(real); return
 	var most := maxi(4, ceili(Engine.time_scale * 0.7))   # ticks in one frame. More with `host_timescale`, or a host at the 15 pictures a second of a window in the background would do 6 times where everybody's clock does 10
 	Probe.go(); _acc = minf(_acc + dt, (most + 1) * Data.TICK); var t := Time.get_ticks_usec(); var n := 0

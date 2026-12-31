@@ -81,6 +81,8 @@ const MEASURES := {
 	manna = {name = "Manna for a rank", steps = {less = 0.6, usual = 1.0, more = 1.5}},
 	goods = {name = "Goods to build and learn", steps = {less = 0.5, usual = 1.0, more = 1.5}},
 }
+## How much manna a garden holds.
+static func reserve(crew: int, planet: int, rules: Dictionary) -> float: return RESERVE * float(CREWS[crew].reserve) * pow(1.7, planet - 1) * measure(rules, "manna")
 static func measure(rules: Dictionary, k: String) -> float: return MEASURES[k].steps[rules.get(k, "usual")]
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.

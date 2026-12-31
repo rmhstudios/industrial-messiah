@@ -143,7 +143,7 @@ func forget() -> void:
 	parts.clear(); fac.sim = null
 
 func crew_def() -> Dictionary: return Data.CREWS[crew]
-func reserve_total() -> float: return Data.RESERVE * float(crew_def().reserve) * pow(1.7, planet - 1) * measure("manna")
+func reserve_total() -> float: return Data.reserve(crew, planet, rules)
 func cost_mul() -> float: return float(crew_def().cost)
 func hub_cap() -> float:
 	return fac.cap() * maxf(1.0, cost_mul()) * mod("stores")

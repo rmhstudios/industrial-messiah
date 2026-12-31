@@ -22,9 +22,11 @@ func up(d: Dictionary) -> void:
 	var go := func():   # under a still picture nobody sees whether a frame is late, so then as many steps go into one as there is time for
 		one.call(); var end := Time.get_ticks_msec() + 30; while soft and Crossing.lies() and Time.get_ticks_msec() < end: one.call()
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
+## The manna of a garden before anybody took of it, laid out by the same numbers as at the host. d: as in `Sim.welcome`.
+static func field(d: Dictionary, land: Terrain) -> SpiceField: return SpiceField.new(land, Data.reserve(d.crew, d.planet, d.stats.rules), Data.COVENANTS.get(d.get("covenant", ""), {}).get("fields", []))
 func setup(d: Dictionary) -> void:
 	guess.w = self; over = d.get("over", false); looks = d.get("looks", {}); _untold = true; _tell_look()
-	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = SpiceField.new(terrain, d.stats.reserve, Data.COVENANTS.get(covenant, {}).get("fields", []))
+	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = field(d, terrain)
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	if soft: await _next
 	add_child(sky); add_child(tv); tv.setup(terrain, spice)

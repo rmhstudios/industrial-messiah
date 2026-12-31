@@ -323,6 +323,13 @@ func test_storm_seen() -> void:
 	s.storm_t = 42.0; w._on("state", s.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm 0:4") and h.clock.text.length() < 12, "in place of the time, where no room is for both: %s" % h.clock.text); await seconds(8.0); ok(w.omen > 0.9 and w.sky.storm > 0.05 and w.sky.storm < 0.2 and absf(w.figs.turned) > 1.0, "the wind rises and turns: %.2f, %.2f" % [w.sky.storm, w.figs.turned]); ok(w.birdsong() < 0.05, "and no bird sings: %.2f" % w.birdsong()); ok(s.storm == 0.0, "nothing of it is a storm yet")
 	s.storming = true; s.storm = 1.0; s.storm_t = 100.0; w._on("state", s.slow_state()); h._state(); ok(h.clock.text.begins_with("Storm   "), "then it says: %s" % h.clock.text); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; w._on("state", s.slow_state()); await seconds(12.0); ok(w.birdsong() > 0.4 and absf(w.figs.turned) < 0.2, "and after it they sing again: %.2f" % w.birdsong())
 	s.clock = 0.0; w._on("state", s.slow_state()); await seconds(0.3); ok(w.birdsong() < 0.01, "not at night"); leave(w)
+## Laid out from what came out at the host it would be rounded a second time, and be a grain less.
+func test_same_manna() -> void:
+	var w := world(true); await frames(2); var again := 0
+	for i in 8:
+		var s := Sim.new(778610 + i * 7, i % 2, 1 + i % 3, "summer" if i % 2 else ""); s.join(1, "Eve"); if i > 3: s.request(1, "rule", ["manna", "less" if i % 2 else "more"])
+		var d := s.welcome(1); d.you = 1; var f := World.field(d, s.terrain); ok(f.reserve == s.spice.reserve or i > 3 and roundi(f.reserve) == roundi(s.spice.reserve), "garden %d: %.4f, %.4f" % [i, f.reserve, s.spice.reserve]); var twice := SpiceField.new(s.terrain, s.spice.reserve, []); again += int(twice.reserve != s.spice.reserve); s.forget()
+	print("  laid out twice: %d of 8 differ" % again); leave(w)
 ## Whoever hears nothing reads which sound warns them, and from where.
 func test_captions() -> void:
 	var w := world(); await frames(3); var f: Captions = w.feature("captions"); var p := w.player; p.yaw = 0.0; var read := func() -> Array: return f.rows.filter(func(r): return r.visible).map(func(r): return r.get_meta("say"))

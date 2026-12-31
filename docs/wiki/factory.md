@@ -80,7 +80,7 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 Press E at a machine and choose **Rest**. It stands still, takes no power and gives none, burns nothing and keeps what is inside. **Wake** in the same window sets it going again, whoever switched it off.
 
-**Rest more** puts the switch in your hand. Click machines, or hold the left mouse button and sweep along a row. The one you point at glows if a click would change it. Q changes between rest and wake, on a controller Y. The right mouse button puts the switch away. It works [from above](controls.md#from-above), too.
+**Rest more** puts the switch in your hand. Click machines, or hold the left mouse button and sweep along a row. The one you point at glows if a click would change it. Q changes between rest and wake, on a controller Y. The right mouse button puts the switch away. It works [from above](controls.md#from-above), too: there you see the signs of all machines that rest, and the name when you point at one.
 
 - It works on everything that makes, digs, sells, defends, or takes or gives power, and on wellhouses and harvester pads.
 - Not on streams, fields and pastures, nor on the back of the Behemoth.

@@ -3267,6 +3267,8 @@ func test_switches_window() -> void:
 	await aim.call(spot_(w, b)); ok(f._here == b and f._glow.size() > 0, "it glows"); p._press(); p._release(); ok(not s.fac.rested.has(b.id) and not w.fac.rested.has(b.id), "awake"); p.command("swap"); ok(not f.on_ and f.hint().contains("{hit} rest"), "the other way")
 	p._press(); await aim.call(spot_(w, l[1])); await frames(2); p._release(); ok(s.fac.rested.has(b.id) and s.fac.rested.has(l[1].id), "a row in one go: %s" % [s.fac.rested]); await frames(2)
 	p.set_build("wall"); await frames(2); ok(not f.busy() and f._glow.is_empty(), "something else in hand"); p.set_build("")
+	var cam := p.cam; var top: Vector3 = b.data.xf.origin; w.set_process(false); p.set_process(false); p.set_physics_process(false); cam.look_at_from_position(top + Vector3(0, 60, 1), top); ok(f.marked(w.hud.overlay.size).is_empty(), "too far for signs on foot")
+	p.overview = true; ok(p.sky.on() and f.marked(w.hud.overlay.size).size() == 2, "from above they show: %s" % [f.marked(w.hud.overlay.size)]); p.overview = false; w.set_process(true); p.set_process(true); p.set_physics_process(true)
 	var sim: Sim = Net.sim; Net.sim = null; f.ask([b.id], true); ok(not w.fac.rested.has(b.id), "a guest sees it at once"); w._on("rested", [PackedInt32Array([b.id]), "Eve"]); ok(w.fac.rested[b.id] == "Eve", "the host's word counts"); Net.sim = sim; leave(w)
 func test_law_stone() -> void:
 	var q := await law_(false); var w: World = q[0]; var f = q[1]; ok(not f.stone.visible and f.page() == [], "no tables, no letters"); var b := stand_(w, "law", Factory.tile(w.player.pos) + Vector2i(2, 2)); await frames(2); ok(f.stone.visible and f.stone.position.distance_to(b.data.xf.origin) < 0.01, "they stand on the stone")

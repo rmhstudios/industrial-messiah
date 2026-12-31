@@ -185,7 +185,7 @@ func heard(what: String, who: String, data: Array) -> void:
 		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()) and s.players.values().any(func(p): return p.name == who and not Village.up(p)): _deed(who)   # the newest is the one
 
 # ---------------------------------------------------------------- locusts
-func _food() -> Array: return s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap")
+func _food() -> Array: return s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap") + s.fac.of("field") + s.fac.of("vineyard")
 func _settled() -> bool: return now.cloud.at == now.cloud.to
 func _smoke(at: Vector2) -> bool: return s.fac.of("generator").any(func(b): return b.active and b.center().distance_to(at) <= D.locusts.bush)
 static func _by(a: Vector2, b: Vector2) -> bool: return a.distance_to(b) <= D.locusts.wide * 2.0

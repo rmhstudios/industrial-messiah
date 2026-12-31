@@ -30,7 +30,7 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 
 ## Models
 
-`tools/blender/eden.py` builds plants, creatures and most machines, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
+`tools/blender/eden.py` builds plants, creatures and most machines, `farm.py` what a crew sows, keeps and eats at, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
 
 ```bash
 python tools/blender/eden.py serpent_head serpent_seg
@@ -58,6 +58,10 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `nest` | a bowl of woven boughs in a ring of marble full of small windows, a tower for the doves (Isaiah 60:8) | Nest |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
+| `field` `vineyard` | six ridges of wheat in a frame of loose stones with a runnel of water before them; three rows of vines on wires between posts of marble, grapes under the leaves and in baskets. The part `crop` is as high as it has grown | Wheat field, Vineyard |
+| `hive` `fold` | three hives of coiled straw on a bench of marble among lavender, honey running over a lip of gold into a jar, and the part `bees`, big enough to be counted from 10 m; a yard of dry stone, its gate ajar, a roof of straw and five sheep | Beehives, Sheepfold |
+| `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
+| `table` | linen on marble for eight, cushions, candles at the corners, a fig tree at each end (Psalm 23:5). All that is eaten is the part `dishes`, there only while a feast lasts | Feast table |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
 | `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
@@ -182,7 +186,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
-`tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
+`tools/shot.sh OUT 1280x720 farm` shows fields, vines, hives and a feast from near and far, `EXTRA="--only table,bees"` some of it. `tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
 
 ## Moving water
 
@@ -211,6 +215,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 ## Work that flows
 
 - **The paradise works like it grows.** Machines swell, sway and turn. No shaking, no steps, no sudden stops: work ebbs and rises over a few seconds (`clockwork()` in `shaders/surf.gdshaderinc`).
+- **What grows or is laid out** is a part of its own with its pivot at the soil, number 34 in `Mats.ANIM`: `BuildView.fill(b, 0..1)` says how high it stands, and at 0 it is not there. 35 goes round its pivot, like the bees. Neither may hold a material of `Mats.LEAF`, which moves by rules of its own.
 - **Full streams slow down and bank up.** They never freeze.
 - **The way it runs must be clear at a glance**, from any distance: arrowhead waves, petals and goods all go with it.
 

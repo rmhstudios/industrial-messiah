@@ -9,6 +9,7 @@ signal belts(bytes: PackedByteArray)
 signal failed(text: String)
 signal voice(from: int, bytes: PackedByteArray)
 signal swift(id: String, bytes: PackedByteArray)
+signal saving                  ## a save takes down now how things stand. `saved` tells of the same one
 signal saved(error: String)   ## a save is on the disk, or why not
 const SPARE := 2   ## lines beyond the crew: for who comes back while the host still believes in their old one, and to tell others that there is no room
 const PORT := 24545; const LAN_PORT := 24546
@@ -221,13 +222,13 @@ func stop(keep := true) -> void:
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
 	if sim == null or not _saves(): return
-	_said(saver.poll(true)); _tell = tell; saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
+	_said(saver.poll(true)); _tell = tell; saving.emit(); saver.start(sim, save_name, sim.players.keys() if keeper else []); _save_t = 0.0
 func _saves() -> bool: return keeper != null or not Settings.temp and not title
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
 	if sim == null or not _saves(): return ""
 	if eye.is_valid() and keeper == null: eye.call()
-	saver.finish(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); return e
+	saver.finish(); saving.emit(); saver.start(sim, save_name); var e := saver.finish(); saved.emit(e); return e
 var eye := Callable()   ## takes a last picture of the world for its save, see `chronicles.gd`
 var saver := Saves.new(); var _tell := false
 func _said(r: int) -> void:
@@ -251,7 +252,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 8
+const WIRE := 9
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.

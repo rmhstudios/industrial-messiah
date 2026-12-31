@@ -352,10 +352,12 @@ func fed(b: B) -> float: return maxf(0.12, share(b))
 func share(b: B) -> float: return nat.shares()[group(b)]
 ## Whether one of a type has enough to do its work.
 func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
-static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
 ## How many of its item a storage port leaves.
 static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
-func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
+func present(b: B) -> void:
+	var q := mark(b.kind); if b.kind != "grower": b.recipe = q[0]
+	b.filter = q[1]
 const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
@@ -384,6 +386,11 @@ func stop_tile(b: B) -> Vector2i:
 	return Vector2i.MAX
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
+
+## Whether it may be turned where it stands. A harbour looks at the water.
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore"
+## Where the ship lies that belongs to a harbour there: its middle, seen from above. It lies along the quay.
+static func berth(pos: Vector2i, rot: int, n: int) -> Vector2: return (Vector2(pos) + Vector2(n, n) * 0.5 + Vector2(DIRS[posmod(rot, 4)]) * (n * 0.5 + 2.2)) * Data.TILE
 
 ## Why it may not stand in the caverns, or may not lead there. "" if nothing of them is against it.
 func _cave(type: String, pos: Vector2i, deep: bool) -> String:
@@ -444,6 +451,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"solid":
 			if sand > 0: return "Needs solid rock"
 			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
+		"shore":
+			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
+			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
@@ -498,7 +508,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 			lists[k].append(b)
 	if b.def.has("reach"): stores.append(b)
 	if b.kind in Data.POWER.first: heed(b)
-	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
+	if b.kind in ["crafter", "grower"]: set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "belt" and side: b.filter = side
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
@@ -535,8 +545,8 @@ func set_rot(b: B, r: int) -> void:
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
 	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
-	b.recipe = r
-	nat.set_recipe(b.id, RECIPE_IDS.find(r))
+	b.recipe = Data.recipes_for(b.type)[0] if b.kind == "grower" else r   # it bears one thing, whatever anybody says
+	nat.set_recipe(b.id, RECIPE_IDS.find(b.recipe))
 func set_filter(b: B, item: String) -> void: b.filter = GIFT + item if b.filter.begins_with(GIFT) and not item.begins_with(GIFT) else item
 ## The rules of the requests "recipe" and "filter", for the host and for a guess alike. False: it may not be, and nothing changed.
 func ask_recipe(b: B, r: Variant, can: Callable) -> bool:

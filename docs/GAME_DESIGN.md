@@ -55,6 +55,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Home can walk | The Behemoth bears a deck with room for a small village: walls, a roof, a bed, shelves, chests, watching eyes. You walk about on it while it drives or hangs from the cherub, fall and wake there. It is no fortress: only 60 pieces, no streams and no works. If the Behemoth is lost, half the price of the village comes back |
 | Wings are a skill | The silver dove from rank 5 and the great eagle from rank 9 do not hang in the air as the wheel of eyes does. Beating costs breath, gliding gives it back, a stoop buys speed with height, and air rises over windward slopes and over the crew's own fires: a factory that smokes carries its people into the sky. Slow or careless flying costs height and nothing else |
 | Freight has a road | Golden tracks, stops, signal lamps, and chariots of fire that go by orders. Fast over distance, no faster than streams near home. They do not stop for friends. A serpent's bite makes the fire burn low for a minute, and whoever rides is neither hurt nor swallowed: only on foot are they its prey. A chariot that goes to and fro in a dead end keeps all others out of it, so give a stop a loop. Where several wait for each other in a ring, one goes up by a whirlwind and passes over them |
+| Handwork has an end | From rank 9 on servants of clay do what was done by hand until then: they empty and fill chests, lay plans, raise rubble and restock the defences near their house. They want water, and somebody has to say what they do. Slow and few, so streams still carry the factory |
 | Moving is a skill | From the start, for everybody, without a limit of speed. What you win you keep: hops timed by hand, turns in the air, slides, three dashes, ramps to glide along, walls to run along, ledges to climb. Simply running is as easy as it was. Steep land is a road for whoever knows how, and serpents hear every fast foot on open ground, but none on a wall, a ramp or a cord. Burdened, bound or thirsty you walk, jump and climb |
 | A cord beats a path | Scarlet cords, from the start (Joshua 2:18). A post ties itself to the nearest one within 80 m that it sees, four cords to a post, and anybody unties and ties them by hand. Hold on anywhere, from a leap or out of the water too: 14 m/s, or as fast as you came, more downhill. It goes over from cord to cord the way you look, and keeps your speed when you let go. Machines in the way throw you off, so lead it over them. A raid that breaks a post breaks the road |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
@@ -65,6 +66,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. A dash dodges. The jawbone of an ass hardly hurts, it throws: a wall or a machine in the way does the harm, and takes none. A late guard turns it upon whoever swung it |
 | A weapon is a way to fight | The part `arms`: sword, Gideon's sword, Abishai's spear, rock breaker and Rahab's Fang, five tiers each, made and raised at the carpenter's shop. Damage a second is within a tenth, what differs is reach, risk and the answer to a halo. Imbuements from spoils move between weapons. The patterns lie in the strongholds |
 | Not every trouble wants a sword | Four plagues from rank 4 on, each with an omen, its own harm and its own answer. They break and take nothing, and whoever did most against one wears a wreath. Frogs stop the stream they sit on: carry them to the water or over the edge, or set one on a friend's head. Locusts eat what the wind flowers, sunflowers and dew lilies give: smoke, a ram's horn or a blade drives them off. Blood spoils the water: bitter wood heals the three springs, and any tree has it. The darkness puts out every lampstand, and seven that burn near home end it: light them again by hand, or set up new ones. One further off gives light and nothing else: it is not marked and earns no wreath |
+| Goods can become a moment | An altar takes glass, fuel, canned manna and steel, and one of you calls a wonder out in the field: a dry road through a river, a longer day, a spring, a cloud that shades and hides everybody. Each once a day, so that it stays an event, and none makes the campaign shorter |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
 | You wear the garden | Hold a key over any colour, a lily, the evening, a friend, and the robe takes it when you let go or click. It costs nothing and does nothing else. Only colours the painting bears: no pure white, no black, nothing glaring. The linen takes a paler wash of it, so you see it on your own sleeves. Skin, faces and lights keep theirs |
 | What you name is yours | Whoever first meets a kind of beast names it for the whole crew. A tame one follows and helps a little, and none is needed |
@@ -79,6 +81,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 |---|---|---|
 | Crafting machines | 6 % more comes out of the same goods | 12 % faster |
 | Dew lilies, wind flowers | 20 % more | 20 % less |
+| Fields, vines, bees, flocks | Bear | Nothing |
 | Fields | Grow back 25 % faster | |
 | Streams | | Thorns, half as fast under each |
 | People | Water lasts, wounds heal slowly | By day thirst as in full sun, in the shade too |
@@ -87,6 +90,8 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those of withered land come in. No place has both.
 
 **Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof, nor on the seventh day.
+
+**Milk and honey** is what only the first way has. Wheat, vines, bees and flocks (`Data.FARM`) go by the life of the land alone, by neither power nor faith, so a green base has something to build that a smoky one cannot. They begin with a visit by hand and a full pack, and end with streams in and out. Bees want blossoms near them and fields want bees, so the pieces belong together. What they bear sells, and at the feast table it is for people: bread, wine and honey make everybody at the table swifter and stronger (`Data.FEAST`), longer for each further guest and never anything for a machine.
 
 Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
 
@@ -150,6 +155,14 @@ After a disaster (a raid lost, eight buildings within two minutes, a giant lost)
 Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders want them first, they are hurt a quarter less and hit a quarter harder. So blame is a job, and whoever still stands at the end is cleared in the chronicle.
 
 It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
+
+## Ships of Tarshish
+
+"For the king had at sea a navy of Tharshish with the navy of Hiram." Every garden used to be alone. A harbour lets friends who cannot play on the same evening do something for each other: one loads what they have too much of, the other finds a ship at the quay.
+
+- **It is an offer, not a parcel.** The other crew may agree, haggle or send it back. A gift is an offer that asks for nothing.
+- **It never costs the game its length.** Goods of friends come ashore at a pace that fits the rank, and are of use for building but not for money.
+- **Nobody is a stranger.** There is no list of gardens and no market for all. Whoever has the code is a friend.
 
 ## The multitude
 

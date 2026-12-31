@@ -105,7 +105,7 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 	if blow < 0: blow = 3 if heavy else 0
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; turned = []
 	var arms: Feature = w.feature("arms"); var tier: int = arms.tier(w.my_id, weapon); var num: int = Data.WEAPONS[weapon].num
-	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might()
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = Arms.hit(weapon, tier, blow) * w.feature("scapegoat").might() * w.feature("farm").might()
 	var ctx := {from = o, run = w.player.ground_speed > 4.0, parried = now - w.player.parried_at <= Data.ARMS.after, imbues = arms.imbues(w.my_id, weapon)}
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var girth: float = Data.ENEMIES[e.sub].get("girth", 0.0) if e.kind == "enemy" else 0.0; var far := d.length() - girth
@@ -684,7 +684,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.on > 0 and p.seat == Data.CLAWS.seat and view.get(p.on, {}).get("kind", "") == "eagle": an = Figures.CARRIED; wp = 0
 	elif p.dead:
-		an = Figures.DEAD; var top: float = pl.water(); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
+		an = Figures.DEAD; var top: float = pl.water(at); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
 	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
 	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
@@ -698,7 +698,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var arms: Feature = w.feature("arms")
 	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
-	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water() - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
+	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water(at) - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
 	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
 	elif me and an == Figures.VAULT and pl._over: w.figs.nat.meet(p.fig, pl._over[1].y - at.y)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)

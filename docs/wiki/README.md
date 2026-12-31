@@ -41,7 +41,9 @@ flowchart LR
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
 | [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
+| [Ships](ships.md) | Trading goods with the gardens of friends |
 | [Tablets](tablets.md) | Copying what you built |
+| [Servants of clay](servants.md) | Small helpers who carry, build, raise and restock |
 | [Caverns](caverns.md) | Shafts, digging, sapphire and onyx, air, hoists |
 
 ## Machines that move
@@ -77,10 +79,12 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Land](land.md) | Living and withered land, groves, thorns, water |
+| [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |
 | [Seventh day](seventh-day.md) | Rest, blessing, four games |
+| [Signs and wonders](wonders.md) | The altar, and four wonders: a road through a river, a longer day, a spring, a cloud |
 | [Flood](flood.md) | Ending a garden and beginning the next |
 
 ## Together

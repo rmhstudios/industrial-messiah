@@ -3,6 +3,7 @@
 use crate::land::{dry, green, NativeLand};
 use crate::rooms::Rooms;
 use crate::spice::NativeSpice;
+use crate::terrain::NativeTerrain;
 use godot::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -15,9 +16,9 @@ const WHILE: f32 = 100.0; // ticks over which the flow of a stream is told
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hoist, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Grower, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hoist" => Hoist, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "grower" => Grower, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 5 }
     /// Two of them with nothing between that anybody sees: a burrow goes along the ground, a hoist up out of the caverns.
     fn pair(self) -> bool { matches!(self, Kind::Tunnel | Kind::Hoist) }
@@ -44,7 +45,7 @@ impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> 
     /// Takes what one piece needs and begins it, if everything is there, `no` of it is forbidden and there is room for more.
     fn begin(&mut self, rc: &Recipe, no: &[bool], dt: f32) -> bool {
         let lacks = rc.input.iter().any(|q| no[q.0 as usize] || self.inv[q.0 as usize] < q.1); if lacks { self.idle += dt; }
-        if lacks || rc.output.iter().any(|q| self.out[q.0 as usize] >= (q.1 * 2).max(4)) { self.active = false; self.acc = 0.0; return false; }
+        if lacks || rc.output.iter().any(|q| self.out[q.0 as usize] >= (q.1 * 2).max(4).max(self.cap)) { self.active = false; self.acc = 0.0; return false; }
         for q in &rc.input { self.inv[q.0 as usize] -= q.1; } self.busy = true; true
     }
 }
@@ -183,7 +184,7 @@ impl NativeFactory {
         if k == Kind::Rail || k == Kind::Stop && (from == NONE || !self.left_of(i, from as usize) || ![0, item].contains(&self.b[i].filter)) { return false; }
         let m = &mut self.m[self.mach_of[i] as usize]; let it = item as usize;
         match k {
-            Kind::Crafter => {
+            Kind::Crafter | Kind::Grower => {
                 if m.recipe < 0 { return false; }
                 let need = self.recipes[m.recipe as usize].input.iter().find(|q| q.0 == item).map_or(0, |q| q.1);
                 if need == 0 || m.inv[it] >= (need * 3).max(4) { return false; }
@@ -343,6 +344,18 @@ impl NativeFactory {
     /// Any piece of a room, by its place in `Factory.shell`, for `indoors`.
     #[func] fn piece(&mut self, x: i64, y: i64, slot: i64, door: bool, on: bool) { self.rooms.piece(x as i32, y as i32, slot as u8, door, on); }
     #[func] fn indoors(&mut self, x: i64, y: i64) -> bool { self.rooms.indoors(x as i32, y as i32) }
+    /// The corners of a way on foot from a place to the side of the square of `size` tiles at (x, y), in metres: round buildings, through doorways, over streams and tracks where it is shorter, and through no water deeper
+    /// than `deep` under `sea`. No further than `reach` tiles from where it begins. [INF] if there is none, empty if one is there already.
+    #[func]
+    fn way(&self, from: Vector2, x: i64, y: i64, size: i64, reach: i64, land: Gd<NativeTerrain>, sea: f32, deep: f32) -> PackedVector2Array {
+        let g = land.bind(); let t = ((from.x * 0.5).floor() as i32, (from.y * 0.5).floor() as i32);
+        let cost = |t: (i32, i32)| { let s = self.at(t.0, t.1); if s != NONE { if self.b[s as usize].kind.bare() { 16 } else { 0 } } else if sea - g.height(t.0 as f32 * 2.0 + 1.0, t.1 as f32 * 2.0 + 1.0) > deep { 0 } else { 10 } };
+        let barred = |a: (i32, i32), b: (i32, i32)| if a.1 == b.1 { self.rooms.wall(a.0.max(b.0), a.1, false) == 1 } else { self.rooms.wall(a.0, a.1.max(b.1), true) == 1 };
+        match crate::clay::way(t, (x as i32, y as i32), size as i32, reach as i32, cost, barred) {
+            None => PackedVector2Array::from(vec![Vector2::new(f32::INFINITY, f32::INFINITY)]),
+            Some(w) => PackedVector2Array::from(crate::clay::corners(t, &w, cost, barred).into_iter().map(|t| Vector2::new(t.0 as f32 * 2.0 + 1.0, t.1 as f32 * 2.0 + 1.0)).collect::<Vec<_>>()),
+        }
+    }
     #[func] fn drop_wall(&mut self, id: i64) { if let Some(k) = self.wall_of.remove(&id) { self.walls.remove(&k); } }
     /// Slows one tile or one machine, 0: it stands. Only `Factory.hinder` calls this, which knows all the causes.
     #[func] fn hinder(&mut self, id: i64, factor: f32) { let f = factor.clamp(0.0, 1.0); if let Some(m) = self.mach(id) { self.m[m].hinder = f; } else if let Some(&s) = self.slot_of.get(&id) { self.slow[s as usize] = f; } }
@@ -360,8 +373,8 @@ impl NativeFactory {
     fn feel(&mut self, land: Gd<NativeLand>, n: PackedFloat32Array) {
         let l = land.bind(); let n = n.as_slice(); if n.len() < 3 { return; }
         for i in 0..self.m.len() {
-            let (kind, wet) = (self.b[self.m[i].slot as usize].kind, self.m[i].product as i64 == self.wet_item); if !matches!(kind, Kind::Crafter | Kind::Wind) && !(kind == Kind::Miner && wet) { continue; }
-            let (x, z) = self.mid(&self.m[i]); let v = l.life_at(x, z); let (g, d) = (green(v), dry(v)); let m = &mut self.m[i]; (m.pace, m.gift) = if kind == Kind::Crafter { (1.0 + n[1] * d, n[0] * g) } else { (1.0 + n[2] * (g - d), 0.0) };
+            let (kind, wet) = (self.b[self.m[i].slot as usize].kind, self.m[i].product as i64 == self.wet_item); if !matches!(kind, Kind::Crafter | Kind::Grower | Kind::Wind) && !(kind == Kind::Miner && wet) { continue; }
+            let (x, z) = self.mid(&self.m[i]); let v = l.life_at(x, z); let (g, d) = (green(v), dry(v)); let m = &mut self.m[i]; (m.pace, m.gift) = if kind == Kind::Grower { (g, 0.0) } else if kind == Kind::Crafter { (1.0 + n[1] * d, n[0] * g) } else { (1.0 + n[2] * (g - d), 0.0) };
         }
     }
     /// How fast the land makes it, and in what part of its crafts it gives one more.
@@ -481,6 +494,7 @@ impl NativeFactory {
             let slot = self.m[mi].slot as usize; if self.m[mi].stands() { continue; } let sat = self.power_to(mi); let k = sat * boost * if self.m[mi].raised { 1.0 + self.skill } else { 1.0 };
             match self.b[slot].kind {
                 Kind::Crafter => { let m = &self.m[mi]; let quick = if m.rate > 0.0 { m.rate } else { 1.0 }; self.craft(mi, dt * k * m.go() * quick) } // the first tier has no rate
+                Kind::Grower => { let f = self.m[mi].go(); if f > 0.01 { self.craft(mi, dt * f); } else { for q in 0..self.items { self.flush(mi, q as u8); } self.m[mi].active = false; } } // it hurries for nobody. What is ripe goes away all the same
                 Kind::Miner => {
                     let p = self.m[mi].product; let m = &mut self.m[mi]; m.active = !m.outs.is_empty() && m.out[p as usize] < 5;
                     if m.active { m.acc += m.rate / 60.0 * dt * k * m.go(); }
@@ -517,7 +531,7 @@ impl NativeFactory {
     #[func]
     fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
     /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
-    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty.
+    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty, -6 no life in the land.
     #[func]
     fn stuck(&self) -> PackedInt32Array {
         let mut r = vec![];
@@ -526,6 +540,8 @@ impl NativeFactory {
             let why = match k {
                 Kind::Crafter if m.recipe < 0 => -3,
                 Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
+                Kind::Grower if m.pace <= 0.01 => -6,
+                Kind::Grower => { let rc = &self.recipes[m.recipe.max(0) as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else { -1 } }
                 Kind::Derrick if !m.outs.is_empty() && m.out[self.raw_item as usize] < 8 => -5,
                 Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
                 Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },

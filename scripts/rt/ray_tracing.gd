@@ -58,6 +58,7 @@ func _frame() -> void:
 		if not e.get("node") and e.kind != "chariot" and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	for q in w.feature("village").traced(c, NEAR_BUILD, NEAR_RUNG): for m: String in _split.get(q[0], []): dyn.append([m, q[1]])
 	var fire: Feature = w.feature("chariots"); if fire: for q in fire.bodies(): if q[1].origin.distance_to(c) < 200.0: for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
+	var clay: Feature = w.feature("servants"); if clay: for x: Transform3D in clay.bodies(c, 90.0): dyn.append(["servant/body", x])
 	var beasts: Feature = w.feature("beasts"); if beasts: for q in beasts.bodies(c, 120.0): for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
@@ -83,7 +84,7 @@ func _statics(c: Vector3) -> Array:
 	for k: String in w.builds.cells:
 		var b: Dictionary = w.builds.cells[k]; var n := k.split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 32.0; if d > (NEAR_BELT if n[2] in BuildView.SMALL or n[2].begins_with("corner") else NEAR_BUILD): continue
 		near.append([d, k]); if _sent.get(k) == b.ver: continue
-		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for x in b.xf: L.append([m, x * p.xf])
+		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for i in b.xf.size(): var high := w.builds.stands(b.ids[i], n[2] + "/" + p.name); if high > 0.0: L.append([m, b.xf[i] * p.xf.scaled_local(Vector3(1.0, high, 1.0))])
 		out[k] = L
 	for k: String in w.garden.trees:   # fields of trees, see Garden
 		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 45.0; if d > NEAR_TREE: continue

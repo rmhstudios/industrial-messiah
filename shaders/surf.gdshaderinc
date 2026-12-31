@@ -204,6 +204,17 @@ mat3 beast(vec4 c, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
 	}
 	return mat3(1.0);
 }
+// A servant of clay, see tools/blender/eden.py. Its pieces: 1 trunk, 2 3 arms, 4 5 legs, 6 head, 7 the cracks. uv.y and uv2 say where each turns.
+// c, see NativeClayView in native/src/clay.rs: share of a stride, how far it strides, arms: carrying 0 to 1, and in twos the hundredths at work. 0 to 1 how dry, 1 to 2 how cracked.
+mat3 servant(vec4 c, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
+	int k = int(uv.x + 0.5); float work = floor(c.z * 0.5) / 100.0, hold = c.z - 200.0 * work, w = c.x * 6.2832, dry = smoothstep(0.5, 1.0, c.w), clock = floor(TIME * 12.0) / 12.0;
+	vec3 at = vec3(uv.y, uv2), sit = vec3(0.0, 0.030 * c.y * cos(2.0 * w) - 0.030 * c.y - 0.02 * dry + 0.012 * work * sin(clock * 11.0), 0.0); from = at; to = at + sit; float s = k == 2 || k == 5 ? 1.0 : -1.0;
+	if (k == 2 || k == 3) return about_x(mix(mix(0.75 * c.y * sin(w) * s, 1.42, hold), 1.05 + 0.65 * sin(clock * 11.0 + s * 0.9), work) - 0.1 * dry) * about_z(at.x > 0.0 ? 0.10 : -0.10);
+	if (k == 4 || k == 5) { to = at + vec3(0.0, max(sit.y, 0.0), 0.0); return about_x(0.62 * c.y * sin(w) * s); }
+	if (k == 6) return about_z(0.07 * c.y * sin(w)) * about_x(-0.30 * dry - 0.12 * work + 0.04 * sin(clock * 1.7 + c.x * 6.0) * (1.0 - c.y));
+	if (k == 7) { from = at; to = at + sit; return mat3(1.0) * mix(0.86, 1.0, smoothstep(1.0, 1.35, c.w)); }   // they lie within until it is parched
+	return mat3(1.0);
+}
 mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
 	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
 	switch (anim) {
@@ -226,6 +237,8 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
 		case 32: return beast(c, v, uv, uv2, from, to);
+		case 37: return servant(c, v, uv, uv2, from, to);
+		case 38: return about_y(TIME * 3.4);   // the potter's wheel
 		case 10: return track(c.x, v, uv, uv2, from, to);
 		case 9: return rigged(uv, uv2, work, act, from, to);
 		// stations. x eases to 1 while somebody works there
@@ -238,6 +251,9 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 27: { vec2 q = smoothstep(vec2(0.45), vec2(1.0), abs(v.xz)); from = v; to = v + vec3(0.0, q.y * (v.z < 0.0 ? c.x : c.z) + q.x * (v.x > 0.0 ? c.y : c.w), 0.0); break; }
 		case 28: from = v; to = v + vec3(0.0, mix(c.x, c.y, clamp(atan(v.z + 1.0, 1.0 - v.x) / (PI * 0.5), 0.0, 1.0)), 0.0); break;
 		case 31: from = v; to = vec3(0.0, -2.6, 0.0) + (c.x > 0.0 ? v + vec3(0.0, c.x * 2.6, 0.0) : vec3(0.0)); break;   // what lies in a stop rises through its floor. While there is none all of it is one point, which nobody draws
+		case 34: { float k = c.z > 0.5 ? c.x : 1.0; from = v; to = vec3(v.x, v.y * k, v.z) * step(0.001, k); break; }   // a crop as high as it has grown, and what lies on a table: at 0 all of it is one point. A single model has all of it
+		case 35: {   // bees go round their hives and up and down on the way. At 0 they stay at home
+			float a = TIME * 0.45 + seed * 6.28; mat3 m = about_y(a); from = v; to = m * (v + vec3(0.0, 0.09 * sin(TIME * 1.3 + 2.0 * atan(v.z, v.x)), 0.0)) * (c.z > 0.5 ? c.x : 1.0); return m; }
 		case 36: {   // a length of cloth that hangs from a rod at 3.9 m: the further down, the further it goes with the wind
 			float far = max(3.9 - v.y, 0.0), t = TIME + seed * 6.28; from = v;
 			to = v + vec3(0.0, 0.0, far * far * (0.022 + 0.05 * storm) * sin(t * 1.3 + v.x * 0.9) + far * 0.035 * (1.0 + 2.0 * storm) * sin(t * 2.9 - far * 2.1 + v.x * 2.3)); return mat3(1.0); }

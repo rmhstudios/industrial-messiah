@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -42,7 +42,7 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 
 ## Take one like it
 
-Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A storage port also keeps its number. Beside the name in your hand you read what comes along.
+Look at a building up to 60 m away and click the middle mouse button. One like it is in your hand, with the same tier, turn, recipe or filter. A wellhouse also keeps its number. Beside the name in your hand you read what comes along.
 
 - On empty ground you get the last thing you had in hand, with its settings.
 - It costs nothing until you place it.
@@ -52,6 +52,17 @@ Look at a building up to 60 m away and click the middle mouse button. One like i
 - On the [deck of the Behemoth](behemoth-village.md) it takes the pieces that stand up there.
 
 On a controller press X while taking down or with the trowel.
+
+## Paint settings onto machines
+
+Copy a machine that has a recipe or a chosen item. Then point at another of the same kind and click the left mouse button: it gets the same. Hold the button and sweep along a row to paint every one you touch. The machine you point at lights up.
+
+- It costs nothing. What the other machine was working on goes back into your stores.
+- A wellhouse also takes the number it leaves in your stores. One that was never set gives nothing.
+- It reaches 60 m, like building. Elsewhere the same button builds as usual.
+- It does not work on the back of the Behemoth.
+
+On a controller it is A, as for placing.
 
 ## Taking back
 
@@ -124,8 +135,8 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
-- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it.
-- A balm of Gilead mends by itself and for free, but does not raise rubble.
+- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
+- A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base
 
@@ -180,6 +191,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/track.png" width="48" alt=""> | **Golden track** | 1×1 | 1 fireforged steel, 1 iron plate |  | 60 | [Chariots of fire](research.md), 6 | That is for 2 tiles. Tracks that touch join. |
 | <img src="../../assets/icons/beacon.png" width="48" alt=""> | **Signal lamp** | 1×1 | 2 iron plate, 2 copper wire |  | 60 | [Chariots of fire](research.md), 6 | Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them. |
 | <img src="../../assets/icons/stop.png" width="48" alt=""> | **Chariot stop** | 4×4 | 40 iron plate, 10 fireforged steel |  | 400 | [Chariots of fire](research.md), 6 | Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each. |
+| <img src="../../assets/icons/potter.png" width="48" alt=""> | **Potter's house** | 3×3 | 60 iron plate, 10 heavy frame, 20 circuit |  | 500 | [Servants of clay](research.md), 9 | Wake servants of clay here. They carry, build and raise rubble within 40 m. Lead water to it. |
 
 <!-- /data -->
 
@@ -202,6 +214,23 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 <!-- /data -->
 
 What the machines can make: [Items and recipes](items-and-recipes.md#recipes). What an olive grove does: [Living and withered land](land.md).
+
+## Farming
+
+<!-- data:buildings:Farming -->
+
+|  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
+|---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/field.png" width="48" alt=""> | **Wheat field** | 3×3 | 8 iron plate |  | 120 | [Wheat and bread](research.md), 3 | 6 wheat a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/vineyard.png" width="48" alt=""> | **Vineyard** | 3×3 | 16 iron plate, 2 gearset |  | 160 | [Vines and bees](research.md), 4 | 6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
+| <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
+| <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows, less thirst. |
+
+<!-- /data -->
+
+How to tend them, and what a feast gives: [Farming and feasts](farming.md).
 
 ## Manna
 
@@ -238,6 +267,7 @@ A plus gives power, a minus takes it. How it is shared: [Power](factory.md#power
 
 |  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
 |---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/harbour.png" width="48" alt=""> | **Harbour** | 4×4 | 120 iron plate, 20 gearset |  | 900 | [Ships of Tarshish](research.md), 4 | Its front faces the water. Ships sail from here to the gardens of friends. Raiders leave it alone. |
 | <img src="../../assets/icons/seller.png" width="48" alt=""> | **Tower of Babel** | 4×4 | 60 iron plate, 20 gearset, 40 copper wire | -15 | 800 | [Tower of Babel](research.md), 2 | Sells everything streams bring it, at the market price. |
 
 <!-- /data -->
@@ -282,6 +312,7 @@ See [Defence](defence.md). Lampstands matter in the thick darkness, see [Plagues
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/catapult.png" width="48" alt=""> | **Palm catapult** | 2×2 | 30 iron plate, 12 gearset |  | 300 | [Palm catapult](research.md), 5 | Throws you the way it faces. |
 | <img src="../../assets/icons/shrine.png" width="48" alt=""> | **Pilgrim shrine** | 3×3 | 40 glass, 30 pot of manna, 20 fireforged steel |  | 500 | [Pilgrim shrines](research.md), 9 | Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %). |
+| <img src="../../assets/icons/altar.png" width="48" alt=""> | **Altar** | 2×2 | 40 iron plate, 20 glass, 10 pot of manna |  | 600 | [Signs and wonders](research.md), 5 | Offer goods for a wonder. Call it wherever you need it. |
 | <img src="../../assets/icons/statue.png" width="48" alt=""> | **Colossus of the Messiah** | 6×6 | 200 heavy frame, 60 logic core, 20 living water, 1,000 glass |  | 3,000 | [The Colossus](research.md), 14 | Subtle. Tasteful. Ninety feet tall. |
 
 <!-- /data -->

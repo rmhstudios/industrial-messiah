@@ -2,6 +2,7 @@
 //! per item, it lives here. Decisions that happen once a second stay in GDScript.
 use godot::prelude::*;
 
+mod clay;
 mod arms;
 mod caverns;
 mod belts;

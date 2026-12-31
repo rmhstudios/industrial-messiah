@@ -99,6 +99,18 @@ static func caverns(s: Sim) -> Array:
 	for q in [[-2, 3], [3, -3], [0, -5]]: put(s, "lampstand", o + Vector2i(q[0], q[1]))
 	for q in [[-4, 0], [4, 2], [-1, 5], [5, -2], [-5, -3]]: if put(s, "hoist", o + Vector2i(q[0], q[1])): break
 	s._count_buildings(); return [b, hall, from, Vector2(t) * 2.0]
+## A harbour on the nearest shore, with friends, a ship of theirs at the quay and two more under way.
+static func harbour(s: Sim) -> void:
+	for i in range(200, 20000):
+		var t := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.9); var rot := range(4).filter(func(r): return s.fac.can_place("harbour", t, r) == ""); if rot: s.fac.add("harbour", t, rot[0]); break
+	s._count_buildings(); trade(s)
+static func trade(s: Sim) -> void:
+	var p: Harbour = s.parts.harbour; var id := func(k: int) -> String: return ("%d" % k).repeat(32)
+	p.mark = id.call(9); p.lying = {steel = 260, circuit = 90}; p.yard = {glass = 140}
+	var f := func(k: int, name: String, owner: String, level: int, away: int) -> Dictionary: return {id = id.call(k), name = name, owner = owner, away = away, about = {level = level, ashore = roundi(Data.ashore(level, 0)), knows = Harbour.useful(Data.TECHS.keys().filter(func(t): return Data.TECHS[t].level <= level))}}
+	var v := func(k: int, side: String, name: String, cargo: Dictionary, pay: Dictionary, state: String, turn: String, wait: int) -> Dictionary: return {id = id.call(k), side = side, name = name, cargo = cargo, take = cargo, pay = pay, state = state, turn = turn, rev = 0, wait = wait}
+	p.known = {code = "FIG-TREE-42", friends = [f.call(1, "Havilah", "Ada", 6, 60), f.call(2, "Land of Nod", "Jubal", 4, 7300), f.call(3, "The land of Ophir beyond the great river", "Sabri of the long river", 9, 200000)], voyages = [
+		v.call(4, "to", "Havilah", {steel = 200, motor = 40}, {glass = 300}, "open", "to", 0), v.call(5, "from", "The land of Ophir beyond the great river", {plate = 400, gear = 120}, {circuit = 80}, "open", "to", 254), v.call(6, "from", "Land of Nod", {wire = 500}, {glass = 200}, "open", "from", 0), v.call(7, "from", "Havilah", {canned = 60}, {motor = 30}, "agreed", "from", 433)]}
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
 	while true:
@@ -138,6 +150,16 @@ static func tended(s: Sim, dress: bool) -> void:
 	if dress:
 		for i in range(-5, 6): for j in range(-5, 6): var p := Vector2i(i * 8, j * 8); if Vector2(p).length() <= 40.0: put(s, "grove", p, (i + j) & 3)
 	l.settle(); if not dress: for id in Array(l._streams()).slice(0, 24): l._thorn(id)
+## A farm that has been worked for years, its front to the south, and three who keep a feast in it. The table.
+static func farm(s: Sim, o: Vector2i) -> Factory.B:
+	var add := func(k: String, x: int, y: int, r := 1) -> Factory.B: return s.fac.add(k, o + Vector2i(x, y), r)
+	for q in [["bakehouse", -1, 0], ["vineyard", 4, 0], ["hive", 8, 0], ["hive", -3, 1], ["fold", 11, -2], ["grove", -6, 0], ["grove", 16, 4], ["grove", 9, 7], ["windtrap", -10, 5], ["solar", 8, -4], ["field", -4, 5], ["field", 0, 5]]: add.call(q[0], q[1], q[2])
+	for q in [["water", Vector2i(-8, 6), Vector2i(-5, 6)], ["water", Vector2i(1, 13), Vector2i(1, 8)], ["wheat", Vector2i(1, 4), Vector2i(1, 3)], ["water", Vector2i(10, 12), Vector2i(10, 3)], ["water", Vector2i(10, 2), Vector2i(7, 2)]]:
+		var d: Vector2i = (q[2] - q[1]).sign(); var a: Vector2i = q[1]; while a != q[2] + d: s.fac.add("belt1", o + a, Factory.DIRS.find(d)).item = q[0]; a += d
+	for k in ["field", "vineyard", "hive", "fold"]: for b: Factory.B in s.fac.of(k): b.inv = {water = 40, wheat = 30} if k == "fold" else {water = 40} if k != "hive" else {}; b.out = {Data.recipes_for(k)[0]: 12}
+	s.fac.of("bakehouse")[0].inv = {wheat = 60, water = 30}; var t: Factory.B = add.call("table", 5, 6); s.parts.farm.tables[t.id] = {t = 1e9, who = []}; s.parts.farm.second()
+	for q: Sim.P in s.players.values(): s.parts.farm.fed[q.name] = 732.0
+	return t
 ## One of every machine, facing the same way, on the plain south of the hub.
 static func works(s: Sim) -> void:
 	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3

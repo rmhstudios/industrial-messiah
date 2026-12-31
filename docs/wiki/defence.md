@@ -22,7 +22,7 @@ Each eye strikes the nearest raider in range once a second. It reaches further t
 
 A tower keeps three watchmen. They go for raiders within 70 m of them, and a missing one is replaced after 20 seconds.
 
-- Each has 120 health and 12 more for every rank.
+- Each has 120 health and 12 more for every rank. Nothing heals them.
 - With the tempered blade researched they hit 1.5 times as hard, with the flaming sword twice as hard.
 - They fight on without power.
 - The bite of a serpent kills them.
@@ -37,7 +37,7 @@ A bulwark costs 8 plates and has 500 health. Raiders never seek one out, but the
 
 ## Mending
 
-- **By hand:** press E for "Mend everything near". It works within 14 m. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage.
+- **By hand:** look at a damaged building or stand within 6 m of rubble, and press **E** for "Mend everything near". It does all within 14 m. Raising rubble costs half the price of the building, mending costs that half in proportion to the damage. Serpent baskets and ram's horns leave no rubble.
 - **Balm of Gilead:** free and by itself. It does not raise rubble and does not heal people.
 
 ## Lampstands

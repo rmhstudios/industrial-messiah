@@ -1,4 +1,4 @@
-class_name Flow extends Part
+extends Part
 ## What flows in a stream, told to whoever looks at one. The core counts while it moves the goods, see `reading` in native/src/factory.rs, and only it can:
 ## of the fastest stream the reports to the machines of the crew look the same however much goes by.
 

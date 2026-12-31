@@ -75,7 +75,7 @@ func warm(_stand: Node3D) -> void: pass
 
 ## Before and after the window is drawn once behind that cover: fill it with something, so that every kind of control is made then.
 func rehearse(_on: bool) -> void: pass
-## [id, title] puts a button for its window into the pause menu, [] does not. `hud.open(id)` works either way.
+## [id, title] puts a button for its window into the journal, [] does not. `hud.open(id)` works either way.
 func page() -> Array: return []
 ## Fills the window, title row included, see `HUD._head`. Also called once while loading, whatever `page` says then.
 func draw_page(_c: Control) -> void: pass

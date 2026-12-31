@@ -17,6 +17,8 @@ static func flowers(fac: Factory) -> Array:
 	var l := []; for k: String in F.flowers: for b: Factory.B in fac.of(k): l.append(b.center())
 	return l
 static func bees(at: Vector2, fac: Factory) -> bool: return fac.of("hive").any(func(b): return b.center().distance_squared_to(at) <= F.bees * F.bees)
+## Something stands elsewhere now.
+func recount() -> void: _had = []
 ## Only when something was built or taken down. An id is never given twice.
 func _count() -> void:
 	var now := []; for k: String in ["hive"] + F.flowers: var l: Array = s.fac.of(k); now.append(l.size()); now.append(l.reduce(func(m, b): return maxi(m, b.id), 0))

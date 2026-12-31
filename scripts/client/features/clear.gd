@@ -1,9 +1,11 @@
 extends Feature
+## `moving` picks up with the same frame, so what differs stands in functions of its own.
 ## What is about to be taken down glows red: the thing you point at with the tool in hand, on foot, from above and on the deck of the Behemoth.
 ## Taking down a whole area: from above, with the tool for taking down in hand, a frame is drawn around it. What goes glows, the plate at the frame says
 ## what comes back, and letting go does it. All of it is one deed for `undo`. A press that is not drawn takes down the one thing there, as ever.
 
 const RED := Color(1.0, 0.25, 0.12)
+var tint := RED
 var picks: Array = []                                  ## Factory.B that glow
 var _frame: AreaFrame; var _first := 0; var _key := 0  ## _first: id of what the button went down on
 var _above := false                                    ## they stand on the deck, which goes on and takes the glow along
@@ -11,10 +13,10 @@ var _mat := ShaderMaterial.new(); var _lit: Array[Node] = []
 
 func _ready() -> void:
 	process_priority = 95; _frame = AreaFrame.new(w, Data.CLEAR.side); _frame.process_priority = 95; add_child(_frame)   # after Between
-	_mat.shader = load("res://shaders/ghost.gdshader"); _mat.set_shader_parameter("col", RED); _mat.set_shader_parameter("body", 0.7)
+	_mat.shader = load("res://shaders/ghost.gdshader"); _mat.set_shader_parameter("col", tint); _mat.set_shader_parameter("body", 0.7)
 
 func busy() -> bool: var p := w.player; return p.removing and p.sky.on() and not p.decked()
-func hint() -> String: return "{hit} take down     {guard} let it stand" if _frame.drawn and not _one() else "{hit} take down, drag: an area     {remove} done"
+func hint() -> String: return "{hit} take down     {guard} let it stand" if _frame.drawn and not _one() else "{hit} take down, drag: an area     {swap} pick up     {remove} done"
 func press() -> bool:
 	if not busy() or not _frame.begin(): return false
 	_first = _under(); _key = 0; return true
@@ -24,12 +26,17 @@ func guard(down: bool) -> bool:
 	_end(); return true
 func release() -> void:
 	if not _frame.drawn: return
-	var p := w.player; var one := _one(); var many := _many(); var ids := picks.filter(func(b): return w.fac.all.get(b.id) == b).map(func(b): return b.id); _end()
-	if not p.control or not busy(): return   # a window came between
+	var one := _one(); var many := _many(); var l := picks.filter(func(b): return w.fac.all.get(b.id) == b); _end()
+	if w.player.control and busy(): _do(one, many, l)   # else a window came between
+func _do(one: bool, many: bool, l: Array) -> void:
+	var p := w.player
 	if one:
 		if p.target.has("b"): w.guess.act("remove", [p.target.b.id]); p.gesture(Figures.PLACE)
-	elif many: w.hud.toast("At most %d at once" % Data.CLEAR.pieces, "bad")
-	elif ids: w.guess.act("clear", [ids]); p.gesture(Figures.PLACE)
+	elif many: _most()
+	elif l: w.guess.act("clear", [l.map(func(b): return b.id)]); p.gesture(Figures.PLACE)
+func _most() -> void: w.hud.toast("At most %d at once" % Data.CLEAR.pieces, "bad")
+func _single(b: Factory.B) -> Array: return Region.one(w.fac, b)
+func _area() -> Array: return Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP)
 func _under() -> int: return w.player.target.b.id if w.player.target.has("b") else 0
 ## Not drawn: still on the tile or the building where it began.
 func _one() -> bool: return _frame.rect.size.x * _frame.rect.size.y <= 1 or _first != 0 and _under() == _first
@@ -42,7 +49,7 @@ func step(_dt: float) -> void:
 	if not busy(): _end(); return
 	var new := _frame.follow(); var one := _one(); _frame.visible = not one; _frame.plate.visible = not one
 	var key := hash([_frame.rect, one, w.fac.all.size(), w.fac.shell.size()]); if key == _key: return
-	_key = key; _above = false; picks = ([] if _first == 0 or not w.fac.all.has(_first) else Region.one(w.fac, w.fac.all[_first])) if one else Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP); _light(); _say()
+	_key = key; _above = false; picks = ([] if _first == 0 or not w.fac.all.has(_first) else _single(w.fac.all[_first])) if one else _area(); _light(); _say()
 ## Not drawn, or not yet: what one press would take.
 func _point() -> void:
 	var p := w.player; var b: Factory.B = p.target.b if p.removing and p.control and not w.playing() and p.target.has("b") else null; var above := p.decked()

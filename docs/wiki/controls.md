@@ -66,6 +66,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | Right mouse (short press) | done with the building or tablet in your hands |
 | Left mouse | place, take down, or open the machine you point at |
 | X, then drag with the left mouse | [take down a whole area](buildings.md#take-down-an-area) |
+| X, then Q | [pick up](buildings.md#pick-up-and-set-down) one building or a whole area and set it down elsewhere |
 | B, X, O, E and the other keys | as on foot |
 
 - You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
@@ -201,7 +202,7 @@ With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier
 
 While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
-When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
+When taking down, A or RT removes, Y changes to [picking up](buildings.md#pick-up-and-set-down) and B or LT ends. What you picked up X and Y turn and LT mirrors, A sets it down and B leaves it where it was. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
 While building, taking down or with the trowel, RB [takes back](buildings.md#taking-back) your last deed.
 

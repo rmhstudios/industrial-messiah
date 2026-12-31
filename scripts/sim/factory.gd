@@ -115,7 +115,7 @@ func holder(p: Vector2) -> String:
 	return ""
 ## Machines of a kind, or of a type. Ask this instead of going through all of them.
 func of(kind: String) -> Array: return lists.get(kind, [])
-func at(t: Vector2i) -> B: return all.get(nat.id_at(t.x, t.y))
+func at(t: Vector2i) -> B: var id := nat.id_at(t.x, t.y); return all.get(id) if _apart.is_empty() or not _apart.has(id) else null
 
 # ---------------------------------------------------------------- rooms: foundations and roofs lie on tiles, walls on the edges between them
 static func key(type: String, pos: Vector2i, rot: int) -> Vector3i: var l: int = Data.BUILDINGS[type].layer; return Vector3i(pos.x, pos.y, l + (rot & 1 if l == 2 else 0))
@@ -490,31 +490,62 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO; var side := ""
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
-		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear()
-		if b.def.layer == 2: nat.add_wall(id, pos.x, pos.y, b.rot == 1, b.level)
-		nat.piece(pos.x, pos.y, key(type, pos, rot).z, type == "door", true)
-		return b
+		_enter(b); return b
 	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
-	var product := 0
-	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
-	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
-	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
-	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
-	if beltlike(b): belts += 1
-	elif b.kind in RAILS: rails.lay(pos.x, pos.y, type == "beacon")
-	else:
-		machines.append(b)
-		for k in [b.kind] if b.kind == type else [b.kind, type]:
-			if not lists.has(k): lists[k] = []
-			lists[k].append(b)
-	if b.def.has("reach"): stores.append(b)
+	_enter(b); if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	if b.kind in Data.POWER.first: heed(b)
 	if b.kind in ["crafter", "grower"]: set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "belt" and side: b.filter = side
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
 	return b
+## It stands where its `pos` and `rot` say from now on, in all the lists and in the core.
+func _enter(b: B) -> void:
+	var id := b.id; var pos := b.pos; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[b.type] = count.get(b.type, 0) + 1; if b.tier > 1: raised[id] = b.tier
+	if b.kind == "shell":
+		b.level = level_for(b.type, pos, b.rot); var k := key(b.type, pos, b.rot); shell[k] = b; _rooms.clear()
+		if b.def.layer == 2: nat.add_wall(id, pos.x, pos.y, b.rot == 1, b.level)
+		nat.piece(pos.x, pos.y, k.z, b.type == "door", true); return
+	var product := 0
+	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[b.type]]; b.data.item = Data.KEYS[product]
+	nat.add(id, b.kind, pos.x, pos.y, b.rot, _nums(b, product))
+	if b.kind == "hoist" and Data.below(pos.x * Data.TILE): vents[id] = b
+	if beltlike(b): belts += 1
+	elif b.kind in RAILS: rails.lay(pos.x, pos.y, b.type == "beacon")
+	else:
+		machines.append(b)
+		for k in [b.kind] if b.kind == b.type else [b.kind, b.type]:
+			if not lists.has(k): lists[k] = []
+			lists[k].append(b)
+	if b.def.has("reach"): stores.append(b)
+
+# ---------------------------------------------------------------- moving what stands
+var _apart := {}; var _off := {}       ## what is only thought away, see `part_with`: ids, and pieces of rooms by their keys
+## As if these were not there, to ask what could stand in their place. Never without `rejoin` after it, before anything else happens.
+func part_with(l: Array) -> void:
+	for b: B in l:
+		count[b.type] -= 1
+		if b.kind == "shell": var k := key(b.type, b.pos, b.rot); _off[k] = b; shell.erase(k)
+		else: _apart[b.id] = true
+	if _off: _rooms.clear()
+func rejoin() -> void:
+	for id in _apart: count[all[id].type] += 1
+	for k in _off: count[_off[k].type] += 1
+	if _off: shell.merge(_off); _rooms = {}
+	_apart.clear(); _off.clear()
+## All of these stand somewhere else at once, `to`: [tile, turn, filter] for each. They stay who they are, with their goods, tier, settings, wear and whatever slows them. Whether there is room is asked
+## before, see `Moving`. l: floors first, then walls, as for building.
+func move(l: Array, to: Array) -> void:
+	var had := []
+	for b: B in l: had.append([hindered.get(b.id, {})] + ([] if b.kind == "shell" or b.kind in RAILS else [nat.belt_state(b.id)] if beltlike(b) else [nat.inv(b.id), nat.out(b.id), nat.mstate(b.id)])); remove(b)
+	for i in l.size():
+		var b: B = l[i]; var h: Array = had[i]; b.pos = to[i][0]; b.rot = to[i][1]; b.data.erase("floor"); _enter(b); b.hp = b.hp
+		if h.size() == 1: continue
+		if b.recipe != "": set_recipe(b, b.recipe)
+		b.filter = to[i][2]
+		if h.size() == 2: if h[1].x > 0.0: nat.put_belt(b.id, int(h[1].x), h[1].y)
+		if h.size() == 4: nat.set_inv(b.id, h[1]); nat.set_out(b.id, h[2]); nat.set_mstate(b.id, h[3])
+		if h[0]: hindered[b.id] = h[0]; nat.hinder(b.id, pace(b.id))
 
 ## How much life it takes out of the land around it. Below zero it gives.
 static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)

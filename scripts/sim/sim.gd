@@ -116,6 +116,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	damage = "res://scripts/sim/parts/damage.gd",
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
+	moving = "res://scripts/sim/parts/moving.gd",
 	switches = "res://scripts/sim/parts/switches.gd",
 }
 var parts := {}                    ## name -> Part

@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/sim/parts/moving.gd scripts/client/features/moving.gd Data.MOVE_NOT scripts/client/features/clear.gd scripts/sim/region.gd Data.CLEAR scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.RUINS Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
@@ -28,7 +28,8 @@ They are kept with your settings on this computer and hold in every world. One y
 | Rotate before placing | R, Shift+R for the other way |
 | Take one like what stands there | Middle mouse button, see [below](#take-one-like-it) |
 | Draw a line | Hold the left mouse and drag. Everything of one tile goes in lines of up to 80, walls up to 40, floors and roofs in fields of up to 9 by 9 |
-| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. Take others down and place them anew |
+| Rotate what stands | E, *Rotate*, on machines with a window: those where you choose something. [Pick up](#pick-up-and-set-down) any other and press R |
+| [Move](#pick-up-and-set-down) what stands, one or many | X, then Q. Or *Move* in the machine's window |
 | Take down | X, then left mouse. What will go glows red. Or *Dismantle* in the machine's window |
 | Take down a [whole area](#take-down-an-area) | Tab, then X, and drag a frame |
 | [Switch off](factory.md#rest-a-machine) one machine | *Rest* in its window |
@@ -55,6 +56,19 @@ Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.
 - The garden temple, the gopher ark, a begun temple of Solomon, a track with a chariot on it and a floor that still carries something stay.
 - The frame is up to 48 by 48 tiles and takes 1,024 pieces, within 60 m of you.
 - On a controller hold RT and move the view.
+
+## Pick up and set down
+
+1. Press X, then Q, on a controller Y. You look from above. *Move* in the window of a machine does the same for that one.
+2. Click a building, or hold the left mouse button and drag a frame around many.
+3. Its light hangs at the pointer. R turns it, Z mirrors it. What finds no room is red.
+4. Click to set it down. The right mouse button leaves it where it stands.
+
+- It costs nothing, and everything comes along: goods, what lies on streams, tier, recipe, filter, damage, and whether it [rests](factory.md#rest-a-machine).
+- All of it finds room, or none of it moves. It may overlap where it stood.
+- A room moves with its floor, walls and roof if the frame holds all of them. A floor on which something is left stays. A roof beside the frame comes along if it rested on nothing else.
+- These cannot be moved: the garden temple, the cottage, the gopher ark, the temple of Solomon, the Colossus, harbours, landing flowers, nests, scarlet cords, shafts, hoists and pillars, golden tracks with their lamps and stops, and what stands on the Behemoth.
+- One frame takes 1,024 pieces, within 60 m of you. Ctrl + Z [puts them back](#taking-back).
 
 ## Take one like it
 
@@ -89,6 +103,7 @@ Ctrl + Z, on a controller RB while building, taking down or holding the trowel, 
 | Built one thing, a line or a room, or turned or replaced a stream | It goes, and you get what you paid and what is in it. A belt you replaced lies there again |
 | Raised or lowered with the trowel | The old [tier](tiers.md) again, and what you paid or got is undone |
 | Took something down, or a whole area | It stands there again as it was, and you pay what you got for it. What was in it returns as far as your stores have it |
+| Moved something | All of it stands where it was, if there is still room |
 | Laid a [tablet](tablets.md) | As long as the tablet itself can be taken back |
 
 - You are never better off than before. If somebody else has changed the tier since, you get only what taking it down gives.

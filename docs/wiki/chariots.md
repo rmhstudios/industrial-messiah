@@ -53,6 +53,17 @@ A chariot has up to 12 orders and goes through them again and again. Each one is
 
 A new order at a loading stop begins as *Until full*, one at an unloading stop as *Until empty*.
 
+### Orders of another chariot
+
+Press *Copy orders* and pick a chariot:
+
+| Button | What it does |
+|---|---|
+| *Copy* | Takes its orders once. Later changes to either leave the other alone |
+| *Share* | From now on the two have one list. A change in any window changes it for all who share it, and more chariots can join |
+
+*Own orders* leaves the shared list and keeps the orders. Each chariot still goes through them at its own place. If you *Copy* into a chariot that shares, the whole shared list changes.
+
 A cart holds 200 items and a chariot pulls up to 4. Another cart costs 5 fireforged steel and 5 iron plates. You add and remove carts while the chariot stands, and there has to be free track behind it. With four carts it is about 23 m long. You can give it a name of its own. *Send away* gives back the materials and the load, but not the talents.
 
 A chariot that does not move says why above itself, once you are within 40 m:

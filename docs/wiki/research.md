@@ -50,7 +50,7 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
-| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel. Residue has a use after all. |
+| 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Shaft, Pillar, Hoist, Fireforged steel, Ephod. Residue has a use after all. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
@@ -117,6 +117,7 @@ Once the research is done, everyone makes their own at a carpenter's shop, once.
 | <img src="../../assets/icons/gear_shield.png" width="48" alt=""> | **Halo** | 10 circuit, 10 glass | [Halo](research.md), 5 | Stops fast blows and shots. G turns it on. Serpents hear it |
 | <img src="../../assets/icons/gear_hooks.png" width="48" alt=""> | **Shepherd's crook** | 10 fireforged steel, 5 gearset | [Shepherd's crook](research.md), 6 | It lets you climb on while it circles |
 | <img src="../../assets/icons/gear_blade3.png" width="48" alt=""> | **Flaming sword** | 30 fireforged steel, 20 serpent gall | [Flaming sword](research.md), 9 | Your sword does double damage |
+| <img src="../../assets/icons/gear_ephod.png" width="48" alt=""> | **Ephod** | 2 onyx, 12 sapphire | [Fireforged steel](research.md), 4 | Bad air in the caverns does you no harm |
 | <img src="../../assets/icons/gear_jawbone.png" width="48" alt=""> | **Jawbone of an ass** | 20 gearset, 10 fireforged steel | [Tempered blade](research.md), 2 | Sends friends and raiders flying. Press 4 to take it in hand |
 
 <!-- /data -->

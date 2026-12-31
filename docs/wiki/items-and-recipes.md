@@ -46,6 +46,8 @@ Some goods have a use that the table does not show:
 | Logic core | 190 | 90 |  | Craftsmen's hall | living water |
 | Manna essence | 135 | 700 |  | Refinery | living water |
 | Living water | 950 | 260 |  | Refinery |  |
+| Sapphire | 30 | 80 |  |  |  |
+| Onyx | 42 | 60 |  |  |  |
 
 <!-- /data -->
 

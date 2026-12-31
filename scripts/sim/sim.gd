@@ -607,7 +607,7 @@ func _mend(p: P) -> void:
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
 		_clear_ruin(r[0], r[1], r[2]); var b := fac.add(r[0], r[1], r[2]); up += 1; if r[3] != "": fac.set_recipe(b, r[3])
 		if r[4] != "": fac.set_filter(b, r[4])
-		emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); _count_buildings()
+		emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); _count_buildings(); if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.built(b)
 	for b: Factory.B in fac.all.values():
 		if b.hp >= b.maxhp * 0.98 or b.center().distance_to(p.p2()) > Data.MEND_REACH: continue
 		var c := _part(Factory.price(b, covenant), Data.MEND * (1.0 - b.hp / b.maxhp)); if not can_afford(c): short = true; continue

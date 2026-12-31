@@ -7,6 +7,8 @@ Sun, serpents and raiders are what wears you down. Dying costs you the pack you 
 
 You have 100 health. Six seconds after the last hit it comes back at 6 a second, as long as you have water. On living [land](land.md) you also heal 1 a second, even right after a blow.
 
+In the [caverns](caverns.md) the air is bad far from a shaft, and dug rock without a pillar comes down on you.
+
 Falling never hurts, from any height. A hard landing only breaks a tablet in your hands.
 
 Guard, dash and the halo are on the [Combat](combat.md) page.
@@ -20,7 +22,7 @@ You have 100 water and lose it in the sun on open ground.
 | Open ground by day, walking | 8 minutes |
 | Open ground by day, running | 5½ minutes |
 | On foot outside in a storm, day or night, even on rock | 5½ minutes |
-| Without a storm: on rock, in shade or at night. Always: indoors or in a vehicle | for ever |
+| Without a storm: on rock, in shade or at night. Always: indoors, in a vehicle or in the [caverns](caverns.md) | for ever |
 
 - Living land dries you up to half as fast. Withered land dries you by day even in shade and on rock. Only a room, a vehicle or the night helps there.
 - Riding a serpent does not shade you.

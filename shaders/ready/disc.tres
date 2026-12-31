@@ -11,3 +11,4 @@ shader_parameter/yaw = 0.0
 shader_parameter/span = 0.2
 shader_parameter/size = Vector2(200, 200)
 shader_parameter/whole = false
+shader_parameter/deep = false

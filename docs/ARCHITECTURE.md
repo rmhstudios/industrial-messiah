@@ -160,6 +160,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
+| `shaft` | | A shaft into the caverns is through. `who` struck the last blow |
+| `cavein` | | Dug rock without a pillar came down |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -279,6 +281,17 @@ A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next on
 - **What bars a cord** is land and water, never a building. What bars a rider is a building: they draw up their legs over a low one and let go before a high one or a wall.
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
+
+## The caverns
+
+`native/src/caverns.rs` makes the rock, `scripts/sim/parts/caverns.gd` has the rules, `scripts/client/features/caverns.gd` what one sees and does.
+
+- **They lie beside the planet, not under it.** The ground has one height for each place, and feet, tiles, streams, messages and saves count on that. So the caverns are the same tiles `Data.CAVERN.aside` further along x. `Data.below(x)` says whether a place is down there, `Data.across(p)` and `Data.other_end(tile)` give what is straight above or below it. `Terrain.height` answers for both.
+- **Rock is two heights**, a floor that rises and a ceiling that comes down, a point a metre. `hem` keeps a body out of it, by the metres each point has to the next wall, so there are no shapes to collide with.
+- **What is saved is what was dug**, pairs of tiles. The halls come out of the seed. The host decides when a tile is gone or falls (`rock`, `cavein`), whoever digs sees it at once.
+- **A hoist is two buildings** in the core's list of streams, linked like the ends of a tunnel. The part sets and removes the second.
+- **Only one of the two worlds is drawn.** While the eye is below, land, plants and sky are off. The rock is 64 pieces, drawn anew when something in them was dug, and only as far as one can walk from an open shaft: neither the view from above nor the map gives a hall away that nobody has found.
+- **What may stand there** is `Data.CAVERN.may`. Machines there are no prey, make no noise that serpents hear and do nothing to the land.
 
 ## Golden tracks
 

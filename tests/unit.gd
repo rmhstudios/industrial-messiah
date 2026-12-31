@@ -6734,7 +6734,7 @@ func known_(now: Variant, old: Variant) -> Variant:
 	ok(now.keys().all(func(k): return old.has(k) or now[k] == Sim.new(1, 1).rules[k]), "a rule of later is as it comes"); return r
 ## Fertile land, see `Data.FERTILE` and the part `fertile`.
 class Holds extends Part:
-	var on := {}
+	var on := {}; var list: Array = []
 	func holds(field: int) -> bool: return on.has(field)
 	func won(_place: int) -> bool: return false
 	func trophies() -> Dictionary: return {}

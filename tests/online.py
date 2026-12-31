@@ -18,11 +18,11 @@ if sys.argv[1] == 'browse':   # as somebody who is signed in on the site and say
 
 class No(Exception):
     def __init__(s, code, save=None): super().__init__(code); s.save = save
-WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_needed='That garden has a password', wrong_password='Wrong password', full='Full', banned='You are shut out', not_host='Somebody else hosts now', bad_input='No')
+WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_needed='That garden has a password', wrong_password='Wrong password', full='Full', banned='You are shut out', not_host='Somebody else hosts now', bad_input='No', no_harbour='No harbour has that code', no_friend='No ship goes there any more', moved_on='They have changed their offer', at_sea='The ship is not there yet')
 class Site:
     LEASE = 30; HEARD = 13
     def __init__(s, port, ttl=3600):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.room = {}, False, False, 0, 1000; s.ttl = ttl; s.down = False; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.room = {}, False, False, 0, 1000; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
         s.crossing = RealCrossing(port + 5000, s.secret) if os.environ.get('CROSSING') else Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
@@ -33,12 +33,12 @@ class Site:
                 if site.down: s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return
                 u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); code, body, more = 200, b'', {}
                 try:
-                    r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.cloud(s, s.command, u.path, q, raw) if u.path.startswith('/api/cloud-saves') else site.ask(s, s.command, u.path, q, raw)
+                    r = site.oauth(s, u.path, q, raw) if u.path.startswith('/api/auth/') else site.cloud(s, s.command, u.path, q, raw) if u.path.startswith('/api/cloud-saves') else site.harbour(s, s.command, u.path, raw) if u.path.startswith('/api/harbours') else site.ask(s, s.command, u.path, q, raw)
                     if isinstance(r, str): code, more = 302, {'Location': r}
                     elif isinstance(r, bytes): body, more, code = r, {'Content-Type': 'application/octet-stream'}, 200 if r else 204
                     else: body, more = json.dumps(r).encode(), {'Content-Type': 'application/json'}
                 except No as e:
-                    c = str(e); code = {'sign_in': 401, 'not_found': 404, 'not_host': 409, 'invalid_grant': 400, 'conflict': 409, 'newer_save': 409, 'full': 409, 'damaged': 422}.get(c, 403); body = json.dumps({'error': WORDS.get(c, c), 'code': c, **({'save': e.save} if e.save else {})}).encode(); more = {'Content-Type': 'application/json'}
+                    c = str(e); code = {'sign_in': 401, 'not_found': 404, 'not_host': 409, 'invalid_grant': 400, 'conflict': 409, 'no_harbour': 404, 'no_friend': 409, 'moved_on': 409, 'at_sea': 409, 'newer_save': 409, 'full': 409, 'damaged': 422}.get(c, 403); body = json.dumps({'error': WORDS.get(c, c), 'code': c, **({'save': e.save} if e.save else {})}).encode(); more = {'Content-Type': 'application/json'}
                 if site.gone: site.gone = False; s.connection.shutdown(socket.SHUT_RDWR); s.close_connection = True; return   # it is done, and nobody hears of it
                 site.answers.append((s.headers.get('Authorization', '')[7:], u.path, code, body if len(body) < 5000 else b''))
                 s.send_response(code); [s.send_header(k, v) for k, v in more.items()]; s.send_header('Content-Length', str(len(body))); s.end_headers(); s.wfile.write(body)
@@ -85,6 +85,51 @@ class Site:
             if how == 'DELETE': del s.kept[i]; return {'ok': True}
             if p[1] == 'versions': return {'versions': [{k: v for k, v in x.items() if k != 'raw'} for x in reversed(w[2])]}
             b = next(x['raw'] for x in w[2] if x['rev'] == int(q.get('rev', w[2][-1]['rev']))); return b[:-9] + b'\0' * 9 if s.spoil else b
+    SAIL = 1.5   # seconds one way
+    def harbour(s, h, how, path, raw):   # ships between worlds, by docs/harbours.md of the site
+        who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
+        if who is None or time.time() > until: raise No('sign_in')
+        p = path.split('/')[3:]; i = p[0]; d = json.loads(raw); now = time.time(); assert re.fullmatch('[0-9a-f]{32}', i); good = lambda g: isinstance(g, dict) and len(g) <= 8 and all(isinstance(n, int) and 0 < n <= 10**6 for n in g.values()); what = p[1] if len(p) > 1 else ''
+        with s.lock:
+            me = s.ports.get(i); world = me['world'] if me else d.get('world')
+            w = s.worlds[world] if world else None
+            if world and (w['host'] != s.users[who]['id'] or w['epoch'] != d.get('epoch')): raise No('not_host')
+            if not world and me and me['owner'] != who: raise No('not_found')
+            if how == 'PUT':
+                assert d['game'] == 'industrial-messiah' and d['name'] and len(json.dumps(d['about'])) <= 4000
+                if not me:
+                    c = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); me = s.ports[i] = dict(owner=who, world=d.get('world'), code=c[:4] + '-' + c[4:]); old = d.get('after')
+                    if old in s.ports: s.routes |= {frozenset(i if x == old else x for x in r) for r in s.routes if old in r}; [v.update(state='home', due=now) for v in s.ships.values() if old in (v['from'], v['to']) and v['state'] == 'open']
+                me.update(name=d['name'], about=d['about'], seen=now)
+            elif not me: raise No('not_found')
+            elif what == 'friends':
+                f = next((k for k, x in s.ports.items() if x['code'].replace('-', '') == d['code'].upper().replace('-', '').replace(' ', '') and k != i), None)
+                if not f: raise No('no_harbour')
+                s.routes.add(frozenset((i, f)))
+            elif what == 'part': s.routes.discard(frozenset((i, d['friend']))); [v.update(state='home', due=now + s.SAIL) for v in s.ships.values() if {v['from'], v['to']} == {i, d['friend']} and v['state'] == 'open']
+            elif what == 'voyages':
+                assert good(d['cargo']) and d['cargo'] and good(d['pay']) and re.fullmatch('[0-9a-f]{32}', d['id'])
+                if d['id'] not in s.ships:
+                    if frozenset((i, d['to'])) not in s.routes: raise No('no_friend')
+                    s.ships[d['id']] = {'from': i, 'to': d['to'], 'cargo': d['cargo'], 'take': d['cargo'], 'pay': d['pay'], 'state': 'open', 'turn': 'to', 'rev': 0, 'due': now + s.SAIL, 'landed': set()}
+            elif what == 'answer':
+                v = s.ships[d['id']]; side = 'from' if v['from'] == i else 'to'; assert i in (v['from'], v['to']); other = {'from': 'to', 'to': 'from'}[side]; say = d['say']
+                again = v['rev'] == d['rev'] + 1 and (say == 'agree' and v['state'] == 'agreed' and v['turn'] == side or say == 'end' and v['state'] == 'home' or say == 'offer' and v['state'] == 'open' and v['turn'] == other and (v['take'], v['pay']) == (d['take'], d['pay']))
+                if not again:
+                    if v['state'] != 'open' or v['rev'] != d['rev']: raise No('moved_on')
+                    if side == 'to' and v['due'] > now: raise No('at_sea')
+                    if say != 'end' and v['turn'] != side: raise No('moved_on')
+                    if say == 'offer': assert good(d['take']) and good(d['pay']) and all(n <= v['cargo'].get(k, 0) for k, n in d['take'].items()); v.update(take=d['take'], pay=d['pay'], turn=other)
+                    else: v.update(state={'agree': 'agreed', 'end': 'home'}[say], due=now + s.SAIL)
+                    v['rev'] += 1
+            elif what == 'landed':
+                for k in d['ids']:
+                    v = s.ships.get(k); assert v is None or i in (v['from'], v['to']) and v['state'] != 'open'
+                    if v: v['landed'].add(i)
+                    if v and len(v['landed']) == 2: del s.ships[k]
+            left = lambda v: max(0, int(v['due'] - now + 0.999)); side = lambda v: 'from' if v['from'] == i else 'to'; far = lambda v: v['to'] if v['from'] == i else v['from']
+            return dict(harbour=dict(id=i, name=me['name'], code=me['code']), friends=[dict(id=k, name=s.ports[k]['name'], owner=s.ports[k]['owner'].title(), about=s.ports[k]['about'], away=int(now - s.ports[k]['seen'])) for r in s.routes if i in r for k in r - {i}],
+                voyages=[dict(id=k, side=side(v), friend=far(v), friendName=s.ports[far(v)]['name'], wait=left(v), **{x: v[x] for x in ['cargo', 'take', 'pay', 'state', 'turn', 'rev']}) for k, v in s.ships.items() if i in (v['from'], v['to']) and i not in v['landed']])
     def ask(s, h, how, path, q, raw):
         who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
         if who is None or time.time() > until: raise No('sign_in')
@@ -336,6 +381,24 @@ def heir(s):
     adam, eve, seth = s.crew('Adam', 'Eve', 'Seth'); s.play(adam, eve, seth); all_ = [adam, eve, seth]; s.places(all_); before = s.together(all_, 10, 'built'); eve.kill(signal.SIGSTOP); seth.kill(signal.SIGSTOP); i = adam.start('leave'); time.sleep(3); seth.kill(signal.SIGCONT)
     after = s.together([seth], 60, 'Adam leaves while nobody can take it. Seth wakes and does'); s.same(before[2:], after, 'handed to the second'); s.ok(adam.end(i), 'Adam is out'); s.said.append('     ' + str([l for l in adam.log().splitlines() if 'left after' in l])); eve.kill(signal.SIGCONT); after = s.together([eve, seth], 60, 'Eve wakes later and finds them'); s.same(before[1:], after, 'both')
 
+def ships(s):   # two gardens of two players who are never asked whether the other is there. All goods are counted: none may be lost or doubled
+    adam, eve = s.crew('Adam', 'Eve'); G = dict(plate=1000, glass=1000, wire=1000)
+    for g, n in ((adam, 'Eden'), (eve, 'Nod')): s.ok(g('local', n) == '', n); s.ok(g('harbour', G), f'{n} has a harbour')
+    see = lambda g: g('ships'); a = s.till(lambda: see(adam).get('code'), 30, 'Adam has a code'); s.till(lambda: see(eve).get('code'), 30, 'Eve too'); eve('send', 'ship_friend', ['nonsense']); time.sleep(1); s.ok(not see(eve)['friends'], 'a wrong code'); eve('send', 'ship_friend', [a.replace('-', ' ').lower()])
+    f = s.till(lambda: see(adam)['friends'] and see(eve)['friends'], 20, 'friends on both sides'); to = see(adam)['friends'][0]['id']; frm = see(eve)['friends'][0]['id']; mine = lambda g, side: next((v for v in see(g)['voyages'] if v['side'] == side and v['id'] not in see(g)['landed']), None)
+    def total(k): return sum(sum(see(g)[w].get(k, 0) for w in ('storage', 'yard', 'lying')) for g in (adam, eve))
+    adam('send', 'ship_send', [to, dict(plate=300), dict(glass=200)]); s.till(lambda: see(adam)['storage']['plate'] == 700, 5, 'loaded'); v = s.till(lambda: (lambda v: v if v and v['wait'] == 0 else None)(mine(eve, 'to')), 40, 'it lies at Eve\'s quay'); s.ok(v['take'] == dict(plate=300), f'{v}')
+    eve('send', 'ship_answer', [v['id'], v['rev'], 'offer', dict(plate=300), dict(glass=100)]); s.till(lambda: see(eve)['storage']['glass'] == 900, 5, 'she offers half and sets it aside'); v = s.till(lambda: (lambda v: v if v and v['turn'] == 'from' else None)(mine(adam, 'from')), 40, 'Adam reads it')
+    s.site.gone = True; adam('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: see(eve)['lying'].get('plate', 0) + see(eve)['yard'].get('plate', 0) == 300, 40, 'agreed though the answer was lost: the plates are hers'); s.till(lambda: see(adam)['lying'].get('glass', 0) + see(adam)['yard'].get('glass', 0) == 100, 40, 'and the glass is his')
+    s.till(lambda: not s.site.ships, 40, 'both have unloaded, the voyage is forgotten'); s.ok(total('plate') == 2000 and total('glass') == 2000, f"nothing lost, nothing twice: {total('plate')} {total('glass')}")
+    # Eve is away, and Adam dies in the middle of it
+    eve('save'); time.sleep(0.5); eve('close'); adam('send', 'ship_send', [to, dict(wire=400), {}]); s.till(lambda: s.site.ships, 20, 'a gift sails to a garden where nobody is'); adam.kill(); adam.p.wait(); adam = Game(s, 'Adam', 'Adam2'); s.ok(adam('own', 'Eden') == '' and adam('stands', 60000), 'killed, and opened again')
+    s.till(lambda: see(adam).get('code'), 30, 'the harbour is the same'); s.ok(see(adam)['storage']['wire'] == 600 and see(adam)['code'] == a, f"what sailed is not in the stores: {see(adam)['storage']['wire']}"); s.ok(eve('own', 'Nod') == '' and eve('stands', 60000), 'Eve looks in'); v = s.till(lambda: mine(eve, 'to'), 40, 'and finds a ship')
+    eve('send', 'ship_answer', [v['id'], v['rev'], 'end', {}, {}]); s.till(lambda: see(adam)['storage']['wire'] == 1000, 40, 'sent back: all of it is in his stores again'); s.till(lambda: not s.site.ships, 40, 'and forgotten')
+    # the save that knew of the last ship is undone: a copy of the world is opened
+    adam('send', 'ship_send', [to, dict(wire=100), {}]); v = s.till(lambda: mine(eve, 'to'), 40, 'another gift'); s.till(lambda: mine(eve, 'to')['wait'] == 0, 20, 'there'); v = mine(eve, 'to'); eve('send', 'ship_answer', [v['id'], v['rev'], 'agree', {}, {}]); s.till(lambda: not s.site.ships, 60, 'taken'); s.ok(total('wire') == 2000 and total('plate') == 2000 and total('glass') == 2000, 'all is still there once')
+    adam('send', 'ship_part', [to]); s.till(lambda: not see(adam)['friends'] and not see(eve)['friends'], 40, 'they part'); s.site.down = True; time.sleep(8); s.site.down = False; s.ok(see(adam)['trouble'] != '', 'no line, and the window says so'); s.till(lambda: see(adam)['trouble'] == '', 40, 'until there is one again')
+
 def away(s):
     adam, eve = s.crew('Adam', 'Eve'); s.ok(adam('local', 'Old garden') == '', 'a garden of his own'); adam('build', 'belt1', 12, 12); time.sleep(0.5); old = adam('state'); adam('stop')
     w = adam.on('create', 'Shared', 'public', '', 'Old garden'); s.ok('world' in w, f'put online: {w.get("error", "")}'); w = w['world']; s.ok(any(x['id'] == w['id'] and 'code' not in x for x in eve.on('list')['worlds']), 'on the list, without its code'); r = adam('enter', dict(id=w['id'])); adam('stands', 60000); q = adam('state'); s.ok(q['hash'] == old['hash'] and q['seed'] == old['seed'], 'it is the same garden')
@@ -344,7 +407,7 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 1, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'blocked', 'two', 'away']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'blocked', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:

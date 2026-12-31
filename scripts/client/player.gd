@@ -86,20 +86,32 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not control or sky.input(e): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: turn_by(e.relative)
 	elif build != "" and Favourites.at(Favourites.digit(e)) != "": w.hud.take(Favourites.at(Favourites.digit(e)))
-	elif e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed: _press()
-			else: _release()
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
-		elif e.button_index == MOUSE_BUTTON_MIDDLE:
-			if e.pressed: command("copy")
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
-		elif e.pressed: _deed(e)
-	elif e is InputEventKey and e.pressed and not e.echo: _secret(e.physical_keycode); _deed(e)
-func _deed(e: InputEvent) -> void:
+	elif e is InputEventKey or e is InputEventMouseButton: _pressed(e)
+## Keys and buttons of the mouse alike, see `Binds`. Two keys can hold one deed: the first to go down begins it, the last to come up ends it.
+var _by := {hit = {}, guard = {}}   ## deed -> the keys that hold it down -> did `Input` know of the press? Tests press without
+func _pressed(e: InputEvent) -> void:
+	var c: int = e.button_index if e is InputEventMouseButton else e.physical_keycode
+	if not e.pressed:   # by the bare code, whatever else is held by now
+		for a: String in _by: if (_by[a].erase(c) or c in Binds.codes(a)) and _by[a].is_empty(): _hand(a, false)
+		return
+	if e is InputEventKey:
+		if e.echo: return
+		_secret(c)
 	var deed := Binds.action(e)
+	match deed:
+		"hit", "guard":
+			var already: bool = _by[deed].keys().any(func(q): return q != c and (not _by[deed][q] or Binds.pressed(q)))   # one that `Input` knows to be up was let go unheard
+			_by[deed][c] = Binds.pressed(c); if not already: _hand(deed, true)
+		"closer": _away(0.9)
+		"farther": _away(1.1)
+		"copy": command(deed)
+		_: _deed(deed)
+func _hand(a: String, down: bool) -> void:
+	if a == "guard":
+		_guard(down); if rmb and (build != "" or removing): set_build("")
+	elif down: _press()
+	else: _release()
+func _deed(deed: String) -> void:
 	match deed:
 		"view": see(not seeing())
 		"sword": _take(1)
@@ -177,6 +189,7 @@ func _features() -> void:
 	if not control: _drop()
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.released(a)
 func _drop() -> void:
+	for a: String in _by: _by[a].clear()
 	var l := _lmb; var r := _rmb; _lmb = null; _rmb = null
 	if l: l.release()
 	if r: r.guard(false)
@@ -389,7 +402,7 @@ func _physics(dt: float) -> void:
 	var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and grounded and not slow: sp *= 0.88
 	_wade = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if _wade > 0.0: sp *= 1.0 - 0.42 * minf(_wade, 1.0)
 	push = Vector3.ZERO
-	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0) * (Data.GAIT.brace if slow else 1.0)   # crouched one holds against it, in a slide the feet hold nothing
 	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	var sea := water()

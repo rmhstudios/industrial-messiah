@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Industrial Messiah"
-config/version="0.6.0"
+config/version="0.6.1"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/icon.png"
@@ -20,6 +20,7 @@ Net="*res://scripts/net.gd"
 Account="*res://scripts/account.gd"
 Online="*res://scripts/online.gd"
 Cloud="*res://scripts/cloud.gd"
+Ships="*res://scripts/ships.gd"
 Sfx="*res://scripts/client/sfx.gd"
 Pad="*res://scripts/client/pad.gd"
 Voice="*res://scripts/client/voice.gd"

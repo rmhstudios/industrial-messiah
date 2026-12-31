@@ -46,7 +46,7 @@ The storeys decide how many places there are for what comes along:
 
 ## What may come along
 
-One of these takes one place. All research, talents, buildings and goods that are not aboard stay under the water.
+One of these takes one place. All research, talents, buildings and goods that are not aboard stay under the water. The friends of your [harbour](ships.md) come along without a place.
 
 | Cargo | In the next garden |
 |---|---|

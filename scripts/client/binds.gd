@@ -30,12 +30,17 @@ static func _set_own(x: Dictionary) -> void:
 	own = x; _mine.clear(); for a in own: for c in own[a]: if c: _mine[c] = a
 
 # ---------------------------------------------------------------- asking
-static func all() -> Array: return ROWS.keys() + Pad.EXTRA.keys()
-static func has(a: String) -> bool: return ROWS.has(a) or ALSO.has(a) or SEVERAL.has(a) or Pad.EXTRA.has(a)
-static func kind(a: String) -> int: return ROWS[a][2] if ROWS.has(a) else WINDOW if Pad.EXTRA[a][2] else HOLD
-static func label(a: String) -> String: return ROWS[a][0] if ROWS.has(a) else Pad.EXTRA[a][3]
-static func part(a: String) -> int: return ROWS[a][1] if ROWS.has(a) else 4 if Pad.EXTRA[a][2] else 1
-static func preset(a: String) -> Array: return [ROWS[a][3], ROWS[a][4]] if ROWS.has(a) else [Pad.EXTRA[a][0], 0] if Pad.EXTRA.has(a) else [0, 0]
+## `Pad.EXTRA`, without the name `Pad`: Settings need this script, and tests read them before there are autoloads.
+static var _pad: GDScript
+static func _extra() -> Dictionary:
+	if _pad == null: _pad = load("res://scripts/client/pad.gd")
+	return _pad.EXTRA
+static func all() -> Array: return ROWS.keys() + _extra().keys()
+static func has(a: String) -> bool: return ROWS.has(a) or ALSO.has(a) or SEVERAL.has(a) or _extra().has(a)
+static func kind(a: String) -> int: return ROWS[a][2] if ROWS.has(a) else WINDOW if _extra()[a][2] else HOLD
+static func label(a: String) -> String: return ROWS[a][0] if ROWS.has(a) else _extra()[a][3]
+static func part(a: String) -> int: return ROWS[a][1] if ROWS.has(a) else 4 if _extra()[a][2] else 1
+static func preset(a: String) -> Array: return [ROWS[a][3], ROWS[a][4]] if ROWS.has(a) else [_extra()[a][0], 0] if _extra().has(a) else [0, 0]
 static func codes(a: String) -> Array:
 	if own.has(a): return own[a]
 	return preset(a).map(func(c): return 0 if _mine.has(c) else c)
@@ -71,7 +76,7 @@ static func put(a: String, i: int, c: int) -> String:
 static func clean(d: Variant) -> Dictionary:
 	var r := {}; var seen := {}; if not d is Dictionary: return r
 	for a in d:
-		if not a is String or not (ROWS.has(a) or Pad.EXTRA.has(a)) or not d[a] is Array or d[a].size() != 2: continue
+		if not a is String or not (ROWS.has(a) or _extra().has(a)) or not d[a] is Array or d[a].size() != 2: continue
 		r[a] = d[a].map(func(c): return c if c is int and may(a, c) and not seen.has(c) else 0); for c in r[a]: if c: seen[c] = true
 	return r
 

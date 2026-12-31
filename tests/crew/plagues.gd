@@ -32,7 +32,7 @@ func host(b) -> void:
 	await b.wait_mark("gone"); p.pos = b.w.terrain.at(b.STAND.host); p.vel = Vector3.ZERO; q.begin("blood"); q.now.wood = {Guest = 30}; await b.until(func(): return f.here("blood") and f.view._red > 0.2, 5, "the river to turn red"); b.mark("blood")
 	for i in 3:
 		await b.wait_mark("cast", 15); await b.until(func(): return q.now.is_empty() or q.now.springs[i][2], 1, "spring %d" % i); if i < 2: await b.until(func(): return f.view._heal[i] > 0.05 and f.view._wood._at.has(i * 3), 2, "clear water round it, and the wood in it"); b.ok(range(i + 1, 3).all(func(k): return f.view._heal[k] == 0.0), "round the others it is red")
-	await b.until(func(): return q.now.is_empty() and not s.foul and not f.here("blood"), 2, "healed waters"); await b.until(func(): return f.view._red == 0.0, 6, "a clear river"); await b.wait_mark("clear", 15)
+	await b.until(func(): return q.now.is_empty() and not f.here("blood"), 2, "healed waters"); await b.until(func(): return f.view._red == 0.0, 6, "a clear river"); await b.wait_mark("clear", 15)
 	# darkness. Seven lampstands on the power there is, built like anything else, and gone out as it falls
 	var sites := []; for i in 40: var at := Vector2i(-14 + i % 8 * 2, 21 + 2 * (i / 8)); if sites.size() < D.darkness.stands + 1 and s.fac.can_place("lampstand", at) == "": sites.append(at)
 	p.pos = b.w.terrain.at(Vector2(-14, 44)); p.vel = Vector3.ZERO; await b.wait(0.3); var had_: float = s.storage.plate; for i in D.darkness.stands: b.w.guess.act("build", ["lampstand", sites[i], 0])

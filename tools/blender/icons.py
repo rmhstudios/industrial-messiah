@@ -67,20 +67,6 @@ def gear(n):
     elif n == 'gear_blade3':   # it burns: tongues of coral behind tongues of gold
         def fire(m, y, w, h, s): flat(m, [(-.06,.0)] + [q for k in range(6) for q in ((-w*(.55+.45*math.sin(.5+k*.52)), .06+k*.155*h), (-w*(.98+.55*math.sin(.7+k*.5))-.03*s, .24+k*.155*h))][:-1] + [(.02*s,1.18*h)] + [q for k in range(5,-1,-1) for q in ((w*(.98+.55*math.sin(.7+k*.5))+.03*s, .19+k*.155*h), (w*(.55+.45*math.sin(.5+k*.52)), .02+k*.155*h))] + [(.06,.0)], .02, (0,y,0), 0)
         fire('copper', -.05, .17, 1.10, 1); fire('hull', -.025, .125, 1.0, -1); sword('white', .92)
-    elif n.startswith('gear_bag'):   # a goatskin with a wooden stopper. The larger ones are fuller, bound with bronze, then with gold and blossoms
-        t = int(n[8:] or 1); w = {1: 1.0, 2: 1.20, 3: 1.38}[t]; P = [(.02,0),(.20,.03),(.31,.14),(.34,.30),(.30,.48),(.19,.66),(.10,.78),(.075,.88),(.02,.89)]; wide = lambda z: next((a+(b-a)*(z-y0)/(y1-y0) for (a, y0), (b, y1) in zip(P, P[1:]) if y0 <= z <= y1), .02)*(w if z < .7 else 1.0)
-        M.lathe('leather', U, [(r*(w if z < .7 else 1.0), z) for r, z in P], 30); M.lathe({1: 'gild', 2: 'bronze', 3: 'gilt'}[t], (0,0,.80), [(.085,0),(.105+.012*t,.02),(.105+.012*t,.06),(.08,.08)], 20); M.lathe('barkwhite' if t == 1 else 'bronze' if t == 2 else 'gilt', (0,0,.88), [(.05,0),(.055,.07),(.075,.09),(.075,.14),(.02,.16)], 16)
-        M.tube('cloth2', [(.09,0,.84),(.40*w,0,.86),(.58*w,0,.58),(.50*w,0,.24),(.30*w,0,.14)], .026+.004*t, 9)
-        if t == 1: [M.box('cloth2', (.335*math.cos(q*.16-1.85)*.99,-.0+.335*math.sin(q*.16-1.85)*.99,.30+.02*(q%2)), (.03,.03,.09), (1,1), (0,0,math.degrees(q*.16-1.85)), .006) for q in range(5)]
-        else:
-            metal = 'bronze' if t == 2 else 'gilt'
-            for z in (.17, .47): M.lathe(metal, (0,0,z), [(wide(z-.035)*1.03,-.035),(wide(z)*1.07,0),(wide(z+.035)*1.03,.035)], 30)
-        if t == 3:
-            for k in range(6): a = k*math.pi/3+.35; M.tube('gilt', [(wide(z)*1.04*math.cos(a), wide(z)*1.04*math.sin(a), z) for z in (.17,.24,.32,.40,.47)], .012, 7)
-            for x, y, z in ((-.10,.40,.62),(-.27,.34,.50),(.08,.37,.66)):
-                for k in range(5): a = k*math.tau/5; M.ball('rose', (x+.055*math.cos(a), y, z+.055*math.sin(a)), .046, (1,.45,1), 10)
-                M.ball('gilt', (x,y+.04,z), .032, seg=10)
-        M.lathe('water', (.16,.36*w,-.06), [(.002,.0),(.055,.03),(.065,.07),(.045,.13),(.002,.22)], 16)
     elif n == 'gear_shield':   # a halo: the ring, a finer one in it, and rays that make a cross
         for r, w in ((.44,.030),(.36,.013)): M.tube('gild', [(r*sin_(k*7.5),0,r*cos_(k*7.5)) for k in range(49)], w, 10)
         for k in range(24): a = k*15; l = .24 if k % 6 == 0 else .13 if k % 3 == 0 else .07; w = .040 if k % 6 == 0 else .022; flat('halo', [(q*cos_(a)+r*sin_(a), r*cos_(a)-q*sin_(a)) for q, r in ((-w,.50),(w,.50),(w*1.2,.50+l*.35),(0,.50+l),(-w*1.2,.50+l*.35))][::-1], .02, (0,.01,0), .003)

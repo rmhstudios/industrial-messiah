@@ -15,7 +15,7 @@ You land on a rock with 100 iron plates and 10 gearsets in the stores. In the fi
 
 ## The first half hour
 
-1. Pitch the cottage on the rock. It is free, you can have one, and you can take it down and pitch it elsewhere. It gives stores, water, shade, 40 kW and a place to wake.
+1. Pitch the cottage on the rock. It is free, you can have one, and you can take it down and pitch it elsewhere. It gives stores, 40 kW and a place to wake.
 2. Sift manna at the edge of First Meadow. Its middle is 235 m from where you land, and it is yours from the start. Unload at the cottage.
 3. Build a trade mast and sell the manna. Without a mast nobody buys.
 4. Dig iron ore by hand, then put an ore miner on the vein. There are four iron and three copper veins 58 to 95 m from where you land. The nearest three are free, on the others [squatters](held-ground.md) have pitched their tents.
@@ -103,7 +103,6 @@ A thing is on the screen only while it matters.
 | Round the compass | The [serpent](serpents.md) | from 15 %. The number from 75 % |
 | Under the hour | The key that shows everything, F1 | always |
 | Under the hour | Power drawn and made | while it is short, or while you build |
-| Bottom | Water | under half |
 | Bottom | Health and halo | while you are hurt or your sword is drawn |
 | Bottom | What your pack holds | while it holds something |
 | Bottom right | Keys | each until you have used it 3 times. In a vehicle, with a sword or while you build: 7 seconds |
@@ -118,7 +117,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 
 | Step | Do | Why |
 |--:|---|---|
-| 1 | Pitch your cottage on rock with B | Stores, bed and water. Build the rest yourself. |
+| 1 | Pitch your cottage on rock with B | Stores and a bed. Build the rest yourself. |
 | 2 | Walk to the golden field |  |
 | 3 | Hold left mouse to sift manna |  |
 | 4 | Unload at your cottage with E |  |
@@ -134,7 +133,7 @@ The card at the top left names the next step, with a marker and a dotted way to 
 | 14 | Place a wellhouse and set it to plates with E | It sends goods from your stores onto streams. |
 | 15 | Lead the wellhouse into a craftsmen's hall and back home | One machine's product feeds the next. |
 | 16 | Drive the squatters from the vein | Fell them all, then hold E at their banner. |
-| 17 | Build a whole room against your cottage | Shade and shelter, for a bed and shelves. |
+| 17 | Build a whole room against your cottage | Shelter for a bed and shelves. |
 | 18 | Build a scriptorium with B | Research is learned only there. |
 | 19 | Build a wind flower | Short of power, machines run slower. |
 | 20 | Research the harvester at the scriptorium with E |  |

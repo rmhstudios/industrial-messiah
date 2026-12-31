@@ -1,7 +1,7 @@
 <!-- from: scripts/sim/parts/caverns.gd scripts/client/features/caverns.gd native/src/caverns.rs Data.CAVERN -->
 # Caverns
 
-Halls lie below the rock around your landing, in other places in every garden. Sapphire and onyx are found nowhere else. No serpent hears you there, no raider comes and the sun does not reach you, but it is dark, the rock comes down and the air is bad.
+Halls lie below the rock around your landing, in other places in every garden. Sapphire and onyx are found nowhere else. No serpent hears you there and no raider comes, but it is dark, the rock comes down and the air is bad.
 
 ![A hall lit by lampstands, with an onyx seam, an ore miner and the ladder up](img/caverns.jpg)
 

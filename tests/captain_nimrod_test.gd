@@ -95,7 +95,7 @@ func test_nimrod_shields_hunters_and_walls() -> void:
 func test_nimrod_bot() -> void:
 	var s := court_(); var p: Sim.P = s.players[1]; run(s, Data.KEEPS.waking); var t := 0.0; var dashed := -9.0; var struck := 0.0
 	while f_(s) != null and p.dead <= 0.0 and t < 480.0:
-		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0; p.water = 100.0
+		var f := f_(s); var e := f.e; var at := p.p2(); var air := 0.0;
 		var want := e.pos + toward_(s).rotated(t * 0.1) * 2.2; if not part_(s)._in_court(N, want): want = e.pos + (seat_(s) - e.pos).limit_length(2.2)
 		for r: Array in f.way.rings:
 			if at.distance_to(r[0]) < 2.6: want = r[0] + (at - r[0] if at != r[0] else toward_(s)).normalized() * 3.2

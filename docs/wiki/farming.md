@@ -50,8 +50,7 @@ Prices: [Items and recipes](items-and-recipes.md).
 Press E at a feast table. You eat 2 bread, 1 wine and 1 honey out of your stores. For 10 minutes
 
 - you run 8 % faster,
-- your sword strikes 15 % harder,
-- your water lasts half as long again, on top of a water skin.
+- your sword strikes 15 % harder.
 
 Whoever eats at the same table within 60 seconds of the last guest joins the same feast. Each further guest gives everybody at the table 2½ minutes more: 12½ minutes for two, 27½ for eight. Eating again later starts anew at 10 minutes and never shortens what you have.
 

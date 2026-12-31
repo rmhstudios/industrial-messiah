@@ -1,9 +1,9 @@
 class_name Sabbath extends Part
-## Every seventh day the crew is asked whether it rests. Then whatever works by itself stands still, and serpents, raids, contracts, thirst
+## Every seventh day the crew is asked whether it rests. Then whatever works by itself stands still, and serpents, raids, contracts
 ## and curses with it: their clocks go on afterwards where they stood. Whoever rests to the end has faster machines until the next one.
 
 const C := Data.SABBATH; const KEY := "sabbath"; const WORK := "work_on"
-const STILL := ["streams", "harvesters", "digging", "serpents", "serpent_ears", "raids", "contracts", "thirst", "wane"]   ## in Data.MODS
+const STILL := ["streams", "harvesters", "digging", "serpents", "serpent_ears", "raids", "contracts", "wane"]   ## in Data.MODS
 var phase := ""                    ## "ask": the question is open or waits for its turn, "rest", or neither
 var time_left := 0.0               ## seconds of rest
 var asked := 0                     ## the last day that had its answer, silence included

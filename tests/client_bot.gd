@@ -342,7 +342,7 @@ func raid() -> bool:
 		var house := int(a.house) if int(a.house) >= 0 else k % 4; seed(int(a.seed) * 1000 + k * 10 + house); s.rng.seed = int(a.seed) * 1000 + k * 10 + house
 		for q: Array in works: if s.fac.at(q[1]) == null: var b := s.fac.add(q[0], q[1], 0); w.placed([b.id, q[0], q[1], 0, b.hp, "", ""], false)
 		s._count_buildings()
-		me.hp = 100.0; me.water = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		me.hp = 100.0; me.parries = 0; me.shield = rank >= 12; me.shield_hp = 60.0; s.clock = 0.4; p.pos = w.terrain.at(Vector2(0, 14)); p.weapon = 1; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.raids_won = 1 if rank else 0; var won := s.raids_won; s.start_raid(house); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var from := t; var had := 0; _coming = {}; _from = -1.0; _stuck = 0.0; _side = 0.0; var stood := s.fac.all.size()
 		while not s.raid.is_empty() and not p.dead and t - from < 160.0:
 			low = minf(low, w.my_stat()[2]); if a.who == "guard": _fence()

@@ -519,7 +519,7 @@ func _swifts() -> void:
 			elif _sees(id): _swift.rpc_id(id, q.id, b)
 func _beacon(dt: float) -> void:
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), my_port, Data.VERSION]))
-## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.
+## A server with nobody on it saves and waits, so that no raid comes and nothing happens while the crew is asleep. --awake x keeps it going.
 var resting := false; var awake := false
 func _rest() -> bool:
 	var r := dedicated and not awake and sim.players.is_empty()

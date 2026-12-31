@@ -125,8 +125,7 @@ Piece by piece:
 
 A room is finished when it has floor and roof throughout and no gap round it. It may be up to 400 tiles large and hold inner walls. Then:
 
-- you have shade and shelter from storms, see [Staying alive](staying-alive.md),
-- beds and shelves can stand in it,
+- beds and shelves can stand in it, see [Staying alive](staying-alive.md#rooms),
 - no thorns grow on the streams inside, see [Living and withered land](land.md).
 
 Streams run through walls. Raiders do not come in through doorways, they have to break in, see [Defence](defence.md).
@@ -207,7 +206,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/pillar.png" width="48" alt=""> | **Pillar** | 1×1 | 6 iron plate |  | 300 | [Fireforged steel](research.md), 4 | Holds up the rock within 7 m. |
 | <img src="../../assets/icons/miner.png" width="48" alt=""> | **Ore miner** | 2×2 | 12 iron plate | -4 | 200 |  | 60 ore a minute. Place it on an ore vein. |
 | <img src="../../assets/icons/sandpump.png" width="48" alt=""> | **Whelk pump** | 2×2 | 14 iron plate, 4 gearset | -4 | 200 | [Glasswork](research.md), 3 | 60 sand a minute, anywhere. |
-| <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. Fills your water when you stand close. |
+| <img src="../../assets/icons/windtrap.png" width="48" alt=""> | **Dew lily** | 2×2 | 20 iron plate, 10 copper wire | -3 | 200 | [Dew lilies](research.md), 3 | 40 water a minute. |
 | <img src="../../assets/icons/grove.png" width="48" alt=""> | **Olive grove** | 2×2 | 10 iron plate, 40 water |  | 200 | [Olive groves](research.md), 4 | Heals the land within 26 m. |
 | <img src="../../assets/icons/smelter.png" width="48" alt=""> | **Refiner's fire** | 2×2 | 16 iron plate | -6 | 250 |  | Plates, wire, glass, steel. |
 | <img src="../../assets/icons/assembler.png" width="48" alt=""> | **Craftsmen's hall** | 3×3 | 30 iron plate, 10 copper wire | -10 | 300 |  | Gears, circuits, motors, pots of manna and more. |
@@ -228,7 +227,7 @@ What the machines can make: [Items and recipes](items-and-recipes.md#recipes). W
 | <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
 | <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
 | <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
-| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows, less thirst. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows. |
 
 <!-- /data -->
 

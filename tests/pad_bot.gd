@@ -85,7 +85,6 @@ func body() -> void:
 	await press("right"); check("shield asked for", w.me().get("shield_on", false)); await press("right")
 	var o = w.terrain.ores.filter(func(x): return x.item == "ore_fe")[0]; p.pos = w.terrain.at(o.pos); p.weapon = 2; await wait(0.3); ev("rt", true); var dug := await until(func(): return w.pack_load() >= 5, 15.0); check("dig: pack %d" % w.pack_load(), dug and p.anim & 31 == Figures.MINE); ev("rt", false); await wait(0.2); check("letting go stops", not p.lmb)
 	p.pos = w.terrain.at(Vector2(0, 13)); p.yaw = 0.0; p.pitch = -0.1; await wait(0.4); check("prompt shows the button", w.hud.prompt_b.visible and not w.hud.prompt_k.visible); await press("x"); await wait(0.6); check("X unloads", w.pack_load() == 0)
-	axis("ly", 0.0); await wait(0.5); p.pos = w.terrain.at(Vector2(0, 60)); p.yaw = PI; var me: Sim.P = Net.sim.players[w.my_id]; me.water = 10.0; await wait(0.6); axis("ly", -1.0); await press("l3"); await wait(0.8); check("too thirsty to run: %.1f m/s" % p.ground_speed, p.ground_speed > 3.0 and p.ground_speed < 5.0); axis("ly", 0.0); me.water = 100.0; await wait(0.5)
 
 func fight() -> void:
 	var p := w.player; p.weapon = 0; await press("y"); check("Y draws the sword", p.weapon == 1); var front := p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0

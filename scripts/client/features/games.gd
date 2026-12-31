@@ -6,7 +6,7 @@ const G := Data.GAMES; const ORDER := ["race", "derby", "hide", "contest"]
 const Seen := preload("res://scripts/client/features/raids.gd")   # the banner of a camp, and how many of them are drawn at once
 const CALLS := {race = "a serpent race", derby = "a harvester derby", hide = "hide and seek", contest = "the contest of houses"}
 const HOW := {race = "Eight gates round the plateau. The first through the last one wins.", derby = "Stay in the ring while it shrinks. A lowered drum is slow and heavy.", hide = "One seeks, all others hide near the cottage. Two or more.", contest = "Bring their banner home three times. Blades count. Two or more."}
-const REEDS := 64; const SINKS := 0.3; const TALL := 2.2; const SOON := 0.5; const HOLD := 1.0; const TUNE := [0, 2, 4, 5, 7, 9, 11, 12]   ## SOON: seconds until the host is told again. TUNE: steps of a scale, one per gate
+const REEDS := 64; const RING := 10; const SINKS := 0.3; const TALL := 2.2; const SOON := 0.5; const HOLD := 1.0; const TUNE := [0, 2, 4, 5, 7, 9, 11, 12]   ## SOON: seconds until the host is told again. TUNE: steps of a scale, one per gate
 var now := {}             ## {id, phase, left, spot, seeker, who} as the host told it last, {}: none
 var best := {}            ## name -> seconds for the race
 var wreaths := []         ## names
@@ -119,7 +119,7 @@ func _flag_news(was: Dictionary) -> void:
 	var s := _side()
 	for k in 2:
 		var q: int = now.bear[k]; if q and q != was.bear[k] and q != w.my_id: _said_took(q, k)
-		if now.points[k] > was.points[k] and was.bear[1 - k] != w.my_id: w.hud.toast("%s brought the banner home" % _name(was.bear[1 - k]), "good" if k == s else "bad")
+		if now.points[k] > was.points[k] and was.bear[1 - k] and was.bear[1 - k] != w.my_id: w.hud.toast("%s brought the banner home" % _name(was.bear[1 - k]), "good" if k == s else "bad")
 	if s < 0: return
 	if _brought >= 0.0 and now.points[s] > was.points[s]: _brought = -1.0; _took = -1.0
 	if now.bear[1 - s] == w.my_id: _took = -1.0
@@ -191,8 +191,8 @@ func _lay() -> void:
 	_show(_gates, 0); _show(_lamp, 0); _show(_reeds, 0); for m in _flags + _friends: m.show_([], 0)
 	if not on_ or race: return
 	if now.id == "contest":   # a small ring round each base, where a banner counts as brought home
-		for i in REEDS: var q: Vector2 = now.bases[i % 2] + Vector2.from_angle(i / 2 * TAU / (REEDS / 2)) * G.contest.home; _put(_reeds, i, Transform3D(Basis(Vector3.UP, i * 0.4), w.terrain.at(q)))
-		_show(_reeds, REEDS); return
+		for i in RING * 2: var q: Vector2 = now.bases[i % 2] + Vector2.from_angle(i / 2 * TAU / RING) * G.contest.home; _put(_reeds, i, Transform3D(Basis(Vector3.UP, i * 0.4).scaled(Vector3.ONE * 0.4), w.terrain.at(q)))
+		_show(_reeds, RING * 2); return
 	_r = _wide(); _from = _r; _stand(1.0); _show(_reeds, REEDS)
 ## Metres from the middle to the reeds.
 func _wide() -> float: return G.hide.area if now.id == "hide" else (Games.ring(G.derby.most - now.left) if now.phase == "run" else float(G.derby.from))

@@ -1507,6 +1507,7 @@ func _feast() -> void:
 			g.points = [1, 1]; g.points[k] = 1; g._tell(); await step.call(0.8)
 			p.camera_owned = false; var eye := w.terrain.at(at + way * 7.0 + side * 4.0) + Vector3.UP * 3.4; cam.fov = 60.0; cam.look_at_from_position(eye, w.terrain.at(home.lerp(at, 0.4)) + Vector3.UP * 1.2); p.first_person = false; p._in = 0.0; await step.call(0.6); await snap.call("carry")
 			p.camera_owned = true; p.first_person = true; p._in = 1.0; await step.call(0.8); await snap.call("eyes")
+			p.camera_owned = false; p.first_person = false; p._in = 0.0; eye = w.terrain.at(home + way * 8.0 + side * 5.0) + Vector3.UP * 4.0; cam.look_at_from_position(eye, w.terrain.at(home) + Vector3.UP * 1.2); await step.call(0.6); await snap.call("base")
 		"race":
 			var l := Games.gates(w.terrain); var way := func(dt: float) -> void:
 				for q: Sim.P in crew_: var e: Sim.Ent = s.ents.get(q.worm); if e: var goal: Vector2 = l[g.who[q.peer].score] - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-goal.x, -goal.y), dt * 0.9); q.steer = Vector3(e.pos.x - sin(e.yaw) * 19.0 * dt, 0, e.pos.y - cos(e.yaw) * 19.0 * dt); q.steer_yaw = e.yaw; if goal.length() < 12.0 and g.phase == "run": g._gate(q, g.who[q.peer].score, g.G.race.most - g.time_left)

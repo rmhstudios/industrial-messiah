@@ -233,7 +233,7 @@ func _blind(n: int) -> void:
 ## The pointer goes where that place is in the picture.
 func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
 ## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down, with `--move 1` three of them hang at the pointer,
-## with `--rest 1` three were switched off by a friend, and the window of one is open.
+## with `--rest 1` three were switched off by a friend, with 2 the window of one is open, too.
 func _carving() -> void:
 	var down: bool = a.has("down"); var moved: bool = a.has("move"); var f := w.feature("moving" if moved else "clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
 	if down or moved or a.has("rest"): p.sky.show(true)
@@ -243,7 +243,8 @@ func _carving() -> void:
 	w.hud.visible = true; await _blind(14)
 	if a.has("rest"):
 		var l := range(3).map(func(i): return Net.sim.fac.at(Vector2i(8 + i * 4, 15)).id); Net.sim.request(1, "rest", [l, true]); for i in l: w.fac.rested[i] = "Tahn"
-		w.feature("switches")._key = []; w.hud.open_machine(w.fac.all[l[2]]); await _blind(10)
+		w.feature("switches")._key = []; if a.rest != "1": w.hud.open_machine(w.fac.all[l[2]])
+		await _blind(10)
 	else:
 		for q in [Vector2(15, 23), Vector2(41, 41) if moved else Vector2(67, 41)]:
 			_point(w.terrain.at(q)); await _blind(4)

@@ -191,6 +191,16 @@ const CORDS := [Vector2i(-24, 26), Vector2i(-2, 25), Vector2i(20, 30), Vector2i(
 static func cords(s: Sim) -> void:
 	base(s); for t: Vector2i in CORDS: put(s, "cord", t); s.parts.cords.sync()
 	s.parts.cords.ties[Cords.key(CORDS[1], CORDS[3])] = true
+## Two streams that meet, are parted and pass an eye, with a side that is first at both places. Round `c`, eleven tiles to the west and six to the other sides.
+static func flows(s: Sim, c: Vector2i) -> void:
+	for k in ["plate", "wire"]: s.storage[k] = 5000
+	for q in [["plate", Vector2i(-10, 0), Vector2i(-9, 0), Vector2i(-1, 0)], ["wire", Vector2i(-4, -5), Vector2i(-4, -4), Vector2i(-4, -1)]]: var pt := put(s, "port", c + q[1]); if pt: s.fac.set_filter(pt, q[0]); belt(s, "belt1", c + q[2], c + q[3])
+	var sp := put(s, "splitter", c); var ey := put(s, "sorter", c + Vector2i(3, 0), Factory.DIRS.find(Vector2i.RIGHT)); put(s, "turbine", c + Vector2i(-9, 4)); put(s, "turbine", c + Vector2i(-6, 4))
+	for q in [[1, 0, 2, 0], [4, 0, 5, 0], [0, 1, 0, 4], [0, -1, 0, -4], [3, 1, 3, 4], [3, -1, 3, -4]]: belt(s, "belt1", c + Vector2i(q[0], q[1]), c + Vector2i(q[2], q[3]))
+	for at: Vector2i in [Vector2i(6, 0), Vector2i(0, 5), Vector2i(0, -6), Vector2i(3, 5), Vector2i(3, -6)]: put(s, "crate", c + at)
+	if ey: s.fac.set_filter(ey, "plate")
+	if sp: s.fac.set_filter(sp, str(posmod(Factory.DIRS.find(Vector2i.DOWN) - sp.rot, 4)))
+	var m := s.fac.at(c + Vector2i(-4, 0)); if m: s.fac.set_filter(m, str(posmod(Factory.DIRS.find(Vector2i.UP) - m.rot, 4)))
 ## A village on the tortoise: a room with bed and shelves, a chest, eyes, balm, a mast, two lampstands, bulwarks along the rim and four people, one of
 ## them on the stair. `full`: with as much as it bears and seven, for tests/frames.sh.
 const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["lampstand", 1, 5, 0], ["lampstand", 4, 6, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]

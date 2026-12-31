@@ -3,6 +3,7 @@
 use crate::land::{dry, green, NativeLand};
 use crate::rooms::Rooms;
 use crate::spice::NativeSpice;
+use crate::terrain::NativeTerrain;
 use godot::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -14,7 +15,7 @@ const NONE: u32 = u32::MAX;
 #[repr(u8)]
 enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Supplied, Rail, Stop, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "turret" | "harpoon" | "barracks" | "potter" => Supplied, "track" => Rail, "stop" => Stop, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 4 }
     /// Fills its tile and does nothing by itself.
     fn bare(self) -> bool { self.belt() || self == Kind::Rail }
@@ -267,6 +268,18 @@ impl NativeFactory {
     /// Any piece of a room, by its place in `Factory.shell`, for `indoors`.
     #[func] fn piece(&mut self, x: i64, y: i64, slot: i64, door: bool, on: bool) { self.rooms.piece(x as i32, y as i32, slot as u8, door, on); }
     #[func] fn indoors(&mut self, x: i64, y: i64) -> bool { self.rooms.indoors(x as i32, y as i32) }
+    /// The corners of a way on foot from a place to the side of the square of `size` tiles at (x, y), in metres: round buildings, through doorways, over streams and tracks where it is shorter, and through no water deeper
+    /// than `deep` under `sea`. No further than `reach` tiles from where it begins. [INF] if there is none, empty if one is there already.
+    #[func]
+    fn way(&self, from: Vector2, x: i64, y: i64, size: i64, reach: i64, land: Gd<NativeTerrain>, sea: f32, deep: f32) -> PackedVector2Array {
+        let g = land.bind(); let t = ((from.x * 0.5).floor() as i32, (from.y * 0.5).floor() as i32);
+        let cost = |t: (i32, i32)| { let s = self.at(t.0, t.1); if s != NONE { if self.b[s as usize].kind.bare() { 16 } else { 0 } } else if sea - g.height(t.0 as f32 * 2.0 + 1.0, t.1 as f32 * 2.0 + 1.0) > deep { 0 } else { 10 } };
+        let barred = |a: (i32, i32), b: (i32, i32)| if a.1 == b.1 { self.rooms.wall(a.0.max(b.0), a.1, false) == 1 } else { self.rooms.wall(a.0, a.1.max(b.1), true) == 1 };
+        match crate::clay::way(t, (x as i32, y as i32), size as i32, reach as i32, cost, barred) {
+            None => PackedVector2Array::from(vec![Vector2::new(f32::INFINITY, f32::INFINITY)]),
+            Some(w) => PackedVector2Array::from(crate::clay::corners(t, &w, cost, barred).into_iter().map(|t| Vector2::new(t.0 as f32 * 2.0 + 1.0, t.1 as f32 * 2.0 + 1.0)).collect::<Vec<_>>()),
+        }
+    }
     #[func] fn drop_wall(&mut self, id: i64) { if let Some(k) = self.wall_of.remove(&id) { self.walls.remove(&k); } }
     /// Slows one tile or one machine, 0: it stands. Only `Factory.hinder` calls this, which knows all the causes.
     #[func] fn hinder(&mut self, id: i64, factor: f32) { let f = factor.clamp(0.0, 1.0); if let Some(m) = self.mach(id) { self.m[m].hinder = f; } else if let Some(&s) = self.slot_of.get(&id) { self.slow[s as usize] = f; } }

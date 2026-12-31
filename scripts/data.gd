@@ -53,7 +53,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -345,6 +345,12 @@ const RECIPES := {
 ## What a writing costs where it is learned at the scriptorium, by its field: talents and goods, scaled to the crew as research is.
 const WRITING_PRICES := [{}, {cost = 9000, items = {plate = 200}}, {cost = 20000, items = {gear = 100}}, {cost = 42000, items = {steel = 150}}, {cost = 64000, items = {circuit = 150}},
 	{cost = 90000, items = {circuit = 300}}, {cost = 130000, items = {motor = 150}}, {cost = 180000, items = {motor = 250, circuit = 300}}]
+## Servants of clay. most: of one house. cost: of one. reach: metres from the middle of their house to what they do. carry: items at a time. Metres a second: pace, haste: from raiders,
+## parched: share of the pace without water. work: seconds a deed takes. drink: seconds one filling lasts, thirsty: share of it at which they go and drink, sip: water in a full one, dry: how many times as fast it goes on withered
+## land in the sun. crack: seconds there without water until one crumbles. Metres: fear: from raiders at which they run home, catch: at which one is broken. calm: seconds without raiders until they come out.
+## full: pieces in a defence, jar: water in their house up to which they fill it, wade: the deepest water they walk through. again: seconds until what could not be done is tried anew. wake: metres from which players tell them something. first: jobs, a bit for each.
+const CLAY := {most = 4, cost = {sand = 30, water = 20}, reach = 40.0, carry = 20, pace = 2.6, haste = 5.6, parched = 0.5, work = 1.5, drink = 240.0, thirsty = 0.25, sip = 4, dry = 4.0, crack = 60.0, fear = 30.0, catch = 1.6, calm = 6.0,
+	full = 15, jar = 12, wade = 0.6, again = 20.0, wake = 12.0, jobs = ["haul", "build", "rubble", "supply"]}
 ## Defence that is led a stream does more while it has some and an enemy is within reach. The item and what it burns a minute stand with the building.
 ## more: metres a watching eye sees further. harm: how much harder a great bow and a tower's watchmen strike. again: seconds until one of them stands again.
 ## full: from so many it is shown as full.
@@ -406,6 +412,7 @@ const BUILDINGS := {
 	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, burn = "canned", burn_rate = 6.0, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards. Fed pots of manna, they strike harder."},
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
+	potter = {name = "Potter's house", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "potter", burn = "water", cost = {plate = 60, frame = 10, circuit = 20}, tech = "servants", desc = "Wake servants of clay here. They carry, build and mend within %d m. Lead water to it." % CLAY.reach},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 	trophy_bed = {name = "Og's bed", cat = "Base", size = 2, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, max = 1, cost = {}, writ = "trophy_bed", desc = "You wake here after a fall."},
@@ -492,6 +499,7 @@ const TECHS := {
 	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
 	harpoons = {name = "Great bows", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
+	servants = {name = "Servants of clay", level = 9, cost = 160000, items = {water = 600, circuit = 200, frame = 40}, desc = "Build a potter's house and wake them there."},
 	express_belts = {name = "Rushing streams", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
 	blade3 = {name = "Flaming sword", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "It turns every way. Double damage. Made at a carpenter's shop."},
 	worm_teeth = {name = "Shed scales", level = 9, cost = 270000, items = {bile = 600, frame = 100}, desc = "Gather scales from serpents in the basket. Gently."},

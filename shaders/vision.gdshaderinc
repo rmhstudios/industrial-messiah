@@ -4,6 +4,8 @@ uniform vec3 edge : source_color = vec3(1.0, 0.95, 0.74);
 uniform vec3 deep : source_color = vec3(0.62, 0.24, 0.20);   // times `tone`: the side that is turned away, so that a shape can be read
 uniform float body = 0.34;       // how much of the world it hides where one looks straight at it
 uniform float power = 1.0;
+uniform float dim = 1.0;         // against how wide the eye stands open
+uniform float fore = 0.0;        // above 0: nothing of the world stands before it, as if it hung nine metres off and nearer
 uniform float fade = 1.0;        // of the whole vision
 uniform float metal = 0.0;       // 0: gives light itself, 1: gleams like cast metal under a sky
 uniform float grit = 0.0;        // unbaked clay
@@ -15,6 +17,7 @@ uniform vec4 thin = vec4(0.0);   // xyz: which way it thins out into nothing, w:
 uniform float thin_at = 0.0;
 uniform vec3 off = vec3(0.0);    // where a piece lay in the whole, so that it keeps its paint
 uniform sampler2D noise_t : repeat_enable, filter_linear_mipmap;
+vec4 before(vec4 c, mat4 m) { vec4 q = m * vec4(0.0, 0.0, -9.0, 1.0); c.z += c.w * q.z / q.w * fore; return c; }   // the order among themselves stays
 varying vec3 at; varying float own; varying float seed;
 void fragment() {
 	vec3 a = at + off; float n = texture(noise_t, a.xy * 0.21 * grain + a.z * 0.17 * grain + seed).r * 0.62 + texture(noise_t, a.zy * 0.47 * grain + a.x * 0.31 * grain + seed).r * 0.38; float m = n; n = clamp((n - 0.25) * 2.0, 0.0, 1.0);
@@ -28,6 +31,6 @@ void fragment() {
 	// a dark ground below, a bright line where it meets the sky, and the sky: that is how one tells silver from grey wool
 	float band = 0.10 + 0.55 * smoothstep(-0.12, 0.10, w.y) * (1.0 - 0.45 * smoothstep(0.12, 0.55, w.y)) + 0.35 * smoothstep(0.5, 0.95, w.y); vec3 cast = mix(tone * deep * 0.75, tone * 1.10, clamp(band * 0.75 + lit * 0.45, 0.0, 1.0)) * sky * hollow + edge * (pow(max(dot(reflect(-VIEW, N), L), 0.0), 26.0) * 0.95 + pow(f, 4.0) * 0.45);
 	vec3 clod = mix(tone * deep, tone, clamp(lit * 0.9 + 0.1, 0.0, 1.0)) * hollow * (0.62 + 0.62 * smoothstep(0.30, 0.62, m)) * (1.0 - 0.55 * smoothstep(0.035, 0.0, abs(m - 0.47)));
-	ALBEDO = (mix(mix(light, cast, metal), clod, grit) + edge * seam * 1.2) * power;
+	ALBEDO = (mix(mix(light, cast, metal), clod, grit) + edge * seam * 1.2) * power * dim;
 	ALPHA = clamp(body + (1.0 - body) * rim * 1.1 + 0.10 * wave + seam, 0.0, 1.0) * smoothstep(0.0, 0.25, s) * fade * (thin.w > 0.0 ? 1.0 - smoothstep(thin_at, thin_at + thin.w, dot(a, thin.xyz)) : 1.0);
 }

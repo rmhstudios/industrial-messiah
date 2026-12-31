@@ -24,6 +24,7 @@ func test_vision_comes() -> void:
 			s.clock = 0.98; run(s, 0.2); ok(not v.light.is_empty(), "it stands all night")
 		s.days += 1; s.clock = 0.21; run(s, 1.2); s.clock = 0.23; run(s, 0.3); ok(v.light.is_empty(), "gone in the morning")
 	print("  nights %s, %s" % [nights, kinds.keys()]); ok(nights.size() >= 7 and range(1, nights.size()).all(func(i): return nights[i] - nights[i - 1] >= 3), "every third night: %s" % [nights])
+	var y: Years = s.parts.years; y.phase = "told"; y.time_left = 1e9; s.days += 6; s.clock = 0.82; run(s, 1.2); ok(v.light.is_empty(), "none while a dream waits"); y.phase = ""; run(s, 1.2); ok(not v.light.is_empty(), "but then"); v.light = {}; s.clock = 0.7; run(s, 0.2); nights.append(s.days)
 	ok(v.signs.is_empty() and v.fast == 0.0 and was[1] == s.credits and was[2] == s.rep, "nothing was lost"); ok(told_(q[1], "toast").filter(func(x): return "light" in x[1][0]).size() == nights.size(), "said once each")
 	var t: Sim = dusk_(1, 2)[0]; t.clock = 0.82; run(t, 1.2); ok(t.parts.visions.light.is_empty(), "not before rank 3")
 	# the same for the same garden

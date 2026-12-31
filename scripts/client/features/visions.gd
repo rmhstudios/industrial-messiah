@@ -6,17 +6,18 @@ extends Feature
 const V := Data.VISIONS; const Rules := preload("res://scripts/sim/parts/visions.gd")
 const TONES := {gild = "ffc24d", white = "ffe3a0", steel = "d9e4ff", copper = "ff9a5c", dark = "8f86c8", brick = "ff7f5e"}
 ## Skies: near the ground, above, clouds, the dusk over what is near and how much, from how near to how far the world fades, stars.
-const SKIES := {bones = ["b98a92", "3a2440", "8d6a7c", "20101f", 0.42, Vector2(34, 58), 0.0], wheels = ["f0a45a", "14184e", "3c4a9c", "14122e", 0.34, Vector2(30, 56), 1.0], statue = ["ff7a52", "551a3c", "ff9e78", "33101f", 0.38, Vector2(40, 74), 0.0],
-	writing = ["2e161e", "120a18", "3c1d22", "140812", 0.62, Vector2(12, 26), 0.0], ladder = ["ffe2b0", "8a86c4", "fff0d0", "3a2a4a", 0.22, Vector2(30, 60), 0.35]}
+const SKIES := {bones = ["b98a92", "3a2440", "8d6a7c", "20101f", 0.42, Vector2(34, 58), 0.0], wheels = ["3f3f8e", "0d1040", "c97f4a", "100f2c", 0.55, Vector2(30, 56), 1.0], statue = ["b8402f", "34102e", "dd6448", "2a0c1a", 0.55, Vector2(40, 74), 0.0],
+	writing = ["2e161e", "120a18", "3c1d22", "140812", 0.62, Vector2(12, 26), 0.0], ladder = ["dfa865", "5b5a9c", "f0cf98", "2e2342", 0.45, Vector2(30, 60), 0.35]}
+const FORE := ["wheels", "statue", "ladder"]   ## nothing of the world stands before these: they are seen, not there
 const PITCH := {bones = -0.05, wheels = 0.26, statue = 0.24, writing = 0.06, ladder = 0.24}
 const BONES := ["pelvis", "chest", "skull", "upperarm", "upperarm", "forearm", "forearm", "thigh", "thigh", "shin", "shin", "spear", "shield"]
-const RANKS := Vector2i(13, 8); const STEPS := 150; const ANGELS := 12; const HIGH := 13.0; const BIG := 1.25; const FAR := -52.0   ## the wheels hang, the statue's size and how far off
+const RANKS := Vector2i(13, 8); const STEPS := 150; const ANGELS := 12; const HIGH := 13.0; const BIG := 1.6; const FAR := -52.0   ## the wheels hang, the statue's size and how far off
 const FOUND := 25.0   ## seconds the jars stand there after they were dug up
 
 var now := {}                      ## what the part says
 var kind := ""; var t := 0.0; var where := Vector3.ZERO; var _fade := 0.0; var _gone := false   ## which is seen, for how long, and whether it breaks off
 var _set: Node3D; var _all := {}; var _mats := {}; var _veil: MeshInstance3D; var _vm: ShaderMaterial; var _lamp: OmniLight3D; var _bits := {}; var _sound: AudioStreamPlayer
-var _way := Vector2.UP; var _bare: Array[Vector3i] = []; var _turned := [0.0, 0.0, 0.0]; var _time := 0.0
+var _glows: Array[ShaderMaterial] = []; var _way := Vector2.UP; var _bare: Array[Vector3i] = []; var _turned := [0.0, 0.0, 0.0]; var _time := 0.0
 var _light: Node3D; var _shines: Array[Node3D] = []; var _jars: Node3D; var _stone: Node3D; var _dug := -1.0; var _found := 0.0; var _known := Vector3.ZERO; var _glow_: OmniLight3D
 
 # ---------------------------------------------------------------- made while loading
@@ -39,6 +40,7 @@ func warm(stand: Node3D) -> void:
 func _mat(sh: String, first: int, over := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh); m.render_priority = first; m.set_shader_parameter("noise_t", Mats.tex("noise"))
 	for k: String in over: var x: Variant = over[k]; m.set_shader_parameter(k, Color(x) if x is String else x)
+	if sh in ["vision_light", "vision_motes"]: _glows.append(m)
 	return m
 func _omni(n: Node3D, far: float) -> OmniLight3D: var l := OmniLight3D.new(); l.light_color = Color("ffc060"); l.omni_range = far; l.light_specular = 0.2; l.visible = false; n.add_child(l); return l
 func _glow(n: Node3D, p: Vector3, size: float, power: float, tone := "ffd07a", first := 60) -> MeshInstance3D: var q := QuadMesh.new(); q.size = Vector2(2, 2); var m := _put(n, q, p); m.material_override = _mat("vision_light", first, {disc = true, power = power, tone = tone}); m.scale = Vector3(size, size, 1.0); return m
@@ -123,6 +125,9 @@ func _choose(k: String, at: Vector2, d: Dictionary) -> Vector2:
 	return r
 func begin(k: String, at: Vector2, d: Dictionary, from := 0.0) -> void:
 	_stop(); if not _all.has(k): return
+	if k in FORE: _tell(_mats[k], "fore", 1.0); _tell(_glows, "fore", 1.0)
+	else: _tell(_glows, "fore", 0.0)
+	if k == "wheels": _tell(_bits.jar_mats, "fore", 0.0)
 	kind = k; t = from; _gone = false; _fade = 0.0; where = w.terrain.at(at); _way = _choose(k, at, d); _set.transform = Transform3D(Basis(Vector3.UP, atan2(-_way.x, -_way.y)), where); _set.visible = true; for q: String in _all: _all[q].visible = q == k
 	var s: Array = SKIES[k]; for i in 4: _vm.set_shader_parameter(["low", "high", "cloud", "dusk"][i], Color(s[i]))
 	_vm.set_shader_parameter("shade", s[4]); _vm.set_shader_parameter("reach", s[5]); _vm.set_shader_parameter("stars", s[6]); _vm.set_shader_parameter("heart", where); _vm.set_shader_parameter("bare", Vector4.ZERO); _vm.set_shader_parameter("amount", 0.0); _veil.visible = true; _lamp.visible = true
@@ -131,7 +136,7 @@ func begin(k: String, at: Vector2, d: Dictionary, from := 0.0) -> void:
 	_pose(0.0)
 func _stop() -> void:
 	if kind == "": return
-	kind = ""; _set.visible = false; _veil.visible = false; _lamp.visible = false; _sound.stop(); for q in _bare: w.garden._turf(q, 0)
+	kind = ""; _tell(_glows, "fore", 0.0); _set.visible = false; _veil.visible = false; _lamp.visible = false; _sound.stop(); for q in _bare: w.garden._turf(q, 0)
 	_bare.clear()
 ## No plants stand where it is seen, for as long. Where somebody has built the ground is theirs already.
 func _clear() -> void:
@@ -167,7 +172,9 @@ func _look(dt: float) -> void:
 	if absf(angle_difference(p.yaw, _turned[1])) > 0.02 or absf(p.pitch - _turned[2]) > 0.02: _turned[0] = 1.0; return
 	_turned[0] += dt / 1.6; var k := 1.0 - exp(-dt * 3.2); p.yaw = lerp_angle(p.yaw, atan2(-_way.x, -_way.y), k); p.pitch = lerpf(p.pitch, PITCH[kind], k); _turned[1] = p.yaw; _turned[2] = p.pitch
 func _pose(_dt: float) -> void:
-	var f := ease_(_fade); var bright := clampf(1.6 / maxf(w.sky.env.tonemap_exposure, 0.1), 1.0, 2.6); _vm.set_shader_parameter("amount", f); _vm.set_shader_parameter("power", bright); _tell(_mats[kind], "fade", f); call("_" + kind, f)
+	var f := ease_(_fade); var dim := _dim(); _tell(_glows, "dim", dim); _tell(_mats[kind], "dim", dim); _bits.pane_mat.set_shader_parameter("dim", dim); _vm.set_shader_parameter("amount", f); _vm.set_shader_parameter("power", dim); _tell(_mats[kind], "fade", f); call("_" + kind, f)
+## The eye stands wide open at night. What is seen is as bright then as by day.
+func _dim() -> float: return clampf(1.0 / maxf(w.sky.env.tonemap_exposure, 0.1), 0.2, 1.6)
 func _p(n: GeometryInstance3D, x: float) -> void: n.material_override.set_shader_parameter("power", x)
 func _bones(f: float) -> void:
 	_tell(_mats.bones, "t", t); _vm.set_shader_parameter("bared", 0.42 * f); _p(_bits.breath, 0.22 * ease_((t - 6.5) / 2.5) * f); _lamp.light_energy = (0.1 + 0.3 * ease_((t - 3.0) / 3.0)) * f
@@ -213,8 +220,9 @@ func _bed() -> Vector2: var b: Factory.B = w.fac.all.get(now.get("ladder", [0, 0
 func _wall() -> Vector2: var q: Array = now.get("statue", []); return Forts.out(w.terrain, q[0], Forts.WEAK[q[0] % Data.HOUSES.size()][0]) if q and not q[2] else Vector2.INF
 func _signs(dt: float) -> void:
 	var l := _at("light"); var cam := w.cam_pos(); _light.visible = l.is_finite() and kind == ""; _found = maxf(0.0, _found - dt)
+	if (_light.visible or _shines.any(func(s): return s.visible)) and kind == "": _tell(_glows, "dim", _dim())
 	if _light.visible:
-		_light.position = w.terrain.at(l); var seen: bool = now.light[3]; var k := (1.0 + 0.10 * sin(_time * 1.7)) * (1.7 if seen else 1.0); _p(_bits.shaft, 0.42 * k); _p(_bits.orb, 0.55 * k); _p(_bits.star, 0.9 * k); _glow_.position = _light.position + Vector3.UP * 2.0
+		_light.position = w.terrain.at(l); var seen: bool = now.light[3]; var k := (1.0 + 0.10 * sin(_time * 1.7)) * (1.7 if seen else 1.0); _p(_bits.shaft, 0.26 * k); _p(_bits.orb, 0.42 * k); _p(_bits.star, 0.9 * k); _glow_.position = _light.position + Vector3.UP * 2.0
 	_glow_.visible = _light.visible and cam.distance_to(_light.position) < 60.0; _glow_.light_energy = 1.6
 	var i := 0; for q: Vector2 in [_at("wheels"), _wall(), _at("ladder")]: var s := _shines[i]; i += 1; s.visible = q.is_finite() and kind == ""; if s.visible: s.position = w.terrain.at(q)
 	var o := _at("ladder"); _stone.visible = o.is_finite(); if _stone.visible: _stone.position = w.terrain.at(o)

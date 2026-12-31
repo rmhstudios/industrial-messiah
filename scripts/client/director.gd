@@ -1257,7 +1257,7 @@ func _visions() -> void:
 					else: await get_tree().process_frame
 				var im := get_viewport().get_texture().get_image(); if asked.has("film"): im.save_jpg(name, 0.95)
 				else: im.save_png(name)
-				print("SHOT visions ", n, " ", times[i])
+				print("SHOT visions ", n, " ", times[i], " eye ", w.sky.env.tonemap_exposure)
 			p.kneel_t = 0.0
 		seen += 1; if not a.has("stay"): break
 		while not FileAccess.file_exists(a.stay): OS.delay_msec(500); await get_tree().process_frame

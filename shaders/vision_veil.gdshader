@@ -12,7 +12,8 @@ uniform float amount = 0.0; uniform float power = 1.0; uniform float stars = 0.0
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 void fragment() {
 	float d = textureLod(depth_t, SCREEN_UV, 0.0).r; vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, max(d, 1e-6), 1.0); v.xyz /= v.w; vec3 p = (INV_VIEW_MATRIX * vec4(v.xyz, 1.0)).xyz, dir = normalize((INV_VIEW_MATRIX * vec4(normalize(v.xyz), 0.0)).xyz);
-	float n = texture(noise_t, p.xz * 0.06).r, far = d < 1e-6 ? 1.0 : smoothstep(reach.x, reach.y, length(p.xz - heart.xz) + (n - 0.5) * 9.0 + 0.6 * max(0.0, p.y - heart.y - 6.0)), h = dir.y;
+	float n = texture(noise_t, p.xz * 0.06).r, far = d < 1e-6 ? 1.0 : smoothstep(reach.x, reach.y, length(p.xz - heart.xz) + (n - 0.5) * 9.0 + 0.6 * max(0.0, p.y - heart.y - 6.0)), away = length(p.xz - heart.xz), h = dir.y;
+	far = max(far, smoothstep(1.4, 3.2, p.y - heart.y - 0.09 * away) * smoothstep(5.0, 8.0, away));   // trees and houses go, whoever kneels beside stays
 	vec2 c = dir.xz / (0.22 + max(h, 0.0)); float a = texture(noise_t, c * vec2(0.10, 0.034) + TIME * 0.0022).r * 0.62 + texture(noise_t, c * vec2(0.27, 0.11) - TIME * 0.003).r * 0.38, streak = smoothstep(0.50, 0.66, a) * smoothstep(0.02, 0.22, h) * smoothstep(1.0, 0.45, h);
 	vec3 sky = mix(low, high, smoothstep(-0.02, 0.62, h + (a - 0.5) * 0.16)); sky = mix(sky, cloud, streak * 0.75) * mix(0.62, 1.0, smoothstep(-0.30, 0.02, h)); vec2 g = c * 26.0; vec2 o = fract(g) - 0.5; float pick = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.5); sky += cloud * stars * step(0.982, pick) * smoothstep(0.16, 0.0, length(o)) * smoothstep(0.08, 0.3, h) * (1.0 - streak);
 	float ground = bare.z > 0.0 ? bared * (1.0 - smoothstep(0.62, 1.0, length(p.xz - bare.xy) / bare.z + (n - 0.5) * 0.35)) : 0.0, near = clamp(shade + ground, 0.0, 0.94);

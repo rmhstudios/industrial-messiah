@@ -528,7 +528,7 @@ func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.
 ## Alone, the world waits until the controller is back or someone takes the mouse.
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")
-	if not Net.online and win == null and not is_instance_valid(last): open("pause"); _freeze(true)
+	if not Net.online and win == null and not is_instance_valid(last): _freeze(true); open("pause")
 var frozen := false
 func _freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
@@ -813,7 +813,7 @@ func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and 
 ## Returns how tall it is. Four ways on and one row for the way out, whatever there is in the world: more of its windows go into the
 ## journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu")
+	_head(c, "Paused" if frozen else "Menu")
 	for q in [["Return", close], ["Journal", open.bind("journal")], ["Crew", open.bind("crew")], ["Settings", open.bind("settings")]]: var b := UI.button(q[0], q[1], q[0] == "Return", 17); b.custom_minimum_size.y = 48; c.add_child(b)
 	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
 ## A row of buttons of one size: [text, what it does].

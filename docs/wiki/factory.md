@@ -22,7 +22,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
 - Partings, eyes and burrows in the way of a line stay as they are, and the stream goes on behind them. Begin the line beside one, not on it.
 - To turn a tile that lies there, point at it with the same stream in hand, rotate with R and click. That is free.
-- Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay the full price and get nothing back for the old one.
+- Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay only the difference: the old one counts towards the price, less when it is damaged, and what the new kind does not need comes back to your stores.
 - Two streams cannot cross. A line drawn across another or against it is not laid. Go under it with a burrow.
 - [Thorns](land.md#thorns) halve the speed of a stream on withered land.
 

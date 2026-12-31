@@ -32,6 +32,6 @@ void fragment() {
 	// a dark ground below, a bright line where it meets the sky, and the sky: that is how one tells silver from grey wool
 	float band = 0.10 + 0.55 * smoothstep(-0.12, 0.10, w.y) * (1.0 - 0.45 * smoothstep(0.12, 0.55, w.y)) + 0.35 * smoothstep(0.5, 0.95, w.y); vec3 cast = mix(tone * deep * 0.75, tone * 1.10, clamp(band * 0.75 + lit * 0.45, 0.0, 1.0)) * sky * hollow + edge * (pow(max(dot(reflect(-VIEW, N), L), 0.0), 26.0) * 0.95 + pow(f, 4.0) * 0.45);
 	vec3 clod = mix(tone * deep, tone, clamp(lit * 0.9 + 0.1, 0.0, 1.0)) * hollow * (0.62 + 0.62 * smoothstep(0.30, 0.62, m)) * (1.0 - 0.55 * smoothstep(0.035, 0.0, abs(m - 0.47)));
-	ALBEDO = (mix(mix(light, cast, metal), clod, grit) + edge * seam * 1.2) * power * dim; ALBEDO = mix(ALBEDO, haze.rgb * dim, haze.a * (0.25 + 0.75 * smoothstep(haze_up.y, haze_up.x, tall)));
+	ALBEDO = (mix(mix(light, cast, metal), clod, grit) + edge * seam * 1.2) * power * dim; ALBEDO = mix(ALBEDO, haze.rgb * dim, haze.a * (0.25 + 0.75 * smoothstep(mix(haze_up.x, haze_up.y, 0.55), haze_up.x, tall) + 0.40 * smoothstep(mix(haze_up.x, haze_up.y, 0.55), haze_up.y, tall)));
 	ALPHA = clamp(body + (1.0 - body) * rim * 1.1 + 0.10 * wave + seam, 0.0, 1.0) * smoothstep(0.0, 0.25, s) * fade * (thin.w > 0.0 ? 1.0 - smoothstep(thin_at, thin_at + thin.w, dot(a, thin.xyz)) : 1.0);
 }

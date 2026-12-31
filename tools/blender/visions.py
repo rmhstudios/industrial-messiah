@@ -2,7 +2,7 @@
 python tools/blender/visions.py [name ...]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from eden import *
-import numpy as np
+import numpy as np; tau_ = 2*np.pi
 from sculpt import carve, ball as sb, rod as sr, curve as sc, smin, smax, pleat, tube as st
 REG = {}
 def model(f): REG[f.__name__] = f; return f
@@ -72,49 +72,105 @@ def crumble(M, n):
         if len(ids) < 4: continue
         b = bm.copy(); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[f for f in b.faces if f.index not in ids], context='FACES'); at = Vector(S[k]); bmesh.ops.translate(b, verts=b.verts, vec=-at); M.part('p%d' % k, at); M.cur['bm'] = b; M.cur['mats'] = list(src['mats'])
 def king(z0, z1, fun): return lambda P: smax(smax(fun(P), z0-P[2], .05), P[2]-z1, .05)
+def grid_(x, z, a, b): i = np.floor(z/b); return ((x/a+.5*(i % 2)) % 1)-.5, ((z/b) % 1)-.5, i   # rows of tiles, every other one moved by half
+def rough(P, k=1.): X, Y, Z = P; return .5*np.sin(X*2.1*k+1.7*np.sin(Z*1.3*k+Y*k))+.32*np.sin(Y*3.7*k-Z*2.9*k+2)+.24*np.sin(X*5.3*k+Z*6.1*k+Y*4.3*k)
 @model
 def vision_statue(M):
-    """Daniel 2: a king of 24 m. Fine gold, silver, brass, iron, and feet part of iron and part of clay. Straight as the colossi of old, no mouth, no eyes."""
-    M.fine = 2.2; h = .13
-    head = lambda P: smin(smin(smin(sb(P, (0,.15,21.6), (1.42,1.50,1.85)), sr(P, (0,0,18.8), (0,0,20.8), 1.05, .95), .4), sc(P, [(-.80,1.36,22.15),(0,1.68,22.2),(.80,1.36,22.15)], .17), .2), sc(P, [(0,1.62,22.15),(0,1.92,21.6),(0,1.95,21.35)], [.14,.20,.24]), .18)
-    face = lambda P: smax(head(P), -np.minimum(*[sb(P, (s*.62,1.62,21.72), (.36,.32,.20)) for s in (-1,1)]), .08)
-    carve(M, 'gild', king(18.9, 24, face), (-2.2,-2,18.7), (2.2,2.7,24.2), .09, 5200)
+    """Daniel 2: a king of 24 m, as they were hewn in Assyria. Fine gold, silver, brass, iron, and feet part of iron and part of clay. His eyes are shut."""
+    M.fine = 2.2; from sculpt import step
+    # ---------- the head, of fine gold
+    def head(P):
+        X, Y, Z = P; A = (np.abs(X), Y, Z)
+        d = smin(sb(P, (0,.10,21.75), (1.32,1.42,1.75)), sr(P, (0,0,18.8), (0,.05,20.8), 1.05, .95), .4); d = smin(d, sb(A, (.62,1.05,21.15), (.48,.42,.42)), .25)   # cheeks
+        d = smin(d, sc(A, [(.10,1.50,22.28),(.55,1.50,22.42),(1.05,1.10,22.20)], [.13,.17,.11]), .10); d = d-.035*np.sin(X*26)*np.exp(-((Z-22.36)/.13)**2)*(Y > .8)   # brows
+        d = smax(d, -sb(A, (.55,1.62,22.02), (.40,.24,.24)), .10); d = np.minimum(d, sb(A, (.55,1.27,22.00), (.34,.24,.24)))   # lids that are shut
+        d = smax(d, .045-sc(A, [(.24,1.50,21.93),(.55,1.56,21.86),(.88,1.40,21.95)], .0), .03)
+        d = smin(d, sc(P, [(0,1.50,22.30),(0,1.72,21.85),(0,1.92,21.42)], [.14,.17,.25]), .10); return smin(d, sb(A, (.20,1.72,21.36), (.15,.17,.13)), .06)
+    carve(M, 'gild', king(18.9, 24, head), (-1.9,-1.8,18.7), (1.9,2.4,24.1), .062, 9000)
+    def curls(P, c, rows, a, b):   # a beard and hair in rows of tight curls
+        X, Y, Z = P; u, v, _ = grid_(np.arctan2(X, Y-c)*1.5, Z, a, b); r = np.sqrt((u*a)**2+(v*b)**2)/(.5*b); return rows*(1-np.clip(r, 0, 1)**2)*(.70+.30*np.cos(r*9+np.arctan2(v, u)))
     def beard(P):
-        w = np.interp(P[2], [17.3,18.2,20.6,21.4], [.45,.88,1.30,1.36]).astype(np.float32); d = smax(np.sqrt((P[0]/w)**2+((P[1]-.35)/(1.18+.10*w))**2)*w-w, np.maximum(17.6-P[2], P[2]-21.15-.45*np.clip(np.abs(P[0])-.55, 0, 1)), .15); d = smax(d, .55-P[1], .1)
-        return d - .05*np.sin(P[0]*10)*np.sin(P[2]*7+P[0]*2)
-    carve(M, 'gild', beard, (-1.7,.3,17.3), (1.7,2.3,21.9), .075, 6000)
-    M.lathe('gild', (0,.10,22.6), [(1.46,0),(1.56,.08),(1.56,.40),(1.46,.50),(1.48,1.5),(1.34,1.7),(1.05,1.7),(.8,2.3),(.02,2.6)], 44); [petal(M, 'gild', (cos(k*tau/12)*1.50,.10+sin(k*tau/12)*1.50,23.05), (cos(k*tau/12)*.12,sin(k*tau/12)*.12,1), (cos(k*tau/12),sin(k*tau/12),0), 1.6, .74, .1, .1, .6, 5, 3, .05) for k in range(12)]
-    for s in (-1,1): M.ball('gild', (s*1.42,.1,21.5), .28, (.5,1,1.3), 12)
-    hair = lambda P: smax(st(P, [(17.6,1.5,.75),(19,1.75,.95),(21,1.62,1.35),(22.6,1.5,1.45)]) if 0 else sb(P, (0,-.55,20.2), (1.95,1.35,3.0)), P[1]-.45, .15)-.09*np.sin(P[2]*6)-.05*np.sin(P[0]*9)
-    carve(M, 'gild', king(17.9, 22.8, hair), (-2.3,-2.3,17.6), (2.3,.8,23), .1, 4500)
+        X, Y, Z = P; w = table_(Z, [(16.6,1.02),(18.2,1.10),(20.2,1.26),(21.5,1.38)]); d = (((np.abs(X)/w)**3+(np.abs(Y-.35)/(1.02+.22*w))**3+1e-6)**(1/3)-1)*w
+        d = smax(d, smax(16.7-Z, Z-20.95-.55*np.clip((np.abs(X)-.50)*2, 0, 1), .1), .12); d = smax(d, .45-Y, .1); return d-curls(P, .2, .15, .46, .46)
+    carve(M, 'gild', beard, (-1.7,.2,16.5), (1.7,2.3,21.9), .055, 12000)
+    for s in (-1,1): M.tube('gild', [(s*.04,1.86,21.12),(s*.34,1.84,20.98),(s*.70,1.62,20.92),(s*.92,1.40,21.10)], .17, 10, .08); M.ball('gild', (s*1.38,.1,21.7), .30, (.5,1,1.3), 14); M.ball('gild', (s*1.46,.15,21.05), .17, (1,1,1.5), 12)
+    hair = lambda P: smax(((np.abs(P[0])/1.95)**2.6+(np.abs(P[1]+.45)/1.25)**2.6+1e-6)**(1/2.6)-1+np.clip(P[2]-21.6, 0, 2)*.22, P[1]-.35, .12)-curls(P, -.5, .15, .52, .52)
+    carve(M, 'gild', king(17.7, 22.9, hair), (-2.4,-2.2,17.5), (2.4,.8,23.1), .075, 8000)
+    M.lathe('gild', (0,.05,22.55), [(1.44,0),(1.58,.06),(1.58,.16),(1.50,.20),(1.50,.62),(1.60,.68),(1.60,.80),(1.42,.84),(1.30,2.2),(1.10,2.9),(.70,3.2),(.02,3.3)], 56)
+    for k in range(20): a = k*tau/20; M.ball('gild', (cos(a)*1.52,.05+sin(a)*1.52,22.96), .17, (1,1,1), 10)
+    for k in range(18): a = k*tau/18; petal(M, 'gild', (cos(a)*1.44,.05+sin(a)*1.44,23.3), (cos(a)*.10,sin(a)*.10,1), (cos(a),sin(a),0), 1.25, .50, .10, .1, .5, 5, 3, .05)
+    M.ball('gild', (0,.05,26.0), .34, (1,1,1.2), 16)
+    # ---------- breast and arms, of silver
+    E_ = {1: [(2.92,0,17.45),(3.55,-.10,14.55),(3.30,1.05,11.75),(3.28,1.22,11.25)], -1: [(-2.92,0,17.45),(-3.42,.35,14.60),(-1.35,2.35,13.95),(-.80,2.52,14.00)]}
+    def arm(P, s):
+        a, b, c, w = E_[s]; m = lambda p, q, t: tuple(i+(j-i)*t for i, j in zip(p, q)); d = smin(sb(P, a, (1.02,1.05,1.12)), sr(P, a, b, .70, .52), .35)
+        e = m(a, b, .50); d = smin(d, sb(P, (e[0]-s*.05,e[1]+.28,e[2]), (.60,.52,1.05)), .22); d = smin(d, sb(P, (e[0]+s*.10,e[1]-.34,e[2]+.1), (.52,.46,1.00)), .22)   # the two of the upper arm
+        d = smin(d, sb(P, b, (.55,.55,.50)), .15); d = smin(d, sc(P, [b, m(b, c, .30), c], [.52,.66,.36]), .18); return smin(d, sr(P, c, w, .35, .36), .1)
+    def fist(P, s):
+        if s > 0:   # it holds a mace upright
+            d = sb(P, (3.26,1.32,10.72), (.36,.52,.55))
+            for k in range(4): z = 11.10-k*.27; d = smin(d, sc(P, [(3.62,1.12,z),(3.68,1.62,z),(3.30,1.95,z),(3.00,1.78,z)], [.15,.165,.155,.13]), .035)
+            return smin(d, sc(P, [(2.98,1.05,11.05),(2.92,1.50,11.12),(3.12,1.88,11.20)], [.17,.16,.13]), .05)
+        d = sb(P, (-.42,2.55,14.02), (.62,.26,.46))   # it lies flat on the breast
+        for k in range(4): z = 14.36-k*.245; L = (.92,1.08,1.02,.82)[k]; d = smin(d, sc(P, [(-.05,2.62,z),(.05+L*.5,2.60,z+.03),(.05+L,2.36,z+.02)], [.145,.135,.105]), .035)
+        return smin(d, sc(P, [(-.62,2.58,14.40),(-.30,2.66,14.78),(.04,2.60,14.98)], [.17,.15,.11]), .07)
     def torso(P):
-        d = st(P, [(13,1.9,1.35),(15,2.15,1.45),(17,2.75,1.6),(18.2,2.75,1.4),(18.9,1.9,1.15),(19.4,1.15,.95),(20,.8,.75)])
+        X, Y, Z = P; A = (np.abs(X), Y, Z); d = st(P, [(12.6,1.80,1.30),(13.6,1.80,1.28),(15,2.15,1.42),(16.6,2.72,1.58),(18.0,2.80,1.40),(18.8,2.00,1.15),(19.4,1.15,.95),(20,.8,.75)])
+        d = smin(d, sb(A, (1.12,.88,17.05), (1.22,.80,.98)), .18); d = smin(d, sb(A, (2.05,-.25,15.9), (.70,1.0,1.75)), .35); d = smin(d, sc(A, [(.2,.2,19.5),(1.4,-.2,18.9),(2.7,-.1,18.2)], [.7,.72,.6]), .4)   # breast, sides, neck to shoulder
+        for z in (15.55,14.70,13.85): d = smin(d, sb(A, (.44,1.18,z), (.46,.38,.44)), .10)
+        return smax(d, .05-sr(P, (0,1.9,13.2), (0,2.1,17.6), .06), .10)
+    def shawl(P):   # a cloth over his left shoulder and round the hips, its folds run the way it hangs
+        X, Y, Z = P; q = X*.86+(Z-15.6)*.52; d = torso(P)-.24; pull = (Z*.86-X*.52); d = d-(np.abs(np.sin(pull*2.6+.5*np.sin(Z*1.1+X)+.4*np.sin(Y*2)))**.7-.5)*.26
+        return smax(smax(d, .75-q, .12), Z-19.0, .1)
+    def silver(P):
+        X, Y, Z = P; b = torso(P); u, v, i = grid_(np.arctan2(X, Y)*2.3, Z, .52, .46); scale = np.clip(1-((u*1.25)**2+((v-.2)*.9)**2)*3.2, 0, 1)   # mail in small scales
+        d = b-.075*scale*(Z < 17.9)*(Z > 12.8); d = np.minimum(d, shawl(P))
         for s in (-1,1):
-            d = smin(d, sb(P, (s*1.15,1.0,17.1), (1.25,.65,.95)), .4); d = smin(d, sb(P, (s*2.85,0,17.45), (.98,.95,1.05)), .7); d = np.minimum(d, sc(P, [(s*3.15,0,17.3),(s*3.55,-.08,14.1),(s*3.42,.60,10.9)], [.80,.70,.45])); d = np.minimum(d, sb(P, (s*3.40,.72,10.25), (.34,.56,.72)))
-        for s in (-1,1):   # hands that hang open: four fingers, and a thumb towards the front
-            for k in range(4): y = .30+k*.27; L = (.95,1.12,1.18,1.02)[k]; d = smin(d, sc(P, [(s*3.42,y,9.95),(s*3.40,y+.04,9.95-L*.5),(s*3.24,y+.08,9.95-L)], [.165,.150,.125]), .05)
-            d = smin(d, sc(P, [(s*3.32,1.12,10.45),(s*3.18,1.42,10.05),(s*3.10,1.45,9.55)], [.19,.165,.13]), .08)
-        z, x = P[2], P[0]; r = np.sqrt(x*x*.55+(z-19.3)**2); front = np.clip(P[1]*2, 0, 1)*(np.abs(x) < 2.7)   # a broad collar in rows, and scales below it
-        d = d-front*np.where(r < 2.5, .10+.07*np.sin(r*13), .06*np.abs(np.sin(x*3.4+np.floor(z*2)*1.57))*np.abs(np.cos((z*2 % 1)*1.4)))
+            a = arm(P, s); z = P[2]; a = a-.035*np.clip(np.sin(np.arctan2(P[1], P[0]-s*3.1)*22), -.2, 1)*(np.abs(z-15.75) < .22); d = np.minimum(d, a); d = np.minimum(d, fist(P, s))
         return d
-    carve(M, 'steel', king(8.4, 19.4, lambda P: np.where((P[2] < 10.2) & (np.abs(P[0]) < 2.85), 1., torso(P))), (-4.8,-2.4,8.4), (4.8,2.4,19.7), h*.85, 12000); [ring_(M, 'gild', (s*x,y,z), (s*.0,-.25,1), r, .13, 26, 7) for s in (-1,1) for x, y, z, r in ((3.50,-.04,14.9,.78),(3.52,-.02,14.4,.76),(3.44,.52,11.3,.56))]
-    skin = lambda P: torso(P)   # what lies on the chest: a collar of three rows, a disc on it, and two bands that cross
-    def worn(P):
-        x, z = P[0], P[2]; r = np.sqrt(x*x*.55+(z-19.3)**2); rows = np.minimum.reduce([np.abs(r-q)-w for q, w in ((1.25,.13),(1.75,.13),(2.28,.17))]); disc = np.sqrt(x*x+(z-16.35)**2)-.55
-        band = np.maximum(np.minimum(np.abs(x*.80+(z-14.75)*.60), np.abs(x*.80-(z-14.75)*.60))-.17, np.abs(z-14.75)-1.75); on = np.minimum(np.minimum(np.maximum(rows, np.abs(x)-2.6), disc), band)
-        return smax(smax(skin(P)-.13, on, .05), .35-P[1], .05)
-    carve(M, 'gild', worn, (-2.8,.2,12.6), (2.8,2.5,19.4), .085, 6000); M.ball('brick', (0,1.72,16.35), .30, (1,.55,1), 18)
-    for k in range(9): a = math.radians(-64+16*k); x, z = 2.02*sin(a)/.74, 19.3-2.02*cos(a); M.ball('gild', (x*.86, 1.62-.10*abs(x)-.09*(19.3-z)*0, z), .13, (1,.8,1.3), 10)
-    kilt = lambda P: st(P, [(7,2.75,1.9),(9,2.6,1.8),(12,2.15,1.5),(14,1.95,1.4)]) + .10*np.cos(np.arctan2(P[0], P[1])*26)*np.clip((13-P[2])/3, 0, 1)
-    carve(M, 'copper', king(7.2, 13.4, kilt), (-3.4,-2.6,6.9), (3.4,2.6,13.7), .11, 8000); M.lathe('copper', (0,0,13.0), [(2.05,0),(2.18,.1),(2.18,.5),(2.05,.6)], 40); M.box('copper', (0,1.75,7.6), (1.1,.22,5.3), (.8,1), bevel=.08)
-    def legs(P): d = None; [d := (q if d is None else np.minimum(d, q)) for q in (smin(sc(P, [(s*1.25,0,8),(s*1.3,.1,5.2),(s*1.3,-.15,3.6),(s*1.3,0,1.6)], [1.02,.84,.90,.60]), sb(P, (s*1.3,.55,5.3), (.55,.5,.6)), .3) for s in (-1,1))]; return d
-    carve(M, 'dark', king(1.5, 7.6, legs), (-2.8,-1.6,1.3), (2.8,1.8,7.9), .11, 5000); [ring_(M, 'dark', (s*1.3,0,z), (0,0,1), r, .12, 26, 7) for s in (-1,1) for z, r in ((1.9,.72),(6.3,1.0))]
-    feet = lambda P: np.minimum(*[smin(smin(sr(P, (s*1.3,-.1,1.7), (s*1.3,-.1,.9), .74, .95), sb(P, (s*1.35,1.0,.45), (1.0,1.9,.75)), .5), np.minimum.reduce([sb(P, (s*1.35+x,2.7-.18*abs(x),.32), (.24,.5,.34)) for x in (-.66,-.24,.2,.6)]), .15) for s in (-1,1)])
-    carve(M, 'brick', king(.02, 1.7, feet), (-3,-1.5,-.1), (3,3.6,2.0), .09, 7000)
-    for s in (-1,1): [M.box('dark', (s*1.35+x,y,z), (w,l,.28), (.8,.85), (tx,0,r), .06) for x, y, z, w, l, r, tx in ((-.35,.9,1.0,.8,.7,14,-16),(.45,1.75,.72,.62,.7,-20,-20),(.1,-.75,1.05,.9,.4,6,20),(-.35,2.1,.55,.55,.5,8,-22))]
+    carve(M, 'steel', king(8.4, 19.4, silver), (-4.7,-2.4,9.8), (4.8,3.2,19.7), .078, 30000)
+    def rims(P):   # what is of gold on it: the hem of the shawl, a collar in three rows
+        X, Y, Z = P; q = X*.86+(Z-15.6)*.52; pull = Z*.86-X*.52; hem = np.maximum(np.abs(q-.80)-.20, Z-18.9); r = np.sqrt(X*X*.55+(Z-19.35)**2); rows = np.maximum(np.minimum.reduce([np.abs(r-c)-w for c, w in ((1.25,.12),(1.72,.13),(2.22,.16))]), .1-Y)
+        body = np.minimum(torso(P), shawl(P)); d = smax(body-.10-.05*np.sin(pull*9), hem, .05); return smax(np.minimum(d, smax(body-.13-.05*np.abs(np.sin(np.arctan2(X, 19.35-Z)*9)), rows, .05)), 12.9-Z, .05)
+    carve(M, 'gild', rims, (-3.4,-2.4,12.7), (3.4,2.9,19.4), .072, 13000)
+    for s, (x, y, z, n, r) in ((1,(3.18,-.04,16.15,(.24,-.04,-1),.80)),(1,(3.30,1.02,12.0,(-.05,.25,-1),.50)),(-1,(-3.15,.14,16.15,(-.17,.12,-1),.80)),(-1,(-1.62,2.16,14.03,(1,.75,0),.50))):
+        [ring_(M, 'gild', (x+q*n[0]*.24,y+q*n[1]*.24,z+q*n[2]*.24), n, r, .085, 30, 7) for q in (-1,0,1)]
+    M.tube('gild', [(3.26,1.42,8.6),(3.26,1.42,13.6)], .15, 12); M.ball('gild', (3.26,1.42,14.1), .52, (1,1,1.05), 20); [petal(M, 'gild', (3.26+cos(k*tau/8)*.34,1.42+sin(k*tau/8)*.34,13.6), (cos(k*tau/8)*.5,sin(k*tau/8)*.5,1), (cos(k*tau/8),sin(k*tau/8),0), .95, .34, .1, .2, .4, 5, 3, .04) for k in range(8)]; M.ball('gild', (3.26,1.42,8.5), .24, seg=12)
+    # ---------- belly and thighs, of brass: three rows of tongues, as they wove them from wool
+    def kilt(P):
+        X, Y, Z = P; d = st(P, [(6.6,2.95,2.10),(9,2.62,1.85),(11.5,2.15,1.52),(13.4,1.92,1.42)]); a = np.arctan2(X/2.6, Y/1.85); q = (13.0-Z)/1.30; i = np.floor(q); f = q-i; u = ((a*34/tau_+.5*(i % 2)) % 1)-.5
+        tongue = np.clip(1-(2*np.abs(u))**4-np.clip((f-.62)/.38, 0, 1)**2*(1-(1-np.clip(2*np.abs(u), 0, 1)**2)), 0, 1); return d-(.05+.20*f)*tongue-.04*np.cos(u*tau_*3)*tongue*f+.03
+    carve(M, 'copper', king(6.7, 13.2, kilt), (-3.6,-2.8,6.4), (3.6,2.8,13.4), .085, 26000)
+    M.lathe('copper', (0,0,12.75), [(2.00,0),(2.16,.06),(2.16,.20),(2.08,.24),(2.08,.62),(2.16,.66),(2.16,.80),(2.00,.86)], 48); [M.ball('gild', (cos(a)*2.10*1.0,sin(a)*2.10*.76,13.18), .17, (1,1,1), 10) for a in [k*tau/24 for k in range(24)]]; M.ball('gild', (0,1.72,13.18), .50, (1.15,.45,1), 20)
+    for x in (-.42,.42): M.tube('gild', [(x,1.72,12.7),(x*1.3,2.02,10.8),(x*1.5,2.30,8.6)], .26, 8, .20); [M.tube('gild', [(x*1.5+k*.10,2.30,8.6),(x*1.5+k*.16,2.42,7.7)], .055, 5) for k in (-2,-1,0,1,2)]
+    # ---------- legs of iron, and feet where iron and clay do not cleave one to another
+    def low(P):
+        X, Y, Z = P; A = (np.abs(X)-1.32, Y, Z); d = sc(A, [(0,0,8),(0,.10,5.9),(0,.02,5.4),(0,-.15,3.9),(0,0,1.7),(0,-.1,1.0)], [1.04,.86,.80,.80,.56,.72])
+        d = smin(d, sb(A, (.18,-.52,4.35), (.62,.55,1.25)), .25); d = smin(d, sb(A, (-.22,-.48,4.15), (.55,.52,1.15)), .25); d = smin(d, sb(A, (0,.68,5.75), (.52,.42,.58)), .16); d = smin(d, sr(A, (0,.52,5.1), (0,.36,2.0), .30, .24), .14)   # calves, knee, shin
+        d = smin(d, smin(sb(A, (.05,.95,.50), (.98,1.95,.80)), sb(A, (0,-.72,.55), (.72,.75,.62)), .4), .5)
+        for k in range(5): x = (-.70,-.27,.12,.48,.80)[k]; r = (.30,.23,.22,.205,.19)[k]; y = (2.85,3.02,2.86,2.62,2.32)[k]; d = smin(d, sc(A, [(x*.95,y-.95,.50),(x,y-.35,.46),(x,y,.26)], [r*1.05,r*1.08,r]), .06); d = smax(d, -sb(A, (x,y+r*.55,.36), (r*.62,r*.55,.10)), .03)
+        return smax(d, .02-Z, .05)
+    mix = lambda P: P[2]-1.75-1.15*rough(P, .62)-.35*rough(P, 1.9)
+    greave = lambda P: low(P)-.05*(np.abs(((P[2]-2.0)/.92) % 1-.5) < .10)*(P[2] > 2.2)*(P[2] < 5.0)
+    carve(M, 'dark', king(.02, 7.2, lambda P: smax(greave(P)-.05, -np.minimum(mix(P), 9), .04)), (-3,-2,-.1), (3,3.7,7.4), .078, 15000)
+    def clay(P): c = np.abs(rough(P, 1.35)+.4*rough(P, 3.1)); return smax(smax(low(P), .055-c*.30-.0, .03) if 0 else low(P)+.10*np.exp(-(c/.055)**2), mix(P)-.02, .04)
+    carve(M, 'brick', king(.02, 4.5, clay), (-3,-2,-.1), (3,3.7,4.4), .070, 15000)
+    for s in (-1,1):
+        for z, r in ((2.35,.70),(5.05,.98),(6.55,1.06)): ring_(M, 'dark', (s*1.32,-.02,z), (0,0,1), r, .11, 30, 7)
+        [M.ball('dark', (s*1.32+cos(a)*.80,sin(a)*.80,6.55), .13, seg=8) for a in [k*tau/10 for k in range(10)]]
     crumble(M, 84)
     M.part('rock'); [M.ball('white', (0,0,1.6), 1.6, (1.1,.95,.95), 9)]
-
+def table_(z, rows): return np.interp(z, [r[0] for r in rows], [r[1] for r in rows]).astype(np.float32)
+@model
+def vision_town(M):
+    """What stands at his feet, so that one sees how high he is: houses with flat roofs, a wall with a gate, cypresses. In his own metres, 2.1 to one."""
+    M.fine = .5; r = np.random.default_rng(8)
+    def house(x, y, w, d, h):
+        M.box('clay', (x,y,h/2), (w,d,h), bevel=.03); M.box('clay', (x,y,h+.04), (w*1.08,d*1.08,.10), bevel=.02); M.box('dark', (x+w*.18,y-d/2-.01,.26), (.22,.04,.50)); [M.box('gild', (x+q*w,y-d/2-.01,h*.68), (.10,.05,.16)) for q in (-.28,.0,.30) if r.random() < .75]
+    for k in range(26):   # none before his feet
+        x = -15+30*(k+.5)/26+r.uniform(-.4,.4); x += (4.2 if x > 0 else -4.2)*(abs(x) < 3.8); y = -(4.4+r.uniform(0,3.2)); house(x, y, r.uniform(.8,1.5), r.uniform(.8,1.3), r.uniform(.8,1.7))
+    [M.cyl('clay', (x,-8.4,0), .42, 1.9, .40, seg=14) for x in (-14,-8,-4,4,8,14)]; [M.box('clay', (x,-8.4,.62), (w,.28,1.24)) for x, w in ((-11,6),(-6,4),(6,4),(11,6))]
+    for k in range(20): x, y = r.uniform(3.9,17)*(-1)**k, -(3.6+r.uniform(0,6.5)); h = r.uniform(1.8,3.0); M.lathe('leaf', (x,y,0), [(.05,0),(.06,.25),(.30,.45),(.34,h*.35),(.20,h*.75),(.02,h)], 10)
 @model
 def vision_hand(M):
     """Daniel 5:5: the fingers of a man's hand. The tip of the first finger is at 0, the arm fades out to the right. About 2 m, front +Y."""

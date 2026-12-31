@@ -10,6 +10,7 @@ var counter: Label; var rank: Label; var obj_card: UI.Plate; var obj_text: Label
 var right: VBoxContainer; const W_ := 200.0   ## width of the column at the right
 var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(24, 40), UI.WATER); var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 18), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 9), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(54, 40), UI.SPICE, 16)
 var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BONE, {parts = float(Data.GAIT.breaths)}); var breath: UI.Plate; var _rested := 9.0; var _gasp := 0.0   ## the breaths for a dash, seconds since the last one is back, 1..0 after one was asked for in vain. Not made in BONE: a gauge takes that for the colour it has already, and stays white
+var bare: UI.Keys   ## what the key for more and less on the screen does next
 var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(150, 10), UI.SPICE, 0, UI.BONE, {parts = 10.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(214, 8), UI.SPICE)
 var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var money_box: HBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var _why_t := 0.0; var _arc := false; var _whole := false; var _lasts := false; var _dug := false   ## _why_t: seconds the reason of a step is still shown, _lasts: the band has news that lasts
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
@@ -33,6 +34,7 @@ func _ready() -> void:
 	sign_l = UI.label("", 13, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
 	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", 15, UI.SPICE)); credits = UI.glow(UI.label("0", 17, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", 15, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
 	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", 13, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
+	bare = UI.Keys.make("", 13, 1.0); rv.add_child(bare)   # always there: whoever misses a gauge has to find the key without looking for it
 	# who is speaking, under the compass
 	talk_box = UI.tag(Vector4(10, 5, 12, 6)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(1); talk_box.add_child(tb)
 	for i in 4: var q := UI.h(7); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(14, 18), Color("f6b73c")); var n := UI.label("", 13, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
@@ -278,6 +280,7 @@ func _hint() -> void:
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
+	elif p.clings(): t = "{jump} leap off     {sneak} let go"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} dash     {swap} put away"
 	elif not at_step("sift"): sit = false; t = "{walk} walk     {run} run     {jump} jump"
 	else:
@@ -321,6 +324,7 @@ func _frame(dt: float) -> void:
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
+	bare.text = "{bare} hide all" if Settings.v.hud == 1 else "{bare} show all"
 	if whole() != _whole: _whole = whole(); _state()
 	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
 	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
@@ -614,7 +618,7 @@ func _key() -> String:
 		"market":
 			if market_tab == 1: return _fleet_key()
 			if market_tab == 2: return "%d%s" % [s.level, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
-			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
+			return "%s%d" % [s.claims, s.level] if market_tab == 3 else str(w.feature("years").now()) if market_tab == 0 else ""
 	return ""
 ## Somebody else changed what this window shows. It is made anew once your button is up: a click or a pull under way would be lost with what it was on.
 var _late := ""
@@ -771,13 +775,13 @@ func _market(c: Control) -> void:
 	_head(c, "Market", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; var purse := _count(""); (c.get_child(0) as Control).add_child(purse); (c.get_child(0) as Control).move_child(purse, 3); live.append(func(): purse.text = "" if right.visible else "◎ " + UI.short(w.st.credits)); live.back().call(); _scroll(c, v, Vector2(976, 520))
 	match market_tab:
 		0:
-			_rows(Data.ITEMS.keys(), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+			var ys: Feature = w.feature("years"); v.add_child(ys.card(live)); _rows(ys.first(Data.ITEMS.keys()), func(k):
+				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 48; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
 				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
 				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
 				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
 				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
-				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * maxf(1.0, full); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); mk.text = ys.mark(k); mk.visible = mk.text != ""; mk.add_theme_color_override("font_color", ys.tone()); n.custom_minimum_size.x = 110.0 if mk.visible else 170.0; var now: float = w.st.price.get(k, w.value(k) * w.season(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * clampf(full, 1.0, Data.CARAVAN.high); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			_fleet(v, ["harvester", "dove", "thopter", "eagle"] + Data.GIANTS.keys())

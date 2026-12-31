@@ -23,14 +23,14 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 
 ## The painter
 
-`shaders/post.gdshader` softens the colours and adds plum lines. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. *Paint texture* sets where strokes come from: with *World* surfaces show their own, with *Screen* the painter lays strokes and canvas over the whole picture, with *Off* there are none. Colours and lines always stay.
+`shaders/post.gdshader` softens the colours and adds plum lines. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength. *Paint texture* sets where strokes come from: with *World* surfaces show their own, with *Screen* the painter lays strokes and canvas over the whole picture, with *Off* there are none. Colours and lines always stay. *Off* is what everybody starts with. **Calm before pretty:** the picture gave players headaches, so surfaces are plain, edges are clear and unbroken, and nothing blinks, twinkles or is drawn anew unless it means something. *Wiggling outlines* is there for who wants it.
 
 - Fine texture is wasted: with *Screen* a stroke swallows it. Put the work into colour and silhouette.
 - It holds bright greens back a little. Do not make up for that in a material.
 
 ## Models
 
-`tools/blender/eden.py` builds plants, creatures and most machines, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
+`tools/blender/eden.py` builds plants, creatures and most machines, `farm.py` what a crew sows, keeps and eats at, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
 
 ```bash
 python tools/blender/eden.py serpent_head serpent_seg
@@ -58,6 +58,10 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `nest` | a bowl of woven boughs in a ring of marble full of small windows, a tower for the doves (Isaiah 60:8) | Nest |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
+| `field` `vineyard` | six ridges of wheat in a frame of loose stones with a runnel of water before them; three rows of vines on wires between posts of marble, grapes under the leaves and in baskets. The part `crop` is as high as it has grown | Wheat field, Vineyard |
+| `hive` `fold` | three hives of coiled straw on a bench of marble among lavender, honey running over a lip of gold into a jar, and the part `bees`, big enough to be counted from 10 m; a yard of dry stone, its gate ajar, a roof of straw and five sheep | Beehives, Sheepfold |
+| `bakehouse` | a white room under a dome of coral, an oven like a beehive whose fire sinks without work, and a press whose beam goes round over the grapes | House of bread |
+| `table` | linen on marble for eight, cushions, candles at the corners, a fig tree at each end (Psalm 23:5). All that is eaten is the part `dishes`, there only while a feast lasts | Feast table |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
 | `law` | two round-headed tables of marble with a gilt rim, as tall as a man, on a step in a small paved court. Beside them the pot of manna, the rod that budded (Hebrews 9:4) and an old olive. The game writes on their fronts, so these stay bare between 0.45 and 1.95 m | Tables of stone |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
@@ -103,7 +107,7 @@ A building of a higher tier keeps its body, its room and its shape to walk again
 
 ## Movement
 
-Drawn like an animated film: **poses change on twos**, twelve times a second, while the camera and the body's path stay smooth. Never put the camera, the ground under a foot or your own aim on twos.
+Poses change as often as the picture. *Drawn movement* in the settings puts them **on twos**, twelve times a second as in an animated film, while the camera and the body's path stay smooth. It is off by default: players took it for a low frame rate. So do not step new movement by `floor(TIME * 12.0)` either. Never put the camera, the ground under a foot or your own aim on twos.
 
 People have no recorded clips. `native/src/figures.rs` works out every pose from what the body is doing.
 
@@ -126,6 +130,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
   - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
   - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.
   - `HANG` (31) holds a cord 2.25 m above the feet with both hands. The tool is put away.
+  - `CLIMB` (25) goes hand over hand on a ladder and on walls, a rung for every 0.4 m up, down or aside. The tool is put away.
   - `SWIM` (26) lies along its way, head first up, down and level, and hangs from the neck, so that the eye stays steady. Beyond 6 m/s it glides with the arms at the sides.
 - **A blow does not end a slide.** Whoever strikes, blocks or aims while sliding or on a wall sends that action, and `goes_on` keeps hips and legs where they were for as long as the body moves like it.
 - **`meet` is a hint.** After `put` it says how far the wall is, how high the edge or how deep the water over the feet. Without it a cliff is found, any other wall is 0.42 m away, the edge is guessed from how fast they rise, and the surface is where the swimmer was highest.
@@ -142,7 +147,7 @@ All numbers from 0 to 31 are given away, and `anim & 31` has no more. What is ne
 
 ### In your own view
 
-Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. A weapon of the armoury is the exception: its forearms and hands are drawn, the sleeve lying close about the forearm and beginning short of the elbow, and nothing of an arm nearer to the eye than about 0.37 m (`surf.gdshaderinc`, whatever the raiment). No sleeve may take more than about a tenth of the picture. Both hands of a two-handed weapon are on the haft: through your own eyes the left one holds ahead of the right. A heavy blow keeps the head or the blade in the lower part of the picture. At rest it stands in the lower right with its end just below and right of the crosshair (`tests/arms_test.gd`), and the view keys in `arms.rs` are drawn for that. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. A weapon of the armoury is the exception: its forearms and hands are drawn, the sleeve lying close about the forearm and beginning short of the elbow, and nothing of an arm nearer to the eye than about 0.37 m (`surf.gdshaderinc`, whatever the raiment). No sleeve may take more than about a tenth of the picture. Climbing is the other exception: both forearms reach up in front of you, or there would be nothing but rock, and the head leans back to see them (`eyes` under `CLIMB` in `figures.rs`, `Player._camera`). Both hands of a two-handed weapon are on the haft: through your own eyes the left one holds ahead of the right. A heavy blow keeps the head or the blade in the lower part of the picture. At rest it stands in the lower right with its end just below and right of the crosshair (`tests/arms_test.gd`), and the view keys in `arms.rs` are drawn for that. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
 
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
@@ -175,7 +180,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 - **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
 - **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
-- **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter on twos (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
+- **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
 - **Trees make way for giants.** They bow aside, fold up small and open again behind a harvester, a behemoth or a serpent. `Garden.GIANT` says how wide and long each is. People slide round trunks (`Garden.BOLE`, `NativeGarden.round`).
 - **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.
 - **Rivers** follow the slope. `NativeGarden.stream` works out the flow around banks once, `river.gdshader` drags strokes and foam along it.
@@ -183,7 +188,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
-`tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
+`tools/shot.sh OUT 1280x720 farm` shows fields, vines, hives and a feast from near and far, `EXTRA="--only table,bees"` some of it. `tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
 
 ## Moving water
 
@@ -212,6 +217,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 ## Work that flows
 
 - **The paradise works like it grows.** Machines swell, sway and turn. No shaking, no steps, no sudden stops: work ebbs and rises over a few seconds (`clockwork()` in `shaders/surf.gdshaderinc`).
+- **What grows or is laid out** is a part of its own with its pivot at the soil, number 34 in `Mats.ANIM`: `BuildView.fill(b, 0..1)` says how high it stands, and at 0 it is not there. 35 goes round its pivot, like the bees. Neither may hold a material of `Mats.LEAF`, which moves by rules of its own.
 - **Full streams slow down and bank up.** They never freeze.
 - **The way it runs must be clear at a glance**, from any distance: arrowhead waves, petals and goods all go with it.
 

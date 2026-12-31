@@ -120,7 +120,7 @@ float spice(float rich, vec2 q, vec4 m3, float trough, float grain, inout vec3 c
 	float k = smoothstep(-0.03, 0.09, pow(max(rich, 0.0), 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.86, 0.56, 0.16), vec3(0.95, 0.70, 0.24), deep);
 	c = mix(c, c * vec3(1.15, 1.05, 0.80), smoothstep(0.0, 0.5, rich) * 0.6); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
 }
-// Single flat grains that catch the sun, see light(). Larger cells further off, so that they never fall between pixels.
+// Single flat grains of manna that catch the sun, see light(). Not on bare ground and grass, where they would flash all over the picture at every step. Larger cells further off, so that they never fall between pixels.
 vec4 glitter(vec2 p, float dist, float sp) {
 	if (dist > 70.0 || storm > 0.6) { return vec4(0.0); }
 	vec2 u = p * (380.0 / exp2(floor(log2(max(dist, 1.0))))); vec3 h = hash3(floor(u)); return vec4(h.xy * 2.0 - 1.0, h.x * h.y * 4.0 - 1.0, step(0.95 - sp * 0.10, h.z) * smoothstep(0.42, 0.15, length(fract(u) - 0.5)) * (1.0 + sp * 3.0) * (1.0 - smoothstep(35.0, 70.0, dist)));
@@ -194,7 +194,7 @@ void fragment() {
 	c *= mix(vec3(1.0), mix(vec3(0.66, 0.47, 0.25), vec3(0.80, 0.62, 0.34), m2.g), smoothstep(0.55, 0.10, gd));   // what is left when all is taken: dry clay
 	// ---- footprints and tracks
 	g.xz -= dg * 1.5; c *= 1.0 - clamp(-def * 3.6, 0.0, 0.48); c *= 1.0 + clamp(def * 1.6, 0.0, 0.16);
-	vec3 turf = c; float tr = ro; float sp = spice(rich * smoothstep(0.15, 0.85, gd), q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= 1.0 - pan;
+	vec3 turf = c; float tr = ro; float sp = spice(rich * smoothstep(0.15, 0.85, gd), q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= sp * 0.4 * (1.0 - pan);
 	if (gd > 0.0) { float dew = smoothstep(0.57, 0.62, texture(noise_t, p * 0.055).r * 0.62 + texture(noise_t, p * 0.42).g * 0.42); c = mix(c, turf, gd * (1.0 - dew)); ro = mix(ro, tr, gd * (1.0 - dew)); }   // manna lies in the grass like dew
 	if (rk > 0.01) { glint.w *= 1.0 - stone(p, dist, rk, max(gr.w, 0.0) * 16.0, m1, m2, m3, base, n, g, c, ro); }
 	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; c = mix(c, mix(vec3(0.10, 0.34, 0.20), vec3(0.34, 0.56, 0.24), dot(mo, vec3(1.6))), clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk));

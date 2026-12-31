@@ -179,6 +179,11 @@ def cord():
     M.tube('scarlet', [Vector((.125+.02,0,0))+Vector((-.145+.145*math.cos(a)*1.0, .145*math.sin(a), -.44+.030*a)) for a in [k*math.tau/16 for k in range(16*2+9)]], .050, 10)
     for s in (-1,1): M.tube('scarlet', [R+Vector((s*.86*u, -s*.10*u, (.36 if s > 0 else .02)*u-.16*4*u*(1-u)*.5-.02)) for u in [k/12 for k in range(13)]], .056, 12)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/cord.glb')
+def feast():
+    """A cup of wine and a loaf, as large as they go: read at 34 px."""
+    import tempfile; from kit import Model; from farm import loaf
+    M = Model('feast'); M.fine = .3; M.lathe('gild', (-.20,0,-.62), [(.02,0),(.27,0),(.26,.06),(.09,.13),(.075,.42),(.13,.50),(.30,.62),(.37,.84),(.38,1.08),(.32,1.08),(.30,.86),(.02,.80)], 40); M.lathe('scarlet', (-.20,0,-.62), [(.325,1.02),(.02,1.03)], 36)
+    loaf(M, (.30,.34,-.62), .36, 12, long=1.15); d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/feast.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
@@ -187,6 +192,7 @@ for n in sys.argv[1:]:
     elif n == 'lampstand': lampstand()
     elif n == 'law': law()
     elif n == 'cord': cord(); s = bpy.context.scene
+    elif n == 'feast': feast(); s = bpy.context.scene
     elif n == 'seller': seller()
     elif n == 'harbour': harbour()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
@@ -210,9 +216,9 @@ for n in sys.argv[1:]:
     bpy.context.view_layer.update()
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
-    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_')) else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.48, 1, .30) if n == 'law' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter', 'lampstand', 'law', 'blessing', 'dove', 'eagle', 'cord') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
+    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing', 'wonder_', 'feast')) else -.15); c = (lo + hi)/2
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (1, .62, .34) if n in ('dove', 'eagle') else (.48, 1, .30) if n == 'law' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith(('curse_', 'blessing', 'wonder_', 'feast')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter', 'lampstand', 'law', 'blessing', 'dove', 'eagle', 'cord', 'feast') or n.startswith(('curse_', 'beast_', 'wonder_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

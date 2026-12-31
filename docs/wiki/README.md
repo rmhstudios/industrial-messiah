@@ -40,7 +40,7 @@ flowchart LR
 | [Writings](writings.md) | Second recipes: where they are found and what they take |
 | [Buildings](buildings.md) | How to build, and every building with its cost |
 | [Research](research.md) | Every technology, psalms, personal gear |
-| [Trade](trade.md) | Prices, merchants, contracts, the Tower of Babel |
+| [Trade](trade.md) | Prices, merchants, dreams of plenty and famine, contracts, the Tower of Babel |
 | [Ships](ships.md) | Trading goods with the gardens of friends |
 | [Tablets](tablets.md) | Copying what you built |
 | [Commandments](commandments.md) | Up to ten rules that your machines keep by themselves |
@@ -79,6 +79,7 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Land](land.md) | Living and withered land, groves, thorns, water |
+| [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |

@@ -390,7 +390,7 @@ func _paste() -> void:
 
 ## A pattern drawn from above.
 class Plan extends Control:
-	const CATS := {Base = UI.COPPER, Logistics = UI.WATER, Production = UI.SPICE, Manna = UI.AMBER, Power = UI.GOOD, Trade = UI.STONE, Serpents = UI.RUST, Defence = UI.BAD, Faith = UI.EYES}
+	const CATS := {Base = UI.COPPER, Logistics = UI.WATER, Production = UI.SPICE, Farming = UI.GROWN, Manna = UI.AMBER, Power = UI.GOOD, Trade = UI.STONE, Serpents = UI.RUST, Defence = UI.BAD, Faith = UI.EYES}
 	const WIDE := Vector2(150, 110)
 	var t := {}
 	static func of(tablet: Dictionary) -> Plan: var p := Plan.new(); p.custom_minimum_size = WIDE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.t = tablet; return p

@@ -59,7 +59,7 @@ func raise(who: Sim.P, by: Sim.P, how: int) -> void:
 	else: s.toast("%s raised %s up" % [by.name, who.name], "good")
 	s.happen("called", by.name, [who.name]); risen(who, how, by.peer)
 ## They are up, by whomever. how 0: in their bed.
-func risen(p: Sim.P, how := 0, by := 0) -> void: bodies.erase(p.peer); s.emit.call("risen", [p.peer, how, by], 0); s.happen("rose", p.name)
+func risen(p: Sim.P, how := 0, by := 0) -> void: bodies.erase(p.peer); s.emit.call("risen", [p.peer, how, by], 0); s.happen("rose", p.name); if how == 0: s.parts.years.woke(p)
 ## One step ahead of whoever carries, or where they stand if there is no room.
 func _before(p: Sim.P) -> Vector3:
 	var q := p.pos + Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)); var b := s.fac.at(Factory.tile(q)); return s.ground(p.pos if b and not Factory.low(b) or s.fac.wall(p.pos, q, false) else q)

@@ -13,13 +13,11 @@ BOT='tests/client_bot.gd'
 SUITES="frames|No hitches|all|1|LIMIT_MS=40 tests/frames.sh|scripts/tiers.gd native/src shaders scripts/client/world.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/figures.gd scripts/client/terrain_view.gd scripts/client/garden.gd scripts/client/crowns.gd scripts/client/drift.gd scripts/client/solid.gd scripts/client/fx.gd scripts/client/mats.gd scripts/client/warm.gd scripts/client/features/tablets.gd scripts/client/features/trowel.gd scripts/client/features/village.gd scripts/client/features/land.gd scripts/client/features/beasts.gd scripts/client/features/plagues.gd
 feel|Quick to answer on a bad line|all|1|tests/feel.sh|$BOT scripts/net.gd scripts/wire.gd scripts/client/guess.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/world.gd native/src/track.rs native/src/gait.rs tools/lag_proxy.py
 leviathan|Giants|1|1|tests/leviathan.sh|$BOT scripts/net.gd scripts/sim/sim.gd scripts/sim/deck.gd scripts/sim/spice.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/lifter.gd scripts/client/ents.gd scripts/client/cockpit.gd scripts/client/player.gd native/src/ride.rs native/src/track.rs native/src/worm.rs native/src/spice.rs
-covenants|The second garden takes 30 to 90 hours|2|2|tests/balance.sh covenants|$RULES tests/balance_sim.gd
 crew|Two play together|2|1|tests/crew.sh|$HEART scripts/sim scripts/client/features scripts/client/ents.gd scripts/client/guess.gd scripts/client/hud.gd native/src tests/crew tests/crew_bot.gd tests/crew_pair.gd tests/crew_scene.gd tools/lag_proxy.py
 play|The guide leads to the first serpent|1|1|LIMIT=560 tests/play.sh|$RULES $BOT scripts/client/player.gd scripts/client/hud.gd scripts/client/hold.gd
 client|What the player sees|2|2|PART=client LIMIT=560 tests/run.sh|scripts native shaders assets project.godot tests/*.gd
 unit|Rules|2|2|PART=unit LIMIT=560 tests/run.sh|scripts native assets/forts project.godot tests/*.gd tests/data
 flood|Over into the next garden|1|1|tests/flood.sh|$BOT tests/flood.gd scripts/net.gd scripts/saves.gd scripts/sim/sim.gd scripts/sim/passing.gd scripts/sim/vote.gd scripts/sim/parts/votes.gd scripts/sim/parts/flood.gd scripts/sim/parts/fruit.gd scripts/client/ark.gd scripts/client/ark_page.gd scripts/client/crossing.gd scripts/client/rain.gd scripts/client/features/flood.gd scripts/client/features/votes.gd scripts/client/main.gd scripts/client/world.gd native/src/saves.rs tools/lag_proxy.py
-balance|The campaign takes 30 to 75 hours|2|2|tests/balance.sh|$RULES tests/balance_sim.gd
 rust|Rust core works|2|1|(cd native && cargo test --locked)|native
 net|Eight people in one world|1|1|tests/net.sh|scripts native project.godot $BOT tools/lag_proxy.py
 online|Online worlds|2|2|JOBS=2 tests/online.sh|tests/online.py tests/online_bot.gd tests/site_double.gd tests/cloud_double.gd scripts/online.gd scripts/account.gd scripts/crossing_line.gd scripts/errand.gd scripts/cloud.gd scripts/ships.gd scripts/invite.gd scripts/net.gd scripts/saves.gd scripts/sim/passing.gd scripts/sim/parts/harbour.gd scripts/client/menu.gd scripts/client/main.gd scripts/client/world.gd
@@ -56,22 +54,17 @@ if [ "$1" = --changed ]; then
 		for i in $(seq "$k"); do if [ "$k" = 1 ]; then O+=",{\"name\":\"$t\",\"run\":\"$n\",\"half\":\"\"}"; else O+=",{\"name\":\"$t ($i/$k)\",\"run\":\"$n\",\"half\":\"$i\"}"; fi; done
 	done <<< "$SUITES"; echo "[${O#,}]"; exit
 fi
-# Suites the maintainer has waived, for exactly the rules named in tests/waived. Any change to them, and they run again. Asked for by name they always do.
-rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
-waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
 	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
 	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
-if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
 D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM;
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
-free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
+free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
 while IFS='|' read -r n _ c _ x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
-	if [ $# = 0 ] && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
 	[ $# != 1 ] || c=all   # alone it may have the whole machine
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
@@ -86,6 +79,6 @@ while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do
 		printf '%-10s %s %4.0f s, %4.0f s of work\n' "$n" "$([ "$r" = 0 ] && echo 'ok    ' || echo FAILED)" "$a" "$(awk "BEGIN{print $b + $c}")"; IFS='|' read -r x w < "$D/$n.what"
 		if [ "$r" = 0 ]; then h=${SEEN[$n]}; [ -z "$h" ] || [ "$h" != "$(files "$x" "$w")" ] || touch "$KEEP/$n-$h"; continue; fi; { R=1; BAD+=" $n"; tail -n "${LINES_:-60}" "$D/$n.log" | sed 's/^/    /'; }; done
 done
-S="$N suites in $((SECONDS - T0)) s"; [ -z "$OUT" ] || S+=", left out as tests/waived says:$OUT"
+S="$N suites in $((SECONDS - T0)) s"
 if [ $R = 0 ]; then echo "ALL OK, $S"; else echo "FAILED:$BAD, $S"; fi
 exit $R

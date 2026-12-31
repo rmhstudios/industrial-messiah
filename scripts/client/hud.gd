@@ -91,7 +91,7 @@ func _state(first := false) -> void:
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = UI.WATER if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
-	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); r_threat.value = clampf(s.threat / 100.0, 0, 1); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); var ck := int(s.clock * 24.0 * 60.0); clock.text = ("Storm   " if s.storm > 0.3 else "Storm %s   " % UI.clock(s.omen) if s.get("omen", 0) > 0 else "") + "%02d:%02d" % [ck / 60, ck % 60]
+	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); r_threat.value = clampf(s.threat / 100.0, 0, 1); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); var ck := int(s.clock * 24.0 * 60.0); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now(); _show_known(first)
 	if cur:
 		for c in cur.live: c.call()
@@ -338,7 +338,7 @@ func _draw_stuck() -> void:
 		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
 		n += 1; if n > 12: return
 		var q := cam.unproject_position(at); var a := clampf(1.5 - d / 32.0, 0.0, 1.0); var why: int = w.stuck[id]; overlay.draw_circle(q, 15.0, Color(UI.BAD, a), true, -1, true); overlay.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
-		if why > 0: UI.good(overlay, Data.KEYS[why], Rect2(q - Vector2(9, 9.5), Vector2(18, 18)), a)
+		if why > 0: UI.good(overlay, Data.KEYS[why], Rect2(q - Vector2(10, 10.5), Vector2(20, 20)), a)
 		elif why == -1:
 			for i in 3: overlay.draw_rect(Rect2(q + Vector2(-6, -6 + i * 5), Vector2(12, 3)), Color(UI.BONE, a))   # stacked up to the brim
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))

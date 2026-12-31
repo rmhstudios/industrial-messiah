@@ -9,7 +9,7 @@ const ALL := [
 	["next", [
 		["Worlds as hard as you like", "Strength of raids and serpents, and how much manna and goods things take. Under New expedition, or later in World rules."],
 		["News to read again", "F2 keeps the news and chat of the session. Show leads you to where it happened."],
-		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the time that is left stands by the clock."],
+		["Storms announce themselves", "A minute ahead the wind turns, the birds fall silent and the clock counts down."],
 		["Easier to see, hear and hold", "Machines show a picture of what they lack. Settings has captions for sounds that warn you, and lets you press once to run or kneel."],
 		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
 		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],

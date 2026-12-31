@@ -180,8 +180,8 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(Tiers.step(b.type, 1, b.tier, s.covenant) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
-	else: s.refund(Factory.price(b, s.covenant))
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1; s.refund(s.back(Tiers.step(b.type, 1, b.tier, s.covenant)) if b.tier > 1 else {})   # the gift goes back, and what was spent on raising it
+	else: s.refund(s.back(Factory.price(b, s.covenant)))
 	s.refund(Factory.goods(b)); s._kill_building(b, false)
 
 # ---------------------------------------------------------------- handing over
@@ -255,7 +255,7 @@ func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.vote
 ## The garden they step out into: nobody is in it yet, and what was aboard is.
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
-	for k in s.rules: n.rules[k] = s.rules[k]
+	n.take_rules(s.rules)
 	n.salt = s.salt; n.folk = s.folk.duplicate(true)   # who was away when they left is still known when they come
 	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
 	for r in rows:
@@ -267,7 +267,7 @@ func heir() -> Sim:
 ## From rank `hunts` on every second one goes for the loudest that is to be heard.
 func _giants() -> void:
 	if not s.promise().get("roam", false) or s.calm(): return
-	_walk -= s.mod("serpents"); if _walk > 0.0: return
+	_walk -= s.mod("serpents") * s.measure("serpents"); if _walk > 0.0: return
 	_walk += R.every; _walks += 1; var l := s.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
 	if l.is_empty(): _cross(); return
 	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.spawn_worm(most[0], false, false, "old", "loudest noise")
@@ -284,7 +284,7 @@ func roam(e: Sim.Ent, dt: float) -> void:
 	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
 	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
 func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
-func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
+func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it comes for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm", 0, q)
 ## In a young garden none comes near to home, whatever it hunts: it turns and goes.
 func _shun() -> void:
 	if s.level >= R.hunts or not s.promise().get("roam", false): return

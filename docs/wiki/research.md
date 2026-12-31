@@ -61,14 +61,15 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
-| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
 | 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
+| 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
 | 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
+| 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
@@ -93,8 +94,8 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 8 | **Set a watch** | 55,000 | 30 heavy frame, 200 circuit | Eyes, bows, balms and watchmen can be raised to II. |
 | 8 | **Great bows** | 110,000 | 40 heavy frame, 80 motor | Great bow. Fight back against rogue serpents. |
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
-| 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Not consumed** | 90,000 | 60 heavy frame, 300 circuit | Bushes and pillars of fire can be raised to II. |
+| 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Miners, whelk pumps and dew lilies can be raised to III. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Servants of clay** | 160,000 | 600 water, 200 circuit, 40 heavy frame | Potter's house. Build a potter's house and wake them there. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |

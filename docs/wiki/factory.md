@@ -58,7 +58,7 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 | Sign | Meaning |
 |---|---|
-| A dot in the colour of a good | It waits for that good |
+| A small picture of a good | It waits for that good |
 | Three bars | No room for what it makes. On a manna spire also: no manna left within reach |
 | → | No stream leads away |
 | ? | Nothing chosen yet |
@@ -137,7 +137,7 @@ The marks are the same for the whole crew, and anybody can change them.
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.

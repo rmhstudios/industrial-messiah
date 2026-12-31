@@ -1,5 +1,5 @@
 class_name Offering extends Part
-## What a rank asks for besides manna: goods, given at the scriptorium out of the stores, in any portions. `Data.offer(rank, crew)` says what. What is
+## What a rank asks for besides manna: goods, given at the scriptorium out of the stores, in any portions. `Sim.offer(rank)` says what. What is
 ## given counts for the next rank alone and does not come back. Everybody hears `offered`: [what is given, the rank it is for].
 
 var _given := {}                   ## item -> how many, for the rank `_for`
@@ -12,7 +12,7 @@ func given() -> Dictionary:
 	return _given
 ## What is still wanting for the next rank, {} when nothing is.
 func lacks() -> Dictionary:
-	var r := {}; var had := given(); var asked := Data.offer(s.level + 1, s.crew)
+	var r := {}; var had := given(); var asked := s.offer(s.level + 1)
 	for k in asked: if asked[k] > had.get(k, 0): r[k] = asked[k] - had.get(k, 0)
 	return r
 ## The manna for the next rank is there and only goods are wanting. Said once for each rank.
@@ -42,5 +42,5 @@ func keep() -> Dictionary: return {given = given().duplicate(), level = _for, to
 func take(d: Dictionary) -> void:
 	told = d.told if d.get("told") is int else 0
 	_for = s.level + 1; _given = {}; if not d.get("given") is Dictionary or not d.get("level") is int or d.level != _for: return
-	var asked := Data.offer(_for, s.crew)
+	var asked := s.offer(_for)
 	for k in d.given: if (k is String or k is StringName) and asked.has(k) and d.given[k] is int and d.given[k] > 0: _given[String(k)] = mini(d.given[k], asked[k])

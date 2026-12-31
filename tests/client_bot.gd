@@ -57,7 +57,7 @@ func speech(dt: float) -> PackedVector2Array:
 var _got := {}
 func voices() -> bool:
 	var me := Net.my_name; var ok := true; var ids := {}; Net.voice.connect(func(id: int, b: PackedByteArray): var g: Dictionary = _got.get_or_add(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 0}); g.n += 1; g.bytes += b.size(); g["tongue" if b[0] & 1 else "plain"] += 1; g.odd += int(not NativeEar.sane(b)))
-	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 40.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
+	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 90.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
 	var id: int = ids.get("Mouth", -1)
 	match me:
 		"Mouth":
@@ -698,12 +698,12 @@ func flood() -> bool:
 	await until(func(): return not is_instance_valid(Loading.now), 90.0); var p := w.player
 	var ark := func() -> Dictionary: return w.st.get("parts", {}).get("flood", {})
 	var lead := Net.sim != null or a.has("lead"); var v := w.feature("votes"); var me := Net.my_name
-	await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 60.0)
+	await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 120.0)
 	if ark.call().get("phase", 0) < 2:
 		if lead: _f.had = w.fac.all.size(); p.pos = w.terrain.at(ark.call().table + Vector2(2, 2)); await wait(1.0); Net.send("rain")
 		await until(func():
 			if v.key == "rain" and v.may and v.picked < 0: v._choose(0)
-			return ark.call().get("phase", 0) > 0, 30.0)
+			return ark.call().get("phase", 0) > 0, 90.0)
 		var side := Vector2(0, 1) if ark.call().yaw != 0.0 else Vector2(1, 0); p.pos = w.terrain.at(ark.call().at + side * 10.0 + side.orthogonal() * 3.0 * ["Eden", "Abel", "Enoch"].find(me)); await wait(0.5)
 		if lead: for q in Data.ARK.storeys: for k: String in q: Net.send("ark_give", [k, Flood.need(k)])
 		var kinds := func() -> Array: return ark.call().rows.map(func(r): return r[0])

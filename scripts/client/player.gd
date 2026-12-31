@@ -410,7 +410,7 @@ func _physics(dt: float) -> void:
 	var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and grounded and not slow: sp *= 0.88
 	_wade = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if _wade > 0.0: sp *= 1.0 - 0.42 * minf(_wade, 1.0)
 	push = Vector3.ZERO
-	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0) * (Data.GAIT.brace if slow else 1.0)   # crouched one holds against it, in a slide the feet hold nothing
 	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	var sea := water()

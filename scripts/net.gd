@@ -25,7 +25,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); _lose(id))
+	multiplayer.peer_disconnected.connect(_let_go); left.connect(func(id): if sim: sim.leave(id); _lose(id))
 	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): reached = GREETED; _heard = ms(); _hello.rpc_id(1, my_name, ("%s %s %s %s" % [Data.VERSION, who if who != "" else "-", build(), ticket]).strip_edges()))
 	multiplayer.connection_failed.connect(func(): _fail(NOBODY % _joined, true))
@@ -51,14 +51,21 @@ func _look_back() -> void:
 func _be_patient(id: int) -> void:
 	var q := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id); q.set_timeout(32, PATIENCE, LONGEST); q.throttle_configure(5000, 32, 0)
 
-## Does work that takes seconds in one go and answers the host meanwhile, from a thread. Else the host measures those seconds as the
-## round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message arrives until then.
-## What comes in is kept and handed out afterwards. `_wire` keeps `send` and the thread apart.
-## A host that leaves meanwhile: `peer_disconnected` comes on the thread, so what is connected to it must not touch nodes. `server_disconnected`
-## comes afterwards and on the main thread, so the guest is told when their world is done.
+## Does work that takes seconds in one go and answers the others meanwhile, from a thread: a guest the host, a host who builds a world their guests. Else
+## the other side measures those seconds as the round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message
+## arrives until then, or the line is given up. What comes in is kept and handed out afterwards. `_wire` keeps what we send and the thread apart.
+## Somebody leaves meanwhile: `peer_disconnected` comes on the thread, so nothing that touches the world or a node may be connected to it. That is what
+## `left` is for: always on the main thread, and never in the middle of the work. So is `server_disconnected`: a guest is told when their world is done.
+signal left(id: int)
+var _gone := PackedInt32Array()   ## who left meanwhile
+func _let_go(id: int) -> void:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id(): left.emit(id)
+	else: _gone.append(id)
 var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
+	if sim and not online: work.call(); return   # alone
 	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = ms()   # we have not stood still
+	var l := _gone; _gone = PackedInt32Array(); for id in l: left.emit(id)
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
 	var n := 0; if p == null: return   # nobody to answer: the line is gone
 	while busy[0]:
@@ -71,9 +78,10 @@ var hold := false: set = _held
 var _late := []
 func _held(x: bool) -> void:
 	hold = x; if x: return
-	var l := _late; _late = []; for q in l: message.emit(q[0], q[1])
+	var l := _late; _late = []; for q in l: _hand(q[0], q[1])
 func _hand(msg: String, data: Variant) -> void:
 	if hold: _late.append([msg, data])
+	elif msg == "welcome" and sim: _meanwhile(message.emit.bind(msg, data))   # our own world is built in there, and others may be here already
 	else: message.emit(msg, data)
 
 ## Seconds since the last word from the host, for a guest. Counted from the first `state` on, so not while the world is built, else -1.
@@ -389,12 +397,13 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 	for id in (ready_peers if peer <= 0 else {peer: true}):
 		if id == -peer: continue
 		if id == 1 and not dedicated: _hand(msg, data); continue
-		if not ready_peers.has(id) or not _alive(id): continue
+		_wire.lock(); if not ready_peers.has(id) or not _alive(id): _wire.unlock(); continue
 		var world := msg in ["welcome", "yours"]; if n == 0: b = var_to_bytes([msg, data]); n = b.size(); if n > BIG or world: b = b.compress(FileAccess.COMPRESSION_ZSTD)
 		if world:
 			_load[id] = [b, n, 0, [], 1 << 30]; for i in AHEAD: _next(id)
 		elif n > BIG: _zip.rpc_id(id, b, n)
 		else: _msg.rpc_id(id, msg, data)
+		_wire.unlock()
 ## Everything larger goes compressed: a world to a sixth.
 const BIG := 400; const HUGE := 1 << 26   ## bytes
 @rpc("authority", "reliable") func _zip(b: PackedByteArray, n: int) -> void:

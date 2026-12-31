@@ -10,7 +10,7 @@ var _grab := Vector2.INF; var _fade: Tween
 
 func _ready() -> void:
 	layer = 110; process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 1000; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); root.add_child(win); root.resized.connect(_lay)
-	var v := UI.v(12); win.add_child(v); var head: HBoxContainer = load("res://scripts/client/hud.gd").head(v, "Console"); head.get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE; var x := UI.button("✕", con.close); x.custom_minimum_size = Vector2(40, 36); head.add_child(x)
+	var v := UI.v(12); win.add_child(v); UI.head(v, "Console").add_child(UI.shut(con.close))
 	var field := UI.lit(Vector2(12, 8)); field.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(field); var inner := MarginContainer.new(); field.add_child(inner); inner.add_child(text); inner.add_child(spare); spare.visible = false; var r := UI.h(10); v.add_child(r); entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL; entry.custom_minimum_size.x = 100; entry.context_menu_enabled = false; entry.keep_editing_on_text_submit = true; entry.add_theme_font_override("font", UI.font("num", 500)); entry.add_theme_font_size_override("font_size", 14); r.add_child(entry); r.add_child(UI.button("Submit", submit, true))
 	field.resized.connect(func(): inner.add_theme_constant_override("margin_top", int(fmod(field.size.y - 16.0, UI.font("num", 500).get_height(14)))))   # whole rows, or the first would be cut through
 	for c: Control in [r, entry]: c.item_rect_changed.connect(func(): if list.visible: _put_list())

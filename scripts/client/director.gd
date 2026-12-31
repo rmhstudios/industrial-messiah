@@ -2265,6 +2265,8 @@ func _misfits(h, at: Control = h.root) -> Array:
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
 		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and (at == h.root or not Con.view.list in [c, o]) and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		for q: Control in c.find_children("*", "HBoxContainer", true, false):
+			if q.is_in_group("bands") and q.is_visible_in_tree() and (q.size.y > UI.HEAD - 2.0 * UI.AIR + 0.5 or absf((c.get_global_transform().affine_inverse() * q.get_global_transform() * q.size).x - c.size.x + UI.AIR) > 0.5): out.append("not in the middle of its band: %s" % _says(c))
 		var mid: Vector2 = h.radar.global_position + h.RC; if at == h.root and h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
 	var gone := at.get_children().filter(func(g): return g.is_queued_for_deletion())   # a window that was made anew: the old one is away before the next picture, as with the plates above
 	var seen := []

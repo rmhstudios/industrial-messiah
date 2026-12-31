@@ -480,6 +480,21 @@ func test_orders() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(t.to_save()))
 	for bad in [{shut = [1, 1, 99, -1, "x", 4, null], of = {"x": [1, 0], h.id: [1], 5: 3, 88888: [0, 0]}}, {shut = 3, of = []}, {of = {h.id: [77, 0]}}, {of = {h.id: [0.5, {}]}}]: d.parts.orders = bad; var q: Orders = Sim.from_save(d).parts.orders; ok(q.of.is_empty() and q.shut == ([1] if bad.get("shut") is Array else []), "rubbish is dropped: %s" % [q.keep()])
 ## Giants keep to the fields too, and none stays behind on one that was closed.
+## The autopilots switched from the page: one by one, or all that nobody is busy with.
+func test_orders_pilots() -> void:
+	var s := Sim.new(5); var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
+	var p := s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.worm_cd = 1e9; s.raid_t = 1e9
+	var new := func(at: Vector2) -> Sim.Ent: var e := s.spawn("harvester", at); e.hp = 600; e.maxhp = 600; e.state = "idle"; return e
+	var a: Sim.Ent = new.call(Vector2(20, 60)); var b: Sim.Ent = new.call(Vector2(40, 60)); var c: Sim.Ent = new.call(Vector2(60, 60)); var d: Sim.Ent = new.call(Vector2(80, 60)); var giant := s.spawn("harvester", Vector2(-60, 60), "behemoth"); giant.hp = 5200; giant.maxhp = 5200
+	s.request(1, "pilot", [a.id, true]); s.request(1, "pilots", []); ok(not a.auto and not b.auto, "nothing without the research"); s.techs.autopilot = true
+	s.request(1, "pilot", [a.id, true]); ok(a.auto and s.stats.get("autos", 0) == 1, "on"); a.state = "dig"; s.request(1, "pilot", [a.id, true]); ok(a.auto and a.state == "dig", "asked twice it goes on with its work"); s.request(2, "pilot", [a.id, false]); ok(not a.auto and not a.dig, "off, by anybody")
+	b.driver = 2; s.players[2].vehicle = b.id; said.clear(); s.request(1, "pilot", [b.id, true]); ok(not b.auto and b.driver == 2 and said == [["Somebody is at the wheel", 1]], "not from under its driver: %s" % [said])
+	var wreck := s.spawn("wreck", Vector2(65, 60)); wreck.hopper = float(c.id); d.auto = true; d.state = "dig"; said.clear(); s.request(1, "pilots", [])
+	ok(a.auto and giant.auto and not b.auto and not c.auto and d.state == "dig", "all, but for who drives or tows, and nobody at work starts over"); ok(said.size() == 1 and said[0][1] == 0, "the crew hears it: %s" % [said]); said.clear(); s.request(1, "pilots", []); ok(said.is_empty(), "nothing left to say")
+	s.request(2, "pilot", [b.id, true]); ok(b.auto and b.driver == 0 and s.players[2].vehicle == 0, "one's own wheel is handed over"); s.request(1, "pilot", [c.id, true]); ok(c.auto, "and one that tows if it is asked for by name")
+	for x in [[], [1], ["x", true], [999, true], [wreck.id, true], [a.id, 1]]: s.request(1, "pilot", x)
+	ok(a.auto and not wreck.auto and p.vehicle == 0, "nonsense changes nothing")
+
 func test_orders_giants() -> void:
 	for sub: String in ["behemoth", "leviathan"]:
 		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true

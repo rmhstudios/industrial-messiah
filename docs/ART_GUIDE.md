@@ -125,6 +125,7 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
   - `WALL_L` (28) and `WALL_R` (29) have the wall at that hand. The feet are planted on it.
   - `VAULT` (30) has the hands on the edge and the knees drawn up. It lasts 0.25 to 0.45 s, as high as the edge is.
   - `HANG` (31) holds a cord 2.25 m above the feet with both hands. The tool is put away.
+  - `CLIMB` (25) goes hand over hand on a ladder and on walls, a rung for every 0.4 m up, down or aside. The tool is put away.
   - `SWIM` (26) lies along its way, head first up, down and level, and hangs from the neck, so that the eye stays steady. Beyond 6 m/s it glides with the arms at the sides.
 - **A blow does not end a slide.** Whoever strikes, blocks or aims while sliding or on a wall sends that action, and `goes_on` keeps hips and legs where they were for as long as the body moves like it.
 - **`meet` is a hint.** After `put` it says how far the wall is, how high the edge or how deep the water over the feet. Without it a cliff is found, any other wall is 0.42 m away, the edge is guessed from how fast they rise, and the surface is where the swimmer was highest.

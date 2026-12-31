@@ -181,7 +181,7 @@ impl NativeTerrain {
     /// them. It rises before the corner comes and is one unbroken line, so nothing rattles.
     #[func]
     pub fn clear(&self, x: f32, z: f32, way: Vector2) -> f32 {
-        let d = way.normalized_or_zero(); (-4..=6).map(|k| { let far = k as f32 * 0.25; let (x, z) = (x + d.x * far, z + d.y * far); let f = self.face(x, z); let t = far / if k < 0 { 1.25 } else { 1.75 }; (self.height(x, z) - f.w) * f.y * (1.0 - t * t).powi(2) }).fold(0.0, f32::max)
+        let d = if way.length() > 1e-4 { way.normalized() } else { Vector2::ZERO }; (-4..=6).map(|k| { let far = k as f32 * 0.25; let (x, z) = (x + d.x * far, z + d.y * far); let f = self.face(x, z); let t = far / if k < 0 { 1.25 } else { 1.75 }; (self.height(x, z) - f.w) * f.y * (1.0 - t * t).powi(2) }).fold(0.0, f32::max)
     }
     /// The nearest wall of rock within `reach` metres of a body whose feet are at `at`: [its way out x, how far it is, its way out z, 1], or zeros. `steep`:
     /// what of its way out points up at most.

@@ -267,6 +267,50 @@ func test_gait_climb() -> void:
 	put(dry()); keys([]); var b := box("catapult", Factory.tile(dry()) + Vector2i(12, 0)); p.launch(b); var from := p.pos; var v := p.vel; go(1.0); ok(p.launched and p.pos.distance_to(from + v + Vector3.DOWN * 9.5) < 0.2, "thrown: %s" % (p.pos - from - v)); go(8.0); ok(p.grounded and not p.launched, "and down again")
 	close()
 
+## Hand over hand up rock by walking into it, as far as it goes, and never through it.
+func test_gait_hands() -> void:
+	open(); var tops := 0; var tries := 0
+	for skip in 6:
+		var c := cliff(0.12, 0.30, 8.0, false, skip); if c.is_empty(): continue
+		var out := Vector3(-c[1].z, 0, c[1].x); var foot: Vector3 = c[0] + out * 7.0; foot.y = w.terrain.height(foot.x, foot.z)
+		for fps: float in [30.0, 60.0, 240.0]:
+			for run in [false, true]:
+				put(foot, atan2(out.x, out.z)); keys([KEY_W, KEY_SHIFT] if run else [KEY_W]); var x := {on = 0, deep = 9.0, fast = 0.0, was = p.pos, flips = 0, held = false, pose = {}}; tries += 1
+				var t := go(20.0, fps, func(_t):
+					x.deep = minf(x.deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)); if p.clings(): x.on += 1; x.pose[p.anim & 31] = 1; x.fast = maxf(x.fast, p.pos.y - x.was.y - Gd.climb * Gd.climb_run / fps)
+					x.flips += int(p.clings() != x.held); x.held = p.clings(); x.was = p.pos; return p.grounded and p.pos.y > c[0].y + 2.5)
+				tops += int(p.pos.y > c[0].y + 2.5); print("  cliff %d at %d%s: %.1f m in %.1f s, held %.1f s, changed %d times, %.2f m too much, %.2f deep, breath %.1f, mode %d" % [skip, fps, " run" if run else "", p.pos.y - foot.y, t, x.on / fps, x.flips, x.fast, x.deep, p.gait.breaths(), p.gait.mode()])
+				ok(x.on > 0.3 * fps, "the hands take hold: %d" % x.on); ok(x.deep > -0.05, "never in it: %.2f" % x.deep); ok(x.fast < 0.13, "no faster than hands go: %.2f m at once" % x.fast); ok(x.pose.keys() == [Figures.CLIMB], "as on a ladder: %s" % [x.pose]); ok(x.flips <= 6, "no wavering: %d" % x.flips)
+	ok(tries > 12 and tops == tries, "up every one of them: %d of %d" % [tops, tries])
+	# without breath one goes on slowly, still one gets it back, and the keys end it
+	var c := cliff(0.12, 0.30, 8.0); var out := Vector3(-c[1].z, 0, c[1].x); var foot: Vector3 = c[0] + out * 7.0; foot.y = w.terrain.height(foot.x, foot.z)
+	var up := func() -> void: put(foot, atan2(out.x, out.z)); keys([KEY_W]); go(8.0, 60.0, func(_t): return p.clings() and p.pos.y > foot.y + 2.5)
+	up.call(); ok(p.clings() and not p.able() and not p.hands() and not p._loud(), "busy and quiet"); p.set_build("crate"); ok(p.build == "", "nothing is built up there"); keys([]); var at := p.pos; p.gait.spend(2.0); var b := p.gait.breaths(); go(2.0); ok(p.clings() and p.pos.distance_to(at) < 0.15 and p.gait.breaths() > b + 0.4, "rests in the rock: %.2f m, %.2f" % [p.pos.distance_to(at), p.gait.breaths() - b])
+	keys([KEY_A]); go(0.6); ok(p.clings() and Vector2(p.pos.x - at.x, p.pos.z - at.z).length() > 1.0 and absf(p.pos.y - at.y) < 0.3, "sideways: %s" % (p.pos - at)); p.gait.spend(-9.0); at = p.pos; keys([KEY_S]); go(0.4); ok(p.pos.y < at.y - 0.7, "down: %.2f" % (p.pos.y - at.y)); go(6.0, 60.0, func(_t): return p.grounded); ok(p.grounded and not p.clings(), "onto the ground")
+	up.call(); keys([]); p.command("jump"); ok(not p.clings() and p.vel.dot(out) > 4.0 and p.vel.y > 6.0, "a leap off it: %s" % p.vel); up.call(); keys([KEY_CTRL]); go(0.1); ok(not p.clings(), "let go")
+	up.call(); p.act = 0; p.pace = 0.5; go(0.1); ok(not p.clings(), "nobody climbs who is heavy"); close()
+## What is built takes a leap at it, the held key and breath.
+func test_gait_grip() -> void:
+	open(); var at := dry(); var t := Factory.tile(at) - Vector2i(0, 8); var b := box("silo", t); var top := 0.0; var mid := Vector3(b.center().x, at.y, b.center().y + b.size + 1.0)
+	for i in 80: top = maxf(top, w.solid.ground(Vector3(b.center().x, at.y + 30.0, b.center().y + b.size - i * 0.05), 0.0).x)
+	for fps: float in [30.0, 60.0, 240.0]:
+		put(mid + Vector3(0, 0, -1)); keys([KEY_W, KEY_SPACE]); p.command("jump"); var x := {on = 0}; var took := go(9.0, fps, func(_t): x.on += int(p.clings()); return p.grounded and p.pos.y > at.y + 2.5); print("  a granary %.1f m high at %d: %.1f m in %.1f s, held %.1f s, breath %.1f" % [top - at.y, fps, p.pos.y - at.y, took, x.on / fps, p.gait.breaths()]); ok(x.on > 0.2 * fps and p.pos.y > at.y + 2.5 and p.grounded, "up a granary at %d: %.2f" % [fps, p.pos.y - at.y])
+	put(mid + Vector3(0, 0, -1)); keys([KEY_W]); p.command("jump"); go(1.5, 60.0, func(_t): return p.clings()); ok(not p.clings(), "not without the key"); go(1.0); ok(not p.clings() and p.pos.y < at.y + 1.0, "nor by walking into it")
+	# the wall of a hall: too high for one go, and smooth to its end
+	var q := t + Vector2i(14, 0); for i in 8: w.fac.add("panel", q + Vector2i(i, 0), 1)
+	var hall := Vector3(q.x * 2.0 + 8.0, at.y, q.y * 2.0 + 1.5); var hang := func() -> void: put(hall); keys([KEY_W, KEY_SPACE]); p.command("jump"); go(1.5, 60.0, func(_t): return p.clings())
+	hang.call(); print("  a panel %.1f m high: %s, mode %d" % [Data.ROOM_H, p.pos - hall, p.gait.mode()])
+	if p.clings():
+		keys([]); var y := p.pos.y; var b0 := p.gait.breaths(); go(1.0); ok(absf(p.pos.y - y) < 0.25 and p.gait.breaths() < b0 - 0.01 and p.gait.breaths() > b0 - 0.15, "holding on takes a little: %.3f, %.2f m" % [b0 - p.gait.breaths(), p.pos.y - y]); p.gait.spend(9.0); go(0.1); ok(not p.clings(), "without breath one falls"); keys([KEY_W, KEY_SPACE]); go(0.2); ok(not p.clings(), "and gets no hold before there is some")
+		hang.call(); keys([KEY_D]); go(6.0, 60.0, func(_t): return not p.clings()); ok(p.clings() and p.pos.x < q.x * 2.0 + 16.6 and p.pos.x > q.x * 2.0 + 14.0, "to the end of it and no further: %.2f" % (p.pos.x - q.x * 2.0))
+	# whatever stands about: up it or not, nobody ends in it or hangs in the air
+	var up := []; var not_ := []; var k := 0
+	for type: String in ["hub", "garage", "refinery", "mast", "reactor", "wall", "windtrap", "barracks", "smelter", "assembler", "statue", "study", "generator", "turret"]:
+		var o := box(type, t + Vector2i(-10, -10) - Vector2i(0, k * 8)); k += 1; var y := 0.0; var from := w.terrain.at(o.center() + Vector2(0, o.size + 1.2)); put(from); keys([KEY_W, KEY_SPACE]); p.command("jump"); var x := {inside = 0, y = 0.0, air = 0}
+		go(7.0, 60.0, func(_t): x.y = maxf(x.y, p.pos.y - from.y); x.inside += int(p.solid.caught(p.pos, Solid.STEP)); x.air += int(p.clings() and p._beside_wall(false, true) == Vector3.ZERO); return p.pos.z < from.z - o.size * 2.0 - 2.0)
+		(up if x.y > 1.7 else not_).append("%s %.1f" % [type, x.y]); ok(x.inside == 0 and x.air < 3, "%s: %d pictures in it, %d with nothing in the hands" % [type, x.inside, x.air])
+	print("  up %s, not up %s" % [up, not_]); ok(up.size() >= 8, "most of what is built: %s" % [up]); close()
+
 ## Whoever jumps at a cliff comes down it, and is not set down at its foot in one picture. Over its lip one climbs on the rock and not through it.
 func test_gait_lips() -> void:
 	open(); var worst := [0.0, 0.0]; var over := 0; var tries := 0; var held_ := [0]

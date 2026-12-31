@@ -36,8 +36,8 @@ func act(a: String, d := []) -> void:
 			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
 			w.my_stat()[3] = p; mine = q
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market")
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0])) * deep * (1.0 - exp(-n / deep)))
+			var n := mini(d[1], w.st.storage.get(d[0], 0) - (w.kept_back(d[0]) if d.size() > 2 and d[2] else 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market") * w.feature("years").deep(d[0])
+			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0]) * w.season(d[0])) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; var left := {}

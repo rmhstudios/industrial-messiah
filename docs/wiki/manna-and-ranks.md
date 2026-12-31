@@ -90,7 +90,7 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 1 | **Gleaner** | 108 | 216 | manna harvester |
 | 2 | **Husbandman** | 1,260 | 2,520 | refining, ram's horns, tower of babel, tempered blade, granaries |
 | 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot |
-| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, ships of tarshish, electronics, olive groves |
+| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, the law, ships of tarshish, electronics, olive groves |
 | 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, motors, manna fuel, halo, great sunflowers, signs and wonders, palm catapult, silver dove, deeper veins |
 | 6 | **Serpent Keeper** | 57,600 | 115,200 | serpent baskets, manna spires, stronger harvesters, chariots of fire, wrought works, Psalm of Labour |
 | 7 | **Baron of Streams** | 133,200 | 266,400 | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, grafted boughs, Psalm of Harvest, Psalm of Shelter |
@@ -144,7 +144,7 @@ With rank come other things:
 |---|---|
 | 1 and each one after | A fruit ripens on the [forbidden tree](forbidden-fruit.md) |
 | 2 | Houses send [contracts](trade.md#contracts), and [merchants](trade.md#merchants) camp in the garden |
-| 3 | The first [raid](houses-and-raids.md#when-raids-come) comes 4 minutes later. Raids grow with every rank |
+| 3 | The first [raid](houses-and-raids.md#when-raids-come) comes 4 minutes later. Raids grow with every rank. [Dreams](trade.md#seven-fat-years-seven-lean) foretell plenty and famine |
 | 4 | [Plagues](plagues.md) may come, and rogue [serpents](serpents.md) come for your base now and then |
 | 15 | A rogue serpent rises at once, and a raid more than twice as large sets out |
 | 16 | The [stone table](flood.md) appears. The garden goes on for as long as you like |

@@ -89,7 +89,7 @@ func _hoard(at: Vector2, r: RandomNumberGenerator) -> Vector2:
 func _dice(n: int) -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.seed = hash([s.seed, n, "visions"]); return r
 func _offer() -> void:
 	var n := roundi(now()); if s.level < V.rank or s.clock < V.dusk or n - last < V.every or light or s.calm() or s.raid or s.storming or s.storm_in() > 0.0 or s.parts.plagues.now: return
-	var y: Part = s.parts.get("years"); if y and y.get("phase") == "told": return   # they dreamed of something this night
+	if s.parts.years.phase == "told": return   # they dreamed, and wait for that
 	var r := _dice(n); var at := _place(r); if not at.is_finite(): return
 	var may := {}; for k: String in KINDS: var d := truth(k, at, r); if d: may[k] = d
 	if may.size() > 1: may.erase(was)

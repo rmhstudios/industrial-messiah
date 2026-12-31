@@ -1023,7 +1023,7 @@ func _aim() -> void:
 			elif b.kind == "stop": target.use = "panel"; target.text = w.feature("chariots").called(b)
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
+			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or w.feature("flow").forks(b)): target.use = "panel"

@@ -46,6 +46,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	trophies = "res://scripts/client/features/trophies.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
+	law = "res://scripts/client/features/law.gd",
 	recipes = "res://scripts/client/features/recipes.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
@@ -65,6 +66,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
+	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
@@ -197,8 +199,8 @@ func full() -> bool: return player.armful != 0
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:
-	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
-	return null
+	var r := UI.h(16); for f: Feature in features.values(): var c := f.of_machine(b); if c: r.add_child(c)
+	return r
 ## What the features say of the place where you are about to build, see `Feature.ghost_word`.
 func ghost_word() -> String:
 	var t := ""; if player.path.is_empty(): return t
@@ -241,6 +243,8 @@ func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## What fat or lean years make of it, as Sim.season.
+func season(item: String) -> float: var f = feature("years"); return f.season(item) if f else 1.0
 ## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
 func line_cost(type: String, path: Array) -> Dictionary:
 	if gratis: return {}
@@ -300,6 +304,7 @@ func spot_of_spice() -> Vector2:
 func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
+	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"

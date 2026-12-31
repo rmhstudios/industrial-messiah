@@ -97,7 +97,7 @@ static func doing(w: World, seen: Dictionary) -> Array:
 	if s.storm > 0.5: return ["Sheltering from a whirlwind %s" % at if roof else "Out in a whirlwind %s" % at, "desert"] + pack
 	if seen.still > REST: return ["Taking a break %s" % at, "factory" if home and not bare else "desert", "", ""]
 	if home and bare: return ["Just landed, no roof yet", "desert"] + pack
-	if home: return [("Indoors at home" if roof else ("Running the works at home" if w.fac.machines.any(func(b): return b.kind in ["miner", "derrick", "crafter"]) else "Settling in at home")) + night(w), "factory"] + pack
+	if home: return [("Indoors at home" if roof else ("Running the works at home" if w.fac.machines.any(func(b): return b.kind in ["miner", "derrick", "crafter", "grower"]) else "Settling in at home")) + night(w), "factory"] + pack
 	return [("Treading softly %s" if p.anim & 31 == Figures.SNEAK else "On foot %s") % at + night(w), "desert"] + pack
 static func night(w: World) -> String: return " at night" if w.sky.clock < 0.21 or w.sky.clock > 0.82 else ""
 ## The most pressing trouble around you, unless the text already speaks of it.

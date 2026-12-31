@@ -50,9 +50,16 @@ func _eat() -> void:
 var land := ""; var alive := 0.0; var groves := 0; const L := Data.LAND; const TENDS := 12   ## machines one grove keeps green
 const PRAYS := 5   ## and shrines, for `mixed`
 func _tend() -> void:
-	alive = minf(1.0, groves * float(TENDS) / maxi(1, _sum(mach))) if land == "dress" else 0.0
-	if land not in ["dress", "mixed"] or not techs.has("groves") or groves * (TENDS if land == "dress" else PRAYS) >= (_sum(mach) if land == "dress" else shrines) or labour < PLACE_MIN: return
+	alive = minf(1.0, groves * float(TENDS) / maxi(1, _smokes())) if land == "dress" else 0.0
+	if land not in ["dress", "mixed"] or not techs.has("groves") or groves * (TENDS if land == "dress" else PRAYS) >= (_smokes() if land == "dress" else shrines) or labour < PLACE_MIN: return
 	var it := Data.scaled(Data.BUILDINGS.grove.cost, f_("build_cost")); if afford(it): pay(it); labour -= PLACE_MIN; groves += 1
+func _farms(r: String) -> bool: return Data.RECIPES.has(r) and Data.BUILDINGS[Data.RECIPES[r].machine].kind == "grower"
+func _smokes() -> int: return _sum(mach) - mach.keys().reduce(func(a, r): return a + (mach[r] if _farms(r) else 0), 0)
+## Crops go by neither power nor faith nor haste. Whoever subdues the land has none of them, and no use for what they lead to.
+const PLOTS := 10   ## of each kind and person who counts, for the markets take no more
+func _green(r: String) -> bool: return Data.RECIPES.has(r) and Data.BUILDINGS[Data.RECIPES[r].machine].cat == "Farming"
+const FARMING := ["fields", "vines", "flocks"]
+func _bears(r: String) -> float: return 0.85 * (Data.FARM.alone if r in ["wheat", "grape"] and mach.get("honey", 0) == 0 else 1.0) * (_eaten() if plagued == "locusts" else 1.0)
 ## Withered land makes machines faster, but thorns slow a stream here and there.
 func _haste() -> float: return (1.0 + L.fast * f_("dry_gift") * (1.0 - alive)) * (1.0 - 0.04 * (1.0 - alive)) if land else 1.0
 func _more() -> float: return 1.0 + L.more * alive if land else 1.0
@@ -205,9 +212,9 @@ func _work(room: float) -> void:
 	for r in order: if mach.get(r, 0) and Data.RECIPES[r].input.has("residue") and st.get(r, 0.0) < cap() * 0.95: asks[r] = mach[r] * 60.0 / Data.RECIPES[r].time * boost * Data.RECIPES[r].input.residue
 	for r in order:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
-		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * boost; var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
+		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * (_bears(r) if _farms(r) else boost); var want := q; if plagued == "blood" and rc.input.has("water"): q = 0.0
 		for k in rc.input:
-			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 600.0) else 0.0)) / rc.input[k]   # keep parts back for building
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 140.0) else 0.0)) / rc.input[k]   # keep parts back for building
 			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
 			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
 			q = minf(q, a)
@@ -216,7 +223,7 @@ func _work(room: float) -> void:
 		for k in rc.output: if k != "residue": q = minf(q, cap() * (1.0 if not rc.input.has("residue") or st.get("residue", 0.0) > cap() * 0.2 else maxf(0.25, keep.get(r, 0) * 1.2 / cap())) - st.get(k, 0.0))
 		q = maxf(q, 0.0)
 		for k in rc.input: st[k] -= q * rc.input[k]
-		for k in rc.output: add(k, q * rc.output[k] * _more())
+		for k in rc.output: add(k, q * rc.output[k] * (1.0 if _farms(r) else _more()))
 	if verbose and t % 60 == 0: say("GOAL %s $%.0f boost %.2f starved %s util %s" % [keep, keep_money, boost, starved, util]); say("raw/min %.0f sat %.2f mach %s gen %s st %s" % [rate(), sat, mach, gen, _short()])
 
 var keep := {}; var keep_money := 0.0
@@ -232,7 +239,7 @@ func _goals() -> void:
 			break
 	# buy the first affordable tech from cheapest to dearest, save up for the cheapest one that is not
 	var ids := []
-	for id in Data.TECHS: if not techs.has(id) and (id != "groves" or land in ["dress", "mixed"]) and level >= Data.TECHS[id].level: ids.append(id)
+	for id in Data.TECHS: if not techs.has(id) and (id != "groves" or land in ["dress", "mixed"]) and (id not in FARMING or land != "subdue") and level >= Data.TECHS[id].level: ids.append(id)
 	ids.sort_custom(func(x, y): return _weight(x) < _weight(y))
 	var song := ""; for id in Data.PSALMS: if level >= Data.PSALMS[id].level and (song == "" or Data.psalm_cost(id, psalms.get(id, 0), crew) < Data.psalm_cost(song, psalms.get(song, 0), crew)): song = id
 	if song != "":
@@ -284,7 +291,8 @@ func _expand() -> void:
 			if (m > 0 and util.get(r, 1.0) < 0.8) or (m == 0 and fed == 0.0): continue
 			if full > 0.3 and need > 1.0 and not starved.has(r): continue
 			if r == "refined" and st.get("raw_spice", 0.0) < 200.0: continue
-			var limit := int({"ore_fe": 40, "ore_cu": 30}.get(r, 60) * cm)
+			if _green(r) and need > 1.0 and st.get("plate", 0.0) < 300.0: continue   # nobody lays out a field while the smelters starve
+			var limit := int((PLOTS if _green(r) else {"ore_fe": 40, "ore_cu": 30}.get(r, 60)) * cm)
 			if m >= limit: continue
 			var s: float = full + m * 0.04 - (0.6 if keep.has(r) and need < 1.0 else 0.0) - (0.5 if m == 0 else 0.0) - starved.get(r, 0.0) * 0.7; if s < worst: worst = s; want = r
 		if want != "" and build(machine_of(want), want, mach): continue

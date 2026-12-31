@@ -238,6 +238,9 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 27: { vec2 q = smoothstep(vec2(0.45), vec2(1.0), abs(v.xz)); from = v; to = v + vec3(0.0, q.y * (v.z < 0.0 ? c.x : c.z) + q.x * (v.x > 0.0 ? c.y : c.w), 0.0); break; }
 		case 28: from = v; to = v + vec3(0.0, mix(c.x, c.y, clamp(atan(v.z + 1.0, 1.0 - v.x) / (PI * 0.5), 0.0, 1.0)), 0.0); break;
 		case 31: from = v; to = vec3(0.0, -2.6, 0.0) + (c.x > 0.0 ? v + vec3(0.0, c.x * 2.6, 0.0) : vec3(0.0)); break;   // what lies in a stop rises through its floor. While there is none all of it is one point, which nobody draws
+		case 34: { float k = c.z > 0.5 ? c.x : 1.0; from = v; to = vec3(v.x, v.y * k, v.z) * step(0.001, k); break; }   // a crop as high as it has grown, and what lies on a table: at 0 all of it is one point. A single model has all of it
+		case 35: {   // bees go round their hives and up and down on the way. At 0 they stay at home
+			float a = TIME * 0.45 + seed * 6.28; mat3 m = about_y(a); from = v; to = m * (v + vec3(0.0, 0.09 * sin(TIME * 1.3 + 2.0 * atan(v.z, v.x)), 0.0)) * (c.z > 0.5 ? c.x : 1.0); return m; }
 		case 25: {   // a windsock hangs, and stands out in a storm
 			float far = max(v.x - 0.45, 0.0), d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; vec3 q = v; q.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; q.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far;
 			mat3 m = about_y(sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2); from = v; to = m * q; return m; }

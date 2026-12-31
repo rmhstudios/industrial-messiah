@@ -69,6 +69,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 |---|---|---|
 | Crafting machines | 6 % more comes out of the same goods | 12 % faster |
 | Dew lilies, wind flowers | 20 % more | 20 % less |
+| Fields, vines, bees, flocks | Bear | Nothing |
 | Fields | Grow back 25 % faster | |
 | Streams | | Thorns, half as fast under each |
 | People | Water lasts, wounds heal slowly | By day thirst as in full sun, in the shade too |
@@ -77,6 +78,8 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those of withered land come in. No place has both.
 
 **Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof, nor on the seventh day.
+
+**Milk and honey** is what only the first way has. Wheat, vines, bees and flocks (`Data.FARM`) go by the life of the land alone, by neither power nor faith, so a green base has something to build that a smoky one cannot. They begin with a visit by hand and a full pack, and end with streams in and out. Bees want blossoms near them and fields want bees, so the pieces belong together. What they bear sells, and at the feast table it is for people: bread, wine and honey make everybody at the table swifter and stronger (`Data.FEAST`), longer for each further guest and never anything for a machine.
 
 Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
 

@@ -7,6 +7,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Milk and honey", "Wheat, vines, bees and sheep grow on living land. Tend them by hand or lead streams to them. Bread, wine and honey cakes sell well."],
+		["Feasts", "Whoever eats at the same table runs faster, strikes harder and thirsts less for a while, and longer with every guest."],
 		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
 		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
 		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],

@@ -48,13 +48,16 @@ The gift of [Understanding](forbidden-fruit.md) lowers the talents for research,
 | 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
+| 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel. Residue has a use after all. |
+| 4 | **Vines and bees** | 15,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
+| 5 | **Flocks** | 28,000 | 150 bread, 80 honey, 60 fireforged steel | Sheepfold, Milk, Honey cake |
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
 | 5 | **Manna fuel** | 34,000 | 600 manna residue, 300 water | Burning bush, Manna fuel. Lights the burning bush. |

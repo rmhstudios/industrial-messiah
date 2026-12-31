@@ -33,6 +33,49 @@ func test_psalms() -> void:
 	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
 
+## Milk and honey. On living land it grows, by hand or by stream, on withered land it does not.
+func farm_sim(rows: Array) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.parts.land.fix(1.0); s.storage = {}
+	for r in rows: s.fac.add(r[0], r[1], r[2] if r.size() > 2 else 0)
+	s._count_buildings(); s.parts.farm.second(); s.parts.land._feel(); return s
+func grow(s: Sim, seconds: float) -> void: for i in int(seconds * 10.0): s.fac.tick(0.1)
+func test_farm_tended() -> void:
+	var F := Data.FARM; var s := farm_sim([["field", Vector2i(10, 10)]]); var b: Factory.B = s.fac.of("field")[0]; var p: Sim.P = s.players[1]; p.pack = {}
+	grow(s, 40.0); ok(b.out.is_empty() and not b.active, "nothing without water"); p.pos = s.terrain.at(b.center() + Vector2(30, 0)); s.request(1, "tend", [b.id]); ok(b.inv.is_empty(), "not from afar")
+	for a in [[], [null], ["x"], [9999]]: s.request(1, "tend", a)
+	p.pos = s.terrain.at(b.center() + Vector2(4, 0)); s.request(1, "tend", [b.id]); ok(b.inv.get("water", 0) == Data.RECIPES.wheat.input.water * F.tend, "watered"); s.request(1, "tend", [b.id]); ok(b.inv.water == 2 * F.tend, "and no more than that")
+	grow(s, 30.0 / F.alone + 1.0); ok(b.out.get("wheat", 0) == 4, "a harvest without bees takes longer: %s" % b.out); grow(s, 30.0 * 14 / F.alone); ok(b.out.wheat == b.def.cap, "it stands until somebody comes, %s" % b.out)
+	p.pack = {plate = s.pack_max(p) - 10}; s.request(1, "tend", [b.id]); ok(p.pack.wheat == 10 and b.out.wheat == b.def.cap - 10, "as much as they can carry"); p.pack = {}; s.request(1, "tend", [b.id]); ok(p.pack == {wheat = b.def.cap - 10} and b.out.is_empty(), "the rest")
+	p.dead = 3.0; b.out = {wheat = 5}; s.request(1, "tend", [b.id]); ok(b.out.wheat == 5, "not the dead"); p.dead = 0.0; b.out = {}
+	s.parts.land.fix(0.2); var had: float = b.prog; grow(s, 40.0); ok(b.prog == had and b.out.is_empty() and not b.active, "withered land bears nothing"); ok(Array(s.fac.nat.stuck()).has(-5), "and it says so")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.of("field")[0].inv == b.inv and is_equal_approx(t.fac.of("field")[0].prog, b.prog), "kept as it stands")
+	s.parts.land.fix(1.0); var f := farm_sim([["fold", Vector2i(10, 10)]]); var o: Factory.B = f.fac.of("fold")[0]; var q: Sim.P = f.players[1]; q.pos = f.terrain.at(o.center() + Vector2(5, 0)); q.pack = {wheat = 10}; f.storage = {wheat = 15}
+	f.request(1, "tend", [o.id]); ok(q.pack.is_empty() and f.storage.wheat == 0 and o.inv == {wheat = 25, water = 32}, "the flock eats from the pack, then from the stores: %s" % o.inv); grow(f, 21.0); ok(o.out.get("milk", 0) == 2, "milk")
+func test_farm_bees() -> void:
+	var s := farm_sim([["hive", Vector2i(10, 10)]]); var h: Factory.B = s.fac.of("hive")[0]; grow(s, 25.0); ok(h.out.is_empty(), "no blossom, no honey"); ok(s.fac.pace(h.id) == 0.0, "they stay at home")
+	s.fac.add("field", Vector2i(13, 10), 0); s.fac.add("grove", Vector2i(10, 13), 0); s.parts.farm.second(); s.parts.land._feel(); ok(s.fac.pace(h.id) == 0.5 and s.fac.pace(s.fac.of("field")[0].id) == 1.0, "two of four"); grow(s, 41.0); ok(h.out.get("honey", 0) == 1, "honey, %s" % h.out)
+	s.fac.add("solar", Vector2i(60, 60), 0); s.parts.farm.second(); ok(s.fac.pace(h.id) == 0.5, "not from afar"); s.fac.remove(h); s.parts.farm.second(); ok(s.fac.pace(s.fac.of("field")[0].id) == Data.FARM.alone, "without them it is slower")
+## Water comes by one stream, the harvest goes by another.
+func test_farm_streams() -> void:
+	var s := farm_sim([["field", Vector2i(10, 10)], ["belt1", Vector2i(8, 11)], ["belt1", Vector2i(9, 11)], ["belt1", Vector2i(13, 11)], ["crate", Vector2i(14, 11)]]); var c: Factory.B = s.fac.of("crate")[0]
+	var spring := s.fac.at(Vector2i(8, 11))
+	for i in 1400:
+		if spring.item == "": spring.item = "water"
+		s.fac.tick(0.1)
+	ok(c.inv.get("wheat", 0) >= 8, "nobody was there: %s" % c.inv); var bake := farm_sim([["bakehouse", Vector2i(10, 10)]]); ok(Factory._air(bake.fac.of("bakehouse")[0]) == 0.0, "an oven that does not wither")
+func test_feast() -> void:
+	var T := Data.FEAST; var s := farm_sim([["table", Vector2i(10, 10)]]); var b: Factory.B = s.fac.of("table")[0]; s.join(2, "B"); var a: Sim.P = s.players[1]; var c: Sim.P = s.players[2]; var got := []; s.emit = func(m, d, to = 0): if m == "ach": got.append([d, to])
+	var f: Farm = s.parts.farm; for p: Sim.P in [a, c]: p.pos = s.terrain.at(b.center() + Vector2(4, 0))
+	s.request(1, "feast", [b.id]); ok(f.fed.is_empty(), "nothing to eat"); s.storage = {bread = 6, wine = 6, honey = 6}; s.request(1, "feast", [b.id]); ok(f.fed == {A = T.time} and s.storage == {bread = 4, wine = 5, honey = 5}, "alone: %s" % f.fed)
+	s.request(1, "feast", [b.id]); ok(s.storage.bread == 4, "once"); var dry := s._bag(c); ok(f.might(a) == T.might and f.might(c) == 1.0 and is_equal_approx(s._bag(a), dry * T.water), "only who has eaten")
+	for i in 30: f.second()
+	s.request(2, "feast", [b.id]); ok(f.fed == {A = T.time + T.more, B = T.time + T.more} and ["feast", 1] in got and ["feast", 2] in got, "a second guest does both good")
+	for i in int(T.together) + 1: f.second()
+	ok(f.tables.is_empty() and not f.state().has("tables"), "the table is bare again"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.farm.fed == f.fed, "kept"); f.take({fed = {"A": "x", "B": INF, "C": -1.0, 4: 2.0}}); ok(f.fed.is_empty(), "nonsense is not believed")
+func test_farm_told() -> void:
+	var s := farm_sim([["field", Vector2i(10, 10)], ["vineyard", Vector2i(200, 200)]]); var b: Factory.B = s.fac.of("field")[0]; s.players[1].pos = s.terrain.at(b.center()); b.out = {wheat = 7}; s.parts.farm._n = 0; var r: PackedByteArray = s.parts.farm.swift(s.players[1])
+	ok(r.size() == Farm.ROW and r.decode_u32(0) == b.id and r[4] == 255 and r[5] == 7, "only what is near"); ok(Farm.high(0, 0.0) < Farm.high(0, 0.5) and Farm.MOST * Farm.ROW <= 1200, "it grows")
+
 ## A sample lifts a price that has fallen, never above the most, and less the more people are here.
 func test_caravan_price() -> void:
 	var C := Data.CARAVAN; ok(is_equal_approx(Caravan.lifted(4.0, 10.0, 1.0, 1), 4.0 * exp(C.lift)) and Caravan.lifted(9.0, 10.0, 1.0, 1) == 10.0 * C.high, "from 40 %% to %.1f, and no higher than the most" % Caravan.lifted(4.0, 10.0, 1.0, 1))
@@ -5989,6 +6032,8 @@ func _works(n: Sim, b: Factory.B, had: Dictionary) -> bool:
 		"grove": n.parts.land.fix(0.5); n.parts.land.fix(-1.0); run(n, 120.0); return n.parts.land.at(c) > 0.55
 		"refinery": return made.call("refined", {raw_spice = 30})
 		"worm_pen": return made.call("bile", {feed = 10})
+		"field", "vineyard", "fold": n.parts.land.fix(1.0); b.inv = {water = 8, wheat = 8}; run(n, 45.0); return n.fac.made.get(Data.recipes_for(b.type)[0], 0) > 0
+		"bakehouse": return made.call("bread", {wheat = 8, water = 4})
 		"seller": n.fac.add("crate", b.pos + Vector2i(-6, 0), 0); b.inv = {plate = 50}; run(n, 20.0); return n.credits > had.credits
 		"solar": run(n, 1.0); return n.fac.gen > had.gen
 		"generator", "reactor": b.inv = {fuel = 10} if b.type == "generator" else {canned = 10}; run(n, 2.0); return n.fac.gen > had.gen

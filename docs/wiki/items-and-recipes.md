@@ -19,7 +19,7 @@ Refined manna, pots of manna, manna essence and living water are what the market
 | Iron ore | 0.5 | 300 |  |  | iron plate |
 | Copper ore | 0.5 | 300 |  |  | copper wire |
 | White sand | 0.2 | 300 |  |  | glass |
-| Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale |
+| Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale, wheat, grapes, milk, bread |
 | Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna |
 | Copper wire | 1.8 | 160 | 7.2 | Refiner's fire | circuit, motor |
 | Glass | 2 | 160 | 8 | Refiner's fire | manna essence, circuit |
@@ -38,6 +38,13 @@ Refined manna, pots of manna, manna essence and living water are what the market
 | Logic core | 190 | 90 |  | Craftsmen's hall | living water |
 | Manna essence | 135 | 700 |  | Refinery | living water |
 | Living water | 950 | 260 |  | Refinery |  |
+| Wheat | 0.8 | 300 |  | Wheat field | milk, bread |
+| Grapes | 1.2 | 300 |  | Vineyard | wine |
+| Honey | 8 | 220 |  | Beehives | honey cake |
+| Milk | 5 | 220 |  | Sheepfold | honey cake |
+| Bread | 5 | 260 |  | House of bread | honey cake |
+| Wine | 12 | 240 |  | House of bread |  |
+| Honey cake | 34 | 260 |  | House of bread |  |
 
 <!-- /data -->
 
@@ -68,6 +75,13 @@ You carry up to 120 items in your pack, of any kinds. What lies in your stores h
 | 1 logic core | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 5 circuit, 3 refined manna, 1 motor | 12 | 5 | [Logic cores](research.md), 10 |
 | 1 serpent gall | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 2 serpent feed | 6 | 10 | [Serpent baskets](research.md), 6 |
 | 1 serpent scale | <img src="../../assets/icons/worm_pen.png" width="28" alt=""> Serpent basket | 10 serpent feed, 4 water | 24 | 2.5 | [Shed scales](research.md), 9 |
+| 4 wheat | <img src="../../assets/icons/field.png" width="28" alt=""> Wheat field | 2 water | 30 | 8 | [Wheat and bread](research.md), 3 |
+| 4 grapes | <img src="../../assets/icons/vineyard.png" width="28" alt=""> Vineyard | 3 water | 30 | 8 | [Vines and bees](research.md), 4 |
+| 1 honey | <img src="../../assets/icons/hive.png" width="28" alt=""> Beehives | free | 20 | 3 | [Vines and bees](research.md), 4 |
+| 2 milk | <img src="../../assets/icons/fold.png" width="28" alt=""> Sheepfold | 2 wheat, 2 water | 20 | 6 | [Flocks](research.md), 5 |
+| 1 bread | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 2 wheat, 1 water | 4 | 15 | [Wheat and bread](research.md), 3 |
+| 1 wine | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 4 grapes | 8 | 7.5 | [Vines and bees](research.md), 4 |
+| 1 honey cake | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 1 bread, 1 honey, 1 milk | 10 | 6 | [Flocks](research.md), 5 |
 
 <!-- /data -->
 

@@ -8,7 +8,7 @@ const COMING := 0.80; const HERE := 0.40                       ## how much of it
 const FALLS := 3.0; const REDDENS := 4.0; const HEALS := 5.0   ## seconds until it is dark, the river red, the water round a spring clear
 const CLEAR := 14.0                                            ## metres of that water
 const WINGS := [Color("b98a2e"), Color("7d6a3a"), Color("f0d9a4")]   ## body, legs and face, wings: the surfaces of the model
-const EATS := {turbine = Vector2(0.26, 4.6), solar = Vector2(0.45, 1.3), windtrap = Vector2(1.3, 3.2)}   ## how far from its middle and how high a flower is sat on
+const EATS := {turbine = Vector2(0.26, 4.6), solar = Vector2(0.45, 1.3), windtrap = Vector2(1.3, 3.2), field = Vector2(2.2, 1.0), vineyard = Vector2(2.0, 1.7)}   ## how far from its middle and how high a flower is sat on
 const HOP := 0.5; const ARC := 0.9; const TWOS := 12.0         ## seconds and metres of a hop, pictures in a second of it
 const HELD := 0.60; const WORN := 0.72                         ## how big a frog is on somebody's arms and on a head: at full size nobody would see past it
 const MANY := 48; const LAMPS := 8; const FIRES := 64

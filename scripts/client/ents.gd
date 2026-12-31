@@ -102,7 +102,7 @@ func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
-	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might() * w.feature("farm").might()
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)

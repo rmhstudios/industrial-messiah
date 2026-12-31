@@ -40,7 +40,7 @@ Frogs sit on your streams, and a stream with a frog on it stands still. They com
 
 ![A swarm of locusts round the wind flowers](img/locusts.jpg)
 
-The swarm sits on wind flowers, great sunflowers and dew lilies. Those under it, in a circle of 20 m, give a tenth of what they give otherwise. After 40 seconds it goes to the next place. If you have no such flowers, this plague does not come.
+The swarm sits on wind flowers, great sunflowers, dew lilies, wheat fields and vineyards. Those under it, in a circle of 20 m, give a tenth of what they give otherwise. After 40 seconds it goes to the next place. If you have none of these, this plague does not come.
 
 Once the swarm has sat for 5 seconds, any of these drives it off:
 

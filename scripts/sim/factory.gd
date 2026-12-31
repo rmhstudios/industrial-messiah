@@ -289,10 +289,12 @@ const GIFT := "gift"
 ## One that cost nothing. The word stands in the place of what it makes, or, where somebody can choose that, in the place of its item, so it stays.
 ## A storage port has it in front of what it leaves.
 static func given(b: B) -> bool: return b.recipe.begins_with(GIFT) or b.filter == GIFT
-static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+static func mark(kind: String) -> Array: return ["", GIFT] if kind in ["crafter", "grower"] else [GIFT, ""]
 ## How many of its item a storage port leaves.
 static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
-func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
+func present(b: B) -> void:
+	var q := mark(b.kind); if b.kind != "grower": b.recipe = q[0]
+	b.filter = q[1]
 const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
@@ -396,7 +398,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 			if not lists.has(k): lists[k] = []
 			lists[k].append(b)
 	if b.def.has("reach"): stores.append(b)
-	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
+	if b.kind in ["crafter", "grower"]: set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
 	return b
@@ -432,8 +434,8 @@ func set_rot(b: B, r: int) -> void:
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
 	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
-	b.recipe = r
-	nat.set_recipe(b.id, RECIPE_IDS.find(r))
+	b.recipe = Data.recipes_for(b.type)[0] if b.kind == "grower" else r   # it bears one thing, whatever anybody says
+	nat.set_recipe(b.id, RECIPE_IDS.find(b.recipe))
 func set_filter(b: B, item: String) -> void: b.filter = item
 
 var _asks := 1.0   ## how much more power everything asks for

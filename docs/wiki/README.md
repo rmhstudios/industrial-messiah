@@ -66,6 +66,7 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Land](land.md) | Living and withered land, groves, thorns, water |
+| [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Forbidden fruit](forbidden-fruit.md) | One tree, its gifts and its price |

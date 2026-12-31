@@ -142,6 +142,23 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 
 What the machines can make: [Items and recipes](items-and-recipes.md#recipes). What an olive grove does: [Living and withered land](land.md).
 
+## Farming
+
+<!-- data:buildings:Farming -->
+
+|  | Building | Tiles | Cost | Power, kW | Health | Research, rank |  |
+|---|---|--:|---|--:|--:|---|---|
+| <img src="../../assets/icons/field.png" width="48" alt=""> | **Wheat field** | 3×3 | 8 iron plate |  | 120 | [Wheat and bread](research.md), 3 | 6 wheat a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/vineyard.png" width="48" alt=""> | **Vineyard** | 3×3 | 16 iron plate, 2 gearset |  | 160 | [Vines and bees](research.md), 4 | 6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it. |
+| <img src="../../assets/icons/hive.png" width="48" alt=""> | **Beehives** | 2×2 | 12 iron plate |  | 100 | [Vines and bees](research.md), 4 | 3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m. |
+| <img src="../../assets/icons/fold.png" width="48" alt=""> | **Sheepfold** | 4×4 | 40 iron plate, 4 gearset |  | 200 | [Flocks](research.md), 5 | 6 milk a minute on living land, from wheat and water. Tend it by hand or by stream. |
+| <img src="../../assets/icons/bakehouse.png" width="48" alt=""> | **House of bread** | 3×3 | 24 iron plate, 4 gearset | -6 | 250 | [Wheat and bread](research.md), 3 | Bread, wine, honey cakes. Does not wither the land. |
+| <img src="../../assets/icons/table.png" width="48" alt=""> | **Feast table** | 3×3 | 20 iron plate, 2 gearset |  | 200 | [Vines and bees](research.md), 4 | A guest eats 2 bread, 1 wine, 1 honey. For 10 minutes, longer with friends: swift feet, hard blows, less thirst. |
+
+<!-- /data -->
+
+How to tend them, and what a feast gives: [Farming and feasts](farming.md).
+
 ## Manna
 
 <!-- data:buildings:Manna -->

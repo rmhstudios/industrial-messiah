@@ -61,9 +61,9 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 0 | **Dust of the Ground** | 0 | 0 |  |
 | 1 | **Gleaner** | 108 | 216 | manna harvester |
 | 2 | **Husbandman** | 1,260 | 2,520 | refining, ram's horns, tower of babel, tempered blade, granaries |
-| 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot |
-| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, electronics, olive groves |
-| 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, motors, manna fuel, halo, great sunflowers, palm catapult |
+| 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot, wheat and bread |
+| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, electronics, olive groves, vines and bees |
+| 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, flocks, motors, manna fuel, halo, great sunflowers, palm catapult |
 | 6 | **Serpent Keeper** | 57,600 | 115,200 | shepherd's crook, serpent baskets, manna spires, stronger harvesters, chariots of fire, Psalm of Labour |
 | 7 | **Baron of Streams** | 133,200 | 266,400 | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, Psalm of Harvest, Psalm of Shelter |
 | 8 | **Firstfruits** | 250,200 | 500,400 | charter for the Vale of Siddim, seraph, great bows, Psalm of Plenty |

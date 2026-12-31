@@ -151,13 +151,26 @@ func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 var covenant := ""
 func promise() -> Dictionary: return Data.COVENANTS.get(covenant, {})
 func add_part(id: String, part: Part) -> void:
-	part.s = self; part.id = id; parts[id] = part; if _kept.get(id) is Dictionary: part.take(_kept[id])
+	part.s = self; part.id = id; parts[id] = part; _with.clear(); if _kept.get(id) is Dictionary: part.take(_kept[id])
 	_kept.erase(id); mods_changed()
+## The parts that have an answer of their own for one of the functions in Part, in their order. Most have none for most, and to ask all fifty of them took
+## longer than what the few do. Tests take a part out of `parts` by hand, which is seen by how many there are.
+func having(what: StringName) -> Array:
+	if _with.get(&"") != parts.size(): _with = {&"": parts.size()}
+	if not _with.has(what): _with[what] = parts.values().filter(func(q: Part): return _own(q.get_script(), what))
+	return _with[what]
+var _with := {}   ## function -> [Part], and "" -> how many parts there were
+static var _owns := {}   ## script -> {function: how often, once for itself and once for every script it extends}
+static func _own(script: Script, what: StringName) -> bool:
+	if not _owns.has(script):
+		var d := {}; for m in script.get_script_method_list(): d[StringName(m.name)] = d.get(StringName(m.name), 0) + 1
+		_owns[script] = d
+	return _owns[script].get(what, 0) > 1
 ## How much of something there is right now, 1 as always: what every part answers for a key in `Data.MODS`, multiplied.
 func mod(key: String) -> float:
 	if _mods.has(key): return _mods[key]
 	if not key in Data.MODS: push_error("No such mod: " + key); return 1.0
-	var k := 1.0; for q: Part in parts.values(): k *= q.mod(key)
+	var k := 1.0; for q: Part in having(&"mod"): k *= q.mod(key)
 	if key == "raids" and measure(key) <= 0.0: k = 0.0
 	elif key == "build_cost": k = maxf(1.0, k) * measure("goods")   # nothing that passes makes it cheaper, or one could take down for more than was paid
 	_mods[key] = k; return k
@@ -175,12 +188,12 @@ func calm() -> bool: return resting() or ending()
 const HUSH := "Not today. The serpent resteth also"
 ## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/ARCHITECTURE.md.
 func happen(what: String, who := "", data := []) -> void:
-	for q: Part in parts.values(): q.heard(what, who, data)
+	for q: Part in having(&"heard"): q.heard(what, who, data)
 ## The only place that decides whether one player may do to another what they did not ask for.
 func may_prank(by: P, on: P) -> bool: return rules.pranks and by != on and (by.fair and on.fair or parts.games.both(by, on)) and by.dead <= 0.0 and on.dead <= 0.0
 ## How many items somebody can carry. Whoever has more already loses nothing.
 func pack_max(p: P) -> int:
-	var n := Data.PACK; for q: Part in parts.values(): n += q.pack_room(p)
+	var n := Data.PACK; for q: Part in having(&"pack_room"): n += q.pack_room(p)
 	return n
 ## Can somebody else who is here help them, now or soon? Whoever has fallen cannot.
 func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q != p and q.dead <= 0.0)
@@ -492,7 +505,7 @@ func slow_state() -> Dictionary:
 	var ps := []
 	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq, p.press, snappedf(p.press_t, 0.1), p.fair])
 	var ex := {}
-	for q: Part in parts.values(): var d := q.state(); if d: ex[q.id] = d
+	for q: Part in having(&"state"): var d := q.state(); if d: ex[q.id] = d
 	var md := {}
 	for k in Data.MODS: var m := mod(k); if m != 1.0: md[k] = m
 	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, shares = fac.nat.shares(), clock = clock, storm = storm, omen = ceili(storm_in()),
@@ -950,7 +963,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	holder_gone(-p.peer); if p.on < 0: let_go(p)   # a blow parts whoever carries and is carried
 	if p.hp <= 0.0: kill_player(p)
 func _safe(p: P) -> bool:
-	for q: Part in parts.values(): if q.safe(p): return true
+	for q: Part in having(&"safe"): if q.safe(p): return true
 	return false
 func kill_player(p: P) -> void:
 	var under: Ent = ents.get(p.vehicle if p.vehicle else p.worm); _exit(p); if p.seat != WALKS: let_go(p)
@@ -1050,7 +1063,7 @@ func tick(dt := Data.TICK) -> void:
 			"worm": _worm(e, dt)
 			"guard": _guard(e, dt)
 	Probe.lap("s others"); _seats()
-	for q: Part in parts.values(): q.tick(dt)
+	for q: Part in having(&"tick"): q.tick(dt)
 	Probe.lap("s parts")
 	_slow += dt
 	if _slow >= 1.0: _slow -= 1.0; _second(); Probe.lap("s second")
@@ -1419,7 +1432,7 @@ const SWIMS := 26                    ## what a body does that swims, `Figures.SW
 const QUIET := [Cords.HANG, SWIMS]   ## who does that is not heard by serpents
 ## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
 func noises(lure := false) -> Array:
-	var r := []; var more := []; for q: Part in parts.values(): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))
+	var r := []; var more := []; for q: Part in having(&"noises"): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))
 	if lure: return more
 	for e: Ent in ents.values(): if e.kind == "wreck" and e.hopper and not terrain.is_rock(e.pos.x, e.pos.y): var h: Ent = ents.get(int(e.hopper)); if h and h.driver and h.chain == 0: r.append([e.pos, Data.TOW.noise, h.id])
 	for e: Ent in ents.values(): if e.kind == "harvester" and e.sub not in Data.LENT and e.lift <= 0.0 and not terrain.is_rock(e.pos.x, e.pos.y) and e.chain == 0 and (e.dig or e.driver or e.auto): r.append([e.pos, (5.0 if e.dig else 2.0) if e.sub == "" else (Data.GIANTS[e.sub].noise if e.dig else 4.0), e.id])
@@ -1556,7 +1569,7 @@ func _carryall(h: Ent) -> bool:
 	return up < _docks() and fac.lit("dock")
 ## A serpent's blow, as much of it as the parts let through.
 func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
-	for q: Part in parts.values(): n = q.spare(p, n, e)
+	for q: Part in having(&"spare"): n = q.spare(p, n, e)
 	if n > 0.0: hurt_player(p, n, e.pos, true, by, reach)
 ## How far from it people are still between them.
 func jaws(e: Ent) -> float: return Data.OLD_WORM.bite if e.sub == "old" else 12.0
@@ -1697,7 +1710,7 @@ func _second() -> void:
 	if credits >= 1000000.0: ach("million")
 	if time >= 108000.0: ach("clock_30")
 	if stats.get("auto_sold", 0) > 0: ach("first_sale")
-	for q: Part in parts.values(): q.second()
+	for q: Part in having(&"second"): q.second()
 
 ## Horns that sound and pits that starve. On the day of rest and in the flood both wait where they are.
 func _beasts() -> void:

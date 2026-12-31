@@ -251,7 +251,7 @@ func _use() -> void:
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
 		if e.hopper: Net.send("drop"); return
 		if g: Net.send("hook", [g.id]); return
-		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water()) > 2.0: return   # it is a long way down
+		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y))) > 2.0: return   # it is a long way down
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
 	if not stands():
@@ -476,7 +476,8 @@ func _scrape(dt: float, sand: bool) -> void:
 	_dust += ground_speed * dt; if _dust < 1.1: return
 	_dust = 0.0; w.fx.burst("step", pos); w.tv.stamp(pos, atan2(-vel.x, -vel.z), 0.5, 1.2, 0.07, 0.04); Sfx.play("sift" if sand else "cloth", pos, 0.4)
 ## How high open water stands, that of the flood too. -INF: there is none. What runs in belts is another thing.
-func water() -> float: return maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
+## How high the water stands there. -INF: on the road through it.
+func water(at := pos) -> float: return -INF if w.dry(at) else maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
 ## In deep water. low: how high the ground is there, or the roof. Says whether you swim: then nothing else moves you, and your hands are busy.
 func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
 	var y := water(); var was := swims; _foots = _foots and (was or grounded and y - low > Data.FLOOD.stand); swims = Flood.swims(y - low - (Data.SWIM.foot if _foots and not was else 0.0), was and not _foots) and (was or pos.y < y - Data.FLOOD.stand and vel.y <= 0.0)
@@ -725,7 +726,7 @@ func _chained(e: Dictionary, to: Array, dt: float) -> void:
 	w.ents.ride.take(vpos, vyaw, 0.0); e.pos = vpos; e.yaw = vyaw; pos = w.terrain.at(vpos)
 
 ## Where feet are there: on the ground, or in deep water.
-func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), water() - Data.FLOOD.eyes)
+func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), water(at) - Data.FLOOD.eyes)
 ## Out on the right, or on the next side where nothing is built and no cliff stands.
 func _beside(near := 6.0) -> Vector3:
 	for far in [near, near + 3.0, near + 7.0]: for a in [0.0, PI, 0.8, -0.8, PI - 0.8, PI + 0.8, PI * 0.5, -PI * 0.5]:
@@ -738,7 +739,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos); unbind()
 	if id: w.ents.set_down(); swims = false; vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
-		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water())) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y)))) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)
 
 const STEP := 0.05   ## seconds, see World.strides
@@ -803,8 +804,8 @@ func _camera(dt: float) -> void:
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water() - 0.3), dt * 3.0)
-		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((water() - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water(at) - 0.3), dt * 3.0)
+		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((maxf(water(at), -1e6) - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
 		at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, _dry(at) + 0.4)
@@ -848,7 +849,7 @@ func _sway(dt: float) -> float:
 
 ## No eye stands in the surface of the water, half below it: it keeps to the side it is on, and when it has to change it is quickly on the other. -> its height.
 func _beside_top(at: Vector3, dt: float) -> float:
-	var y := water(); if within or y == -INF or w.terrain.height(at.x, at.z) > y - Data.SWIM.eye: _side = 1.0; return at.y
+	var y := water(at); if within or y == -INF or w.terrain.height(at.x, at.z) > y - Data.SWIM.eye: _side = 1.0; return at.y
 	var by := at.y - y; var least: float = Data.SWIM.eye; if absf(by) > 3.0: _side = signf(by); _over_top = by > 0.0
 	elif by < -least * 0.5: _over_top = false
 	elif by > least * 0.5: _over_top = true

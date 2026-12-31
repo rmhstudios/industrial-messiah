@@ -5,7 +5,7 @@ extends SceneTree
 const DIR := "res://docs/wiki/"
 const PLAYED := [0, 1]   ## rows of Data.CREWS there are, see `Sim.grow`. The others are only in old saves
 var TABLES := {items = _items, recipes = _recipes, buildings = _buildings, research = _research, psalms = _psalms, gear = _gear, ranks = _ranks, fields = _fields, wrecks = _wrecks, vehicles = _vehicles,
-	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings}
+	enemies = _enemies, houses = _houses, gifts = _gifts, curses = _curses, covenants = _covenants, wonders = _wonders, beasts = _beasts, deeds = _deeds, secrets = _secrets, crews = _crews, guide = _guide, ark = _ark, deck = _deck, press = _press, settings = _settings}
 
 func _init() -> void: call_deferred("go")
 func go() -> void:
@@ -89,6 +89,7 @@ func _houses() -> Array:
 		var c: Array = h.comp.keys(); c.sort_custom(func(a, b): return h.comp[a] > h.comp[b]); return ["**%s**" % h.name, ", ".join(h.wants.map(func(k): return Data.ITEMS[k].name.to_lower())), ", ".join(c.map(func(k): return "%s %d %%" % [Data.ENEMIES[k].name.to_lower(), roundi(100.0 * h.comp[k] / h.comp.values().reduce(func(s, x): return s + x))]))]))
 func _gifts() -> Array: return _table(["Gift", "For good"], Data.FRUIT.gifts.values().map(func(d): return ["**%s**" % d.name, _gain(d.say, d.gain)]))
 func _curses() -> Array: return _table(["", "Curse", "While it lasts"], Data.FRUIT.curses.keys().map(func(k): var d: Dictionary = Data.FRUIT.curses[k]; return [_pic("curse_" + k, 32), "**%s**" % d.name, d.say]))
+func _wonders() -> Array: return _table(["", "Wonder", "Offering", ">Minutes"], Data.WONDERS.keys().map(func(k): var d: Dictionary = Data.WONDERS[k]; return [_pic("wonder_" + k), "**%s**" % d.name, _goods(d.cost), _num(d.last / 60.0)]))
 func _covenants() -> Array: return _table(["Covenant", "In the next garden"], Data.COVENANTS.values().map(func(d): return ["**%s**" % d.name, d.say]))
 func _beasts() -> Array: return _table(["", ">Group", ">Runs, m/s", "Once tame"], Data.BEASTS.keys().map(func(k): var d: Dictionary = Data.BEASTS[k]; return [_pic("beast_" + k, 72), "%d to %d" % d.group, _num(d.run), (d.say % "It").replace("It follows you. ", "")]))
 func _deeds() -> Array: return _table(["Deed", "How"], Data.ACHIEVEMENTS.values().filter(func(d): return not d.has("secret")).map(func(d): return ["**%s**" % d.name, d.desc]))

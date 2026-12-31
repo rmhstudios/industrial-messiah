@@ -851,7 +851,7 @@ func finale(d: Dictionary) -> void:
 
 # ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive
-func open_station(b: Factory.B) -> void: open({study = "research"}.get(b.type, b.type))
+func open_station(b: Factory.B) -> void: open({study = "research", altar = "wonders"}.get(b.type, b.type))
 ## Metres to the closest one: 0 within reach, below 0 if there is none.
 func off(type: String) -> float:
 	var b: Factory.B = w.fac.station(type, w.player.p2()); if b == null: return -1.0

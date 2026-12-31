@@ -8337,3 +8337,63 @@ func test_contract_meant() -> void:
 	s.contracts = [c.call("plate", 5, true), c.call("gear", 7, true)]; for p in [1, 2]: s.request(p, "deliver", [0, "plate", 0])
 	ok(s.contracts.size() == 1 and s.contracts[0].item == "gear" and s.storage.gear == 1000 and s.storage.plate == 995, "both pressed it, and only that one is filled: %s" % [s.contracts])
 	s.contracts = [c.call("gear", 7, false)]; s.request(1, "accept", [0, "plate", 0]); ok(not s.contracts[0].on, "nor is another accepted"); s.request(1, "accept", [1, "gear", 0]); ok(s.contracts[0].on, "it moved up: still the one"); s.request(1, "deliver", [0]); ok(s.contracts.is_empty(), "without a name, as older games ask")
+
+## Every page of the wiki is read into blocks without markdown left over, and all its links and pictures lead somewhere.
+func test_wiki_pages() -> void:
+	var ids: Array = []; for g in Wiki.groups(): ids.append_array(g[1])
+	ok(ids.size() >= 45 and ids.size() == DirAccess.get_files_at(Wiki.DIR).size() - 1, "%d pages in README" % ids.size())
+	for id: String in ids:
+		var p := Wiki.page(id); ok(p.get("title", "") != "" and p.says != "" and p.blocks, "%s: title, words beside it, blocks" % id)
+		var pieces: Array = []; var links: Array = p.foot.map(func(f): return f[1]); var pics: Array = []
+		for b: Dictionary in p.blocks:
+			if b.k == "img": pics.append(b.src)
+			if b.k in ["p", "li", "h"]: pieces.append(b.runs)
+			if b.k == "table":
+				for row: Array in [b.head] + b.rows: pieces.append_array(row)
+		for l: Array in pieces:
+			var t := ""
+			for r: Dictionary in l:
+				if r.has("url"): links.append(r.url)
+				if r.has("img"): pics.append(r.img)
+				if not r.has("c"): t += r.t
+			for bad in ["**", "](", "<img", "<!--", "<details", "`"]: ok(not t.contains(bad), "%s: %s left in: %s" % [id, bad, t])
+		for u: String in links:
+			var to := Wiki.link(id, u)
+			if to[0] == "page": ok(Wiki.page(to[1]) and (to[2] == "" or Wiki.page(to[1]).blocks.any(func(b): return b.k == "h" and b.slug == to[2])), "%s: link %s" % [id, u])
+		for src: String in pics: ok(Wiki.picture(src) != null, "%s: picture %s" % [id, src])
+
+func test_wiki_parse() -> void:
+	var p := Wiki.parse("<!-- from: x -->\n# A `b`\n\nsee **[the *x*](a.md#b) `**`** and\nmore\n\n## Twice\n## Twice\n\n|  |  |\n|---|--:|\n| `a|b` | c\\|d |\n\n<details><summary>Boo</summary>\n\n1. one\n\n</details>\n\n[All pages](README.md) · [B](b.md)\n")
+	var b: Array = p.blocks; ok(p.title == "A b" and p.foot == [["B", "b.md"]] and b.size() == 5, "%s" % [p])
+	ok(Wiki.plain(b[0].runs) == "see the x ** and more" and b[0].runs[1] == {t = "the ", b = true, url = "a.md#b"} and b[0].runs[2].i, "%s" % [b[0].runs])
+	ok(b[1].slug == "twice" and b[2].slug == "twice-1", "repeated headings")
+	ok(b[3].head == [] and b[3].right == [false, true] and b[3].rows[0].size() == 2 and Wiki.plain(b[3].rows[0][0]) == "a|b" and Wiki.plain(b[3].rows[0][1]) == "c|d", "%s" % [b[3]])
+	ok(b[4].k == "li" and b[4].n == 1 and b[4].hide == "Boo", "%s" % [b[4]])
+	var f: Dictionary = Wiki.parse("```mermaid\nflowchart LR\n  A[Gather] --> B[Sell]\n  B --> A\n```\n").blocks[0]
+	ok(f.nodes == {A = "Gather", B = "Sell"} and f.edges == [["A", "B"], ["B", "A"]], "%s" % [f])
+	ok(Wiki.link("a", "#c") == ["page", "a", "c"] and Wiki.link("a", "../SERVER.md#x") == ["web", Wiki.REPO + "blob/main/docs/SERVER.md#x"] and Wiki.path("../../media/x.jpg") == "res://media/x.jpg", "links")
+
+func test_wiki_search() -> void:
+	var dash := Wiki.search("dash")
+	ok(dash.slice(0, 2).any(func(r): return r.page == "movement" and r.slug == "dash"), "dash: %s" % [dash.slice(0, 3)])
+	var a := Wiki.search("serpent basket"); var b := Wiki.search("basket SERPENT"); ok(a and b and a.any(func(r): return r.slug == "serpent-baskets") and b.any(func(r): return r.slug == "serpent-baskets"), "any order")
+	ok(Wiki.search("qqzzxv").is_empty() and Wiki.search("").is_empty() and Wiki.search("a").is_empty(), "nothing")
+	ok(Wiki.search("Fell the most raiders").is_empty(), "spoilers stay unsaid: %s" % [Wiki.search("Fell the most raiders")])
+	for r: Dictionary in a: ok(r.say.length() <= 96, r.say)
+
+func test_wiki_about() -> void:
+	var there := func(kind: String, what: String) -> void:
+		var q := Wiki.about(kind, what); var p: Dictionary = Wiki.page(q[0]) if q else {}
+		ok(p and (q[1] == "" or p.blocks.any(func(b): return b.k == "h" and b.slug == q[1])), "%s %s: %s" % [kind, what, q])
+		if q and q[2] != "" and p: ok(Wiki._has_row(p, q[1], q[2]), "%s %s: no row %s in %s#%s" % [kind, what, q[2], q[0], q[1]])
+	for k in Data.BUILDINGS: there.call("building", k)
+	for k in Data.ITEMS: there.call("item", k)
+	for k in Data.ENEMIES.keys() + Wiki.THINGS.keys(): there.call("thing", k)
+	for k in Data.BEASTS: there.call("beast", k)
+	for k in Wiki.WINDOWS: there.call("window", k)
+	for k in Wiki.FEATURES: there.call("feature", k)
+	ok(Wiki.about("building", "nothing") == [] and Wiki.about("item", "nothing") == [], "unknown")
+func test_wiki_shapes() -> void:
+	for src in ["img/works.jpg", "img/ledger.jpg", "../../media/worm.jpg"]: var i := Wiki.picture(src); ok(i != null and absf(Wiki.shape(src) - float(i.get_height()) / i.get_width()) < 0.001, "%s: %s" % [src, Wiki.shape(src)])
+	var i := Image.create(960, 596, false, Image.FORMAT_RGB8); var f := FileAccess.open("user://shape.jpg", FileAccess.WRITE); f.store_buffer(i.save_webp_to_buffer(true, 0.8)); f.close()   # as addons/wiki packs them
+	ok(absf(Wiki.shape_of("user://shape.jpg") - 596.0 / 960.0) < 0.001, "WebP under the name of a jpg: %s" % Wiki.shape_of("user://shape.jpg")); DirAccess.remove_absolute("user://shape.jpg")

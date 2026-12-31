@@ -55,6 +55,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
+| `scripts/wiki.gd`, `scripts/client/wiki_view.gd`, `addons/wiki/` | The wiki inside the game: pages read from `docs/wiki`, search, which page F4 opens. Read "The wiki in the game" in `docs/ARCHITECTURE.md` |
 | `scripts/news.gd` | What each version brought. Shown once after an update, and under *What's new* in the menu |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
@@ -137,7 +138,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 
 1. **Find the pages.** The first line of each names what it was written from: `<!-- from: scripts/sim/parts/fruit.gd Data.FRUIT -->`. Search `docs/wiki` for the file, the constant, the old number and the name on screen. One rule is often told on several pages.
 2. **Correct the text** after the code, not after memory or a design document. Take out what no longer holds. A removed feature leaves no trace.
-3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it.
+3. **New feature or part?** It gets a page, or a section where a player would look for it. A new page gets a `from` line, a row in `docs/wiki/README.md`, and links from and to the pages near it. A new building, window or creature also gets a row in `scripts/wiki.gd`, so that F4 finds its page in the game.
 4. **Never write down by hand what `data.gd` lists.** Tables between `<!-- data:NAME -->` and `<!-- /data -->` come out of `tools/wiki.gd`. A new kind of list gets a function there.
 5. **Looks different now?** Take its picture again with `tools/shot.sh`, 1280x720, as JPEG under 250 KB in `docs/wiki/img`, and look at it. A picture is there to explain something, and its alt text says what is seen.
 6. **Run `tools/wiki.sh`** and commit what it writes. `tools/check.sh` fails on old tables, dead links, pages without a way to them, unused pictures, and on parts and constants of `data.gd` that no page names. Only what no player can notice goes into `SKIP` in `tools/lint_wiki.py`. The check cannot read: whether the words are true is up to you.

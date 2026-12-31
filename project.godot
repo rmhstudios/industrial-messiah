@@ -141,4 +141,4 @@ gears={
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/mac_shaders/plugin.cfg")
+enabled=PackedStringArray("res://addons/mac_shaders/plugin.cfg", "res://addons/wiki/plugin.cfg")

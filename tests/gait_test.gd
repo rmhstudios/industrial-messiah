@@ -20,6 +20,8 @@ func go(sec: float, fps := 60.0, each := Callable()) -> float:
 		t += 1.0 / fps; p.tick(1.0 / fps)
 	return t
 func hv() -> float: return Vector2(p.vel.x, p.vel.z).length()
+## Holds keys down without the press of them reaching the body.
+func hold(l: Array) -> void: p.control = false; keys(l); p.control = true
 func dry() -> Vector3: return w.terrain.at(FLAT)
 ## A building with its shape. up: metres it stands over the ground.
 func box(type: String, t: Vector2i, rot := 0, up := 0.0) -> Factory.B: var b: Factory.B = w.fac.add(type, t, rot); b.data.xf = Transform3D(Basis.IDENTITY, w.terrain.at(b.center()) + Vector3.UP * up); w._firm(b, true); return b
@@ -46,34 +48,49 @@ func cliff(lo: float, hi: float, long: float, right := false, skip := 0) -> Arra
 	return []
 ## The way along the face one is on, on its right or left side.
 func along(right: bool) -> float: var f: Vector4 = w.terrain.nat.face(p.pos.x, p.pos.z); var o := Vector2(f.x, f.z).normalized().orthogonal() * (-1.0 if right else 1.0); return atan2(-o.x, -o.y)
-## Runs and hops as somebody does who knows how: turns with the strafe key, presses jump while the feet still come down. side 0: straight on.
-func hops(count: int, fps: float, turn: float, late := false) -> float:
-	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.5, fps); var y := p.pos.y; p.command("jump")
-	for k in count:
-		var s := 1.0 if k % 2 == 0 else -1.0; var air := [0.0]; if turn > 0.0: keys([KEY_A if s > 0.0 else KEY_D, KEY_SHIFT])
-		go(1.2, fps, func(_t):
-			p.yaw += s * turn / fps; air[0] = 0.0 if not p.grounded else air[0] + 1.0 / fps; if late: return air[0] > 0.2
-			if p.vel.y < 0.0 and p.pos.y - y < 0.4: p.command("jump"); return true)
-		if late: p.command("jump")
-		else: go(0.2, fps, func(_t): p.yaw += s * turn / fps; return p.vel.y > 0.0)
+## Runs and hops as somebody does who knows how: holds the jump key and turns with the strafe key. turn 0: straight on.
+func hops(count: int, fps: float, turn: float) -> float:
+	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.5, fps)
+	for k in count + 1:
+		var s := 1.0 if k % 2 == 0 else -1.0; keys(([KEY_A if s > 0.0 else KEY_D] if turn > 0.0 else [KEY_W]) + [KEY_SHIFT, KEY_SPACE])
+		var vy := [p.vel.y]; go(1.2, fps, func(t): var up: bool = t > 0.0 and p.vel.y > 0.0 and vy[0] <= 0.0; vy[0] = p.vel.y; p.yaw += 0.0 if up else s * turn / fps; return up)
 	return hv()
 func test_gait_hops() -> void:
-	open(); var said := []
-	for fps: float in [30.0, 60.0, 144.0, 240.0]: said.append(hops(6, fps, 2.5))
-	print("  six hops at 2.5 rad/s: %s m/s" % [said]); ok(said.min() > 12.0 and said.max() < 18.0, "turning in the air gains: %s" % [said]); ok(said.max() / said.min() < 1.05, "the same at every frame rate: %s" % [said])
-	var on := hops(5, 60.0, 0.0); ok(absf(on - Player.RUN) < 0.15, "straight on it is a run and no more: %.2f" % on); var slow := hops(6, 60.0, 2.5, true); ok(slow < said[1] - 2.5, "too late it is lost: %.2f" % slow)
-	# held it does nothing
-	put(dry()); keys([KEY_W, KEY_SHIFT, KEY_SPACE]); go(0.5); p.command("jump"); var ups := [0]; go(2.0, 60.0, func(_t): ups[0] += int(p.vel.y > 6.0 and p.grounded)); ok(ups[0] == 0 and p.grounded, "holding the key is one jump")
+	open(); var said := []; var straight := []
+	for fps: float in [30.0, 60.0, 144.0, 240.0]: said.append(hops(6, fps, 2.5)); straight.append(hops(5, fps, 0.0))
+	print("  six hops at 2.5 rad/s: %s m/s, five straight on: %s" % [said, straight]); ok(said.min() > 12.0 and said.max() < 18.0, "turning in the air gains: %s" % [said]); ok(said.max() / said.min() < 1.05, "the same at every frame rate: %s" % [said])
+	ok(straight.all(func(v): return absf(v - Player.RUN) < 0.15), "straight on it loses nothing: %s" % [straight])
+	# held it hops at every landing, for nothing
+	put(dry()); keys([KEY_W, KEY_SHIFT, KEY_SPACE]); var ups := [0, 0.0]; go(3.0, 60.0, func(_t): ups[0] += int(p.vel.y > 0.0 and ups[1] <= 0.0); ups[1] = p.vel.y); ok(ups[0] >= 4 and p.gait.breaths() == 3.0, "hop after hop: %d, %.2f" % [ups[0], p.gait.breaths()])
+	put(dry()); keys([]); p.bound = true; hold([KEY_SPACE]); go(0.5); ok(p.grounded and p.pos.y < dry().y + 0.1, "not who is bound"); p.bound = false; p.control = false; go(0.3); ok(p.grounded, "nor while a window has the keys"); p.control = true; go(0.1); ok(not p.grounded, "then at once")
+	# pressed a moment before the landing it still counts
+	put(dry() + Vector3.UP * 0.2, 0.0, Vector3(0, -3, 0), false); keys([]); p.command("jump"); var up := [false]; go(0.3, 60.0, func(_t): up[0] = up[0] or p.vel.y > 5.0); ok(up[0] and p.gait.breaths() == 3.0, "a press before the landing")
 	# serpents hear hops, a walk they do not, nor what is long in the air
 	put(dry()); keys([KEY_W]); go(0.5); ok(not p._loud(), "a walk"); keys([KEY_W, KEY_SHIFT]); go(0.5); ok(p._loud(), "a run"); p.command("jump"); go(0.4); ok(not p.grounded and p._loud(), "and the leaps in it"); go(1.0); put(dry() + Vector3.UP * 60.0, 0.0, Vector3(0, 0, -9), false); p.gait.still(); go(0.5); ok(not p._loud(), "not who falls from the sky")
 	close()
 
+## The second jump, out of the air: once in a flight, for a breath.
+func test_gait_air_jump() -> void:
+	open(); var at := dry(); var high := func(second: bool) -> float:
+		put(at); keys([]); p.command("jump"); var top := [at.y, false]; go(1.5, 120.0, func(_t): top[0] = maxf(top[0], p.pos.y); if second and not top[1] and p.vel.y <= 0.0: p.command("jump"); top[1] = true); return top[0] - at.y
+	var one: float = high.call(false); var two: float = high.call(true); print("  a jump %.2f m, two %.2f m" % [one, two]); ok(absf(one - 1.2) < 0.15 and absf(two - 2.4) < 0.25, "heights: %.2f and %.2f" % [one, two])
+	put(at + Vector3.UP * 20.0, 0.0, Vector3(0, -5, -9), false); p.command("jump"); ok(absf(p.vel.y - 6.8) < 0.01 and absf(hv() - 9.0) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01, "in a fall: %s, %.2f" % [p.vel, p.gait.breaths()]); go(0.4); var vy := p.vel.y; var b := p.gait.breaths(); w.hud._gasp = 0.0; p.command("jump"); ok(p.vel.y == vy and p.gait.breaths() == b and w.hud._gasp == 0.0, "once, and no fuss")
+	put(at + Vector3.UP * 20.0, 0.0, Vector3(0, 0, -8.2), false); keys([KEY_W]); p.command("roll"); go(0.1); p.command("jump"); ok(not p.gait.dashing() and absf(hv() - 17.0 * 0.85) < 0.3 and p.vel.y > 6.7, "out of a dash: %.1f m/s" % hv())
+	put(at + Vector3.UP * 20.0, 0.0, Vector3(0, -5, 0), false); p.gait.spend(2.5); w.hud._gasp = 0.0; p.command("jump"); ok(p.vel.y < 0.0 and w.hud._gasp == 1.0, "no breath, and they say so: %.1f %.1f" % [p.vel.y, w.hud._gasp])
+	put(at + Vector3.UP * 20.0, 0.0, Vector3(0, -5, 0), false); p.pace = 0.7; p.command("jump"); ok(p.vel.y < 0.0 and p.gait.breaths() == 3.0, "not who is heavy"); p.pace = 1.0
+	close()
+
 func test_gait_dash() -> void:
-	open(); var hurts := [0]; var most := 0.0
-	put(dry()); keys([KEY_W]); go(0.5); var from := p.pos; p.command("roll"); ok(absf(p.dodge_t - 0.42) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01 and hv() > 12.9, "a dash: %.2f breaths, %.1f m/s" % [p.gait.breaths(), hv()]); var hp: float = w.my_stat()[2]
-	w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "all the way"); go(0.32); most = p.pos.distance_to(from); ok(p.dodge_t <= 0.0 and most > 4.5 and most < 6.0, "%.1f m" % most); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] < hp, "and no longer")
-	put(dry()); keys([]); p.command("roll"); ok(p.vel.dot(p.fwd()) < -12.0, "without a wish backwards"); go(0.45); p.command("roll"); go(0.45); p.command("roll"); ok(p.gait.breaths() < 0.3, "three"); go(0.45); p.command("roll"); ok(p.dodge_t <= 0.0, "no fourth"); go(4.0); p.command("roll"); ok(p.dodge_t > 0.0, "until a breath is back"); go(0.5)
-	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.1); p.command("roll"); ok(p.dodge_t > 0.0 and not p.grounded, "in the air as well"); go(0.43); var v := hv(); ok(not p.grounded and v < 9.0 and v > 7.5, "then as before: %.1f" % v); p.command("roll"); ok(p.dodge_t <= 0.0, "once"); go(1.0); p.command("roll"); ok(p.dodge_t > 0.0, "and again from the ground"); go(0.1); p.command("jump"); ok(absf(hv() - 13.0 * 0.85) < 0.3 and p.gait.breaths() < 0.5, "a jump out of it keeps most: %.1f m/s, %.2f" % [hv(), p.gait.breaths()])
+	open(); var hurts := [0]; var far := func() -> float: var from := p.p2(); go(1.0, 120.0, func(_t): return not p.gait.dashing()); return p.p2().distance_to(from)
+	put(dry()); keys([KEY_W]); go(0.5); p.command("roll"); ok(absf(p.dodge_t - 0.42) < 0.01 and absf(p.gait.breaths() - 2.0) < 0.01 and hv() > 14.6, "a dash: %.2f breaths, %.1f m/s" % [p.gait.breaths(), hv()]); var hp: float = w.my_stat()[2]
+	w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "unhurt"); go(0.1); ok(p.anim & 31 == Figures.DODGE, "a lunge"); go(0.3); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] == hp, "for as long as that"); go(0.05); ok(p.dodge_t <= 0.0 and p.gait.dashing() and p.anim & 31 == Figures.DODGE, "the dash goes on"); w._struck([30.0, p.p2() + Vector2(0, 1), true, 0, 0.0]); ok(w.my_stat()[2] < hp, "and no longer unhurt")
+	for fps: float in [30.0, 60.0, 240.0]:
+		put(dry()); keys([KEY_W]); go(0.5, fps); p.command("roll"); var ground: float = far.call(); put(dry() + Vector3.UP * 30.0, 0.0, Vector3(0, 0, -8.2), false); p.command("roll"); var air: float = far.call()
+		print("  dash at %d: %.2f m on the ground, %.2f m in the air" % [fps, ground, air]); ok(absf(ground - 8.0) < 0.4 and absf(air - 8.0) < 0.4, "8 m at %d: %.2f and %.2f" % [fps, ground, air])
+	# a held jump key waits for the dash to end
+	put(dry()); keys([KEY_W]); go(0.5); p.command("roll"); hold([KEY_W, KEY_SPACE]); var b := p.gait.breaths(); go(0.5); ok(p.grounded and p.gait.dashing() and p.gait.breaths() >= b, "it neither cuts the dash nor pays: %.2f" % p.gait.breaths()); go(0.15); ok(not p.grounded and p.gait.breaths() >= b, "then it hops")
+	put(dry()); keys([]); p.command("roll"); ok(p.vel.dot(p.fwd()) < -14.0, "without a wish backwards"); go(0.6); p.command("roll"); go(0.6); p.command("roll"); ok(p.gait.breaths() < 0.3, "three"); go(0.6); p.command("roll"); ok(p.dodge_t <= 0.0, "no fourth"); go(4.0); p.command("roll"); ok(p.dodge_t > 0.0, "until a breath is back"); go(0.6)
+	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.1); p.command("roll"); ok(p.dodge_t > 0.0 and not p.grounded, "in the air as well"); go(0.5); var v := hv(); ok(not p.grounded and v < 10.5 and v > 9.5, "then a little faster: %.1f" % v); p.command("roll"); ok(p.dodge_t <= 0.0, "once"); go(1.0); p.command("roll"); ok(p.dodge_t > 0.0, "and again from the ground"); go(0.1); p.command("jump"); ok(absf(hv() - 14.7 * 0.85) < 0.3 and p.gait.breaths() < 0.5, "a jump out of it keeps most: %.1f m/s, %.2f" % [hv(), p.gait.breaths()])
 	# heavy
 	for how in ["tired", "bound", "thirst"]:
 		put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.4); if how == "tired": p.pace = 0.7
@@ -149,8 +166,8 @@ func test_gait_wall() -> void:
 	# the wall of a hall, 40 m long: the edge between two rows of tiles
 	var at := dry(); var t := Factory.tile(at); for i in 20: w.fac.add("panel", Vector2i(t.x, t.y - i), 0)
 	for fps: float in [30.0, 60.0, 144.0, 240.0]:
-		put(Vector3(t.x * 2.0 + 0.8, at.y + 1.6, at.z), 0.0, Vector3(0, 3, -8.2), false); keys([KEY_W, KEY_SHIFT]); var long := go(3.0, fps, func(s): return s > 0.1 and p.gait.mode() != NativeGait.WALL); ok(absf(long - 1.75) < 0.12, "along a wall for %.2f s at %d" % [long, fps]); ok(absf(hv() - 9.5) < 0.1 and p.pos.y - at.y < 2.5, "at %.1f m/s, %.1f m up" % [hv(), p.pos.y - at.y]); var lost := go(1.0, fps, func(_t): return p.gait.mode() == NativeGait.WALL or p.grounded); ok(p.grounded, "and not once more: %.2f" % lost)
-	put(Vector3(t.x * 2.0 + 0.8, at.y, at.z)); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.5); ok(p.gait.mode() == NativeGait.WALL and p.anim & 31 == Figures.WALL_L and p._bank.x < -0.08, "the picture leans away: %.2f" % p._bank.x); p.command("jump"); ok(p.vel.x > 4.5 and p.vel.y > 6.0 and p.vel.z < -8.5 and not p.grounded, "a jump off it, outwards and up: %s" % p.vel); go(0.2); ok(p.gait.mode() == NativeGait.AIR, "away")
+		put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z), 0.0, Vector3(0, 3, -8.2), false); keys([KEY_W, KEY_SHIFT]); var long := go(3.0, fps, func(s): return s > 0.1 and p.gait.mode() != NativeGait.WALL); ok(absf(long - 1.75) < 0.12, "along a wall for %.2f s at %d" % [long, fps]); ok(absf(hv() - 9.5) < 0.1 and p.pos.y - at.y < 2.5, "at %.1f m/s, %.1f m up" % [hv(), p.pos.y - at.y]); var lost := go(1.0, fps, func(_t): return p.gait.mode() == NativeGait.WALL or p.grounded); ok(p.grounded, "and not once more: %.2f" % lost)
+	put(Vector3(t.x * 2.0 + 0.8, at.y, at.z)); keys([KEY_W, KEY_SHIFT]); go(0.4); p.command("jump"); go(0.5); ok(p.gait.mode() == NativeGait.WALL and p.anim & 31 == Figures.WALL_L and p._bank.x < -0.08, "the picture leans away: %.2f" % p._bank.x); var had := p.gait.breaths(); p.command("jump"); ok(p.vel.x > 4.5 and p.vel.y > 6.0 and p.vel.z < -8.5 and not p.grounded and p.gait.breaths() == had, "a jump off it, outwards and up, for nothing: %s" % p.vel); go(0.2); ok(p.gait.mode() == NativeGait.AIR, "away")
 	# along buildings, where they stand and not where their tiles end
 	t += Vector2i(8, 0); for i in 14: box("wall", Vector2i(t.x, t.y - i))
 	var skin := 9.0; for i in 40: if w.solid.ground(Vector3(t.x * 2.0 + 3.0 - i * 0.05, at.y + 1.0, at.z - 5.0), 0.0).y > 0.0: skin = t.x * 2.0 + 3.0 - i * 0.05 - 0.28; break   # where it begins
@@ -159,9 +176,9 @@ func test_gait_wall() -> void:
 		var long := go(3.0, fps, func(s): x.gap = maxf(x.gap, absf(p.pos.x - skin - 0.45)) if s > 0.4 else 0.0; x.jolt = maxf(x.jolt, ((p.pos - x.last[0]) - (x.last[0] - x.last[1])).length() * fps) if s > 0.1 and not p.grounded else x.jolt; x.last = [p.pos, x.last[0]]; return s > 0.1 and p.gait.mode() != NativeGait.WALL)
 		ok(long > 1.2 and x.gap < 0.15 and x.jolt < 1.5, "along a rampart for %.2f s at %d, %.2f m off, %.2f m/s in one picture" % [long, fps, x.gap, x.jolt])
 	t -= Vector2i(8, 0)
-	# jumped off without a run, three times
-	put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0), 0.0, Vector3.ZERO, false); keys([]); var off := 0; for i in 5: p.pos = Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0); p.vel = Vector3.DOWN; p.command("jump"); off += int(p.vel.x > 4.0)
-	ok(off == 3, "off a wall within reach three times: %d" % off); close()
+	# jumped off without a run: the first for nothing, then half a breath each
+	put(Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0), 0.0, Vector3.ZERO, false); keys([]); var off := 0; for i in 10: p.pos = Vector3(t.x * 2.0 + 0.8, at.y + 2.0, at.z - 6.0); p.vel = Vector3.DOWN; p.command("jump"); off += int(p.vel.x > 4.0)
+	ok(off == 7 and p.gait.breaths() < 0.01 and w.hud._gasp == 1.0, "off a wall within reach seven times: %d, %.2f" % [off, p.gait.breaths()]); close()
 
 ## The feet of whoever runs along a wall meet it, the hand brushes along, and for a friend it is as far away as for yourself.
 func test_gait_feet() -> void:
@@ -333,7 +350,7 @@ func test_gait_through() -> void:
 func test_gait_rest() -> void:
 	open(); var own := {}; var text := FileAccess.get_file_as_string("res://native/src/gait.rs"); var row := text.substr(text.find("fn rules() -> Rules")); row = row.substr(0, row.find("} }")); var re := RegEx.create_from_string("([a-z_]+): (-?[0-9.]+)"); for m in re.search_all(row): own[m.get_string(1)] = float(m.get_string(2))
 	row = text.substr(text.find("fn water() -> Water")); row = row.substr(0, row.find("} }")); var wet := 0; for m in re.search_all(row): wet += 1; var k := m.get_string(1); ok(Data.SWIM.has(k) and absf(float(Data.SWIM[k]) - float(m.get_string(2))) < 1e-6, "%s: %s in Data.SWIM, %s in gait.rs" % [k, Data.SWIM.get(k), m.get_string(2)])
-	ok(wet == 12 and absf(Data.SWIM.eyes - Data.FLOOD.eyes) < 1e-6, "the numbers of the water: %d" % wet)
+	ok(wet == 14 and absf(Data.SWIM.eyes - Data.FLOOD.eyes) < 1e-6, "the numbers of the water: %d" % wet)
 	ok(own.size() > 40, "numbers in gait.rs: %d" % own.size()); for k: String in own: ok(Gd.has(k) and absf(float(Gd[k]) - own[k]) < 1e-6, "%s: %s in Data.GAIT, %s in the tests of gait.rs" % [k, Gd.get(k), own[k]])
 	put(dry()); keys([KEY_W, KEY_SHIFT]); go(0.5); for i in 5: p._lunge(6.0)
 	ok(hv() < Player.RUN + 1.5, "blows make nobody fast: %.1f" % hv()); put(dry()); keys([]); p._lunge(6.0); ok(hv() > 5.0, "but carry who stands: %.1f" % hv())
@@ -347,9 +364,11 @@ func test_gait_deck() -> void:
 		acc[0] += 1.0 / 60.0; if acc[0] >= Data.TICK: acc[0] -= Data.TICK; e.yaw += 0.12 * Data.TICK; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * Data.TICK; Net._process(Data.TICK)
 		w._process(1.0 / 60.0); if each: each.call()
 	Net.sim.hold(h[4], e.id, 255); f.put(e.id, Vector3(4, Deck.Y, 9)); play.call(0.5); p.gait.spend(-9.0); var hull := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
-	p.yaw = hull.call(); keys([KEY_W]); play.call(0.1); var from: Vector3 = f.q; p.command("roll"); play.call(0.42, func(): modes[p.gait.mode()] = 1); var way: Vector3 = f.q - from; ok(absf(-way.z - 5.1) < 0.5 and absf(way.x) < 0.4 and p.gait.breaths() < 2.2, "a dash along the deck: %s" % way); keys([]); play.call(0.6); ok(hv() < 0.01, "then one stands: %.2f" % hv())
+	p.yaw = hull.call(); keys([KEY_W]); play.call(0.1); var from: Vector3 = f.q; p.command("roll"); play.call(0.57, func(): modes[p.gait.mode()] = 1); var way: Vector3 = f.q - from; ok(absf(-way.z - 8.0) < 0.6 and absf(way.x) < 0.4 and p.gait.breaths() < 2.2, "a dash along the deck: %s" % way); keys([]); play.call(0.6); ok(hv() < 0.01, "then one stands: %.2f" % hv())
 	p._over = [p.pos, p.pos + Vector3(0, 1, -1), 0.0, 0.3, Vector3.ZERO, p.pos]; p.tread(e.id, "deck_on", [e.id, f.q]); ok(p._over.is_empty(), "who gets on in the middle of climbing over something has done with it")
 	from = f.q; p.command("jump"); play.call(0.2); ok(not p.grounded, "a jump"); play.call(0.8); ok(p.grounded and f.q.distance_to(from) < 0.05, "straight down again: %s" % (f.q - from))
+	keys([KEY_SPACE]); var ups := [0, 0.0]; play.call(1.6, func(): ups[0] += int(p.vel.y > 0.0 and ups[1] <= 0.0); ups[1] = p.vel.y); ok(ups[0] >= 2, "a held key hops up there: %d" % ups[0]); keys([]); play.call(0.8)
+	p.command("jump"); play.call(0.3); var breath: float = p.gait.breaths(); p.command("jump"); ok(p.vel.y > 6.0 and p.gait.breaths() < breath - 0.9, "and a jump out of the air"); play.call(1.2)
 	p.yaw = hull.call() + PI; keys([KEY_W, KEY_SHIFT]); play.call(0.4); keys([KEY_W, KEY_SHIFT, KEY_CTRL]); play.call(0.2, func(): modes[p.gait.mode()] = 1); ok(p.gait.mode() == NativeGait.SLIDE and hv() > 8.0, "a slide: %.1f" % hv()); p.command("jump"); play.call(0.1); ok(not p.grounded and hv() > 8.0, "a jump out of it: %.1f" % hv()); keys([]); play.call(2.0)
 	ok(not modes.has(NativeGait.WALL) and not modes.has(NativeGait.SURF), "no walls up there: %s" % [modes]); keys([]); Net.set_process(true); c.leave(w); c.queue_free()
 

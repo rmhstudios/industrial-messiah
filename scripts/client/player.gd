@@ -134,7 +134,7 @@ func only_press() -> void:
 ## The weapon has you: neither the dash nor anything else cuts this part of a blow short, see NativeTempo.beats.
 func _bound() -> bool: return act in [Figures.LIGHT, Figures.HEAVY] and act_t >= _beat[BOUND] and act_t < _beat[FREE]
 ## The spear stays set only while you stand behind it.
-func _still_set() -> bool: return act == 0 and dodge_t <= 0.0 and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
+func _still_set() -> bool: return act == 0 and not gait.dashing() and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
 func wielded() -> String:
 	var a: Feature = w.feature("arms"); var n: String = a.held(w.my_id, place); return n if n else a.held(w.my_id, 0)
 ## The byte that goes with the pose.
@@ -164,7 +164,7 @@ func command(a: String) -> void:
 			if _afoot() and stands() and not tumbling and not guide.is_valid() and not sky.on(): _jump()
 		"roll" when sky.on(): pass
 		"roll":
-			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims):
+			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and not heavy() and gait.may_dash(grounded or swims):
 				if _bound(): _dash_wanted = true
 				else: _dash()
 			else: w.hud.gasps()
@@ -403,13 +403,15 @@ func _physics(dt: float) -> void:
 ## The velocity is made by NativeGait, which knows no world. Here is what the body touches and where it may go: in pieces of 0.3 m at most, so
 ## nothing is passed through however fast one is.
 const PIECE := 0.3; const TALL := Solid.TALL; const STICK := 27.0   ## the longest step in one go, metres from feet to crown, m/s at which land may fall away under feet that stay on it
-var gait := _new_gait()      ## breaths(), most(): how many dashes are left, 2.4 while the third comes back
+var gait := _new_gait()      ## breaths(), most(): what is left for dashes and jumps in the air, 2.4 while the third comes back
 var _yaw := 0.0; var _heavy := false; var _wade := 0.0; var _low_ := 0.0; var _wall := Vector3.ZERO; var _gap := 0.0   ## where you looked a frame ago; see `heavy`; water over the feet; height of the floor below; way out of the wall beside you, metres to it
 var _over := []              ## [from, to, seconds of it, how long, velocity after it, where you are] while you climb over something
 static func _new_gait() -> NativeGait: var g := NativeGait.new(); g.setup(Data.GAIT, Data.SWIM); return g
 ## Then there is only walking, jumping and climbing over things.
 func heavy() -> bool: return bound or pace < 1.0 or w.full() or w.mod("run") <= 0.0 or w.my_stat()[6] < Data.WATER.low
-func _ask() -> int: return (NativeGait.LOW if held("sneak") else 0) | (NativeGait.HEAVY if _heavy else 0) | (NativeGait.FLOWN if launched else 0)
+func _ask() -> int: return (NativeGait.LOW if held("sneak") else 0) | (NativeGait.HEAVY if _heavy else 0) | (NativeGait.FLOWN if launched else 0) | (NativeGait.HOP if _hops() else 0)
+## The held key jumps at every landing, but only where a press would get through, see command("jump").
+func _hops() -> bool: return held("jump") and _afoot() and stands() and not bound and not idle() and not tumbling and not guide.is_valid() and not sky.on()
 ## Running as serpents hear it: fast on open ground, whatever the legs do. The leaps between two steps count, a wall or a slope one glides down does not.
 func _loud() -> bool:
 	if ground_speed <= 5.0 or not stands() or vehicle or worm or dead or tumbling or launched or guide.is_valid(): return false
@@ -422,14 +424,18 @@ func _jump() -> void:
 		return
 	var may := not decked() and not bound; _heavy = heavy(); if may and not launched and _climbs(wish(), true): return
 	if grounded or gait.late() and not launched: vel = gait.leap(vel, _wade, RUN); _left(); return
-	if may and not _heavy and not launched and vel.y * float(Data.GAIT.early) + pos.y > _low_:   # or it is for the ground, which is near
-		var n := _wall if gait.mode() == NativeGait.WALL else _beside_wall(); var v: Vector3 = gait.kick(vel, n) if n else vel; if v != vel: vel = v; Sfx.play("cloth", pos); w.fx.burst("step", pos - n * _gap); return
+	if not bound and not _heavy and not launched and vel.y * float(Data.GAIT.early) + pos.y > _low_:   # or it is for the ground, which is near
+		if may:
+			var n := _wall if gait.mode() == NativeGait.WALL else _beside_wall(); var v: Vector3 = gait.kick(vel, n) if n else vel; if v != vel: vel = v; Sfx.play("cloth", pos); w.fx.burst("step", pos - n * _gap); return
+		if vel.y * float(Data.GAIT.early) + pos.y > water():   # over water a press on the way in is for the leap out of it
+			if gait.may_air(): vel = gait.air_jump(vel); Sfx.play("cloth", pos); w.fx.burst("step", pos); return
+			if not gait.aired(): w.hud.gasps()
 	gait.want()
 func _left() -> void: grounded = false; Sfx.play("cloth", pos)
 func _dash() -> void:
 	var wd := wish(); if swims: _surge(wd)
 	else: vel = gait.dash(vel, wd if wd.length() > 0.1 else -fwd(), grounded)
-	dodge_t = Data.GAIT.dash_time; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
+	dodge_t = Data.GAIT.unhurt; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
 ## A blow carries you forward, but nobody gets faster than a run by hitting the air.
 func _lunge(by: float) -> void: vel += fwd() * clampf(RUN + 1.4 - vel.dot(fwd()), 0.0, by)
 
@@ -474,7 +480,7 @@ func _aside(from: Vector3, by: Vector3) -> Vector3: return _past(feet.by(from, b
 ## On land too steep to stand on. Who comes fast or through the air meets it as a face, who walks climbs it slowly.
 func _steep(was: Vector3, to: Vector3, o: Vector4, f: float, h: float) -> void:
 	var nat: NativeTerrain = w.terrain.nat; var out := Vector3(o.x, 0, o.z).normalized(); var hv := Vector3(vel.x, 0, vel.z)
-	if grounded and dodge_t <= 0.0 and hv.length() < maxf(Data.GAIT.surf_from, _best_ + 1.0) and not (hv.length() > Data.GAIT.slide_from and not _heavy and held("sneak")):
+	if grounded and not gait.dashing() and hv.length() < maxf(Data.GAIT.surf_from, _best_ + 1.0) and not (hv.length() > Data.GAIT.slide_from and not _heavy and held("sneak")):
 		var tan_ := sqrt(1.0 - o.y * o.y) / o.y; var into := -hv.dot(out); var most := _best_ / (1.0 + 1.1 * tan_)
 		if into > most: var back := out * (into - most); vel += back; to = _aside(to, back * h); f = surface(to)[0]
 		_low_ = f - sink; if to.y - _low_ > minf(0.45, STICK * h): grounded = false; pos = to; return
@@ -681,8 +687,8 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	if _dash_wanted and not _bound(): _dash_wanted = false; command("roll")
 	var a := 0; var mining := false
 	if act: a = act
-	elif dodge_t > 0.0: a = Figures.DODGE
 	elif _over: a = Figures.VAULT
+	elif gait.dashing(): a = Figures.DODGE
 	elif not grounded and gait.mode() == NativeGait.AIR and stands() and (drop > 0.7 or launched or not (rmb and weapon == 1) and (vel.y > 2.0 or anim & 31 == Figures.FALL)): a = Figures.FALL   # from the push off until the feet touch down
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
 	elif lmb and weapon == 1 and build == "" and lmb_t > 0.20: a = Figures.WIND   # held for the slow blade: others see it coming

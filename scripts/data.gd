@@ -29,15 +29,16 @@ const GAIT := {
 	crest = 1.6, crest_from = 10.0,                    ## faster than this one flies over a hill that falls away quicker than so many times the pull of the ground
 	air = 5.0, sway = 0.7,                             ## in the air: how many times the top speed is gained in a second, but never more than `sway` along the wish. So only turning gains
 	stray = 4.6, stray_push = 14.0, thrown = 6.0,      ## slower than `stray` there is more say in the air. How much of one there is after the palm catapult
-	jump = 6.8, early = 0.10, late = 0.06, edge = 0.10, ## up; how long before and after the feet touch a jump costs no friction; how long past an edge there still is one
+	jump = 6.8, early = 0.10, air_jump = 6.8, edge = 0.10, ## up; how long before the feet touch a press still counts; up by the second jump, out of the air; how long past an edge there still is a jump
 	slide_from = 6.0, slide_to = 4.0, slide_push = 2.0, slide_most = 11.0, slide_rest = 1.5,   ## speeds at which a slide begins and ends, what it gives once in so many seconds and up to where
 	slide_rub = 1.0, slide_drag = 0.25, slide_turn = 0.9,   ## what it loses in a second: metres a second, and that share of its speed. Radians a second it can be steered
-	breaths = 3, breath = 4.5,                         ## dashes one has, seconds until another is back
-	dash = 13.0, dash_time = 0.42, dash_ease = 0.12, dash_least = 8.2, dash_keep = 0.85,   ## how fast, how long one is unhurt, the last part of it in which it wears off, the least speed after it, what a jump out of it keeps
+	breaths = 3, breath = 4.5,                         ## what dashes and jumps in the air are paid with, one each, and seconds until another is back
+	dash = 14.7, dash_time = 0.57, air_dash = 17.0, air_time = 0.495,   ## how fast and how long on the ground and in the air, 8 m each
+	dash_ease = 0.12, dash_least = 8.2, air_least = 10.0, dash_keep = 0.85, unhurt = 0.42,   ## the last part of it in which it wears off, the least speed after it from the ground and from the air, what a jump out of it keeps, how long one is unhurt
 	floor = 0.70, ramp = 0.38,                         ## what of the way out of the ground points up: from here on one stands, from here on one glides, below it is a wall
 	surf_from = 9.0, surf_least = 3.5, surf_push = 48.0,   ## who runs into a ramp faster than this glides up it, who is slower than that stands. The pull of the keys on it
 	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
-	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
+	wall_out = 5.0, wall_up = 6.8, kick = 0.5, wall_again = 0.8, reach = 0.8,   ## a jump off it. What it costs without running, but for the first of a flight. Walls that face nearly the same way (the cosine) are one. Metres to it
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
 	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
 }
@@ -48,6 +49,7 @@ const SWIM := {
 	eyes = 1.15, foot = 0.15,                          ## from the feet to the surface of whoever rests at the top, as in the flood. How much deeper than others somebody wades whose feet have found a bank
 	bob = 0.8, hold = 0.3,                             ## seconds the water takes to stop a fall and turn it, for who may dive and for who is held at the top. As long it takes with whoever is too high
 	float = 4.0, rise = 0.7,                           ## m/s it carries up at most after a fall, and whoever dived and does nothing
+	surge = 13.0, surge_time = 0.42,                   ## a dash in the water, how fast and how long
 	near = 0.2, stay = 0.25, leap = 7.5, out = 4.2,    ## metres under the top from which one leaps out, seconds one is in the water before that, how fast upwards, and the speed upwards that takes one out by itself
 	head = 1.7,                                        ## water deeper than this closes over a raider, who then strikes nobody
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other

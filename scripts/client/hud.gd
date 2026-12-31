@@ -332,16 +332,21 @@ func _draw_goal(c: Vector2) -> void:
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
 	if win != null or w.stuck.is_empty() or w.playing(): return
-	var cam := w.player.cam; var n := 0
-	for id in w.stuck:
-		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
-		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
-		n += 1; if n > 12: return
-		var q := cam.unproject_position(at); var a := clampf(1.5 - d / 32.0, 0.0, 1.0); var why: int = w.stuck[id]; overlay.draw_circle(q, 15.0, Color(UI.BAD, a), true, -1, true); overlay.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
+	for s in signs():
+		var q: Vector2 = s[0]; var a: float = s[1]; var why: int = s[2]; overlay.draw_circle(q, 15.0, Color(UI.BAD, a), true, -1, true); overlay.draw_circle(q, 13.0, Color(UI.PIT, 0.95 * a), true, -1, true)
 		if why > 0: UI.good(overlay, Data.KEYS[why], Rect2(q - Vector2(10, 10.5), Vector2(20, 20)), a)
 		elif why == -1:
 			for i in 3: overlay.draw_rect(Rect2(q + Vector2(-6, -6 + i * 5), Vector2(12, 3)), Color(UI.BONE, a))   # stacked up to the brim
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
+## Twelve of them at most, those in the picture: [where on screen, how clear, why].
+func signs() -> Array:
+	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, overlay.size).grow(20.0)
+	for id in w.stuck:
+		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
+		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
+		var q := cam.unproject_position(at); if room.has_point(q): l.append([q, clampf(1.5 - d / 32.0, 0.0, 1.0), w.stuck[id]])
+		if l.size() >= 12: break
+	return l
 ## Why one on autopilot stands still, "" while it works.
 func _halt(e: Dictionary) -> String:
 	if e.state == "wait": return "No room to unload" if w.fac.home() or w.fac.of("pad") else "Needs a harvester pad"

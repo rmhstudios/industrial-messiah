@@ -339,6 +339,12 @@ func test_captions() -> void:
 func test_good_shapes() -> void:
 	var c := Control.new(); add_child(c); var drew := []; c.draw.connect(func(): for k in Data.ITEMS: UI.good(c, k, Rect2(0, 0, 18, 18), 0.5); drew.append(k)); c.queue_redraw(); await frames(2); ok(drew.size() == Data.ITEMS.size(), "all of them: %d" % drew.size()); c.free()
 	ok(FileAccess.get_file_as_string("res://scripts/client/hud.gd").contains("UI.good(overlay"), "over machines, too")
+## Nearly beside the eye a place lands thousands of pixels away. Shapes cannot be drawn there, and twelve that nobody sees would leave none for those in the picture.
+func test_signs_in_view() -> void:
+	var w := world(true); await frames(3); var h = w.hud; var cam: Camera3D = w.player.cam; var b: Factory.B = null; for q: Factory.B in w.fac.all.values(): if q.data.has("xf"): b = q
+	ok(b != null, "something stands there"); w.stuck = {b.id: 1}; w.player.camera_owned = true; var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var from := at + Vector3(0, 0, 20)
+	cam.look_at_from_position(from, at); ok(h.signs().size() == 1, "in the picture: %s" % [h.signs()])
+	cam.look_at_from_position(from, from + Vector3(20, 0, -0.5)); var far: Vector2 = cam.unproject_position(at); ok(not cam.is_position_behind(at) and far.length() > 5000.0 and h.signs().is_empty(), "far beside it: %s, %s" % [far, h.signs()]); leave(w)
 ## Running and kneeling can be held or pressed once.
 func test_press_once() -> void:
 	var w := world(); await frames(3); var p := w.player; var pad_: bool = Pad.on; Pad.on = false; p.control = true

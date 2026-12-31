@@ -98,6 +98,8 @@ Nobody has to forward a port for an online world, and no player ever learns the 
 
 A password has up to 60 characters. The password of an online world goes to RMH Studios over an encrypted line. The one of a server or of a world on your network is never sent, only a proof that you know it. What the games tell each other while you play is not encrypted.
 
+A [calling](callings.md) lets each of you be good at something else.
+
 ## Talking
 
 | What | Key | Controller |

@@ -632,7 +632,7 @@ func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
-		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
+		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research") * w.gift("learn")]
 		"map": return "%s%d%s" % [s.claims, s.level, _where_now()]
 		"stores": return w.feature(STORES[stores_tab]).key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
@@ -769,7 +769,7 @@ func _research(c: Control) -> void:
 			if d.desc != "": q.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 276))
 			q.add_child(UI.gap())
 			if not done:
-				var it := w.tech_items(k); var co := w.tech_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
+				var it := w.tech_items(k); var co := w.learn_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return

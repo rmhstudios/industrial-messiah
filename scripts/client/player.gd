@@ -360,7 +360,8 @@ func _use() -> void:
 		"panel": w.hud.open_machine(target.b)
 		"stores": w.hud.open("stores")
 		"station": w.hud.open_station(target.b)
-		"bed": Net.send("bed", [target.b.id])
+		"bed": Net.send("bed", [target.b.id]); var c: Feature = w.feature("callings"); if c: c.bed = target.b.id
+		"calling": w.hud.open("callings")
 		"mend": Net.send("mend"); kneel_t = 0.9
 		"tow": Net.send("tow", [target.id])
 		"thump": Net.send("thump", [target.b.id])
@@ -866,7 +867,7 @@ func _drive(dt: float) -> void:
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big) and not w.feature("forts").bars(ahead)
-		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); _over_keeps(r, dt); vy = r[4]
@@ -1080,7 +1081,10 @@ func _aim() -> void:
 			elif b.kind == "stop": target.use = "panel"; target.text = w.feature("chariots").called(b)
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
+			elif b.kind == "bed":
+				var c: Feature = w.feature("callings"); var sleep: bool = w.feature("years").sleep
+				if c and c.bed == b.id and not sleep: target.use = "calling"; target.text = c.bed_text()
+				else: target.use = "bed"; target.text = "Sleep here" if sleep else "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
@@ -1088,7 +1092,7 @@ func _aim() -> void:
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
-	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < Data.MEND_REACH) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
+	if not removing and (b and b.hp < b.maxhp * 0.98 and (not fly or b.center().distance_to(p2()) < w.gift("mend")) or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 

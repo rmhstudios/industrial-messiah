@@ -90,7 +90,7 @@ func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 ## later: as a plan, see the part `plans`. That one costs nothing yet.
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int, later := false) -> void:
-	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
+	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > s.parts.callings.gift(p, "lay") or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
 	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
 	if later: j.later = true; j.size = t.size; j.title = head.name
@@ -134,7 +134,7 @@ func _lay(j: Dictionary, n: int) -> int:
 	s.tell_many(made, higher)
 	if j.at < j.rows.size(): return n
 	jobs.erase(j)
-	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price, paid = j.paid}
+	if j.ids: last[j.name] = {ids = j.ids, until = s.time + s.parts.callings.gift(s.players.get(j.peer), "back"), price = j.price, paid = j.paid}
 	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size()])
 	return n
 ## One piece, [type, tile, rot, recipe, filter, tier], paid for and with room to stand. Nobody is told of it yet.

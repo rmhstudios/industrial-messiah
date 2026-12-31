@@ -21,7 +21,7 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 
 1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
 2. You look [from above](controls.md#from-above), and its shape hangs at the mouse pointer. **R** turns it, **Z** mirrors it. **Tab** goes back to your own eyes with it.
-3. The left mouse button lays it. A short press of the right mouse button or Esc ends it. **Q** lays it [as a plan](#as-a-plan) instead.
+3. The left mouse button lays it, up to 110 m from you (further for a [scribe](callings.md)). A short press of the right mouse button or Esc ends it. **Q** lays it [as a plan](#as-a-plan) instead.
 
 - Laid at once, it costs what its pieces cost one by one, at their tiers. The card shows the sum. If the stores lack even what the first tier of everything costs, nothing is laid.
 - A tier you have not learned is laid lower. If the stores cannot pay for every higher tier, the card says how many are laid a tier lower: the first pieces laid get the higher tier, as long as the goods last.
@@ -29,7 +29,7 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 - Red pieces cannot stand there, because the place is taken or the [research](research.md) is missing. They are left out and cost nothing.
 - A piece that already stands there in the same way is skipped and costs nothing. So you can lay a tablet over a base that was damaged and get what is missing.
 - A stream that is there already is never replaced.
-- For 20 seconds the page shows a button that takes your last laying back. You get the full price and all goods, also for tiers you raised with the trowel since.
+- For 20 seconds (longer for a [scribe](callings.md)) the page shows a button that takes your last laying back. You get the full price and all goods, also for tiers you raised with the trowel since.
 
 ## As a plan
 

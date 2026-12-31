@@ -6,7 +6,7 @@ shader_type canvas_item;
 // `wrath` is the other book: ink, bone and blood.
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
-uniform float strength = 1.0; uniform float grain = 0.010; uniform float hurt = 0.0; uniform float veil = 0.0; uniform float letterbox = 0.0; uniform float fade = 0.0;
+uniform float strength = 1.0; uniform float grain = 0.004; uniform float hurt = 0.0; uniform float veil = 0.0; uniform float letterbox = 0.0; uniform float fade = 0.0;
 uniform float paint = 1.0;     // how far detail melts into strokes. 0 leaves only the colours, nothing that stands still on the glass, and costs next to nothing
 uniform bool small = true;     // the second, smaller layer of dabs
 uniform float relief = 1.0;    // how thick the paint stands
@@ -103,6 +103,6 @@ void fragment() {
 	}
 	// ---- lens and paper
 	float edge = v + (n1.r - 0.5) * 0.10; c *= mix(vec3(1.0), mix(vec3(0.93, 0.88, 1.0), vec3(0.28), wrath), smoothstep(0.18, 0.62, edge) * strength); c = mix(c, c * vec3(0.62, 0.34, 0.50), rush * 0.45 * smoothstep(0.05, 0.42, edge)); c = mix(c, vec3(0.92, 0.22, 0.34), hurt * smoothstep(0.05, 0.45, edge)); c = mix(c, sand_color.rgb * 0.95, veil * (0.35 + v));
-	float n = fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += (n * grain + (n2.g - 0.5) * 0.030 * smoothstep(0.3, 0.9, l)) * strength; c *= 1.0 - fade; if (abs(q.y) > 0.5 - letterbox) { c = vec3(0.0); }
+	float n = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += (n * grain + (n2.g - 0.5) * 0.030 * smoothstep(0.3, 0.9, l)) * strength; c *= 1.0 - fade; if (abs(q.y) > 0.5 - letterbox) { c = vec3(0.0); }
 	COLOR = vec4(c, 1.0);
 }

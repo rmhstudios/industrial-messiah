@@ -9,7 +9,7 @@ func blow_(s: Sim, heavy: bool) -> void: var p: Sim.P = s.players[1]; p.cd = 0.0
 ## Ticks that long, nobody dies of it. each: called after every tick.
 func on_(s: Sim, sec: float, each := Callable()) -> void:
 	for i in roundi(sec / Data.TICK):
-		s.tick(); for p: Sim.P in s.players.values(): p.hp = 100.0; p.water = 100.0
+		s.tick(); for p: Sim.P in s.players.values(): p.hp = 100.0
 		if each.is_valid(): each.call()
 
 ## A slow blow staggers once, then they stand firm for a while. The heavy ones only a parry staggers.

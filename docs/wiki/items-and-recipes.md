@@ -90,6 +90,8 @@ Some goods have a use that the table does not show:
 | Manna bread | 5.5 | 200 |  | House of bread |  |
 | Honey wafer | 7.6 | 200 |  | House of bread |  |
 | Oil cake | 6.8 | 200 |  | House of bread |  |
+| Sapphire | 30 | 80 |  |  |  |
+| Onyx | 42 | 60 |  |  |  |
 
 <!-- /data -->
 

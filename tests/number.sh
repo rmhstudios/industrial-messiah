@@ -6,11 +6,12 @@ cat > "$T/bin/gh" <<'G'
 #!/usr/bin/env bash
 echo "gh $*" >> "$T/said"
 case "$*" in
+	*releases\?per_page*"select(.prerelease)"*) printf 'main-abcdef0\nmain-1234567\nbeta\n' ;;
 	*releases\?per_page*) cat "$T/published" ;;
 	*matching-refs*) cat "$T/tag" 2> /dev/null; exit 0 ;;
 	*generate-notes*) cat "$T/merged" ;;
 	"release view"*isDraft*) grep -q "^$3 " "$T/there" 2> /dev/null || exit 1; sed -n "s/^$3 //p" "$T/there" ;;
-	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; [ "$3" = latest ] || cp notes.md "$T/notes" ;;
+	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; [[ $3 = main-* ]] || cp notes.md "$T/notes" ;;
 esac
 G
 chmod +x "$T/bin/gh"; export T PATH=$T/bin:$PATH GITHUB_REPOSITORY=o/r GITHUB_REF=refs/heads/main GITHUB_STEP_SUMMARY=/dev/null; cd "$T/game"
@@ -21,7 +22,6 @@ printf 'v0.5.4\nv0.5.9\nv0.5.10\n' > "$T/published"; printf 'class_name News\nco
 source_ 0.5.5;  is "behind what is published, counted as numbers" "$(number)" "version=0.5.10 last=0.5.10 news=latest "
 source_ 0.5.10; is "a number that is out already" "$(number)" "version=0.5.10 last=0.5.10 news=latest "
 source_ 0.5.11; is "one that somebody raised" "$(number)" "version=0.5.11 last=0.5.10 news=0.5.11 "
-is "a tag" "$(GITHUB_REF=refs/tags/v1.2.3 GITHUB_REF_NAME=v1.2.3 number)" "version=1.2.3 last=0.5.10 news=1.2.3 "
 : > "$T/published"; is "the very first" "$(number)" "version=0.5.11 last= news=0.5.11 "
 source_ x; tools/ci/version.sh > /dev/null 2>&1; is "no number at all" $? 1; source_ 0.5.5
 tools/ci/stamp.sh 0.5.11 latest > /dev/null; is "stamped" "$(grep -hE '^const VERSION|^config/version|^	\["[0-9nl]' scripts/data.gd project.godot scripts/news.gd | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" 	["latest", [ 	["0.5.5", [ '
@@ -40,10 +40,10 @@ for i in range(n):
 assert out == raw and kinds == {dmg.DEFLATED, dmg.END} and struct.unpack(">Q", k[492:500])[0] * 512 == len(raw) and struct.unpack(">I", m[72:76])[0] == zlib.crc32(raw)
 P
 
-# release.sh, with builds of a few bytes
+# pack.sh and release.sh, with builds of a few bytes
 printf 'import shutil, sys\nif sys.argv[1] == "one": shutil.copy(sys.argv[2], sys.argv[3])\n' > tools/ci/pck.py; printf '#!/bin/sh\ncp "$1" "$2"\n' > tools/ci/dmg.sh; mkdir -p "$T/dist"
 for f in windows/IndustrialMessiah.exe linux/IndustrialMessiah.x86_64 macos/IndustrialMessiah.zip; do mkdir -p "$T/dist/IndustrialMessiah-${f%/*}"; echo "$f" > "$T/dist/IndustrialMessiah-$f"; done
-export GITHUB_SHA=abc VERSION=0.5.10 LAST=0.5.10
+export GITHUB_SHA=abcdef012345 VERSION=0.5.10 LAST=0.5.10
 cat > "$T/merged" <<'M'
 ## What's Changed
 * Links are https://r.com/join/<code> by @a in https://github.com/o/r/pull/1
@@ -55,9 +55,9 @@ cat > "$T/merged" <<'M'
 
 **Full Changelog**: https://github.com/o/r/compare/v0.5.10...v0.5.11
 M
-go() { : > "$T/said"; tools/ci/release.sh > "$T/log" 2>&1 || { cat "$T/log"; echo "release.sh failed"; }; grep -oE 'gh release (create|delete|upload) [^ ]+' "$T/said" | cut -d' ' -f3- | tr '\n' ' '; }
-ln -s "$T/dist" dist; is "without a new number there is only the pre-release" "$(go)" "delete latest create latest "; is "which says so" "$(grep -c 'create latest.*--prerelease' "$T/said")" 1
-VERSION=0.5.11; is "a new number is published" "$(go)" "create v0.5.11 delete latest create latest "
+go() { : > "$T/said"; { tools/ci/pack.sh && tools/ci/release.sh; } > "$T/log" 2>&1 || { cat "$T/log"; echo "release.sh failed"; }; grep -oE 'gh release (create|delete|upload) [^ ]+' "$T/said" | cut -d' ' -f3- | tr '\n' ' '; }
+ln -s "$T/dist" dist; is "without a new number there is only the pre-release" "$(go)" "create main-abcdef0 delete main-1234567 "; is "which says so" "$(grep -c 'create main-abcdef0.*--prerelease' "$T/said")" 1
+VERSION=0.5.11; is "a new number is published" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "
 is "with one file for each system" "$(grep -oE 'IndustrialMessiah-0.5.11[a-z.]+' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-0.5.11.dmg IndustrialMessiah-0.5.11.exe IndustrialMessiah-0.5.11.tar.gz "
 is "and those that games look for" "$(grep -oE 'IndustrialMessiah-v0.5.11-[a-z.]+#' <<< "$(grep 'create v' "$T/said")" | sort | tr '\n' ' ')" "IndustrialMessiah-v0.5.11-linux.tar.gz# IndustrialMessiah-v0.5.11-macos.zip# IndustrialMessiah-v0.5.11-windows.exe# IndustrialMessiah-v0.5.11-windows.zip# "
 is "the page links to them" "$(grep -c '](https://github.com/o/r/releases/download/v0.5.11/IndustrialMessiah-0.5.11\.' "$T/notes")" 3
@@ -65,13 +65,13 @@ is "titles are plain text there" "$(grep '^\* .*/pull/[123]$' "$T/notes" | head 
 * 1\. \`x\` \*b\* \_i\_ \[l\]\(u\) \\ \&amp; @&#8203;export by @&#8203;me in it by @b in https://github.com/o/r/pull/2
 * \# Bread, 5-fold by @c[bot] in https://github.com/o/r/pull/3'
 is "the rest of the list is as GitHub made it" "$(sed -n '/^## New/,$p' "$T/notes")" "$(sed -n '/^## New/,$p' "$T/merged")"
-is "counted from the last number, and for latest from this one" "$(grep -oE 'tag_name=[^ ]+ -f target_commitish=abc -f previous_tag_name=[^ ]+' "$T/said" | tr '\n' ' ')" "tag_name=v0.5.11 -f target_commitish=abc -f previous_tag_name=v0.5.10 tag_name=latest -f target_commitish=abc -f previous_tag_name=v0.5.11 "
-is "once the old one is gone" "$(grep -oE 'release delete latest|tag_name=latest|release create latest' "$T/said" | tr '\n' ' ')" "release delete latest tag_name=latest release create latest "
-echo "v0.5.11 false" > "$T/there"; is "a second run puts the files there anew" "$(go)" "upload v0.5.11 delete latest create latest "
-echo "v0.5.11 true" > "$T/there"; is "what was stopped halfway is made anew" "$(go)" "delete v0.5.11 create v0.5.11 delete latest create latest "
-echo "v0.5.11 false" > "$T/there"; echo abc > "$T/tag"; is "also once its tag is there" "$(go)" "upload v0.5.11 delete latest create latest "
-echo def > "$T/tag"; is "a tag on another commit is that number, and main leaves its files alone" "$(go)" "delete latest create latest "
-rm "$T/there"; is "even before they are up" "$(go)" "delete latest create latest "
-is "while the tag itself puts them there" "$(GITHUB_REF=refs/tags/v0.5.11 GITHUB_REF_NAME=v0.5.11 go)" "create v0.5.11 "; rm "$T/tag"
-LAST=""; is "the very first one, too" "$(go)" "create v0.5.11 delete latest create latest "
+is "counted from the last number, and for the pre-release from this one" "$(grep -oE 'tag_name=[^ ]+ -f target_commitish=abcdef012345 -f previous_tag_name=[^ ]+' "$T/said" | tr '\n' ' ')" "tag_name=v0.5.11 -f target_commitish=abcdef012345 -f previous_tag_name=v0.5.10 tag_name=main-abcdef0 -f target_commitish=abcdef012345 -f previous_tag_name=v0.5.11 "
+echo "v0.5.11 false" > "$T/there"; is "a second run leaves alone what is out" "$(go)" "create main-abcdef0 delete main-1234567 "
+echo "v0.5.11 true" > "$T/there"; is "what was stopped halfway is made anew" "$(go)" "delete v0.5.11 create v0.5.11 create main-abcdef0 delete main-1234567 "
+echo "v0.5.11 false" > "$T/there"; echo abcdef012345 > "$T/tag"; is "also once its tag is there" "$(go)" "create main-abcdef0 delete main-1234567 "
+echo def > "$T/tag"; is "a tag on another commit is that number, and main leaves its files alone" "$(go)" "create main-abcdef0 delete main-1234567 "
+rm "$T/there"; is "even before they are up" "$(go)" "create main-abcdef0 delete main-1234567 "
+rm "$T/tag"
+echo "main-abcdef0 false" > "$T/there"; is "a second run leaves the pre-release, too" "$(go)" "create v0.5.11 delete main-1234567 "; rm "$T/there"
+LAST=""; is "the very first one, too" "$(go)" "create v0.5.11 create main-abcdef0 delete main-1234567 "
 [ $R = 0 ] && echo "NUMBER OK"; exit $R

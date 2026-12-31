@@ -117,7 +117,7 @@ func test_scene_garrison() -> void:
 	w.cine._due.og = g; w.cine._try_due(); ok(not Scene.running() and w.cine._due.has("og") and Settings.profile.scenes.is_empty(), "he hinders, and it waits: %s" % [KeepWalls.clear(w.terrain, w.player.pos, e.pos)])
 	e.pos = was; e.state = "wind"; w.cine._try_due(); ok(Scene.running() == (e.pos.distance_to(w.player.p2()) >= Scene.CLEAR), "nor while he winds up where he stands"); w.cine.stop()
 	e.state = "walk"; w.cine._due.og = g; Settings.profile.scenes = []; w.cine._try_due(); ok(w.cine.id == "og_gate" and w.cine.t < 1.0 and not w.cine._due.has("og"), "then it plays, from the start")
-	w.cine.stop(); Net.process_mode = Node.PROCESS_MODE_INHERIT; Net.stop(false); w.free()
+	w.cine.stop(); Net.process_mode = Node.PROCESS_MODE_ALWAYS; Net.stop(false); w.free()
 ## Who stands between the scene's eye and what it looks at is left behind it; who stands aside is not minded; and it never jumps.
 func test_scene_past() -> void:
 	var eye := Vector3(0, 1.6, 0); var look := Vector3(0, 3.2, -10)

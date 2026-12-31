@@ -51,7 +51,7 @@ func held(a: String) -> bool:
 		"kneel": return key("kneel") and Settings.v.kneel_press == 0 or control and _knelt or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key("use") or control and Pad.held("use")
 		"climb": return key("jump") or control and Pad.held("jump")
-		"descend": return key("sneak") or control and Pad.held("sneak")
+		"descend": return key("descend") or control and Pad.held("sneak")
 		"hurry": return key("run") or control and _run
 	return Pad.EXTRA.has(a) and (key(a) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
@@ -73,7 +73,7 @@ func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
 func drop_deeds() -> void: only = 0; act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 ## The same, whatever is in your hands.
-func able() -> bool: return _afoot() and not bound and not swims
+func able() -> bool: return _afoot() and not bound and not swims and not clings()
 ## In water one may go under in, with free hands and light feet. In the flood everybody stays on top.
 func dives() -> bool: return control and _loose()
 func _afoot() -> bool: return control and _legs()
@@ -93,14 +93,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey or e is InputEventMouseButton: _pressed(e)
 ## Keys and buttons of the mouse alike, see `Binds`. Two keys can hold one deed: the first to go down begins it, the last to come up ends it.
 var _by := {hit = {}, guard = {}}   ## deed -> the keys that hold it down -> did `Input` know of the press? Tests press without
+var _lone := 0   ## who builds dashes when Ctrl is let go and nothing was pressed with it: Ctrl+Z takes back what was built
 func _pressed(e: InputEvent) -> void:
 	var c: int = e.button_index if e is InputEventMouseButton else e.physical_keycode
 	if not e.pressed:   # by the bare code, whatever else is held by now
+		if _lone == c: _lone = 0; command("roll")
 		for a: String in _by: if (_by[a].erase(c) or c in Binds.codes(a)) and _by[a].is_empty(): _hand(a, false)
 		return
 	if e is InputEventKey:
 		if e.echo: return
-		_secret(c)
+		_lone = 0; _secret(c)
 	for a in ["run", "kneel"]: if c in Binds.codes(a): command(a)   # held, unless the settings say press
 	var deed := Binds.action(e)
 	match deed:
@@ -110,6 +112,7 @@ func _pressed(e: InputEvent) -> void:
 		"closer": _away(0.9)
 		"farther": _away(1.1)
 		"copy": command(deed)
+		"roll" when c in Binds.PURE and (build != "" or removing or w.feature("trowel").out): _lone = c
 		_: _deed(deed)
 func _hand(a: String, down: bool) -> void:
 	if a == "guard":
@@ -151,7 +154,7 @@ func only_press() -> void:
 ## The weapon has you: neither the dash nor anything else cuts this part of a blow short, see NativeTempo.beats.
 func _bound() -> bool: return act in [Figures.LIGHT, Figures.HEAVY] and act_t >= _beat[BOUND] and act_t < _beat[FREE]
 ## The spear stays set only while you stand behind it.
-func _still_set() -> bool: return act == 0 and dodge_t <= 0.0 and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
+func _still_set() -> bool: return act == 0 and not gait.dashing() and grounded and not rmb and weapon == 1 and hands() and not dead and wielded() == "abishai"
 func wielded() -> String:
 	var a: Feature = w.feature("arms"); var n: String = a.held(w.my_id, place); return n if n else a.held(w.my_id, 0)
 ## The byte that goes with the pose.
@@ -166,7 +169,7 @@ func command(a: String) -> void:
 		"swap" when w.command("swap") != null: pass   # the tier, with the trowel or a plan in hand
 		"swap" when hands() and weapon == 1 and place == 0 and _other(): place = 1; Sfx.play(wielded() + "_draw", pos)
 		"swap": if hands(): place = 0; var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play(wielded() + "_draw" if weapon == 1 else "cloth", pos)
-		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not w.full()
+		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not swims and not clings() and not w.full()
 		"use": _use()
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
@@ -183,7 +186,7 @@ func command(a: String) -> void:
 			if _afoot() and stands() and not tumbling and not guide.is_valid() and not sky.on(): _jump()
 		"roll" when sky.on(): pass
 		"roll":
-			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and dodge_t <= 0.0 and not heavy() and gait.may_dash(grounded or swims):
+			if (able() or dives()) and stands() and not guide.is_valid() and not launched and not _over and not heavy() and gait.may_dash(grounded or swims):
 				if _bound(): _dash_wanted = true
 				else: _dash()
 			else: w.hud.gasps()
@@ -264,7 +267,7 @@ func _secret(k: int) -> void:
 func set_build(t: String) -> void:
 	_lay_down()
 	if decked() and not t in Data.DECK_MAY: t = ""
-	build = t if stands() and not bound and not swims and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if stands() and not bound and not swims and not clings() and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var dye = w.feature("dye"); if dye and dye.press(): _lmb = dye; return   # whatever is in your hands
@@ -398,13 +401,14 @@ func _low_at(p: Vector3) -> float: var k: float = w.fac.deck(p); return maxf(w.t
 
 ## How fast you go at most.
 func _best(sneak: bool) -> float:
-	var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+	var run: bool = held("run") and not sneak and not bound and act == 0 and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
 	if run: for f: Feature in w.features.values(): sp *= f.pace()
 	return sp
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := held("sneak"); var s := surface(pos); var turn := angle_difference(_yaw, yaw); var whole := dt; _yaw = yaw; _heavy = heavy()
 	if not _over and _swim(dt, wd, turn, s[0]): return
 	if _over or _climbs(wd): dt -= _vault(dt); s = surface(pos)
+	elif _grips(wd): dt -= _climb(dt, wd); s = surface(pos)
 	if dt <= 0.0: _face(whole, wd); _pose(whole, sneak, false, false, 0.0); return
 	var slow := sneak and grounded and gait.mode() != NativeGait.SLIDE and Vector2(vel.x, vel.z).length() <= Data.GAIT.slide_from; var sp := _best(slow)
 	var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and grounded and not slow: sp *= 0.88
@@ -424,13 +428,19 @@ func _physics(dt: float) -> void:
 ## The velocity is made by NativeGait, which knows no world. Here is what the body touches and where it may go: in pieces of 0.3 m at most, so
 ## nothing is passed through however fast one is.
 const PIECE := 0.3; const TALL := Solid.TALL; const STICK := 27.0   ## the longest step in one go, metres from feet to crown, m/s at which land may fall away under feet that stay on it
-var gait := _new_gait()      ## breaths(), most(): how many dashes are left, 2.4 while the third comes back
+var gait := _new_gait()      ## breaths(), most(): what is left for dashes and jumps in the air, 2.4 while the third comes back
 var _yaw := 0.0; var _heavy := false; var _wade := 0.0; var _low_ := 0.0; var _wall := Vector3.ZERO; var _gap := 0.0   ## where you looked a frame ago; see `heavy`; water over the feet; height of the floor below; way out of the wall beside you, metres to it
 var _over := []              ## [from, to, seconds of it, how long, velocity after it, where you are] while you climb over something
 static func _new_gait() -> NativeGait: var g := NativeGait.new(); g.setup(Data.GAIT, Data.SWIM); return g
 ## Then there is only walking, jumping and climbing over things.
-func heavy() -> bool: return bound or pace < 1.0 or w.full() or w.mod("run") <= 0.0 or w.my_stat()[6] < Data.WATER.low
-func _ask() -> int: return (NativeGait.LOW if held("sneak") else 0) | (NativeGait.HEAVY if _heavy else 0) | (NativeGait.FLOWN if launched else 0)
+func heavy() -> bool: return bound or pace < 1.0 or w.full() or w.mod("run") <= 0.0
+func _ask() -> int: return (NativeGait.LOW if held("sneak") else 0) | (NativeGait.HEAVY if _heavy else 0) | (NativeGait.FLOWN if launched else 0) | (NativeGait.HOP if _hops() else 0)
+## The held key jumps at every landing, but only where a press would get through, see command("jump").
+## One that brought you up a wall does so again only once it was let go, or you would hop off the top.
+var _climbed := false
+func _hops() -> bool:
+	if not held("jump"): _climbed = false
+	return held("jump") and not _climbed and _afoot() and stands() and not bound and not idle() and not tumbling and not guide.is_valid() and not sky.on()
 ## Running as serpents hear it: fast on open ground, whatever the legs do. The leaps between two steps count, a wall or a slope one glides down does not.
 func _loud() -> bool:
 	if ground_speed <= 5.0 or not stands() or vehicle or worm or dead or tumbling or launched or guide.is_valid(): return false
@@ -438,19 +448,24 @@ func _loud() -> bool:
 
 func _jump() -> void:
 	if _over: return
+	if clings(): _climbed = false; vel = gait.kick(vel, _wall); Sfx.play("cloth", pos); return
 	if swims:
 		if (gait.dived() or not _climbs(wish(), true)) and dives(): gait.want()
 		return
 	var may := not decked() and not bound; _heavy = heavy(); if may and not launched and _climbs(wish(), true): return
 	if grounded or gait.late() and not launched: vel = gait.leap(vel, _wade, RUN); _left(); return
-	if may and not _heavy and not launched and vel.y * float(Data.GAIT.early) + pos.y > _low_:   # or it is for the ground, which is near
-		var n := _wall if gait.mode() == NativeGait.WALL else _beside_wall(); var v: Vector3 = gait.kick(vel, n) if n else vel; if v != vel: vel = v; Sfx.play("cloth", pos); w.fx.burst("step", pos - n * _gap); return
+	if not bound and not _heavy and not launched and vel.y * float(Data.GAIT.early) + pos.y > _low_:   # or it is for the ground, which is near
+		if may:
+			var n := _wall if gait.mode() == NativeGait.WALL else _beside_wall(); var v: Vector3 = gait.kick(vel, n) if n else vel; if v != vel: vel = v; Sfx.play("cloth", pos); w.fx.burst("step", pos - n * _gap); return
+		if vel.y * float(Data.GAIT.early) + pos.y > water():   # over water a press on the way in is for the leap out of it
+			if gait.may_air(): vel = gait.air_jump(vel); Sfx.play("cloth", pos); w.fx.burst("step", pos); return
+			if not gait.aired(): w.hud.gasps()
 	gait.want()
 func _left() -> void: grounded = false; Sfx.play("cloth", pos)
 func _dash() -> void:
 	var wd := wish(); if swims: _surge(wd)
 	else: vel = gait.dash(vel, wd if wd.length() > 0.1 else -fwd(), grounded)
-	dodge_t = Data.GAIT.dash_time; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
+	dodge_t = Data.GAIT.unhurt; act = 0; Sfx.play("cloth", pos); Sfx.play("swing", pos, 0.35, 0.8); if grounded and not swims: w.fx.burst("land", pos)
 ## A blow carries you forward, but nobody gets faster than a run by hitting the air.
 func _lunge(by: float) -> void: vel += fwd() * clampf(RUN + 1.4 - vel.dot(fwd()), 0.0, by)
 
@@ -495,7 +510,7 @@ func _aside(from: Vector3, by: Vector3) -> Vector3: return _past(feet.by(from, b
 ## On land too steep to stand on. Who comes fast or through the air meets it as a face, who walks climbs it slowly.
 func _steep(was: Vector3, to: Vector3, o: Vector4, f: float, h: float) -> void:
 	var nat: NativeTerrain = w.terrain.nat; var out := Vector3(o.x, 0, o.z).normalized(); var hv := Vector3(vel.x, 0, vel.z)
-	if grounded and dodge_t <= 0.0 and hv.length() < maxf(Data.GAIT.surf_from, _best_ + 1.0) and not (hv.length() > Data.GAIT.slide_from and not _heavy and held("sneak")):
+	if grounded and not gait.dashing() and hv.length() < maxf(Data.GAIT.surf_from, _best_ + 1.0) and not (hv.length() > Data.GAIT.slide_from and not _heavy and held("sneak")):
 		var tan_ := sqrt(1.0 - o.y * o.y) / o.y; var into := -hv.dot(out); var most := _best_ / (1.0 + 1.1 * tan_)
 		if into > most: var back := out * (into - most); vel += back; to = _aside(to, back * h); f = surface(to)[0]
 		_low_ = f - sink; if to.y - _low_ > minf(0.45, STICK * h): grounded = false; pos = to; return
@@ -520,25 +535,26 @@ var _best_ := WALK           ## how fast the legs go now
 const PANE := 0.15           ## metres from the edge of its tile to the face of such a wall
 func panel(at: Vector3, d: Vector3) -> float: var x := at.x if d.x else at.z; var gap := absf((floorf(x * 0.5) + (1.0 if d.x + d.z > 0.0 else 0.0)) * 2.0 - x); return maxf(gap - PANE, 0.0) if w.fac.wall(at + Vector3.UP, at + Vector3.UP + d * (gap + 0.05), false) else INF
 ## The way out of the nearest wall within reach of a body in the air, or ZERO: rooms as squarely as they stand, buildings as they look, cliffs rounded.
-## aside: only what one could run along.
-func _beside_wall(aside := false) -> Vector3:
-	var far: float = Data.GAIT.reach; var best := Vector3.ZERO; _gap = far; var hv := Vector3(vel.x, 0, vel.z).normalized(); if feet.loose: return best
+## aside: only what one could run along. hands: what they hold on to, which may be narrower and less steep.
+func _beside_wall(aside := false, hands := false) -> Vector3:
+	var far: float = Data.GAIT.climb_reach if hands and clings() else Data.GAIT.reach; _rock = false; var best := Vector3.ZERO; _gap = far; var hv := Vector3(vel.x, 0, vel.z).normalized(); if feet.loose: return best
 	if not w.fac.shell.is_empty(): for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		if aside and absf(hv.dot(d)) > 0.8: continue
 		var gap := panel(pos, d); if gap < _gap: best = -d; _gap = gap
-	var s: Vector3 = solid.beside(pos, _gap); var n := Vector3(s.x, 0, s.z); if s and not (aside and absf(hv.dot(n)) > 0.8): best = n; _gap = s.y
-	var o: Vector4 = w.terrain.nat.wall(pos, far, Data.GAIT.ramp); if o.w > 0.0 and o.y < _gap: best = Vector3(o.x, 0, o.z); _gap = o.y
+	var s: Vector3 = solid.hold(pos, _gap) if hands else solid.beside(pos, _gap); var n := Vector3(s.x, 0, s.z); if s and not (aside and absf(hv.dot(n)) > 0.8): best = n; _gap = s.y
+	var o: Vector4 = w.terrain.nat.wall(pos, far, Data.GAIT.climb_to if hands else Data.GAIT.ramp); if o.w > 0.0 and o.y < _gap: best = Vector3(o.x, 0, o.z); _gap = o.y; _rock = true
 	return best
+var _rock := false           ## it is land and not built
 ## How high the roof of a room over that place is, for whoever is below it. Buildings: `NativeSolid.head`.
 func _ceiling(p: Vector3) -> float:
-	if w.fac.shell.is_empty(): return INF
+	if w.fac.shell.is_empty() or Data.below(p.x): return w.terrain.nat.ceiling(p.x, p.z)
 	var r: Factory.B = w.fac.piece(Factory.tile(p), 1); return r.level + Data.ROOM_H if r and p.y + 0.55 < r.level + Data.ROOM_H else INF
 ## The same with whatever hangs or stands there.
 func _above(p: Vector3) -> float: return minf(_ceiling(p), solid.head(p))
 ## Does what you go towards end so near above the feet that you climb over it? pressed: with a jump, else only in the air or while the key is held.
 func _climbs(wd: Vector3, pressed := false) -> bool:
 	if bound or launched or wd.length() < 0.1 or gait.mode() == NativeGait.SURF and not grounded or (grounded or swims) and not pressed and not held("jump"): return false
-	var way := wd.normalized(); if gait.mode() == NativeGait.WALL and way.dot(_wall) > -0.7: return false
+	var way := wd.normalized(); if (gait.mode() == NativeGait.WALL or clings()) and way.dot(_wall) > -0.7: return false
 	for far: float in [0.45, 0.85]:
 		var q := pos + way * far; var top: float = solid.ground(Vector3(q.x, pos.y + Data.GAIT.vault.y, q.z), 0.0).x
 		if not w.fac.shell.is_empty():
@@ -550,7 +566,7 @@ func _climbs(wd: Vector3, pressed := false) -> bool:
 		to.y = s[0] if s[0] > top - 0.3 else top + 0.02; if minf(_above(pos), minf(_above(q), _above(to))) < to.y + TALL or w.fac.wall(Vector3(pos.x, to.y + 0.3, pos.z), to + Vector3.UP * 0.3): continue
 		var k := inverse_lerp(Data.GAIT.vault.x, Data.GAIT.vault.y, rise); var hv := Vector3(vel.x, 0, vel.z); if hv.dot(way) < Data.GAIT.vault_out: hv = way * float(Data.GAIT.vault_out)
 		var bend := 1.5; if not _free(pos, to, bend): bend = 3.0; if not _free(pos, to, bend): continue   # straight over it, or up first and then over
-		_over = [pos, to, 0.0, lerpf(Data.GAIT.vault_time.x, Data.GAIT.vault_time.y, k), hv, pos, bend]; swims = false; gait.forget(); Sfx.play("cloth", pos); return true
+		_over = [pos, to, 0.0, lerpf(Data.GAIT.vault_time.x, Data.GAIT.vault_time.y, k), hv, pos, bend]; swims = false; gait.let_go(); gait.forget(); Sfx.play("cloth", pos); return true
 	return false
 ## Where a body that climbs from a to b is after that part of the time. bend: how much later it goes over than up.
 static func _arch(a: Vector3, b: Vector3, k: float, bend: float) -> Vector3: var q := a.lerp(b, pow(k, bend)); q.y = lerpf(a.y, b.y, sin(k * PI * 0.5)); return q
@@ -562,6 +578,44 @@ func _vault(dt: float) -> float:
 	var by := minf(dt, o[3] - o[2]); o[2] += by; var k: float = o[2] / o[3]; var a: Vector3 = o[0]; var b: Vector3 = o[1]; pos = _arch(a, b, k, o[6]); pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z)); o[5] = pos; vel = o[4]; grounded = false; dodge_t = maxf(0.0, dodge_t - by); _low_ = pos.y
 	if k >= 1.0: _over = []; pos = b; var f: float = surface(pos)[0]; grounded = pos.y - f < 0.05; _low_ = f; _built = true; vel = gait.touch(vel, Vector3.UP, _ask()) if grounded else vel; Sfx.play("step_rock", pos, 0.5)
 	return by
+# ---------------------------------------------------------------- hand over hand
+## On a wall too high to get over in one go. Rock takes you as you walk into it, what is built when you jump at it and hold the key.
+func clings() -> bool: return gait.mode() == NativeGait.CLIMB
+## Do the hands have hold of a wall, or get it now?
+func _grips(wd: Vector3) -> bool:
+	if clings(): return true
+	if wd.length() < 0.5 or _heavy or bound or launched or swims or _built and grounded or act or lmb or rmb or build != "" or removing or gait.dashing() or do_t > 0.0 or kneel_t > 0.0 or held("sneak"): return false
+	var way := wd.normalized()
+	_out_by = 0.45
+	if grounded:
+		var o: Vector4 = w.terrain.nat.wall(pos, Data.GAIT.reach, Data.GAIT.climb_from); if o.w == 0.0 or way.x * o.x + way.z * o.z > -0.7 or w.terrain.height(pos.x - o.x * 1.2, pos.z - o.z * 1.2) < pos.y + Data.GAIT.climb_tall or solid.beside(pos, o.y): return false
+		_wall = Vector3(o.x, 0, o.z); _rock = true
+	else:
+		if gait.mode() not in [NativeGait.AIR, NativeGait.WALL] or vel.y > Data.GAIT.climb_catch or not held("jump") or pos.y - surface(pos)[0] < 0.2: return false
+		_wall = _beside_wall(false, true); if _wall == Vector3.ZERO or way.dot(_wall) > -0.7: return false
+	if _rock and Data.below(pos.x) or not gait.grab(_rock): return false   # the rock of the caverns is there to be dug
+	grounded = false; _climbed = held("jump"); drop_work(); Sfx.play("cloth", pos); return true
+var _reached := 0.0          ## metres since the last hold
+var _out_by := 0.45            ## metres from the wall. Under a ledge the body hangs out as far as the arms go, to get past it
+## A part of the way along a wall. -> the seconds until that was over.
+func _climb(dt: float, wd: Vector3) -> float:
+	var n := maxi(1, ceili(dt * 120.0 - 0.01)); var h := dt / n; _wall = _beside_wall(false, true)
+	for i in n:
+		if _wall == Vector3.ZERO or _heavy or bound or held("sneak"): gait.let_go(); return h * i
+		var into := -wd.dot(_wall); var side := wd + _wall * into; if side.length() < absf(into) * 0.6: side = Vector3.ZERO; into = wd.length() * signf(into)   # who looks a little aside still goes straight up
+		var was := pos; var rock := _rock; var out := _wall
+		if rock: var o: Vector4 = w.terrain.nat.face(pos.x - _wall.x * _gap, pos.z - _wall.z * _gap); out = Vector3(o.x, o.y, o.z)   # up along the rock, which leans
+		vel = gait.climb(h, vel, out, side + (Vector3.UP - out * out.y).normalized() * into, held("run"), rock)
+		if not clings(): w.hud.gasps(); return h * i
+		_go(gait.way() - _wall * clampf((_gap - _out_by) * minf(h * 14.0, 1.0), -3.0 * h, 3.0 * h), h)
+		var stuck: bool = into > 0.3 and pos.y - was.y < gait.way().y * 0.3; _out_by = move_toward(_out_by, 0.95 if stuck else 0.45, h * (2.0 if stuck else 0.6))
+		if grounded:
+			if into <= 0.0: return h * (i + 1)
+			grounded = false; gait.grab(true)   # past a ledge under the feet, or off the ground
+		_wall = _beside_wall(false, true)
+		if _wall == Vector3.ZERO and not (rock and pos.y - w.terrain.height(pos.x, pos.z) < 1.2): pos = was; vel = Vector3.ZERO; _wall = _beside_wall(false, true)   # there is nothing to hold on to. Where rock gets less steep the feet take over
+		_reached += pos.distance_to(was); if _reached > 0.8: _reached = 0.0; Sfx.play("step_rock", pos, 0.25)
+	return dt
 var _dust := 0.0             ## metres since the last cloud
 ## What a slide leaves behind.
 func _scrape(dt: float, sand: bool) -> void:
@@ -628,7 +682,8 @@ func _touch(at: Vector3) -> void:
 func _ended(at: Vector3) -> void: launched = false; Net.send("landed", [Vector2(at.x - air_from.x, at.z - air_from.z).length()])
 ## Where hips and chest turn to.
 func _face(dt: float, wd: Vector3) -> void:
-	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd(); if face == wd and ground_speed > 1.0 and gait.mode() >= NativeGait.SLIDE: face = vel / ground_speed   # a slide, a ramp, a wall: the way one goes
+	ground_speed = Vector2(vel.x, vel.z).length(); if clings(): body_yaw = lerp_angle(body_yaw, atan2(_wall.x, _wall.z), 1.0 - exp(-dt * 14.0)); return
+	var face := wd if act == 0 and not rmb and not lmb else fwd(); if face == wd and ground_speed > 1.0 and gait.mode() >= NativeGait.SLIDE: face = vel / ground_speed   # a slide, a ramp, a wall: the way one goes
 	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 20.0))
 	elif seeing():   # standing: the hips follow once the eyes have gone far enough
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 0.7: turning = true
@@ -662,7 +717,7 @@ func slid(from: Vector3, mv: Vector3) -> Array: return _past(KeepWalls.body(w.te
 ## Round what grows and stands about.
 func _past(r: Array) -> Array:
 	var at: Vector3 = r[0]; var free: Vector3 = r[1]; var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); for f: Feature in w.features.values(): past = f.round(past, 0.30)
-	return [Vector3(clampf(past.x, -EDGE, EDGE), at.y, clampf(past.y, -EDGE, EDGE)), free]
+	past = w.terrain.nat.hem(past, EDGE); return [Vector3(past.x, at.y, past.y), free]
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
@@ -702,8 +757,9 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	if _dash_wanted and not _bound(): _dash_wanted = false; command("roll")
 	var a := 0; var mining := false
 	if act: a = act
-	elif dodge_t > 0.0: a = Figures.DODGE
 	elif _over: a = Figures.VAULT
+	elif gait.dashing(): a = Figures.DODGE
+	elif clings(): a = Figures.CLIMB
 	elif not grounded and gait.mode() == NativeGait.AIR and stands() and (drop > 0.7 or launched or not (rmb and weapon == 1) and (vel.y > 2.0 or anim & 31 == Figures.FALL)): a = Figures.FALL   # from the push off until the feet touch down
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
 	elif lmb and weapon == 1 and build == "" and lmb_t > 0.20: a = Figures.WIND   # held for the slow blade: others see it coming
@@ -928,6 +984,7 @@ func _camera(dt: float) -> void:
 		elif anim & 31 in [Figures.CARRIED, Figures.FLOAT]: neck.y = maxf(neck.y, 0.12 if on < 0 else 0.42)   # with the head up, or there is only the back of whoever carries you, or your own chest
 		elif anim & 31 == Figures.SLIDE: neck = Vector3(clampf(neck.x, -0.4, 0.4), clampf(neck.y, 0.6, 0.95), clampf(neck.z, -0.4, 0.4))   # low over the ground
 		elif absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
+		if clings(): neck -= fwd() * 0.17   # the head leans back from the rock, so that the hands are seen
 		_eye = NativeFigures.head(_eye, neck, dt); var root := focus if not only and focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, maxf(w.terrain.height(own.x, own.z), w.fac.water - 0.07) + 0.25)
 		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
@@ -970,7 +1027,7 @@ func _dry(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), w.fac
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
 	var far: float = KeepWalls.reach_at(w.terrain, from, back, solid.reach(from, back, step * 12.0 + 0.3)) - 0.29
-	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
+	for i in 12: var n := from + back * step * (i + 1); if step * (i + 1) > far or surface(n, 0.0)[0] + 0.35 > n.y or not overview and w.terrain.nat.ceiling(n.x, n.z) < n.y + 0.3 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2

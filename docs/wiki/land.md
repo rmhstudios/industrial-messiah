@@ -17,7 +17,6 @@ Every place has its own share of life. Above 65 % you get all that living land g
 | [Fields, vines, bees, sheep](farming.md) | Grow | Bear nothing |
 | Dew lilies, wind flowers | 20 % more | 20 % less |
 | Emptied manna fields | Come back 25 % faster | |
-| Your water | The sun takes half as much | By day you thirst in the shade and on rock too |
 | Your health | 1 more a second, even right after a blow | |
 | Pilgrim shrine | 10 [pilgrims](pilgrims.md) | 5 |
 | Streams | | Thorns grow over them |
@@ -48,7 +47,7 @@ Thorns grow only over streams on withered land. A stream under thorns runs at ha
 
 - One more grows every 4 minutes for each 100 streams that lie on withered land, and never over more than 6 % of them. Fewer than 17 such streams get none.
 - None grow in a closed room, with floor, roof, walls and a door.
-- One blow of a sword or of the tool clears one, a jawbone three at once.
+- One blow of a sword or of the tool clears one, a jawbone three at once. Face it from up to 2.6 m away, or stand on it and look anywhere. Of several the nearest goes first.
 - A balm of Gilead with power clears all within 24 m.
 
 ## Rivers
@@ -57,7 +56,6 @@ About 7.5 % of the open ground lies under water.
 
 - Wading slows you, by up to 42 % where it is 1 m deep. The current pushes you along.
 - In more than 1.25 m you [swim](movement.md#swimming) and can dive. The deepest place of a garden has 6 to 7 m of water.
-- A river does not fill your water. The cottage does, and so does a dew lily within 9 m. See [Staying alive](staying-alive.md).
 - [Golden tracks](chariots.md) cannot lie in water, and beasts keep out of it.
 - Two of the [plagues](plagues.md) are ended at the water.
 

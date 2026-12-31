@@ -67,7 +67,7 @@ func _init(s := 1) -> void:
 	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
 	if _soon and _soon[0] == s: nat = _soon[1]; _soon = []
 	nat.generate.callv(_plan(s))
-	_place_ores()
+	_place_ores(); _place_seams()
 	landmarks = {
 		peak = nat.peak(), duck = outposts[4] + Vector2(40, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
@@ -128,6 +128,18 @@ func _place_ores() -> void:
 		var d: Vector2 = outposts[e].normalized().orthogonal() * 20.0
 		ores.append({item = "ore_fe", pos = (outposts[e] + d).snapped(Vector2(2, 2)), r = 7.0})
 		ores.append({item = "ore_cu", pos = (outposts[e] - d).snapped(Vector2(2, 2)), r = 7.0})
+
+## Seams in the caverns, at the foot of the walls of the larger halls and nowhere near each other: by turns sapphire and onyx.
+func _place_seams() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = seed * 11 + 9; var halls := Array(nat.halls()); halls.sort_custom(func(a, b): return a.y > b.y); var i := 0
+	while i < Data.CAVERN.seams:
+		var h: Vector3 = halls[i % halls.size()]; var best := Vector2.INF; var most := -INF
+		for k in 24:
+			var q := (Vector2(h.x, h.z) + Vector2.from_angle(r.randf() * TAU) * h.y * r.randf_range(0.55, 0.85)).snapped(Vector2(2, 2)); var free := 0
+			for a in 9: free += int(nat.hollow(Vector2i(floori(q.x * 0.5) - 1 + a % 3, floori(q.y * 0.5) - 1 + a / 3)))
+			var apart := INF; for o in ores: apart = minf(apart, o.pos.distance_to(q))
+			var v := free + minf(apart, 14.0); if v > most: most = v; best = q
+		ores.append({item = ["sapphire", "onyx"][i % 2], pos = best, r = 5.0}); i += 1
 
 func ore_at(p: Vector2) -> String:
 	for o in ores:

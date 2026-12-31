@@ -45,6 +45,9 @@ def seller():
         bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-1 if high else 15.5), plane_no=(0,0,1), clear_outer=True); b.to_mesh(o.data); b.free()
     for x, y, z, q, m in ((0,.4,15.6,2.6,'dawn'),(-2.6,.2,16.4,2.5,'cloud'),(2.7,.0,16.6,2.4,'cloud'),(.3,-.6,18.0,2.9,'cloud'),(-4.7,-.4,16.0,1.6,'cloud'),(4.8,-.6,16.2,1.5,'cloud')):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=q, location=(x,y,z)); o = bpy.context.object; o.scale = (1,1,.85); o.data.materials.append(mat(m)); bpy.ops.object.shade_smooth()
+def temple():
+    """The house as it stands in the end: all seven stages, not the bare site."""
+    for m in ['temple'] + ['temple%d' % k for k in range(1, 8)]: bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
 def harbour():
     """The quay without its feet in the water."""
     import bmesh
@@ -64,20 +67,6 @@ def gear(n):
     elif n == 'gear_blade3':   # it burns: tongues of coral behind tongues of gold
         def fire(m, y, w, h, s): flat(m, [(-.06,.0)] + [q for k in range(6) for q in ((-w*(.55+.45*math.sin(.5+k*.52)), .06+k*.155*h), (-w*(.98+.55*math.sin(.7+k*.5))-.03*s, .24+k*.155*h))][:-1] + [(.02*s,1.18*h)] + [q for k in range(5,-1,-1) for q in ((w*(.98+.55*math.sin(.7+k*.5))+.03*s, .19+k*.155*h), (w*(.55+.45*math.sin(.5+k*.52)), .02+k*.155*h))] + [(.06,.0)], .02, (0,y,0), 0)
         fire('copper', -.05, .17, 1.10, 1); fire('hull', -.025, .125, 1.0, -1); sword('white', .92)
-    elif n.startswith('gear_bag'):   # a goatskin with a wooden stopper. The larger ones are fuller, bound with bronze, then with gold and blossoms
-        t = int(n[8:] or 1); w = {1: 1.0, 2: 1.20, 3: 1.38}[t]; P = [(.02,0),(.20,.03),(.31,.14),(.34,.30),(.30,.48),(.19,.66),(.10,.78),(.075,.88),(.02,.89)]; wide = lambda z: next((a+(b-a)*(z-y0)/(y1-y0) for (a, y0), (b, y1) in zip(P, P[1:]) if y0 <= z <= y1), .02)*(w if z < .7 else 1.0)
-        M.lathe('leather', U, [(r*(w if z < .7 else 1.0), z) for r, z in P], 30); M.lathe({1: 'gild', 2: 'bronze', 3: 'gilt'}[t], (0,0,.80), [(.085,0),(.105+.012*t,.02),(.105+.012*t,.06),(.08,.08)], 20); M.lathe('barkwhite' if t == 1 else 'bronze' if t == 2 else 'gilt', (0,0,.88), [(.05,0),(.055,.07),(.075,.09),(.075,.14),(.02,.16)], 16)
-        M.tube('cloth2', [(.09,0,.84),(.40*w,0,.86),(.58*w,0,.58),(.50*w,0,.24),(.30*w,0,.14)], .026+.004*t, 9)
-        if t == 1: [M.box('cloth2', (.335*math.cos(q*.16-1.85)*.99,-.0+.335*math.sin(q*.16-1.85)*.99,.30+.02*(q%2)), (.03,.03,.09), (1,1), (0,0,math.degrees(q*.16-1.85)), .006) for q in range(5)]
-        else:
-            metal = 'bronze' if t == 2 else 'gilt'
-            for z in (.17, .47): M.lathe(metal, (0,0,z), [(wide(z-.035)*1.03,-.035),(wide(z)*1.07,0),(wide(z+.035)*1.03,.035)], 30)
-        if t == 3:
-            for k in range(6): a = k*math.pi/3+.35; M.tube('gilt', [(wide(z)*1.04*math.cos(a), wide(z)*1.04*math.sin(a), z) for z in (.17,.24,.32,.40,.47)], .012, 7)
-            for x, y, z in ((-.10,.40,.62),(-.27,.34,.50),(.08,.37,.66)):
-                for k in range(5): a = k*math.tau/5; M.ball('rose', (x+.055*math.cos(a), y, z+.055*math.sin(a)), .046, (1,.45,1), 10)
-                M.ball('gilt', (x,y+.04,z), .032, seg=10)
-        M.lathe('water', (.16,.36*w,-.06), [(.002,.0),(.055,.03),(.065,.07),(.045,.13),(.002,.22)], 16)
     elif n == 'gear_shield':   # a halo: the ring, a finer one in it, and rays that make a cross
         for r, w in ((.44,.030),(.36,.013)): M.tube('gild', [(r*sin_(k*7.5),0,r*cos_(k*7.5)) for k in range(49)], w, 10)
         for k in range(24): a = k*15; l = .24 if k % 6 == 0 else .13 if k % 3 == 0 else .07; w = .040 if k % 6 == 0 else .022; flat('halo', [(q*cos_(a)+r*sin_(a), r*cos_(a)-q*sin_(a)) for q, r in ((-w,.50),(w,.50),(w*1.2,.50+l*.35),(0,.50+l),(-w*1.2,.50+l*.35))][::-1], .02, (0,.01,0), .003)
@@ -87,6 +76,11 @@ def gear(n):
         for q in range(7): z = .36-q*.082; M.box('white', (.115-.008*q+(.045 if q == 0 else .015 if q == 1 else 0),0,z), (.13-.006*q,.085,.066), (1,1), (0,4*q-10,0), .016)
         for q in range(3): M.box('white', (.150-.010*q,0,-.495-.046*q), (.10,.05,.036), (1,1), (0,28+10*q,0), .012)
         M.tube('leather', [(-.012-.022*q/8,0,-.40+q*.034) for q in range(9)], .112, 16); [M.tube('cloth2', [(-.013-.020*q/4+.118*cos_(k*15),.118*sin_(k*15),-.38+q*.058+.012*sin_(k*15)) for k in range(25)], .012, 7) for q in range(5)]
+    elif n == 'gear_ephod':   # Exodus 28: a breastplate with twelve stones between two onyx clasps
+        flat('sail', [(-.44,-.56),(.44,-.56),(.40,.42),(.24,.62),(-.24,.62),(-.40,.42)], .06, (0,-.05,0), .02); flat('gild', [(-.34,-.36),(.34,-.36),(.34,.38),(-.34,.38)], .05, (0,.01,0), .015); flat('scarlet', [(-.46,-.56),(.46,-.56),(.46,-.46),(-.46,-.46)], .08, (0,-.04,0), .01)
+        for r in range(4):
+            for c in range(3): M.ball(('water','lilac','copper','stem')[(r*2+c) % 4], ((c-1)*.21,.045,.28-r*.18), .075, (1.1,.6,.95), 12)
+        for s in (-1,1): M.ball('dark', (s*.31,.03,.56), .10, (1,.6,1), 14); M.lathe('gild', (s*.31,-.01,.56), [(.10,-.03),(.13,0),(.10,.03)], 18, rot=(90,0,0)); M.tube('gild', [(s*.31,.03,.47),(s*.335,.04,.42),(s*.32,.04,.37)], .016, 6)
     elif n == 'gear_bells':   # three on their ring, see eden.py
         from eden import jingle; jingle(M, 6)
     else:   # a shepherd's crook
@@ -198,6 +192,7 @@ for n in sys.argv[1:]:
     elif n == 'cord': cord(); s = bpy.context.scene
     elif n == 'feast': feast(); s = bpy.context.scene
     elif n == 'seller': seller()
+    elif n == 'temple': temple()
     elif n == 'harbour': harbour()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene

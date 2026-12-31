@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd Data.TECHS Data.PSALMS Data.PSALM_GROWTH Data.GEAR Data.CREWS Data.GOALS -->
 # Research
 
 Research opens buildings, recipes, vehicles and gear for the whole crew. It is bought with talents and goods and takes no time.
@@ -14,7 +14,7 @@ Research opens buildings, recipes, vehicles and gear for the whole crew. It is b
 
 ![The scriptorium: jars full of scrolls, an open book and rings of gold round a basin](img/scriptorium.jpg)
 
-Anywhere else, or while something is missing, the card says *Set goal*. It stands on everybody's screen with what is still missing. The crew has one goal, and anyone can change or drop it.
+Anywhere else, or while something is missing, the card says *Set goal*, see [Goals](#goals).
 
 Learning a building does not pay for it, and gear and vehicles still have to be made or bought at their station:
 
@@ -24,6 +24,21 @@ Learning a building does not pay for it, and gear and vehicles still have to be 
 | Ark | Manna harvester | [Harvesters](harvesters.md) |
 | Carpenter's shop | Tempered blade, dew lilies, halo, shepherd's crook or flaming sword | [Gear](#gear) |
 | Landing flower | Wheel of eyes, Behemoth or Leviathan | [Wheels of eyes and giants](giants-and-flight.md) |
+
+## Goals
+
+A goal stands on everybody's screen with what is still missing for it. The crew lines up to 8 of them: the first one is shown in full, the next ones by name.
+
+| Goal | Where you set it | Reached when |
+|---|---|---|
+| Research | *Set goal* on its card | somebody learns it |
+| A building | the flag on its card in the build menu (B), with a controller X | somebody builds one |
+| A vehicle | *Set goal* under *Fleet* in the market, at the ark or at the landing flower | somebody buys one |
+
+- The next goal moves up by itself. All of them stand on top of the research window: *First* moves one to the front, *Drop* takes it out. Anyone in the crew can do that.
+- You can set a goal before you have the rank or the research for it. The card then says what comes first.
+- What all goals take stays in your stores when you sell with [*All*](trade.md#what-is-not-for-sale).
+- With a large interface on a small screen the goals show only in the research window while the guide is up.
 
 ## Crews pay more
 

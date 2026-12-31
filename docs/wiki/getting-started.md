@@ -73,7 +73,7 @@ Some things can only be done beside the right building. Elsewhere the window sho
 | Carpenter's shop | make your own gear. Every player makes their own |
 | Landing flower | buy [wheels of eyes and giants](giants-and-flight.md) |
 
-You can read about research anywhere. Away from the scriptorium the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing.
+You can read about research anywhere. Away from the scriptorium the button becomes *Set goal*: it pins to the screen what the crew is saving for and what is still missing. Buildings and vehicles can be [goals](research.md#goals) too.
 
 ## When a machine stands still
 

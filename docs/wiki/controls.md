@@ -148,6 +148,7 @@ When taking down, A or RT removes and B or LT ends.
 |---|---|
 | D-pad or left stick | move, change a slider or option |
 | A, B | choose, back |
+| X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
 | LB, RB | tabs |
 | LT, RT | next window |
 | Right stick | scroll. On the map it zooms and the left stick moves |

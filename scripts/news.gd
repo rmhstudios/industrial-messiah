@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
+		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
 		["A raid waits for you", "To save and open the world again no longer ends it."],
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],

@@ -15,8 +15,9 @@ while True:
             back[w].sendto(d,b)
         else: front.sendto(d,[k for k,v in back.items() if v is s][0])
 PY
-guest() { exec timeout -s KILL "$1" $G --headless --path . --max-fps 30 -- --nosave --join 127.0.0.1:$((P + 1)) --name Guest "${@:2}" > "$D/g.log" 2>&1; }
-(guest 9) & (guest 9 --password nope) & sleep 9.5; grep -q "has a password" "$D/s.log"; say $? "no password: turned away"; grep -q "Wrong password" "$D/s.log"; say $? "wrong password: turned away"
-! grep -q "goes on" "$D/s.log"; say $? "neither got in"; (guest 9 --password $W) & sleep 8; grep -q "goes on" "$D/s.log"; say $? "the right one gets in"
+guest() { exec timeout -s KILL "$1" $G --headless --path . --max-fps 30 -- --nosave --join 127.0.0.1:$((P + 1)) --name Guest "${@:2}" > "$D/g$RANDOM.log" 2>&1; }
+until_() { for i in $(seq 240); do grep -q "$1" "$D/s.log" && return; sleep 0.25; done; return 1; }   # a busy machine takes long to start a game
+(guest 90) & A=$!; (guest 90 --password nope) & B=$!; until_ "has a password"; say $? "no password: turned away"; until_ "Wrong password"; say $? "wrong password: turned away"
+sleep 2; ! grep -q "goes on" "$D/s.log"; say $? "neither got in"; kill $A $B; (guest 90 --password $W) & C=$!; until_ "goes on"; say $? "the right one gets in"
 [ -s "$D/wire" ] && ! grep -qa "$W" "$D/wire"; say $? "the word was never sent"; ! grep -qE "SCRIPT ERROR|handle_crash" "$D"/*.log; say $? "no errors"
-kill $SRV $PRX; wait 2>/dev/null; [ $R = 0 ] && { echo "PASSWORD OK"; rm -rf "$D"; } || echo "PASSWORD FAILED, logs: $D"; exit $R
+kill $C $SRV $PRX; wait 2>/dev/null; [ $R = 0 ] && { echo "PASSWORD OK"; rm -rf "$D"; } || echo "PASSWORD FAILED, logs: $D"; exit $R

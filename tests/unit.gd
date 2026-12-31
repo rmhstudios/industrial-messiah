@@ -5514,7 +5514,7 @@ func test_flood_archive() -> void:
 	ok(FileAccess.get_file_as_bytes(Saves.file("Eden before the flood")) == bytes and Saves.exists("Eden before the flood 2"), "a name that is taken stays whose it is"); var r := Saves.open("Eden before the flood 2"); ok(r.has("sim") and r.note == "" and r.sim.credits == 9.0 and r.sim.parts.flood.phase == 0 and r.sim.finished and r.sim.fac.count.get("hatch", 0) == 0, "the garden as it was, dry")
 	ok(Saves.open("Eden").sim.credits == 5.0, "the running save has its own name, and nobody wrote to it")
 	var dated := func(at: String, sec: int) -> void: OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(int(sys.argv[2]),)*2)", ProjectSettings.globalize_path(at), str(sec)])
-	var there := func(n: String) -> Array: return Saves.copies(n).map(func(q): return Saves.open(n, q.file).sim.credits)
+	var there := func(n: String) -> Array: return Saves.copies(n).map(func(q): return Saves._open(q.file).sim.credits)
 	var n := "Eden before the flood 2"; var on: Sim = r.sim; var w := Saves.new(); ok(w.claim(n), "played on"); var now := int(Time.get_unix_time_from_system())
 	for i in 24: dated.call(Saves.file(n), now + i * 90000 - 30 * 90000); on.credits = 100.0 + i; w.start(on, n); ok(w.finish() == "", "saved"); if i % 3 == 0: NativeSaves.pin(ProjectSettings.globalize_path(Saves.file(n)), ProjectSettings.globalize_path(Saves.shelf(n)))
 	w.release(); ok(there.call(n).has(9.0), "days of play and more kept on purpose than there is room for, and the garden before the flood is still there: %s" % [there.call(n)]); ok(there.call(n).size() < 24, "the others are thinned out"); ok(not there.call("Eden").has(5.0), "only that one")
@@ -5523,6 +5523,17 @@ func test_flood_archive() -> void:
 	var f := FileAccess.open(Saves.dir + "wall", FileAccess.WRITE); f.close(); var old := Saves.dir; Saves.dir += "wall/"; s.archive = func(n: String) -> String: return Saves.aside(s, n)
 	pour(s); ok(s.parts.flood.phase == 0, "nowhere to write: no rain"); Saves.dir = old
 	pour(s); ok(s.parts.flood.phase == 1, "there is room again"); OS.execute("rm", ["-rf", ProjectSettings.globalize_path(Saves.dir)])
+
+## Going back to the oldest save kept on purpose: the one it replaces is kept as well, and only so many are, but never at the cost of the one that was chosen.
+func test_chosen_copy_stays() -> void:
+	Saves.dir = "user://test_chosen_%d/" % OS.get_process_id(); var s := sim(); var w := Saves.new(); var n := w.fresh("Eden"); var now := int(Time.get_unix_time_from_system())
+	var at := func(p: String) -> String: return ProjectSettings.globalize_path(p)
+	for i in 6:
+		s.credits = 100.0 + i; w.start(s, n); ok(w.finish() == "", "saved"); OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(int(sys.argv[2]),)*2)", at.call(Saves.file(n)), str(now - 6000 + i * 1000)])
+		if i < 5: NativeSaves.pin(at.call(Saves.file(n)), at.call(Saves.shelf(n)))
+	var old := "%s%d-keep.sav" % [Saves.shelf(n), now - 6000]; ok(FileAccess.file_exists(old), "five are kept"); var r := Saves.open(n, old); ok(r.has("sim") and r.sim.credits == 100.0, "the oldest of them opens")
+	ok(FileAccess.file_exists(old), "and is still there, for nothing of it is saved anew yet"); ok(FileAccess.file_exists("%s%d-keep.sav" % [Saves.shelf(n), now - 1000]), "so is the one it replaces"); ok(Saves.copies(n).filter(func(q): return "-keep" in q.file).size() == 5, "another one went"); w.release()
+	OS.execute("rm", ["-rf", at.call(Saves.dir)])
 
 func test_flood_agree() -> void:
 	var s := ended(); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])

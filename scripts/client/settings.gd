@@ -16,7 +16,7 @@ const DEFS := {
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
-	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "Up to four times as many pictures from the same graphics card. Best from 40 fps up without it."],
+	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "More pictures from the same graphics card. Pauses while they cannot come evenly, mostly on fast screens."],
 	swift = ["Low latency", "Display", "bool", false, [], [], "Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
@@ -71,7 +71,7 @@ const DEFS := {
 	update = ["Automatic updates", "Game", "bool", true, [], [], "300 to 450 MB each. A new version takes over with the next start."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
-	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
+	drawn = ["Drawn movement", "Game", "bool", false, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],   # called `twos` and on up to 0.6.1: people took it for a low frame rate. Under a new name it is off for everybody once
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
 	console = ["Developer console", "Game", "bool", true, [], [], "The key left of 1 opens it."],
@@ -170,9 +170,9 @@ func put(k: String, val) -> void:
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
-	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
+	elif not DEFS[k][1] in ["Game", "Controls"]: rests = false; _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true, by_hand := true) -> void:
-	preset = i; auto = auto and not by_hand
+	preset = i; auto = auto and not by_hand; rests = false
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
 	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
@@ -184,15 +184,21 @@ func apply() -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
 	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
 	if not temp:
-		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
+		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if made() > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
 	cap(); get_window().content_scale_factor = v.ui; RenderingServer.global_shader_parameter_set("strokes", strokes())
 	changed.emit()
 
 ## The picture of the world: the window itself, or with frame generation one of its own. `shown` pictures come from each one that is drawn, see Between.
 var scene: Viewport; var shown := 1; var world_ms := 0.0
+var rests := false   ## frame generation pauses while its pictures cannot come evenly, see Pace
+## `gen` as it is carried out now.
+func made() -> int: return 0 if rests else int(v.gen)
+func rest(x: bool, why := "") -> void:
+	if rests == x: return
+	rests = x; print("GEN rests: " + why if x else "GEN goes on"); apply()
 func view(vp: Viewport) -> void:
-	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto or v.gen > 0); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
 	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if up > 0 or auto else v.scale)
@@ -223,7 +229,7 @@ func _calmer(x: bool) -> void: calm = x; cap()
 func cap() -> void:
 	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
 	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
-	Engine.max_fps = 15 if away and v.bg and not temp else n; NativeSwift.tune(v.swift and v.gen == 0, Engine.max_fps)
+	Engine.max_fps = 15 if away and v.bg and not temp else n; NativeSwift.tune(v.swift and made() == 0, Engine.max_fps)
 
 ## Dynamic resolution. Every change makes the engine rebuild its screen buffers, which is a hitch of its own, so there are
 ## few steps and they are taken rarely. Judged by graphics time, because a slower processor is not helped by fewer pixels.

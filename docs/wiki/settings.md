@@ -42,7 +42,7 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | Display | **Render scale** | Resolution of the 3D world before upscaling. Lower is faster. |
 | Display | **Dynamic resolution** | Lowers render scale to hold the target frame rate. Always on with the automatic preset. |
 | Display | **Target frame rate** | Only for dynamic resolution. |
-| Display | **Frame generation** | Up to four times as many pictures from the same graphics card. Best from 40 fps up without it. |
+| Display | **Frame generation** | More pictures from the same graphics card. Pauses while they cannot come evenly, mostly on fast screens. |
 | Display | **Low latency** | Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on. |
 | Display | **Frame rate limit** |  |
 | Display | **V-Sync** |  |

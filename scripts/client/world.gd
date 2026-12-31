@@ -58,6 +58,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	servants = "res://scripts/client/features/servants.gd",
 	beckon = "res://scripts/client/features/beckon.gd",
 	ledger = "res://scripts/client/features/ledger.gd",
+	wonders = "res://scripts/client/features/wonders.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
@@ -165,6 +166,8 @@ func _opts() -> void:
 	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
+var road := []   ## the dry one through the water, as wide as it is seen: [bank, bank, metres to either side of its middle]. [] while there is none
+func dry(at: Vector3) -> bool: return not road.is_empty() and Wonders.between(road[0], road[1], Vector2(at.x, at.z), road[2])
 func feature(id: String) -> Feature: return features.get(id)
 func _tell_features() -> void: for f: Feature in features.values(): f.state(st.get("parts", {}).get(f.id, {}))
 ## What a feature offers there. `by` leads the use key back to it.

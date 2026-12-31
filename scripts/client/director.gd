@@ -43,7 +43,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
@@ -150,6 +150,7 @@ func start() -> void:
 	if a.shot == "carve": _carving(); return
 	if a.shot == "aloft": _aloft(); return
 	if a.shot == "plagues": _plagues(); return
+	if a.shot == "wonders": _wonders(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot == "mirror" and a.has("saint"): Settings.profile.look = Look.to_text(Look.saint(int(a.saint))); w.ents.dress(w.my_id)
@@ -1196,6 +1197,45 @@ func _plagues() -> void:
 		part.begin("locusts"); var m: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); part._fly(m, m); await step.call(1.0); await snap.call("map_locusts"); part.finish(false); part.begin("blood"); w.hud.map_zoom = 3.0; await step.call(1.0); await snap.call("map_blood"); part.finish(false)
 	get_tree().quit()
 
+## `--shot wonders`: the altar and what is called there, a row of pictures: `--only altar,road,rock,cloud,page`. Wants --hud x for the last one.
+func _wonders() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var f := w.feature("wonders"); var part: Wonders = s.parts.wonders; var crew_ := []; var only := String(a.get("only", "altar,road,rock,cloud,page")).split(",")
+	s.level = maxi(s.level, 5); s.raid_t = 1e9; s.techs.wonders = true
+	for i in 3: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn"][i]); q.guise = Look.any([8, 3, 5][i]); q.fair = true; q.pos = w.terrain.at(Vector2(9 + i, 47)); w.looks[2 + i] = q.guise; crew_.append(q)
+	var step := func(sec: float) -> void:
+		var e := t + sec; while t < e - 0.001: get_viewport().disable_3d = t < e - 0.14; for q in crew_: q.stamp = s.time; await get_tree().process_frame
+		get_viewport().disable_3d = false
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT wonders ", n)
+	var from := func(at: Vector3, to: Vector3, fov: float) -> void: p.control = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = fov; cam.look_at_from_position(at, to); w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true)
+	var eyes := func(at: Vector2, yaw: float, pitch: float) -> void: p.control = false; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(at); p.yaw = yaw; p.body_yaw = yaw; p.pitch = pitch; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true)
+	var call_ := func(k: String) -> void: s.players[1].pos = p.pos; part.called.erase(k); part.ready[k] = true; part.request(s.players[1], "wonder", [k, p.pos.x, p.pos.z, p.yaw])
+	w.hud.visible = o_hud(); await step.call(0.5); var altar: Factory.B = null
+	for i in 400: var q := Vector2i(Vector2.from_angle(i * 2.4) * (8.0 + i * 0.05)); if s.fac.can_place("altar", q, 0) == "": altar = s.fac.add("altar", q, 0); w.placed([altar.id, "altar", q, 0, altar.hp, "", ""], false); break
+	var home := w.terrain.at(altar.center())
+	if "altar" in only:
+		p.pos = home + Vector3(1.0, 0, 3.2); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.body_yaw = 0.3; altar.data.life = 1.0; from.call(home + Vector3(3.6, 2.6, 5.2), home + Vector3(0, 1.0, 0), 50.0); await step.call(1.0); await snap.call("altar")
+	if "road" in only:
+		var best := []; var yaw := 0.0; var foot := Vector2.ZERO
+		for i in 6000:
+			var q := Vector2.from_angle(i * 2.39996) * sqrt(i) * 9.0; if best or w.terrain.wet(q.x, q.y): continue
+			var y := i * 0.7; var l := Wonders.crossing(w.terrain, q, y); if l and l[0].distance_to(l[1]) > 24.0 and l[0].distance_to(l[1]) < 50.0 and l[0].distance_to(q) < 3.0 and w.terrain.level - w.terrain.height((l[0].x + l[1].x) * 0.5, (l[0].y + l[1].y) * 0.5) > 2.5: best = l; yaw = y; foot = q
+		var d: Vector2 = (best[1] - best[0]).normalized(); var side := d.orthogonal(); var len_: float = best[0].distance_to(best[1]); p.pos = w.terrain.at(foot); p.yaw = yaw; p.body_yaw = yaw; print("SHOT road ", best, " ", len_)
+		var hi := func(at: Vector2, up: float) -> Vector3: return Vector3(at.x, maxf(w.terrain.height(at.x, at.y), w.terrain.level) + up, at.y)
+		from.call(hi.call(best[0] - d * 7.0 + side * 5.0, 5.0), hi.call(best[0] + d * len_ * 0.4, -1.0), 65.0); await step.call(0.6); call_.call("waters"); await step.call(0.5); await snap.call("opens"); await step.call(2.0); await snap.call("open")
+		for i in 3: crew_[i].pos = w.terrain.at(best[0] + d * (len_ * (0.35 + 0.1 * i)) + side * (i - 1) * 1.4); crew_[i].yaw = yaw; crew_[i].moving = true
+		eyes.call(best[0] + d * len_ * 0.18, yaw, 0.05); await step.call(1.0); await snap.call("walk"); from.call(hi.call(best[0] + d * len_ * 0.5 - side * 22.0, 14.0), hi.call(best[0] + d * len_ * 0.5, -1.0), 60.0); await step.call(0.5); await snap.call("above")
+		var q: Vector2 = best[0] + d * len_ * 0.5 + side * 6.5; from.call(Vector3(q.x, w.terrain.height(q.x, q.y) + 1.0, q.y), Vector3(q.x, w.terrain.height(q.x, q.y) + 1.4, q.y) - Vector3(side.x, 0, side.y) * 5.0, 65.0); await step.call(0.5); await snap.call("under")
+		from.call(hi.call(best[0] - d * 7.0 + side * 5.0, 5.0), hi.call(best[0] + d * len_ * 0.4, -1.0), 65.0); part.on.waters.t = 0.3; await step.call(0.8); await snap.call("shuts"); await step.call(2.0); await snap.call("shut")
+	if "rock" in only:
+		var q := Vector2(60, 215); p.pos = w.terrain.at(q); p.yaw = 0.4; p.body_yaw = 0.4; call_.call("rock"); from.call(w.terrain.at(q) + Vector3(3.4, 2.0, 1.6), w.terrain.at(q + Wonders.way(0.4) * 3.5) + Vector3.UP * 1.1, 55.0); await step.call(0.7); await snap.call("rises"); await step.call(2.0); await snap.call("rock")
+	if "cloud" in only:
+		var q := Vector2(60, 215); p.pos = w.terrain.at(q); for i in 3: crew_[i].pos = w.terrain.at(q + Vector2(-2 + i * 2, -3 - i)); crew_[i].moving = false
+		call_.call("cloud"); from.call(w.terrain.at(q + Vector2(30, 48)) + Vector3.UP * 11.0, w.terrain.at(q) + Vector3.UP * 14.0, 60.0); await step.call(5.0); await snap.call("cloud"); eyes.call(q, 0.6, 0.15); await step.call(0.5); await snap.call("beneath")
+		s.clock = 0.93; w.st.clock = 0.93; w.sky.clock = 0.93; await step.call(0.6); await snap.call("beneath_night"); from.call(w.terrain.at(q + Vector2(30, 48)) + Vector3.UP * 11.0, w.terrain.at(q) + Vector3.UP * 14.0, 60.0); await step.call(0.5); await snap.call("night")
+	if "page" in only:
+		part.on = {}; part.called = {sun = s.day()}; part.ready = {waters = true}; s.storage.merge({glass = 900, canned = 40, fuel = 300, steel = 90}, true); p.pos = home + Vector3(1.0, 0, 3.2); w.hud.open("wonders"); await step.call(1.5); await snap.call("page")
+	get_tree().quit()
+
 ## `--shot bells`: somebody on broken steps behind a friend, by their own eyes and from outside, and the bells on several backs. `--only bench`: pressing them at the shop. `cloak`: on one that flies. Use --hud x.
 func _bells() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var f := w.feature("bells"); s.storage.plate = 90; var crew_ := []
@@ -1429,7 +1469,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

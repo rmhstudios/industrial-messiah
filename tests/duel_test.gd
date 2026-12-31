@@ -73,3 +73,27 @@ func test_duel_fray() -> void:
 	for i in 4: hit_(s, 3)
 	ok(f.fell == [[1, 2]] and D.kneels(2) and b.hp == Data.PLAYER_HP and b.deaths == 0, "yields, and it cost nothing: %s" % [f.fell]); hit_(s, 3); ok(f.fell.size() == 1, "nobody strikes who kneels"); run(s, Data.DUEL.kneel); ok(D.fray.is_empty(), "stands again")
 	s.trust = true; s.join(3, "Cid").pos = b.pos; s.request(1, "duel_hit", [2, 0, 1]); s.request(3, "duel_hit", [2, 0, 1]); s.request(2, "duel_took", [1, ""]); s.request(2, "duel_took", [3, ""]); ok(is_equal_approx(D.fray[2][0], 100.0 - 36.0 * Data.DUEL.harm), "two at once both count: %s" % [D.fray])
+
+## Two or three with *Blades* on beside a banner that lies where the first of them stands.
+func banner_(got: Array = []) -> Sim:
+	var s := pair_(got); s.join(3, "Cid").pos = s.players[2].pos; s.request(3, "blades", [true]); s.parts.bearer.lay(1, s.players[1].p2()); return s
+func test_bearer_taken() -> void:
+	var s := pair_(); var B: Bearer = s.parts.bearer; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]
+	s.request(2, "blades", [false]); B.lay(1, a.p2()); ok(B.house < 0, "not for one alone"); s.request(2, "blades", [true]); B.lay(1, a.p2()); ok(B.house == 1 and B.who == 0, "laid")
+	var o := a.pos; a.pos = o + Vector3(9, 0, 0); s.request(1, "bearer_take", []); ok(B.who == 0, "too far"); a.pos = o; s.request(2, "blades", [false]); s.request(2, "bearer_take", []); ok(B.who == 0, "not who opted out")
+	s.request(2, "blades", [true]); s.request(1, "bearer_take", []); ok(B.who == 1 and s.parts.duel._fray(a, b) == B and s.parts.duel._fray(b, a) == B and not s.may_fight(a, b), "borne: foes, and no duel")
+	B.lay(2, a.p2()); ok(B.house == 1 and B.who == 1, "one in the world"); s.join(3, "Cid").pos = b.pos; s.request(3, "blades", [true]); ok(s.parts.duel._fray(b, s.players[3]) == null, "the others are no foes")
+	for i in 4: hit_(s, 3, 2)
+	ok(B.who == 2 and s.parts.duel.kneels(1), "who struck them down bears it on"); run(s, 10.0); s.leave(2); ok(B.who == 0 and B.lie == Data.BEARER.lie, "falls with who leaves"); var had: float = B.time_left; run(s, 5.0); ok(B.time_left == had and had < Data.BEARER.time, "and its time waits")
+	s.request(1, "bearer_take", []); b = s.players[3]; a.vehicle = 99; s.tick(); ok(B.who == 0, "not into a vehicle"); a.vehicle = 0; run(s, Data.BEARER.lie + 0.2); ok(B.house < 0 and B.state().is_empty(), "nobody takes it: gone")
+func test_bearer_sash() -> void:
+	var got := []; var s := banner_(got); var B: Bearer = s.parts.bearer; s.request(1, "bearer_take", []); B.time_left = 0.5; run(s, 1.0)
+	ok(B.house < 0 and B.sash == {"Ada": [1, B.sash.Ada[1]]} and B.sash.Ada[1] > s.day() and B.state().sash == {"Ada": 1}, "the sash: %s" % [B.sash]); ok(got.any(func(g): return g[0] == "toast" and g[1][0].begins_with("Ada wears the sash")), "told")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.bearer.sash == B.sash, "saved"); t.parts.bearer.take({sash = {"Ada": [9, t.day()], "Bo": "x"}, banner = {house = 7}}); ok(t.parts.bearer.sash.is_empty() and t.parts.bearer.house < 0, "nothing unread")
+	s.days = B.sash.Ada[1]; B.second(); ok(B.sash.is_empty(), "withers: day %d" % s.day())
+func test_bearer_passed_on() -> void:
+	var s := sim(); s.join(1, "Abel", ABEL); s.join(2, "Eve", EVE); s.join(3, "Seth", "00000000000000cc"); s.raid_t = 1e9; s.worm_cd = 1e9; var B: Bearer = s.parts.bearer
+	for i in [2, 3]: s.players[i].pos = s.terrain.at(Vector2(30 + i * 2, 30)); s.request(i, "blades", [true])
+	B.lay(2, s.players[2].p2()); s.request(2, "bearer_take", []); B.time_left = 100.0
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2, 3])))); var T: Bearer = t.parts.bearer; ok(T.house == 2 and T.who == 0 and T.at == t.home() and T.time_left == 100.0, "lies at home: %s" % [T.keep()])
+	t.join(1, "Eve", EVE); run(t, 0.3); ok(T.who == 1, "and Eve bears it again")

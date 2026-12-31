@@ -17,7 +17,7 @@ func of(peer: int) -> Dictionary:
 	for d: Dictionary in duels: if peer in [d.a, d.b]: return d
 	return {}
 ## May the one strike the other, or ask them to? Behind `Sim.may_fight`.
-func may(by: Sim.P, on: Sim.P) -> bool: return s.rules.blades and by != on and _in.get(by.peer, false) and _in.get(on.peer, false) and _stands(by) and _stands(on)
+func may(by: Sim.P, on: Sim.P) -> bool: return s.rules.blades and by != on and _in.get(by.peer, false) and _in.get(on.peer, false) and _stands(by) and _stands(on) and not s.parts.bearer.bears(by.peer) and not s.parts.bearer.bears(on.peer)   # whoever bears a banner has other things to do
 func wants(peer: int) -> bool: return s.rules.blades and _in.get(peer, false)
 ## The part that lets the one strike the other though they have no duel, or null.
 func _fray(by: Sim.P, on: Sim.P) -> Part:

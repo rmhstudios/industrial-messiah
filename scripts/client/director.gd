@@ -1722,6 +1722,7 @@ func _ui() -> void:
 				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
 				s.covenant = was[0]; w.st.level = was[1]; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
+			elif q == "marks": w.feature("alerts").limits = {plate = [2000, -1], wire = [-1, 1000]}; Settings.profile.pins = ["plate", "wire", "sand"]; h.open("stores"); w.feature("alerts").limits.sand = [90000, 99999]
 			elif q == "map_damage": h.open("map")
 			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)

@@ -24,7 +24,20 @@ source_ 0.5.10; is "a number that is out already" "$(number)" "version=0.5.10 la
 source_ 0.5.11; is "one that somebody raised" "$(number)" "version=0.5.11 last=0.5.10 news=0.5.11 "
 : > "$T/published"; is "the very first" "$(number)" "version=0.5.11 last= news=0.5.11 "
 source_ x; tools/ci/version.sh > /dev/null 2>&1; is "no number at all" $? 1; source_ 0.5.5
-tools/ci/stamp.sh 0.5.11 latest > /dev/null; is "stamped" "$(grep -hE '^const VERSION|^config/version|^	\["[0-9nl]' scripts/data.gd project.godot scripts/news.gd | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" 	["latest", [ 	["0.5.5", [ '
+# The news: a repository whose tags hold more and more of the row "next", and a shallow copy of it as in CI
+news() { local i; printf 'class_name News\nconst ALL := [\n\t["next", [\n'; for i in "$@"; do printf '\t\t["%s", "It says \\"%s\\"."],\n' "$i" "$i"; done; printf '\t]],\n\t["0.5.5", [\n\t\t["Old", ""],\n\t]],\n]\n'; }
+G=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false -C "$T/repo"); git init -q "$T/repo"; "${G[@]}" config uploadpack.allowFilter true; mkdir -p "$T/repo/scripts"; cp -r tools "$T/repo/"; cp project.godot "$T/repo/"; cp scripts/data.gd "$T/repo/scripts/"
+save() { news "${@:2}" > "$T/repo/scripts/news.gd"; "${G[@]}" add -A; "${G[@]}" commit -q --allow-empty -m "$1"; [ "$1" = main ] || "${G[@]}" tag "$1"; }
+save v0.5.4 Never; save v0.5.6 Bread; save v0.5.7 Bread; save v0.5.10 Bread Wine Gone; save main Late Bread Wine Honey
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # git asks a folder for single files only if told to
+sorted() { rm -rf "$T/copy"; git clone -q --depth 1 "file://$T/repo" "$T/copy"; "$T/copy/tools/ci/stamp.sh" "$@" > /dev/null && grep -oE '^	+\["[^"]+"' "$T/copy/scripts/news.gd" | tr -d '\t["' | tr '\n' ' '; }
+is "news under the version they came with, late ones under the next" "$(sorted 0.5.11 0.5.11)" "0.5.11 Late Honey 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+is "stamped" "$(cd "$T/copy"; grep -hoE '^const VERSION := "[^"]*"|^config/version.*' scripts/data.gd project.godot | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" '
+is "or the latest" "$(sorted 0.5.10 latest)" "latest Late Honey 0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+is "word for word" "$(grep -c '^		\["Honey", "It says \\"Honey\\"."\],$' "$T/copy/scripts/news.gd")" 1
+save main Bread Wine; is "a version without news has no row" "$(sorted 0.5.11 0.5.11)" "0.5.10 Wine 0.5.6 Bread 0.5.5 Old "
+save main; is "nor has an empty one" "$(sorted 0.5.11 0.5.11)" "0.5.5 Old "
+save main Bread Bread; is "nothing twice" "$(sorted 0.5.11 0.5.11 2> /dev/null)" ""
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
 # The disk image: what goes in comes out again, read the way a Mac does. Empty stretches, dense ones and an end that is not a whole piece

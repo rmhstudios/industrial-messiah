@@ -231,7 +231,7 @@ func _level(p: Vector2) -> Vector2: return p if Data.below(p.x) == Data.below(w.
 const RADAR := 210.0   ## metres from the middle to the rim
 const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   ## its size, the paper round it, and its middle within the control
 func _draw_radar() -> void:
-	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw; var m: ShaderMaterial = disc.material; var sh := _sheet(m); var reach := RADAR if sh.size.x > 2000.0 else RADAR * 0.4; var k := R / reach; m.set_shader_parameter("at", (p - sh.position) / sh.size.x); m.set_shader_parameter("span", reach * 2.0 / sh.size.x); m.set_shader_parameter("yaw", yaw)
+	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw if Settings.v.compass_turn else 0.0; var m: ShaderMaterial = disc.material; var sh := _sheet(m); var reach := RADAR if sh.size.x > 2000.0 else RADAR * 0.4; var k := R / reach; m.set_shader_parameter("at", (p - sh.position) / sh.size.x); m.set_shader_parameter("span", reach * 2.0 / sh.size.x); m.set_shader_parameter("yaw", yaw)
 	var P := func(q: Vector2) -> Vector2: return (q - p).rotated(yaw) * k
 	var pip := func(q: Vector2, r: float, col: Color) -> void: var v: Vector2 = P.call(q); if v.length() < R - 3.0: radar.draw_circle(c + v, r + 1.3, Color(UI.INK, 0.75)); radar.draw_circle(c + v, r, col, true, -1, true)
 	for i in Data.ERGS.size(): var v: Vector2 = P.call(Data.erg_center(i)); var r: float = Data.ERGS[i].r * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.SPICE, 0.9 if w.claims[i] else 0.4))
@@ -245,7 +245,8 @@ func _draw_radar() -> void:
 	for f: Feature in w.features.values(): f.map(radar, on_disc)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
 	if _arc: var t := clampf(w.st.threat / 100.0, 0.0, 1.0); radar.draw_arc(c, R + RIM * 0.6, -PI * 0.5, -PI * 0.5 + TAU * t, 64, UI.INK, 6.0, true); radar.draw_arc(c, R + RIM * 0.6, -PI * 0.5, -PI * 0.5 + TAU * t, 64, UI.BAD if t >= 0.75 else UI.SPICE, 4.0, true)   # the serpent comes round the rim
-	radar.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6)]), UI.BONE); radar.draw_polyline(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6), c + Vector2(0, -7)]), UI.INK, 1.2, true)
+	var me := PackedVector2Array(); for q in [Vector2(0, -7), Vector2(5, 6), Vector2(0, 3), Vector2(-5, 6), Vector2(0, -7)]: me.append(c + q.rotated(yaw - w.player.yaw))
+	radar.draw_colored_polygon(me.slice(0, 4), UI.BONE); radar.draw_polyline(me, UI.INK, 1.2, true)
 ## The part of a circle that lies on the radar.
 func _ring(c: Vector2, v: Vector2, r: float, R: float, col: Color) -> void:
 	var last := Vector2.INF
@@ -330,7 +331,7 @@ func _frame(dt: float) -> void:
 	if whole() != _whole: _whole = whole(); _state()
 	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
 	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
-	_breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
+	_follow_map(dt); _breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
 ## What it takes, behind the words of a prompt.
@@ -483,6 +484,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	var deed := Binds.action(e)
 	match deed:
 		"build", "research", "market", "map", "stores", "deeds", "tidings", "tongue", "chat", "bare", "picture", "find", "recipes": command(deed)
+		"map_turn": if win and tab == "map" and not is_instance_valid(over): _turn_map()
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
@@ -555,11 +557,23 @@ func _device() -> void:
 	_state(); if aside and not Pad.on: lead(null)
 	if Pad.on and chat.visible: _letters()
 func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
+var chart := Chart.new()
 ## Stick: move about. Other stick: closer and farther.
-var map_at := Vector2(300, 300); var map_zoom := 1.0
 func _pan(v: Vector2, z: float, dt: float) -> void:
 	if v == Vector2.ZERO and z == 0.0: return
-	map_zoom = clampf(map_zoom * exp(-z * dt * 2.0), 1.0, 4.0); var h := 300.0 / map_zoom; map_at = (map_at + v * dt * 460.0 / map_zoom).clamp(Vector2(h, h), Vector2(600.0 - h, 600.0 - h)); for f in cur.live: if f.get_object() is Control: f.call()
+	if v != Vector2.ZERO: chart.move(v * dt * 460.0)
+	if z != 0.0: chart.closer(exp(-z * dt * 2.0))
+	_redraw_map()
+func _redraw_map() -> void: for f in cur.live: if f.get_object() is Control: f.call()
+## The keys that walk move the map, and it turns and goes along with you.
+func _follow_map(dt: float) -> void:
+	if not (win and cur.get("tab", "") == "map"): return
+	var was := [chart.at, chart.yaw]; chart.yaw = wrapf(w.player.yaw, -PI, PI) if Settings.v.map_turn else 0.0; if chart.with_me: chart.find(w.player.p2())
+	if was != [chart.at, chart.yaw]: _redraw_map()
+	if is_instance_valid(over) or chat.visible or Con.shown() or Pad.on: return
+	var on := func(a: String) -> float: return float(Binds.down(a))
+	_pan(Vector2(on.call("right") - on.call("left"), on.call("back") - on.call("forward")).limit_length(), on.call("map_out") - on.call("map_in"), dt)
+func _turn_map() -> void: Settings.put("map_turn", not Settings.v.map_turn)
 func _chat(on: bool) -> void:
 	chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus()
 	Pad.mouse(on or win != null); if on and Pad.on: _letters()
@@ -574,7 +588,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
-	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
+	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open"); if t == "build": _shelf().clear()
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -922,31 +936,52 @@ func _go_online() -> void:
 
 func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); var ways := UI.h(8); var fleet := UI.button("Harvesters", open.bind("orders")); ways.add_child(UI.button("Pins", open.bind("pins"))); ways.add_child(fleet); live.append(func(): fleet.visible = w.st.techs.has("harvester")); live.back().call()
-	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var deep := _deep(); _head(c, "The caverns" if deep else "The garden", ways)
-	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(8); r.add_child(v)
+	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var deep := _deep(); chart.over(_span()); _head(c, "The caverns" if deep else "The garden", ways)
+	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v)
 	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] in ["Crew", "Building"]): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in [w.features.caverns] if deep else w.features.values(): f.map_side(v)
 func _draw_map(m: Control) -> void:
-	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
-	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / 600.0); lm.set_shader_parameter("span", 1.0 / map_zoom); var sh := _sheet(lm); var k := 600.0 / sh.size.x; var P := func(p: Vector2) -> Vector2: return (p - sh.position) * k
+	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.land + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", 1.0 / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
-	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
+	Chart.ground(m, P, k); for b: Factory.B in w.fac.all.values(): var z := maxf(1.0 / k, b.size * 2.0); m.draw_rect(Rect2(b.center() - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
+	Chart.done(m)
 	for e in w.ents.view.values(): if e.sub != "young" and not w.feature("wrath").hides(e) and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for f: Feature in w.features.values(): f.map(m, P)
-	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(_level(Vector2(a.pos.x, a.pos.z))); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
+	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(_level(Vector2(a.pos.x, a.pos.z))); var f := Vector2(-sin(a.yaw), -cos(a.yaw)).rotated(chart.yaw); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
 ## The pointer on the map. What features offer in `spots` can be read and pressed, the nearest first. A press on anything else is one on the ground there.
 const TOUCH := 11.0   ## pixels from the middle of a mark that still count as on it
 func _touch_map(e: InputEvent, m: Control) -> void:
-	var press: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT; if not press and not e is InputEventMouseMotion: return
-	var sh := _span(); var k := 600.0 / sh.size.x * map_zoom; var at: Vector2 = (e.position - Vector2(300, 300)) / k + map_at * sh.size.x / 600.0 + sh.position; var best := []; var least := TOUCH / k
-	for f: Feature in w.features.values(): for q: Array in f.spots(): var d: float = at.distance_to(q[0]); if d < least: least = d; best = q
-	m.tooltip_text = best[1] if best else ""; m.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if best else Control.CURSOR_ARROW; if not press: return
-	m.accept_event(); if best: best[2].call(); return
-	if not _deep(): for f: Feature in w.features.values(): if f.touched(at): return   # pins are for the garden
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: chart.closer(pow(1.25, (e.factor if e.factor > 0.0 else 1.0) * (1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)), e.position)
+	elif e is InputEventMagnifyGesture: chart.closer(e.factor, e.position)
+	elif e is InputEventPanGesture: chart.move(e.delta * 12.0)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed: chart.take(e.position); m.accept_event(); return
+		var press := chart.drop(); m.accept_event(); m.mouse_default_cursor_shape = Control.CURSOR_ARROW; if press: _press_map(e.position)
+		return
+	elif e is InputEventMouseMotion:
+		if chart.held() and not e.button_mask & MOUSE_BUTTON_MASK_LEFT: chart.drop()   # it was let go over something else
+		if chart.held(): chart.pull(e.position)
+		var best := _spot_at(e.position) if not chart.pulled else []; m.tooltip_text = best[1] if best else ""; m.mouse_default_cursor_shape = Control.CURSOR_DRAG if chart.pulled else Control.CURSOR_POINTING_HAND if best else Control.CURSOR_ARROW; if not chart.pulled: return
+	else: return
+	m.accept_event(); _redraw_map()
+func _spot_at(px: Vector2) -> Array:
+	var best := []; var least := TOUCH
+	for f: Feature in w.features.values(): for q: Array in f.spots(): var d := px.distance_to(chart.spot(q[0]) + (q[3] if q.size() > 3 else Vector2.ZERO)); if d < least: least = d; best = q
+	return best
+func _press_map(px: Vector2) -> void:
+	var best := _spot_at(px); if best: best[2].call(); return
+	if not _deep(): for f: Feature in w.features.values(): if f.touched(chart.place(px)): return   # pins are for the garden
+## In its corner: which way is north, closer, farther, you.
+func _map_buttons(m: Control) -> void:
+	var v := UI.v(6); m.add_child(v); var tell := func(b: Button, t: String, a: String) -> void: b.custom_minimum_size = Vector2(38, 38); v.add_child(b); b.tooltip_text = t; b.mouse_entered.connect(func(): b.tooltip_text = t if a == "" else "%s   %s" % [t, Binds.hint(a)])   # the window is kept, the key may have moved since
+	var turn := UI.button("", _turn_map); tell.call(turn, "Turns with you, or north up", "map_turn"); var n := Chart.Needle.new(); n.chart = chart; n.set_anchors_preset(Control.PRESET_FULL_RECT); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; turn.add_child(n); live.append(n.queue_redraw)
+	var step := func(by: float) -> void: chart.closer(by); _redraw_map()
+	tell.call(UI.signed("closer", "", step.bind(1.5), false, true), "Closer", "map_in"); tell.call(UI.signed("farther", "", step.bind(1.0 / 1.5), false, true), "Farther", "map_out"); tell.call(UI.signed("me", "", func(): chart.find(w.player.p2()); _redraw_map(), false, true), "Where you are", "")
+	v.position = Vector2(Chart.SIDE - 38.0 - 10.0, 10.0)
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

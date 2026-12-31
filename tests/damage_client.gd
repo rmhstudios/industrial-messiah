@@ -79,6 +79,6 @@ func test_damage_many() -> void:
 	var slow := 0; for i in 500: var at := Vector2(-300 + i, 90 + i % 70); slow += int(f.near(at) != f.rows.values().any(func(q): return (q[5] as Vector2).distance_to(at) < f.NEAR)); if i % 100 == 99: await get_tree().process_frame
 	ok(slow == 0, "as if all were looked at: %d differ" % slow)
 	t0 = Time.get_ticks_usec(); var l: Array = f.groups(); var t_groups := Time.get_ticks_usec() - t0; ok(l.size() == 4 and l.map(func(g): return g.n).reduce(func(a, b): return a + b) == Data.RUINS.most, "grouped")
-	t0 = Time.get_ticks_usec(); var m: Array = f.grouped(func(p: Vector2): return p * 0.3, 1.0); var t_marks := Time.get_ticks_usec() - t0; ok(m.size() < 200 and m.size() > 1 and m.map(func(g): return g[1]).reduce(func(a, b): return a + b) == Data.RUINS.most, "%d marks for all of them" % m.size())
+	t0 = Time.get_ticks_usec(); var m: Array = f.grouped(0.3); var t_marks := Time.get_ticks_usec() - t0; ok(m.size() < 200 and m.size() > 1 and m.map(func(g): return g[1]).reduce(func(a, b): return a + b) == Data.RUINS.most, "%d marks for all of them" % m.size())
 	print("    %d rows: take %d us, rubble %d us, near %.1f us, page %d us, marks %d us" % [Data.RUINS.most, t_take, t_show, each, t_groups, t_marks])
 	Net.stop(false); w.free()

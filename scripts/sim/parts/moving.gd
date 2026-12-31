@@ -1,7 +1,7 @@
 class_name Moving extends Part
 ## Buildings are picked up and set down elsewhere, one or many together, with all that is in them and set. All of them find room, or none is moved.
 ## It costs nothing, but a stream takes along what its tiles are worth: only every so many of them cost something, see `Data.tile_cost`.
-## All hear `moved`: [who asked, their request number, the pieces packed, how large that is]. Where nothing was moved only they do, and nothing is packed.
+## All hear `resettled`: [who asked, their request number, the pieces packed, how large that is]. Where nothing was moved only they do, and nothing is packed.
 
 ## For Pattern.check: what stands somewhere may stand elsewhere, whatever the crew has learnt.
 class Everything:
@@ -45,7 +45,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	var no := _ask(p, a) if p.dead <= 0.0 and not s.parts.games.plays(p) and p.seat != Sim.WALKS else ""
 	if no != "yes":
 		if no: s.toast(no, "bad", p.peer)
-		s.emit.call("moved", [p.peer, p.seq, PackedByteArray(), 0], p.peer)
+		s.emit.call("resettled", [p.peer, p.seq, PackedByteArray(), 0], p.peer)
 	return true
 func _ask(p: Sim.P, a: Array) -> String:
 	if a.size() != 3 or not (a[0] is Array or a[0] is PackedInt32Array) or not a[1] is Vector2i or not a[2] is int or a[2] < 0 or a[2] >= Pattern.WAYS: return ""
@@ -71,7 +71,7 @@ func go(p: Sim.P, l: Array, to: Array, deed: bool) -> String:
 		s._clear_ruin(b.type, b.pos, b.rot); where[b.id] = [from[i][0], b.pos]
 	s.parts.undo.shifted(where); if deed: s.parts.undo.moved(p, l, from)
 	s.parts.farm.recount(); s.parts.land.forget_balms(); s._count_buildings()
-	var raw := var_to_bytes([flat, words]); s.emit.call("moved", [p.peer, p.seq, raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); return "yes"
+	var raw := var_to_bytes([flat, words]); s.emit.call("resettled", [p.peer, p.seq, raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); return "yes"
 ## What was packed: [[id, tile, turn, filter or null], ...].
 static func read(bytes: PackedByteArray, size: int) -> Array:
 	var d: Variant = bytes_to_var(bytes.decompress(mini(size, 1 << 20), FileAccess.COMPRESSION_DEFLATE)) if size > 0 else null; if not d is Array or d.size() != 2 or not d[0] is PackedInt32Array or not d[1] is Dictionary: return []

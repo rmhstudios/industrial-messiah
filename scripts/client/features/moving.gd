@@ -131,7 +131,7 @@ func _put() -> void:
 
 # ---------------------------------------------------------------- what stands elsewhere now
 func on(m: String, d: Variant) -> bool:
-	if m != "moved": return false
+	if m != "resettled": return false
 	var rows := Moving.read(d[2], d[3]); var mine: bool = d[0] == w.my_id
 	if mine and rows.is_empty(): refused(d[1]); return true
 	if mine: _was.erase(d[1])

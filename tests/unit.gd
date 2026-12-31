@@ -7814,7 +7814,7 @@ func test_moving() -> void:
 	# one machine, turned
 	said.clear(); s.request(1, "move", [[smelter.id], Vector2i(30, 14), 1]); ok(f.at(Vector2i(14, 14)) == null and f.at(Vector2i(30, 14)) == smelter and smelter.pos == Vector2i(30, 14) and smelter.rot == 1, "it stands there: %s" % [last.call()])
 	ok(smelter.inv == inv and smelter.out == {plate = 2} and f.nat.mstate(smelter.id) == state and smelter.recipe == recipe and smelter.tier == 3 and f.raised[smelter.id] == 3 and absf(smelter.hp / smelter.maxhp - 0.5) < 0.01 and f.worn.has(smelter.id), "with all it had: %s %s" % [smelter.inv, smelter.out])
-	ok(f.rested.has(smelter.id) and f.pace(smelter.id) == 0.0 and f.machines.count(smelter) == 1 and f.of("crafter").count(smelter) == 1 and f.count.smelter == 1, "switched off as before, and counted once"); ok(told_(said, "moved").size() == 1 and told_(said, "badd").is_empty() and told_(said, "bdel").is_empty(), "one word for it")
+	ok(f.rested.has(smelter.id) and f.pace(smelter.id) == 0.0 and f.machines.count(smelter) == 1 and f.of("crafter").count(smelter) == 1 and f.count.smelter == 1, "switched off as before, and counted once"); ok(told_(said, "resettled").size() == 1 and told_(said, "badd").is_empty() and told_(said, "bdel").is_empty(), "one word for it")
 	var row: Array = f.save().filter(func(r): return r[0] == smelter.id)[0]; ok(row[2] == Vector2i(30, 14) and row[3] == 1 and row[7] == inv, "saved where it stands")
 	s.request(1, "undo", []); ok(smelter.pos == Vector2i(14, 14) and smelter.rot == 0 and stand_(s) == had, "and back")
 	# a room with all that is in it, and streams beside it, mirrored
@@ -7826,7 +7826,7 @@ func test_moving() -> void:
 	# overlapping itself is no hindrance
 	s.request(1, "move", [ids, Vector2i(13, 21), 0]); ok(first.pos == Vector2i(13, 21), "one step on: %s" % last.call()); s.request(1, "undo", []); ok(stand_(s) == had, "and back")
 	# no room: nothing at all
-	s.request(1, "build", ["wall", Vector2i(28, 14), 0]); had = stand_(s); said.clear(); s.request(1, "move", [ids, Vector2i(26, 14), 0]); ok(stand_(s) == had and last.call() == "No room there" and told_(said, "moved")[0][1][3] == 0, "refused: %s" % last.call())
+	s.request(1, "build", ["wall", Vector2i(28, 14), 0]); had = stand_(s); said.clear(); s.request(1, "move", [ids, Vector2i(26, 14), 0]); ok(stand_(s) == had and last.call() == "No room there" and told_(said, "resettled")[0][1][3] == 0, "refused: %s" % last.call())
 	# older deeds know it where it is, and give back what was paid
 	s.request(1, "undo", []); s.request(1, "build", ["wall", Vector2i(30, 20), 0]); var wall := f.at(Vector2i(30, 20)); s.request(1, "move", [[wall.id], Vector2i(32, 20), 0]); s.request(2, "move", [[wall.id], Vector2i(33, 20), 0]); s.request(1, "undo", []); ok(wall.pos == Vector2i(30, 20), "over somebody else's: %s" % wall.pos); s.request(1, "undo", []); ok(f.at(Vector2i(30, 20)) == null, "and gone")
 	# what carries something, holds something up, cannot be moved or is out of reach

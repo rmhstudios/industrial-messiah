@@ -114,7 +114,7 @@ func press() -> bool:
 func guard(down: bool) -> bool:
 	if down and _from != NONE: _leave()
 	return down
-func hint() -> String: return "{use} tie it to another post     {hit} leave it" if _from != NONE else ""
+func hint() -> String: return "{use} tie     {hit} leave" if _from != NONE else ""
 func command(a: String) -> bool:
 	if a != "jump" or _key == Vector4i.ZERO: return false
 	let_go(true); return true

@@ -11,6 +11,13 @@ const PLATEAU_H := 5.0
 
 var seed := 1
 var nat := NativeTerrain.new()
+var walls := {}                     ## keeps that stand, id -> KeepWalls, see there
+var fort: NativeFort                ## walls of the fortresses that stand, see the parts and features `strongholds` and `forts`
+var standing: Array[NativeKeep] = []
+var levelled := {}                  ## ids of the keeps the ground has been made flat for
+signal levelling(where: Rect2)      ## the ground there is about to be another: whoever stands something on it remembers how high above it that is
+signal relevelled(where: Rect2)     ## the ground there is another than it was
+const BLEND := 14.0                 ## metres beyond the walls of a keep over which the flat ground goes back into the land
 var ores: Array = []               ## {item, pos: Vector2, r}
 var outposts := PackedVector2Array() ## one per erg
 var landmarks: Dictionary = {}     ## easter egg places
@@ -31,6 +38,19 @@ static func of(s: int) -> Terrain:
 		if _cache.size() > 2: _cache.clear()
 		_cache[s] = Terrain.new(s)
 	return _cache[s]
+## Flat ground under a keep that stands, at `Keeps.floor_y`, the same on host and client, and its walls up, see `KeepWalls`. Once: whoever asks again
+## changes nothing, also when the walls have fallen since.
+func level_keep(id: String) -> void:
+	if levelled.has(id): return
+	var m := Keeps.middle(self, id); var half := Keeps.N * Keeps.TILE * 0.5; var where := Rect2(m, Vector2.ZERO).grow(half + BLEND); var _sea_of_the_rough_land := level; levelling.emit(where); nat.level_square(m, half, BLEND, height(m.x, m.y)); levelled[id] = true; KeepWalls.raise(self, id)
+	relevelled.emit(where)
+## For a new world: a planet of which nothing has been levelled. Whoever holds the old one keeps it as it is.
+static func clean(s: int) -> Terrain:
+	if _cache.has(s) and not _cache[s].levelled.is_empty(): _cache.erase(s)
+	return of(s)
+## A game is over: nobody after it gets ground that was made for it.
+static func drop_levelled() -> void:
+	for s in _cache.keys(): if not _cache[s].levelled.is_empty(): _cache.erase(s)
 static var _soon := []             ## [seed, NativeTerrain at work]
 ## Begins to make a planet that will be wanted later, on a thread, so that `of` is quick by then. Asked as often as you like. Not on the
 ## WorkerThreadPool: native classes live on the main thread alone, so the thread is a native one, see `NativeTerrain::begin`.
@@ -49,7 +69,7 @@ func _init(s := 1) -> void:
 	nat.generate.callv(_plan(s))
 	_place_ores()
 	landmarks = {
-		peak = nat.peak(), duck = outposts[4] + Vector2(27, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
+		peak = nat.peak(), duck = outposts[4] + Vector2(40, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
 	}
 

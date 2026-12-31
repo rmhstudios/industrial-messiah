@@ -48,7 +48,7 @@ The game never tells anybody that this exists. Each player has a standing with t
 | Mount a serpent | +20 |
 | Feed a shrine | +15 |
 | Do the most against a plague | +10 |
-| Fell a champion | +10 |
+| Fell a champion or the leader of a raid | +10 |
 | Parry a blow | +2 |
 | Be sold to the Tower of Babel | −20 |
 | Be made the scapegoat | −30 |

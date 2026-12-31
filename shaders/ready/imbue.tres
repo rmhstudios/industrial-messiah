@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/imbue.gdshader" id="1_whnxo"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_whnxo")
+shader_parameter/now = 0.0

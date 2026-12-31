@@ -18,13 +18,13 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
 		var far := _far(e); if far < least and not _drowned(e) and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along", late = true, aside = true}   # a seat within reach, wherever you look: whatever you do look at goes first
 	return best
-static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
+static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else Data.BROOD.seats - 1 if e.sub == "crooked" else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## Metres to where one gets on, or INF.
 func _far(e: Dictionary) -> float:
 	var at := w.player.p2()
 	if e.kind == "worm":
 		if e.state != "ride" or e.spd > V.slow or not w.ents.worms.known(e.id): return INF
-		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank else INF
+		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank * EntView.girth(e.sub) else INF
 	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < V.high and not w.ents.aloft(e) else INF
 ## Do its seats lie under water? As Sim.swamped sees it.
 func _drowned(e: Dictionary) -> bool: return w.fac.water > -INF and e.kind != "worm" and (e.x if e.kind in Data.FLIES else w.ents.ground(e.pos)) + 1.5 < w.fac.water
@@ -66,8 +66,8 @@ func on(m: String, d: Variant) -> bool:
 		_: return false
 	return true
 func _flung(d: Array) -> void:
-	var p := w.player; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return
-	_said = "%s shook you off" % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
+	var p := w.player; var claws: bool = p.on > 0 and p.seat == Data.CLAWS.seat and w.ents.view.get(p.on, {}).get("kind", "") == "eagle"; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return
+	_said = ("%s let go of you" if claws else "%s shook you off") % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
 
 func step(dt: float) -> void:
 	var p := w.player; if not p.tumbling: _said = ""
@@ -90,7 +90,7 @@ func _leap(p: Player, dt: float) -> void:
 		if _on and _sure and p.on == 0 and not (p.dead or p.vehicle or p.worm or p.tumbling): p.vel = _vel.limit_length(FAST) + Vector3.UP * 2.0; p.grounded = false
 		_on = 0; return
 	if on_ != _on or p.seat != _seat: _on = on_; _seat = p.seat; _vel = Vector3.ZERO
-	elif dt > 0.0: _vel = _vel.lerp((p.pos - _at) / dt, 1.0 - exp(-dt * 20.0))
+	elif dt > 0.0 and p.pos.distance_to(_at) < 90.0 * dt: _vel = _vel.lerp((p.pos - _at) / dt, 1.0 - exp(-dt * 20.0))   # a longer step is no flight: you were only just put there
 	_at = p.pos; _sure = p.sat
 ## Two seconds of a hard turn throw off the last one behind you. Who will not have it stays, the host knows.
 func _steer(p: Player, dt: float) -> void:
@@ -290,22 +290,22 @@ func _added(d: Array) -> void:
 		var b := deck.piece(i); if b == null: _mine.erase(i); continue
 		var hit := b.kind == "shell" and shell and Factory.key(b.type, b.pos, b.rot) == Factory.key(d[1], d[2], d[3]) or b.kind != "shell" and not shell and Rect2i(b.pos, Vector2i.ONE * b.size).intersects(Rect2i(d[2], Vector2i.ONE * n)); if not hit: continue
 		same = same or b.type == d[1] and b.pos == d[2]; age = view.young.get(i, 1.0); deck.fac.remove(b); deck.solid.drop_it(i); view.forget(i); _mine.erase(i)
-	var b := deck.put(d[1], d[2], d[3], d[0]); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
+	var b := deck.put(d[1], d[2], d[3], d[0], d[6] if d.size() > 6 else 1); _came(b, not same); if same and age < 1.0: view.young[b.id] = age
 	if _gone_before(d): w.guess.act("deck_remove", [d[0]])
 ## Taken down again before the host had answered: it goes as soon as it has a number.
 static func _name(d: Array) -> String: return "%s%s%d" % [d[1], d[2], d[3]]
 func _gone_before(d: Array) -> bool: return d[4] == w.my_id and _undo.erase(_name(d))
 
 # Your own hand, at once. Guess asks for these with the number of the request.
-func raise(ask: int, type: String, at: Vector2i, rot: int, id: int) -> bool:
+func raise(ask: int, type: String, at: Vector2i, rot: int, id: int, tier := 1) -> bool:
 	if not Data.knows(Data.BUILDINGS[type], w.st.techs) or deck.why(type, at, rot) != "": return false
-	_mine[id] = ask; _came(deck.put(type, at, rot, id), true); return true
+	_mine[id] = ask; _came(deck.put(type, at, rot, id, tier), true); return true
 ## -> what falls with it, [] when there is nothing or it has no number yet.
 func fell(ask: int, id: int) -> Array:
 	var b := deck.piece(id); if b == null: return []
 	if _mine.has(id): _undo[_name([0, b.type, b.pos, b.rot])] = _mine[id]
 	var l := deck.take(id); for x: Factory.B in l:
-		if not _mine.erase(x.id): _felled[x.id] = [ask, [x.id, x.type, x.pos, x.rot, x.data.get("chest", {})]]
+		if not _mine.erase(x.id): _felled[x.id] = [ask, [x.id, x.type, x.pos, x.rot, x.data.get("chest", {}), x.tier]]
 	_went(l); return l
 ## The host has answered everything up to `ask`. What it did not confirm it refused.
 func caught_up(ask: int) -> void:
@@ -326,8 +326,9 @@ func ghost() -> void:
 	if absf(e[1].y) > 0.001: var t: float = (high - e[0].y) / e[1].y; var at: Vector3 = e[0] + e[1] * t; if t > 0.0 and at.distance_to(q - Deck.AT) < V.reach: p.cursor = at
 	if not p.cursor.is_finite(): p.why = "Too far away"; for g in p._ghosts: g.visible = false
 	if not p.cursor.is_finite(): return
-	_plan(p, d); var cost := w.build_cost(p.build); var n := p.path.size()
+	_plan(p, d); var cost: Dictionary = w.feature("trowel").build_cost(p.build); var n := p.path.size()
 	for i in n: var no := deck.why(p.build, p.path[i][0], p.path[i][1]); if no != "" and (i == 0 or d.get("layer", 0) != 1): p.why = no; break   # the middle of a roof rests on the pieces laid before it
+	var held := w.fac.holder(Vector2(_is.origin.x, _is.origin.z)); if held: p.why = held
 	if p.why == "" and deck.pieces() + n > V.pieces: p.why = Deck.FULL
 	if p.why == "": p.why = w.cant_afford(cost, n)
 	while p._ghosts.size() < n:
@@ -353,8 +354,9 @@ func _plan(p: Player, d: Dictionary) -> void:
 		for i in absi(l) + 1: p.path.append([from + (Vector2i(0, i * signi(l)) if down else Vector2i(i * signi(l), 0)), r])
 	if d.kind == "shell": var free := p.path.filter(func(x): return not deck.fac.shell.has(Factory.key(p.build, x[0], x[1]))); if free: p.path = free
 func lay() -> void:
-	var p := w.player; if p.path.size() > 1: w.guess.act("deck_line", [p.build, p.path])
-	elif p.path: w.guess.act("deck_build", [p.build, p.path[0][0], p.path[0][1]])
+	var p := w.player; var more: Array = w.feature("trowel").more(p.build)
+	if p.path.size() > 1: w.guess.act("deck_line", [p.build, p.path] + more)
+	elif p.path: w.guess.act("deck_build", [p.build, p.path[0][0], p.path[0][1]] + more)
 ## The first piece along your sight, or null.
 func pointed(far := V.reach) -> Factory.B:
 	if _deck == null or deck.pieces() == 0: return null
@@ -388,7 +390,7 @@ func label() -> Dictionary:
 ## but goes where the hull goes, in the same frame. Everything is made while loading. A few dozen pieces: whatever changes, all of a kind is written anew.
 class DeckView extends Node3D:
 	const YOUNG := 0.25; const TURN := 0.2; const NEAR := 2.2; const SHUT := 0.45   ## seconds a piece grows, seconds an eye takes to turn, metres at which a door opens, seconds its leaf goes
-	var w: World; var sets := {}       ## type -> {parts, nodes, ids, own}
+	var w: World; var sets := {}       ## type, or a trim of a higher tier over it -> {parts, nodes, ids, own}
 	var at := {}; var young := {}      ## id -> where it stands, id -> how far it has grown, 0 to 1
 	var eyes := {}; var doors := {}    ## id -> {yaw, from, to, t, aim, shot, side}, id -> Color(from, to, 0, since) as BuildView.doors has it
 	var lamps: Array[OmniLight3D] = []; var _clock := 0.0; var _knock := 0.0
@@ -399,10 +401,15 @@ class DeckView extends Node3D:
 	var fresh := true                  ## write all of it, not only the kinds that changed
 	func make() -> void:
 		visible = false
+		var all := []
 		for k: String in Deck.kinds():
+			all.append(k)
+			for t in range(2, Tiers.count(k) + 1) if Tiers.has(k) else []: if ResourceLoader.exists("res://assets/models/%s.glb" % _trim(k, t)): all.append(_trim(k, t))
+		for k: String in all:
 			var s := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = s; s.own = s.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
 			for p in s.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); s.nodes.append(n)
 		for i in 2: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = PlagueView.LAMP; l.omni_attenuation = 1.1; add_child(l); lamps.append(l)
+	static func _trim(k: String, t: int) -> String: return "trim_%s_%d" % [k, t]   ## as BuildView.parts_of has them
 	func reset() -> void:
 		fresh = true; for k in sets: sets[k].ids = []
 		young.clear(); eyes.clear(); doors.clear(); at.clear()
@@ -411,7 +418,8 @@ class DeckView extends Node3D:
 		var had := {}; for k in sets: had[k] = sets[k].ids; sets[k].ids = []
 		for b: Factory.B in l:
 			if not sets.has(b.type): continue
-			sets[b.type].ids.append(b.id); at[b.id] = place(b.type, b.pos, b.rot)
+			sets[b.type].ids.append(b.id); if b.tier > 1 and sets.has(_trim(b.type, b.tier)): sets[_trim(b.type, b.tier)].ids.append(b.id)
+			at[b.id] = place(b.type, b.pos, b.rot)
 			if b.kind == "turret" and not eyes.has(b.id): eyes[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, t = -1.0, aim = Vector3.ZERO, shot = -99.0, side = 1.0}
 			if b.type == "door" and not doors.has(b.id): doors[b.id] = Color(0, 0, 0, -99.0)
 		for k in sets: if sets[k].ids != had[k] or fresh: _write(k)
@@ -425,8 +433,8 @@ class DeckView extends Node3D:
 	func _own(id: int) -> Color:
 		if doors.has(id): return doors[id]
 		var g: Dictionary = eyes.get(id, {}); return Color(g.yaw, g.yaw, g.shot, -99.0) if g else Color(0, 0, 0, -99.0)
-	func _tell(k: String, id: int) -> void:
-		var s: Dictionary = sets[k]; var i: int = s.ids.find(id); if i >= 0 and s.own >= 0: s.nodes[s.own].multimesh.set_instance_custom_data(i, _own(id))
+	func _tell(id: int) -> void:
+		for s: Dictionary in sets.values(): var i: int = s.ids.find(id); if i >= 0 and s.own >= 0: s.nodes[s.own].multimesh.set_instance_custom_data(i, _own(id))
 	## An eye saw something there: it turns to it and strikes.
 	func shoot(id: int, to: Vector3) -> void:
 		var g: Dictionary = eyes.get(id, {}); if g.is_empty() or not visible: return
@@ -434,8 +442,8 @@ class DeckView extends Node3D:
 	func step(dt: float, who: Array[Vector3]) -> void:
 		var now: float = w.builds.clock; var back := now < _clock; _clock = now
 		if back:   # its seconds were wound back, see BuildView
-			for id in doors: doors[id].a -= BuildView.WIND_BACK; _tell("door", id)
-			for id in eyes: eyes[id].shot -= BuildView.WIND_BACK; _tell("turret", id)
+			for id in doors: doors[id].a -= BuildView.WIND_BACK; _tell(id)
+			for id in eyes: eyes[id].shot -= BuildView.WIND_BACK; _tell(id)
 		if young:
 			var k := {}; for id: int in young.keys():
 				young[id] += dt / YOUNG; if young[id] >= 1.0: young.erase(id)
@@ -445,12 +453,12 @@ class DeckView extends Node3D:
 			var g: Dictionary = eyes[id]; if g.t < 0.0: continue
 			g.t += dt; var x := clampf(g.t / TURN, 0.0, 1.0) if absf(g.to - g.from) > 0.05 else 1.0; g.yaw = lerpf(g.from, g.to, x * x * (3.0 - 2.0 * x))
 			if x >= 1.0: g.t = -1.0; g.yaw = wrapf(g.yaw, -PI, PI); g.shot = now; g.side = -g.side; _strike(id, g)
-			_tell("turret", id)
+			_tell(id)
 		_knock -= dt; if _knock > 0.0: return
 		_knock = 0.1
 		for id: int in doors:
 			var o: Vector3 = at[id].origin; var c: Color = doors[id]; var far := NEAR + (0.4 if c.g > 0.5 else 0.0); var open := who.any(func(v): return Vector2(v.x - o.x, v.z - o.z).length() < far and absf(v.y - o.y) < 3.0)
-			if open != (c.g > 0.5) and now - c.a >= SHUT: doors[id] = Color(c.g, 1.0 if open else 0.0, 0, now); _tell("door", id)
+			if open != (c.g > 0.5) and now - c.a >= SHUT: doors[id] = Color(c.g, 1.0 if open else 0.0, 0, now); _tell(id)
 		_shine()
 	func _strike(id: int, g: Dictionary) -> void:
 		var p := transform * (at[id] as Transform3D) * (Basis(Vector3.UP, g.yaw) * Vector3(0.19 * g.side, 0.12, -1.9) + Vector3(0, 1.6, 0))

@@ -35,7 +35,7 @@ class B:
 			if v < maxhp: worn[id] = true
 			else: worn.erase(id)
 	func _sc(v: String) -> void: recipe = v; _touch()
-	func _sf(v: String) -> void: filter = v; _touch(); if nat: nat.set_filter(id, Data.IDX.get(v, 0))
+	func _sf(v: String) -> void: filter = v; _touch(); if nat: Factory.heed(self)
 	func _gi() -> String: return Data.KEYS[int(nat.belt_state(id).x)]
 	func _si(v: String) -> void: nat.put_belt(id, Data.IDX[v], 0.0)
 	func _gv() -> Dictionary: return Factory.unpack(nat.inv(id))
@@ -256,6 +256,13 @@ static func worth(b: B, covenant := "") -> Dictionary:
 	var r := (Tiers.step(b.type, 1, b.tier, covenant) if given(b) else price(b, covenant)).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
+## What it takes to build this here, and what is left over: [items, items]. Drawn over a stream of another kind, that one counts towards the price.
+func bill(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Array:
+	var o := at(pos); if o == null or o.kind != "belt" or Data.BUILDINGS[type].kind != "belt" or o.type == type: return [cost, {}]
+	var due := cost.duplicate(); var left := worth(o, covenant)
+	for k in left.keys(): var n: int = mini(left[k], due.get(k, 0)); left[k] -= n; if n: due[k] -= n
+	for d: Dictionary in [due, left]: for k in d.keys(): if d[k] <= 0: d.erase(k)
+	return [due, left]
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
 ## Stonework that a room gets for free at this tile: [model, where]. See BuildView.
 func stonework(p: Vector2i) -> Array:
@@ -307,7 +314,43 @@ func cap() -> float:
 const GIFT := "gift"
 ## One that cost nothing. The word stands in the place of what it makes, or, where somebody can choose that, in the place of its item, so it stays.
 ## A storage port has it in front of what it leaves.
-static func given(b: B) -> bool: return b.recipe.begins_with(GIFT) or b.filter == GIFT
+static func given(b: B) -> bool: return b.recipe.begins_with(GIFT) or b.filter.begins_with(GIFT)
+## What stands in the place of the item, for the core. Of a sorter "gear,wire", or "!gear,wire" for all but these. Of a splitter or a conveyor the side that
+## comes first, "0" to "3", in quarter turns to the right of where it runs. Of what needs power its group, behind the word for a gift. "" is what nobody chose.
+static func heed(b: B) -> void:
+	match b.kind:
+		"sorter": b.nat.set_pick(b.id, PackedInt32Array(picks(b.filter).map(func(k): return Data.IDX.get(k, 0))), b.filter.begins_with(BUT))
+		"splitter", "belt": b.nat.set_first(b.id, first(b.filter))
+		_:
+			if draws(b.type): b.nat.set_group(b.id, group(b))
+			else: b.nat.set_filter(b.id, Data.IDX.get(b.filter, 0))
+const BUT := "!"
+static func picks(filter: String) -> Array: return Array(filter.trim_prefix(BUT).split(",", false))
+static func first(filter: String) -> int: return int(filter) if filter in _SIDES else -1
+const _SIDES := ["0", "1", "2", "3"]
+## Somebody can choose what stands there.
+static func minds(type: String) -> bool: return Data.BUILDINGS[type].kind in ["port", "sorter", "splitter", "belt"] or draws(type)
+static func draws(type: String) -> bool: return Data.BUILDINGS[type].power < 0
+static func group(b: B) -> int: var n: int = Data.POWER.groups.find(b.filter.trim_prefix(GIFT)); return n if n >= 0 else 0 if b.kind in Data.POWER.first else 1
+## The same without what this type cannot have there. Believes nothing of it.
+static func proper(type: String, filter: String) -> String:
+	var kind: String = Data.BUILDINGS[type].kind
+	match kind:
+		"port": return filter if Data.ITEMS.has(filter) else ""
+		"splitter": return filter if filter in _SIDES else ""
+		"belt": return filter if filter in _SIDES and filter != "0" else ""
+		"sorter":
+			if filter.length() > 200: return ""
+			var l := []; for k in picks(filter): if Data.ITEMS.has(k) and not k in l and l.size() < Data.EYE_MOST: l.append(k)
+			return (BUT if filter.begins_with(BUT) else "") + ",".join(l)
+	return filter if draws(type) and filter in Data.POWER.groups else ""
+## Left for right: a side that comes first changes over.
+static func flipped(type: String, filter: String) -> String: return str(posmod(-int(filter), 4)) if Data.BUILDINGS[type].kind in ["splitter", "belt"] and filter in _SIDES else filter
+## How much of the power it needs it gets, 1.0: all of it. Never less than 0.12, `share` says how much there really is.
+func fed(b: B) -> float: return maxf(0.12, share(b))
+func share(b: B) -> float: return nat.shares()[group(b)]
+## Whether one of a type has enough to do its work.
+func lit(type: String) -> bool: return of(type).any(func(b): return fed(b) > 0.3)
 static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
 ## How many of its item a storage port leaves.
 static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
@@ -409,14 +452,14 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
 	b.maxhp = b.def.hp; b.hp = b.maxhp
 	if id == 0: id = next_id
-	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO
+	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO; var side := ""
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
 		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear()
 		if b.def.layer == 2: nat.add_wall(id, pos.x, pos.y, b.rot == 1, b.level)
 		nat.piece(pos.x, pos.y, key(type, pos, rot).z, type == "door", true)
 		return b
-	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
+	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); side = o.filter if o.kind == b.kind and o.rot == rot else ""; remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, _nums(b, product))
@@ -430,7 +473,9 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 			if not lists.has(k): lists[k] = []
 			lists[k].append(b)
 	if b.def.has("reach"): stores.append(b)
+	if b.kind in Data.POWER.first: heed(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
+	elif b.kind == "belt" and side: b.filter = side
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
 	return b
@@ -468,7 +513,7 @@ func set_recipe(b: B, r: String) -> void:
 	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
 	b.recipe = r
 	nat.set_recipe(b.id, RECIPE_IDS.find(r))
-func set_filter(b: B, item: String) -> void: b.filter = item
+func set_filter(b: B, item: String) -> void: b.filter = GIFT + item if b.filter.begins_with(GIFT) and not item.begins_with(GIFT) else item
 ## The rules of the requests "recipe" and "filter", for the host and for a guess alike. False: it may not be, and nothing changed.
 func ask_recipe(b: B, r: Variant, can: Callable) -> bool:
 	if not (r is String or r is StringName): return false   # a name straight out of Data.RECIPES is a StringName
@@ -479,9 +524,9 @@ func ask_recipe(b: B, r: Variant, can: Callable) -> bool:
 	elif not Data.RECIPES.has(r) or Data.RECIPES[r].machine != b.type or not can.call(r): return false
 	set_recipe(b, r); return true
 func ask_filter(b: B, item: Variant) -> bool:
-	if not item is String or not Data.ITEMS.has(item) or not b.kind in ["sorter", "port"]: return false
+	if not item is String or not minds(b.type) or b.kind == "port" and not Data.ITEMS.has(item): return false
 	if b.kind == "port" and b.filter != item and keeps(b) == Data.port_keep(b.filter if b.filter else "plate"): set_recipe(b, str(Data.port_keep(item)))
-	set_filter(b, item); return true
+	set_filter(b, proper(b.type, item)); return true
 ## What a new building is asked to be at once, [recipe, filter]. The filter first: it brings its own number to keep, which the recipe of a port then sets.
 func set_up(b: B, more: Array, can: Callable) -> void:
 	if more.size() > 1: ask_filter(b, more[1])

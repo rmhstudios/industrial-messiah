@@ -12,7 +12,7 @@ const ACTIONS := {
 	hit = ["Strike, dig, place", "Hands", ALL, MOUSE_BUTTON_LEFT], guard = ["Guard, stop building", "Hands", ALL, MOUSE_BUTTON_RIGHT], use = ["Use, get in and out", "Hands", ALL, KEY_E], sword = ["Sword", "Hands", FOOT, KEY_1], tool = ["Tool", "Hands", FOOT, KEY_2], hands = ["Empty hands", "Hands", FOOT, KEY_3], swap = ["Next in hand, next tier", "Hands", FOOT, KEY_Q], shield = ["Halo", "Hands", ALL, KEY_G], plant = ["Ram's horn", "Hands", FOOT, KEY_H],
 	remove = ["Take down", "Building", FOOT, KEY_X], trowel = ["Trowel", "Building", FOOT, KEY_MASK_SHIFT | KEY_X], turn = ["Turn", "Building", FOOT, KEY_R], turn_back = ["Turn back", "Building", FOOT, KEY_MASK_SHIFT | KEY_R], copy = ["Take one like it", "Building", FOOT, MOUSE_BUTTON_MIDDLE],
 	throttle = ["Go", "Vehicles and mounts", SEAT, KEY_W], rein = ["Slow down, back", "Vehicles and mounts", SEAT, KEY_S], climb = ["Climb, beat the wings", "Vehicles and mounts", SEAT, KEY_SPACE], descend = ["Descend, stoop", "Vehicles and mounts", SEAT, KEY_CTRL], auto = ["Autopilot, orders", "Vehicles and mounts", ALL, KEY_F], lifter = ["Call the cherub", "Vehicles and mounts", ALL, KEY_L],
-	build = ["Build", "Windows", ALL, KEY_B], research = ["Research", "Windows", ALL, KEY_T], market = ["Market", "Windows", ALL, KEY_P], map = ["Map", "Windows", ALL, KEY_M], stores = ["Stores", "Windows", ALL, KEY_I], deeds = ["Deeds", "Windows", ALL, KEY_J],
+	build = ["Build", "Windows", ALL, KEY_B], research = ["Research", "Windows", ALL, KEY_T], market = ["Market", "Windows", ALL, KEY_P], map = ["Map", "Windows", ALL, KEY_M], stores = ["Stores", "Windows", ALL, KEY_I], deeds = ["Deeds", "Windows", ALL, KEY_J], recipes = ["Recipes", "Windows", ALL, KEY_F2], find = ["Search the build menu", "Windows", ALL, KEY_SLASH],
 	chat = ["Write to the crew", "Crew", ALL, KEY_ENTER], talk = ["Talk", "Crew", ALL, KEY_N], tongue = ["Tongue of angels", "Crew", ALL, KEY_K],
 	view = ["First or third person", "Screen", ALL, KEY_V], closer = ["Camera closer", "Screen", ALL, MOUSE_BUTTON_WHEEL_UP], farther = ["Camera farther", "Screen", ALL, MOUSE_BUTTON_WHEEL_DOWN], overview = ["Look from above", "Screen", ALL, KEY_TAB], bare = ["Hide the screen", "Screen", ALL, KEY_F1], picture = ["Save a picture", "Screen", ALL, KEY_F12],
 }
@@ -30,7 +30,7 @@ const WHEEL := [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]   ## turned, not
 const MODS := KEY_MASK_SHIFT | KEY_MASK_CTRL | KEY_MASK_ALT
 const PURE := [KEY_SHIFT, KEY_CTRL, KEY_ALT]
 ## What hints name and no key of this table is: digits of a vote, two or four keys in one, and the same key under another word.
-const FIXED := {vote = "1-9"}
+const FIXED := {vote = "1-9", favourite = "1-9"}
 const SEVERAL := {walk = ["forward", "left", "back", "right"], wings = ["throttle", "rein"]}
 const ALIAS := {dig = "hit", done = "guard", tilt = "guard", beat = "climb", stoop = "descend"}
 ## The buttons of a controller that can change places, in each of three groups. Sticks, View and Menu stay, and a vehicle's triggers are analog.

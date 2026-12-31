@@ -267,7 +267,7 @@ func _hint() -> void:
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
-	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s\n%s" % [w.feature("trowel").build_hint(), w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
+	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s%s\n%s" % [w.feature("trowel").build_hint(), "     {favourite} favourites" if Favourites.some() and not Pad.on else "", w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
 	elif p.removing: t = "{hit} take down     {remove} done"
 	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {sneak} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
@@ -466,9 +466,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed or e.is_echo(): return
 	if chat.visible: if e is InputEventKey and e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
+	if win and _shelf() and Favourites.digit(e) >= 0: _shelf().press(Favourites.digit(e)); return
 	var deed := Binds.action(e)
 	match deed:
-		"build", "research", "market", "map", "stores", "deeds", "tongue", "chat", "bare", "picture": command(deed)
+		"build", "research", "market", "map", "stores", "deeds", "tongue", "chat", "bare", "picture", "find", "recipes": command(deed)
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
@@ -485,6 +486,10 @@ func command(a: String) -> bool:
 		"stores" when w.feature("flood").sits(): toggle("flood")
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
 		"chat": _chat(true)
+		"find":
+			if not win or tab != "build": command("build")
+			if win and _shelf(): _shelf().type()
+		"recipes": w.feature("recipes").ask(UI.Chip.under(get_viewport()))
 		"tongue": Voice.swap_tongue()
 		"talk": pass   # Voice looks at the button itself
 		"bare":   # what matters, everything, nothing. The last is not remembered
@@ -528,7 +533,7 @@ func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.
 ## Alone, the world waits until the controller is back or someone takes the mouse.
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")
-	if not Net.online and win == null and not is_instance_valid(last): open("pause"); _freeze(true)
+	if not Net.online and win == null and not is_instance_valid(last): _freeze(true); open("pause")
 var frozen := false
 func _freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
@@ -557,7 +562,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
-	Pad.mouse(true); _rebuild(true); Sfx.play("open")
+	Pad.mouse(true); _rebuild(true); Sfx.play("open"); if t == "build": _shelf().clear()
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
 	machine = b; open("machine")
@@ -601,7 +606,7 @@ func _rebuild(anim := false) -> void:
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
 	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0, goes_on = false}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
-		"build": sz = Vector2(1152, 322); _build(c)
+		"build": sz = Vector2(1152, 378); _build(c)
 		"research": _research(c)
 		"market": _market(c)
 		"map": sz = Vector2(1192, 726); _map(c)
@@ -611,7 +616,7 @@ func _rebuild(anim := false) -> void:
 		"airfield": sz = Vector2(940, 630); _airfield(c)
 		"nest": sz = Vector2(940, 610); _nest(c)
 		"workshop": sz = Vector2(940, 610); _workshop(c)
-		"machine": sz = Vector2(652, 504); _machine(c)
+		"machine": sz = Vector2(652, w.feature("flow").high(machine) if machine else 504.0); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
 		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
@@ -636,13 +641,14 @@ func _fill(e: Dictionary, us: int) -> void:
 	if cur: live = cur.live
 func _show(e: Dictionary, anim: bool) -> void:
 	if e.goes_on and is_instance_valid(cur.get("scroller")): e.y = cur.scroller.scroll_vertical   # only now: it may have been pulled while this one was made and waited
-	e.goes_on = false
+	e.goes_on = false; var said: Array = _shelf().said() if _shelf() and cur.slot == e.slot and cur.win != e.win else []
 	if cur and cur.win != e.win: _put_away(cur)
 	if tab in KEEP:
 		if kept.has(e.slot) and kept[e.slot].win != e.win: kept[e.slot].win.queue_free()
 		kept[e.slot] = e
 	cur = e; win = e.win; live = e.live; scroller = e.scroller; win.process_mode = Node.PROCESS_MODE_INHERIT; win.visible = true; win.offset_left = e.off[0]; win.offset_top = e.off[1]; win.offset_right = e.off[2]; win.offset_bottom = e.off[3]
 	for f in live: f.call()
+	if said: _shelf().go_on(said)
 	if anim: UI.appear(win)
 	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
 func _put_away(e: Dictionary) -> void:
@@ -665,21 +671,34 @@ func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scro
 func _build(c: Control) -> void:
 	var r := UI.h(8); var deck: Array = Deck.kinds() if _on_deck() else []
 	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
-	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
+	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): _shelf().clear(); cat = i; _rebuild()))
+	var shelf := Favourites.new(self, r, deck if deck else Data.BUILDINGS.keys().filter(func(q): return Favourites.known(q) and (not Data.TROPHIES.has(q) or w.may_build(q))), _card); c.add_child(shelf); _making.win.set_meta("shelf", shelf); live.append(shelf.refresh)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(shelf.holder()); UI.bars(sc); c.add_child(sc)
 	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat] and (not Data.TROPHIES.has(q) or w.may_build(q))); var first := pick()
 	var known_ := func(q): return w.may_build(q)
-	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
-		var d: Dictionary = Data.BUILDINGS[k]
-		var ok: bool = w.may_build(k); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
-		b.tooltip_text = Data.about(k, w.covenant); var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
-		v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
-		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k)); _price(co, k)
-		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-		var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok else null; if pp: b.add_child(pp); pp.position = Vector2(142.0 - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
-		if ok: b.pressed.connect(func(): close(); w.player.set_build(k); w.feature("copy").chose())
-		if not deck and Data.is_goal("build", k): var g := UI.signed("goal", "", _aim.bind("build", k), false, true); g.custom_minimum_size = Vector2(30, 28); g.position = Vector2(114, 6); UI.box_free(g); b.add_child(g); b.set_meta("also", g); live.append(func(): var on := _goal_is("build", k); g.tooltip_text = "Drop goal" if on else "Set goal"; g.modulate = UI.AMBER if on else Color(1, 1, 1, 0.45)); live.back().call()
-		r.add_child(b))
+	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k): _card(r, k, shelf))
+## The card of one building, put into r.
+func _card(r: Control, k: String, shelf: Favourites) -> Button:
+	var d: Dictionary = Data.BUILDINGS[k]
+	var ok: bool = w.may_build(k); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
+	b.tooltip_text = Data.about(k, w.covenant); var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
+	v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
+	if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k)); _price(co, k)
+	else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var pp: UI.Pips = w.feature("trowel").card_pips(k) if ok else null; if pp: b.add_child(pp); pp.position = Vector2((112.0 if not _on_deck() and Data.is_goal("build", k) else 142.0) - pp.size.x, 9); live.append(func(): pp.put(Tiers.rank(k, w.feature("trowel").build_tier(k))))
+	if ok: b.pressed.connect(func(): take(k))
+	if not _on_deck() and Data.is_goal("build", k): var g := UI.signed("goal", "", _aim.bind("build", k), false, true); g.custom_minimum_size = Vector2(30, 28); g.position = Vector2(114, 6); UI.box_free(g); b.add_child(g); b.set_meta("also", g); live.append(func(): var on := _goal_is("build", k); g.tooltip_text = "Drop goal" if on else "Set goal"; g.modulate = UI.AMBER if on else Color(1, 1, 1, 0.45)); live.back().call()
+	shelf.dress(b, k); r.add_child(b); return b
+## The row of the build menu that is open: search and favourites.
+func _shelf() -> Favourites: return cur.win.get_meta("shelf") if cur and cur.tab == "build" else null
+func may_here(k: String) -> bool: return w.may_build(k) and (not _on_deck() and not w.player.decked() or k in Deck.kinds())
+## That one shall be built now, whether chosen from the menu or by its number.
+func take(k: String) -> void:
+	if not w.may_build(k): toast("Research %s first" % Data.TECHS[Data.BUILDINGS[k].tech].name, "bad"); return
+	if not may_here(k): toast("That cannot stand on the Behemoth", "bad"); return
+	if win: close()
+	else: Sfx.play("click")
+	w.player.set_build(k); w.feature("copy").chose()
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
 func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
@@ -787,11 +806,13 @@ func _machine(c: Control) -> void:
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label(d.get("name", Data.ITEMS[d.output.keys()[0]].name), 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0] * b.def.get("rate", 1.0) * (Data.psalm(w.st.psalms, "skill") if b.tier > 1 else 1.0)), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
 			if d.has("of") and Data.RECIPES[d.of].machine != b.type: v.add_child(w.feature("writings").usual(d.of))
+	elif b.kind != "port": w.feature("flow").fill(v, b)
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
-		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); var e := UI.typed(Factory.keeps(b), Data.PORT_MOST, _leaves.bind(b)); r.add_child(e); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), Data.PORT_KEEP.find(Factory.keeps(b)), func(i: int): e.release_focus(); _leaves(Data.PORT_KEEP[i], b))); v.add_child(r)
-	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
+		var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); var e := UI.typed(Factory.keeps(b), Data.PORT_MOST, _leaves.bind(b)); r.add_child(e); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), Data.PORT_KEEP.find(Factory.keeps(b)), func(i: int): e.release_focus(); _leaves(Data.PORT_KEEP[i], b))); v.add_child(r)
+	_scroll(c, v, Vector2(568, minf(250.0, w.feature("flow").high(b) - 206.0))); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); if Factory.draws(b.type): f.add_child(w.feature("flow").power(b)); f.add_child(UI.gap())
+	f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 ## How much a port leaves in the stores. A field that closes with the window says so as well, and then there is nothing to draw again.
 func _leaves(n: int, b: Factory.B) -> void:
 	if w.fac.all.get(b.id) != b: return
@@ -811,7 +832,7 @@ func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and 
 ## Returns how tall it is. Four ways on and one row for the way out, whatever there is in the world: more of its windows go into the
 ## journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu")
+	_head(c, "Paused" if frozen else "Menu")
 	for q in [["Return", close], ["Journal", open.bind("journal")], ["Crew", open.bind("crew")], ["Settings", open.bind("settings")]]: var b := UI.button(q[0], q[1], q[0] == "Return", 17); b.custom_minimum_size.y = 48; c.add_child(b)
 	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
 ## A row of buttons of one size: [text, what it does].

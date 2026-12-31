@@ -170,7 +170,7 @@ func tick(dt: float) -> void:
 	if S.has("storm"): var q: float = S.storm.call(clampf(t / S.d, 0.0, 1.0)); s.storm = q; w.st.storm = q; w.sky.storm = q
 	w.figs.gust = S.get("gust", 0.0)
 	if S.has("walk"): var k: Array = S.walk; var dir: Vector2 = (k[1] - k[0]).normalized(); var q: Vector2 = k[0] + dir * k[2] * (t + S.pre); p.pos = g(q.x, q.y); p.body_yaw = yaw_to(dir); p.ground_speed = k[2]; p.anim = 1 << 5
-	if S.has("vale"): w.builds.set_active(w.fac.machines.map(func(b): return b.id)); w.builds.sat = 1.0
+	if S.has("vale"): w.builds.set_active(w.fac.machines.map(func(b): return b.id)); w.builds.shares = PackedFloat32Array([1.0, 1.0, 1.0])
 	if S.has("ford") and not S.has("wade"): var q: Vector2 = F + SUN * (-5.0 + 0.95 * (t + S.pre)); p.pos = g2(q); p.body_yaw = yaw_to(SUN); p.ground_speed = 0.95; p.anim = 1 << 5
 	if S.has("wade"): _wade()
 	if hero.has("p"): p.pos = g(hero.p.x, hero.p.y, -0.09); p.body_yaw = hero.y; p.anim = hero.a

@@ -112,9 +112,11 @@ func _place(id: int) -> Array:
 	var pl := w.player; var mine := _room(pl.vehicle, pl.on, pl.seat); var theirs := _room(p.get("vehicle", 0), p.get("on", 0), p.get("seat", 0)); var at: Vector3 = p.pos
 	if theirs and p.get("vehicle", 0) == 0: at.y += Data.JONAH.deep   # a belly is drawn far under the serpent it belongs to
 	if mine and pl.vehicle == 0: at.y -= Data.JONAH.deep
-	return [at + Vector3.UP * 1.6, Talk.gains(at.distance_to(pl.pos), mine != 0 and mine == theirs, mine != 0 or theirs != 0)]
+	return [at + Vector3.UP * 1.6, Talk.gains(at.distance_to(pl.pos), with(pl.vehicle, pl.on, pl.seat) != 0 and with(pl.vehicle, pl.on, pl.seat) == with(p.get("vehicle", 0), p.get("on", 0), p.get("seat", 0)), mine != 0 or theirs != 0)]
 ## The vehicle or the serpent whose hull or hide is around somebody, or 0.
 static func _room(vehicle: int, on: int, seat: int) -> int: return vehicle if vehicle else on if on > 0 and Sim.inner(seat) else 0
+## What somebody travels with, at the wheel or on a seat, below zero in its belly, or 0. Whoever walks about on a deck is not with the driver.
+static func with(vehicle: int, on: int, seat: int) -> int: return vehicle if vehicle else 0 if on <= 0 or seat == Sim.WALKS else -on if Sim.inner(seat) else on
 
 ## One voice: the ear that decodes it and two ways out, made before play starts.
 class Slot:

@@ -289,8 +289,8 @@ func state() -> Dictionary:
 	if dear.max() > 0.0: d.gift = range(4).map(step_of)
 	if truce.max() > 0.0: d.truce = truce.map(func(x): return ceili(x / 60.0) * 60)
 	return d
-## No more of a fight is saved than of a raid: whoever is out there has gone when the world is opened again. `bonds` says that `Sim.rep` is the one relationship:
-## before that there was wrath beside it, and nothing said so.
+## Bands and who is in them are saved with the raid, see Passing.now.
+## `bonds` says that `Sim.rep` is the one relationship: before that there was wrath beside it, and nothing said so.
 func keep() -> Dictionary:
 	var d := {}
 	if full_of.max() > 0.0: d.w = full_of.duplicate()

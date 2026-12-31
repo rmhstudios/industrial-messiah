@@ -255,6 +255,7 @@ func _menu(b: String) -> void:
 		"a": _press()
 		"x": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("also"): at.get_meta("also").pressed.emit()   # a small button on a large one
 		"b": host.pad_back()
+		"y": if is_instance_valid(at) and at.is_visible_in_tree() and at.has_meta("mark"): at.get_meta("mark").call(); view.pulse()
 		"lb": _tab(-1)
 		"rb": _tab(1)
 		"lt": if host.has_method("pad_turn"): host.pad_turn(-1)

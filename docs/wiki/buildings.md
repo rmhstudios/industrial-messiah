@@ -1,9 +1,24 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
 
-![The build menu: tabs for each kind, cards with the price below the name](img/build.jpg)
+![The build menu: tabs for each kind, a field to search, nine favourites, and cards with the price below the name](img/build.jpg)
+
+## Search and favourites
+
+**Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
+
+**Favourites.** Nine buildings have a place on the keys 1 to 9.
+
+| | Mouse and keyboard | Controller |
+|---|---|---|
+| Keep one | Point at its card and press 1 to 9, or right-click it for the first free number | Y on its card |
+| Take it out | The same again | Y again |
+| Build it | Its number, with the pointer on no card. Or click it in the row | A in the row |
+| Change to it while placing | Its number | |
+
+They are kept with your settings on this computer and hold in every world. One you have not researched there is pale.
 
 ## Placing
 
@@ -154,8 +169,8 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/belt1.png" width="48" alt=""> | **Stream** | 1×1 | 1 iron plate |  | 40 |  | 120 items a minute. |
 | <img src="../../assets/icons/belt2.png" width="48" alt=""> | **Fast stream** | 1×1 | 1 iron plate, 1 gearset |  | 60 | [Fast streams](research.md), 3 | 300 items a minute. |
 | <img src="../../assets/icons/belt3.png" width="48" alt=""> | **Rushing stream** | 1×1 | 1 fireforged steel, 1 motor |  | 90 | [Rushing streams](research.md), 9 | 600 items a minute. |
-| <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits. |
-| <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Chosen item goes straight on. Everything else leaves by the sides. |
+| <img src="../../assets/icons/splitter.png" width="48" alt=""> | **Parting of waters** | 1×1 | 4 iron plate |  | 60 |  | Shares items evenly between up to three exits, or fills one of them first. |
+| <img src="../../assets/icons/sorter.png" width="48" alt=""> | **Discerning eye** | 1×1 | 4 iron plate, 2 gearset |  | 60 | [Eyes and burrows](research.md), 3 | Up to 5 chosen items go straight on, or all but these. Everything else leaves by the sides. |
 | <img src="../../assets/icons/tunnel.png" width="48" alt=""> | **Burrow** | 1×1 | 6 iron plate, 1 gearset |  | 80 | [Eyes and burrows](research.md), 3 | Place two in a line, up to 6 tiles apart. Items pass underneath. |
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |

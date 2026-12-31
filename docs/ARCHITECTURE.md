@@ -320,6 +320,20 @@ How a body on foot moves, in three layers. Design and reasons: `docs/superpowers
 
 A pose is a number of five bits (`anim & 31`), and all 32 are taken. The next one needs another bit in the state message.
 
+## Streams, right of way and power
+
+What somebody chose at a building is one string, `B.filter`. It goes through saves, messages, ruins, balms and tablets as it is, so a new choice needs no new field. `Factory.minds` says which buildings have one, `Factory.proper` cleans what a client sends, and `Factory.heed` tells the core.
+
+| Building | `filter` |
+|---|---|
+| Discerning eye | `gear,wire` straight on, `!gear,wire` all but these. At most `Data.EYE_MOST` |
+| Parting of waters | The exit that is first, `0` to `3` quarter turns right of its `rot` |
+| Stream | The side it takes from first, `1` to `3`. A tablet that is mirrored turns it round (`Factory.flipped`) |
+| What draws power | `first`, `normal` or `last`, behind `gift` where a machine has the gift. Empty: `Data.POWER.first` are first, all others normal |
+
+- **Power** is given out group by group in `NativeFactory.power`, each at least 12 %. Never ask `fac.sat` how well a building is fed, that is the whole garden: ask `fac.fed(b)` on the host and `World.fed(b)` on a client, which hears of the three `shares` in `state`.
+- **Reading a stream.** The core keeps a `Meter` for each tile and answers with the mean of the stretch between two forks. A client that looks at one asks with `flow [id]`, nobody else is told.
+
 ## Scarlet cords
 
 `scripts/sim/parts/cords.gd` owns which posts are tied, by the tiles they stand on, so a tablet, balm or an old save that brings posts needs to know nothing of it: whatever stands untied and is new gets tied. All sums about a cord are static there (`ring`, `along`, `way`, `bars`), and host and clients use the same.
@@ -385,7 +399,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
 **Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
 

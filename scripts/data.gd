@@ -68,7 +68,7 @@ const SOFT := {all = ["leaf", "leafcrown", "leafdark", "leafgold", "blossom", "b
 ## window, no option. tests/unit.gd reminds you.
 static var RULES := {blades = "Blades", pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
-const RULE_HELP := {blades = "Friends may duel. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
+const RULE_HELP := {blades = "Friends may fight. Each player opts in.", pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {blades = ["No more duels", "Friends may cross blades"], pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
@@ -217,10 +217,13 @@ const SABBATH := {every = 7, clock = 0.27, till = 0.75, ask = 60.0, rest = 300.0
 ## near: metres from a gate that the host still believes, last: seconds the others have after the first is home, wait: at most, for whoever the
 ## line cut off. agree: the same metres for a find, apart: how fast two may have run from each other since, in m/s.
 ## see, look, touch: how near a seeker finds somebody, for how long they look, and how near without looking. least: players. size: of a young serpent.
+## The contest: apart between the two bases, take and home how near a banner is taken and brought, wins points that end it, slack and pace (m/s) what the host
+## allows beyond that for somebody who has walked on.
 const GAMES := {call = 20.0, soon = 3.0, set = 3.0,
 	race = {name = "Serpent race", gates = 8, ring = 150.0, wide = 14.0, near = 40.0, last = 1.0, wait = 10.0, most = 150.0, size = 0.6},
 	derby = {name = "Harvester derby", from = 45.0, to = 15.0, over = 90.0, most = 150.0, foes = 3, start = 0.7, reach = 5.6, back = 0.3, heavy = 1.6, loose = 0.8},
-	hide = {name = "Hide and seek", cover = 25.0, most = 180.0, area = 60.0, out = 5.0, see = 5.0, look = 0.7, touch = 1.2, least = 2, agree = 8.0, apart = 12.0}}
+	hide = {name = "Hide and seek", cover = 25.0, most = 180.0, area = 60.0, out = 5.0, see = 5.0, look = 0.7, touch = 1.2, least = 2, agree = 8.0, apart = 12.0},
+	contest = {name = "Contest of houses", least = 2, most = 240.0, apart = 44.0, wins = 3, take = 2.0, home = 3.0, slack = 4.0, pace = 10.0}}
 const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a game: nobody owns them, and no other rule sees them
 
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
@@ -644,7 +647,10 @@ const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
-const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
+const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default. Any other number can be typed
+const PORT_MOST := 99999           ## the highest of those
+const HOARD_MOST := 999999         ## as many of a good can be kept from "All" in the market
+const GOALS := 8                   ## so many goals a crew lines up
 const PACK := 120                  ## items a person can carry
 const BARE_CAP := 60.0             ## what you can keep before anything is built to hold it
 const ROOM_H := 4.0                ## metres from foundation to roof
@@ -659,6 +665,9 @@ const ALERT := {gap = 0.05, pins = 6}
 ## Tablets, see Pattern. Side: tiles. Back: seconds in which a lay can be taken back. Tick: pieces laid at a time. Text and raw: the most a shared text
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
+## The free camera, see SkyEye. start: metres it begins from you, so that 32 tiles have room in the picture. pitch: how it looks then. reach: metres
+## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
+const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
 const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
@@ -871,6 +880,26 @@ static func step_rank(i: int) -> int:
 static func port_keep(item: String) -> int:
 	for k in BUILDINGS: if BUILDINGS[k].get("cost", {}).has(item): return PORT_KEEP[1]
 	return PORT_KEEP[0]
+## Whether a port can have this word for how much it leaves. It may come from a stranger's tablet.
+static func port_word(r: String) -> bool: return r.length() <= 5 and r.is_valid_int() and str(int(r)) == r and int(r) >= 0 and int(r) <= PORT_MOST
+static func _word(x: Variant) -> bool: return x is String or x is StringName   # the keys of a table are the second
+## What a crew can save up for, see Sim.goals. kind: "tech", "build" for one building, "buy" for a vehicle.
+static func is_goal(kind: Variant, id: Variant) -> bool:
+	if not _word(kind) or not _word(id): return false
+	match kind:
+		"tech": return TECHS.has(id)
+		"build": return BUILDINGS.has(id) and id not in ["hub", "hatch"] and BUILDINGS[id].kind != "belt" and BUILDINGS[id].get("per", 1) < 2   # nobody saves up for a length of stream
+		"buy": return SOLD_AT.has(id)
+	return false
+static func goal_name(kind: String, id: String) -> String: return TECHS[id].name if kind == "tech" else BUILDINGS[id].name if kind == "build" else ware(id).name
+## The technology it needs first, or "".
+static func goal_needs(kind: String, id: String) -> String: return BUILDINGS[id].get("tech", "") if kind == "build" else id if kind == "buy" else ""
+## A vehicle, as the market offers it. The price is for one alone, and a harvester's grows with the fleet.
+static func ware(k: String) -> Dictionary:
+	match k:
+		"harvester": return {name = "Manna harvester", cost = HARVESTER_COST, price = HARVESTER_PRICE}
+		"thopter": return {name = "Wheel of eyes", cost = THOPTER.cost, price = THOPTER.price}
+	return BIRDS[k] if BIRDS.has(k) else GIANTS[k]
 static func step(id: String) -> int:
 	for i in OBJECTIVES.size(): if OBJECTIVES[i].id == id: return i
 	return OBJECTIVES.size()
@@ -982,7 +1011,9 @@ const ANGELS := {down = 120.0, wear = 8.0, near = 2.2, at_home = 40.0,
 	agag = {name = "The angel that stood in the way", again = 180.0},
 	nimrod = {name = "The angel that went before the camp", shows = 40.0},
 	tubal = {name = "The angel in the flame", fifth = 5, burn = 0.8}}
-const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5}
+const DUEL := {ask = 4.0, hold = 0.8, answer = 10.0, ring = 12.0, hp = 100.0, harm = 0.6, ready = 1.5, kneel = 4.0, again = 60.0, near = 30.0, parried = 0.8, wait = 1.5, slack = 2.5, whole = 10.0}
+## The banner of a broken stronghold, see the part `bearer`. lie: seconds it lies before it is gone, time: of bearing it, on whoever. reach, hold: to take it up, slack: for the line.
+const BEARER := {lie = 60.0, time = 300.0, reach = 3.0, hold = 1.0, slack = 1.0}
 static var SPOILS: Array = HELD.leaves.values() + ["fang"]   ## nobody buys them in, asks for them or makes anything of them in a machine
 ## Manna works, see the part `diggings`: one at the edge of each of the `fields` whose rock a house holds. It is looked for from near.x to near.y metres from the middle of that rock,
 ## at least `turn` radians to one side of the line to the field, on ground as flat as can be had within `level` metres. room: nobody builds within that of it.

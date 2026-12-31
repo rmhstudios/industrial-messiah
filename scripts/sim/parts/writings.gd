@@ -1,7 +1,7 @@
 class_name Writings extends Part
 ## Writings, a second recipe for something that is made already (`Data.RECIPES`, the rows with `writ`), and supplied defence (`Data.SUPPLY`).
 ## A writing belongs to the crew as research does: it is kept in `Sim.techs` under the recipe's own name, so saves and messages are as they were.
-## The stronghold of a field holds its writings, a captain's keep the others: whoever builds keeps calls `learn`. Where nobody can be driven out, in a
+## The stronghold of a field holds its writings, a captain's keep the others: they are found when he falls for the first time. Where nobody can be driven out, in a
 ## world with *Swords into plowshares* or on ground that was settled before there were camps, they are learned at the scriptorium instead.
 
 var _fallen := {}   ## tower id -> seconds one of its watchmen has been missing while it is supplied and an enemy is near
@@ -29,10 +29,13 @@ func learn(id: String, by := "") -> bool:
 func field(f: int) -> void:
 	for id in ids(): if Data.RECIPES[id].field == f and not Data.RECIPES[id].has("keep"): learn(id)
 
+## The keep that holds a writing. The four stand beside the fields after those of the strongholds, in the same order.
+func _keep(id: String) -> KeepRules.Held:
+	var i: int = Data.RECIPES[id].field - Data.HELD.fields.size() - 1; var l: Array = s.parts.keep.list; return l[i] if Data.RECIPES[id].has("keep") and i >= 0 and i < l.size() else null
 ## Those that the scriptorium teaches in this world, whatever the rank.
 func taught() -> Array:
 	var peace: bool = s.promise().get("mods", {}).get("raids", 1.0) <= 0.0
-	return ids().filter(func(id): return not s.techs.has(id) and (peace or not Data.RECIPES[id].has("keep") and _settled(Data.RECIPES[id].field)))
+	return ids().filter(func(id): return not s.techs.has(id) and (peace or (_keep(id) != null and _keep(id).never if Data.RECIPES[id].has("keep") else _settled(Data.RECIPES[id].field))))
 func _settled(f: int) -> bool: return s.parts.strongholds.list.any(func(h): return h.q.id == Data.HELD.squat.size() + f - 1 and h.free == 2)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "writ": return false
@@ -73,6 +76,7 @@ func _towers() -> void:
 
 func second() -> void:
 	for f in range(1, Data.HELD.fields.size() + 1): if s.parts.strongholds.won(Data.HELD.squat.size() + f - 1): field(f)   # fallen before there were writings
+	for id in ids(): var k := _keep(id); if k and k.given: learn(id, k.striker)
 	_towers()
 
 ## sup: [id, how full: 0 empty, 1 low, 2 full] for each defence that has some or has a stream beside it. The others show no mark: nobody meant to feed them.

@@ -393,3 +393,13 @@ func test_keep_bot() -> void:
 				s.tick()
 			if not KeepRules.cleared(k, c): stuck.append(c)
 		ok(stuck.is_empty() and k.bars == 3, "%d: stuck at %s, bars %d, after %d ticks" % [n, stuck, k.bars, ticks])
+
+## Each captain's keep gives up its writings when he first falls, also in a save from before, and the scriptorium teaches those of a keep that never stood.
+func test_keep_writings() -> void:
+	var s: Sim = kept_()[0]; var w: Writings = s.parts.writings; var of := func(f: int) -> Array: return Writings.ids().filter(func(k): return Data.RECIPES[k].field == f)
+	w.second(); ok(Writings.ids().all(func(k): return not s.techs.has(k)), "none yet")
+	for i in Keeps.IDS.size():
+		s.parts.keep.list[i].given = true; w.second(); var want: Array = of.call(4 + i); ok(want.size() == [1, 1, 1, 2][i] and want.all(func(k): return s.techs.has(k)), "%s holds %s" % [Keeps.IDS[i], want])
+		ok(Writings.ids().filter(func(k): return s.techs.has(k)).size() == [1, 2, 3, 5][i], "and no others")
+	s = kept_()[0]; won_(s); s.parts.writings.second(); ok(of.call(4).all(func(k): return s.techs.has(k)), "Og has fallen")
+	s = kept_()[0]; w = s.parts.writings; ok(w.taught().is_empty(), "a keep that stands is not read about"); s.parts.keep.list[1].never = true; ok(w.taught() == of.call(5), "one that never stood is")

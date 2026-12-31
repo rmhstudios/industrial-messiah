@@ -10,12 +10,15 @@ A writing is a second recipe for something you make already. It takes other good
 | Cast gearsets | The [stronghold](held-ground.md) beside the first field with a house on it | 3 |
 | Iron wire | The second stronghold | 5 |
 | Steel from the ore | The third stronghold | 7 |
-| Motors with a mind, Veiled circuits, Feed of the hunt, Forged frames, Cores of fire | The keeps of the captains. No keep stands yet | 8 to 13 |
+| Motors with a mind | [Og](keeps.md) | 8 |
+| Veiled circuits | [Agag](keeps.md) | 10 |
+| Feed of the hunt | [Nimrod](keeps.md) | 11 |
+| Forged frames, Cores of fire | [Tubal-cain](keeps.md) | 13 |
 
 - A writing belongs to the whole crew, like [research](research.md), and stays.
 - From then on the machine's window lists it right after the usual recipe. A machine that ran goes on as it was.
 - A [tablet](tablets.md) carved with a writing you do not know is laid with the usual recipe.
-- Under the covenant *Swords into plowshares* you learn all of them at the scriptorium, for talents and goods, from the rank shown above. So you do if your charter for a field is older than its stronghold.
+- Under the covenant *Swords into plowshares* you learn all of them at the scriptorium, for talents and goods, from the rank shown above. So you do if your charter for a field is older than its stronghold, or if you had built where a keep would stand.
 
 ![The Research window with the writings under it: what each takes and gives, its price, and those that open at a later rank](img/writings.jpg)
 

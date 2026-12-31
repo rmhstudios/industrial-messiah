@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -13,9 +13,12 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 - Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, using or talking, takes one key only.
 - Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
 - *As it was* brings one key back, *All as they were* all of them.
-- The mouse buttons, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
+- The two side buttons of a mouse count as keys. The first of them talks as long as you give it nothing else.
+- The other mouse buttons, the wheel, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
 
 With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
+
+The [console](console.md#keys) can put commands on keys as well. Your keys are kept with your settings on this computer and hold in every world.
 
 ## Keyboard and mouse
 
@@ -41,7 +44,26 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | L | call the cherub to a giant harvester |
 | V | first or third person. Remembered apart for walking and for vehicles |
 | Mouse wheel | camera distance |
-| Tab | look from above |
+| Tab | [look from above](#from-above), and back |
+
+### From above
+
+Tab sends your view up into the air. Your body stays where it stands and can be hurt, so look after it. The mouse pointer is free: whatever it is on is what you build on, take down, frame or open. Carving and laying [tablets](tablets.md) take you up here by themselves and back down when you are done.
+
+| Key | |
+|---|---|
+| W A S D | fly |
+| Space, Ctrl | up, down |
+| Shift | faster |
+| Mouse wheel | towards what the pointer is on, or away from it |
+| Right mouse (hold and move) | turn and tilt the view |
+| Right mouse (short press) | done with the building or tablet in your hands |
+| Left mouse | place, take down, or open the machine you point at |
+| B, X, O, E and the other keys | as on foot |
+
+- You can fly 70 m from your body and build within 60 m of it. Walk on to get further.
+- From above you cannot strike, guard, jump or dash. Press Tab first.
+- In a vehicle, on a mount or in a seat, Tab only moves the camera outside. The keys go on steering.
 
 ### Windows
 
@@ -51,7 +73,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| Esc | close, or the menu | Enter | write to the crew |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
 ### Always
 
@@ -65,8 +87,10 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | 1 to 9 | answer a question put to the crew |
 | F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
 | F11 | window or full screen |
-| F12 | save a picture |
+| F12 | save a picture, in the folder `shots` of the [game's user folder](console.md#files) |
 | the key left of 1 | [developer console](console.md) |
+
+The world goes on while a window or the menu is open, also when you play alone.
 
 ### Building
 
@@ -74,10 +98,10 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 |---|---|
 | Left mouse | place. Hold and drag for a line, or an area of floor or roof |
 | R, Shift + R | turn, turn back |
-| Right mouse or Esc | done |
+| Right mouse or Esc | done. [From above](#from-above) a short press |
 | Middle mouse button | [take one like it](buildings.md#take-one-like-it) |
 | Left mouse button on a machine of the same kind | [paint its settings](buildings.md#paint-settings-onto-machines), hold for a row |
-| X | take down: left mouse removes what you point at, X again to stop |
+| X | take down: left mouse removes what you point at, X again, right mouse or Esc to stop |
 | Shift + X | the [trowel](tiers.md): click or drag to raise, right mouse done |
 | Q | another [tier](tiers.md), with the trowel or a building ghost in hand |
 | Ctrl + Z | [take back](buildings.md#taking-back) your last deed |
@@ -89,8 +113,8 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | Harvester | W S A D | left mouse digging on or off, F autopilot, L cherub for giants, E get out |
 | Wheel of eyes | W S throttle, A D sideways, mouse steers, Space up, Ctrl down | E land or get out |
 | Silver dove, great eagle | mouse steers, Space beats the wings, W beats lightly, S slows down, A D turn harder, Ctrl stoops | left mouse seizes and lets go (eagle), E get off |
-| Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out |
-| Serpent | mouse steers, S holds it back | E leap off |
+| Cherub | as the wheel of eyes | E hooks the giant below, sets it down, or gets out close to the ground |
+| Serpent | mouse steers, S holds it back | E leap off, C (hold) make it cough up a friend |
 | Chariot | W S go, stop, turn round. A D choose the way at a parting | F orders, E get out |
 
 ### With friends and tablets
@@ -103,7 +127,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet | left mouse lays it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O takes it back, right mouse ends |
+| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O opens the tablets with *Take back*, a short press of the right mouse button or Esc ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -115,7 +139,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 | Button | |
 |---|---|
 | Left stick, press | walk, run until you stop |
-| Right stick, press | look, look from above |
+| Right stick, press | look, [look from above](#from-above) and back. Up there the left stick flies, A rises, RB sinks, and the middle of the screen is the pointer |
 | A, B | jump, dash. In [deep water](movement.md#swimming): leap or rise, dash |
 | X | use, enter, get out |
 | Y | next of sword, tool, hands, jawbone |
@@ -153,7 +177,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 
 With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
-With a tablet in hand, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it.
+While a tablet's plan hangs, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it. With just the stone in your hands, RT lays it, LT puts it down and X gives it to a friend.
 
 When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 
@@ -175,9 +199,11 @@ While building, taking down or with the trowel, RB [takes back](buildings.md#tak
 |---|---|
 | D-pad or left stick | move, change a slider or option |
 | A, B | choose, back |
+| X | on a card of the build menu: set it as a [goal](research.md#goals), or drop it |
 | LB, RB | tabs |
 | LT, RT | next window |
-| Right stick | scroll. On the map it zooms and the left stick moves |
+| Right stick | scroll. On the map it zooms and the left stick moves. On *Your likeness* it turns the figure and comes closer |
+| View, Menu | the map, close |
 
 A on a text field opens letters to choose from. If the controller drops out while you play alone, the world waits.
 

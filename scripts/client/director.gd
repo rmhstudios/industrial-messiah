@@ -43,7 +43,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
@@ -114,6 +114,7 @@ func start() -> void:
 	if a.shot == "bow": _bow(); return
 	if a.shot == "depths": _depths(); return
 	if a.shot == "friends": _ringside(); return
+	if a.shot == "banner": _standard(); return
 	if a.shot in ["camp", "spoils"]: _camp(); return
 	if a.shot in FORTS: _forts(); return
 	if a.shot == "blink": _blink(); return
@@ -144,6 +145,7 @@ func start() -> void:
 	if a.shot == "chariots": _chariots(); return
 	if a.shot in CROWD: _crowd(); return
 	if a.shot == "carve": _carving(); return
+	if a.shot == "aloft": _aloft(); return
 	if a.shot == "plagues": _plagues(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
@@ -199,13 +201,30 @@ func _half_built() -> void:
 	var mid := Vector2(at + Vector2i(4, 5)) * Data.TILE; p.pos = w.terrain.at(mid + Vector2(10, 9)); p.body_yaw = atan2(10.0, 9.0); var look := w.terrain.at(mid + Vector2(2, 1)) + Vector3.UP; var eye := look + Vector3(7, 11, 17)
 	if not a.has("eye"): a.eye = "%f,%f,%f,%f,%f,%f" % [eye.x, eye.y, eye.z, look.x, look.y, look.z]
 	print("SHOT plan at %s, %d of %d stand" % [at, q.had - q.left.size(), q.had])
+## `--shot aloft`: the free camera over the base. `--with belt1` draws a line of that, `--with remove` points at a machine to take down, `--with tablet` hangs one.
+func _aloft() -> void:
+	var p := w.player; var what := String(a.get("with", "")); p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.3; w.hud.visible = true; if what == "tablet": _tablet().hang(1)
+	else: p.command("overview")
+	if what == "remove": p.command("remove")
+	elif Data.BUILDINGS.has(what): p.set_build(what)
+	await _blind(14); for q in [Vector2(27, 45), Vector2(47, 45)] if Data.BUILDINGS.has(what) else [Vector2(41, 41) if what == "tablet" else Vector2(31, 33)]:
+		_point(w.terrain.at(q)); await _blind(4)
+		if Data.BUILDINGS.has(what) and p.drag.x == 9999: p._press()
+	for i in 6: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT aloft ", p.cursor); get_tree().quit()
+## Frames that nobody looks at are not drawn.
+func _blind(n: int) -> void:
+	RenderingServer.render_loop_enabled = false; for i in n: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+## The pointer goes where that place is in the picture.
+func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
 ## `--shot carve`: from above, a frame half drawn over the row of smelters.
 func _carving() -> void:
-	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true
+	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true; await _blind(14)
 	for q in [Vector2(15, 23), Vector2(67, 41)]:
-		for i in 12: var d := w.terrain.at(q) - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1.0, 1.0)); await get_tree().process_frame
+		_point(w.terrain.at(q)); await _blind(4)
 		if not f._drawn: f.press()
-	for i in 20: await RenderingServer.frame_post_draw
+	for i in 6: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
 ## Three tablets in the list, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
@@ -380,11 +399,11 @@ const STATION := {
 static func _stations(s: Sim, n: String) -> void:
 	Stage.stations(s); var q: Array = STATION[n]
 	if "_win_" in n or n == "st_goal": for t in Data.TECHS: if Data.TECHS[t].level >= (2 if q[-1] is String and q[-1] == "research" else 6) and t != "thopter" or t == "fuel": s.techs.erase(t)
-	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.pin = ["hooks", "Ada"]; s.storage.steel = 24
+	if "_win_" in n or n == "st_goal": s.gear = {"*": ["blade2"]}; s.goals = [["tech", "carryall", "Ada"], ["build", "refinery", "Ada"], ["buy", "harvester", "Tahn"]]; s.storage.steel = 24
 	if n.ends_with("_offer"):
 		s.level = 6; s.storage.brass = 90; s.storage.motor = 25; var o: Offering = s.parts.offering; o.given(); o._given = {brass = 60}; s.objective = Data.OBJECTIVES.size()
 		for k in Data.TECHS: if Data.TECHS[k].level <= 6: s.techs[k] = true
-		if n == "st_offer": s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[7].pct * 1.02; s.pin = []
+		if n == "st_offer": s.spice.nat.extracted = s.spice.reserve * Data.PROPHECIES[7].pct * 1.02; s.goals = []
 	if q[1] == "garage": var b := s.fac.station("garage", Vector2.ZERO); var f := Vector2(Factory.DIRS[b.rot]); var e := s.spawn("harvester", b.center() + f * (6.0 if n != "st_garage_near" else 1.0)); e.maxhp = 600; e.hp = 600; e.yaw = atan2(-f.x, -f.y); e.state = "out"; e.to = b.center() + f * 26.0; e.cd = 1e9
 	if q[1] == "nest": var b := s.fac.station("nest", Vector2.ZERO); var e := s.spawn("dove", b.center()); e.maxhp = 120; e.hp = 120; e.yaw = 0.7; e.state = "idle"; e.y = s.fac.floor_at(e.pos, 0.0); var c := s.spawn("eagle", b.center() + Vector2(11, 5)); c.maxhp = 260; c.hp = 260; c.yaw = -0.5; c.state = "idle"; c.y = s.terrain.height(c.pos.x, c.pos.y)
 	if q[1] == "airfield": var b := s.fac.station("airfield", Vector2.ZERO); var e := s.spawn("thopter", b.center()); e.maxhp = 200; e.hp = 200; e.yaw = 0.6; e.state = "idle"; var c := s.spawn("airlifter", b.center() + Vector2(0, 60)); c.state = "away"; c.t = 0.0
@@ -1393,7 +1412,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot in ["eyes", "aloft", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "camp", "spoils", "friends", "banner"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -1511,9 +1530,9 @@ static func _flat(s: Sim) -> Vector2:
 		if b - a < low and s.spice.amount_at(q) > 0.0: low = b - a; best = q
 	return best
 
-## `--shot rest`: the light of the seventh day over base and meadow, morning, noon and evening. `race`, `derby` and `hide` play the game with
+## `--shot rest`: the light of the seventh day over base and meadow, morning, noon and evening. `race`, `derby`, `hide` and `contest` play the game with
 ## three friends, seen by whoever plays. `wreath`: on every cut of hair and everything worn on it, the last with horns. --only takes some of the pictures. Each ends by itself.
-const FEAST := ["rest", "race", "derby", "hide", "wreath"]
+const FEAST := ["rest", "race", "derby", "hide", "contest", "wreath"]
 func _feast() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var g: Games = s.parts.games; var f := w.feature("games"); var crew_ := []; s.raid_t = 1e9; s.storm_t = 1e9
 	var step := func(sec: float, each := Callable()) -> void:
@@ -1546,6 +1565,14 @@ func _feast() -> void:
 	p.control = true; p.camera_owned = true; Settings.v.cab = a.has("cab"); g.request(s.players[1], "game_call", [a.shot]); if a.shot != "derby": for q in crew_: g.request(q, "game_join", [])
 	await step.call(0.3); g.time_left = 0.0; await step.call(0.4)
 	match a.shot:
+		"contest":   # you carry their banner home, seen from outside and then through your own eyes
+			var k: int = g.who[1].score; var home: Vector2 = g.bases[k]; var theirs: Vector2 = g.bases[1 - k]; var way := (theirs - home).normalized(); var side := way.orthogonal(); g.time_left = 0.0; await step.call(0.4)
+			var n := 0; for q: Sim.P in crew_: n += 1; var stood: Vector2 = home.lerp(theirs, [0.35, 0.6, 0.75][n - 1] as float) + side * ([-5.0, 4.0, -2.0][n - 1] as float); q.pos = w.terrain.at(stood); var to: Vector2 = home - stood; q.yaw = atan2(-to.x, -to.y) + (PI if g.who[q.peer].score == k else 0.0); q.look = q.yaw
+			p.pos = w.terrain.at(theirs); await step.call(0.8); var at := theirs.lerp(home, 0.3); p.pos = w.terrain.at(at); p.yaw = atan2(way.x, way.y); p.pitch = -0.05
+			g.points = [1, 1]; g.points[k] = 1; g._tell(); await step.call(0.8)
+			p.camera_owned = false; var eye := w.terrain.at(at + way * 7.0 + side * 4.0) + Vector3.UP * 3.4; cam.fov = 60.0; cam.look_at_from_position(eye, w.terrain.at(home.lerp(at, 0.4)) + Vector3.UP * 1.2); p.first_person = false; p._in = 0.0; await step.call(0.6); await snap.call("carry")
+			p.camera_owned = true; p.first_person = true; p._in = 1.0; await step.call(0.8); await snap.call("eyes")
+			p.camera_owned = false; p.first_person = false; p._in = 0.0; eye = w.terrain.at(home + way * 8.0 + side * 5.0) + Vector3.UP * 4.0; cam.look_at_from_position(eye, w.terrain.at(home) + Vector3.UP * 1.2); await step.call(0.6); await snap.call("base")
 		"race":
 			var l := Games.gates(w.terrain); var way := func(dt: float) -> void:
 				for q: Sim.P in crew_: var e: Sim.Ent = s.ents.get(q.worm); if e: var goal: Vector2 = l[g.who[q.peer].score] - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-goal.x, -goal.y), dt * 0.9); q.steer = Vector3(e.pos.x - sin(e.yaw) * 19.0 * dt, 0, e.pos.y - cos(e.yaw) * 19.0 * dt); q.steer_yaw = e.yaw; if goal.length() < 12.0 and g.phase == "run": g._gate(q, g.who[q.peer].score, g.G.race.most - g.time_left)
@@ -1572,7 +1599,7 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 ## `--only build --tip beacon` shows what the card of one building says.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, pause = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, ledger = 0, workshop = 0, workshop_hidden = 0, workshop_gear = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, chariots_full = 0, chariots_idle = 0, writings = 0, damage = 0, map_damage = 0, refiner = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, map_fertile = 0, pause = 0, journal = 0, rules = 0, chronicles = 0, beasts = 0, flood = 0, flood_raft = 0, invite = 0, invite_in = 0, invite_online = 0, crew = 0, crew_online = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5, set6 = 6, set_pad = 6, set_asks = 6}
 const UI_VIEWS := ["spawn", "early", "main", "full", "place_calm", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "frogs", "locusts", "darkness", "blood", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "covenant", "rain_ask", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "naming", "taming", "voices", "silent", "dead_silent", "finale", "report", "console", "console_small"]
 ## Rubble of many kinds, the most a list of it takes up.
 func _rubble_for_ui() -> void:
@@ -1598,7 +1625,7 @@ func _ui() -> void:
 	elif DisplayServer.get_name() == "headless": pass
 	else: for i in 20: await RenderingServer.frame_post_draw
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
+	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true, got = 14}]; s.goals = [["buy", "behemoth", "Ilyra"], ["build", "reactor", "Sabri of the long river"], ["tech", "blade3", "Ada"], ["build", "turret", "Ada"]]; s.hoard = {plate = 300, gear = 80}; s.rep = [64.0, -72.0, -12.0, 0.0]; var wr: Wrath = s.parts.wrath; wr.last = [["filled", 10], ["stronghold", -12], ["rival", int(Data.BONDS.rival)], ["captain", 38]]; wr.truce[3] = 10740.0; wr.dear[0] = 7200.0
 	for q in UI_VIEWS + UI_WINDOWS.keys():
 		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7; Online.world = {id = "ui", name = "The Long River", code = "KQ7M-2XHD", mine = true, locked = true} if q.ends_with("_online") else {}; Online._people = {2: "a", 3: "b", 4: "c"}; Account.state = "in" if q == "invite_in" else "out"
@@ -1982,6 +2009,32 @@ func _ringside() -> void:
 	for i in 3: var g := s.spawn("guard", here + way * 3.0 + way.orthogonal() * (i - 1) * 2.2); g.home = b.id; g.maxhp = 200.0; g.hp = 200.0
 	await shoot.call("watchmen", at.call(here + way * 9.0 + way.orthogonal() * 5.0, 5.0), at.call(camp + way * 8.0, 1.0), 45)
 	await _marks(shoot)
+	get_tree().quit()
+## `--shot banner`: you bear the banner of a broken house, a friend beside you wears the sash of another. From before and behind, lying, and through your own eyes.
+func _standard() -> void:
+	done = true; var p := w.player; var s := Net.sim; p.control = false; p.camera_owned = false; cam = p.cam; var out := String(a.out).trim_suffix(".png")
+	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.worm_cd = 1e9; Settings.v.blades = true; w.hud.visible = false; s.clock = 0.4
+	var c := Vector2(30, 60); var q: Sim.P = s.join(2, "Boaz"); q.guise = Look.any(5); w.looks[2] = q.guise; var me: Sim.P = s.players[w.my_id]
+	var stand := func(at: Vector2, to: Vector2) -> void: p.pos = w.terrain.at(at); p.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); p.body_yaw = p.yaw; p.weapon = 1; me.pos = p.pos; me.yaw = p.yaw; me.arm = Arms.byte("sword", 1)
+	var friend := func(at: Vector2, to: Vector2) -> void: q.pos = w.terrain.at(at); q.yaw = atan2(-(to.x - at.x), -(to.y - at.y)); q.look = q.yaw; q.arm = Arms.byte("sword", 1); q.stamp = s.time
+	RenderingServer.render_loop_enabled = false; for i in 60: await get_tree().process_frame
+	printerr("SHOT banner begins")
+	var shoot := func(n: String, eye: Vector3, to: Vector3, frames: int) -> void:
+		if a.has("only") and not n in String(a.only).split(","): return
+		while not w.figs.dressed(): await get_tree().process_frame
+		w.sky.clock = 0.4; w.st.clock = 0.4; w.sky._last = -1.0; if eye.is_finite(): w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true)
+		for i in frames: q.stamp = s.time; me.pos = p.pos; if eye.is_finite(): cam.fov = 48.0; cam.look_at_from_position(eye, to); RenderingServer.render_loop_enabled = i >= frames - 3; await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_" + n + ".png"); print("SHOT banner ", n)
+	var part: Bearer = s.parts.bearer; s.parts.duel._in = {w.my_id: true, 2: true}; part.house = 2; part.who = w.my_id; part.time_left = 252.0; part.sash = {"Boaz": [1, s.day() + 3]}; w.feature("bearer").state(part.state())
+	var at := func(v: Vector2, up: float) -> Vector3: return w.terrain.at(v) + Vector3.UP * up
+	stand.call(c + Vector2(-0.8, 0), c + Vector2(-0.8, 5)); friend.call(c + Vector2(0.8, 0), c + Vector2(0.8, 5)); p.first_person = false
+	await shoot.call("front", at.call(c + Vector2(1.2, 4.6), 1.9), at.call(c, 1.35), 30)
+	await shoot.call("back", at.call(c + Vector2(-3.0, -3.8), 2.3), at.call(c, 1.4), 12)
+	await shoot.call("sash", at.call(c + Vector2(1.5, 1.8), 1.6), at.call(c + Vector2(0.8, 0), 1.25), 12)
+	p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pitch = -0.08; w.hud.visible = true; stand.call(c + Vector2(0, -2.6), c); friend.call(c, c + Vector2(0, -5)); await shoot.call("eyes", Vector3.INF, Vector3.ZERO, 24)
+	p.control = false; p.camera_owned = false; p.first_person = false; w.hud.visible = false; part.who = 0; part.at = c + Vector2(0, 1.5); part.lie = 60.0; w.feature("bearer").state(part.state())
+	stand.call(c + Vector2(-1.6, 1.5), c + Vector2(0, 1.5)); friend.call(c + Vector2(1.6, 1.5), c + Vector2(0, 1.5))
+	await shoot.call("lying", at.call(c + Vector2(0.8, 7.5), 2.4), at.call(c + Vector2(0, 1.5), 1.6), 20)
 	get_tree().quit()
 ## The marks of supplied defence: a watching eye, a great bow and a watchmen's tower, each full, low and empty.
 func _marks(shoot: Callable) -> void:

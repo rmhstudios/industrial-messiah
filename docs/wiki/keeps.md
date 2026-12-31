@@ -116,7 +116,7 @@ The altar in the court asks whether the keep shall fall or stand. Everybody has 
 
 At the altar, 5 seals of wrath call the captain back, alone. Nothing else changes when he falls again.
 
-The first time, each captain leaves something for your home: see [Trophies](trophies.md).
+The first time, each captain leaves something for your home, see [Trophies](trophies.md), and one or two second recipes, see [Writings](writings.md).
 
 ## Where there are none
 

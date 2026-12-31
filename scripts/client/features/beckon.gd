@@ -83,7 +83,7 @@ func sees(from: Vector3, to: Vector3) -> bool:
 
 ## {what, id, pos} for what you look at, or {} for the sky.
 func pick() -> Dictionary:
-	var p := w.player; return along(p.cam.global_position, -p.cam.global_basis.z)
+	var p := w.player; return along(p.sky.ray()[0], p.sky.ray()[1])
 func along(o: Vector3, d: Vector3) -> Dictionary:
 	var max_ := reach() + o.distance_to(w.player.pos); var s := _blocked(o, d, max_); var far: float = s[0]
 	var best := {}; var least := INF

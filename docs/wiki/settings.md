@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
@@ -6,6 +6,18 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 ## Keys and buttons
 
 *Settings*, *Keys* changes which key or controller button does what. See [Controls](controls.md#changing-keys-and-buttons).
+
+## The menu in a world
+
+Esc opens it.
+
+| | |
+|---|---|
+| *Return* | back into the garden |
+| *Journal* | deeds, and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
+| *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
+| *Settings* | this page |
+| *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
 
 ## Picture quality
 
@@ -17,6 +29,8 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 If the picture stutters, choose a lower preset first. If hardware ray tracing cannot run, its row says why. Texture detail and low latency change at the next start.
 
 ## All settings
+
+The page *Keys* is told of under [Controls](controls.md#changing-keys-and-buttons).
 
 *Low latency* only shows with a graphics card that has it: NVIDIA on Windows and Linux, AMD on Windows.
 
@@ -74,7 +88,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
 | Game | **Entrance scenes** |  |
-| Game | **Blades** | Friends may challenge you, and you them. |
+| Game | **Blades** | Friends may fight you, and you them. |
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |
@@ -94,7 +108,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 
 <!-- /data -->
 
-Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu. See [Multiplayer](multiplayer.md).
+Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu under *Crew, World rules*. See [Multiplayer](multiplayer.md).
 
 ## Saves
 
@@ -102,8 +116,8 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
 - *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
 - *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.
-- *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. The counts begin with the first save of this version.
-- There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. A name may have any letters and signs.
+- *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. If an older version saved the world last, the counts begin with its next save.
+- There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. On this computer the files go to the bin of your system, if it has one. A name may have any letters and signs.
 - *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. Whoever imports it needs the same version of the game or a newer one.
 - A new expedition never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.

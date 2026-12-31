@@ -837,7 +837,10 @@ func test_save_copy() -> void:
 	var g := Sim.from_save(bytes_to_var(var_to_bytes(h.to_save()))); ok(parts.size() > 20 and g.fac.save() == h.fac.save(), "a room of %d pieces survives" % parts.size()); ok(g.fac.all.size() == h.fac.all.size() and g.fac.all[parts[0].id].hp == parts[0].hp and not g.fac.all.has(parts[-1].id), "with its damage")
 	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
 ## A world as an older format would have it: until 5 all of the ground was in it.
-static func older(s: Sim, f: int) -> Dictionary: var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("dug"); d.erase("held"); d.amt = s.spice.nat.amounts(); d.format = f; return d
+static func older(s: Sim, f: int) -> Dictionary:
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = f
+	if f < 6: d.erase("dug"); d.erase("held"); d.amt = s.spice.nat.amounts()   # up to 5 all of the ground, since then what is missing from it
+	return d
 func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := older(a, 1); d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
@@ -1038,6 +1041,28 @@ func test_games() -> void:
 	s = seventh(1); var w := s.spawn("thopter", Vector2(40, 60)); w.maxhp = 100.0; w.hp = 100.0; s.request(1, "enter", [w.id]); w.y = s.terrain.height(40, 60) + 80.0; s.players[1].pos = Vector3(40, w.y, 60); g = play(s, "race"); var back: Vector3 = g.who[1].back; ok(absf(back.y - s.terrain.height(back.x, back.z)) < 1.0, "back on the ground, not in the sky"); run(s, 30.0); ok(w.state == "idle" and w.y < s.terrain.height(w.pos.x, w.pos.y) + 2.0, "the wheel of eyes comes down by itself")
 	s = seventh(2); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.players[2].dead = 50.0; run(s, 3.1); ok(s.parts.games.phase == "" and s.players[1].pos.distance_to(s.terrain.at(Vector2(34, 30))) < 0.1, "one is no crew to hide from")
 ## Nobody waits for somebody who is not there, and nothing is called that the end of the rest would swallow.
+## The contest of houses: two sides as even as they can be, a banner taken and brought counts, and nobody takes one from afar.
+func contest_(n := 2) -> Sim:
+	var s := seventh(n); play(s, "contest"); return s
+func at_(s: Sim, peer: int, q: Vector2) -> void: s.players[peer].pos = s.terrain.at(q)
+func test_contest() -> void:
+	var s := morning(1, 7); s.trust = true; s.parts.sabbath.begin(); s.request(1, "game_call", ["contest"]); ok(s.parts.games.phase == "", "not alone")
+	s = seventh(2); s.rules.blades = false; s.request(1, "game_call", ["contest"]); ok(s.parts.games.phase == "", "not without blades")
+	s = contest_(5); var g: Games = s.parts.games; var a := g._side(0); var b := g._side(1); ok(absi(a.size() - b.size()) == 1 and a.size() + b.size() == 5 and g.houses[0] != g.houses[1], "dealt: %s %s, houses %s" % [a, b, g.houses])
+	ok(absf(g.bases[0].distance_to(g.bases[1]) - Data.GAMES.contest.apart) < 0.1 and s.players.values().all(func(p): return p.p2().distance_to(g.bases[g.who[p.peer].score]) < 8.0), "everybody at home")
+	var me: int = a[0]; var p: Sim.P = s.players[me]; ok(g.foes(p, s.players[b[0]]) and not g.foes(p, s.players[a[1]]), "the other side only")
+	s.request(me, "flag_take", [0.0]); ok(g.bear == [0, 0], "too far from it")
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); ok(g.bear == [0, me], "taken"); at_(s, b[0], g.bases[0]); s.request(b[0], "flag_home", [0.0]); ok(g.points == [0, 0], "what one does not carry")
+	s.request(me, "flag_home", [0.0]); ok(g.points == [0, 0], "not from over there"); at_(s, me, g.bases[0]); s.request(me, "flag_home", [0.0]); ok(g.points == [1, 0] and g.bear == [0, 0], "brought: %s" % [g.points])
+	for i in 2: at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); at_(s, me, g.bases[0]); s.request(me, "flag_home", [0.0])
+	ok(g.phase == "" and g.wreaths.size() == a.size(), "three win, and all of the side wear it: %s" % g.wreaths)
+func test_contest_yield() -> void:
+	var s := contest_(2); var g: Games = s.parts.games; var me: int = g._side(0)[0]; var foe: int = g._side(1)[0]; var p: Sim.P = s.players[me]
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); g.yielded(s.players[foe], p); ok(g.bear == [0, 0] and p.p2().distance_to(g.bases[0]) < 8.0, "the banner and the carrier go home: %s" % p.p2())
+	at_(s, me, g.bases[1]); s.request(me, "flag_take", [0.0]); p.vehicle = 99; s.tick(); ok(g.bear == [0, 0], "not from a seat"); p.vehicle = 0
+	var at: Vector3 = g.who[foe].back; s.request(foe, "game_leave", []); ok(g.phase == "" and g.wreaths.keys() == [p.name] and s.players[foe].pos.distance_to(at) < 1.0, "a side left empty: the other wins: %s" % g.wreaths)
+	s = contest_(2); g = s.parts.games; g.time_left = 0.05; s.tick(); ok(g.phase == "" and g.wreaths.is_empty() and g.bear == [0, 0] and g.points == [0, 0] and g.houses == [], "time over and even: nobody")
+	s = contest_(4); g = s.parts.games; g.points = [1, 2]; var won := g._side(1).map(func(q): return s.players[q].name); g.time_left = 0.05; s.tick(); ok(g.wreaths.keys() == won, "most points: %s" % g.wreaths)
 func test_games_call() -> void:
 	var said := []; var s := seventh(3, said); var g: Games = s.parts.games; s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); run(s, 5.0); ok(g.phase == "call" and absf(g.time_left - 15.0) < 0.11, "one may still come: %.1f s" % g.time_left)
 	s.leave(3); run(s, 0.2); ok(g.phase == "call" and g.time_left <= 3.0 and said[-1][0] == "game" and said[-1][1][0].left == 3.0, "all who are here are in it, and read that: %.1f s" % g.time_left); run(s, 3.0); ok(g.phase == "set", "so it begins")
@@ -3550,7 +3575,7 @@ func test_worlds_of_3() -> void:
 	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
 	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
 		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
-		var s := Sim.from_save(d); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var s := Sim.from_save(d); var e := s.to_save(); ok(e.goals == ([["tech"] + d.pin] if d.get("pin", []) and Data.TECHS.has(d.pin[0]) else []), "%s: its goal is the first of the list: %s, %s" % [f, d.get("pin"), e.goals]); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent", "amt", "pin"]: ok(e.has(k) and var_to_bytes(known_(e[k], d[k])) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
 		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
 		if "latest" in f:
 			ok(c.track == 40 and c.stop == 2 and c.lampstand == 1 and c.grove == 1, "the new buildings: %s" % c); var l: Array = s.parts.chariots.list; ok(l.size() == 1 and l[0].carts == 1 and l[0].orders.size() == 2 and l[0].load == {gear = 40}, "the chariot, its orders and load: %s" % [l]); ok(s.parts.beasts.given.get("hart", []) == ["Mehetabel", "Ada", 1], "the beast's name")
@@ -3655,9 +3680,35 @@ func test_press() -> void:
 	s.request(1, "press", ["plate"]); s.request(1, "press", ["plate"]); ok(s.storage.ore_fe == 25 and p.press == "plate", "paid once, one job at a time"); var d := s.to_save(); ok(d.storage.ore_fe == 40, "saved halfway, the ore is back in the stores"); p.pos = s.terrain.at(Vector2(60, 60)); run(s, 11); ok(s.storage.get("plate", 0) == 5 and p.press == "", "five plates, wherever you went meanwhile")
 	p.pos = s.terrain.at(Vector2(0, 8)); s.request(1, "press", ["plate"]); s.leave(1); ok(s.storage.ore_fe == 25, "whoever leaves gives it back")
 func test_goal() -> void:
-	var s := base_sim(); s.join(2, "Bo"); s.request(1, "pin", ["refining"]); ok(s.slow_state().pin == ["refining", "Ada"], "everybody sees it and who set it"); s.request(2, "pin", ["orbital"]); ok(s.pin == ["orbital", "Bo"], "another one takes its place"); s.request(2, "pin", ["nonsense"]); ok(s.pin[0] == "orbital", "only what exists")
-	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.pin == ["orbital", "Bo"], "saved"); s.request(1, "pin", ["orbital"]); ok(s.pin.is_empty(), "the same again takes it down")
-	s.request(1, "pin", ["refining"]); s.request(1, "build", ["study", Vector2i(4, -1), 1]); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.pin.is_empty(), "reached"); s.request(1, "pin", ["refining"]); ok(s.pin.is_empty(), "nothing known is a goal"); ok(old_world().pin.is_empty(), "old worlds have none")
+	var s := base_sim(); s.join(2, "Bo"); var said := []; s.emit = func(m, d, _to = 0): if m == "toast": said.append(d[0])
+	s.request(1, "goal", ["tech", "refining", true]); ok(s.slow_state().goals == [["tech", "refining", "Ada"]], "everybody sees it and who set it"); s.request(2, "goal", ["tech", "orbital", true]); s.request(2, "goal", ["tech", "orbital", true]); ok(s.goals.size() == 2 and s.goals[1] == ["tech", "orbital", "Bo"], "another one waits behind it, once")
+	for a in [["tech", "nonsense", true], ["build", "hub", true], ["build", "belt1", true], ["buy", "plate", true], ["x", "y", true], [1, 2, 3], ["tech"], []]: s.request(2, "goal", a)
+	ok(s.goals.size() == 2, "only what exists: %s" % [s.goals]); s.request(1, "goal", ["build", "study", true]); s.request(1, "goal", ["buy", "harvester", true]); s.request(1, "goal_first", ["build", "study"]); ok(s.goals.map(func(g): return g[1]) == ["study", "refining", "orbital", "harvester"], "to the front: %s" % [s.goals])
+	var t := reopened(s); ok(t.goals == s.goals, "saved"); s.request(1, "goal", ["tech", "orbital", false]); s.request(1, "goal", ["tech", "orbital", false]); ok(s.goals.size() == 3, "dropped")
+	s.request(1, "build", ["study", Vector2i(4, -1), 1]); ok(s.goals[0][1] == "refining", "built, and the next one moves up"); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.goals.size() == 1, "learned"); s.request(1, "goal", ["tech", "refining", true]); ok(s.goals.size() == 1, "nothing known is a goal"); ok(old_world().goals.is_empty(), "old worlds have none")
+	s.goals = []; for k in Data.TECHS: s.request(1, "goal", ["tech", k, true])
+	ok(s.goals.size() == Data.GOALS and said[-1].contains("already"), "no more than %d: %d, %s" % [Data.GOALS, s.goals.size(), said[-1]])
+	var d := s.to_save(); d.erase("goals"); d.pin = ["orbital", "Bo"]; ok(Sim.from_save(d).goals == [["tech", "orbital", "Bo"]], "the one goal of an older save"); d.goals = [["tech", "gone", "Bo"], 5, ["build", "smelter", "Bo"], ["build", "smelter"]]; d.hoard = {plate = 5, gone = 7, gear = "x", wire = -3}; var o := Sim.from_save(d); ok(o.goals == [["build", "smelter", "Bo"]] and o.hoard == {plate = 5}, "strange ones are left out: %s %s" % [o.goals, o.hoard])
+## "All" in the market leaves what somebody set and what the goals take.
+func test_hoard() -> void:
+	var s := base_sim(); if not s.fac.trading(): s.fac.add("mast", Vector2i(30, 30), 0)
+	s.storage = {plate = 500, wire = 90}; s.request(1, "hoard", ["plate", 120]); s.request(1, "hoard", ["nonsense", 5]); s.request(1, "hoard", ["wire", "x"]); s.request(1, "hoard", ["wire", -9]); ok(s.hoard == {plate = 120}, "set: %s" % s.hoard); ok(reopened(s).hoard == {plate = 120} and s.slow_state().hoard == {plate = 120}, "saved and told")
+	s.request(1, "goal", ["build", "smelter", true]); var need: int = s.cost_of("smelter").plate; ok(need > 0 and s.kept_back("plate") == 120 + need, "and the goal: %d" % s.kept_back("plate"))
+	s.request(1, "sell", ["plate", 999999, true]); ok(s.storage.plate == 120 + need, "All stops there"); var had := s.credits; s.request(1, "sell", ["plate", 999999, true]); ok(s.storage.plate == 120 + need and s.credits == had, "nothing more to spare"); s.request(1, "sell", ["plate", 50]); ok(s.storage.plate == 70 + need, "a number sells what it says")
+	s.request(1, "sell", ["wire", 999999, true]); ok(s.storage.wire == s.kept_back("wire"), "others as before"); s.request(1, "hoard", ["plate", 0]); ok(s.hoard.is_empty(), "none is nothing to remember")
+func test_contract_parts() -> void:
+	var s := base_sim(); s.contract_t = 1e9; s.storage = {plate = 30}; s.credits = 0.0; s.contracts = [{house = 1, item = "plate", n = 50, pay = 400.0, left = 600.0, on = false}]; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 30, "not before it is accepted"); s.request(1, "accept", [0]); s.request(1, "deliver", [0, "plate", 2]); ok(s.storage.plate == 30, "not to another house")
+	s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 0 and s.contracts[0].got == 30 and s.credits == 0.0 and s.rep[1] == 0.0, "a part, and no pay yet"); s = reopened(s); s.join(1, "Ada"); ok(s.contracts[0].got == 30, "saved")
+	s.request(1, "deliver", [0, "plate", 1]); ok(s.contracts[0].got == 30, "nothing to give"); s.storage.plate = 100; s.request(1, "deliver", [0, "plate", 1]); ok(s.storage.plate == 80 and s.contracts.is_empty() and s.credits == 400.0 and s.rep[1] == 10.0, "the rest, and paid once")
+	s.contracts = [{house = 1, item = "wire", n = 50, pay = 400.0, left = 0.5, on = true, got = 20}]; s.storage.wire = 0; s._contracts_second(); ok(s.contracts.is_empty() and s.storage.wire == 20 and s.credits == 400.0 and s.rep[1] == 2.0, "too late: the goods come back, the house is offended")
+## Any number may be typed for what a port leaves.
+func test_port_any() -> void:
+	var s := base_sim(); var b := s.fac.add("port", Vector2i(30, 30), 0); s.request(1, "recipe", [b.id, "345"]); ok(Factory.keeps(b) == 345 and Factory.keeps(reopened(s).fac.all[b.id]) == 345, "345, saved too")
+	for x in ["-1", "+5", "007", "1e3", "", "abc", "100000", "99999999999999999999", 60]: s.request(1, "recipe", [b.id, x]); ok(Factory.keeps(b) == 345, "not %s" % x)
+	s.request(1, "filter", [b.id, "gear"]); ok(Factory.keeps(b) == 345, "another good leaves it"); s.request(1, "recipe", [b.id, "99999"]); ok(Factory.keeps(b) == 99999, "the most")
+	ok(Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["port", 0, 0, 0, "345", "plate"]]})[0].rows[0][4] == "345" and Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["port", 0, 0, 0, "0345", "plate"]]})[0].rows[0][4] == "", "a tablet knows them")
+	var rows := []; for i in 400: rows.append(["port", i % 32, i / 32, 0, str(i + 100), "plate"])
+	var back := Pattern.from_text(Pattern.to_text({name = "Many", size = Vector2i(32, 32), rows = rows})); ok(back[0] and back[0].rows.size() == 400 and back[1] == 0 and back[0].rows[0][4] == "100" and back[0].rows[399][4] == "", "hundreds of numbers do not break one")
 ## A shack may stand anywhere: harvesters unload there, not at the landing point.
 func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q
@@ -3781,7 +3832,7 @@ func test_tablet_text() -> void:
 	var got: Array = one.call([["hub", 0, 0, 0, "", ""], ["nonsense", 0, 0, 0, "", ""], b1]); ok(got[1] == 2 and got[0].rows == [b1], "unknown things are left out: %s" % [got]); ok(one.call([["hub", 0, 0, 0, "", ""]]) == none, "nothing left")
 	for r2 in [["belt1", 2, 2, 9, "", ""], ["belt1", 40, 2, 0, "", ""], ["belt1", 8, 2, 0, "", ""], ["crate", 7, 2, 0, "", ""], ["crate", 0, 0, 0, "", ""], ["panel", 2, 2, 2, "", ""], ["panel", 2, 8, 0, "", ""], ["panel", 8, 2, 1, "", ""]]: got = one.call([b1, r2]); ok(got[1] == 1 and got[0].rows == [b1], "left out: %s" % [r2])
 	for r2 in [["panel", 8, 2, 0, "", ""], ["panel", 2, 8, 1, "", ""], ["floor", 1, 1, 0, "", ""], ["roof", 1, 1, 3, "", ""]]: ok(one.call([b1, r2])[1] == 0, "fits: %s" % [r2])
-	ok(one.call([["panel", 1, 1, 0, "", ""], ["window", 1, 1, 0, "", ""]])[1] == 1, "two walls on one edge"); ok(one.call([["smelter", 0, 0, 0, "gear", "plate"], ["port", 4, 4, 0, "61", "plate"], ["sorter", 5, 5, 0, "plate", "res"]])[0].rows == [["smelter", 0, 0, 0, "", ""], ["port", 4, 4, 0, "", "plate"], ["sorter", 5, 5, 0, "", ""]], "recipes and filters that are none")
+	ok(one.call([["panel", 1, 1, 0, "", ""], ["window", 1, 1, 0, "", ""]])[1] == 1, "two walls on one edge"); ok(one.call([["smelter", 0, 0, 0, "gear", "plate"], ["port", 4, 4, 0, "061", "plate"], ["sorter", 5, 5, 0, "plate", "res"]])[0].rows == [["smelter", 0, 0, 0, "", ""], ["port", 4, 4, 0, "", "plate"], ["sorter", 5, 5, 0, "", ""]], "recipes and filters that are none")
 	var many := []; for i in 1025: many.append(["belt1", i % 32, i / 32, 0, "", ""])
 	ok(one.call(many, "x", Vector2i(32, 32)) == none, "1025"); ok(one.call(many.slice(0, 1024), "x", Vector2i(32, 32))[0].rows.size() == 1024, "1024"); ok(one.call([]) == none and one.call([b1], "x", Vector2i(33, 8)) == none and one.call([b1], "x", Vector2i(8, 0)) == none, "no rows, no size")
 	ok(one.call([b1], "A\n[b]" + "o".repeat(60))[0].name == "Ab" + "o".repeat(30), "a clean name"); ok(one.call([b1], " \t[]\u202e ")[0].name == "Tablet", "or a plain one")
@@ -6120,7 +6171,7 @@ func test_covenants() -> void:
 			else: b.hp = 0.0
 			var plates: int = s.storage.plate; s._mend(p); b = s.fac.at(row + Vector2i(1, 1)); var paid: int = plates - s.storage.plate; ok(b != null and b.hp == b.maxhp and paid == ceili(full * Data.MEND), "%s: %s for %d plates" % [id, "put up again" if broken else "mended", paid]); if b == null: break
 		if b == null: continue
-		s.storage = had.duplicate(); s.pay(s._part(Factory.price(b, s.covenant), 1.0)); for q in line_: s.pay(Factory.price(s.fac.at(q[0]), s.covenant))
+		s.storage = had.duplicate(); s.pay(Factory.part(Factory.price(b, s.covenant), 1.0)); for q in line_: s.pay(Factory.price(s.fac.at(q[0]), s.covenant))
 		var cash := 1e7; s.credits = cash; var had2 := s.storage.duplicate(); s.request(1, "chariot_buy", [b.id]); var c: Array = s.parts.chariots.list; ok(c.size() == 1, "%s: a chariot %s %s" % [id, said, s.fac.stop_tile(b)]); if c.size() != 1: continue
 		ok(is_equal_approx(cash - s.credits, Data.CHARIOT.price * s.cost_mul() * (0.5 if id == "narrow" else 1.0)) and had2.steel - s.storage.steel == (13 if id == "narrow" else 25), "it costs %.0f and %d steel" % [cash - s.credits, had2.steel - s.storage.steel]); s.request(1, "chariot_cart", [c[0].id, 1]); s.request(1, "chariot_cart", [c[0].id, -1]); s.parts.chariots.sell(c[0]); ok(s.storage == had2, "and gives back what it took")
 		for q in line_ + [[b.pos, 0]]: s.request(1, "remove", [s.fac.at(q[0]).id])
@@ -6672,7 +6723,7 @@ func test_held_saves() -> void:
 	for bad in [{p = 3, spoils = 4}, {p = {4: 1, 5: [], 6: [true, 1e300, "x", 3, NAN, INF, "y"]}, spoils = [1, [], ["gear", Vector2.ZERO, 9.0], ["seal", Vector2(NAN, 1), 9.0], ["seal", 3, 4]]}, {p = {4: [true, NAN, true, ["dragon", 5, "raider"], -5, NAN, INF], "x": 5, 99: [true, 0, true, null, 0, 0.0, 0.0]}, spoils = [["seal", Vector2(1e9, 0), 1e30]]}]:
 		u.take(bad); ok(u.list.size() == 7 and u.state().at.size() == 7 and t.fac.keep_out.filter(func(k): return k.size() > 3 and k[1] in [Data.HELD.build, Data.HELD.fort.build]).size() == u.list.filter(func(c): return not c.broken).size() and u.spoils.values().all(func(o): return o[2] <= Data.HELD.lie), "%s" % [u.state()]); run(t, 2)
 	# a world from before: what has something on it, or a charter beside it, is nobody else's
-	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.format = 4; d.parts.erase("strongholds")
+	s = under(""); s.raid_t = 0.0; s.claims[2] = true; var l := Strongholds.places(s.terrain); s.fac.add("crate", Vector2i((l[4].at / Data.TILE).floor()), 0); s.fac.add("miner", Vector2i((l[1].at / Data.TILE).floor()) + Vector2i(15, 0), 0); var d := older(s, 6); d.parts.erase("strongholds"); t = Sim.from_save(d); ok(range(7).map(func(i): return t.parts.strongholds.list[i].broken) == [false, true, false, false, true, true, false], "from the last version before"); d = older(s, 4); d.parts.erase("strongholds")
 	t = Sim.from_save(d); t.raid_t = 0.0; t.join(1, "A"); run(t, 9); u = t.parts.strongholds; ok(range(7).map(func(i): return u.list[i].broken) == [false, true, false, false, true, true, false], "%s" % [range(7).map(func(i): return u.list[i].broken)]); ok(u.state().at.map(func(r): return r[0]) == [0, 2, 3, 6] and range(4).all(func(i): return u.held_from(i) == 0) and not u.won(4), "and it is as if nobody had ever been there")
 	t = again_(t); t.join(1, "A"); u = t.parts.strongholds; ok(u.list[5].free == 2 and u.list[4].free == 1, "also later"); for i in [4, 5]: u.list[i].empty = Data.HELD.back
 	t.fac.remove(t.fac.at(Vector2i((l[4].at / Data.TILE).floor()))); u.list[4].empty = Data.HELD.back; run(t, 9); ok(not u.list[4].broken and u.list[5].broken, "left empty the first is held after all, the one beside the charter never")
@@ -6709,7 +6760,7 @@ func known_(now: Variant, old: Variant) -> Variant:
 	ok(now.keys().all(func(k): return old.has(k) or now[k] == Sim.new(1, 1).rules[k]), "a rule of later is as it comes"); return r
 ## Fertile land, see `Data.FERTILE` and the part `fertile`.
 class Holds extends Part:
-	var on := {}
+	var on := {}; var list: Array = []
 	func holds(field: int) -> bool: return on.has(field)
 	func won(_place: int) -> bool: return false
 	func trophies() -> Dictionary: return {}

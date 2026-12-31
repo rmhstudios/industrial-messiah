@@ -80,9 +80,9 @@ func test_held_ride() -> void:
 
 ## Worlds that live on the site: codes, tickets, the crossing's packets, addresses. How it all plays together: tests/online.sh.
 func test_online_words() -> void:
-	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
-	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/im/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
-	ok(Online.link("ABCD-EFGH") == Account.site + "/im/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
+	for q in ["ABCD-EFGH", "abcd efgh", " abcdefgh ", "abcd - efgh", "https://rmhstudios.com/join/ABCD-EFGH", "https://rmhstudios.com/im/join/ABCD-EFGH", "https://rmhstudios.com/en/im/join/abcd-efgh?from=x", "Come in: https://rmhstudios.com/im/join/ABCD-EFGH!", "the code is ABCD-EFGH, hurry"]: ok(Online.code_in(q) == "ABCD-EFGH", "a code in '%s': %s" % [q, Online.code_in(q)])
+	for q in ["", "ABCD-EFG", "ABCDEFGHJ", "ABCI-EFGH", "ABC0-EFGH", "xABCD-EFGH", "ABCD-EFGH-JKLM", "come to my garden", "192.168.1.20", "https://rmhstudios.com/join/ABCD-EFGHJ", "ABCD EFGH and more"]: ok(Online.code_in(q) == "", "no code in '%s': %s" % [q, Online.code_in(q)])
+	ok(Online.link("ABCD-EFGH") == Account.site + "/join/ABCD-EFGH" and Online.code_in(Online.link("QRST-2345")) == "QRST-2345", "a link and back")
 	var word := "0f1e2d"; var sign_ := func(t: String, k: String) -> String: return t + "." + Account.b64(Crypto.new().hmac_digest(HashingContext.HASH_SHA256, k.to_utf8_buffer(), t.to_utf8_buffer()))
 	var made := func(d: Dictionary, k := word) -> String: return sign_.call(Account.b64(JSON.stringify(d).to_utf8_buffer()), k)
 	var d := {w = "w1", e = 3, u = "u1", i = "00ff00ff00ff00ff", n = "Zoë of Ur", x = 2000}; var t: String = made.call(d); ok(Online.vouch(t, word, "w1", 3, 1000.0) == {u = "u1", n = "Zoë of Ur", i = "00ff00ff00ff00ff"}, "a good ticket: %s" % Online.vouch(t, word, "w1", 3, 1000.0))
@@ -458,7 +458,7 @@ class Rest_ extends Part:
 	func mod(key: String) -> float: return 0.0 if key == "wane" else 1.0
 ## A world for artwork: its features show themselves, but offer nothing and say nothing.
 func test_still() -> void:
-	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false]
+	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false, "Hum"]
 	for i in 3: w.feature("fruit").step(0.05); f.step(0.05)
 	w.player.control = true; w.player._aim(); w.player.command("hum"); w.player._press(); w.hud.open("eager"); ok(f.steps == 3 and f.asked == 0 and w.player.target.is_empty() and w.hud.win == null, "features are seen there but offer nothing: %d" % f.asked)
 	w._on("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w._on("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
@@ -1418,7 +1418,7 @@ func test_fallen_games() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo", "Cy"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("votes"); var h = w.hud; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; s.parts.sabbath.begin(); r.go.call(0.3)
 	s.kill_player(a); r.go.call(0.3); ok(p.dead and w.feature("lazarus").bodies.has(1), "fallen"); s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1, 2], 30.0, func(_r, _v): pass); r.go.call(1.0); ok(f.hears(), "still asked"); r.key.call(KEY_1, true); r.key.call(KEY_1, false); ok(f.picked == 0, "and answers")
 	var call_ := func() -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Call")
-	s.parts.votes.drop("x"); h.toggle("games"); r.go.call(0.1); ok(h.win and call_.call().size() == 3 and call_.call().all(func(q): return q.disabled), "nothing to call"); s.parts.lazarus.raise(a, b, 1); r.go.call(1.5); ok(not p.dead and call_.call().any(func(q): return not q.disabled), "until they are up"); h.close()
+	s.parts.votes.drop("x"); h.toggle("games"); r.go.call(0.1); ok(h.win and call_.call().size() == 4 and call_.call().all(func(q): return q.disabled), "nothing to call"); s.parts.lazarus.raise(a, b, 1); r.go.call(1.5); ok(not p.dead and call_.call().any(func(q): return not q.disabled), "until they are up"); h.close()
 	s.kill_player(b); b.pos = p.pos + Vector3(0.8, 0, 0); r.go.call(0.3); ok(w.feature("lazarus").beside() == 2, "one lies there"); s.request(1, "game_call", ["hide"]); s.request(3, "game_join", []); s.parts.games.time_left = 0.0; r.go.call(0.3); ok(w.playing(), "a game")
 	p.pos = b.pos + Vector3(0.8, 0, 0); r.go.call(0.2); ok(w.feature("lazarus").beside() == 0 and p.target.get("use", "") != "bear", "in which nobody is borne")
 ## What you ask for shows at once, and only where it can be had.

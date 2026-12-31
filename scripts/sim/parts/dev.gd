@@ -256,7 +256,7 @@ func _do_stock(q: Ask) -> void:
 func _do_research(q: Ask) -> void:
 	var k := pick(Data.TECHS, q.word(0)); if k == "" and q.word(0) != "all": _usage(q, "research"); return
 	var l := ([k] if k != "" else Data.TECHS.keys()).filter(func(t): return not s.techs.has(t)); if l.is_empty(): _no(q, "That is known already"); return
-	for t in l: s.techs[t] = true; if s.pin and s.pin[0] == t: s.pin = []
+	for t in l: s.techs[t] = true; s._reached("tech", t)
 	s.fx("research", Vector3.ZERO, str(l[0])); _did(q, Data.TECHS[k].name if k != "" else "%d technologies" % l.size())
 func _do_rank(q: Ask) -> void:
 	var n := _num(q.word(0), 0.0, Data.PROPHECIES.size() - 1.0); if is_nan(n): _usage(q, "rank"); return

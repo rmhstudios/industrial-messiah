@@ -3,7 +3,7 @@
 
 Four houses buy your goods, and the fields are theirs. What you do there changes how they think of you. They send a party after your harvester, and when one of them has had enough, a raid on your base.
 
-![Raiders of a house attacking the settlement](../../media/raid.jpg)
+![Raiders round a pilgrim on open grass, one of them with a halo](../../media/raid.jpg)
 
 ## The four houses
 
@@ -40,7 +40,7 @@ A gift costs 200 talents at rank 0 and about twice as much with every rank, see 
 
 ## Contracts
 
-From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores.
+From rank 2 a house makes an offer every 5 to 9 minutes. Up to three lie in the market at once, each for 10 minutes. Once you accept, you have 20 minutes to deliver from your stores, in as many parts as you like.
 
 A contract pays 1.6 times the base price, more from a friend or an ally, whatever the [market](trade.md) does at the time. Houses ask for goods from their own list that you have already made more than 30 of. If you make none of them, they ask for plates or gearsets.
 
@@ -83,22 +83,22 @@ The map (M) rings each field in the colour of its house.
 A party comes out to where you angered a house, at any rank, unless that house is a friend or an ally. It wants your harvester and its load, not your base.
 
 1. A line tells you which house, and what it saw. The party appears 20 to 40 seconds later, 120 m away, and marches on you. The map and the radar show a banner in its colour. Those who come for a lost harvester lie in wait beside your way home, and nothing shows them.
-2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it.
-3. Fell them all within 3 minutes and it is free with its load. Otherwise they take the load and go.
+2. If they reach the harvester, they lay it in chains. It neither drives nor digs, but nobody damages it, and it calls no serpent.
+3. Fell them all within 3 minutes and it is free with its load. The chains also fall off if a [seraph or cherub](giants-and-flight.md) lifts it out, or if a serpent comes for it. Otherwise they take the load and go.
 
-- They run at 4 to 6 m/s, a harvester drives at 9.5: leave in time and they do not catch you. After 4 minutes they give up. Autopilots run for the rock by themselves.
-- For a new charter they come once one of you is out in that field.
+- They run at 3.6 to 6 m/s, a harvester drives at 9.5: leave in time and they do not catch you. They give up after 4 minutes, or after 30 seconds in which they find no harvester. Autopilots run for the rock by themselves.
+- For a new charter they come once one of you is within 150 m of the middle of that field.
 - No party follows you onto the rock at home.
-- A party is about a third as strong as a raid for one person, never less than two raiders, and half as strong again for each further person near. The very first one is two common raiders.
+- A party is about a third as strong as a raid for one person, never counts less than 2, and is half as strong again for each further person near. The very first one is two common raiders.
 - At least 5 minutes lie between two parties. One load you dig at the wheel is enough for the next.
 
 ## When raids come
 
 - The first horn sounds 4 minutes after you reach rank 3, whatever you have done. It is the house that likes you least. Below rank 3 there is no raid.
-- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35 % more. A raid begins the count anew.
+- After that only a hostile house or a sworn enemy raids, once you have done enough on its land: some nine loads dug at the wheel, six giants set down or five charters. For a sworn enemy six in ten of that are enough. For every further player it takes 35 % more. A raid begins the count anew. The horn sounds about a minute later, but not while a party is still out in the fields.
 - At least 30 minutes lie between two raids, 20 before one of a sworn enemy.
 - Raise a house to neutral before the horn sounds, and its raid stays away.
-- A raid more than twice as large comes when you reach rank 15.
+- A raid more than twice as large comes when you reach rank 15, from any of the houses.
 
 Neither raids nor parties come on the [seventh day](seventh-day.md), in thick darkness ([plagues](plagues.md)), during the [flood](flood.md) or under the covenant Swords into plowshares.
 

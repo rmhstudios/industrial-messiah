@@ -113,7 +113,7 @@ func pace() -> float:
 
 # ---------------------------------------------------------------- its name
 var open_ := false; var kind := ""; var plate := UI.Plate.new(Vector4(16, 12, 14, 13), {cut = Vector4(16, 16, 16, 16)}); var edit: LineEdit
-var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from := Vector3.ZERO; var _bare := false; var _held := false   ## _bare: the picture had nothing on it before, and has nothing again. _held: E has been down since it opened, and must not write
+var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from := Vector3.ZERO; var _bare := false; var _held := false   ## _bare: the picture had nothing on it before, and has nothing again. _held: the key has been down since it opened, and must not write
 func _plate() -> void:
 	var r := UI.h(14); plate.add_child(r); _pic = UI.icon("", 84.0); r.add_child(_pic); edit = UI.edit("", "Its name", func(t): _typed[kind] = t, 260.0); edit.max_length = Beasts.LETTERS; edit.keep_editing_on_text_submit = true; edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(edit); _ring.color = UI.SPICE; r.add_child(_ring)
 	for q in [["Name it", _give, true], ["✕", drop, false]]: var b := UI.button(q[0], q[1], q[2]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
@@ -141,7 +141,7 @@ func _look_after(dt: float) -> void:
 	if _left <= 0.0: w.hud.toast("You took too long to find a name", "bad")
 	if _left <= 0.0 or p.dead or w.playing() or p.within or p.vehicle or p.on or w.hud.win or p.pos.distance_to(_from) > FAR or Pad.on and not Pad.typing() and w.hud.aside != plate: drop(); return
 	p.control = false; if not Pad.on and not w.hud.chat.visible and not edit.is_editing(): edit.grab_focus(); edit.edit()   # or the next letter would open a window
-## Before the field sees it: the key that opened it is still down, Escape is not for the menu, and F1 would leave you standing before nothing.
+## Before the field sees it: the key that opened it is still down, Escape is not for the menu, and the key that hides everything would leave you standing before nothing.
 func _input(e: InputEvent) -> void:
 	if not open_ or not e is InputEventKey: return
 	var use := Binds.code("use") & KEY_CODE_MASK; if e.physical_keycode == use and _held: if not e.pressed: _held = false

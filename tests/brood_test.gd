@@ -85,8 +85,8 @@ func test_brood_crook() -> void:
 func test_brood_saves() -> void:
 	var s := world(); s.parts.brood.tamed(["A"]); s.parts.brood.again["A"] = 30.0; s.parts.brood.kept[1] = 100.0; var t := again_(s); var b: Brood = t.parts.brood
 	ok(b.folk == s.parts.brood.folk and not b.open and absf(b.again.A - 30.0) < 0.2 and b.kept.has(1), "kept: %s" % [b.keep()])
-	var old := world(); old.stats.rides = 2; old.techs.hooks = true; old.pin = ["hooks", "A"]; t = again_(old)
-	ok(t.parts.brood.open and not t.techs.has("hooks") and "hooks" in t.gear["*"] and t.pin.is_empty(), "a world from before keeps its ride and its crook")
+	var old := world(); old.stats.rides = 2; old.techs.hooks = true; old.goals = [["tech", "hooks", "A"]]; t = again_(old)
+	ok(t.parts.brood.open and not t.techs.has("hooks") and "hooks" in t.gear["*"] and t.goals.is_empty(), "a world from before keeps its ride and its crook")
 	ok(again_(t).parts.brood.open, "for good")
 	var d := world().to_save(); d.step = "ride"; ok(Sim.from_save(d).objective == Data.step("serpent"), "whoever was to ride is to overcome")
 	d.step = "messiah"; ok(Sim.from_save(d).objective == Data.step("messiah"), "a later step stays")

@@ -45,6 +45,7 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
 | `Player` | Camera, movement and collision against the height map, the walls of rooms and the shapes of buildings. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
 | `Solid` | What of a building is in the way, see "Buildings are solid where their models are" |
+| `SkyEye` | The free camera, one for looking from above, carving and laying tablets. The body stays, the pointer is free. Whatever asks what is pointed at takes `Player.sky.ray()`, never the middle of the camera. A feature that wants the view from above calls `sky.show(true)`, see `Tablets._rise` |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
 
 ### Buildings are solid where their models are
@@ -118,7 +119,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
-| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
+| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the journal, which the pause menu opens. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
 
 **A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.
 
@@ -167,7 +168,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
 | `flood` | | The first drop falls. `who` called for it at the table |
-| `game` | race, derby or hide | `who` has won it. One for each winner |
+| `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
@@ -479,6 +480,8 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 **Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back.
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
+
+**A key for the game itself**: one row in `Binds.ACTIONS` (`scripts/client/keys.gd`) and its name in `Player.command` or `HUD.command`. Never ask for a `KEY_`: the player may have chosen another. `Binds.action(event)` says what a key or side button of the mouse is for, `Player.key(a)` and `Player.held(a)` whether it is down. Only what the player has changed is saved.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller, hints with `{dye}` and the page *Keys* of the settings read the row, and the player can move it.
 

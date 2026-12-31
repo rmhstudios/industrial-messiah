@@ -42,7 +42,7 @@ static func code_in(text: String) -> String:
 	for q in [["(?i)/join/%s[-\\s]?%s(?![A-Za-z0-9])" % [one, one], t], ["(?i)^%s[-\\s]*%s$" % [one, one], t], ["(?<![A-Za-z0-9-])%s-%s(?![A-Za-z0-9-])" % [one, one], t]]:   # a link, the code alone in any letters, and in a sentence only as we write it
 		var m := RegEx.create_from_string(q[0]).search(q[1]); if m: return (m.get_string(1) + "-" + m.get_string(2)).to_upper()
 	return ""
-static func link(code: String) -> String: return Account.site + "/im/join/" + code
+static func link(code: String) -> String: return Account.site + "/join/" + code
 
 # ---------------------------------------------------------------- asking the site
 const _AT := "/api/worlds"

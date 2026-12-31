@@ -5,8 +5,8 @@ A tablet keeps the pattern of something you built, so that you can lay it again 
 
 ## Carving
 
-1. Press *Carve new*. You look down from above.
-2. Hold the left mouse button and draw a frame over what you want. The right mouse button ends it.
+1. Press *Carve new*. You look [from above](controls.md#from-above) and can fly to the place.
+2. Hold the left mouse button and draw a frame over what you want. A short press of the right mouse button or Esc ends it. Held, the right button turns the view.
 3. Give it a name.
 
 ![A frame drawn over machines from above](img/carve.jpg)
@@ -20,8 +20,8 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 ## Laying
 
 1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
-2. Its shape appears where you look. **R** turns it, **Z** mirrors it.
-3. The left mouse button lays it. The right mouse button ends it. **Q** lays it [as a plan](#as-a-plan) instead.
+2. You look [from above](controls.md#from-above), and its shape hangs at the mouse pointer. **R** turns it, **Z** mirrors it. **Tab** goes back to your own eyes with it.
+3. The left mouse button lays it. A short press of the right mouse button or Esc ends it. **Q** lays it [as a plan](#as-a-plan) instead.
 
 - Laid at once, it costs what its pieces cost one by one, at their tiers. The card shows the sum. If the stores lack even what the first tier of everything costs, nothing is laid.
 - A tier you have not learned is laid lower. If the stores cannot pay for every higher tier, the card says how many are laid a tier lower: the first pieces laid get the higher tier, as long as the goods last.

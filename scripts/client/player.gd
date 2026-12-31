@@ -79,6 +79,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not control: return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - e.relative.x * s, -PI, PI); pitch = clampf(pitch - e.relative.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
+	elif build != "" and Favourites.at(Favourites.digit(e)) != "": w.hud.take(Favourites.at(Favourites.digit(e)))
 	elif e is InputEventKey or e is InputEventMouseButton:
 		var a := Binds.of(e); var again := e.is_echo(); if e is InputEventKey and e.pressed and not again: _secret(e.physical_keycode)
 		match a:

@@ -14,12 +14,12 @@ const ROWS := {
 	sword = ["Sword", 1, TAP, KEY_1, 0], tool = ["Tool", 1, TAP, KEY_2, 0], bare_hands = ["Empty hands", 1, TAP, KEY_3, 0], shield = ["Halo", 1, TAP, KEY_G, 0], plant = ["Plant a ram's horn", 1, TAP, KEY_H, 0],
 	turn = ["Turn. With Shift: back", 2, TAP, KEY_R, 0], remove = ["Take down", 2, TAP, KEY_X, 0],
 	auto = ["Autopilot, chariot orders", 3, TAP, KEY_F, 0], lifter = ["Call the cherub", 3, TAP, KEY_L, 0], overview = ["Look from above", 3, TAP, KEY_TAB, 0], sight = ["First or third person", 3, TAP, KEY_V, 0], closer = ["Camera closer", 3, TAP, MOUSE_BUTTON_WHEEL_UP, 0], farther = ["Camera farther", 3, TAP, MOUSE_BUTTON_WHEEL_DOWN, 0],
-	build = ["Build", 4, WINDOW, KEY_B, 0], research = ["Research", 4, WINDOW, KEY_T, 0], market = ["Market", 4, WINDOW, KEY_P, 0], map = ["Map", 4, WINDOW, KEY_M, 0], stores = ["Stores", 4, WINDOW, KEY_I, 0], deeds = ["Deeds", 4, WINDOW, KEY_J, 0],
+	build = ["Build", 4, WINDOW, KEY_B, 0], research = ["Research", 4, WINDOW, KEY_T, 0], market = ["Market", 4, WINDOW, KEY_P, 0], map = ["Map", 4, WINDOW, KEY_M, 0], stores = ["Stores", 4, WINDOW, KEY_I, 0], deeds = ["Deeds", 4, WINDOW, KEY_J, 0], recipes = ["Recipes", 4, WINDOW, KEY_F2, 0], find = ["Search the build menu", 4, WINDOW, KEY_SLASH, 0],
 	chat = ["Write to the crew", 5, WINDOW, KEY_ENTER, 0], talk = ["Talk", 5, HOLD, KEY_N, MOUSE_BUTTON_XBUTTON1], tongue = ["Tongue of angels", 5, WINDOW, KEY_K, 0], bare = ["Hide everything on screen", 5, WINDOW, KEY_F1, 0], full = ["Full screen", 5, WINDOW, KEY_F11, 0], picture = ["Save a picture", 5, WINDOW, KEY_F12, 0]}
 ## Other names in hints for what the same key does somewhere else.
 const ALSO := {dig = "hit", done = "guard", throttle = "walk_on", rein = "walk_back", climb = "jump", descend = "sneak"}
 ## Stands for several keys, or for some that stay as they are.
-const SEVERAL := {walk = ["walk_on", "walk_left", "walk_back", "walk_right"], turn_back = ["", "turn"], vote = []}
+const SEVERAL := {walk = ["walk_on", "walk_left", "walk_back", "walk_right"], turn_back = ["", "turn"], vote = [], favourite = []}
 const NEVER := [KEY_ESCAPE, KEY_QUOTELEFT, KEY_META]   ## the way out of everything, the console, and the key of the system
 const WHEEL := [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 const MOUSE := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB", MOUSE_BUTTON_WHEEL_UP: "WHEEL UP", MOUSE_BUTTON_WHEEL_DOWN: "WHEEL DOWN", MOUSE_BUTTON_XBUTTON1: "MOUSE 4", MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
@@ -84,7 +84,7 @@ static func cap(c: int) -> String:
 	return OS.get_keycode_string(l).to_upper()
 ## The key for an action, as short as a hint needs it.
 static func name_of(a: String) -> String:
-	if a == "vote": return "1-9"
+	if a in ["vote", "favourite"]: return "1-9"
 	if a == "turn_back": return "SHIFT + " + name_of("turn")
 	if SEVERAL.has(a): return " ".join(SEVERAL[a].map(name_of))
 	if not has(a): return a

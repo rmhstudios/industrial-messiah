@@ -244,6 +244,7 @@ func _menu(b: String) -> void:
 	match b:
 		"a": _press()
 		"b": host.pad_back()
+		"x": if is_instance_valid(at) and at.has_meta("mark"): at.get_meta("mark").call(); view.pulse()
 		"lb": _tab(-1)
 		"rb": _tab(1)
 		"lt": if host.has_method("pad_turn"): host.pad_turn(-1)

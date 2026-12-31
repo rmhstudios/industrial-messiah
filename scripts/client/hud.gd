@@ -233,7 +233,7 @@ func _hint() -> void:
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
-	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
+	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done%s\n%s" % ["     {favourite} favourites" if Favourites.some() and not Pad.on else "", (p.why if p.why != "" else Data.BUILDINGS[p.build].name)]
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
@@ -410,6 +410,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if win: close()
 		elif w.player.build != "" or w.player.removing: w.player.set_build("")
 		else: open("pause")
+	elif win and _shelf() and Favourites.digit(e) >= 0: _shelf().press(Favourites.digit(e))
 	else: var a := Binds.of(e); if a != "" and Binds.kind(a) == Binds.WINDOW: command(a)
 func command(a: String) -> bool:
 	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "full", "picture"]: return true   # no window lies on the question
@@ -418,6 +419,10 @@ func command(a: String) -> bool:
 		"stores" when w.feature("flood").sits(): toggle("flood")
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
 		"chat": _chat(true)
+		"find":
+			if not win or tab != "build": command("build")
+			if win and _shelf(): _shelf().type()
+		"recipes": w.feature("recipes").ask(UI.Chip.under(get_viewport()))
 		"tongue": Voice.swap_tongue()
 		"talk": pass   # Voice looks at the button itself
 		"bare": root.visible = not root.visible
@@ -488,7 +493,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
-	Pad.mouse(true); _rebuild(true); Sfx.play("open")
+	Pad.mouse(true); _rebuild(true); Sfx.play("open"); if t == "build": _shelf().clear()
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
 	machine = b; open("machine")
@@ -532,7 +537,7 @@ func _rebuild(anim := false) -> void:
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
 	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0, goes_on = false}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
-		"build": sz = Vector2(1152, 322); _build(c)
+		"build": sz = Vector2(1152, 378); _build(c)
 		"research": _research(c)
 		"market": _market(c)
 		"map": sz = Vector2(1192, 726); _map(c)
@@ -566,13 +571,14 @@ func _fill(e: Dictionary, us: int) -> void:
 	if cur: live = cur.live
 func _show(e: Dictionary, anim: bool) -> void:
 	if e.goes_on and is_instance_valid(cur.get("scroller")): e.y = cur.scroller.scroll_vertical   # only now: it may have been pulled while this one was made and waited
-	e.goes_on = false
+	e.goes_on = false; var said: Array = _shelf().said() if _shelf() and cur.slot == e.slot and cur.win != e.win else []
 	if cur and cur.win != e.win: _put_away(cur)
 	if tab in KEEP:
 		if kept.has(e.slot) and kept[e.slot].win != e.win: kept[e.slot].win.queue_free()
 		kept[e.slot] = e
 	cur = e; win = e.win; live = e.live; scroller = e.scroller; win.process_mode = Node.PROCESS_MODE_INHERIT; win.visible = true; win.offset_left = e.off[0]; win.offset_top = e.off[1]; win.offset_right = e.off[2]; win.offset_bottom = e.off[3]
 	for f in live: f.call()
+	if said: _shelf().go_on(said)
 	if anim: UI.appear(win)
 	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
 func _put_away(e: Dictionary) -> void:
@@ -595,19 +601,32 @@ func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scro
 func _build(c: Control) -> void:
 	var r := UI.h(8); var deck: Array = Deck.kinds() if _on_deck() else []
 	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
-	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
+	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): _shelf().clear(); cat = i; _rebuild()))
+	var shelf := Favourites.new(self, r, deck if deck else Data.BUILDINGS.keys().filter(Favourites.known), _card); c.add_child(shelf); _making.win.set_meta("shelf", shelf); live.append(shelf.refresh)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(shelf.holder()); UI.bars(sc); c.add_child(sc)
 	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
 	var known_ := func(q): return w.may_build(q)
-	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
-		var d: Dictionary = Data.BUILDINGS[k]
-		var ok: bool = w.may_build(k); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
-		b.tooltip_text = Data.about(k, w.covenant); var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
-		v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
-		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k))
-		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-		if ok: live.back().call(); b.pressed.connect(func(): close(); w.player.set_build(k))
-		r.add_child(b))
+	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k): _card(r, k, shelf))
+## The card of one building, put into r.
+func _card(r: Control, k: String, shelf: Favourites) -> Button:
+	var d: Dictionary = Data.BUILDINGS[k]
+	var ok: bool = w.may_build(k); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
+	b.tooltip_text = Data.about(k, w.covenant); var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
+	v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
+	if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k))
+	else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	if ok: live.back().call(); b.pressed.connect(func(): take(k))
+	shelf.dress(b, k); r.add_child(b); return b
+## The row of the build menu that is open: search and favourites.
+func _shelf() -> Favourites: return cur.win.get_meta("shelf") if cur and cur.tab == "build" else null
+func may_here(k: String) -> bool: return w.may_build(k) and (not _on_deck() and not w.player.decked() or k in Deck.kinds())
+## That one shall be built now, whether chosen from the menu or by its number.
+func take(k: String) -> void:
+	if not w.may_build(k): toast("Research %s first" % Data.TECHS[Data.BUILDINGS[k].tech].name, "bad"); return
+	if not may_here(k): toast("That cannot stand on the Behemoth", "bad"); return
+	if win: close()
+	else: Sfx.play("click")
+	w.player.set_build(k)
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
 func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y

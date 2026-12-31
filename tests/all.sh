@@ -5,37 +5,38 @@
 # that line: it waits while they are running, and runs this script itself where nobody has, see tools/ci/tested.sh. No pull request yet: --sign writes it afterwards.
 # The line is about these very files. If main has moved since, it tests the mix by itself: no reason to merge main in and run this again, see "Pull requests" in CLAUDE.md.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
+# --part 2/5: the second of five shares of all of them, about the same work in each, for as many machines. Only all shares together are all. The pull request is not told.
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
-# name | cores it keeps busy | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
+# name | cores it keeps busy | seconds of work on GitHub's machines, only to share them out | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
 # Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
 RULES='scripts native project.godot :!scripts/client :!scripts/rt'
-SUITES="frames|all|LIMIT_MS=40 tests/frames.sh|
-feel|all|tests/feel.sh|
-leviathan|1|tests/leviathan.sh|
-covenants|2|tests/balance.sh covenants|$RULES
-crew|2|tests/crew.sh|
-play|1|LIMIT=900 tests/play.sh|
-client|2|PART=client LIMIT=1500 tests/run.sh|
-unit|2|PART=unit LIMIT=1500 tests/run.sh|
-flood|1|tests/flood.sh|
-balance|2|tests/balance.sh|$RULES
-rust|2|(cd native && cargo test --locked)|native
-net|1|tests/net.sh|
-online|2|tests/online.sh|
-saves|1|tests/saves.sh|
-ui|1|tests/ui.sh|
-pad|1|tests/pad.sh|
-voice|1|tests/voice.sh|
-server|1|tests/server.sh|
-opening|1|tests/opening.sh|
-discord|1|tests/discord.sh|
-raid|2|tests/raid.sh|
-tow|1|tests/tow.sh|
-password|1|tests/password.sh|
-defence|1|tests/defence.sh|
-title|1|tests/title.sh|
-check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
-dye|1|tests/dye.sh|"
+SUITES="frames|all|24|LIMIT_MS=40 tests/frames.sh|
+feel|all|47|tests/feel.sh|
+leviathan|1|319|tests/leviathan.sh|
+covenants|2|1262|tests/balance.sh covenants|$RULES
+crew|2|1158|tests/crew.sh|
+play|1|499|LIMIT=900 tests/play.sh|
+client|2|1100|PART=client LIMIT=1500 tests/run.sh|
+unit|2|1161|PART=unit LIMIT=1500 tests/run.sh|
+flood|1|404|tests/flood.sh|
+balance|2|790|tests/balance.sh|$RULES
+rust|2|335|(cd native && cargo test --locked)|native
+net|1|240|tests/net.sh|
+online|2|627|tests/online.sh|
+saves|1|138|tests/saves.sh|
+ui|1|146|tests/ui.sh|
+pad|1|86|tests/pad.sh|
+voice|1|143|tests/voice.sh|
+server|1|50|tests/server.sh|
+opening|1|39|tests/opening.sh|
+discord|1|42|tests/discord.sh|
+raid|2|427|tests/raid.sh|
+tow|1|134|tests/tow.sh|
+password|1|6|tests/password.sh|
+defence|1|178|tests/defence.sh|
+title|1|28|tests/title.sh|
+check|1|19|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
+dye|1|52|tests/dye.sh|"
 # Suites the maintainer has waived, for exactly the rules named in tests/waived. Any change to them, and they run again. Asked for by name they always do.
 rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
 waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
@@ -54,13 +55,19 @@ clean() { [ -z "$(git status --porcelain)" ]; }
 TREE=$(git rev-parse 'HEAD^{tree}')
 if [ "$1" = --rules ]; then rules; exit; fi   # what stands behind a name in tests/waived
 if [ "$1" = --sign ]; then [ -f "$KEEP/$TREE" ] && say passed "$(cat "$KEEP/$TREE")" && echo "Signed" && exit; echo "These files have not passed here, or no pull request has this commit"; exit 1; fi
-D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say failed "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=
+D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; [ -z "$WHOLE" ] || say failed "stopped"; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM; WHOLE=; PART=
+# The longest first, each to the share that has the least so far.
+if [ "$1" = --part ]; then
+	PART=$2; [[ $PART =~ ^([1-9])/([1-9])$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "--part 1/5 is the first of five"; exit 1; }
+	read -ra names <<< "$(sort -t '|' -k3,3nr -k1,1 <<< "$SUITES" | awk -F '|' -v k="${PART%/*}" -v n="${PART#*/}" '{ b = 1; for (i = 2; i <= n; i++) if (w[i] < w[b]) b = i; w[b] += $3; if (b == k) printf "%s ", $1 }')"
+	set -- "${names[@]}"; echo "Part $PART: $*"
+fi
 [ $# != 0 ] || ! clean || { WHOLE=1; say running "since $(date -u +%H:%M) UTC"; }
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
 free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
-while IFS='|' read -r n c x w; do
+while IFS='|' read -r n c _ x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
-	if [ $# = 0 ] && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
+	if { [ $# = 0 ] || [ "$PART" ]; } && waived "$n"; then printf '%-10s left out, see tests/waived\n' "$n"; OUT+=" $n"; continue; fi
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"

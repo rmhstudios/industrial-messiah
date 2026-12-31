@@ -79,6 +79,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	village = "res://scripts/sim/parts/village.gd",
 	multitude = "res://scripts/sim/parts/multitude.gd",
 	flood = "res://scripts/sim/parts/flood.gd",
+	law = "res://scripts/sim/parts/law.gd",
 	dev = "res://scripts/sim/parts/dev.gd",
 	caravan = "res://scripts/sim/parts/caravan.gd",
 	harbour = "res://scripts/sim/parts/harbour.gd",
@@ -255,7 +256,7 @@ var gear := {}   ## name -> what this person made at a workshop, see Data.GEAR. 
 ## The station they stand at. If there is none within reach it says where to go and gives null.
 func _at(p: P, type: String) -> Factory.B:
 	var b := fac.station(type, p.p2()); var n: String = Data.BUILDINGS[type].name.to_lower()
-	if b == null: toast("Build a%s %s first" % ["n" if n[0] == "a" else "", n], "bad", p.peer); return null
+	if b == null: toast("Build %s%s first" % ["" if type == "law" else "an " if n[0] == "a" else "a ", n], "bad", p.peer); return null
 	var d := Factory.gap(b, p.p2()); if d > Factory.use(b) + (20.0 if trust else 0.0): toast("Go to the %s, %d m away" % [n, d], "bad", p.peer); return null   # a bad line never says no to someone who stands there
 	b.timer = 5.0; return b
 ## Open ground for a delivery, as close to the wanted spot as it gets.
@@ -577,8 +578,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if e and e.kind == "harvester" and e.sub not in Data.LENT and e.state != "out":
 				if not techs.has("autopilot"): toast("Research the %s first" % Data.TECHS.autopilot.name.to_lower(), "bad", peer); return
 				if e.driver == peer: _exit(p)
-				e.auto = not e.auto; e.state = "seek"; e.dig = false; e.pad = 0
-				if e.auto: ach("autopilot"); stats.autos = 1
+				self_drive(e, not e.auto)
 		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [], a[3] if a.size() > 3 and a[3] is Array else null, a[4] if a.size() > 4 else 1, a[5] if a.size() > 5 else -1)
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":   # no serpent of the grass carries anybody, see Brood
@@ -830,6 +830,9 @@ func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
 	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; if raids_won == 0: e.heart = 0.0   # nobody guards or steps aside before you have won your first raid: that is for the blade alone
 	return e
 
+func self_drive(e: Ent, on: bool) -> void:
+	e.auto = on; e.state = "seek"; e.dig = false; e.pad = 0
+	if on: ach("autopilot"); stats.autos = 1
 func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
 	if e: e.driver = 0; e.dig = false; if e.kind == "harvester": e.state = "idle"
@@ -1822,7 +1825,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know.
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
-## 8 after 0.6.0: the altar, the harbour and the potter's house are new buildings.
+## 8 after 0.6.0: the altar, the harbour, the potter's house and the tables of stone are new buildings.
 const FORMAT := 8
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

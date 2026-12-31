@@ -124,7 +124,7 @@ jobs:
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
+          tools/ci/apt.sh xvfb mesa-vulkan-drivers
           xvfb-run -a tools/export.sh ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
@@ -199,13 +199,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # Only on main, and only if nobody has said that these files pass: one machine for all of it, a quarter of an hour.
+  # Only on main, and only if nobody has said that these files pass. On one machine it took an hour, so five share it.
   test:
-    name: Tests nobody ran
+    name: Tests nobody ran (${{ matrix.part }})
     needs: built
     if: ${{ !cancelled() && github.event_name != 'pull_request' && !needs.built.outputs.tested }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false   # whoever mends it wants to see all that is broken
+      matrix: { part: [1/5, 2/5, 3/5, 4/5, 5/5] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -220,8 +223,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: .godot, key: "import-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import') }}", restore-keys: 'import-${{ env.GODOT_VERSION }}-' }
       - run: tools/ci/godot.sh $GODOT_VERSION
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
-      - run: tests/all.sh
+      - run: tools/ci/apt.sh xvfb mesa-vulkan-drivers libvulkan1
+      - run: tests/all.sh --part ${{ matrix.part }}
 
   # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
   # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
@@ -241,7 +244,7 @@ jobs:
         with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.number.outputs.version }}', LAST: '${{ needs.number.outputs.last }}' }
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
+          tools/ci/apt.sh xorriso
           tools/ci/release.sh
 
   # Pull requests only see what they kept themselves and what main has kept. Main builds nothing if a pull request already did, so it takes this from there.

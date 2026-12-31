@@ -57,7 +57,8 @@ func next(at: Vector2, reach: float, skip := {}) -> Array:
 			var r: Array = q.rows[i]; var type: String = r[0]; var tk: int = Pattern.learnt(type, r[6], s.techs) if r.size() > 6 else 1; var kind := "%s %d" % [type, tk]; if not prices.has(kind): prices[kind] = s.parts.tablets._price(type, tk)
 			var c: Dictionary = prices[kind]
 			if not free and not poor.has(kind): for x in c: if stock.get(x, 0) < c[x]: poor[kind] = true; break
-			if poor.has(kind) or skip.has([q.id, i]) or reach < INF and where(q.id, i).distance_to(at) > reach: for x in c: stock[x] = stock.get(x, 0) - c[x]
+			if poor.has(kind) or skip.has([q.id, i]) or reach < INF and where(q.id, i).distance_to(at) > reach:
+				for x in c: stock[x] = stock.get(x, 0) - c[x]
 			elif not _waits_for_floor(q, r):
 				match _state(q, r):
 					Pattern.FREE: out = [q.id, i]

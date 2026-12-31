@@ -43,7 +43,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "tower", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
@@ -162,6 +162,7 @@ func start() -> void:
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
 		"tablet": p.pos = w.terrain.at(Vector2(-44, -16)); p.body_yaw = -0.6; _tablet().hang(1); if a.has("mirror"): w.feature("tablets").command("mirror")
+		"plan": _half_built()
 		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
@@ -172,6 +173,30 @@ func start() -> void:
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
+func _plans() -> void:
+	var part = Net.sim.parts.plans; if part.list: return
+	for name_ in ["W".repeat(Data.TABLET.letters), "Forge"]:
+		var rows := []; var x := 0
+		for k: String in Data.BUILDINGS: if not k in Data.TABLET_NOT and Pattern.layer(k) < 0 and x + int(Data.BUILDINGS[k].size) <= 32: rows.append([k, x, 0, 0, "", ""]); x += int(Data.BUILDINGS[k].size)
+		var q: Dictionary = part._add({name = name_, by = "Sabri of the long river", at = Vector2i(0, 80), size = Vector2i(32, 8), rows = rows, left = PackedInt32Array(range(rows.size())), had = 1024}); q.hold = true; Net.sim.emit.call("plan", part._full(q), 0)
+## `--shot plan`: a house of five by five with forges beside it, laid as a plan and half built. A stream lies where one of its own goes.
+func _half_built() -> void:
+	var p := w.player; var part = Net.sim.parts.plans; var s := Net.sim; s.techs.merge(Data.TECHS); w.st.techs = s.techs.keys()
+	var rows := Stage.hall(5).filter(func(r): return r[0] != "rack"); for i in 3: rows.append(["smelter", 6, i * 3 - (i / 3), 0, "plate", ""])
+	for x in 9: rows.append(["belt1", x, 8, 0, "", ""])
+	rows = Pattern.order(rows); var at := Vector2i.ZERO; var states := PackedByteArray()
+	for i in 200:
+		at = Vector2i(-24, -14) + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 3.0); Pattern.check(s.fac, s.techs, rows, at, states, 0, rows.size()); if states.count(Pattern.FREE) == rows.size(): break
+	var stone := s.fac.add("belt1", at + Vector2i(6, 8), 1); w.placed([stone.id, stone.type, stone.pos, stone.rot, stone.hp, "", ""], false)
+	var q: Dictionary = part._add({name = "Forge house", by = "Tahn", at = at, size = Vector2i(9, 9), rows = rows, left = PackedInt32Array(range(rows.size())), had = rows.size()}); s.emit.call("plan", part._full(q), 0)
+	for k in Data.ITEMS: s.storage[k] = 9000
+	for i in 57: var k: Array = part.next(Vector2.ZERO, INF); if k: part.put(k[0], k[1])
+	for k in Data.ITEMS: s.storage[k] = 0
+	for i in q.left: if rows[i][0] == "belt1" and rows[i][1] == 6: q.wait[i] = INF   # where the stray stream lies there is no room: that one is red
+	part._tell()
+	var mid := Vector2(at + Vector2i(4, 5)) * Data.TILE; p.pos = w.terrain.at(mid + Vector2(10, 9)); p.body_yaw = atan2(10.0, 9.0); var look := w.terrain.at(mid + Vector2(2, 1)) + Vector3.UP; var eye := look + Vector3(7, 11, 17)
+	if not a.has("eye"): a.eye = "%f,%f,%f,%f,%f,%f" % [eye.x, eye.y, eye.z, look.x, look.y, look.z]
+	print("SHOT plan at %s, %d of %d stand" % [at, q.had - q.left.size(), q.had])
 ## `--shot carve`: from above, a frame half drawn over the row of smelters.
 func _carving() -> void:
 	var f := w.feature("tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0; f._carve(); w.hud.visible = true
@@ -1563,7 +1588,7 @@ func _ui() -> void:
 			"sword", "jaw": p.control = true; p.grounded = true; p.weapon = 1 if q == "sword" else Figures.JAWBONE   # with every key these rows can have
 			"place", "place_calm": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
-			"tablets": _tablet()._back = 14.0
+			"tablets": _tablet()._back = 14.0; _plans(); s.storage.clear()   # with plans on top, at their widest: long names, and every good lacking
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"tablets_none": w.feature("tablets").heads = []
 			# `rest`: it began a while ago, so its great words are gone when a game is on

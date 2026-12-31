@@ -102,7 +102,7 @@ With a controller in use the same page shows the buttons, in three lists: on foo
 | Swallowed by a serpent | left mouse strikes the wall |
 | Fallen, with a friend standing | E wakes you in your bed |
 | Holding a frog | left mouse lets it go |
-| Hanging a tablet's plan | left mouse builds it, R turns it, Z mirrors it, O takes it back, right mouse ends |
+| Hanging a tablet | left mouse lays it, R turns it, Z mirrors it, Q lays it [as a plan](tablets.md#as-a-plan), O takes it back, right mouse ends |
 | In a game on the seventh day | hold E to leave |
 
 ## Controller
@@ -152,7 +152,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 
 With a building that has [tiers](tiers.md) in hand, D-pad right chooses the tier. With the trowel: A or RT raises, Y chooses the tier, B or LT ends.
 
-With a tablet in hand, LT mirrors it and only B ends it.
+With a tablet in hand, LT mirrors it, D-pad right lays it [as a plan](tablets.md#as-a-plan) and only B ends it.
 
 When taking down, A or RT removes and B or LT ends. There and with the trowel, X [takes one like](buildings.md#take-one-like-it) what you point at.
 

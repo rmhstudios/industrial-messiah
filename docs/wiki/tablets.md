@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/tablets.gd scripts/sim/pattern.gd scripts/client/features/tablets.gd Data.TABLET Data.TABLET_NOT -->
+<!-- from: scripts/sim/parts/tablets.gd scripts/sim/pattern.gd scripts/client/features/tablets.gd scripts/sim/parts/plans.gd scripts/client/features/plans.gd Data.TABLET Data.TABLET_NOT Data.PLAN -->
 # Tablets
 
 A tablet keeps the pattern of something you built, so that you can lay it again in one go. The whole crew shares one list. Press **O** to open it.
@@ -21,15 +21,39 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 
 1. Choose a tablet in the list. You have to stand on the ground, not in a vehicle and not on the [Behemoth](behemoth-village.md).
 2. Its shape appears where you look. **R** turns it, **Z** mirrors it.
-3. The left mouse button lays it. The right mouse button ends it.
+3. The left mouse button lays it. The right mouse button ends it. **Q** lays it [as a plan](#as-a-plan) instead.
 
-- It costs what its pieces cost one by one, at their tiers. The card shows the sum. If the stores lack even what the first tier of everything costs, nothing is laid.
+- Laid at once, it costs what its pieces cost one by one, at their tiers. The card shows the sum. If the stores lack even what the first tier of everything costs, nothing is laid.
 - A tier you have not learned is laid lower. If the stores cannot pay for every higher tier, the card says how many are laid a tier lower: the first pieces laid get the higher tier, as long as the goods last.
 - A building that stands there already, in any tier, is skipped.
 - Red pieces cannot stand there, because the place is taken or the [research](research.md) is missing. They are left out and cost nothing.
 - A piece that already stands there in the same way is skipped and costs nothing. So you can lay a tablet over a base that was damaged and get what is missing.
 - A stream that is there already is never replaced.
 - For 20 seconds the page shows a button that takes your last laying back. You get the full price and all goods, also for tiers you raised with the trowel since.
+
+## As a plan
+
+Press **Q** (controller: D-pad right) while the tablet hangs, then lay it. Stores that are too empty are no obstacle: nothing is paid yet. **Q** again lays it at once.
+
+![A house and forges laid as a plan, half built. The rest hangs as light, one stream red](img/plan.jpg)
+
+- The pieces still to come hang as light for everybody. Each goes up by itself as soon as the stores have what it costs, wherever you all are.
+- All plans together put up 2 pieces a second. At most 8 plans are built at a time.
+- Floors, walls and roofs go first. Then comes what you chose to go first, then the rest.
+- What comes earlier keeps its goods. A later piece only takes what no earlier one still waits for.
+- A piece is paid when it goes up, at the highest tier you have learned by then, up to the carved one.
+- Red pieces in the hanging shape are left out of the plan. A piece whose place is taken later turns red, waits and is tried again every 10 seconds.
+- Undo and *Take back* do not reach plans.
+- Plans are saved with the world.
+
+While plans are being built, the tablets page lists them on top, with how many pieces stand and which goods the rest still lacks. Anybody may use the buttons:
+
+| Button | What it does |
+|---|---|
+| *Nothing first*, *… first* | chooses the kind of building that goes before the others |
+| *Move up* | puts the plan before the one above it, so it gets goods first |
+| *Hold*, *Go on* | stops the plan, lets it go on |
+| *Give up* | press twice. What stands stays, the rest is gone |
 
 ## The stone in your hands
 

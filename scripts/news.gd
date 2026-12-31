@@ -19,6 +19,10 @@ const ALL := [
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
 		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
 		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+		["Line up your goals", "Research, buildings and vehicles, up to 8. The next one moves up by itself."],
+		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
+		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
+		["A wellhouse leaves any number", "Type it beside the quick choices."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

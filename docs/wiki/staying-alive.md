@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R -->
+<!-- from: scripts/sim/sim.gd scripts/client/player.gd scripts/sim/terrain.gd scripts/sim/factory.gd scripts/sim/parts/lazarus.gd scripts/sim/parts/pins.gd Data.LAZARUS Data.WATER Data.PLAYER_HP Data.WORLD Data.PLATEAU_R Data.PINS -->
 # Staying alive
 
 Sun, serpents and raiders are what wears you down. Dying costs you the pack you carry and nothing else.
@@ -87,5 +87,17 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 
 - The round radar shows 210 m around you: fields, ore, home, crew, harvesters, serpents and raiders.
 - The map shows the whole world, how full each field is, deep grass, buildings, crew and vehicles. It rings each field in the colour of its [house](houses-and-raids.md#what-angers-them), marks [rubble](raids.md#what-they-broke) with a red cross, shows a banner where a party is on its way, and a red ring around a harvester in chains. Lost harvesters only appear once you have been within 260 m.
+- Press an empty [wheel of eyes](giants-and-flight.md#sending-it-home) on the map to send it home.
+
+### Pins
+
+![The map with the plate of a pin: its name and eight signs](img/pins.jpg)
+
+Press the ground on the map to set a pin there, with a sign and a name of up to 24 letters. Press a pin to change it, follow it or remove it. *Pins* on the map lists them all, and *Pin this place* there sets one where you stand.
+
+- *Crew* shows it to everybody, and anybody may change or remove it. *Only me* shows it to nobody else. Alone there is no such choice, and your pins are the crew's when friends join.
+- *Follow* puts its mark on the compass. It ends when you are within 10 m.
+- Radar and map show the pins, the names are only on the map.
+- A crew can have 40 pins, and each player 20 of their own. They are saved with the world.
 
 [All pages](README.md) · [Getting started](getting-started.md) · [Serpents](serpents.md) · [Combat](combat.md) · [Pranks and rescue](pranks-and-rescue.md)

@@ -21,7 +21,7 @@ Press B to build. Everything is paid from your [stores](factory.md#stores), wher
 
 A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
-**Taking down** also brings back the goods inside, and all that its tiers cost, but not what floats on a stream. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
+**Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
 

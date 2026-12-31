@@ -66,6 +66,9 @@ const ALL := [
 		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
 		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
 		["A wellhouse leaves any number", "Type it beside the quick choices."],
+		["Machines keep nothing back", "Choose another recipe or take one down, and all that was in it is in your stores, however full they are."],
+		["Watchmen fall one at a time", "A single blow or dart used to strike every watchman near the raider."],
+		["Two may press Deliver at once", "The second press used to fill the next contract in the list."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

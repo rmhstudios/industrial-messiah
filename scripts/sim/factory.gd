@@ -235,7 +235,7 @@ func stir(dream: Dictionary) -> void:
 var _dreamt: Array[Vector3i] = []      ## keys in `shell` that are only supposed
 ## Whether it can still be turned. A harbour looks at the water. What has begun of a temple lies where it lies, and the crew has chosen the way it looks. `begun` and `stays` are written by the part `temple`
 ## and, on clients, by its feature.
-static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and b.def.get("place", "") != "shore" and not b.data.get("begun", false)
+static func turns(b: B) -> bool: return b.type not in ["hub", "hatch"] and not b.def.get("place", "") in ["shore", "reach"] and not b.data.get("begun", false)
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "The temple stays" if b.data.get("stays", false) else "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
 static func part(cost: Dictionary, f: float) -> Dictionary:
@@ -456,6 +456,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"shore":
 			var d := Vector2(DIRS[posmod(rot, 4)]); var side := Vector2(-d.y, d.x); var at_ := berth(pos, rot, n); if lo < sim.terrain.level: return "Too far out"
 			for a in [-1.0, 1.5]: for b in [-4.0, 0.0, 4.0]: var q: Vector2 = at_ + d * a + side * b; if not sim.terrain.wet(q.x, q.y): return "Its front needs open water"
+		"reach": return "Too far out" if lo < sim.terrain.level else Fish.bars(sim.terrain, pos, rot)
 		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"

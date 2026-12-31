@@ -182,7 +182,7 @@ func _smokes() -> int: return _sum(mach) - mach.keys().reduce(func(a, r): return
 ## Crops go by neither power nor faith nor haste. Whoever subdues the land has none of them, and no use for what they lead to.
 const PLOTS := 10   ## of each kind and person who counts, for the markets take no more
 func _green(r: String) -> bool: return Data.RECIPES.has(r) and Data.BUILDINGS[Data.RECIPES[r].machine].cat == "Farming"
-const FARMING := ["fields", "vines", "flocks", "fishing"]
+const FARMING := ["fields", "vines", "flocks", "fishing", "seines"]
 func _bears(r: String) -> float: return 0.85 * (Data.FARM.alone if r in ["wheat", "grape"] and mach.get("honey", 0) == 0 else 1.0) * (_eaten() if plagued == "locusts" else 1.0)
 ## Withered land makes machines faster, but thorns slow a stream here and there.
 func _haste() -> float: return (1.0 + L.fast * f_("dry_gift") * (1.0 - alive)) * (1.0 - 0.04 * (1.0 - alive)) if land else 1.0

@@ -1,35 +1,60 @@
 #!/usr/bin/env bash
 # all.sh [NAME ...] : every test that needs neither Windows nor a Mac, as many side by side as this machine has cores for. Without a name all of them.
-# CI runs those that nobody could play without, on every pull request: see `test` in .github/workflows/build.yml. Here one runs, by name, what a change can break.
+# CI runs those that a change can break, each on a machine of its own. Here one runs them by name, to know sooner.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
-# name | cores it keeps busy | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
-# Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
-SUITES="frames|all|LIMIT_MS=40 tests/frames.sh|
-feel|all|tests/feel.sh|
-leviathan|1|tests/leviathan.sh|
-crew|2|tests/crew.sh|
-play|1|LIMIT=900 tests/play.sh|
-client|2|PART=client LIMIT=1500 tests/run.sh|
-unit|2|PART=unit LIMIT=1500 tests/run.sh|
-flood|1|tests/flood.sh|
-rust|2|(cd native && cargo test --locked)|native
-net|1|tests/net.sh|
-online|2|tests/online.sh|
-saves|1|tests/saves.sh|
-ui|1|tests/ui.sh|
-pad|1|tests/pad.sh|
-voice|1|tests/voice.sh|
-server|1|tests/server.sh|
-opening|1|tests/opening.sh|
-discord|1|tests/discord.sh|
-raid|2|tests/raid.sh|
-tow|1|tests/tow.sh|
-password|1|tests/password.sh|
-defence|1|tests/defence.sh|
-title|1|tests/title.sh|
-check|1|tools/check.sh && tests/metal.sh && tests/number.sh|. :!tests
-dye|1|tests/dye.sh|"
+# name | what is broken if it fails, the name of the check in CI | cores it keeps busy | on how many machines CI shares it out | what is run | the files it depends on
+# CI runs a suite only if one of those files has changed, or its own script, and then nothing is merged that fails. So list what it plays with, not all that it loads: what is too wide runs
+# for nothing, what is too narrow lets a fault through. Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
+RULES='scripts/data.gd scripts/sim native/src native/Cargo.toml native/Cargo.lock'
+HEART='scripts/data.gd scripts/net.gd scripts/wire.gd scripts/sim/sim.gd scripts/client/main.gd scripts/client/world.gd scripts/client/player.gd project.godot native/Cargo.toml native/Cargo.lock native/src/lib.rs'
+FIGHT='scripts/data.gd scripts/sim/sim.gd scripts/sim/forts.gd scripts/sim/keeps.gd scripts/sim/parts/raids.gd scripts/sim/parts/strongholds.gd scripts/sim/parts/arms.gd scripts/sim/parts/captains.gd scripts/sim/parts/captains scripts/sim/parts/damage.gd scripts/sim/parts/watchmen.gd scripts/sim/parts/servants.gd scripts/sim/parts/duel.gd native/src/foes.rs native/src/fort.rs native/src/captain.rs native/src/captain native/src/arms.rs native/src/imbue.rs native/src/strokes.rs native/src/tempo.rs'
+BOT='tests/client_bot.gd'
+SUITES="frames|No hitches|all|1|LIMIT_MS=40 tests/frames.sh|scripts/tiers.gd native/src shaders scripts/client/world.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/figures.gd scripts/client/terrain_view.gd scripts/client/garden.gd scripts/client/crowns.gd scripts/client/drift.gd scripts/client/solid.gd scripts/client/fx.gd scripts/client/mats.gd scripts/client/warm.gd scripts/client/features/tablets.gd scripts/client/features/trowel.gd scripts/client/features/village.gd scripts/client/features/land.gd scripts/client/features/beasts.gd scripts/client/features/plagues.gd
+feel|Quick to answer on a bad line|all|1|tests/feel.sh|$BOT scripts/net.gd scripts/wire.gd scripts/client/guess.gd scripts/client/ents.gd scripts/client/player.gd scripts/client/world.gd native/src/track.rs native/src/gait.rs tools/lag_proxy.py
+leviathan|Giants|1|1|tests/leviathan.sh|$BOT scripts/net.gd scripts/sim/sim.gd scripts/sim/deck.gd scripts/sim/spice.gd scripts/sim/parts/village.gd scripts/sim/parts/recall.gd scripts/client/lifter.gd scripts/client/ents.gd scripts/client/cockpit.gd scripts/client/player.gd native/src/ride.rs native/src/track.rs native/src/worm.rs native/src/spice.rs
+crew|Two play together|2|1|tests/crew.sh|$HEART scripts/sim scripts/client/features scripts/client/ents.gd scripts/client/guess.gd scripts/client/hud.gd native/src tests/crew tests/crew_bot.gd tests/crew_pair.gd tests/crew_scene.gd tools/lag_proxy.py
+play|The guide leads to the first serpent|1|1|LIMIT=560 tests/play.sh|$RULES $BOT scripts/client/player.gd scripts/client/hud.gd scripts/client/hold.gd
+client|What the player sees|2|2|PART=client LIMIT=560 tests/run.sh|scripts native shaders assets project.godot tests/*.gd
+unit|Rules|2|2|PART=unit LIMIT=560 tests/run.sh|scripts native assets/forts project.godot tests/*.gd tests/data
+flood|Over into the next garden|1|1|tests/flood.sh|$BOT tests/flood.gd scripts/net.gd scripts/saves.gd scripts/sim/sim.gd scripts/sim/passing.gd scripts/sim/vote.gd scripts/sim/parts/votes.gd scripts/sim/parts/flood.gd scripts/sim/parts/fruit.gd scripts/client/ark.gd scripts/client/ark_page.gd scripts/client/crossing.gd scripts/client/rain.gd scripts/client/features/flood.gd scripts/client/features/votes.gd scripts/client/main.gd scripts/client/world.gd native/src/saves.rs tools/lag_proxy.py
+rust|Rust core works|2|1|(cd native && cargo test --locked)|native
+net|Eight people in one world|1|1|tests/net.sh|scripts native project.godot $BOT tools/lag_proxy.py
+online|Online worlds|2|2|JOBS=2 tests/online.sh|tests/online.py tests/online_bot.gd tests/site_double.gd tests/cloud_double.gd scripts/online.gd scripts/account.gd scripts/crossing_line.gd scripts/errand.gd scripts/cloud.gd scripts/ships.gd scripts/invite.gd scripts/net.gd scripts/saves.gd scripts/sim/passing.gd scripts/sim/parts/harbour.gd scripts/client/menu.gd scripts/client/main.gd scripts/client/world.gd
+saves|No world is lost|1|1|tests/saves.sh|scripts/saves.gd scripts/net.gd scripts/sim/sim.gd scripts/sim/part.gd scripts/sim/parts/flood.gd scripts/client/main.gd scripts/client/settings.gd native/src/saves.rs project.godot tests/saves_flood.gd tests/saves_look.gd
+ui|Every window fits|1|1|tests/ui.sh|scripts/data.gd scripts/look.gd scripts/news.gd scripts/client assets/fonts :!scripts/client/voice.gd :!scripts/client/discord.gd
+pad|Playing with a controller|1|1|tests/pad.sh|tests/pad_bot.gd scripts/client/pad.gd scripts/client/pad_view.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/ui.gd scripts/client/hud.gd scripts/client/menu.gd scripts/client/player.gd scripts/client/builds.gd scripts/client/hold.gd scripts/client/settings.gd scripts/client/features
+voice|Voices|1|1|tests/voice.sh|$BOT scripts/talk.gd scripts/net.gd scripts/client/voice.gd native/src/voice.rs native/src/tongue.rs native/src/mic.rs tools/lag_proxy.py
+server|A server rests and goes on|1|1|tests/server.sh|scripts/net.gd scripts/saves.gd scripts/sim/sim.gd scripts/client/main.gd project.godot
+opening|The first minutes|1|1|tests/opening.sh|scripts native project.godot $BOT
+discord|Discord status|1|1|tests/discord.sh|$BOT tests/discord.py scripts/net.gd scripts/client/discord.gd native/src/discord.rs
+raid|One alone against raids|2|1|tests/raid.sh|$FIGHT $BOT scripts/client/player.gd scripts/client/figures.gd scripts/client/features/raids.gd scripts/client/features/arms.gd native/src/gait.rs
+tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/sim/terrain.gd scripts/client/player.gd native/src/ride.rs native/src/terrain.rs
+password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
+defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
+title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
+load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py
+words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
+releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
+dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"
+# Whether a suite is about something that differs from BASE. All of them are without one, or after a change to how suites are run.
+touched() { # BASE COMMAND PATHS
+	local -a p; read -ra p <<< "$3 $(grep -oE 'tests/[a-z]+\.sh' <<< "$2" | xargs)"
+	[ -z "$1" ] || ! git diff --quiet "$1" HEAD -- tests/all.sh tools/ci/import.sh tools/build_native.sh "${p[@]}"; }
+# CORE=built takes the Rust core as it lies in native/bin.
+# --mine: runs what CI will run for this branch. Before the pull request is opened. Commit first.
+if [ "$1" = --mine ]; then
+	[ -z "$(git status --porcelain)" ] || { echo "Commit first: CI only sees what is committed"; exit 1; }
+	git fetch -q origin main; B=$(git merge-base origin/main HEAD); set --; while IFS='|' read -r n _ _ _ x w; do ! touched "$B" "$x" "$w" || set -- "$@" "$n"; done <<< "$SUITES"
+	[ $# != 0 ] || { echo "Nothing here that a test is about"; exit; }; echo "This branch touches: $*"
+fi
+# --changed BASE: the same as a list for the matrix in .github/workflows/build.yml.
+if [ "$1" = --changed ]; then
+	O=; while IFS='|' read -r n t _ k x w; do
+		touched "${2:-}" "$x" "$w" || continue
+		for i in $(seq "$k"); do if [ "$k" = 1 ]; then O+=",{\"name\":\"$t\",\"run\":\"$n\",\"half\":\"\"}"; else O+=",{\"name\":\"$t ($i/$k)\",\"run\":\"$n\",\"half\":\"$i\"}"; fi; done
+	done <<< "$SUITES"; echo "[${O#,}]"; exit
+fi
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
 files() { # COMMAND PATHS
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
@@ -39,12 +64,13 @@ files() { # COMMAND PATHS
 D=$(mktemp -d); trap 'kill $(jobs -pr) 2> /dev/null; wait; rm -rf "$D"' EXIT; trap 'exit 130' INT TERM;
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
 free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0
-while IFS='|' read -r n c x w; do
+while IFS='|' read -r n _ c _ x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue
+	[ $# != 1 ] || c=all   # alone it may have the whole machine
 	N=$((N + 1)); SEEN[$n]=$(files "$x" "$w")
 	if [ -z "${FORCE:-}" ] && [ -n "${SEEN[$n]}" ] && [ -f "$KEEP/$n-${SEEN[$n]}" ]; then printf '%-10s ok     as before\n' "$n"; else todo+=("$n|$c|$x|$w"); fi
 done <<< "$SUITES"
-[ ${#todo[@]} = 0 ] || { tools/build_native.sh && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
+[ ${#todo[@]} = 0 ] || { { [ -n "${CORE:-}" ] || tools/build_native.sh; } && tools/ci/import.sh; } > "$D/ready" 2>&1 || { tail -n 30 "$D/ready"; exit 1; }
 # Its own folder for saves and settings, its own ports: so none sees another.
 start() { local n=$1 c=$2 x=$3; echo "$x|$4" > "$D/$n.what"; mkdir -p "$D/$n.home" "$D/$n.tmp"; NEED[$n]=$c; free=$((free - c)); ( export XDG_DATA_HOME="$D/$n.home" TMPDIR="$D/$n.tmp" PORT=$port JOBS=$c; TIMEFORMAT='%R %U %S'; { time eval "$x" > "$D/$n.log" 2>&1; } 2> "$D/$n.time"; echo $? > "$D/$n.r_"; mv "$D/$n.r_" "$D/$n.r" ) & port=$((port + 200)); }
 while [ ${#todo[@]} != 0 ] || [ ${#NEED[@]} != 0 ]; do

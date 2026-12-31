@@ -10,7 +10,7 @@ tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
-tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side. By name: what your change can break, before you open the pull request. CI runs only the few that nobody could play without, see "Checks in CI"
+tests/all.sh [suite ...]       # everything below that needs neither Windows nor a Mac, side by side, or some by name. With --mine those that CI will run for your branch: before every pull request, see "Pull requests"
 tools/wiki.sh                 # after a change to a number, name or rule: writes the tables in docs/wiki, finds dead links and rules that no page tells of. 2 s. tools/check.sh only checks
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd, tests/fights.gd, tests/raids.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # by hand only, never needed for a merge: a bot plays the campaign for one person and groups of 2, 4 and 8 and says how long it takes. No length is wrong
@@ -157,24 +157,26 @@ How it is written: what to do or know comes first. Second person, short sentence
 - **Small, and whole in itself.** One feature, one fix or one step of a feature, off a fresh `origin/main` and back into `main` as soon as it is done, best on the same day. A pull request that changes the rules and also tidies up elsewhere is two.
 - **A big feature goes in by steps.** Each step works, is tested and leaves the game whole. What is not finished yet stays out of a player's reach: not in the build menu, no research that leads to it, no key. The last step opens it, with its page in the wiki and its row in the news. Until then the parts (`ships`) and constants (`SHIPS`) that no page can name yet go into `SKIP` in `tools/lint_wiki.py`, and the last step takes them out.
 - **No branch that gathers features.** No release branch, no branch for the next version, no pull request into another feature's branch. Everything goes into `main` by itself. Work that needs another pull request waits until that one is in, or is cut so that it does not.
+- **Test before you open it.** Commit, then `tests/all.sh --mine`: it runs here exactly those tests that CI will run for your branch, and none twice that passed with the same files. Open the pull request once all of them pass, and say so in it. The same before every later push. CI is there to confirm, not to find out: each red run costs everybody machines and you another commit.
 - **`ci-passed` decides.** It is green only once every check in CI is. Nothing is merged without it, and no other check has to be read.
-- **What CI does not run, you run.** Before you open it: the suites of `tests/all.sh` that your change can break, by name, and say in the pull request which. Raids and fights: `raid`, `defence`. What players do together: `crew`. Windows: `ui`, `pad`. The next garden: `flood`. Online worlds: `online`. How far the guide leads: `play`.
 - **Merging is putting it into the merge queue.** Once `ci-passed` is green and nothing conflicts: `gh api -X PUT repos/rmhstudios/industrial-messiah/pulls/N/ccr/auto_merge -f merge_method=merge`, or the button *Merge when ready*. The queue builds and tests `main` with your change and with those ahead of it, and `main` then moves to exactly that. Every other way is refused. Look afterwards whether it is in: a pull request that fails there drops out, and then it does not get along with what came in before it. Mend that, do not just queue it again.
 - **`main` has moved? That alone is no reason to do anything.** The queue tests the mix. Merge `main` in only if GitHub reports a conflict, or if what came in changes the very thing you build on.
 - **A broken `main` comes first.** Look at the newest finished *Build* on `main` before you merge. If a test failed there, nothing else is merged until it is mended. Whoever's merge broke it mends it at once or takes it back with a revert.
 
 ## Checks in CI
 
-- **Only what nobody could play without.** A check belongs in CI if the game could not be started, played alone, played together, saved or updated once it fails, or only far worse. Balance, looks, words, smoothness and single features do not: their suites stay in `tests/`, for whoever touches them.
-- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, split or taken out.
-- **About one thing.** Its name says what is broken when it is red. Two things are two checks, side by side.
-- **Red only if something is broken.** Nothing that hangs on how quick the machine is, on luck or on the network. A check that fails without a fault in the game is mended at once or taken out. None is allowed to fail.
+- **A test runs when its files have changed, and then it decides.** Every suite is a row in `tests/all.sh` with the files it depends on. If your change touches one of them, or the suite's own script, CI runs it, and nothing is merged while it is red. Else it is skipped. `tests/all.sh --mine` runs the same ones on your machine.
+- **Mind the list of files.** It names what the suite puts to the test, not all that it loads. Too wide, and it runs for nothing. Too narrow, and a fault gets through. New code that a suite is about goes into its row in the same pull request.
+- **What it guards must be worth a merge.** The game could not be started, played alone or together, saved or updated without it, or only far worse. A check for anything less stays out of `tests/all.sh`.
+- **Fast.** Five minutes, ten at the very most, and then it is cut off. One that grows past that is made faster, shared out over more machines or taken out.
+- **About one thing.** Its name says what is broken when it is red. Two things are two rows.
+- **Red only if something is broken.** Nothing that hangs on luck or on the network. A check that fails without a fault in the game is mended at once. None is allowed to fail.
 - **All of them are in `needs` of `ci-passed`** in `.github/workflows/build.yml`. What may be skipped, and the one reason for it, stands there. No other workflow holds up a merge.
 
 ## Releases
 
 - **A release is a number and a tag on `main`, nothing else.** What goes into it is what is in `main` at that moment. What is not ready waits for the next one, and no pull request waits for a release.
-- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. Its merge builds, tests and publishes the version, and puts the tag `v1.2.3` on that commit by itself. If that number has no tag after the run on `main` is through, look at why before anything is tagged by hand. Before that pull request is opened, all of `tests/all.sh` has passed on `main`, as CI runs only part of it.
+- **How:** the maintainer asks for it or approves it. Then a pull request of its own raises `Data.VERSION` and `config/version` in `project.godot`, gives the row `"next"` in `scripts/news.gd` the new number, and changes nothing else. Its merge builds, tests and publishes the version, and puts the tag `v1.2.3` on that commit by itself. If that number has no tag after the run on `main` is through, look at why before anything is tagged by hand.
 - **A tag pushed by hand publishes to every player at once.** So only when the maintainer asks for it, and only on a commit that is in `main`, never on one of a branch.
 - **A mistake in a release** is mended in `main` like any other, and goes out with the next number.
 

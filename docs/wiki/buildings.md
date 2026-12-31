@@ -279,6 +279,7 @@ See [Defence](defence.md). Lampstands matter in the thick darkness, see [Plagues
 |---|---|--:|---|--:|--:|---|---|
 | <img src="../../assets/icons/catapult.png" width="48" alt=""> | **Palm catapult** | 2×2 | 30 iron plate, 12 gearset |  | 300 | [Palm catapult](research.md), 5 | Throws you the way it faces. |
 | <img src="../../assets/icons/shrine.png" width="48" alt=""> | **Pilgrim shrine** | 3×3 | 40 glass, 30 pot of manna, 20 fireforged steel |  | 500 | [Pilgrim shrines](research.md), 9 | Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %). |
+| <img src="../../assets/icons/altar.png" width="48" alt=""> | **Altar** | 2×2 | 40 iron plate, 20 glass, 10 pot of manna |  | 600 | [Signs and wonders](research.md), 5 | Offer goods for a wonder. Call it wherever you need it. |
 | <img src="../../assets/icons/statue.png" width="48" alt=""> | **Colossus of the Messiah** | 6×6 | 200 heavy frame, 60 logic core, 20 living water, 1,000 glass |  | 3,000 | [The Colossus](research.md), 14 | Subtle. Tasteful. Ninety feet tall. |
 
 <!-- /data -->

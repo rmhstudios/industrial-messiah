@@ -44,7 +44,7 @@ Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the spe
 
 ## Swimming
 
-Where the water is deeper than 1.25 m you swim. Nobody drowns.
+Where the water is deeper than 1.25 m you swim. Nobody drowns. To get across with dry feet, [part the waters](wonders.md#part-the-waters).
 
 - **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
 - **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.

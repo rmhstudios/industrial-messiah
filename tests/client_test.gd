@@ -641,6 +641,38 @@ func test_flood_swim() -> void:
 		w.ents.worms.forget(id); return [r[4], x.origin.y]
 	var after: Array = goes.call(987654); w.ents.ride.sea(-INF); w.ents.worms.sea(-INF); var plain: Array = goes.call(987654); ok(absf(after[0] - plain[0]) < 0.01, "a wheel of eyes comes down to the grass again: %.2f, not %.2f" % [plain[0], after[0]]); ok(absf(after[1] - plain[1]) < 0.01, "and a serpent goes through the ground: %.2f, not %.2f" % [plain[1], after[1]]); leave(w)
 ## In a lake one dives: what is said about it, what is drawn of you there, and where you are put when you fall or get out of a seat over it.
+## A place on a bank from which one looks over a river, its yaw, and the road there.
+func _bank(w: World) -> Array:
+	for i in 20000:
+		var q := Vector2.from_angle(i * 2.39996) * (60.0 + sqrt(i) * 5.0); var yaw := i * 0.7; var l := Wonders.crossing(w.terrain, q, yaw); if not l or l[0].distance_to(l[1]) > 45.0: continue
+		var m: Vector2 = (l[0] + l[1]) * 0.5; if w.garden.level - w.terrain.height(m.x, m.y) > 2.5: return [q, yaw, l]
+	return []
+func test_wonders_road() -> void:
+	var w := world(true); var s: Sim = Net.sim; s.worm_cd = 1e9; await frames(3); var p := w.player; var f = w.feature("wonders"); var part: Wonders = s.parts.wonders; var k := _bank(w); ok(not k.is_empty(), "a river"); if not k: leave(w); return
+	p.control = true; p.dead = false; p.vel = Vector3.ZERO; p.pos = w.terrain.at(k[0]); p.yaw = k[1]; s.players[1].pos = p.pos; await frames(2); ok(f.aim(p.pos, p.fwd()).is_empty(), "nothing waits, nothing is offered on the bank")
+	part.ready.waters = true; f.state(part.state()); await seconds(0.4); ok(f.aim(p.pos, p.fwd()).get("text", "") == "Part the waters", "it says so on the bank"); p.yaw += PI; await seconds(0.4); ok(f.aim(p.pos, p.fwd()).is_empty(), "not with your back to it"); p.yaw = k[1]
+	var m: Vector2 = (k[2][0] + k[2][1]) * 0.5; var bed := w.terrain.at(m); var eye := bed + Vector3.UP; var plane: Mesh = w.garden.water.mesh; ok(w.depths.covers(eye) and p.water(bed) == w.garden.level, "deep water before")
+	s.players[1].pos = p.pos; f.summon("waters"); await seconds(2.5); ok(part.on.has("waters") and f.on_.has("waters") and f.view.open == Data.WONDERS.waters.wide and w.dry(bed), "it is open: %s" % f.view.open); ok(not w.depths.covers(eye) and p.water(bed) == -INF and w.garden.water.mesh != plane, "no water there, and a hole in the river")
+	var side: Vector2 = (k[2][1] - k[2][0]).normalized().orthogonal() * 6.0; ok(w.depths.covers(w.terrain.at(m + side) + Vector3.UP * 0.3) and p.water(w.terrain.at(m + side)) == w.garden.level, "beside it stands the river")
+	p.pos = bed; p.vel = Vector3.ZERO; await seconds(1.0); ok(not p.swims and p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.1 and p.p2().distance_to(m) < 0.2, "dry feet on the bed, and no current"); ok(w.pool.deep(p.pos) == 0.0, "the living water knows"); ok(s.tide(m) == -INF, "and the host")
+	ok(f._plates.waters[0].visible and f._plates.waters[1].text.begins_with("0:"), "how long it lasts: %s" % f._plates.waters[1].text); ok(not f.view.heard(p.pos).is_empty(), "it is heard")
+	part.on.waters.t = 0.2; await seconds(4.0); ok(f.view.open == 0.0 and w.road.is_empty() and w.garden.water.mesh == plane and w.garden.water.position.x == 0.0 and w.depths.roof.mesh != w.garden.water.mesh and not f._plates.waters[0].visible, "all as it was"); ok(p.swims and w.garden.level - p.pos.y < 2.0, "and you swim: %.2f" % (w.garden.level - p.pos.y)); leave(w)
+func test_wonders_called() -> void:
+	var w := world(true); var s: Sim = Net.sim; s.worm_cd = 1e9; await frames(3); var p := w.player; var f = w.feature("wonders"); var part: Wonders = s.parts.wonders; p.control = true; p.dead = false; p.grounded = true
+	var altar := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2.from_angle(i * 2.4) * (6.0 + i * 0.05)); if s.fac.can_place("altar", q, 0) == "": altar = q; break
+	s.request(1, "build", ["altar", altar, 0]); await frames(2); var b: Factory.B = w.fac.at(altar); ok(b != null and b.type == "altar", "an altar"); ok(f.page() == ["wonders", "Signs and wonders"], "in the pause menu")
+	var buttons := func(t: String) -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(x): return x.text == t)
+	p.pos = w.terrain.at(b.center() + Vector2(60, 0)); w.hud.open_station(b); await frames(3); ok(w.hud.tab == "wonders" and buttons.call("Offer").size() == 4 and buttons.call("Offer").all(func(x): return x.disabled), "far from it none can be offered for"); w.hud.close()
+	p.pos = w.terrain.at(b.center() + Vector2(0, 3.0)); s.players[1].pos = p.pos; w.hud.open_station(b); await seconds(0.5); ok(buttons.call("Offer").all(func(x): return not x.disabled), "at the altar all can"); var had: int = s.storage.glass; buttons.call("Offer")[2].pressed.emit(); await seconds(0.8)
+	ok(part.ready.has("rock") and "rock" in f.ready_ and s.storage.glass < had, "offered for the rock"); ok(buttons.call("Call it").size() == 1 and buttons.call("Offer").size() == 3, "and it waits"); w.hud.close()
+	# as a guest: it is there at once, a no takes it back
+	var at := Vector2.INF; for i in 5000: var q := Vector2.from_angle(i * 2.4) * (150.0 + sqrt(i) * 4.0); if Wonders.site(s.fac, s.terrain, q, 0.3).is_finite(): at = q; break
+	p.pos = w.terrain.at(at); p.yaw = 0.3; var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; f.summon("rock"); ok(f.on_.has("rock") and not "rock" in f.ready_ and "rock" in f.spent, "at once"); f.state(part.state()); ok(f.on_.has("rock"), "the host's older word does not take it away"); f.view.step(0.1); ok(f.view.rock.visible and w.statics.any(func(q): return q[0] == "horeb"), "there it rises")
+	f.on("wonder_no", "rock"); f.view.step(0.1); ok(not f.on_.has("rock") and "rock" in f.ready_ and not f.view.rock.visible and not w.statics.any(func(q): return q[0] == "horeb"), "the host said no"); f.summon("rock"); f.step(f.HOLD + 0.1); f.state(part.state()); ok(not f.on_.has("rock") and "rock" in f.ready_, "or never heard of it"); f.view.step(0.1); Net.sim = s; Net.multiplayer.multiplayer_peer = line
+	s.players[1].pos = p.pos; f.summon("rock"); await seconds(2.0); ok(part.on.has("rock") and f.view._rose == 1.0, "it stands"); var o: Vector2 = part.on.rock.at; ok(f.round(o, 0.3).distance_to(o) > 1.0 or f.round(o + Vector2(0.1, 0), 0.3).distance_to(o) > 1.0, "nobody walks through it"); ok(w.fac.kept(o), "nor builds on it"); p.pos = w.terrain.at(o + Vector2(60, 0)); ok(f.marks().size() == 1, "marked from afar")
+	# the cloud goes with you, and away
+	part.ready.cloud = true; f.state(part.state()); s.players[1].pos = p.pos; f.summon("cloud"); await seconds(4.0); ok(f.view.cloud.visible and Vector2(f.view.cloud.position.x, f.view.cloud.position.z).distance_to(p.p2()) < 2.0, "over your head"); p.pos = w.terrain.at(p.p2() + Vector2(30, 0)); s.players[1].pos = p.pos; await seconds(6.0); ok(Vector2(f.view.cloud.position.x, f.view.cloud.position.z).distance_to(p.p2()) < 4.0, "it comes after you: %.1f" % Vector2(f.view.cloud.position.x, f.view.cloud.position.z).distance_to(p.p2()))
+	part.on.cloud.t = 0.1; await seconds(6.0); ok(not f.view.cloud.visible, "and it is gone"); leave(w)
 func test_swim_lake() -> void:
 	var w := world(); await frames(3); var p := w.player; var y: float = w.garden.level; var low := Vector2.INF; Net.sim.worm_cd = 1e9
 	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if w.garden.nat.round(q, 0.3) == q and y - w.terrain.height(q.x, q.y) > 4.0 and range(8).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * 0.8) * 7.0; return y - w.terrain.height(o.x, o.y) > 2.5): low = q; break

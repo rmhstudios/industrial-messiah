@@ -75,7 +75,9 @@ func _plug(d: int, here: bool) -> void:
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
-func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+var _points := false   ## the pointer is free for the world itself, whatever windows say, see SkyEye
+func point(on_: bool) -> void: if on_ != _points: _points = on_; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free and not _points else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
 
 # ---------------------------------------------------------------- playing
 ## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.

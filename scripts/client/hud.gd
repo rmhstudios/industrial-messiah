@@ -48,6 +48,7 @@ func _ready() -> void:
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	root.resized.connect(_fit); _fit(); for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
+	for c: Control in [top, obj_card, pin_card, right, talk_box, breath, vit, hint_box, prompt, banner, dead_box, silent, toasts]: c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED   # what only shows something takes no click from the ground behind it
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
 ## A large interface on a small screen: the lintel gets shorter before it meets the plates beside it.
 func _fit() -> void: bar.custom_minimum_size.x = clampf(root.size.x - 750.0, 200.0, 436.0)
@@ -235,6 +236,7 @@ func _hint() -> void:
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+	elif p.sky.on(): t = "%s     {build} build     {remove} dismantle     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {climb} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
@@ -262,6 +264,7 @@ func _frame(dt: float) -> void:
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
+	var off := beside(prompt, Vector2(0, 44)) if w.player.sky.points() else Vector2(0, 84); prompt.offset_left = off.x; prompt.offset_right = off.x; prompt.offset_top = off.y; prompt.offset_bottom = off.y; prompt_g.position = main.size * 0.5 + off + Vector2(-90, 46)
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -276,9 +279,13 @@ func _cost(c: Dictionary) -> void:
 	_costs = now; for q in prompt_c.get_children(): q.queue_free()
 	prompt_c.add_child(UI.cost(c, w.st.storage))
 
+## Where something that hangs from the middle of the picture has to go to stand by the pointer instead, and whole.
+func beside(c: Control, by: Vector2) -> Vector2:
+	var mid := main.size * 0.5; var s := c.size; var o := w.player.sky.point() - mid + by; var x := s.x * 0.5 if c.grow_horizontal == Control.GROW_DIRECTION_BOTH else 0.0; var y := s.y * 0.5 if c.grow_vertical == Control.GROW_DIRECTION_BOTH else 0.0
+	return Vector2(clampf(o.x, x - mid.x + 8.0, maxf(mid.x + x - s.x - 8.0, x - mid.x + 8.0)), clampf(o.y, y - mid.y + 8.0, maxf(mid.y + y - s.y - 8.0, y - mid.y + 8.0)))
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; var dye = w.feature("dye"); var dyes: bool = dye != null and dye.held; if dyes: _draw_dye(c, dye)
-	elif win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(c, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	elif win == null and not p.dead and not p.vehicle and not (p.sky.points() and not p.sky.turns): var o := p.sky.point(); overlay.draw_circle(o, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(o, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(o, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
 	if p.lmb and p.weapon == 1 and not dyes: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values() if not p.within else []:

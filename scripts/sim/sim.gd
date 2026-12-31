@@ -204,8 +204,8 @@ func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q 
 func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
 ## On the ground or on the deck of the Behemoth, held by nothing: free to walk there, or where they fell. The numbers are those of `hold`.
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
-## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns nothing does.
-func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.below(p.pos.x)
+## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns and the clouds nothing does.
+func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.apart(p.pos.x)
 ## How high the water stands there. On the road through it there is none.
 func tide(at: Vector2) -> float: return -INF if parts.has("wonders") and parts.wonders.dry(at) else maxf(fac.water, terrain.level)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
@@ -1103,7 +1103,7 @@ func _players(dt: float) -> void:
 ## Who is indoors and how the land under them does: both change slowly, so once a second is enough.
 func _suits() -> void:
 	for p: P in players.values():
-		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.below(p.pos.x)
+		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.apart(p.pos.x)
 		if fac.count.get("shack", 0): var h := fac.store_near(p.p2(), 3.0); if h and h.kind == "hub" and h.center().distance_to(p.p2()) < 6.0: p.inside = true
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 

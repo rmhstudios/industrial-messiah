@@ -632,3 +632,21 @@ func test_swim_any() -> void:
 			most.low = minf(most.low, g); most.jerk = maxf(most.jerk, far); most.fast = maxf(most.fast, p.vel.length()); x.last = p.pos)
 		ok(x.said == "", "%s at %d: %s" % [q, fps, x.said])
 	print("  any keys in 24 waters: %.3f m in the ground, %.2f m in a picture, %.1f m/s at most" % [most.low, most.jerk, most.fast]); close()
+
+## In the clouds: a light body, every island within a leap of the large one or on a neck of cloud, no cliff to hold, and over the edge the way is home, unhurt.
+func test_gait_clouds() -> void:
+	open(); var nat := w.terrain.nat; var l := nat.islands(); var f: Feature = w.feature("clouds"); var c := Vector2(l[0].x, l[0].z); var fell := 0; var solid := func(q: Vector2) -> bool: return nat.cloud(Factory.tile(Vector3(q.x, 0, q.y)))
+	var frame := func(_t: float) -> void: f.step(1.0 / 60.0)
+	for k in range(1, l.size()):
+		var to := Vector2(l[k].x, l[k].z); var way := (to - c).normalized(); var from := c; while solid.call(from + way): from += way
+		put(w.terrain.at(from - way * 9.0), atan2(way.x, way.y)); keys([KEY_W, KEY_SHIFT])
+		go(4.0, 60.0, func(t: float) -> bool: frame.call(t); var on := p.p2() + way * 1.4; key(KEY_SPACE, p.grounded and not solid.call(on)); return p.p2().distance_to(to) < l[k].y * 0.6 or not Data.above(p.pos.x)); keys([])
+		if not Data.above(p.pos.x) or p.pos.y < Data.CLOUD.floor - 3.0: fell += 1; print("  fell on the way to island ", k)
+	ok(fell == 0, "%d of %d islands out of reach" % [fell, l.size() - 1])
+	put(w.terrain.at(c)); frame.call(0.0); key(KEY_SPACE); var top := 0.0
+	for i in 120: go(1.0 / 60.0, 60.0, frame); top = maxf(top, p.pos.y - w.terrain.height(p.pos.x, p.pos.z))
+	keys([]); ok(top > 2.0, "a jump of %.1f m" % top)
+	var rim := c; while solid.call(rim): rim += Vector2(0.6, 0.8)
+	var hp := Net.sim.players[1].hp as float; put(w.terrain.at(rim) + Vector3(0, 1, 0), 0.0, Vector3(3, 0, 4), false); keys([]); var t := go(12.0, 60.0, func(s: float) -> bool: frame.call(s); return not Data.above(p.pos.x)); var under := Data.skyward(p.p2())
+	ok(not Data.above(p.pos.x) and t < 6.0 and under.distance_to(rim) < 40.0, "out of the sky after %.1f s, %.0f m from the edge" % [t, under.distance_to(rim)]); ok(p.pos.y > w.terrain.height(p.pos.x, p.pos.z) + 60.0, "high over the garden"); frame.call(0.0)
+	t = go(20.0, 60.0, func(s: float) -> bool: frame.call(s); return p.grounded or p.swims); ok((p.grounded or p.swims) and not p.dead and Net.sim.players[1].hp == hp, "down again unhurt after %.1f s" % t); ok(f._veil == 0.0 and not f.above, "and sees the garden"); close()

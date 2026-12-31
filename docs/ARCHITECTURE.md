@@ -378,6 +378,16 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **Only one of the two worlds is drawn.** While the eye is below, land, plants and sky are off. The rock is 64 pieces, drawn anew when something in them was dug, and only as far as one can walk from an open shaft: neither the view from above nor the map gives a hall away that nobody has found.
 - **What may stand there** is `Data.CAVERN.may`. Machines there are no prey, make no noise that serpents hear and do nothing to the land.
 
+## The clouds
+
+`native/src/clouds.rs` makes the islands out of the seed, `scripts/client/features/clouds.gd` has what one sees and how one gets home. Nothing about them is saved.
+
+- **They lie beside the planet, like the caverns**, `Data.CLOUD.aside` tiles along x, which is the other way. `Data.above(x)` says whether a place is up there, `Data.skyward(p)` and `Data.loft(tile)` give what is straight above or below it. **Whoever asks "is this the garden?" asks `Data.apart(x)`**, which is true for both places. `Data.under_sun(p)` turns any place into the one of the garden that it belongs to.
+- **Every island can be walked or leapt to.** `clouds.rs` sets the gaps for a body that falls as slowly as `CLOUD.fall` says, and `test_gait_clouds` runs and leaps to every one of them. Whoever changes jumps, speed or gaps has to keep that test green.
+- **Over the edge is home.** A few metres below the islands the view turns white, and at `CLOUD.gone` the player's own machine sets the body high over the same place of the garden. Falling never hurts.
+- **Drifts of manna** are ore veins of `raw_spice` in `Terrain.ores`. Whoever goes over that list for the garden leaves out all that are `Data.apart`.
+- **Only one of the places is drawn**, as with the caverns, buildings included. Neither storm nor rain reaches up there.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.

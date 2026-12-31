@@ -89,7 +89,7 @@ You can make it at a carpenter's shop for 20 gearsets and 10 steel once [Tempere
 
 ## Duels
 
-Friends may cross blades when both wish it. Each turns on **Blades** in the [settings](settings.md). The host can forbid it for the world.
+Friends may cross blades when both wish it: in a duel, over the banner of a house, or in the [contest of houses](seventh-day.md#contest-of-houses), for which joining is enough. For the first two each turns on **Blades** in the [settings](settings.md). The host can forbid it for the world.
 
 1. Face a friend from close by with a weapon drawn and hold **E**.
 2. They have 10 seconds to raise their blade towards you (right mouse button).

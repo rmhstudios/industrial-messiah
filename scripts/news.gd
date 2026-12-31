@@ -20,6 +20,7 @@ const ALL := [
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
+		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
@@ -32,7 +33,7 @@ const ALL := [
 		["The great eagle", "From rank 9 on. A friend rides on its back, and its claws seize raiders and friends."],
 		["Orders for harvesters", "Harvesters on the map: give each a field and a pad, or close a whole field to all of them."],
 		["Pins on the map", "Press the ground on the map. A pin is for the crew or for you alone, and the compass can lead you there."],
-		["Flyers come home", "Press an empty wheel of eyes or great eagle on the map, or ask for it at a landing flower or a nest."],
+		["Flyers come home", "Press an empty wheel of eyes on the map, or ask for it at a landing flower."],
 		["Some land is richer", "Rich ground gives up its manna faster, and it lies beside the rocks of the outer fields. Switch on Fertility on the map to see it. Serpents hear you sooner there."],
 		["Each house is a friend or an enemy", "Gifts and filled contracts win it over, digging in its fields angers it. What one house gains, its rival takes from you."],
 		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],

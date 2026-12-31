@@ -164,7 +164,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/track.png" width="48" alt=""> | **Golden track** | 1×1 | 1 fireforged steel, 1 iron plate |  | 60 | [Chariots of fire](research.md), 6 | That is for 2 tiles. Tracks that touch join. |
 | <img src="../../assets/icons/beacon.png" width="48" alt=""> | **Signal lamp** | 1×1 | 2 iron plate, 2 copper wire |  | 60 | [Chariots of fire](research.md), 6 | Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them. |
 | <img src="../../assets/icons/stop.png" width="48" alt=""> | **Chariot stop** | 4×4 | 40 iron plate, 10 fireforged steel |  | 400 | [Chariots of fire](research.md), 6 | Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each. |
-| <img src="../../assets/icons/potter.png" width="48" alt=""> | **Potter's house** | 3×3 | 60 iron plate, 10 heavy frame, 20 circuit |  | 500 | [Servants of clay](research.md), 9 | Wake servants of clay here. They carry, build and mend within 40 m. Lead water to it. |
+| <img src="../../assets/icons/potter.png" width="48" alt=""> | **Potter's house** | 3×3 | 60 iron plate, 10 heavy frame, 20 circuit |  | 500 | [Servants of clay](research.md), 9 | Wake servants of clay here. They carry, build and raise rubble within 40 m. Lead water to it. |
 
 <!-- /data -->
 

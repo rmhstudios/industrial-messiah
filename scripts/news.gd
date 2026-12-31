@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["Download an online world", "Everybody who plays in it can have it as a file: Crew in the pause menu, or Manage under Worlds. Import under Continue opens it as a world of your own."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [

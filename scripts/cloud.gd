@@ -248,8 +248,7 @@ func _kept(n: String) -> Dictionary:
 ## The save as a file anywhere, to give away or to put aside.
 func export(s: Dictionary, path: String) -> Dictionary:
 	var r := await fetch(s); if r.has("error"): return r
-	var b := Saves.bytes(r.name); var f := FileAccess.open(path, FileAccess.WRITE) if not b.is_empty() else null; if f == null or not f.store_buffer(b): return {error = "Could not write there", code = "disk"}
-	f.close(); return r if FileAccess.get_file_as_bytes(path) == b else {error = "Could not write there", code = "disk"}
+	return r if Saves.put_out(Saves.bytes(r.name), path) else {error = "Could not write there", code = "disk"}
 ## A file from anywhere as a world of our own. It is opened once first, since somebody else may have made it.
 func bring_in(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ); if f == null: return {error = "That file cannot be read", code = "disk"}

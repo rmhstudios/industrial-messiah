@@ -23,5 +23,6 @@ func forget(id: String) -> Dictionary: own = own.filter(func(k): return k.id != 
 func saves(id: String) -> Dictionary: return _say(["saves", id], {saves = range(10).map(func(i): return {id = "s%d" % i, createdAt = "2026-12-%02dT10:00:00.000Z" % (28 - i), playedSeconds = 51234.0 - 3000 * i, size = 400000.0, version = "0.5.2", by = "W".repeat(40)})})
 func restore(id: String, save: String) -> Dictionary: return _say(["restore", id, save], {ok = true})
 func keep_copy(id: String) -> Dictionary: return _say(["keep_copy", id], {name = "Garden"})
+func download(id: String, path: String) -> Dictionary: return _say(["download", id, path], {})
 func code_in(t: String) -> String: return "KQ7M-2XHD" if "kq7m" in t.to_lower() else ""
 func link(code: String) -> String: return "https://example.test/" + code

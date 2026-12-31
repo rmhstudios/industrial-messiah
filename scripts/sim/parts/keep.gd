@@ -226,7 +226,7 @@ func _rise(k: Held, c: int) -> void:
 			for q: Array in p.keepers: if q[0] == c: post = spot(s.terrain, k.id, q[1])
 		elif sort == "gunner" and not p.shots[c].is_empty() and _shots(k, c) < p.shots[c].size(): post = spot(s.terrain, k.id, p.shots[c][_shots(k, c)]); shot = true
 		else: post = spot(s.terrain, k.id, at[n % at.size()] if not at.is_empty() else p.keepers[0][1])
-		var id := w.muster("hold", k.h, post, Data.ENEMIES[real].cost, {only = real, band = k.band[c], spread = 0.0, pay = K.pay, leash = Strongholds.STILL}); if id == 0: return
+		var id := w.muster("hold", k.h, post, Data.ENEMIES[real].cost, {only = real, sure = true, band = k.band[c], spread = 0.0, pay = K.pay, leash = Strongholds.STILL}); if id == 0: return
 		k.inside[c].pop_front(); k.band[c] = id; n += 1; var e: Sim.Ent = s.ents[s.next_ent - 1]; e.post = post; e.pos = post; e.yaw = atan2(-(Keeps.middle(s.terrain, k.id).x - post.x), -(Keeps.middle(s.terrain, k.id).y - post.y)); _prev[e.id] = post
 		if sort == "keeper": k.keeper[c] = e.id; e.maxhp *= K.keeper; e.hp = e.maxhp
 		if shot: e.dug = post   # whoever stands on a ledge stays there

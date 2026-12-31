@@ -32,16 +32,28 @@ func on(m: String, d: Variant) -> bool:
 	if m != "captain": return false
 	_begin(d); return true
 func crowns() -> bool: return _shows
+func aim(_o: Vector3, dir: Vector3) -> Dictionary:
+	if w.player.on or w.player.vehicle or w.player.worm or not w.player.hands(): return {}
+	for k: String in shows: var t: Dictionary = shows[k].aim(dir); if t: t.captain = k; return t
+	return {}
+func use(t: Dictionary) -> bool:
+	if not t.has("captain"): return false
+	shows[t.captain].use(t); return true
+func blow(at_: Vector3, way: Vector3, _most: int) -> void: for x: CaptainShow in shows.values(): x.blow(at_, way)
 
 func _new(id: int, who: String, at: Vector3, yaw: float) -> Dictionary:
 	var v: Node3D = View.new(who); add_child(v)
 	var c := {id = id, who = who, view = v, act = "walk", len = 1.0, hits = PackedFloat32Array(), t = 0.0, at = at, yaw = yaw, aim = yaw, whom = 0, hold = false, far = 0.0, going = 0.0, again = false, met = {}, gone = 0.0, seen = false, next = [], wait = 0.0}
 	list[id] = c; return c
-func _who(id: int) -> String: var e: Dictionary = w.ents.view.get(id, {}) if w else {}; return e.sub if View.WHO.has(e.get("sub", "")) else "og"
+## Who that is. What he does is often heard before a snapshot has brought him, and then the keep he does it in names him.
+func _who(id: int, at_ := Vector3.INF) -> String:
+	var e: Dictionary = w.ents.view.get(id, {}) if w else {}; if View.WHO.has(e.get("sub", "")): return e.sub
+	var k := Keeps.here(w.terrain, Vector2(at_.x, at_.z), 2.0) if w and at_.is_finite() else ""
+	return k if View.WHO.has(k) else "og"
 func _floor(x: float, z: float) -> float: return w.terrain.height(x, z) if w else 0.0
 func _begin(d: Array) -> void:
 	var id: int = d[0]; var p := Vector3(d[2], _floor(d[2], d[3]), d[3])
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), p, d[4])
+	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, p), p, d[4])
 	if c.hold: return
 	if not w or not w.ents.view.has(id): c.at = p
 	# He is seen as late as every enemy is. Until then what he was doing goes on, or a blow near its end would be cut off.
@@ -58,7 +70,7 @@ func _sound(n: String, at: Vector3, pitch := 1.0) -> void: Sfx.play(n, at, pitch
 
 # ---------------------------------------------------------------- for scenes
 func act(id: int, name_: String, at_: Vector3, yaw: float, since: float) -> void:
-	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id), at_, yaw)
+	var c: Dictionary = list.get(id, {}); if c.is_empty(): c = _new(id, _who(id, at_), at_, yaw)
 	c.at = at_; c.yaw = yaw; c.aim = yaw; c.next = []; _set_act(c, name_, since)
 ## A scene moves him: the act alone, where he already is.
 func pose(id: int, name_: String, since: float) -> void:
@@ -78,7 +90,7 @@ func step(dt: float) -> void:
 			var q := _new(e.id, e.sub, Vector3(e.pos.x, _floor(e.pos.x, e.pos.y), e.pos.y), e.yaw); if e.get("hp", 1.0) >= 1.0: q.act = "sit"
 	_shows = false; _ring.visible = false; var near := {}
 	for id: int in list.keys():
-		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); c.t += dt
+		var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var was_t: float = c.t; c.t += dt * shows[c.who].pace(c)
 		if c.next and not c.hold: c.wait -= dt; if c.wait <= 0.0: _next(c, -c.wait)
 		if not e.is_empty(): c.seen = true; c.gone = 0.0
 		elif c.seen and not c.hold: c.gone += dt
@@ -92,7 +104,7 @@ func step(dt: float) -> void:
 		if not c.hold: c.yaw = lerp_angle(c.yaw, float(e.yaw) if over and not e.is_empty() else float(c.aim), 1.0 - exp(-dt * 8.0))
 		var far: bool = w.cam_pos().distance_to(c.at) > View.FAR
 		if far != c.view._far: c.view.show_far(far)
-		var t0: float = c.t - dt
+		var t0: float = was_t
 		c.view.put(c.at, c.yaw, "walk" if over else c.act, c.t, c.len, c.hits, c.far, c.going, dt, c.again); c.again = false
 		_effects(c, t0); shows[c.who].step(c, t0, dt); _judge(c); _ground(c)
 		var d: float = w.player.pos.distance_to(c.at)
@@ -135,7 +147,7 @@ func _judge(c: Dictionary) -> void:
 		c.met[i] = true; if c.t > times[i] + 0.4 or Scene.running(): continue   # long over for who has only just come
 		var how := {air = maxf(0.0, p.y - _floor(p.x, p.z)), sneak = w.player.held("sneak"), dash = w.player.dodge_t > 0.0}
 		if not Captains.meets(c.who, c.act, times[i], c.at, c.aim, p, how) or not KeepWalls.between(w.terrain, c.at, p): continue
-		w._struck([float(rows[c.who].acts[c.act].dmg), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
+		w._struck([float(rows[c.who].acts[c.act].dmg) * shows[c.who].harm(c), Vector2(c.at.x, c.at.z), true, c.id, 0.0, 0.0, c.who, c.act])
 
 # ---------------------------------------------------------------- the bar
 func _make_bar() -> void:
@@ -154,5 +166,6 @@ func _show_bar(near: Dictionary) -> void:
 func warm(stand: Node3D) -> void:
 	for who: String in rows: var v: Node3D = View.new(who); stand.add_child(v); v.scale = Vector3.ONE * 0.02; v.put(Vector3.ZERO, 0.0, "walk", 0.0, 1.0, PackedFloat32Array(), 0.0, 0.0, 0.016); v.show_far(false)
 	for x: CaptainShow in shows.values(): x.warm(stand)
+	if w.cine: w.cine.warm(stand)
 	_ring.visible = true; _ring.scale = Vector3.ONE * 0.01; var r := _ring.duplicate() as MeshInstance3D; stand.add_child(r)
 	if _bar == null and w.hud: _make_bar(); _bar.visible = false

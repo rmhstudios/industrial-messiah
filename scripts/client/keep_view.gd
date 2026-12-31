@@ -275,7 +275,35 @@ func veil(i: int, how: String, at_once := false) -> void:
 func _show_veil(i: int, h: int) -> void:
 	var t: Transform3D = pieces.veil[i]; var none := Transform3D(Basis.from_scale(Vector3.ZERO), t.origin)
 	for n in 3: _pose(["veil", "veil_cut", "veil_burnt"][n], i, t if n == h else none)
-func fires(on: bool) -> void:
+var _stirs := {}          ## veil -> seconds it still billows, before a blow through it
+## Something moves behind veil `i`.
+func stir(i: int) -> void: if i >= 0 and i < _veil.size() and _veil[i] == 0: _stirs[i] = 0.9
+## How far veil `i` swings, in radians about its rod.
+func _sway(i: int, t: float, dt: float) -> float:
+	var a := 0.018 * sin(t * 0.9 + i * 1.7) + 0.008 * sin(t * 2.3 + i)
+	if _stirs.has(i): _stirs[i] -= dt; a += 0.3 * sin(clampf(_stirs[i] / 0.9, 0.0, 1.0) * PI); if _stirs[i] <= 0.0: _stirs.erase(i)
+	return a
+var _rolls := {}          ## shield -> [where it is seen, turn, where it rolls to, turn]
+## Shield `i` rolls to a new place (map metres), or is gone when it is broken.
+func shove(i: int, at: Vector2, turn: float, whole := true, at_once := false) -> void:
+	if not pieces.has("mantlet") or i >= pieces.mantlet.size(): return
+	if not whole: _rolls.erase(i); _pose("mantlet", i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(at.x, 0, at.y))); return
+	var t: Transform3D = pieces.mantlet[i]; var was: Array = _rolls.get(i, [Vector2(t.origin.x, t.origin.z), t.basis.get_euler().y])
+	_rolls[i] = [at if at_once else was[0], turn if at_once else was[1], at, turn]; mantlet(i, _rolls[i][0], _rolls[i][1])
+func _roll(dt: float) -> void:
+	for i: int in _rolls:
+		var r: Array = _rolls[i]; if r[0] == r[2] and r[1] == r[3]: continue
+		r[0] = (r[0] as Vector2).move_toward(r[2], dt * 3.0); r[1] = rotate_toward(r[1], r[3], dt * 5.0); mantlet(i, r[0], r[1])
+var snuffed := false      ## its captain has put the lamps out, and no news of the keep lights them again
+var _lit: Array = []      ## the strength of each lamp before that
+func snuff(on: bool) -> void:
+	if on == snuffed: return
+	snuffed = on
+	if on: _lit = lamps.map(func(l): return l[3])
+	for i in lamps.size(): if lamps[i][4] == "fire": lamps[i][3] = _lit[i] * (0.2 if on else 1.0)
+	fires(not on)
+func fires(on_: bool) -> void:
+	var on := on_ and not snuffed
 	for q: Array in _mm.get("fire", []): for i in q[0].instance_count: q[0].set_instance_transform(i, pieces.fire[i] * q[1].xf if on else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	for i in _far_fire: i.visible = on
 ## The wall falls down flat, or stands again.
@@ -320,10 +348,10 @@ func step(dt: float, t: float, by: float) -> void:
 	for i in pieces.get("bellows_skin", []).size(): var x: Transform3D = pieces.bellows_skin[i]; _pose("bellows_skin", i, x * Transform3D(Basis.from_scale(Vector3(1.0, 0.78 + 0.26 * sin(t * TAU / BEAT.breath + i * 0.7), 1.0)), Vector3.ZERO))
 	for i in pieces.get("wheel", []).size(): _pose("wheel", i, pieces.wheel[i] * Transform3D(Basis(Vector3.BACK, fmod(t * (0.35 if i % 2 else -0.5), TAU)), Vector3.ZERO))
 	for i in pieces.get("veil", []).size():   # they hang from 5.15 and stir
-		if _veil[i] == 0: _pose("veil", i, pieces.veil[i] * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.018 * sin(t * 0.9 + i * 1.7) + 0.008 * sin(t * 2.3 + i)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, -5.15, 0)))
+		if _veil[i] == 0: _pose("veil", i, pieces.veil[i] * Transform3D(Basis.IDENTITY, Vector3(0, 5.15, 0)) * Transform3D(Basis(Vector3.RIGHT, _sway(i, t, dt)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, -5.15, 0)))
 	var b := breath(t)
 	for i in _jets.size(): _pose("jet", i, Transform3D(Basis.from_scale(Vector3(1.5, 2.3 * b * (1.0 + 0.12 * sin(t * 17.0 + i * 3.0)), 0.9) if b > 0.01 else Vector3.ZERO), _jets[i]))
-	_burn(dt)
+	_roll(dt); _burn(dt)
 func _burn(dt: float) -> void:
 	var n := 0
 	for i: int in _burns.keys():

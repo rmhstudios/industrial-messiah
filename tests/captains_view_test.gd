@@ -32,6 +32,12 @@ func test_captain_poses() -> void:
 	to(v, "stamp", hit("stamp") - 0.2); var up: float = v.joint(15).origin.y; to(v, "stamp", hit("stamp")); ok(up > 1.0 and v.joint(15).origin.y < 0.5, "a foot high, then down: %.2f then %.2f" % [up, v.joint(15).origin.y])
 	to(v, "hand", hit("hand")); ok(v.joint(5).origin.z < -0.6, "the left hand goes out: %s" % v.joint(5).origin)
 	to(v, "fall", OG.acts.fall.len); ok(v.joint(2).origin.y < 1.6 and v.joint(2).origin.z < -1.5, "he lies on the ground: head %s" % v.joint(2).origin)
+	# His mantle does not go into the floor, whatever he does.
+	for a: String in ACTS:
+		var deep := 9.0
+		for i in int(OG.acts[a].len * 20.0) + 1:
+			pose(v, a, i / 20.0, i == 0); var hem: Vector3 = v.joint(3).origin + v.joint(3).basis * (Vector3(0, -1.5, 0.45) * v.c); deep = minf(deep, hem.y)
+		ok(deep > -0.05, "%s: his mantle stays on the floor: %.2f m" % [a, deep])
 	# Going, a foot that is down stays where it was set.
 	var slid := 0.0; var last := Vector3.INF; var far := 0.0
 	for i in 240:

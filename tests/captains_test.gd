@@ -105,3 +105,17 @@ func test_og_bot() -> void:
 	s = court_(); p = s.players[1]; t = 0.0
 	while p.dead <= 0.0 and t < 120.0: s.tick(); t += Data.TICK
 	ok(p.dead > 0.0, "who stands still dies: %.0f s" % t)
+## The host leaves in mid fight: the world goes on elsewhere with no second captain left over, and he rises as hurt as they left him.
+func test_og_passes_to_another_machine() -> void:
+	var ids := ["00000000000000a1", "00000000000000a2"]
+	var s := Sim.new(5, 0, 2, ""); s.old_hub(); s.raid_t = 0.0; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.worm_cd = 1e9; s.level = 8; s.raids_won = 1; s.rules.plagues = false; s.emit = func(_m, _d, _to = 0): pass
+	for i in 2: s.join(i + 1, char(65 + i), ids[i])
+	run(s, 0.1); var k: KeepRules.Held = s.parts.keep.list[0]; k.bars = 3; for c: int in KeepRules.plan(O).chambers: k.living[c] = []
+	for p: Sim.P in s.players.values(): s.parts.dev.god[p.peer] = true; put_(s, p, seat_(s) + toward_(s) * 6.0 + Vector2(p.peer - 1, 0))
+	run(s, Data.KEEPS.waking + 0.5); var f := f_(s); f.e.hp = f.e.maxhp * 0.5
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([2])))); t.raid_t = 0.0; t.emit = func(_m, _d, _to = 0): pass
+	var his := func(): return t.ents.values().filter(func(e): return e.sub == O).size()
+	ok(his.call() == 0, "nothing of him comes over by itself: %d" % his.call())
+	t.join(1, "B", ids[1]); t.parts.dev.god[1] = true; run(t, Data.KEEPS.waking + 1.0); var g := f_(t)
+	ok(his.call() == 1 and g != null and t.parts.keep.list[0].shut, "one of him, awake again behind the shut gate: %d" % his.call())
+	ok(g != null and absf(g.e.hp / g.e.maxhp - 0.5) < 0.02, "as hurt as they left him: %s" % (g.e.hp / g.e.maxhp if g else 0.0)); s.forget(); t.forget()

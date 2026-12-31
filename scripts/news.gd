@@ -27,6 +27,7 @@ const ALL := [
 		["Duels", "Turn on Blades, face a friend with your weapon drawn and hold use."],
 		["Four walled keeps", "On the four farthest rocks. Fell the two keepers, open the caskets, free the angel, then choose whether the keep falls or becomes yours."],
 		["Four captains", "They wait in the courts of the keeps: Og, Agag, Nimrod and Tubal-cain. Each fights in his own way and has a moment when he is open."],
+		["Angels fight beside you", "An angel you free from a keep fights at your side."],
 		["Entrance scenes", "Each keep and each captain shows himself as you arrive. Hold use to skip, or turn them off in the settings."],
 		["Fortresses of the houses", "On the rocks beside the first three fields. Find the way in, fell the guards and cut the banner."],
 		["Raiders guard, step aside and surround you", "Whoever only swings loses. Guard, parry and choose the moment."],

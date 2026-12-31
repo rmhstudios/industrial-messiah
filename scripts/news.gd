@@ -6,7 +6,7 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["next", [
+	["0.6.1", [
 		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],
 	]],
 	["0.6.0", [

@@ -68,10 +68,10 @@ class Cast extends StyleBox:
 		return [ix, v, c]
 static var _box := {}
 ## kind: up has a firm line, down a faint one like a field to fill in, flat has none. The same request gives the same box.
-static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO) -> StyleBox:
-	var key := [bg, cut, pad, kind, bar, inset]; if _box.has(key): return _box[key]
+static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO, below := 0.0) -> StyleBox:
+	var key := [bg, cut, pad, kind, bar, inset, below]; if _box.has(key): return _box[key]
 	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.35) if kind == "up" else bg; s.low = bg; s.edge = Color(BONE, {up = 0.85, down = 0.30, flat = 0.0}[kind] * bg.a); s.rim = 0.01 if kind == "flat" else (1.4 if kind == "up" else 0.8)
-	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; _box[key] = s; return s
+	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y + below; _box[key] = s; return s
 static func clear_box(pad := Vector2(14, 8)) -> StyleBox: var s := StyleBoxEmpty.new(); s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; return s
 ## A plate inside a window. on: chosen or marked by the guide.
 static func card(pad := 14.0, on := false) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(WARM if on else IRON, 9, Vector2(pad + 2, pad), "up", SPICE if on else Color.TRANSPARENT)); return p
@@ -88,6 +88,10 @@ static func button(t: String, f: Callable, primary := false, size := 14) -> Butt
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6)); b.add_theme_stylebox_override("disabled", box(OFF, 6, Vector2(14, 8), "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
+## A button with what it brings under its word, smaller and dimmer: `b.get_meta("sum").text`.
+static func priced(b: Button, wide: float) -> Button:
+	for q in [["normal", INK, "up"], ["hover", Color("ffe9bd"), "up"], ["pressed", Color("ffd98f"), "up"], ["disabled", OFF, "down"]]: b.add_theme_stylebox_override(q[0], box(q[1], 6, Vector2(4, 2), q[2], Color.TRANSPARENT, Vector2.ZERO, 13.0))
+	var l := label("", 11, DIM); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -17.0; l.offset_bottom = -2.0; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(l); b.set_meta("sum", l); b.custom_minimum_size.x = wide; return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
 ## Without a plate of its own: for a sign that lies on something larger.

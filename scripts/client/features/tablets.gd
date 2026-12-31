@@ -6,6 +6,7 @@ enum {NONE, CARVE, HANG}
 const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12, 2.0)   ## the blue of Player._ghost. Its red would be lost over what stands there, so this one covers it (2, see the shader)
 const STONE := Figures.TABLETS
 const SLICE := 96; const SLICE_US := 1500                                 ## a frame asks about so many pieces at most, and no longer than this
+var planned := false                                                     ## lay it as a plan, see the part `plans`
 var mode := NONE; var up := 0                                             ## up: the tablet in your hands
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
@@ -24,6 +25,7 @@ func on(m: String, d: Variant) -> bool:
 		"tablet_held": _told = d[0]; if Net.sim or w.my_stat()[7] >= _said: _have(d[0])   # else it answers something older than what you did since
 		"tablet_broke": if d[0] != w.my_id or _slipped <= 0.0: _break(d[1], w.ents.people.get(d[0], {}).get("yaw", 0.0))
 		"tablet_laid": _laid(d)
+		"tablet_planned": _drop_asked(d[0], d[1]); _redraw(); if d[3] > 0: w.hud.toast("%d have no room" % d[3])
 		"tablet_short": _drop_asked(d[0], d[2]); if mode == HANG: _shake = 0.3; Sfx.play("bad")
 		"tablet_paid": for a in _asked: if a.id == d[0] and a.where == d[1]: w.guess.paid(a.owed); a.owed = null; break
 		"blay": _pieces(d)
@@ -38,7 +40,7 @@ func busy() -> bool: return mode != NONE or up != 0
 func pad_mode() -> String: return ["", "place", "hang"][mode]   # with only the stone in hand you jump, run and use things as ever
 func hint() -> String:
 	match mode:
-		HANG: return "{hit} lay     {turn} turn     {mirror} mirror     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
+		HANG: return ("{hit} lay the plan     {turn} turn     {mirror} mirror     {swap} at once" if planned else "{hit} lay     {turn} turn     {mirror} mirror     {swap} as a plan") + "     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
 		CARVE: return "{hit} drag to carve     {done} done"
 	return ("{hit} lay     " if _aground() else "") + "{guard} put down" if up else ""
 func command(a: String) -> bool:
@@ -46,8 +48,14 @@ func command(a: String) -> bool:
 		"tablets": if mode == CARVE: unhang()
 		"turn", "turn_back": if mode == HANG and not _wants: turns = Pattern.turned(turns, 1 if a == "turn" else -1)
 		"mirror": if mode == HANG and not _wants: _mirror()
+		"swap": if mode == HANG and not _wants: _plan()
 	if a == "tablets": w.hud.toggle("tablets")
-	return a == "tablets" or a in ["turn", "turn_back", "mirror"] and mode == HANG
+	return a == "tablets" or a in ["turn", "turn_back", "mirror", "swap"] and mode == HANG
+## Paid as each piece goes up, or all at once.
+func _plan() -> void:
+	planned = not planned; Sfx.play("click"); w.hud.refresh()
+	if _asked_all(): _add_up()
+	else: _show_card()
 ## A key that means "enough" for a building in hand means it here, too.
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and mode != NONE and w.player.control: unhang(); get_viewport().set_input_as_handled()
@@ -147,7 +155,7 @@ func hang(tablet: int) -> void:
 	if not _aground(): return
 	unhang(bodies.has(tablet)); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); _rise(); mode = HANG; _what = tablet; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _lowered = 0; _cost = {}; _show_card()
+	w.player.set_build(""); _rise(); mode = HANG; _what = tablet; planned = false; turns = 0; _ways = []; _ways.resize(Pattern.WAYS); _turned = _ways.duplicate(); _turned[0] = bodies[tablet]; _asked_of = []; _red = 0; _lowered = 0; _cost = {}; _show_card()
 	_g = _side(0)
 ## Ends hanging and carving.
 func unhang(stay := false) -> void:
@@ -210,7 +218,11 @@ func _show(r: Array, s: int, floors: Dictionary) -> void:
 	var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not floors.is_empty() if room else floors.has(Vector2i(r[1], r[2]))
 	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, FREE if s == Pattern.FREE else RED)
 func _add_up() -> void:
-	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); var fit := Pattern.pick(rows, _states, w.st.techs, w.st.storage, _price); _cost = fit[0]; _lowered = 0
+	var rows: Array = _way(turns).carved; _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _lowered = 0
+	if planned:   # a plan raises each piece as far as is learnt when its turn comes, whatever the stores hold now
+		var high := PackedByteArray(); high.resize(rows.size()); for i in rows.size(): high[i] = Pattern.learnt(rows[i][0], Pattern.tier(rows[i]), w.st.techs)
+		_cost = Pattern.cost(rows, _states, _price, high); _show_card(); return
+	var fit := Pattern.pick(rows, _states, w.st.techs, w.stock(), _price); _cost = fit[0]
 	for i in rows.size(): if _states[i] == Pattern.FREE and fit[1][i] < Pattern.tier(rows[i]): _lowered += 1
 	_show_card()
 ## Whether all of it was asked, about this way of laying it.
@@ -226,12 +238,12 @@ func _lay() -> void:
 	if not _wants or _i < _g.rows.size(): return
 	if _asked_all(): _add_up()
 	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
-	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
+	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or not planned and w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
 	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var spots := {}; var rows: Array = _way(turns).rows
 	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: spots[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
 	g.send(); add_child(g)
-	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0, owed = w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns]); w.hud.refresh()
+	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0, owed = null if planned else w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns, true] if planned else [_what, at, turns]); w.hud.refresh()
 func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free(); w.guess.spare(a.owed)
 ## The host is through with this one, or will not lay it after all: too dear, too far, nothing free, the tablet gone.
 func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where: _let_go(a); return
@@ -250,18 +262,19 @@ var _back := 0.0   ## seconds in which what you laid last can be taken back
 func _take_back() -> void: _back = 0.0; Net.send("tablet_back"); _redraw()
 
 # ---------------------------------------------------------------- what it costs, beside the crosshair
-var _card: PanelContainer; var _lines := {}; var _cannot: Label; var _lower: Label; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
+var _card: PanelContainer; var _lines := {}; var _cannot: Label; var _lower: Label; var _as_plan: Label; var _offer: Control; var _shake := 0.0   ## _lines: item -> [row, have and need, what is short]
 func _make_card() -> void:
 	_card = UI.card(10); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := UI.v(5); _card.add_child(v); var used := {}; for k in Data.BUILDINGS: used.merge(Data.BUILDINGS[k].cost)
 	for k in Data.ITEMS:
 		if not used.has(k): continue
 		var h := UI.h(8); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(UI.Chip.make(k, 18)); var l := [h, UI.label("", 14), UI.label("", 14, UI.BAD, "body", 600)]; h.add_child(l[1]); h.add_child(l[2]); v.add_child(h); _lines[k] = l
-	_cannot = UI.label("", 14, UI.BAD); v.add_child(_cannot); _lower = UI.label("", 14, UI.DIM); v.add_child(_lower); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
+	_cannot = UI.label("", 14, UI.BAD); v.add_child(_cannot); _lower = UI.label("", 14, UI.DIM); v.add_child(_lower); _as_plan = UI.label("As a plan", 14, UI.EYES, "body", 600); v.add_child(_as_plan); _offer = UI.Keys.make("{swap} lays it as a plan", 14); v.add_child(_offer); w.hud._pin(_card, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _card.grow_vertical = Control.GROW_DIRECTION_BOTH; _card.visible = false
 func _show_card() -> void:
+	var dry := false
 	for k in _lines:
 		var l: Array = _lines[k]; var need: int = _cost.get(k, 0); l[0].visible = need > 0; if need == 0: continue
-		var have: int = w.st.storage.get(k, 0); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; l[1].add_theme_color_override("font_color", UI.BONE if have >= need else UI.BAD); l[2].visible = have < need; l[2].text = "%s short" % UI.short(need - have)
-	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
+		var have: int = w.have(k); l[1].text = "%s / %s" % [UI.short(have), UI.short(need)]; dry = dry or have < need; l[1].add_theme_color_override("font_color", UI.BONE if have >= need or planned else UI.BAD); l[2].visible = have < need and not planned; l[2].text = "%s short" % UI.short(need - have)
+	_cannot.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _lower.visible = _lowered > 0; _lower.text = "%d laid a tier lower" % _lowered; _as_plan.visible = planned; _offer.visible = dry and not planned; _card.modulate.a = 1.0 if _cost or _red else 0.0; _card.reset_size()
 func _shake_on(dt: float) -> void:
 	if _shake <= 0.0: return
 	_shake -= dt; for k in _lines: var l: Array = _lines[k]; if l[0].visible and l[2].visible: l[0].position.x = sin(_shake * 60.0) * 5.0 * maxf(0.0, _shake / 0.3)
@@ -336,9 +349,10 @@ func draw_page(c: Control) -> void:
 		hud.live.append(func(): b.text = "Take back   %d" % ceilf(_back); b.visible = _back > 0.0)
 	for q in [["Carve new", _carve], ["Paste", _paste]]: var b := UI.button(q[0], q[1]); b.disabled = q[0] != "Paste" and not _aground(); r.add_child(b)
 	r.add_child(hud._count("%d / %d" % [heads.size(), Data.TABLET.list])); hud._head(c, "Tablets", r); if _new.size.x: _name_it(c)
-	if heads.is_empty() and _soon.is_empty(): if _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
-	if heads.is_empty() and _soon.is_empty(): return
-	_plans.clear(); var g := UI.grid(2, 12); hud._scroll(c, g, Vector2(976, 400)); var all := heads.duplicate(); all.reverse(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): g.add_child(_grey(h) if h is Dictionary else _tablet(h)))
+	var plans: Feature = w.feature("plans"); var none := heads.is_empty() and _soon.is_empty()
+	if none and _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
+	if none and plans.shown().is_empty(): return
+	_plans.clear(); var body := UI.v(12); hud._scroll(c, body, Vector2(976, 400)); plans.section(body); var g := UI.grid(2, 12); body.add_child(g); var all := heads.duplicate(); all.reverse(); hud._rows(_soon.map(func(s): return s.tablet) + all, func(h): g.add_child(_grey(h) if h is Dictionary else _tablet(h)))
 ## A name for what the frame lay around.
 func _name_it(c: Control) -> void:
 	var t := Pattern.take(w.fac, _new); var p := UI.card(12, true); c.add_child(p); var r := UI.h(16); p.add_child(r); r.add_child(Plan.of(t)); var v := UI.v(12); v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v); v.add_child(_pieces_of(t.rows.size())); _name = ""

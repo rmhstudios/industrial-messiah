@@ -47,9 +47,10 @@ func act(a: String, d := []) -> void:
 		"sample":
 			var p: Dictionary = w.my_stat()[3].duplicate(); p[d[0]] = p.get(d[0], 0) - Data.CARAVAN.sample; if p[d[0]] <= 0: p.erase(d[0])
 			w.my_stat()[3] = p; mine = q
+		"wonder_offer": _pay(q, Wonders.price(d[0], float(Data.CREWS[w.crew].cost)))
 		"ark_give": _spend(q, {d[0]: d[1]})
 		"temple_give": w.my_stat()[3] = w.feature("temple").rest(); mine = q
-		"feed": if w.st.storage.get("canned", 0) >= Data.MULTITUDE.feed: _pay(q, {canned = Data.MULTITUDE.feed})
+		"feed": if w.have("canned") >= Data.MULTITUDE.feed: _pay(q, {canned = Data.MULTITUDE.feed})
 		"withdraw":
 			var n := mini(d[1], mini(w.st.storage.get(d[0], 0), w.pack_max() - w.pack_load())); var p: Dictionary = w.my_stat()[3].duplicate(); if n > 0: _spend(q, {d[0]: n}); p[d[0]] = p.get(d[0], 0) + n; w.my_stat()[3] = p; mine = q
 	w.hud.refresh()

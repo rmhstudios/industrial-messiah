@@ -86,20 +86,32 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not control or sky.input(e): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: turn_by(e.relative)
 	elif build != "" and Favourites.at(Favourites.digit(e)) != "": w.hud.take(Favourites.at(Favourites.digit(e)))
-	elif e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed: _press()
-			else: _release()
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
-		elif e.button_index == MOUSE_BUTTON_MIDDLE:
-			if e.pressed: command("copy")
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
-		elif e.pressed: _deed(e)
-	elif e is InputEventKey and e.pressed and not e.echo: _secret(e.physical_keycode); _deed(e)
-func _deed(e: InputEvent) -> void:
+	elif e is InputEventKey or e is InputEventMouseButton: _pressed(e)
+## Keys and buttons of the mouse alike, see `Binds`. Two keys can hold one deed: the first to go down begins it, the last to come up ends it.
+var _by := {hit = {}, guard = {}}   ## deed -> the keys that hold it down -> did `Input` know of the press? Tests press without
+func _pressed(e: InputEvent) -> void:
+	var c: int = e.button_index if e is InputEventMouseButton else e.physical_keycode
+	if not e.pressed:   # by the bare code, whatever else is held by now
+		for a: String in _by: if (_by[a].erase(c) or c in Binds.codes(a)) and _by[a].is_empty(): _hand(a, false)
+		return
+	if e is InputEventKey:
+		if e.echo: return
+		_secret(c)
 	var deed := Binds.action(e)
+	match deed:
+		"hit", "guard":
+			var already: bool = _by[deed].keys().any(func(q): return q != c and (not _by[deed][q] or Binds.pressed(q)))   # one that `Input` knows to be up was let go unheard
+			_by[deed][c] = Binds.pressed(c); if not already: _hand(deed, true)
+		"closer": _away(0.9)
+		"farther": _away(1.1)
+		"copy": command(deed)
+		_: _deed(deed)
+func _hand(a: String, down: bool) -> void:
+	if a == "guard":
+		_guard(down); if rmb and (build != "" or removing): set_build("")
+	elif down: _press()
+	else: _release()
+func _deed(deed: String) -> void:
 	match deed:
 		"view": see(not seeing())
 		"sword": _take(1)
@@ -177,6 +189,7 @@ func _features() -> void:
 	if not control: _drop()
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.released(a)
 func _drop() -> void:
+	for a: String in _by: _by[a].clear()
 	var l := _lmb; var r := _rmb; _lmb = null; _rmb = null
 	if l: l.release()
 	if r: r.guard(false)
@@ -321,7 +334,7 @@ func _use() -> void:
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
 		if e.hopper: Net.send("drop"); return
 		if g: Net.send("hook", [g.id]); return
-		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water()) > 2.0: return   # it is a long way down
+		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y))) > 2.0: return   # it is a long way down
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
 	if not stands():
@@ -389,7 +402,7 @@ func _physics(dt: float) -> void:
 	var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and grounded and not slow: sp *= 0.88
 	_wade = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if _wade > 0.0: sp *= 1.0 - 0.42 * minf(_wade, 1.0)
 	push = Vector3.ZERO
-	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0) * (Data.GAIT.brace if slow else 1.0)   # crouched one holds against it, in a slide the feet hold nothing
 	elif _wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(_wade, 1.0) * 0.6   # a river takes you along
 	var n := maxi(ceili(dt * 120.0 - 0.01), ceili((vel + push).length() * dt / PIECE)); var up: float = w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y
 	var sea := water()
@@ -546,8 +559,8 @@ var _dust := 0.0             ## metres since the last cloud
 func _scrape(dt: float, sand: bool) -> void:
 	_dust += ground_speed * dt; if _dust < 1.1: return
 	_dust = 0.0; w.fx.burst("step", pos); w.tv.stamp(pos, atan2(-vel.x, -vel.z), 0.5, 1.2, 0.07, 0.04); Sfx.play("sift" if sand else "cloth", pos, 0.4)
-## How high open water stands, that of the flood too. -INF: there is none. What runs in belts is another thing.
-func water() -> float: return maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
+## How high open water stands, that of the flood too. -INF: there is none, or `at` is on the dry road through it. What runs in belts is another thing.
+func water(at := pos) -> float: return -INF if w.dry(at) else maxf(w.fac.water, w.garden.level if w.garden.level > -90.0 else -INF)
 ## In deep water. low: how high the ground is there, or the roof. Says whether you swim: then nothing else moves you, and your hands are busy.
 func _swim(dt: float, wd: Vector3, turn: float, low: float) -> bool:
 	var y := water(); var was := swims; _foots = _foots and (was or grounded and y - low > Data.FLOOD.stand); swims = Flood.swims(y - low - (Data.SWIM.foot if _foots and not was else 0.0), was and not _foots) and (was or pos.y < y - Data.FLOOD.stand and vel.y <= 0.0)
@@ -808,7 +821,7 @@ func _chained(e: Dictionary, to: Array, dt: float) -> void:
 	w.ents.ride.take(vpos, vyaw, 0.0); e.pos = vpos; e.yaw = vyaw; pos = w.terrain.at(vpos)
 
 ## Where feet are there: on the ground, or in deep water.
-func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), water() - Data.FLOOD.eyes)
+func _shore(at: Vector3) -> float: return maxf(w.terrain.height(at.x, at.z), water(at) - Data.FLOOD.eyes)
 ## Out on the right, or on the next side where nothing is built and no cliff stands.
 func _beside(near := 6.0) -> Vector3:
 	for far in [near, near + 3.0, near + 7.0]: for a in [0.0, PI, 0.8, -0.8, PI - 0.8, PI + 0.8, PI * 0.5, -PI * 0.5]:
@@ -821,7 +834,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos); unbind(); if id: sky.leave()
 	if id: w.ents.set_down(); swims = false; vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
-		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water())) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y)))) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 		if w.ents.view.get(old, {}).get("kind", "") in Data.FLIES: var q := KeepWalls.landing(w.terrain, p2()); pos.x = q.x; pos.z = q.y   # over a keep: down before its gate
 	if id == 0: w.ents.release(old)
 
@@ -892,8 +905,8 @@ func _camera(dt: float) -> void:
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water() - 0.3), dt * 3.0)
-		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((water() - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); _sinks = move_toward(_sinks, float(gait.dived() and at.y < water(at) - 0.3), dt * 3.0)
+		if _sinks > 0.0 and look.z.y > 0.01: _back = lerpf(_back, clampf((maxf(water(at), -1e6) - 0.3 - at.y) / look.z.y, 0.0, _back), smoothstep(0.0, 1.0, _sinks))   # from above the surface hides whoever dives
 		at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, _dry(at) + 0.4); at = KeepWalls.eye(w.terrain, pos + Vector3.UP * 1.58, at)
@@ -938,7 +951,7 @@ func _sway(dt: float) -> float:
 
 ## No eye stands in the surface of the water, half below it: it keeps to the side it is on, and when it has to change it is quickly on the other. -> its height.
 func _beside_top(at: Vector3, dt: float) -> float:
-	var y := water(); if within or y == -INF or w.terrain.height(at.x, at.z) > y - Data.SWIM.eye: _side = 1.0; return at.y
+	var y := water(at); if within or y == -INF or w.terrain.height(at.x, at.z) > y - Data.SWIM.eye: _side = 1.0; return at.y
 	var by := at.y - y; var least: float = Data.SWIM.eye; if absf(by) > 3.0: _side = signf(by); _over_top = by > 0.0
 	elif by < -least * 0.5: _over_top = false
 	elif by > least * 0.5: _over_top = true

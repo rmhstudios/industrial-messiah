@@ -90,12 +90,12 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 | 1 | **Gleaner** | 108 | 216 | manna harvester |
 | 2 | **Husbandman** | 1,260 | 2,520 | refining, ram's horns, tower of babel, tempered blade, granaries |
 | 3 | **Tiller** | 4,905 | 9,810 | charter for the Valley of Achor, fast streams, eyes and burrows, watching eyes, glasswork, dew lilies, harvester autopilot |
-| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, electronics, olive groves |
-| 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, motors, manna fuel, halo, great sunflowers, palm catapult, silver dove, deeper veins |
+| 4 | **Manna Merchant** | 10,530 | 21,060 | pots of manna, fireforged steel, ships of tarshish, electronics, olive groves |
+| 5 | **Foreman of the Field** | 23,130 | 46,260 | charter for the Singing Hills, motors, manna fuel, halo, great sunflowers, signs and wonders, palm catapult, silver dove, deeper veins |
 | 6 | **Serpent Keeper** | 57,600 | 115,200 | serpent baskets, manna spires, stronger harvesters, chariots of fire, wrought works, Psalm of Labour |
 | 7 | **Baron of Streams** | 133,200 | 266,400 | charter for the Sea of Glass, watchmen, heavy frames, manna essence, wheel of eyes, balm of gilead, grafted boughs, Psalm of Harvest, Psalm of Shelter |
 | 8 | **Firstfruits** | 250,200 | 500,400 | charter for the Vale of Siddim, seraph, great bows, set a watch, Psalm of Plenty |
-| 9 | **Voice in the Wilderness** | 427,500 | 855,000 | pilgrim shrines, temple of solomon, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
+| 9 | **Voice in the Wilderness** | 427,500 | 855,000 | pilgrim shrines, temple of solomon, servants of clay, rushing streams, flaming sword, shed scales, great eagle, deepest veins, not consumed |
 | 10 | **Prophet of Throughput** | 676,800 | 1,353,600 | charter for the Valley of Dry Bones, logic cores, mighty harvesters, skilful works |
 | 11 | **Divider of Waters** | 1,089,000 | 2,178,000 | charter for the Field of Blood, living water, behemoth, boughs over the wall, watch in the night, Psalm of Skill |
 | 12 | **Rider of the Whirlwind** | 1,710,000 | 3,420,000 | pillar of fire |

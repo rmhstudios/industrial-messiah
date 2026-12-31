@@ -61,18 +61,20 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 2 | **Tower of Babel** | 3,500 | 120 iron plate, 40 gearset | Tower of Babel. Automatic sales. |
 | 2 | **Tempered blade** | 3,500 | 80 iron plate | Carpenter's shop, Jawbone of an ass. +50 % sword damage. Each of you makes one at a carpenter's shop. |
 | 3 | **Glasswork** | 4,000 | 100 iron plate | Whelk pump, Glass. Whelk pumps and glass. |
-| 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
 | 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
+| 3 | **Eyes and burrows** | 4,500 | 60 gearset, 100 iron plate | Discerning eye, Burrow. Untangle the spaghetti. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
+| 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
 | 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Large water skin. Miners, whelk pumps and dew lilies can be raised to II. |
 | 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
+| 5 | **Signs and wonders** | 24,000 | 40 pot of manna, 100 glass | Altar. Part the river, stop the sun, bring water out of a rock, or walk under a cloud. |
 | 5 | **Halo** | 26,000 | 80 circuit, 80 glass | Halo. Stops fast attacks. Drives serpents mad in the open. |
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
@@ -91,10 +93,11 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 8 | **Set a watch** | 55,000 | 30 heavy frame, 200 circuit | Eyes, bows, balms and watchmen can be raised to II. |
 | 8 | **Great bows** | 110,000 | 40 heavy frame, 80 motor | Great bow. Fight back against rogue serpents. |
 | 8 | **Seraph** | 130,000 | 60 heavy frame, 150 motor, 250 circuit | Seraph perch. Lifts harvesters away before a serpent rises. |
-| 9 | **Not consumed** | 90,000 | 60 heavy frame, 300 circuit | Bushes and pillars of fire can be raised to II. |
 | 9 | **Deepest veins** | 90,000 | 100 motor, 60 heavy frame | Water skin of the wilderness. Miners, whelk pumps and dew lilies can be raised to III. |
+| 9 | **Not consumed** | 90,000 | 60 heavy frame, 300 circuit | Bushes and pillars of fire can be raised to II. |
 | 9 | **Flaming sword** | 150,000 | 400 fireforged steel, 300 serpent gall | It turns every way. Double damage. Made at a carpenter's shop. |
 | 9 | **Temple of Solomon** | 160,000 | 500 fireforged steel, 1,000 iron plate | Temple of Solomon. A house to build for many hours. |
+| 9 | **Servants of clay** | 160,000 | 600 water, 200 circuit, 40 heavy frame | Potter's house. Build a potter's house and wake them there. |
 | 9 | **Pilgrim shrines** | 180,000 | 1,000 glass, 800 pot of manna | Pilgrim shrine. Faith makes machines run faster. Do not ask how. |
 | 9 | **Great eagle** | 190,000 | 200 motor, 60 heavy frame | It seizes raiders, and friends. Buy one at a nest. |
 | 9 | **Rushing streams** | 230,000 | 300 motor, 800 fireforged steel | Rushing stream. 600 items a minute. |

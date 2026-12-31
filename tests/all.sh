@@ -3,7 +3,7 @@
 # CI only builds, and tries what needs a real Windows. So whoever wants to merge runs this, best while CI builds: neither waits for the other.
 # All of them on a commit without other changes: the pull request says so in the last line of its description, and "running" from the start. main publishes nothing without
 # that line: it waits while they are running, and runs this script itself where nobody has, see tools/ci/tested.sh. No pull request yet: --sign writes it afterwards.
-# Merge main into the branch first. The line is about these very files, and any other ones are tested again on main.
+# The line is about these very files. If main has moved since, it tests the mix by itself: no reason to merge main in and run this again, see "Pull requests" in CLAUDE.md.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
 # name | cores it keeps busy | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.

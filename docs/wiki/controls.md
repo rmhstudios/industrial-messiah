@@ -1,7 +1,9 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
+
+Run and kneel are held down. If you would rather press once, choose *Press* in *Settings, Controls*. Then you run until you stop or press again, and kneel until you walk, jump or press again.
 
 Keys go by their place on an English keyboard. Where the game can tell, it shows the letter printed on yours.
 
@@ -33,10 +35,10 @@ The [console](console.md#keys) can put commands on keys as well. Your keys are k
 | W A S D | walk |
 | Shift | run |
 | Space | jump, off a wall too. At a ledge: climb. Pressed as you land it [keeps your speed](movement.md#hops) |
-| Ctrl | broken steps: slow, and silent for serpents. When you are fast: [slide](movement.md#slide) |
+| Ctrl | broken steps: slow, silent for serpents, and [steady in a stream](movement.md#in-a-stream). When you are fast: [slide](movement.md#slide) |
 | Alt | [dash](movement.md#dash), in the air too |
 | Space, Ctrl in [deep water](movement.md#swimming) | leap out at the surface, rise below it; dive |
-| C (hold) | kneel: raise a friend, tame a beast, lie down in a stream |
+| C | kneel: raise a friend, tame a beast, lie down in a stream |
 | E | use, enter, get out, take hold of a [cord](scarlet-cords.md) |
 | Left mouse | strike, sift, dig, cut. With the sword: hold and let go for a slow blow |
 | Right mouse | guard, with the sword drawn |
@@ -79,6 +81,9 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
+| F3 | news | | |
+
+*News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
 
 ### On the map
 

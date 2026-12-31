@@ -132,6 +132,9 @@ class Grip extends Control:
 static func rule(k: String, size := 15) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): v.add_child(label(Data.RULE_HELP[k], 13, DIM))
 	return v
+## How hard the world is in one way, see `Data.MEASURES`, with its steps to choose from. f: gets the name of the step.
+static func measure(k: String, now: String, f: Callable, size := 15) -> Control:
+	var m: Dictionary = Data.MEASURES[k]; var l: Array = m.steps.keys(); var r := h(16); r.custom_minimum_size.y = 43; r.add_child(label(m.name, size)); r.add_child(gap()); r.add_child(tabs(l.map(func(w): return w.capitalize()), l.find(now), func(i): f.call(l[i]))); return r
 static func toggle(on: bool, f: Callable) -> Control: var t := Switch.new(); t.on = on; t.k = float(on); t.f = f; return t
 static var _knob: ImageTexture
 static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
@@ -214,13 +217,15 @@ class Chip extends Control:
 	func _set_item(i: String) -> void: item = i; tooltip_text = Data.ITEMS[i].name if Data.ITEMS.has(i) else ""; queue_redraw()
 	## The good whose picture the mouse points at, "" if there is none.
 	static func under(v: Viewport) -> String: var c := v.gui_get_hovered_control(); return c.item if c is Chip and not Pad.on else ""
-	func _draw() -> void:
-		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c: Color = Data.ITEMS[item].color; var hi := c.lightened(0.35); var lo := c.darkened(0.3); var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
-		match BuildView.SHAPES.get(item, 0):
-			1: draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.74, .46), P.call(.96, .84)]), c); draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.46, .84)]), hi)
-			2: for q in [[.10, .58], [.38, .30]]: draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
-			3: draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
-			_: draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
+	func _draw() -> void: UI.good(self, item, Rect2(Vector2.ZERO, size))
+## A good as a small picture, in the form it has in the world: a crystal, a heap, bars or a drum. While something draws itself.
+static func good(on: CanvasItem, item: String, r: Rect2, a := 1.0) -> void:
+	var s := minf(r.size.x, r.size.y); var o := r.position + (r.size - Vector2(s, s)) * 0.5; var c := Color(Data.ITEMS[item].color, a); var hi := c.lightened(0.35); var lo := c.darkened(0.3); var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
+	match BuildView.SHAPES.get(item, 0):
+		1: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.74, .46), P.call(.96, .84)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.46, .84)]), hi)
+		2: for q in [[.10, .58], [.38, .30]]: on.draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
+		3: on.draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); on.draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); on.draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
+		_: on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {
 	closer = "M12 5v14M5 12h14", farther = "M5 12h14", me = "M12 7a5 5 0 1 0 .01 0M12 2v5M12 17v5M2 12h5M17 12h5",

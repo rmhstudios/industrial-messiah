@@ -43,6 +43,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
+	if n == "clear": Stage.base(s)
 	if n in ["hub", "tower", "factory", "tablet", "plan", "carve", "aloft", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued", "plagues", "wonders"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "damage": Stage.base(s); _wreck(s)
@@ -111,6 +112,7 @@ func start() -> void:
 	if String(a.shot).begins_with("keep_"): _keep_shots(String(a.shot).trim_prefix("keep_")); return
 	if String(a.shot).begins_with("serpent"): _serpent_shot(String(a.shot).trim_prefix("serpent").trim_prefix("_")); return
 	if a.shot == "desert": _desert(); return
+	if a.shot == "clear": _clear(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
@@ -626,7 +628,8 @@ const SWIFT := {slide = ["flat", "W^", 10.0, 0.5, Vector3(0.9, 1.2, 3.2)], slide
 	cliff_l = ["cliff_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], cliff_r = ["cliff_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)], hall_l = ["hall_l", "W", 8.5, 0.5, Vector3(1.6, 0.9, 3.6)], hall_r = ["hall_r", "W", 8.5, 0.5, Vector3(1.6, 0.9, -3.6)],
 	surf_l = ["ramp_l", "A", 12.0, 0.6, Vector3(1.6, 1.0, 4.2)], surf_r = ["ramp_r", "D", 12.0, 0.6, Vector3(1.6, 1.0, -4.2)],
 	dash_w = ["flat", "W>", 6.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_s = ["flat", "S>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_a = ["flat", "A>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_d = ["flat", "D>", 0.0, 0.14, Vector3(1.4, 1.5, 3.4)], dash_air = ["air", "W>", 8.0, 0.16, Vector3(1.4, 0.8, 3.6)],
-	vault_low = ["low", "W_", 6.0, 0.12, Vector3(0.9, 1.2, 3.6)], vault_high = ["high", "W_", 6.0, 0.2, Vector3(0.9, 1.4, 3.8)], cord = ["cord", "W", 8.0, 0.8, Vector3(0.6, 1.2, 3.8)], cord_off = ["cord", "W_", 8.0, 0.75, Vector3(0.6, 1.2, 3.8)]}
+	vault_low = ["low", "W_", 6.0, 0.12, Vector3(0.9, 1.2, 3.6)], vault_high = ["high", "W_", 6.0, 0.2, Vector3(0.9, 1.4, 3.8)], cord = ["cord", "W", 8.0, 0.8, Vector3(0.6, 1.2, 3.8)], cord_off = ["cord", "W_", 8.0, 0.75, Vector3(0.6, 1.2, 3.8)],
+	climb = ["face", "W", 0.0, 2.4, Vector3(-2.6, 0.9, 2.6)]}
 func _swift() -> void:
 	var p := w.player; var s := Net.sim; var o: Sim.P = s.players[2]; w.looks[2] = o.guise; w.ents.dress(2); w.hud.visible = o_hud(); cam = p.cam; p.dist = float(a.get("dist", "4.4")); var only := String(a.get("only", "")).split(",", false); var own := a.has("own"); Settings.v.eyes = own; p.first_person = own; p.camera_owned = own; p._in = float(own)
 	var line := []; var note := func() -> void:
@@ -672,7 +675,7 @@ func _swift_place(k: String) -> Array:
 			var b: Factory.B = w.fac.at(t + Vector2i(-6 if k == "low" else -10, -3)); if b == null: return []
 			return [Vector3(b.center().x, flat.y, b.center().y + b.size + 3.5), ahead, Vector3.ZERO]
 		"cord": var l: Array = Stage.CORDS; var x := w.terrain.at(Vector2(l[0]) * 2.0 + Vector2.ONE); var y := w.terrain.at(Vector2(l[1]) * 2.0 + Vector2.ONE); return [x.lerp(y, 0.12) + Vector3.UP, ((y - x) * Vector3(1, 0, 1)).normalized(), Vector3.ZERO, Cords.key(l[0], l[1]), 0.12 if l[0] < l[1] else 0.88]
-	var r := RandomNumberGenerator.new(); r.seed = int(a.get("place", 7)); var nat := w.terrain.nat; var lo: float = {cliff = 0.14, ramp = 0.42, hill = 0.86}[k.get_slice("_", 0)]; var hi: float = {cliff = 0.32, ramp = 0.66, hill = 0.96}[k.get_slice("_", 0)]
+	var r := RandomNumberGenerator.new(); r.seed = int(a.get("place", 7)); var nat := w.terrain.nat; var lo: float = {cliff = 0.14, face = 0.12, ramp = 0.42, hill = 0.86}[k.get_slice("_", 0)]; var hi: float = {cliff = 0.32, face = 0.30, ramp = 0.66, hill = 0.96}[k.get_slice("_", 0)]
 	for i in 80000:
 		var from := Vector2(r.randf_range(-700, 700), r.randf_range(-700, 700)); var f: Vector4 = nat.face(from.x, from.y); if f.y < lo or f.y > hi or w.terrain.wet(from.x, from.y): continue
 		var out := Vector2(f.x, f.z).normalized(); var go := out if k == "hill" else out.orthogonal() * -side; var good := true; var at := from
@@ -680,6 +683,7 @@ func _swift_place(k: String) -> Array:
 			f = nat.face(at.x, at.y); var n := Vector2(f.x, f.z).normalized(); if f.y < lo or f.y > hi or n.dot(out) < 0.85: good = false; break
 			if k != "hill" and ((nat.face(at.x + n.x * 8.0, at.y + n.y * 8.0) as Vector4).w > f.w - 4.0 or (nat.face(at.x - n.x * 3.0, at.y - n.y * 3.0) as Vector4).w < f.w + 3.0): good = false; break
 			at += (n if k == "hill" else n.orthogonal() * -side)
+		if good and k.begins_with("face"): return [Vector3(from.x + out.x * 0.6, w.terrain.height(from.x + out.x * 0.6, from.y + out.y * 0.6) + 0.3, from.y + out.y * 0.6), Vector3(-out.x, 0, -out.y), Vector3.ZERO]
 		if good: var y: float = (nat.face(from.x, from.y) as Vector4).w; return [Vector3(from.x + out.x * 0.6, y, from.y + out.y * 0.6) if k.begins_with("cliff") else Vector3(from.x, y + (0.0 if k == "hill" else 0.3), from.y), Vector3(go.x, 0, go.y), Vector3(-out.x, 2.0, -out.y) if k.begins_with("cliff") else Vector3.ZERO]
 	return []
 func _stream() -> void:
@@ -1344,6 +1348,34 @@ func _blink() -> void:
 		if bad: print("SICK %s frame %d: %d pixels, one at %s" % [what, k - warm, bad, sick.spot])
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % (k - warm))
 	print("SHOT blink ", what); get_tree().quit()
+## `--shot clear`: how clear things are from near and far, one picture for each place and each set of options. `--only smelter_near,ground` takes just those,
+## `--with "dabs=0/dabs=2,post=0.5"` the same places with other settings, sets parted by a slash.
+## `--still 8` and `--walk 8` add that many pictures in a row, from the same place and going sideways: whatever flickers shows in what changes between them.
+const CLEAR := [["smelter", 2.2], ["smelter", 14.0], ["refinery", 3.0], ["refinery", 40.0], ["assembler", 2.2], ["ground", 0.0], ["friend", 2.2], ["friend", 12.0], ["rock1", 3.0], ["veins", 3.0]]
+func _clear() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; cam.fov = 70.0; w.sky.clock = 0.36; w.st.clock = 0.36; Net.sim.clock = 0.36; w.sky._last = -1.0; var out := String(a.out).trim_suffix(".png"); var ids := PackedInt32Array()
+	for i in 3: await get_tree().process_frame
+	for b: Factory.B in w.fac.machines: ids.append(b.id)
+	for q in CLEAR:
+		var n := "%s_%s" % [q[0], "near" if q[1] < 5.0 else "far"]; if a.has("only") and not n in String(a.only).split(","): continue
+		var at := w.terrain.at(Vector2(12, 40)); var size := 1.0; var from := Vector3(0.5, 0, 0.86)
+		if q[0] == "friend": p.pos = at; p.body_yaw = 0.4; size = 0.4
+		elif q[0] == "ground": p.pos = at - from * 3.0
+		else:
+			for b: Factory.B in w.fac.all.values(): if b.type == q[0]: at = b.data.xf.origin; size = b.size; break
+			for x in w.statics: if x[0] == q[0]: at = x[1].origin; size = 1.5; break
+			p.pos = at - from * (size + 4.0)
+		var e := at + from * (size * 0.7 + float(q[1])); e.y = maxf(w.terrain.height(e.x, e.z), at.y) + 1.7; cam.look_at_from_position(e, at + Vector3(0, 1.1 if q[0] != "ground" else 0.0, 0) - (from * 2.0 if q[0] == "ground" else Vector3.ZERO)); w.tv.update(e, 0.0)
+		var k := 0
+		for set_: String in String(a.get("with", "")).split("/"):
+			for one in set_.split(",", false): Settings.v[one.get_slice("=", 0)] = str_to_var(one.get_slice("=", 1))
+			Settings.apply(); for i in int(a.get("frames", "5")): w.builds.set_active(ids); await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [out, n, k]); print("SHOT %s %d at %d ms" % [n, k, Time.get_ticks_msec()])
+			for i in int(a.get("still", "0")) + int(a.get("walk", "0")):
+				if i >= int(a.get("still", "0")): cam.position += cam.basis.x * 0.05 - from * 0.03
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%d_%02d.png" % [out, n, k, i])
+			k += 1
+	get_tree().quit()
 func _desert() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	for q in DESERT:
@@ -1517,9 +1549,11 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "readout", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
+	if a.shot == "clear": t += dt; return
+	if a.shot in ["wonders", "eyes", "aloft", "people", "horns", "chronicle", "leaf", "dream", "ride", "drum", "desert", "drive", "beast", "chains", "beasts", "beasts_night", "naming", "works", "damage", "tiers", "tower", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "dove", "eagle", "seize", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues", "cords", "swift", "depths", "flows", "camp", "spoils", "friends", "banner", "servants"] + FORTS.keys() + FRUIT.keys() + MERCHANTS.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k) or String(a.shot).begins_with("keep_") or String(a.shot).begins_with("serpent"): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
+	if a.shot == "readout": t += dt; return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)

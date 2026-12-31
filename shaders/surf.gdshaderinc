@@ -179,7 +179,7 @@ vec2 swell(vec2 q) { return vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 
 // c, see NativeHerdView in native/src/herd.rs: the step as it is drawn, 0 to 63, and after the point as it is. Stride. How low the neck is. 0 to 1 lying, 1 to 2 flying.
 // Feet go by the step as it is, so that they stay where they stand. The rest is drawn on twos, like people.
 mat3 beast(vec4 c, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
-	int k = int(uv.x); float low = fract(uv.x), t = fract(c.x), p = floor(c.x) / 64.0, stride = c.y, lie = clamp(c.w, 0.0, 1.0) * step(c.w, 1.0), fly = clamp(c.w - 1.0, 0.0, 1.0), clock = floor(TIME * 12.0) / 12.0, own = t * 6.283 * (1.0 - stride); vec3 at = vec3(uv.y, uv2);
+	int k = int(uv.x); float low = fract(uv.x), t = fract(c.x), p = floor(c.x) / 64.0, stride = c.y, lie = clamp(c.w, 0.0, 1.0) * step(c.w, 1.0), fly = clamp(c.w - 1.0, 0.0, 1.0), clock = TIME, own = t * 6.283 * (1.0 - stride); vec3 at = vec3(uv.y, uv2);
 	vec3 sit = vec3(0.0, low * (-0.96 * lie - 0.07 * stride + 0.055 * stride * cos(p * 12.566) - 0.17 * c.z * clamp(0.5 - (k == 30 ? v.z : at.z) / low, 0.0, 1.2)), 0.0);   // the trunk goes down in the middle of every step, and in front when it grazes
 	from = v; to = v + sit;
 	if (k == 30) { float b = 1.0 + 0.013 * sin(clock * 1.7 + own) * (1.0 - stride); to = v * vec3(b, 1.0, 1.0) + sit; return mat3(1.0); }
@@ -276,7 +276,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { bare = texelFetch(joints, ivec2(48, row), 0).y > 0.5; if (!(bare && (j == 15 || j == 27) && (o == 15 || o == 27 || m < 0.5))) { away = true; mine = true; } } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold, and forearms and hands while a weapon is in them. That is 3: before your own eyes
+	if (limb > 0.5 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { if (limb < 1.5) { float shows = texelFetch(joints, ivec2(48, row), 0).y; bare = shows > 0.5; if (shows > 1.5) { limb = 0.75; } if (!(bare && (j == 15 || j == 27) && (o == 15 || o == 27 || m < 0.5))) { away = true; mine = true; } } else { limb = 3.0; } }   // your own arms are never in your view, only what they hold, and forearms and hands while a weapon is in them or they climb. That is 3: before your own eyes
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -304,7 +304,7 @@ void vertex() {
 	}
 	if ((skull || cloth) && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head, nor the cape that swings past it when you stop. Your shadow keeps both
 #ifdef WRAITH
-	float beat12 = floor(TIME * 12.0) / 12.0; vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; run = vec3(who.w < -0.5 ? -who.w - 1.0 : 0.0, float(row) * 0.37, beat12);
+	float beat12 = TIME; vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; run = vec3(who.w < -0.5 ? -who.w - 1.0 : 0.0, float(row) * 0.37, beat12);
 	vec3 N = normalize(mat3(MODEL_MATRIX) * NORMAL); float n0 = textureLod(noise_t, at.xz * 0.45 + vec2(at.y * 0.35 - beat12 * 0.55, run.y), 1.0).r, high = smoothstep(0.2, 1.8, op.y);
 #ifdef SHELL
 	at += N * (0.015 + (0.030 + 0.13 * n0) * high) + vec3(0.0, 1.0, 0.0) * max(n0 - 0.40, 0.0) * (0.10 + 1.7 * high) * (0.4 + 0.6 * max(N.y, 0.0)); at += normalize(at - MAIN_CAM_INV_VIEW_MATRIX[3].xyz) * 0.34; shift = N; if (away) { at.y = -50.0; }   // it burns behind the body, never before it
@@ -315,7 +315,7 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 #endif
 #ifdef FIRE
-	float t12 = floor(TIME * 12.0) / 12.0, up = -op.z - 0.115, wide = (op.x - 0.24) + (op.y - 0.815); run = vec3(up / 0.80, wide, t12 + float(row) * 0.37);
+	float t12 = TIME, up = -op.z - 0.115, wide = (op.x - 0.24) + (op.y - 0.815); run = vec3(up / 0.80, wide, t12 + float(row) * 0.37);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (0.025 + 0.05 * run.x) * (0.4 + textureLod(noise_t, vec2(up * 1.3, t12 * 0.9), 1.0).r); if (fract(INSTANCE_CUSTOM.y) < 0.1) { VERTEX = vec3(0.0, -50.0, 0.0); }
 #endif
 #else
@@ -368,7 +368,7 @@ void fragment() {
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
 #endif
 #ifdef FIGURE
-	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand
+	if (limb > 0.5 && limb < 1.5 && !IN_SHADOW_PASS && dot(VERTEX, VERTEX) < (limb < 0.9 ? 0.02 : op.y > 0.92 ? 0.21 : 0.07)) { discard; }   // what of your own arm comes right up to your eye would be a wall across the picture, the sleeve sooner than the hand. Whoever climbs, 0.75, stretches them out: all of them is far enough
 #endif
 	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);

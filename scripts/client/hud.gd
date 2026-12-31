@@ -555,7 +555,7 @@ func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.
 const READS := ["deeds", "chronicles", "recipes", "tidings"]   ## opened out of the menu they are only read, so the world goes on waiting. Whatever gives orders needs it to move
 ## Nobody else can be here, so the world may wait for you: while the menu is open, or until the controller is back.
 static func alone() -> bool: return Net.sim != null and not Net.online
-static func _may() -> bool: return alone() and not is_instance_valid(Loading.now)   # the cover over a world being made could not lift
+static func _may() -> bool: return alone() and not (is_instance_valid(Loading.now) and Loading.now.visible)   # the cover over a world being made could not lift
 var waits := false   ## a window is open for which the world waits as soon as it may
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")

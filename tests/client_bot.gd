@@ -6,7 +6,7 @@ extends Node
 ## `--bot feel` measures what a player on a bad line notices: how long actions take and how evenly others move.
 
 var w: World; var mode := ""; var out := ""; var log_: Array = []; var t := 0.0
-func _ready() -> void: call_deferred("run")
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; call_deferred("run")   # goes on while the world stands still
 func _process(dt: float) -> void: t += minf(dt, 1.0 / 30.0) if mode == "flood" else dt   # there it waits for others whose machine is as slow, so it counts its pictures
 func run() -> void:
 	var ok := false

@@ -42,7 +42,7 @@ Two rows in *Settings*, page *Game*. Both take effect at once, and each works by
 
 | Where | What you see |
 |---|---|
-| What cannot be built or raised | broad slanting stripes |
+| What cannot be built or raised, and what is about to be taken down | broad slanting stripes |
 | A signal lamp | dark level bands while it is held, plain while it is free |
 | Too few goods or talents, too little power | *!* before the number |
 | A pin below its low mark, above its high one | ▼, ▲ |

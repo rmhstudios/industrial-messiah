@@ -610,7 +610,7 @@ func test_farm() -> void:
 	ok(f.blossoms(hive) == 1 and f.word(hive) == "1 of 4 blossoms", "a hive says what it lacks: %s" % f.word(hive)); f.swift(row.call(hive, 80, 0)); ok(hive.data.full == 1.0 and f.hum(w.terrain.at(hive.center())).size() == 3, "bees about it"); w.gone(b.id, false); ok(f.word(hive) == "no blossoms within 20 m", "none left: %s" % f.word(hive)); f.swift(row.call(hive, 80, 0)); for i in 60: f.step(0.02)
 	ok(hive.data.full == 0.0 and f.hum(w.terrain.at(hive.center())).is_empty(), "they stay at home")
 	# a feast
-	p.pos = w.terrain.at(table.center() + Vector2(0, 4)); w.st.storage.merge({bread = 1, wine = 5, honey = 5}, true); ok(f.offer(table) == {text = "Feast table   needs 2 bread"}, "too little: %s" % f.offer(table)); w.st.storage.bread = 5; t = f.offer(table); ok(t.get("use", "") == "feast" and t.text == "Eat" and t.cost == Data.FEAST.cost, "there is enough")
+	p.pos = w.terrain.at(table.center() + Vector2(0, 4)); w.st.storage.merge({bread = 1, wine = 5, honey = 5, fish = 0}, true); ok(f.offer(table) == {text = "Feast table   needs 2 bread"}, "too little: %s" % f.offer(table)); w.st.storage.bread = 5; t = f.offer(table); ok(t.get("use", "") == "feast" and t.text == "Eat" and t.cost == Data.FEAST.cost, "there is enough")
 	t.b = table; f.use(t); ok(w.st.storage.bread == 3 and w.st.storage.wine == 4 and w.st.storage.honey == 4, "out of the stores at once: %s" % w.st.storage.bread); ok(f.offer(table) == {text = "You have eaten"}, "one meal each"); Net.sim = s; Net.multiplayer.multiplayer_peer = line
 	var me: String = w.my_stat()[1]; ok(f.pace() == 1.0 and f.might() == 1.0 and not f._gauge.visible, "not yet"); ok(f.on("feast", [me, table.id, 1]) and table.data.full == 1.0, "the table is laid"); f.state({fed = {me: 600.0, "B": 9.0}, tables = [table.id]}); f.step(0.5)
 	ok(f._gauge.visible and w.hud.keep_vitals and f._left.text == "9:59" and f.pace() == Data.FEAST.pace and f.might() == Data.FEAST.might, "it does you good: %s" % f._left.text); f.state({fed = {me: 750.0}, tables = [table.id]}); f.step(0.0); ok(is_equal_approx(f._ring.value, 1.0), "more with a friend")
@@ -619,6 +619,25 @@ func test_farm() -> void:
 	# with the real rules
 	var o: Factory.B = s.fac.add("vineyard", at + Vector2i(-6, 0), 0); w.placed([o.id, "vineyard", o.pos, 0, 9.0, "", ""], false); o.out = {grape = 9}; s.players[1].pos = w.terrain.at(o.center()); s.players[1].pack = {}; p.pos = s.players[1].pos; s.parts.farm._n = 0; f.swift(s.parts.farm.swift(s.players[1])); var v: Factory.B = w.fac.all[o.id]; pack.call({}); t = f.offer(v); t.b = v
 	ok(t.get("text", "").begins_with("Harvest 9 grapes"), "what is ripe there: %s" % t); f.use(t); ok(s.players[1].pack == {grape = 9} and o.out.is_empty() and o.inv.get("water", 0) == 3 * Data.FARM.tend, "picked and watered: %s %s" % [s.players[1].pack, o.inv]); leave(w)
+## Fishing: what the use key offers at the water, a net that takes who swims under it, a line that waits for a bite, and feet that frighten.
+func test_fishing() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("fish"); var F := Data.FISH; var p := w.player; p.control = true; p.dead = false; s.techs.fishing = true; s.parts.land.fix(1.0); w.feature("land").nat.fill(s.parts.land.nat.bytes()); w.st.techs = s.techs.keys(); w.my_stat()[3] = {}; s.players[1].pack = {}
+	var i := 0; for k in f.nat.len(): if f.nat.lies(k).y < 7.0: i = k; break
+	var c: Vector2 = f.nat.at(i); var cell: int = f.nat.cell(i); var stand := func(far: float) -> void: p.pos = Vector3(c.x + far, f._sea + 0.5, c.y); p.vel = Vector3.ZERO; p.ground_speed = 0.0; p.swims = false; s.players[1].pos = p.pos; p.cam.global_position = p.pos + Vector3.UP * 1.5
+	var look := func(at: Vector2) -> Dictionary: var o := Vector3(p.pos.x, f._sea + 2.0, p.pos.z); return f.aim(o, (Vector3(at.x, f._sea, at.y) - o).normalized())
+	stand.call(4.0); f.step(0.3); ok(f.nat.count(i) == F.full, "a full shoal: %d" % f.nat.count(i)); var t: Dictionary = look.call(c); ok(t.get("use", "") == "fish_net" and t.has("late"), "a net from close by: %s" % t); stand.call(12.0); t = look.call(c); ok(t.get("use", "") == "fish_cast", "a line from further off: %s" % t); stand.call(40.0); ok(look.call(c).is_empty(), "too far")
+	stand.call(4.0); w.st.techs = []; ok(look.call(c).is_empty(), "nobody knows how"); w.st.techs = s.techs.keys(); w.my_stat()[3] = {plate = w.pack_max()}; ok(look.call(c).text == "Your pack is full", "no room"); w.my_stat()[3] = {}
+	# the net falls where one threw it, and takes who is under it then
+	t = look.call(c); ok(f.use(t) and f._nets.size() == 1 and look.call(c).is_empty(), "it flies"); var n := 0; for k in 40: n = f.nat.under(i, c, F.wide) if f._nets and f._nets[0][3] < f.FLY else n; f.step(0.02)
+	ok(n > 0 and s.players[1].pack.get("fish", 0) == mini(n, F.haul) and f.nat.away(i) and ceilf(f.low[cell]) == float(mini(n, F.haul)), "%d were under it, %s in the pack" % [n, s.players[1].pack]); ok(look.call(c).is_empty(), "the others have fled")
+	for k in 100: f.step(0.1)
+	ok(not f.nat.away(i) and f._nets.is_empty() and f._spare_fish.size() >= 9, "they are back, the net is put away")
+	# a line
+	stand.call(12.0); t = look.call(c); var had: int = s.players[1].pack.get("fish", 0); ok(f.use(t) and f.busy() and s.parts.fish.lines.has(1), "it is out"); f.step(1.0); ok(f._corks.multimesh.visible_instance_count == 1, "one sees the cork"); f._line.wait = 0.01; f.step(0.02); ok(f._line.bite > 0.0 and f.aim(Vector3.ZERO, Vector3.DOWN).text == "Pull it in", "a bite")
+	ok(f.press() and s.players[1].pack.fish == had + 1 and f.busy(), "caught, and out again"); f._line.wait = 0.01; f.step(0.02); f.step(F.pull + 0.1); ok(f._line.bite <= 0.0 and f._line.wait > 1.0, "missed, the next one comes"); f.press(); ok(not f.busy() and not s.parts.fish.lines.has(1), "pulled for nothing, it is in"); f.use(look.call(c)); stand.call(60.0); f.step(0.1); ok(not f.busy(), "gone away from it")
+	# feet
+	stand.call(4.0); for k in 100: f.step(0.1)
+	ok(not f.nat.away(i), "whoever stands frightens nobody"); p.ground_speed = 7.0; f.step(0.3); ok(f.nat.away(i), "whoever runs does"); f.on("fish", [2, cell, 2, c, false, 5.0]); ok(f.low[cell] == 5.0 and f._nets.size() == 1, "a friend throws"); f.state({lines = {1: [cell, c], 2: [cell, c]}}); ok(f.lines.keys() == [2], "your own line you know better"); leave(w)
 ## The camp of the merchants: what you are offered in each state, the 20 out of your pack at once, and the old camp, which stays until you are away from it.
 func test_merchants() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var part = s.parts.caravan; var f = w.feature("caravan"); var till := func() -> void: for i in 300: if not part.at.is_finite(): part._look()   # one lot a second, flat rock that nobody holds is rare
@@ -2807,6 +2826,20 @@ func test_undo() -> void:
 	ok(w.fac.at(Vector2i(40, 40)) == null and w.fac.all.has(ids[0]) and f.deeds.size() == 1 and w.guess._spent.is_empty(), "and then it is gone, with no guess left: %s" % [f.deeds])
 	Net.sim = s; leave(w)
 # ---------------------------------------------------------------- take one like it
+func test_clear_area() -> void:
+	var w := world(true); await frames(3); var p := w.player; var s: Sim = Net.sim; var f = w.feature("clear"); s.worm_cd = 1e9; load("res://tests/client_bot.gd").make_room(s); p.pos = w.terrain.at(Vector2(0, 26)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; p.yaw = 0.4; p.pitch = -0.2; await seconds(0.5)
+	var hit := func(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; p._unhandled_input(e)
+	var to := func(at: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = get_viewport().get_final_transform() * p.cam.unproject_position(w.terrain.at(at)); e.global_position = e.position; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
+	s.request(1, "line", ["belt1", range(5).map(func(i): return [Vector2i(i, 15), 0])]); s.request(1, "build", ["smelter", Vector2i(1, 17), 0]); await seconds(0.3); var many := w.fac.all.size()
+	p.command("remove"); ok(not f.busy(), "on foot it is as ever"); p.command("remove"); p.command("overview"); await seconds(0.6); p.command("remove"); ok(f.busy() and w.hud.tab == "", "from above the frame waits")
+	await to.call(Vector2(5, 31)); await frames(2); ok(f.picks == [w.fac.at(Vector2i(2, 15))] and f._lit.size() > 0, "what a press would take glows: %s" % [f.picks]); await to.call(Vector2(-9, 31)); await frames(2); ok(f.picks.is_empty() and f._lit.is_empty(), "and nothing on bare ground")
+	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); await frames(2); ok(f.picks.size() == 6 and f._lit.size() > 1 and f._frame.plate.visible and f._frame.words.text == "Take down 6" and f._frame.more.get_child_count() > 0, "%d glow, and it says what comes back: %s" % [f.picks.size(), f._frame.words.text])
+	hit.call(MOUSE_BUTTON_RIGHT, true); hit.call(MOUSE_BUTTON_RIGHT, false); ok(p.removing and not f._frame.drawn and f.picks.is_empty() and not f._frame.plate.visible, "the right button lets it stand"); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.2); ok(w.fac.all.size() == many, "nothing is gone")
+	await to.call(Vector2(-3, 29)); hit.call(MOUSE_BUTTON_LEFT, true); await to.call(Vector2(11, 39)); hit.call(MOUSE_BUTTON_LEFT, false); await seconds(0.4); ok(w.fac.all.size() == many - 6 and s.fac.at(Vector2i(2, 15)) == null and s.fac.at(Vector2i(1, 17)) == null and p.removing, "all six gone: %d of %d" % [w.fac.all.size(), many])
+	p.command("undo"); await seconds(0.4); ok(w.fac.all.size() == many and s.fac.at(Vector2i(1, 17)) != null, "one undo brings them back")
+	# a guest sees it at once, and what the host keeps stands again
+	var ids: Array = [w.fac.at(Vector2i(0, 15)).id, w.fac.at(Vector2i(1, 17)).id]; var had: Dictionary = w.st.storage.duplicate(); Net.sim = null; w.guess.act("clear", [ids]); ok(ids.all(func(id): return not w.fac.all.has(id)) and w.st.storage != had, "gone at once, and paid back")
+	w._on("cleared", [Net.sent, PackedInt32Array([ids[0]])]); ok(not w.fac.all.has(ids[0]) and w.fac.all.has(ids[1]) and w.feature("undo")._kept.is_empty(), "the host kept one"); Net.sim = s; leave(w)
 ## `masons_` with everything that stands put straight into the client's world, so that no place is too picky for it.
 func copiers_() -> Array:
 	var h: Array = await masons_(); var w: World = h[0]; var s: Sim = h[1]; s.gifts.clear(); w.st.gifts = {}; var f = w.feature("copy")

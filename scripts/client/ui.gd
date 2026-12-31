@@ -40,8 +40,18 @@ class Plate extends PanelContainer:
 	func _fit() -> void: if size != _sz: _sz = size; m.set_shader_parameter("size", size)
 	func put(k: String, x: Variant) -> void: m.set_shader_parameter(k, x)
 ## A window: a page with its title on a pastel band and a small sun beside it.
-const HEAD := 62.0
-static func frame() -> Plate: return Plate.new(Vector4(40, 11, 40, 34), {cut = Vector4(24, 24, 24, 24), lip = HEAD, pit = 14.0, lamp = 1.0})
+const HEAD := 62.0; const AIR := 11.0; const SIDE := 40.0   ## AIR: round what stands on the band, SIDE: beside the page below it
+static func frame() -> Plate: return Plate.new(Vector4(SIDE, AIR, SIDE, 34), {cut = Vector4(24, 24, 24, 24), lip = HEAD, pit = 14.0, lamp = 1.0})
+## What stands on the band: the title, and at its right end whatever is added to the row this gives. That end goes on past the page below, as near to the side as to the top.
+static func head(c: Control, t: String) -> HBoxContainer:
+	var m := MarginContainer.new(); m.add_theme_constant_override("margin_right", int(AIR - SIDE)); c.add_child(m); var r := h(14); r.custom_minimum_size.y = HEAD - 2.0 * AIR; r.add_to_group("bands"); m.add_child(r)
+	var g := Control.new(); g.custom_minimum_size.x = 20; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(g); var l := title(t, 27, STAMP); var n := MarginContainer.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.add_child(l); r.add_child(n); r.add_child(gap())
+	for q in ["margin_top", "margin_bottom"]: n.add_theme_constant_override(q, -ceili(maxf(0.0, font("title", 600).get_height(l.get_theme_font_size("font_size")) - r.custom_minimum_size.y) * 0.5))   # its line is higher than the band has room for, its letters are not
+	var s := Control.new(); s.custom_minimum_size.y = AIR; s.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(s); return r
+## The row `head` made on this page.
+static func band(c: Control) -> HBoxContainer: return c.get_child(0).get_child(0)
+## The button at its end that closes the window.
+static func shut(f: Callable) -> Button: var b := button("✕", f); b.custom_minimum_size = Vector2.ONE * (HEAD - 2.0 * AIR); return b
 ## Small plates that carry a line or two of text.
 static func tag(pad := Vector4(16, 9, 16, 10), c := Color.TRANSPARENT) -> Plate: return Plate.new(pad, {cut = Vector4(13, 13, 13, 13), bar = c, bar_w = 6.0 if c.a > 0.0 else 0.0})
 
@@ -84,10 +94,10 @@ static func faces(b: Button, on := false, cut := 9.0) -> void:
 ## Rows of a list without gaps, which has no room for a line round each. on: chosen by the keys.
 static func row(b: Button, on := false) -> void:
 	for q in [["normal", WARM if on else Color.TRANSPARENT], ["hover", Color("ffdf9c") if on else WARM], ["pressed", Color("ffe2a8")]]: b.add_theme_stylebox_override(q[0], box(q[1], 4, Vector2(14, 2), "flat", SPICE if on else Color.TRANSPARENT))
-static func button(t: String, f: Callable, primary := false, size := 14) -> Button:
+static func button(t: String, f: Callable, primary := false, size := 14, pad := Vector2(14, 8)) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
-	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6)); b.add_theme_stylebox_override("disabled", box(OFF, 6, Vector2(14, 8), "down"))
+	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6, pad)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6, pad)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6, pad)); b.add_theme_stylebox_override("disabled", box(OFF, 6, pad, "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 ## What the engine draws by itself: notes at the mouse pointer.
 static var _th: Theme
@@ -189,9 +199,11 @@ static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
 	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed", "disabled"]: o.add_theme_stylebox_override(k, box(OFF if k == "disabled" else (INK if k == "normal" else WARM), 6))
 	var p := o.get_popup(); p.add_theme_stylebox_override("panel", box(INK, 8, Vector2(8, 8))); p.add_theme_stylebox_override("hover", box(WARM, 4, Vector2(6, 4))); p.add_theme_font_override("font", font()); p.add_theme_color_override("font_color", BONE); p.transparent_bg = true; o.item_selected.connect(f); return o
-static func tabs(names: Array, i: int, f: Callable, size := 13) -> Control:
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(SUNK, 8, Vector2(4, 4), "down")); var r := h(2); p.add_child(r)
-	for k in names.size(): var b := button(names[k], f.bind(k), k == i, size); r.add_child(b); if k != i: b.add_theme_stylebox_override("normal", clear_box())
+## low: for the band of a window, which has no room for higher ones.
+const LOW := Vector2(14, 4)
+static func tabs(names: Array, i: int, f: Callable, size := 13, low := false) -> Control:
+	var pad := LOW if low else Vector2(14, 8); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(SUNK, 8, Vector2(4, 4), "down")); var r := h(2); p.add_child(r)
+	for k in names.size(): var b := button(names[k], f.bind(k), k == i, size, pad); r.add_child(b); if k != i: b.add_theme_stylebox_override("normal", clear_box(pad))
 	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
 	var r := h(10)
@@ -232,6 +244,7 @@ static func good(on: CanvasItem, item: String, r: Rect2, a := 1.0) -> void:
 		1: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.74, .46), P.call(.96, .84)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .84), P.call(.30, .42), P.call(.50, .20), P.call(.46, .84)]), hi)
 		2: for q in [[.10, .58], [.38, .30]]: on.draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
 		3: on.draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); on.draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); on.draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
+		4: on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.96, .22), P.call(.90, .52), P.call(.96, .82), P.call(.72, .60), P.call(.48, .78), P.call(.24, .72)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.04, .52), P.call(.24, .30), P.call(.48, .24), P.call(.72, .44), P.call(.70, .52)]), lo); on.draw_circle(P.call(.21, .47), s * .045, hi)
 		_: on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); on.draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
 ## Small signs in one line width, for a button or before a word. Each is an SVG path in a square of 24.
 const SIGNS := {

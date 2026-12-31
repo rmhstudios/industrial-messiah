@@ -1429,7 +1429,8 @@ func _hum(p: P) -> void:
 	if on and not p.hum: toast("Your halo calls serpents off the rock", "bad", p.peer)
 	p.hum = on
 const SWIMS := 26                    ## what a body does that swims, `Figures.SWIM`. The rules know nothing of figures
-const QUIET := [Cords.HANG, SWIMS]   ## who does that is not heard by serpents
+const CLIMBS := 25                   ## and one that climbs, `Figures.CLIMB`
+const QUIET := [Cords.HANG, SWIMS, CLIMBS]   ## who does that is not heard by serpents
 ## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
 func noises(lure := false) -> Array:
 	var r := []; var more := []; for q: Part in having(&"noises"): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))

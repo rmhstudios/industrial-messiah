@@ -32,7 +32,7 @@ A [stream](factory.md#streams) takes you along: 2 m/s, a fast one 5 m/s, a rushi
 
 A slope too steep to stand on carries you if you come fast or out of the air. Hold the key **towards** the slope, A if it is on your left, D if it is on your right, and look where you want to go. Let go of the key and you sink faster and win speed. Jump off, or glide over the edge and fly on.
 
-Slowly on foot you can still climb every slope.
+Slowly on foot you can walk up every such slope. A cliff you [climb](#climbing).
 
 ## Along walls
 
@@ -45,6 +45,29 @@ After that you need another wall, or the ground: the same one does not hold you 
 ## Up ledges
 
 Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the speed you had. In the air hold Space towards the edge. The top needs room for you.
+
+## Climbing
+
+What is higher than that you climb hand over hand.
+
+- **A cliff:** walk into it with W and your hands take hold.
+- **A wall or a building:** jump at it and hold **Space** towards it. You need half a breath.
+
+| Key | On the wall |
+|---|---|
+| W, S | up, down. At the top you climb over the edge |
+| A, D | along it, to where it ends |
+| Shift | faster |
+| Space | leap off, outwards and up |
+| Ctrl | let go |
+
+The keys go by where you look, so look at the wall. You climb at 3 m/s, with Shift at 4.8 m/s. That takes the same three breaths as a [dash](#dash): all of them last 15 seconds, or 6 with Shift.
+
+- **On rock** you get breath back while you hang still. Without any you go on, but slower.
+- **On what is built** hanging still costs a little breath too. Without any you fall. A fall does not hurt you.
+- You get past small ledges by yourself, but not past a roof over your head. A thin pole gives no hold.
+
+Both your hands are busy: no sword, tool or building.
 
 ## Swimming
 
@@ -67,6 +90,6 @@ In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
 
 ## When you cannot
 
-You only walk, jump and climb while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
+You only walk, jump and get up ledges while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
 
 [Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope, on a [scarlet cord](scarlet-cords.md) or while you swim.

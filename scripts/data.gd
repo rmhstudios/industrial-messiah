@@ -39,6 +39,10 @@ const GAIT := {
 	wall_from = 5.0, wall_time = 1.75, wall_free = 0.8, wall_top = 9.5, wall_push = 12.0,   ## speed along a wall that is needed, how long it holds, how long without falling, up to which speed the feet push and how hard
 	wall_out = 5.0, wall_up = 6.8, wall_jumps = 3, wall_again = 0.8, reach = 0.8,   ## a jump off it. How many without running, in one flight. Walls that face nearly the same way (the cosine) are one. Metres to it
 	vault = Vector2(0.55, 2.4), vault_time = Vector2(0.25, 0.45), vault_out = 4.0,   ## how high something is that one climbs in one go, how long that takes, the least speed after it
+	climb = 3.0, climb_run = 1.6, climb_ease = 14.0,   ## m/s hand over hand, how many times that in a hurry, how soon the hands stop what one comes with
+	climb_cost = 0.2, climb_haste = 0.5, climb_hold = 0.05,   ## breaths a second it takes, in a hurry, and only to hold on to what is built. Rock has holds: there one gets breath back
+	climb_least = 0.5, climb_tired = 0.6,              ## the breath it takes to get hold of what is built. Without any one falls off it, and in rock has this share of the speed left
+	climb_from = 0.36, climb_to = 0.5, climb_tall = 2.0, climb_catch = 2.0, climb_reach = 1.15,   ## what of the way out of rock points up at most where walking becomes climbing, and where it ends, how much higher than the feet it has to be close ahead. m/s up below which a leap ends in a grip. Metres the arms reach from one hold to the next
 	wade = 0.25, wade_drag = 4.0,                      ## deeper water brakes
 	brace = 0.1,                                       ## what is left of a stream's push on whoever crouches in it
 }

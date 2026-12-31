@@ -280,6 +280,7 @@ func _hint() -> void:
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
+	elif p.clings(): t = "{jump} leap off     {sneak} let go"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} dash     {swap} put away"
 	elif not at_step("sift"): sit = false; t = "{walk} walk     {run} run     {jump} jump"
 	else:

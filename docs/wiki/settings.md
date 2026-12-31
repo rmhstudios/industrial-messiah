@@ -72,7 +72,8 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | World | **Small building distance** | Streams, partings of waters and walls. |
 | World | **People distance** |  |
 | World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
-| World | **Paint texture** | Screen paints over the whole picture, World the things themselves. |
+| World | **Paint texture** | Brush strokes over everything. Screen paints the whole picture, World the things themselves. |
+| World | **Wiggling outlines** | Lines are drawn anew 8 times a second. Only on what is near, so nothing far away flashes. |
 | World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |

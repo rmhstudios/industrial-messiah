@@ -7,6 +7,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["A calmer, clearer picture", "Outlines hold still, far things no longer flash, and nothing is covered in brush strokes. Who misses them: Settings, World, Paint texture."],
+		["Wiggling outlines", "A switch under Settings, World. Off unless you want it, and only for what is near."],
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],

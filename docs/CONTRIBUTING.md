@@ -38,7 +38,7 @@ python tools/trailer/verse_cut.py /tmp/film /tmp/score.wav trailer.mp4
 `tools/trailer/still.gd` is the seat under the old tree as a small world of its own, for artwork only. `--at` takes pictures at these seconds. `--view` places the camera: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
 ```
 
 | Picture | Size | View |
@@ -53,11 +53,11 @@ VIEW=-7.2,11.0,5.0,0,4.85,2.55,40,70,3.4
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
 ```
 
 ```bash
-godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-canvas 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dabs 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
 ```
 
 ```bash

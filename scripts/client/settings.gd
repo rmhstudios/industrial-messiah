@@ -9,7 +9,7 @@ signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const BINDS := "res://scripts/client/keys.gd"   ## by its path: it needs Pad, which is not there yet when this is read by itself
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
-enum Paint {OFF, SCREEN, WORLD}   ## values of `canvas`
+enum Paint {OFF, SCREEN, WORLD}   ## values of `dabs`
 ## key: [label, group, kind, default, options or range, preset values, help]
 const DEFS := {
 	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
@@ -46,7 +46,8 @@ const DEFS := {
 	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Streams, partings of waters and walls."],
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Painting", "World", "range", 1.0, [0.0, 1.0, 0.01], [1.0, 1.0, 1.0, 1.0, 1.0], "Colours and lines of a painting. 0 leaves the bare picture."],
-	canvas = ["Paint texture", "World", "opt", Paint.WORLD, ["Off", "Screen", "World"], [Paint.OFF, Paint.WORLD, Paint.WORLD, Paint.WORLD, Paint.WORLD], "Screen paints over the whole picture, World the things themselves."],
+	dabs = ["Paint texture", "World", "opt", Paint.OFF, ["Off", "Screen", "World"], [Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF, Paint.OFF], "Brush strokes over everything. Screen paints the whole picture, World the things themselves."],
+	wiggle = ["Wiggling outlines", "World", "bool", false, [], [], "Lines are drawn anew 8 times a second. Only on what is near, so nothing far away flashes."],
 	fine = ["Fine brush strokes", "World", "bool", true, [], [false, false, true, true, true], "Only for paint texture on the screen."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
@@ -96,7 +97,6 @@ func _ready() -> void:
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
 	_known = _good or _read(c, PATH + ".bak"); if _known:
-		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
@@ -107,16 +107,12 @@ func _ready() -> void:
 	if auto: _choose()
 	apply()
 
-## What older versions called otherwise. Up to 0.5.1 the paint texture was one option, `brush`: off, broad, full. Then `canvas` was a switch for a while.
-static func _carry(c: ConfigFile) -> void:
-	var b = c.get_value("options", "brush", -1); var x = c.get_value("options", "canvas", -1)
-	if x is bool: c.set_value("options", "canvas", Paint.WORLD if x else Paint.OFF)
-	elif b is int and b >= 0 and not c.has_section_key("options", "canvas"): c.set_value("options", "canvas", Paint.WORLD if b > 0 else Paint.OFF); c.set_value("options", "fine", b > 1)
+## The paint texture was `brush` up to 0.5.1 and `canvas` up to 0.6.0, on by default: too restless a picture. What was saved under those names is let go on purpose, so that it is calm once for everybody.
 
 ## How the finished picture is painted, for every material of post.gdshader.
-func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.canvas == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
+func paint(m: ShaderMaterial) -> void: m.set_shader_parameter("strength", v.post); m.set_shader_parameter("paint", 1.0 if v.dabs == Paint.SCREEN else 0.0); m.set_shader_parameter("small", v.fine)
 ## How strongly things show strokes of their own: the global `strokes` of the surface shaders, see `apply`. Without the painter the picture stays bare.
-func strokes() -> float: return v.post if v.canvas == Paint.WORLD else 0.0
+func strokes() -> float: return v.post if v.dabs == Paint.WORLD else 0.0
 
 ## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
 var no_swift := false

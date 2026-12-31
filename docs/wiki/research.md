@@ -65,6 +65,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 3 | **Dew lilies** | 4,500 | 80 iron plate, 60 copper wire | Dew lily, Water skin. They drink the morning air. |
 | 3 | **Watching eyes** | 5,000 | 50 gearset, 60 copper wire | Watching eye. The four houses are coming. |
 | 3 | **Harvester autopilot** | 5,000 | 60 copper wire, 40 gearset | Harvesters drive themselves, and run for the rock when a serpent comes. |
+| 3 | **Wheat and bread** | 6,000 | 80 iron plate, 100 water | Wheat field, House of bread, Wheat, Bread. Grows on living land only. |
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
@@ -72,6 +73,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 4 | **The law** | 15,000 | 200 iron plate, 100 glass | Tables of stone. Two tables of stone, and up to ten rules that your machines keep. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
+| 4 | **Vines and bees** | 18,000 | 150 iron plate, 80 bread | Vineyard, Beehives, Feast table, Grapes, Honey, Wine |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |
 | 5 | **Deeper veins** | 20,000 | 120 fireforged steel, 150 gearset | Large water skin. Miners, whelk pumps and dew lilies can be raised to II. |
 | 5 | **Silver dove** | 22,000 | 120 fireforged steel, 300 copper wire | Nest. Oh that I had wings. Build a nest to buy one. |
@@ -80,6 +82,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 5 | **Great sunflowers** | 28,000 | 200 glass, 50 circuit | Great sunflower. Let there be light. |
 | 5 | **Motors** | 30,000 | 150 fireforged steel, 400 copper wire | Motor |
 | 5 | **Manna fuel** | 34,000 | 600 manna residue, 300 water | Burning bush, Manna fuel. Lights the burning bush. |
+| 5 | **Flocks** | 36,000 | 150 bread, 80 honey, 60 fireforged steel | Sheepfold, Milk, Honey cake |
 | 6 | **Wrought works** | 30,000 | 250 fireforged steel, 60 circuit | Fires, halls and refineries can be raised to II. |
 | 6 | **Serpent baskets** | 38,000 | 250 fireforged steel, 250 glass, 30 motor | Serpent basket, Serpent feed, Serpent gall. Farm serpents for gall. |
 | 6 | **Stronger harvesters** | 40,000 | 60 motor, 200 fireforged steel | All harvesters dig 60 % faster and hold twice as much. |

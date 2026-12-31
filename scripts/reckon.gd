@@ -27,7 +27,7 @@ static func plan(item: String, per_min: float, speed := 1.0) -> Dictionary:
 		var d: Dictionary = Data.RECIPES[k]; var runs := 0.0; for o in d.output: runs = maxf(runs, need.get(o, 0.0) / d.output[o])
 		for o in d.output: var more: float = runs * d.output[o] - need.get(o, 0.0); need.erase(o); if more > 0.0001: r.over[o] = more
 		for i in d.input: need[i] = need.get(i, 0.0) + runs * d.input[i]
-		var n: float = runs * d.time / 60.0 / speed; r.made.append([k, d.machine, n, runs]); r.power -= whole(n) * Data.BUILDINGS[d.machine].power
+		var n: float = runs * d.time / 60.0 / (1.0 if Data.BUILDINGS[d.machine].kind == "grower" else speed); r.made.append([k, d.machine, n, runs]); r.power -= whole(n) * Data.BUILDINGS[d.machine].power
 	for i in need:
 		r.ores[i] = need[i]; if not DIGS.has(i): continue
 		var b: Dictionary = Data.BUILDINGS[DIGS[i]]; r.pits[i] = need[i] / b.rate / speed; r.power -= whole(r.pits[i]) * b.power

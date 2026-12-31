@@ -53,6 +53,7 @@ Deeds mark what you have done for the first time. They give no reward and change
 | **Humble** | Build the Colossus. |
 | **Keeper of Eden** | Take as much as the garden held when you landed. |
 | **Not My First Planet** | Begin a second garden. |
+| **My Cup Runneth Over** | Keep a feast with a friend. |
 | **Full Crew** | Play with 8 people at once. |
 | **Shift Lead** | Work the same garden for 30 hours. |
 

@@ -57,6 +57,8 @@ Whoever is left alone in a world that has grown needs up to 10 hours more than o
 | Group of 4 | 34.0 | 35.8 | 34.8 | 34.0 | 34.4 | 34.5 | **33.9** | 34.2 |
 | Group of 8 | 34.9 | 35.5 | 35.9 | 36.9 | 35.1 | **34.7** | 34.9 | **34.7** |
 
+**Farming** (`Data.FARM`) is played by every crew but the one that subdues the land. The bot lays out at most ten plots of each kind for each person who counts (`CREWS.cost`), for the market takes no more. Crops go by neither power, faith nor haste. Dressing the land is about 2 % quicker with farms than without, on average over the crews, and single rows move by up to 10 % when a price changes by a tenth. So judge a new price by several rows. The bonus of a feast is not in the model: it does nothing for a machine.
+
 `sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. Average of the orders 1 to 8: never resting 36.5, 40.6, 34.5 and 35.3 h for 1, 2, 4 and 8, resting 36.9, 39.5, 36.0 and 36.0 h. So the rest shortens the campaign for nobody by much.
 
 **Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. `land=mixed` is the way between, groves at the shrines and smoke at the smelters. Without `land=` the bot plays as if land did nothing. `balance.sh` marks it when dress and subdue of a crew are over 12 % apart.

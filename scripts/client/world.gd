@@ -66,6 +66,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
+	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
@@ -310,6 +311,7 @@ func trouble(b: Factory.B) -> String:
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
 		-5: return "no manna left in reach"
+		-6: return "nothing grows on withered land"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.

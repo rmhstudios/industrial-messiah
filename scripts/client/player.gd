@@ -1020,7 +1020,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 const ARM := 60.0      ## metres from your body to where you may build, as Sim._build has it
-const WORK := ["deposit", "mend", "tow", "thump", "bed"]   ## what nobody does with full hands
+const WORK := ["deposit", "mend", "tow", "thump", "bed", "tend", "feast"]   ## what nobody does with full hands
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var ray := sky.ray(); var o := ray[0]; var d := ray[1]; var fly := sky.on(); var hit: Vector3 = w.terrain.nat.raycast(o, d, Data.SKY.sight if fly else 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < ARM else Vector3.INF
@@ -1069,6 +1069,7 @@ func _aim() -> void:
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 			elif b.kind == "bed": target.use = "bed"; target.text = "Sleep here" if w.feature("years").sleep else "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
+			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or w.feature("flow").forks(b)): target.use = "panel"
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
@@ -1094,7 +1095,7 @@ func _ends() -> void:
 	if not build.begins_with("belt") or to and _taken(to.pos): return
 	var e: Array = path[-1]; if w.fac.at(e[0] + Factory.DIRS[e[1]]): return
 	for i in 4:
-		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
+		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "grower", "crate", "seller", "burner"]: e[1] = i; rot = i; return
 ## start: also whether the tile it begins on leads somewhere else. That is a warning: whoever draws from there wants it to turn.
 func _blocked(start := true) -> String:
 	if Data.BUILDINGS[build].kind in Factory.RAILS and path.size() > 1:   # tracks go on over tracks

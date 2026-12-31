@@ -176,6 +176,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
+| `feast` | guests | `who` sat down at a table, as the last of so many |
 | `dreamed` | | `who` dreamed of fat and lean years |
 | `famine` | [both goods] | `who` is `""`. The lean years begin |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |

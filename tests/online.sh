@@ -4,4 +4,6 @@
 # crew: sign in, a garden with a password, wrong words, and three who leave one after the other while the garden goes on. crash: the host is killed. line: what goes over the crossing, and somebody
 # who is shut out. heir: who should take over cannot. two: a host who stood still for too long finds another in his place. away: the site does not answer as the last one leaves, a save goes online and comes back, somebody is shut out.
 # cloud: one player on two computers, whose own worlds are on the account, see scripts/cloud.gd. cloud_rough: lost answers, no line, a game that is killed, many worlds at once, two people on one computer. cloud_shelf: names, files, order, deleting.
-cd "$(dirname "$0")/.."; exec python3 tests/online.py "${PORT:-27000}" "$@"
+cd "$(dirname "$0")/.."
+if [ $# = 0 ] && [ "${HALF:-}" ]; then read -ra all < <(sed -nE "s/.* or \['(.*)'\]; top = .*/\1/p" tests/online.py | sed "s/', '/ /g"); for i in "${!all[@]}"; do [ $((i % 2 + 1)) != "$HALF" ] || set -- "$@" "${all[i]}"; done; [ $# != 0 ] || exit 1; fi
+exec python3 tests/online.py "${PORT:-27000}" "$@"

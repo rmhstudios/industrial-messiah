@@ -104,6 +104,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	pins = "res://scripts/sim/parts/pins.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
 	years = "res://scripts/sim/parts/years.gd",
+	flow = "res://scripts/sim/parts/flow.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -456,7 +457,7 @@ func slow_state() -> Dictionary:
 	for q: Part in parts.values(): var d := q.state(); if d: ex[q.id] = d
 	var md := {}
 	for k in Data.MODS: var m := mod(k); if m != 1.0: md[k] = m
-	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
+	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, shares = fac.nat.shares(), clock = clock, storm = storm,
 		threat = threat, raid = parts.raids.told() if parts.has("raids") else raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, brought = brought, gear = gear, goals = goals, hoard = hoard, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
 		players = ps, stat = stats, won = raids_won, done = finished, parts = ex, rules = rules, mods = md}
 
@@ -1029,7 +1030,7 @@ func shaded(at: Vector3) -> bool:
 func _suits() -> void:
 	for p: P in players.values():
 		p.inside = fac.indoors(Factory.tile(p.pos)); p.shade = p.inside or shaded(p.pos); var s := fac.store_near(p.p2(), 3.0); p.well = s != null and s.kind == "hub"; if fac.count.get("shack", 0) and p.well and s.center().distance_to(p.p2()) < 6.0: p.inside = true
-		if not p.well: for b: Factory.B in fac.of("windtrap"): if b.center().distance_to(p.p2()) < Data.WATER.trap and fac.gen > fac.draw * 0.1: p.well = true; break   # not `sat`: that is 0.12 even where nothing gives power
+		if not p.well: for b: Factory.B in fac.of("windtrap"): if b.center().distance_to(p.p2()) < Data.WATER.trap and fac.share(b) > 0.1: p.well = true; break   # not `fed`: that is 0.12 even where nothing gives power
 		if foul: p.well = false
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
@@ -1151,7 +1152,7 @@ func _call_lifter(e: Ent, to := Vector2.INF) -> void:
 	if by: return
 	if o: if e.queue <= 0.0: e.queue = time + 1.0; toast("Cherub busy with the %s. The %s is next" % [o.sub, e.sub], "bad")
 	if o: return
-	e.queue = 0.0; e.call = Data.AIRLIFTER.near if _docks() > 0 and fac.sat > 0.3 else Data.AIRLIFTER.wait; toast("Cherub at the %s in %d s" % [e.sub, e.call], "good"); fx("carryall", terrain.at(e.pos), e.id)
+	e.queue = 0.0; e.call = Data.AIRLIFTER.near if fac.lit("dock") else Data.AIRLIFTER.wait; toast("Cherub at the %s in %d s" % [e.sub, e.call], "good"); fx("carryall", terrain.at(e.pos), e.id)
 func _no_place(e: Ent) -> String: var h: Vector2 = Data.GIANTS[e.sub].half; return "The %s needs %d by %d m of flat rock near home" % [e.sub, h.y * 2, h.x * 2]
 ## The airlifter is free again: first whoever has a worm after it, then whoever has waited longest.
 func _next_lift() -> void:
@@ -1473,7 +1474,7 @@ func _docks() -> int:
 func _carryall(h: Ent) -> bool:
 	var up := 0
 	for o: Ent in ents.values(): if o.lift > 0.0 and o.sub == "": up += 1
-	return up < _docks() and fac.sat > 0.3
+	return up < _docks() and fac.lit("dock")
 ## A serpent's blow, as much of it as the parts let through.
 func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
 	for q: Part in parts.values(): n = q.spare(p, n, e)
@@ -1655,9 +1656,9 @@ func active_ids() -> PackedInt32Array:
 
 func _towers() -> void:
 	for b: Factory.B in fac.struck.values(): if fac.all.has(b.id): _upd(b)
-	fac.struck.clear(); watch(fac.of("turret"), fac.sat, func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
+	fac.struck.clear(); for k in 3: watch(fac.of("turret").filter(func(b): return Factory.group(b) == k), maxf(0.12, fac.nat.shares()[k]), func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
 	parts.writings.bows()
-	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.sat)
+	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.fed(b))
 ## Watching eyes, on the ground and on the back of the Behemoth, see Village: each strikes the nearest enemy it sees. power: how much of what they need they get,
 ## place: where one of them is, shot: called with it and what it strikes.
 ## fed: has this one been led glass? Those on the deck have no streams.

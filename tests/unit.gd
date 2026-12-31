@@ -237,6 +237,83 @@ func test_logic() -> void:
 	for i in 400: u.fac.tick(0.1)
 	for x in o: ok(absi(x.inv.get("plate", 0) - 30) <= 1, "splitter even %s" % x.inv)
 
+## Flow and what one chooses for it: several goods for an eye, a side that comes first, power in three groups, and what a stream says of itself.
+func test_eye_many() -> void:
+	for q in [["gear,wire", ["gear", "wire"], ["plate"]], ["!gear,wire", ["plate"], ["gear", "wire"]], ["!", ["gear", "wire", "plate"], []], ["", [], ["gear", "wire", "plate"]]]:
+		var s := sim(); var c := s.fac.add("crate", Vector2i(10, 10), 0); c.inv = {plate = 40, gear = 40, wire = 40}; s.fac.add("belt3", Vector2i(12, 10), 0); var so := s.fac.add("sorter", Vector2i(13, 10), 0); s.fac.set_filter(so, q[0])
+		s.fac.add("belt3", Vector2i(14, 10), 0); var on := s.fac.add("crate", Vector2i(15, 10), 0); s.fac.add("belt3", Vector2i(13, 11), 1); var off := s.fac.add("crate", Vector2i(13, 12), 0); for i in 400: s.fac.tick(0.1)
+		for k in q[1]: ok(on.inv.get(k, 0) == 40 and not off.inv.has(k), "'%s': %s goes on, %s" % [q[0], k, on.inv])
+		for k in q[2]: ok(off.inv.get(k, 0) == 40 and not on.inv.has(k), "'%s': %s leaves, %s" % [q[0], k, off.inv])
+	for q in [["gear,nothing,wire,gear", "gear,wire"], ["!plate", "!plate"], ["plate,wire,gear,steel,fuel,motor", "plate,wire,gear,steel,fuel"], ["x".repeat(900), ""], ["!!", "!"]]: ok(Factory.proper("sorter", q[0]) == q[1], "%s is %s" % [q[0].left(40), Factory.proper("sorter", q[0])])
+	var w := crew_(["A"])[0] as Sim; var e := w.fac.add("sorter", Vector2i(10, 10), 0); w.request(1, "filter", [e.id, "!gear,wire,rubbish"]); ok(e.filter == "!gear,wire", "asked for: " + e.filter); w.request(1, "filter", [e.id, 7]); ok(e.filter == "!gear,wire", "no word at all")
+	var had := reopened(w).fac.all[e.id] as Factory.B; ok(had.filter == "!gear,wire", "saved"); ok(Pattern.unpack(Pattern.pack({name = "x", size = Vector2i(1, 1), rows = Pattern.take(w.fac, Rect2i(10, 10, 1, 1)).rows}))[0].rows[0][5] == "!gear,wire", "and carved")
+	w.request(1, "filter", [w.fac.add("wall", Vector2i(14, 10), 0).id, "gear"]); ok(w.fac.at(Vector2i(14, 10)).filter == "", "a wall minds nothing")
+## A crate gives onto a stream of the first kind, that is parted into streams of the second. [what went to the first side, to the other]
+func parted_(kinds: Array, first: String, sec := 60) -> Array:
+	var s := sim(); s.fac.add("crate", Vector2i(10, 10), 0).inv = {plate = 4000}; for i in 6: s.fac.add(kinds[0], Vector2i(12 + i, 10), 0)
+	var p := s.fac.add("splitter", Vector2i(18, 10), 0); s.fac.set_filter(p, first); var to := []
+	for q in [[1, 1], [-1, 3]]: for i in 3: s.fac.add(kinds[1], Vector2i(18, 10 + q[0] * (i + 1)), q[1])
+	for y in [14, 5]: to.append(s.fac.add("crate", Vector2i(18, y), 0))
+	for i in 100: s.fac.tick(0.1)
+	var was := to.map(func(c): return c.inv.get("plate", 0)); for i in sec * 10: s.fac.tick(0.1)
+	return range(2).map(func(i): return (to[i].inv.get("plate", 0) - was[i]) * 60 / sec)
+func test_first_exit() -> void:
+	var q := parted_(["belt1", "belt1"], ""); ok(absi(q[0] - 60) <= 3 and absi(q[1] - 60) <= 3, "even as before: %s" % [q])
+	for k in ["belt1", "belt2", "belt3"]:
+		var most: int = {belt1 = 120, belt2 = 300, belt3 = 600}[k]; q = parted_([k, k], "1", 20 if k == "belt3" else 60); ok(q[0] >= most * 0.95 and q[1] == 0, "%s: all of it goes to the first: %s" % [k, q]); q = parted_([k, k], "3", 20 if k == "belt3" else 60); ok(q[0] == 0 and q[1] >= most * 0.95, "%s: or to the other: %s" % [k, q])
+	q = parted_(["belt2", "belt1"], "1"); ok(q[0] >= 114 and q[1] >= 114, "what the first cannot take goes on: %s" % [q]); q = parted_(["belt3", "belt2"], "1"); ok(q[0] >= 285 and q[1] >= 270, "a rushing one is not held up: %s" % [q])
+	# fuel for the fires before the rest is sold
+	var s := sim(); s.fac.add("crate", Vector2i(10, 10), 0).inv = {fuel = 200}; for i in 2: s.fac.add("belt1", Vector2i(12 + i, 10), 0)
+	s.fac.set_filter(s.fac.add("splitter", Vector2i(14, 10), 0), "1"); var fire := s.fac.add("generator", Vector2i(14, 11), 0); var c := s.fac.add("crate", Vector2i(15, 10), 0); run(s, 9.0); ok(fire.inv.get("fuel", 0) > 12 and c.inv.is_empty(), "the fire first: %s %s" % [fire.inv, c.inv]); run(s, 20.0); ok(fire.inv.fuel >= 19 and c.inv.get("fuel", 0) > 20, "and when it is full the rest: %s %s" % [fire.inv, c.inv])
+## Two streams end on a third. [what came from behind, what came from the side]
+func met_(first: String, back: String, much := true) -> Array:
+	var s := sim(); s.fac.add("crate", Vector2i(10, 10), 0).inv = {plate = 4000}; for i in 5: s.fac.add(back, Vector2i(12 + i, 10), 0)
+	var at := s.fac.add("belt1", Vector2i(17, 10), 0); for i in 2: s.fac.add("belt1", Vector2i(18 + i, 10), 0)
+	s.fac.add("crate", Vector2i(17, 3), 0).inv = {gear = 4000 if much else 20}; for i in 5: s.fac.add("belt1", Vector2i(17, 5 + i), 1)
+	s.fac.set_filter(at, first); var c := s.fac.add("crate", Vector2i(20, 10), 0); for i in 1200: s.fac.tick(0.1)
+	return [c.inv.get("plate", 0), c.inv.get("gear", 0)]
+func test_first_side() -> void:
+	for k in ["belt1", "belt3"]:
+		var q := met_("2", k); ok(q[0] >= 215 and q[1] <= 3, "%s from behind first: %s" % [k, q]); q = met_("3", k); ok(q[0] <= 5 and q[1] >= 215, "%s from the left first: %s" % [k, q])
+	var r := met_("3", "belt1", false); ok(r[1] == 20 and r[0] >= 195, "what is first and has nothing holds nobody up: %s" % [r]); r = met_("1", "belt1"); ok(r[0] + r[1] >= 215, "nothing comes from there: %s" % [r])
+	# it stays when the stream is made faster, turns with it, and a mirror changes left for right
+	var s := sim(); var b := s.fac.add("belt1", Vector2i(10, 10), 0); s.fac.set_filter(b, "1"); b = s.fac.add("belt2", Vector2i(10, 10), 0); ok(b.filter == "1", "still first on a faster one"); b = s.fac.add("belt3", Vector2i(10, 10), 1); ok(b.filter == "", "not on one that runs elsewhere")
+	s.fac.set_filter(b, "3"); s.fac.set_filter(s.fac.add("splitter", Vector2i(11, 10), 0), "2"); var t := Pattern.take(s.fac, Rect2i(10, 10, 2, 1)); ok(Pattern.mirror(t).rows.map(func(x): return x[5]) == ["1", "2"] and Pattern.mirror(Pattern.mirror(t)) == t, "mirrored"); ok(Pattern.turn(t).rows.map(func(x): return x[5]) == ["3", "2"], "turned"); ok(Pattern.sound(t)[0].rows == t.rows, "sound")
+	ok(Factory.proper("belt1", "0") == "" and Factory.proper("belt1", "7") == "" and Factory.proper("splitter", "0") == "0" and Factory.proper("splitter", "gear") == "", "only sides")
+	s.fac.set_filter(b, ""); ok(s.fac.nat.sides_of(b.id) == 8, "only the parting on its left"); s.fac.remove(s.fac.at(Vector2i(11, 10))); ok(s.fac.nat.sides_of(b.id) == 0, "nothing comes")
+func test_power_groups() -> void:
+	var s := sim(); for i in 5: s.fac.add("crate", Vector2i(10 + i * 3, 20), 0)
+	for b: Factory.B in s.fac.machines.duplicate(): if b.kind == "hub": s.fac.remove(b)
+	s.fac.add("turbine", Vector2i(0, 10), 0); s.fac.add("turbine", Vector2i(0, 14), 0); var eye := s.fac.add("turret", Vector2i(10, 10), 0); var bow := s.fac.add("harpoon", Vector2i(12, 10), 0); var pad := s.fac.add("lampstand", Vector2i(15, 10), 0); s.storm = 0.0; s.fac.tick(0.1)
+	ok(s.fac.gen == 48.0 and s.fac.sat == 1.0 and [eye, bow, pad].all(func(b): return s.fac.fed(b) == 1.0), "enough for all: %.1f of %.1f" % [s.fac.draw, s.fac.gen]); var fires := []; for i in 4: var f := s.fac.add("dock", Vector2i(20 + i * 5, 10), 0); fires.append(f)
+	s.fac.tick(0.1); var had := s.fac.draw; var none: float = s.fac.fed(fires[0]); ok(s.fac.sat < 1.0 and s.fac.fed(eye) > none, "what defends comes first by itself: %.2f, %.2f" % [s.fac.fed(eye), none])
+	s.fac.set_filter(eye, "normal"); s.fac.set_filter(bow, "normal"); s.fac.tick(0.1); ok(is_equal_approx(s.fac.fed(eye), s.fac.sat) and is_equal_approx(s.fac.fed(fires[0]), s.fac.sat) and s.fac.draw == had, "in one group all slow down alike: %.3f" % s.fac.sat)
+	for f in fires: s.fac.set_filter(f, "last")
+	s.fac.set_filter(pad, "first"); s.fac.tick(0.1); ok(s.fac.fed(pad) == 1.0 and s.fac.fed(eye) > s.fac.fed(fires[0]) and s.fac.fed(fires[0]) < 0.3, "the last go short: %s" % [s.fac.nat.shares()]); ok(s.fac.lit("lampstand") and not s.fac.lit("dock"), "and stand still")
+	s.fac.set_filter(eye, ""); ok(Factory.group(eye) == 0, "nobody chose")
+	# a machine runs as fast as its group is fed, and what rests asks for nothing
+	var u := sim(); var made := []; u.fac.add("harpoon", Vector2i(30, 10), 0); u.fac.add("harpoon", Vector2i(33, 10), 0); for i in 6: u.fac.add("dock", Vector2i(-40 + i * 5, 30), 0)
+	for i in 2: var f := u.fac.add("smelter", Vector2i(10 + i * 4, 10), 0); f.inv = {ore_fe = 400}; u.fac.set_filter(f, ["first", "last"][i]); u.fac.add("belt1", Vector2i(10 + i * 4, 12), 1); u.fac.add("crate", Vector2i(10 + i * 4, 13), 0); made.append(f)
+	run(u, 30); var n := made.map(func(f): return u.fac.at(f.pos + Vector2i(0, 3)).inv.get("plate", 0)); ok(n[0] >= 13 and n[1] <= n[0] / 3, "first %d, last %d of %.2f" % [n[0], n[1], u.fac.sat])
+	var d0 := u.fac.draw; u.fac.hinder(made[0].id, "rest", 0.0); u.fac.tick(0.1); ok(u.fac.draw < d0, "resting draws nothing: %.1f after %.1f" % [u.fac.draw, d0]); u.fac.hinder(made[0].id, "rest", 1.0)
+	# what somebody asks for, gifts, saves and tablets
+	var w := crew_(["A"])[0] as Sim; var g := w.fac.add("smelter", Vector2i(10, 10), 0); w.fac.present(g); w.request(1, "filter", [g.id, "last"]); ok(Factory.given(g) and Factory.group(g) == 2, "a gift that comes last: " + g.filter); w.request(1, "filter", [g.id, "gear"]); ok(Factory.given(g) and Factory.group(g) == 1, "rubbish is normal")
+	w.request(1, "filter", [g.id, "last"]); var o := reopened(w); ok(Factory.group(o.fac.all[g.id]) == 2 and Factory.given(o.fac.all[g.id]), "opened again"); ok(Pattern.take(w.fac, Rect2i(10, 10, 2, 2)).rows[0][5] == "last", "carved without the gift"); ok(Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["smelter", 0, 0, 0, "plate", "last"]]})[0].rows[0][5] == "last", "and read")
+func test_stream_reading() -> void:
+	for q in [["belt1", 120], ["belt2", 300], ["belt3", 600]]:
+		var s := sim(); s.fac.add("crate", Vector2i(10, 10), 0).inv = {plate = 4000}; for i in 12: s.fac.add(q[0], Vector2i(12 + i, 10), 0)
+		s.fac.add("crate", Vector2i(24, 10), 0); for i in 150: s.fac.tick(0.1)
+		var id := s.fac.at(Vector2i(17, 10)).id; for i in 7: s.fac.tick(0.1); var r := s.fac.nat.reading(id); ok(absf(r[0] - q[1]) < 2.0 and r[1] > 0.95 and r.slice(2) == PackedFloat32Array([Data.IDX.plate]), "%s says %s" % [q[0], r])
+		s.fac.remove(s.fac.at(Vector2i(24, 10))); for i in 700: s.fac.tick(0.1)
+		var z := s.fac.nat.reading(id); ok(z[0] < 1.0 and z[1] > 0.99 and z.size() == 3, "%s stands full: %s" % [q[0], z])
+	# a thin one, and two that become one
+	var u := sim(); u.fac.add("turbine", Vector2i(0, 30), 0); var m := u.fac.add("sandpump", Vector2i(10, 10), 0); for i in 10: u.fac.add("belt1", Vector2i(12 + i, 10), 0)
+	u.fac.add("sandpump", Vector2i(15, 8), 0); var last := u.fac.at(Vector2i(20, 10)); u.fac.add("crate", Vector2i(22, 10), 0); u.fac.set_rot(m, 0); run(u, 40)
+	var a := u.fac.nat.reading(u.fac.at(Vector2i(13, 10)).id); var b := u.fac.nat.reading(last.id); var pace: float = u.faith_boost() * 60.0; ok(absf(a[0] - pace) < 4.0 and absf(a[1] - pace / 120.0) < 0.12, "one pump: %s" % a); ok(b[0] >= a[0] - 1.0, "after the second at least as much: %s" % b)
+	var c := crew_(["A"]); var w: Sim = c[0]; var x := w.fac.add("belt1", Vector2i(10, 10), 0); w.request(1, "flow", [x.id]); var said := told_(c[1], "flow"); ok(said.size() == 1 and said[0][1][0] == x.id and said[0][1][1] == PackedFloat32Array([0.0, 0.0]) and said[0][2] == 1, "whoever looks hears of it: %s" % [said])
+	for bad in [[], ["x"], [-1], [w.fac.home().id]]: w.request(1, "flow", bad)
+	ok(told_(c[1], "flow").size() == 1, "nothing else flows")
+
 func test_chain() -> void:
 	# port(raw) -> refinery -> seller, powered: 30 refined a minute
 	var s := sim(); var pt := s.fac.add("port", Vector2i(10, 11), 0); pt.filter = "raw_spice"

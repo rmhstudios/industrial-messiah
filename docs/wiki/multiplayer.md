@@ -16,7 +16,7 @@ Choose *Worlds* in the title menu, then *Sign in with RMH Studios*. Your browser
 - **With a code or a link:** put it into *Code or link* and choose *Join*. A code looks like `KQ7M-2XHD`.
 - **From the list:** *Everybody's* shows worlds that are open to all, those with people in them first. *Yours* shows your own and those you have been in. A lock means that there is a password.
 
-Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Forget* takes a world off your list.
+Whoever has been in a world once needs neither code nor password again, until the owner changes the password. *Remove* takes a world off your list, and does not delete it.
 
 ## Start a world online
 
@@ -36,11 +36,11 @@ To put a world online that you are playing, open the pause menu, *Invite friends
 
 ## Your online world
 
-*Change* beside one of your worlds:
+*Manage* beside one of your worlds:
 
 - *New code* makes the old code and its links worthless. Whoever has been in stays welcome.
 - *Earlier saves* goes back to one of the last ten, while nobody is in the world.
-- *Keep a copy* puts the world on your computer, under *Load*.
+- *Save a copy* puts the world on your computer, under *Continue*.
 - *Delete* takes the world away for everybody, with its saves.
 
 In the game, *Crew* in the pause menu has two more buttons for the owner. *Send away* is there while your computer runs the world, and that player can come back. *Never again* shuts somebody out of this world for good.

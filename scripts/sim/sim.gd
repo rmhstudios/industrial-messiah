@@ -53,7 +53,7 @@ var raid := {}; var raid_t := 0.0; var raids_won := 0   ## raid_t: seconds until
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", cords = "res://scripts/sim/parts/cords.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", village = "res://scripts/sim/parts/village.gd", multitude = "res://scripts/sim/parts/multitude.gd", flood = "res://scripts/sim/parts/flood.gd", dev = "res://scripts/sim/parts/dev.gd", caravan = "res://scripts/sim/parts/caravan.gd", wrath = "res://scripts/sim/parts/wrath.gd", tally = "res://scripts/sim/parts/tally.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -1610,7 +1610,8 @@ func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "stays", "salt", "covenant", "brought"]
 ## 4 since 0.5.0: 0.4.19 writes 3, takes a 3 with buildings it does not know for damaged and goes on with an older copy. A 4 it refuses.
 ## 5 since 0.5.4: the posts of scarlet cords, which 0.5.3 does not know and would take for damage as well.
-const FORMAT := 5
+## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
+const FORMAT := 6
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.
 const SHAPES := {psalms = TYPE_DICTIONARY, glut = TYPE_DICTIONARY, days = TYPE_INT, storming = TYPE_BOOL, great = TYPE_BOOL, raids_won = TYPE_INT, contracts = TYPE_ARRAY, rep = TYPE_ARRAY, finished = TYPE_BOOL, next_ent = TYPE_INT, ruins = TYPE_ARRAY, beds = TYPE_DICTIONARY, wrecks = TYPE_DICTIONARY, gifts = TYPE_DICTIONARY, gear = TYPE_DICTIONARY, pin = TYPE_ARRAY, made = TYPE_DICTIONARY, parts = TYPE_DICTIONARY}
@@ -1618,7 +1619,7 @@ const NUMBERS := ["credits", "extracted", "time"]; const MAYBE := ["clock", "sto
 static func _number(x: Variant) -> bool: return (x is float or x is int) and is_finite(x)
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
 func to_save(whole := true) -> Dictionary:
-	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
+	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, dug = spice.nat.dug(), held = spice.reserve, extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
 	d.parts = _kept.duplicate(); for q: Part in parts.values(): var own := q.keep(); if own: d.parts[q.id] = own
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
@@ -1639,7 +1640,8 @@ static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from
 static func sound(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false
 	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return false
-	if not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536 or d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
+	if d.format < 6 and (not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536) or d.format > 5 and (not d.get("dug") is PackedByteArray or d.dug.size() % 6 or d.dug.size() > 65536 * 6 or not _number(d.get("held"))): return false
+	if d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
 	if d.format > 2 and not d.get("parts") is Dictionary: return false
 	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return false
 	for k in NUMBERS: if not _number(d.get(k)): return false
@@ -1660,7 +1662,9 @@ static func from_save(d: Dictionary) -> Sim:
 	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; s.stays = _known_stays(d.get("stays"), s.folk); if s.salt == "": s.salt = word
 	s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
-	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
+	s.fac.load_from(d.buildings); s.fac.load_made(d.made); if d.format < 6: s.spice.nat.load_amounts(d.amt)
+	else: s.spice.nat.load_dug(d.dug, d.held)
+	s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; e.wroth = e.hopper > 0.5; s.ents[e.id] = e
 	var up := s.crane(); if up: up.hopper = 0.0; up.y = s.terrain.height(up.pos.x, up.pos.y); up.state = "idle"
 	elif s.giants(): up = s.spawn("airlifter", s.home()); up.state = "away"

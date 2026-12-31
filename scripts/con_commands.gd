@@ -301,7 +301,7 @@ static func _put(p: String, t: String) -> bool:
 # ---------------------------------------------------------------- sessions
 static func _sessions() -> void:
 	c.add_cmd("map", _map, "Start a new expedition in the garden with that number. A second number above 0 is for a crew."); c.add_cmd("maps", func(_a, _r): _maps(), "Which garden this is.")
-	c.add_cmd("load", _load, "Go on with an expedition.", 0, func(a): return Saves.list().map(func(s): return s.name) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your expeditions.")
+	c.add_cmd("load", _load, "Go on with an expedition.", 0, func(a): return Saves.list().map(func(s): return s.title) if a.size() == 1 else []); c.add_cmd("saves_list", func(_a, _r): _saves(), "List your expeditions.")
 	c.add_cmd("disconnect", func(_a, _r): _disconnect(), "Disconnect game from server."); c.add_cmd("killserver", func(_a, _r): _kill(), "Shutdown the server."); c.add_cmd("connect", _connect, "Connect to specified server.", 0, func(a): return [Settings.profile.last_ip] if a.size() == 1 and Settings.profile.last_ip != "" else [])
 	c.add_cmd("retry", func(_a, _r): _retry(), "Retry connection to last server."); c.add_cmd("ping", func(_a, _r): _ping(), "Display ping to server."); for n in ["quit", "exit"]: c.add_cmd(n, func(_a, _r): _quit(), "Exit the engine.")
 	c.add_cmd("version", func(_a, _r): say("Industrial Messiah %s   %s" % [Data.VERSION, Net.build()]), "Print version info string.")
@@ -333,10 +333,10 @@ static func _maps() -> void:
 	say("Every number up to 999999999 is a garden")
 static func _load(args: PackedStringArray, _raw: String) -> void:
 	if args.is_empty(): say("Usage:  load <savename>"); return
-	var n := " ".join(args); var l := Saves.list().filter(func(s): return s.name.to_lower() == n.to_lower()); if l.is_empty(): say("Can't load '%s', file missing!" % n.left(80), "warn"); return
-	_go("load", func(m): m._host({save = l[0].name}))
+	var n := " ".join(args); var l := Saves.list().filter(func(s): return s.title.to_lower() == n.to_lower()); if l.is_empty(): say("Can't load '%s', file missing!" % n.left(80), "warn"); return
+	_go("continue", func(m): m._host({save = l[0].name}))
 static func _saves() -> void:
-	var l := Saves.list(); for s in l: say("%s   %s" % [s.name, Saves.when(s.at)])
+	var l := Saves.list(); for s in l: say("%s   %s" % [s.title, Saves.when(s.at)])
 	if l.is_empty(): say("No expeditions yet")
 static func _disconnect() -> void:
 	if Net.dedicated: _kill(); return

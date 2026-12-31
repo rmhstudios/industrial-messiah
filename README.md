@@ -23,7 +23,7 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download the game from [Releases](../../releases/latest). Every change to the game comes out there under a number of its own. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
+Download the game from [Releases](../../releases/latest). Whoever wants to try what is not finished takes [latest](../../releases/tag/latest), which is made anew with every change. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Continue*, *…*, *Earlier saves*.
 
 - **Windows**: the `.exe` is the whole game, just run it. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: open the `.dmg` and pull the game into *Applications*. The first time macOS refuses, because the build is not signed. Allow it in *System Settings*, *Privacy & Security*, *Open Anyway*.
@@ -143,7 +143,7 @@ Started again with the same name, it goes on with the same world. `--fresh` star
 
 `--exec "map 1; sv_cheats 1; noclip"` runs lines of the console as soon as the game is up.
 
-Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
+Every expedition keeps earlier copies of itself: *Continue*, *…*, *Earlier saves*. Signed in with RMH Studios, you find your worlds on every computer, see [Saves](docs/wiki/settings.md#saves).
 
 ## Develop
 
@@ -157,4 +157,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` that changes the game is published, see rule 13 in CLAUDE.md: CI raises the last number and puts builds for all three systems under Releases, with the titles of the pull requests as its notes. For a number of your own raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every merge into `main` puts builds for all three systems into the pre-release `latest`. To publish a version raise `VERSION` in `scripts/data.gd` and `config/version` in `project.godot`, see rule 13 in CLAUDE.md: the merge that does it is released under that number, with the titles of the pull requests as its notes. **It reaches every player by itself**: a game that runs notices within an hour and changes over at its next start. There is no way back except a higher version: taking a release away changes nothing for whoever has it. How it works: "Updates" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

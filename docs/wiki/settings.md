@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/saves.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
@@ -93,15 +93,31 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 
 - The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
-- *Continue* opens the world on your computer that you played last.
+- *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
+- *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.
+- *…* opens the page of a world: how long it was played, its day, rank and buildings, and what each player has done there. The counts begin with the first save of this version.
+- There you can also rename the world, duplicate it, or delete it with all its earlier saves. The game asks before it deletes. A name may have any letters and signs.
+- *Export* writes a world into a file you can give away. *Import* makes such a file a world of yours. You can also drop files on the window. Whoever imports it needs the same version of the game or a newer one.
 - A new expedition never replaces an old one, even with the same name.
 - Deeds, looks and settings belong to your computer, not to a world.
 
+### Your worlds on your account
+
+Sign in with RMH Studios, and your worlds are kept on your account too. You then find them under *Continue* on every computer where you sign in.
+
+- You can have as many worlds there as you like. When you sign in, the ones on your computer go there by themselves.
+- Every save goes to your computer first and to your account right after, while you play on. Without the internet it goes there later.
+- To keep a world off your account, choose *…* and *Remove from account*. It stays on your computer. *Upload to account* brings it back there.
+- If somebody else signs in on your computer, your worlds do not go to their account by themselves.
+- If you played one world on two computers without the internet, *Continue* shows *Played on two computers*. *Choose* lets you go on with one of them. The other one is kept under *Earlier saves*.
+- The account also keeps earlier saves of each world, among them the last one from each of the three latest versions you played.
+- A dedicated server keeps its world to itself.
+
 ### Going back to an earlier copy
 
-1. In the title menu choose *Load*.
-2. Choose *Earlier* beside the world.
-3. Choose *Land* beside the copy.
+1. In the title menu choose *Continue*.
+2. Choose *…* beside the world, then *Earlier saves*.
+3. Choose *Go* beside the save.
 
 The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.
 

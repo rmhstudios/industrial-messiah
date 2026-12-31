@@ -8,7 +8,7 @@ var days: Array = []       ## [day, lines], newest last, as Chronicles.days
 var pages: Array = []      ## {key, line, day, tex, kept}, newest first. kept: 1 is being written, 2 is written
 static var _shelf := [0, []]   ## [world, its pages]: who leaves and comes back finds them again
 var _lines: Array = []; var _t := -1.0; var _tight := false; var _label := UI.title("", 26)             ## what waits to be read, seconds into the first of them
-var _due: Array = []; var _seen := {}; var _stage := ""; var _now := {}; var _task := -1; var _out := []; var _flash := ColorRect.new(); var _eye := Press.new(Vector2i(Leaf.PIC.size))
+var _due: Array = []; var _seen := {}; var _stage := ""; var _now := {}; var _task := -1; var _out := []; var _flash := ColorRect.new(); var _eye := Eye.new(Vector2i(Leaf.PIC.size)); var _wide := Eye.new(Saves.VIEW * 2)
 var _keeps: Array = []; var _writing := -1; var _said := []; var _press := Press.new(Leaf.SIZE); var _leaf := Leaf.new(); var _stale := false; var _failed := false   ## the last one that was to be kept could not be written
 
 ## A viewport that is drawn once and read back without waiting for it.
@@ -36,13 +36,22 @@ class Press extends SubViewport:
 		var i := Image.create_from_data(s.x, s.y, false, Image.FORMAT_RGBAH if wide else Image.FORMAT_RGBA8, b); if wide: i.linear_to_srgb()
 		i.convert(Image.FORMAT_RGB8); return i
 
+## One that sees the screen, as much of it as fits its shape. Not STRETCH_KEEP_ASPECT_COVERED: the texture of a window whose content is scaled
+## gives a wrong size, and only a corner would be seen.
+class Eye extends Press:
+	var _r := TextureRect.new()
+	func _ready() -> void: _r.texture = get_tree().root.get_texture(); _r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _r.stretch_mode = TextureRect.STRETCH_SCALE; add_child(_r)
+	func go() -> void: var o := Vector2(get_tree().root.size); var k := maxf(size.x / o.x, size.y / o.y); _r.size = o * k; _r.position = (Vector2(size) - _r.size) * 0.5; super()
+
 func _ready() -> void:
+	Net.eye = _last
 	if _shelf[0] != w.terrain.seed: _shelf = [w.terrain.seed, []]
 	pages = _shelf[1]
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _label.grow_vertical = Control.GROW_DIRECTION_BEGIN; _label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _label.add_theme_constant_override("line_spacing", 0); _label.visible = false; w.hud._shadow(_label); w.hud._pin(_label, 0.5, 1.0, Vector2(-450, -170), Vector2(900, 0), w.hud.root)
 	_flash.color = Color(UI.INK, 0.0); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.visible = false; w.hud.root.add_child(_flash)
-	var r := TextureRect.new(); r.texture = get_tree().root.get_texture(); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; r.size = Leaf.PIC.size; _eye.add_child(r); add_child(_eye); _press.add_child(_leaf); add_child(_press)
+	add_child(_eye); add_child(_wide); _press.add_child(_leaf); add_child(_press)
 func _exit_tree() -> void:
+	if Net.eye == _last: Net.eye = Callable()
 	for k in [_task, _writing]: if k >= 0: WorkerThreadPool.wait_for_task_completion(k)
 	_task = -1; _writing = -1; if _stage == "bare": Pad.view.visible = true
 	for p in _keeps: p.kept = 0
@@ -88,25 +97,41 @@ func _begin() -> void:
 func moment(key: String, line: String, day: int) -> void:
 	var now := Time.get_ticks_msec(); var k := [key, day]; if w.title or RenderingServer.get_rendering_device() == null or now - _seen.get(k, -SAME) < SAME or _due.size() >= WAIT + int(_stage == ""): return
 	_seen[k] = now; _due.append({key = key, line = line, day = day, t = SETTLE, kept = 0})
+## A picture for the save, see `Saves.small`. Asked for when the pause menu opens, where nobody sees the one frame without gauges, and once in a new world.
+## Every great moment gives one too.
+func glimpse() -> void:
+	if not _ours() or RenderingServer.get_rendering_device() == null or _due.any(func(q): return q.key == "view"): return
+	_due.push_front({key = "view", t = 0.0}); if _stage == "": _shoot(0.0)   # else after the one that is being taken
+## Whoever leaves without the menu, by closing the window, leaves with what they saw last. Here nobody minds waiting for the graphics card.
+func _last() -> void:
+	if w.title or w.hud.win != null or is_instance_valid(Loading.now) or not _ours() or RenderingServer.get_rendering_device() == null or not RenderingServer.render_loop_enabled: return
+	_bare(true); RenderingServer.force_draw(false); var i := get_tree().root.get_texture().get_image(); _bare(false); if i and not i.is_empty(): Net.saver.view = Saves.small(i)
+static func _ours() -> bool: return Net.sim != null and Net._saves() and not Net.keeper
+var _first := 4.0
 ## Only the drawing of the gauges stops: hidden, whoever types would lose the field they type in.
 func _bare(on: bool) -> void:
 	RenderingServer.canvas_item_set_visible(w.hud.root.get_canvas_item(), not on and w.hud.root.visible); if not Pad.view.board.visible: Pad.view.visible = not on
 ## One step a frame. What the small viewport sees of the great one is always the frame before.
 func _shoot(dt: float) -> void:
 	for q in _due: q.t -= dt
+	if _first > 0.0 and w.hud.win == null and not w.title and not is_instance_valid(Loading.now): _first -= dt; if _first <= 0.0 and _ours() and Net.saver.view.is_empty(): glimpse(); return
 	if _flash.visible: _flash.color.a = maxf(0.0, _flash.color.a - 0.35 * dt / FLASH); _flash.visible = _flash.color.a > 0.0
 	match _stage:
 		"": if _due and _due[0].t <= 0.0: _now = _due.pop_front(); _stage = "bare"; _bare(true)
-		"bare": _bare(false); _flash.color.a = 0.35; _flash.visible = true; _eye.go(); _stage = "read"
+		"bare":
+			_bare(false); if _now.key != "view": _flash.color.a = 0.35; _flash.visible = true
+			_sees().go(); _stage = "read"
 		"read":
-			var b: Variant = _eye.poll(); if b == null: return
-			_out = [null]; var out := _out; _task = WorkerThreadPool.add_task(func(): out[0] = _develop(b)); _stage = "develop"
+			var b: Variant = _sees().poll(); if b == null: return
+			_out = [null]; var out := _out; var plain: bool = _now.key == "" or not _ours(); var of := _sees().size; _task = WorkerThreadPool.add_task(func(): out[0] = _develop(b, of); if out[0] and not plain: out.append(Saves.small(out[0]))); _stage = "develop"
 		"develop":
 			if not WorkerThreadPool.is_task_completed(_task): return
-			WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _stage = ""; if _out[0] and _now.key != "": _now.tex = ImageTexture.create_from_image(_out[0]); put(_now); _fresh()
+			WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _stage = ""; if _out.size() > 1 and _ours() and _out[1]: Net.saver.view = _out[1]
+			if _out[0] and _now.key not in ["", "view"]: _now.tex = ImageTexture.create_from_image(_out[0]); put(_now); _fresh()
 			_out = []; _now = {}
-static func _develop(b: PackedByteArray) -> Image:
-	var i := Press.picture(b, Vector2i(Leaf.PIC.size)); if i: i.convert(Image.FORMAT_RGBA8); i.generate_mipmaps()
+func _sees() -> Eye: return _wide if _now.key == "view" else _eye
+static func _develop(b: PackedByteArray, of: Vector2i) -> Image:
+	var i := Press.picture(b, of); if i: i.convert(Image.FORMAT_RGBA8); i.generate_mipmaps()
 	return i
 func put(p: Dictionary) -> void: pages.push_front(p); if pages.size() > KEEP: pages.resize(KEEP)
 

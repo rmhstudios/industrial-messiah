@@ -391,7 +391,7 @@ def away(s):
     back = Game(s, 'Adam', 'Adam2'); s.till(lambda: len(s.site.puts) > n, 20, 'the next start brings it there'); s.till(lambda: not back('state')['debts'], 5, 'and that is all'); r = back.on('keep_copy', w['id']); s.ok(r.get('name') == 'Shared' and 'Shared' in back('saves'), f'a copy among his own: {r}'); r = back('enter', dict(id=w['id'])); back('stands', 60000); a = back('state'); s.ok(a['hash'] == q['hash'] and a['buildings'] == old['buildings'] + 1, 'with what was built last')
 
 if __name__ == '__main__':
-    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'two', 'away', 'ships']; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
+    port, names = int(sys.argv[1]), sys.argv[2:] or ['crew', 'crash', 'heir', 'cloud', 'cloud_rough', 'cloud_shelf', 'line', 'two', 'away', 'ships'][int(os.environ.get('HALF') or 1) - 1::2 if os.environ.get('HALF') else 1]; top = tempfile.mkdtemp(); bad = 0; todo = list(enumerate(names)); lock = threading.Lock(); t0 = time.time()
     def work():
         global bad
         while True:

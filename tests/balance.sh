@@ -10,6 +10,7 @@
 # written into the lists below.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
 # up to 5 %. Each has to land between 30 and 90 hours, and on average none may be over 15 % away from the first garden, which is as it was.
+# HALF=1 takes those who are alone or two, HALF=2 the larger crews: for two machines. Nothing is compared across.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
 C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=4" "1 players=2 fruit=4" "1 players=4 fruit=23" "1 players=8 fruit=43"
@@ -27,6 +28,8 @@ ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.
 rows() { case $1 in vine|dressed) echo " land=dress";; gold) echo " gold=38000";; esac; }; vow() { case $1 in dressed|gold) echo first;; *) echo "$1";; esac; }
 [ -z "$VOW" ] || { C=(); VOWS+=(dressed gold); for v in "${VOWS[@]}"; do for c in "${SECOND[@]}"; do for q in "${PLAYS[@]}"; do C+=("$c covenant=$(vow $v)$(rows $v)$q"); done; done; done; }
+half() { [ -z "${HALF:-}" ] || case "$1 " in *"players=4 "*|*"players=8 "*) [ "$HALF" = 2 ];; *) [ "$HALF" = 1 ];; esac; }
+for l in CREWS SECOND C; do declare -n L=$l; for i in "${!L[@]}"; do half "${L[i]}" || unset "L[i]"; done; done; unset -n L
 for c in "${C[@]}"; do   # as many at a time as there are cores
 	while [ "$(jobs -pr | wc -l)" -ge "${JOBS:-$(nproc)}" ]; do sleep 0.1; done
 	{ timeout 100 "$G" --headless --path . -s tests/balance_sim.gd -- $c "$@" >"$D/${c//[ =]/}" 2>&1 || echo "$c" >>"$D/.bad"; } &
@@ -44,10 +47,10 @@ if [ -n "$ALL" ]; then
 fi
 if [ "$VOW" ]; then
 	for v in "${VOWS[@]}"; do for c in "${SECOND[@]}"; do for q in "${PLAYS[@]}"; do r="$c covenant=$(vow $v)$(rows $v)$q"; echo "$v ${c%% *} $(minutes "$r")"; done; done; done | awk '
-		{ k = $1 $2; m = $3 / 60; if (!n[k]++) { plain[k] = m; if ($2 == 0) order[++l] = $1 } if (!m) lost = 1; s[k] += m; if (n[k] == 1 || m < lo[k]) lo[k] = m; if (m > hi[k]) hi[k] = m }
+		{ k = $1 $2; m = $3 / 60; if (!n[k]++) { plain[k] = m; if (!seen[$1]++) order[++l] = $1 } if (!m) lost = 1; s[k] += m; if (n[k] == 1 || m < lo[k]) lo[k] = m; if (m > hi[k]) hi[k] = m }
 		END { print "hours, plain and the average of five: alone, four"; for (i = 1; i <= l; i++) { v = order[i]; o = v == "vine" ? "dressed" : "first"; f = ""
-			for (j = 0; j < 2; j++) { k = v j; if (lo[k] < 30 || hi[k] > 90) f = "  FAIL, not within 30 to 90 h"; d[j] = (s[k] / s[o j] - 1) * 100; if (d[j] > 15 || d[j] < -15) f = f "  FAIL, too far from the others" }
-			if (f) bad = 1; printf "%-9s %5.1f %5.1f (%+.0f %%)  %5.1f %5.1f (%+.0f %%)%s\n", v, plain[v 0], s[v 0] / n[v 0], d[0], plain[v 1], s[v 1] / n[v 1], d[1], f }
+			p = ""; for (j = 0; j < 2; j++) { k = v j; if (!(k in n)) continue; if (lo[k] < 30 || hi[k] > 90) f = "  FAIL, not within 30 to 90 h"; d[j] = (s[k] / s[o j] - 1) * 100; if (d[j] > 15 || d[j] < -15) f = f "  FAIL, too far from the others"; p = p sprintf("  %5.1f %5.1f (%+.0f %%)", plain[k], s[k] / n[k], d[j]) }
+			if (f) bad = 1; printf "%-9s%s%s\n", v, p, f }
 			exit bad || lost }' || F=1
 	grep -l "BALANCE FAIL" "$D"/* | sed -E 's/.*\//  FAIL: /'; [ $F = 0 ] && echo "ALL ${#C[@]} OK" || echo "NOT ALL OK"; exit $F
 fi

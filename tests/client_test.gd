@@ -471,6 +471,7 @@ func test_guess_covenant() -> void:
 	var had: Dictionary = w.st.storage.duplicate(); g._put(5, "refinery", Vector2i(40, 40), 0); g._put(6, "refinery", Vector2i(46, 40), 0); var b: Factory.B = w.fac.at(Vector2i(40, 40)); ok(b != null and Factory.given(b) and w.fac.at(Vector2i(46, 40)) == null and w.st.storage == had, "the one gift stands, no second, and nothing was paid: %s %s %s" % [b, w.fac.at(Vector2i(46, 40)), w.fac.can_place("refinery", Vector2i(40, 40))])
 	ok(w.may_build("refinery") and w.can_make("fuel") and not Data.knows(Data.RECIPES.fuel, w.st.techs), "it can do what it does"); w._on("badd", [4711, "refinery", Vector2i(40, 40), 0, 1.0, "", Factory.GIFT]); b = w.fac.at(Vector2i(40, 40)); ok(b.id == 4711 and Factory.given(b), "the host's"); g._gone(8, b); ok(w.st.storage == had, "taken down it gives nothing")
 	g._put(7, "belt1", Vector2i(50, 50), 0); ok(had.plate - w.st.storage.plate == 2 and w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 4}, "a stream costs double: %d" % (had.plate - w.st.storage.plate)); w.player.on = 9; w.player.seat = Sim.WALKS; ok(not w.may_build("refinery") and w.build_cost("refinery") == Data.BUILDINGS.refinery.cost, "on a deck no gift counts"); w.player.on = 0; w.player.seat = 0; ok(w.may_build("refinery") and w.build_cost("refinery").is_empty(), "on the ground it does"); w.st.gifts.belt1 = 1; ok(w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 2}, "less the gift")
+	w.st.gifts = {}; w._on("badd", [4712, "belt1", Vector2i(52, 50), 0, 40.0, "", ""]); w._on("badd", [4713, "belt2", Vector2i(53, 50), 0, 60.0, "", ""]); var over := range(3).map(func(i): return [Vector2i(52 + i, 50), 0]); ok(w.line_cost("belt2", over) == {plate = 2, gear = 4}, "over a slow stream only the difference, over its own kind nothing: %s" % w.line_cost("belt2", over))
 	ok(w.value("plate") == 1.25 and w.value("tooth") == 150.0, "prices"); Net.sim = sim; w.covenant = ""; leave(w)
 ## Under every covenant the market shows what the next one of it will bring, sold before or not.
 func test_market_covenant() -> void:
@@ -808,6 +809,16 @@ func test_lives() -> void:
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
 
+## Whoever opens a world under a name the garden remembers hears of the deed, after the world itself.
+func test_deed_heard() -> void:
+	var was: String = Net.my_name; var got := []; var hear := func(m: String, d: Variant): if m in ["welcome", "ach"]: got.append(m if m == "welcome" else d)
+	Net.my_name = "Ruth"; Net.message.connect(hear); ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); ok(got == ["welcome", "egg_name"], "in this order: %s" % [got])
+	Net.message.disconnect(hear); Net.stop(false); Net.my_name = was
+## The menu says Paused only while the world stands still.
+func test_pause_word() -> void:
+	var w := world(); var h: Node = w.hud; var head := func() -> Array: return h.win.find_children("*", "Label", true, false).map(func(l): return l.text)
+	h.open("pause"); ok("Menu" in head.call() and not "Paused" in head.call() and not Net.halt, "it goes on: %s" % [head.call()]); h.close(); h.pad_lost(); ok("Paused" in head.call() and Net.halt, "it stands still: %s" % [head.call()]); h.close(); ok(not Net.halt, "and goes on"); leave(w)
+
 # ---------------------------------------------------------------- wings
 func bird_(w: World, kind: String, at: Vector2) -> Sim.Ent:
 	var s: Sim = Net.sim; var e := s.spawn(kind, at); e.maxhp = 200.0; e.hp = 200.0; e.y = s.terrain.at(at).y; e.state = "idle"; for i in 120: if not w.ents.view.has(e.id): await frames(1)
@@ -859,7 +870,7 @@ func test_claws_seen() -> void:
 ## Benjamin drives, you ride along: offered, seated at once, carried without a tremble, and off with the speed of what carried you.
 func test_along_seen() -> void:
 	for k: String in Data.VILLAGE.seats: ok(EntView.SEATS.get(k, []).size() == Data.VILLAGE.seats[k] or k == "worm", "%s: a place for each of %d" % [k, Data.VILLAGE.seats[k]])
-	ok(EntView.SEATS.keys().all(func(k): return Data.VILLAGE.seats.has(k)) and Data.VILLAGE.seats.worm < Sim.BELLY, "and none that nobody may take"); ok(Voice._room(0, 7, 255) == 0 and Voice._room(0, 7, 2) == 0 and Voice._room(0, 7, 100) == 7 and Voice._room(3, 0, 0) == 3, "only a hull or a belly shuts sound in")
+	ok(EntView.SEATS.keys().all(func(k): return Data.VILLAGE.seats.has(k)) and Data.VILLAGE.seats.worm < Sim.BELLY, "and none that nobody may take"); ok(Voice._room(0, 7, 255) == 0 and Voice._room(0, 7, 2) == 0 and Voice._room(0, 7, 100) == 7 and Voice._room(3, 0, 0) == 3, "only a hull or a belly shuts sound in"); ok(Voice.with(3, 0, 0) == Voice.with(0, 3, 1) and Voice.with(0, 3, 100) != Voice.with(0, 3, 1) and Voice.with(0, 3, 255) == 0 and Voice.with(0, -3, 0) == 0, "a driver and their passenger are together, nobody else")
 	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); var cc := s.join(3, "Cy"); w.stat(2)
 	var until := func(k: Callable, most := 4.0) -> bool:
 		var e := now() + int(most * 1000.0); while not k.call() and now() < e: b.stamp = s.time; cc.stamp = s.time; await get_tree().process_frame

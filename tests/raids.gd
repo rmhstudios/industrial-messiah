@@ -126,7 +126,7 @@ func test_raid_allies() -> void:
 	# one who is struck down stays down, and whoever nobody loves is alone
 	q = siege_(3, 1, 5); s = q[0]; fight_(s); run(s, 25.0); ok(guards.call().is_empty(), "nobody loves you")
 	s = siege_(1, 2, 8)[0]; s.add_part("wrath", Kind_.new()); fight_(s); for i in 250: s.tick(); hold_(s)
-	var t := again_(s); ok(t.ents.values().all(func(e): return e.kind != "guard" and e.kind != "enemy"), "nobody of it is saved"); run(t, 3.0); ok(t.raid.is_empty(), "nor the raid")
+	var t := again_(s); ok(s.count_ents("guard") > 0 and t.count_ents("guard") == 0, "friends are not saved"); ok(t.raid.state == "fight" and not t.raid.has("helped"), "but the raid is, and asks them once more"); t.join(1, "A"); run(t, 1.1); ok(t.raid.has("helped"), "asked")
 ## Raiders, shields and friends together: never more than the messages hold. A raid finds room or waits.
 func test_raid_most() -> void:
 	for house in 4:
@@ -142,11 +142,11 @@ func test_raid_covers() -> void:
 	var at: Array = band_(s).filter(Raids.thing).map(func(e): return e.pos); run(s, 3.0); ok(band_(s).filter(Raids.thing).map(func(e): return e.pos) == at, "nobody pushes them"); for e in band_(s): if not Raids.thing(e): s.hurt_enemy(e, 1e9)
 	run(s, 1.1); if s.raid: for e in band_(s): if not Raids.thing(e): s.hurt_enemy(e, 1e9)
 	run(s, 1.1); ok(s.raid.is_empty() and s.raids_won == 2 and s.count_ents("enemy") == 0, "won with shields still standing: %s" % s.raid)
-## Saved and opened again in every state: never half a raid, and who waits for the night still does.
+## Saved and opened again in every state: it goes on, and who waits for the night still does.
 func test_raid_save() -> void:
 	for house in 4: for when in ["warn", "fight"]:
 		var s: Sim = siege_(house)[0]; if when == "fight": s.raid.t = 42.0; run(s, 1.1); fight_(s); run(s, 5.0)
-		ok(s.raid.state == when, when); var t := again_(s); t.raid_t = 1e9; t.join(1, "A"); run(t, 3.0); ok(t.raid.is_empty() and t.count_ents("enemy") == 0 and t.parts.votes.now() == null and t.raids_won == 1, "%s in %s: gone" % [Raids.R.way[house], when]); t.start_raid(house); ok(not t.raid.is_empty(), "and the next can come")
+		ok(s.raid.state == when, when); var t := again_(s); t.raid_t = 1e9; ok(t.raid == s.raid.merged({more = false}) and t.count_ents("enemy") == s.count_ents("enemy"), "%s in %s: as it was" % [Raids.R.way[house], when]); t.join(1, "A"); run(t, 3.0); ok(t.raid.get("state") == when and t.raid.style == s.raid.style and t.raids_won == 1, "and goes on"); ok((t.parts.votes.now() != null) == (s.parts.votes.now() != null), "a toll is asked for again"); t.parts.raids.end(false); ok(t.raid.is_empty() and t.count_ents("enemy") == 0, "and ends"); t.start_raid(house); ok(not t.raid.is_empty(), "and the next can come")
 	var s: Sim = calm_(1, 6)[0]; s.clock = 0.4; s.rep[1] = -40.0; s.parts.wrath.full_of[1] = 1000.0; s.raid_t = 0.0; run(s, 65.0); var w: Dictionary = s.parts.raids._wait; var t := again_(s); ok(w.has("t") and t.parts.raids._wait == w, "the wait is kept: %s" % w); t.join(1, "A"); t.clock = 0.85; run(t, 1.1); ok(t.raid.get("house", -1) == 1, "and ends")
 	t = again_(s); t.join(1, "A"); ok(t.parts.raids._wait.has("t"), "waits"); t.rep[1] = 0.0; run(t, 1.1); t.clock = 0.85; run(t, 3.0); ok(t.parts.raids._wait.is_empty() and t.raid.is_empty(), "whoever wins them over by nightfall is left alone")
 	for bad in [{wait = 3}, {wait = {}}, {wait = {house = 9}}, {wait = {house = "x", t = 1.0}}, {wait = {house = 1, t = NAN, scale = -3, share = "y"}}]: t.parts.raids.take(bad); var x: Dictionary = t.parts.raids._wait; ok(x.is_empty() or x.house == 1 and x.t == Raids.R.wait and x.scale == 0.1 and x.share == 1.0, "%s: %s" % [bad, x])

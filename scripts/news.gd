@@ -6,11 +6,6 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
-	["next", [
-		["Machines keep nothing back", "Choose another recipe or take one down, and all that was in it is in your stores, however full they are."],
-		["Watchmen fall one at a time", "A single blow or dart used to strike every watchman near the raider."],
-		["Two may press Deliver at once", "The second press used to fill the next contract in the list."],
-	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
@@ -64,6 +59,9 @@ const ALL := [
 		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
 		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
 		["A wellhouse leaves any number", "Type it beside the quick choices."],
+		["Machines keep nothing back", "Choose another recipe or take one down, and all that was in it is in your stores, however full they are."],
+		["Watchmen fall one at a time", "A single blow or dart used to strike every watchman near the raider."],
+		["Two may press Deliver at once", "The second press used to fill the next contract in the list."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

@@ -8,6 +8,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["Songs with words", "In the Aramaic of Daniel: one by night, one for a great rank."],
+		["Prayer before a raid", "Kneel at home for 8 seconds after the horn. You take less harm and strike harder until the raid is over, and more so with friends."],
+		["The sword of light", "Look at an enemy and press F4. It costs 10 refined manna, but the first after a prayer is free."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

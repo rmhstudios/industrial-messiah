@@ -1,0 +1,26 @@
+extends "res://tests/cockpit_test.gd"
+## What the player sees and presses of the prayer and the sword of light. Run by tests/client.gd, see client_test.gd for how a world is made.
+
+func _toasts(w: World) -> Array: return w.hud.find_children("*", "Label", true, false).map(func(l): return l.text)
+## A raider who stands still ten metres in front of the eyes.
+func _before(r: Dictionary, sub := "raider", far := 10.0) -> Sim.Ent:
+	var p: Player = r.p; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = 0.0; var e: Sim.Ent = r.s.spawn("enemy", p.p2() + Vector2(0, -far), sub); e.house = 0; e.maxhp = 1e4 if sub == "champion" else 60.0; e.hp = e.maxhp; e.state = "stagger"; e.t = -1e6; r.go.call(0.4)
+	var at: Vector3 = r.w.terrain.at(e.pos) + Vector3.UP; var o: Vector3 = p.cam.global_position; p.pitch = atan2(at.y - o.y, Vector2(at.x - o.x, at.z - o.z).length()); r.go.call(0.1); return e
+func test_prayer_seen() -> void:
+	var r: Dictionary = await _rest(["Ada", "Ben"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var P: Prayer = s.parts.prayer; r.go.call(0.6); ok(f.praying() == 0 and not f._rings[0].visible and f.might() == 1.0, "nobody prays")
+	s.raid = {house = 0, state = "warn", t = 45.0, ang = 0.0, budget = 5.0, n = 0, band = 1, style = "plain"}; r.go.call(0.8); ok(f.open > 40.0 and "pray" in f.tip(), "one can: %s" % f.tip()); ok(_toasts(w).any(func(t): return "Kneel at home" in t), "and is told")
+	r.key.call(KEY_ALT, true); r.go.call(1.5); ok(w.player.anim & 31 == 15 and f.praying() == 1 and f._rings[0].visible, "kneeling: %d, %d" % [w.player.anim & 31, f.praying()])
+	s.players[2].pos = s.players[1].pos + Vector3(2, 0, 0); s.players[2].anim = 15; r.go.call(1.6); ok(f.praying() == 2 and f._groups.size() == 1 and f._groups[0].n == 2, "two in one ring: %d, %d" % [f.praying(), f._groups.size()])
+	r.go.call(6.5); ok(P.has(s.players[1]) and f.blessed(), "heard"); ok(absf(f.might() - P.might(s.players[1])) < 0.001, "both sides count the same: %.2f %.2f" % [f.might(), P.might(s.players[1])]); ok(_toasts(w).any(func(t): return "prayer is heard" in t), "told so")
+	r.key.call(KEY_ALT, false); s.players[2].anim = 0; r.go.call(3.0); ok(f.praying() == 0 and not f._rings[0].visible, "risen, and the light is gone"); ok(not "pray" in f.tip(), "nothing more to ask"); s.raid = {}; r.go.call(0.8); ok(not f.blessed() and f.might() == 1.0, "over"); _leave(r)
+func test_sword_called() -> void:
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var p: Player = r.p; p.weapon = 1; s.storage.refined = 25; r.go.call(0.6); ok(f.aimed().is_empty() and f.tip() == "", "nobody there"); r.key.call(KEY_F4, true); r.key.call(KEY_F4, false); r.go.call(0.1); ok(_toasts(w).has(Prayer.NO_FOE), "and it says so")
+	var e := _before(r); ok(f.aimed().get("id", 0) == e.id and "10 refined manna" in f.tip(), "he is aimed at: %s" % f.tip()); r.key.call(KEY_F4, true); r.key.call(KEY_F4, false); ok(f._fall.size() == 1, "at once, before the host says so"); r.go.call(0.3); ok(f._blades[0].visible and f._fall.size() == 1 and s.storage.refined == 15, "one sword, paid: %d" % s.storage.refined)
+	r.go.call(0.6); ok(f._fall.size() == 1 and f._fall[0].hit, "it struck"); ok(not s.ents.has(e.id) and not w.ents.view.has(e.id), "down"); r.go.call(1.6); ok(not f._blades[0].visible and f._fall.is_empty(), "and gone as it came"); e = _before(r); r.key.call(KEY_F4, true); r.key.call(KEY_F4, false); r.go.call(0.3); ok(s.ents.has(e.id) and f._fall.is_empty() and s.storage.refined == 15, "it rests"); ok(f.ready_in > 20.0 and " s" in f.tip(), "for so long: %s" % f.tip())
+	s.parts.prayer.rest.clear(); s.storage.refined = 3; r.go.call(0.8); ok(f.ready_in == 0.0, "ready"); r.key.call(KEY_F4, true); r.key.call(KEY_F4, false); r.go.call(0.3); ok(f._fall.is_empty() and s.ents.has(e.id), "too little manna"); ok(_toasts(w).any(func(t): return "Needs" in t), "and why")
+	s.storage.refined = 100; r.go.call(0.8); w.hud.open("map"); r.go.call(0.1); r.key.call(KEY_F4, true); r.key.call(KEY_F4, false); r.go.call(0.1); ok(f._fall.is_empty(), "not from behind a window"); w.hud.close(); r.go.call(0.1)
+	f.on("sword_no", e.id); f._call(e.id, e.pos, true); f.on("sword_no", e.id); ok(f._fall.is_empty(), "the host said no: it never was"); f.on("sword", [e.id, e.pos, 2, false]); r.go.call(0.2); ok(f._fall.size() == 1, "one of a friend"); _leave(r)
+## On a controller the button that takes down does it while a blade is in hand and somebody is there, and is itself otherwise.
+func test_sword_pad() -> void:
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var f = w.feature("prayer"); var p: Player = r.p; p.weapon = 1; s.storage.refined = 50; var was: bool = Pad.on; Pad.on = true; r.go.call(0.6); p.command("remove"); ok(p.removing and f._fall.is_empty(), "nobody there: it takes down"); p.command("remove"); ok(not p.removing, "and back")
+	var e := _before(r); p.command("remove"); ok(f._fall.size() == 1 and not p.removing, "the sword"); r.go.call(1.0); ok(not s.ents.has(e.id), "it fell"); p.weapon = 0; e = _before(r); f.ready_in = 0.0; p.command("remove"); ok(p.removing, "with empty hands it takes down"); Pad.on = was; _leave(r)

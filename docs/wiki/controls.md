@@ -101,6 +101,7 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | N or the first side button of the mouse (hold) | talk |
 | K | tongue of angels |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
+| F4 | [sword of light](prayer-and-sword.md#the-sword-of-light) on the enemy you look at |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
 | 8 | the [damage report](raids.md#what-they-broke) |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
@@ -169,7 +170,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 | RB + left stick press | kneel |
 | LB | build |
 | D-pad up, down | camera closer, farther. Closest is first person |
-| D-pad left | take down |
+| D-pad left | take down. With a blade in hand and an enemy in view: [sword of light](prayer-and-sword.md#the-sword-of-light) |
 | D-pad right | halo |
 | Menu | pause |
 

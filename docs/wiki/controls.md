@@ -1,4 +1,4 @@
-<!-- from: scripts/client/features/clear.gd scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.

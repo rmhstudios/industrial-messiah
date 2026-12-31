@@ -1,2 +1,0 @@
-One list of orders for many chariots
-In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share.

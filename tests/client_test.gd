@@ -292,6 +292,7 @@ func test_news() -> void:
 	const D := "user://some_news"; DirAccess.make_dir_recursive_absolute(D); var put := func(n: String, s: String): var f := FileAccess.open(D + "/" + n, FileAccess.WRITE); f.store_string(s); f.close()
 	var a := [["1.0.0", [["Old", ""]]]]; ok(News.rows(a, "1.0.1", D) == a and News.rows(a, "1.0.1", "res://none") == a, "a version without news has no row"); put.call("wine.txt", "Wine\nIt keeps.\n"); put.call("bread.txt", "Bread\n")
 	var n := [["Bread", ""], ["Wine", "It keeps."]]; ok(News.rows(a, "1.0.0", D) == [["next", n], a[0]], "what is not out yet: %s" % [News.rows(a, "1.0.0", D)]); ok(News.rows(a, "1.0.1", D) == [["1.0.1", n], a[0]], "raising the number is enough")
+	ok(News.rows([["next", [["Map", ""]]], a[0]], "1.0.0", D) == [["next", n + [["Map", ""]]], a[0]], "with those from the script")
 	for f in DirAccess.get_files_at(D): DirAccess.remove_absolute(D + "/" + f)
 	DirAccess.remove_absolute(D)
 	var first := "news" if News.rows().any(func(q): return q[0] == Data.VERSION) else "home"

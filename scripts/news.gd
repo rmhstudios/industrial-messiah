@@ -24,6 +24,7 @@ const ALL := [
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
 		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
+		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],
 	]],
 	["0.6.1", [
 		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],

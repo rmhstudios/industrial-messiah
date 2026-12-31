@@ -331,6 +331,29 @@ A player's own worlds, not those above. They live on this computer, and `scripts
 
 Whoever wants to land waits up to 4 s for the site to say whether there is a newer one (`Cloud.LOOK`). After that the save here is opened. A dedicated server, `--nosave`, worlds of the title and online worlds have nothing to do with it. Whoever signs in gets all the worlds of this computer sent up, one after the other (`Cloud._gather`).
 
+## Ships between gardens
+
+The site's half of the contract is `docs/harbours.md` in its repository, with all calls and codes. Change both together. `scripts/sim/parts/harbour.gd` decides, `scripts/ships.gd` asks, one question at a time: every 30 s, every 6 s while somebody stands at the harbour, and at once when there is something to say.
+
+**Rule: goods are in one save or on one ship.** The site and a save cannot be written in one moment, so there is an order:
+
+1. What goes away leaves `storage` and becomes a row in `say`, in the same moment. Each such change raises `serial`.
+2. `Ships` speaks a word only when a save has its `serial` (`kept`). `Net.saving` says which one goes into a save, `Net.saved` that it is on the disk. In an online world the save has to be on the site as well (`Online.owes`), because the next host opens it from there.
+3. The same word may be said any number of times. A ship has an id that we drew, an answer names the `rev` it answers. After a crash the save still has the word and it is said again.
+4. What comes home is put into `storage` or `lying` and noted in `landed`, in the same moment. Once a save has that, the site is told and forgets the ship.
+
+`hear` takes the site's whole word every time and works out what is new, so a lost answer needs no care. What is set aside for an offer (`aside`) comes back when the terms were changed, the ship turned round, or the site knows nothing of it any more.
+
+| What happens | What it does |
+|---|---|
+| A copy of a world is played elsewhere, or put online | `settle` draws a new harbour, and words that were not yet spoken give back their goods |
+| An older save is opened | The site still has what sailed after it. Goods loaded since then are in the stores and on the ship: that is a cheat we live with, as with any older save |
+| Another machine takes over an online world | It opens the harbour with its own `epoch`. The site refuses the one before |
+| The site is away or older than this | The window says so, the words wait |
+| The friend's game sends nonsense | `_read` keeps only what we know, in numbers that can be |
+
+What a friend is told of us (`about`): rank, what comes ashore in a minute and which goods we can use.
+
 ## Testing
 
 `tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`. `KBIT=256` makes the line of every client that narrow, each way, with a queue of `QUEUE` (300) ms.
@@ -339,7 +362,7 @@ Whoever wants to land waits up to 4 s for the site to say whether there is a new
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
 - `tests/flood.sh`: four crews go over into the next garden with real games. A host with two guests on a bad line, the same with one who is killed, one who comes late and one who stands still, a dedicated server that is empty for a moment and started again afterwards, and a host alone. And a host that is killed between the landing and its own new world: what was done until the door shut is kept. All others must stand in the same new world without a menu, and the old one must still open.
-- `tests/online.sh [scene ...]`: real games against a stand-in for the site and its crossing (`tests/online.py`), which keeps to the same rules about hosts and epochs. Three leave one after the other, a host is killed, one sleeps too long, the site is away, and two find each other only through the crossing. It measures how long nobody could play.
+- `tests/online.sh [scene ...]`: real games against a stand-in for the site and its crossing (`tests/online.py`), which keeps to the same rules about hosts and epochs. Three leave one after the other, a host is killed, one sleeps too long, the site is away, and two find each other only through the crossing. `ships`: two gardens trade, an answer is lost, a game is killed in the middle, and all goods are counted. It measures how long nobody could play.
 - `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. In simulated time: every picture is 1/60 s however long it takes, the two real games take turns, one picture each, and the word that passes the turn carries the clock (`Net.clock`). What one sends is at the other in the same picture every time, and an answer takes three of them, 50 ms, so what has to be there at once cannot have waited for the host. So a scene hardly depends on how quick the machine is or which scene came before it, and a pair of games plays many. See `tests/crew_pair.gd`. ENet has the engine's clock and cannot be simulated: with `LAG` the two run side by side on the clock of the wall, and `still`, which is about ENet's patience, always does. Anything that two people do to each other or play together gets a scene. `naming`: both ask for the name of the same beast in the same moment. `helper`: a tame one while its person rides, is carried and falls. `flood`: the whole end of a garden by keys and mouse, from the table to what stands in the next one. What a scene can do: `tests/crew_bot.gd`. The scene `deck` compares where somebody walks on the Behemoth with where the host shows them at the same moment of their clock: at most 0.3 m apart, and whoever stands does not move at all. Two things it counts by themselves. In the 0.2 s after somebody got on they can be up to 1 m apart, because each machine has the hull at another moment of its way. And where one of the two machines falls silent for a third of a second, the other lets the person go on for up to 0.25 s and slides them back: about a metre after 0.35 s, 5 m at the 40 m/s of a wheel of eyes. Such pictures have limits of their own, and there may only be few of them (`CrewScene.silences`).
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.

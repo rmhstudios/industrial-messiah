@@ -68,6 +68,7 @@ Some research opens a tier. Raise what stands with the [trowel](tiers.md).
 | 3 | **Fast streams** | 6,500 | 80 gearset | Fast stream. 300 items a minute. |
 | 4 | **Pots of manna** | 12,000 | 150 refined manna, 200 iron plate | Pot of manna. Pots of manna: the export standard. |
 | 4 | **Fireforged steel** | 14,000 | 300 iron plate, 200 manna residue | Fireforged steel, Brass fittings. Residue has a use after all. |
+| 4 | **Ships of Tarshish** | 14,000 | 200 iron plate, 60 gearset | Harbour. A harbour, for trade with the gardens of friends. |
 | 4 | **Olive groves** | 16,000 | 200 water, 200 iron plate | Olive grove |
 | 4 | **Electronics** | 18,000 | 300 copper wire, 150 glass | Circuit |
 | 5 | **Palm catapult** | 12,000 | 100 gearset | Palm catapult. Public transport. |

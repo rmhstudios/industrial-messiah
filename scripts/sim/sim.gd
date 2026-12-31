@@ -81,6 +81,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	flood = "res://scripts/sim/parts/flood.gd",
 	dev = "res://scripts/sim/parts/dev.gd",
 	caravan = "res://scripts/sim/parts/caravan.gd",
+	harbour = "res://scripts/sim/parts/harbour.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
@@ -262,15 +263,20 @@ func extract(p: Vector2, want: float, radius: float) -> float:
 	var n := spice.take(p, want, radius); if n > 0.0: stats.extracted = spice.extracted
 	return n
 
+## What there is of something to build, learn and make with: the stores, and what friends sent.
+func stock(item: String) -> int: return storage.get(item, 0) + parts.harbour.yard.get(item, 0)
+func stocks() -> Dictionary:
+	var d := storage.duplicate(); for k in parts.harbour.yard: d[k] = stock(k)
+	return d
 func can_afford(items: Dictionary, solars := 0.0) -> bool:
 	if parts.dev.gratis(): return true
 	if credits < solars: return false
-	for k in items: if storage.get(k, 0) < items[k]: return false
+	for k in items: if stock(k) < items[k]: return false
 	return true
 func pay(items: Dictionary, solars := 0.0) -> void:
 	if parts.dev.gratis(): return
 	credits -= solars
-	for k in items: storage[k] -= items[k]
+	for k in items: storage[k] = storage.get(k, 0) - (items[k] - parts.harbour.spend(k, items[k]))   # what friends sent goes first
 func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew)
 func tech_cost(id: String) -> float: return Data.tech_cost(id, crew) * mod("research")
 ## What the crew pays to build one.
@@ -490,7 +496,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"filter":
 			var b: Factory.B = fac.all.get(a[0]); if b and fac.ask_filter(b, a[1]): _upd(b, p)
 		"rotate":
-			var b: Factory.B = fac.all.get(a[0]); if b and b.type not in ["hub", "hatch"]: fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); if b and Factory.turns(b): fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])
 		"psalm": _psalm(p, str(a[0]))
 		"use": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "station" and Factory.gap(b, p.p2()) < 26.0: b.timer = 5.0   # somebody works at it, for everyone to see

@@ -899,7 +899,9 @@ func _map(c: Control) -> void:
 	for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep grass", UI.WATER]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
 	for f: Feature in w.features.values(): f.map_side(v)
+var _named: Array[Rect2] = []   ## where names stand on the map. Zoomed out, one that would lie on another is left out
 func _draw_map(m: Control) -> void:
+	_named.clear()
 	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / SHEET); lm.set_shader_parameter("span", 600.0 / SHEET / map_zoom); var k := SCALE; var P := on_sheet
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
@@ -925,7 +927,12 @@ func _touch_map(e: InputEvent, m: Control) -> void:
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	px = roundi(px / clampf(map_zoom, 0.6, 1.0))   # still to be read when the whole land is on it
-	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	var fo := UI.font("body", 600, 1); var long := fo.get_string_size(s, 0, -1, px).x; var o := at + Vector2(-long * 0.5, px * 0.36)
+	if map_zoom < 0.8:
+		var room := Rect2(o - Vector2(2, px * 0.8), Vector2(long + 4, px * 1.05))
+		if _named.any(func(q: Rect2) -> bool: return q.intersects(room)): return
+		_named.append(room)
+	m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func redo_settings() -> void: _rebuild()
 func _preset(i: int, host) -> void:

@@ -66,8 +66,8 @@ Some goods have a use that the table does not show:
 | Honey | 7 | 150 |  | Beehives | honey cake |
 | Milk | 5 | 150 |  | Sheepfold | honey cake |
 | Bread | 5 | 180 |  | House of bread | honey cake |
-| Wine | 11 | 180 |  | House of bread |  |
-| Honey cake | 30 | 180 |  | House of bread |  |
+| Wine | 12 | 180 |  | House of bread |  |
+| Honey cake | 32 | 180 |  | House of bread |  |
 
 <!-- /data -->
 

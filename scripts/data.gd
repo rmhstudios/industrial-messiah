@@ -324,8 +324,8 @@ const ITEMS := {
 	honey = {name = "Honey", value = 7.0, depth = 150.0, color = Color("ffb020"), stack = 100},
 	milk = {name = "Milk", value = 5.0, depth = 150.0, color = Color("fff8ea"), stack = 100},
 	bread = {name = "Bread", value = 5.0, depth = 180.0, color = Color("d89a58"), stack = 100},
-	wine = {name = "Wine", value = 11.0, depth = 180.0, color = Color("b03a68"), stack = 100},
-	cake = {name = "Honey cake", value = 30.0, depth = 180.0, color = Color("f4b866"), stack = 100},
+	wine = {name = "Wine", value = 12.0, depth = 180.0, color = Color("b03a68"), stack = 100},
+	cake = {name = "Honey cake", value = 32.0, depth = 180.0, color = Color("f4b866"), stack = 100},
 }
 
 ## time in seconds for one craft at speed 1.

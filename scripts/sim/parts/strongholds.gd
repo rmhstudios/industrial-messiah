@@ -305,7 +305,7 @@ func _break(h: Camp, p: Sim.P) -> void:
 	h.ever = true; s.parts.writings.field(h.q.field); s.refund(got); s.stats.camps = s.stats.get("camps", 0) + 1; var who: String = "the squatters" if h.q.kind == SQUATTERS else "the " + Data.HOUSES[h.q.house].name
 	s.toast("%s drove out %s%s" % [p.name, who, ": " + ", ".join(got.keys().map(func(k): return "%s %s" % [Data.fmt(got[k]), Data.ITEMS[k].name.to_lower()])) if got else ""], "good"); s.fx("banner", s.terrain.at(h.q.at), h.q.id)
 	if h.q.kind == SQUATTERS: s.happen("squatters", p.name)
-	else: s.happen("stronghold", p.name, [h.q.house]); s.parts.wrath.stronghold(h.q.house, h.q.at)
+	else: s.happen("stronghold", p.name, [h.q.house]); s.parts.wrath.stronghold(h.q.house, h.q.at); s.parts.bearer.lay(h.q.house, h.q.at)
 
 # ---------------------------------------------------------------- spoils
 ## An enemy has fallen, whoever did it. Its own dice, so that nothing else in the world falls otherwise.

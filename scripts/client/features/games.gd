@@ -31,6 +31,8 @@ func still() -> bool: return now.get("phase", "") == "set" and now.id != "hide" 
 func hidden(id: int) -> bool: return now.get("id", "") == "hide" and now.phase in ["set", "run"] and id != w.my_id and not id in now.seeker and not _got.has(id) and now.who.any(func(q): return q[0] == id)
 ## You and somebody else are in it of your own will, so what you do to each other is fair. The mirror of Games.both.
 func both(id: int) -> bool: return playing() and now.who.any(func(q): return q[0] == id)
+## May you strike them with a blade? The mirror of Games.foes.
+func foes(_q: int) -> bool: return false
 func seeks() -> bool: return playing() and w.my_id in now.seeker
 ## Where to, instead of the next step of the guide.
 func goal() -> Array: return [_at[_times.size()], "Gate", 6.0] if playing() and now.id == "race" and _times.size() < _at.size() else []

@@ -6,6 +6,12 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],
+		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
+		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
+		["A damage report", "After a raid you read what broke and what it costs. The map shows where, and nothing is forgotten."],
+	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],

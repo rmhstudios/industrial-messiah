@@ -30,7 +30,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			if _holder(t.id): _hand(_holder(t.id), 0)
 			list.erase(t); s.toast("%s erased the tablet %s" % [p.name, t.name.replace("{", "(").replace("}", ")")]); _tell()
 		"tablet_lay":
-			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < Pattern.WAYS: _order(p, _find(a), a[1], a[2])
+			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < Pattern.WAYS: _order(p, _find(a), a[1], a[2], a.size() > 3 and a[3] is bool and a[3])
 			else: _refuse(p, a)
 		"tablet_back": _back(p)
 		"tablet_kneel": var t := _find(a); if t and not t.whole and _afoot(p): _knelt[p.peer] = [t.id, s.time]
@@ -88,16 +88,20 @@ func _add(t: Dictionary, by: String, own := "") -> void:
 ## Who asked shows it already as laid, so they are always told when it will not be. short: what the stores lack for it.
 func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
-func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int) -> void:
+## later: as a plan, see the part `plans`. That one costs nothing yet.
+func _order(p: Sim.P, head: Dictionary, corner: Vector2i, way: int, later := false) -> void:
 	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, way]); return
 	var t: Dictionary = Pattern.way(Pattern.unpack(_raw(head), true)[0], way)
-	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j); s.parts.undo.laying(p, j)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, way], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}, paid = {}}; jobs.append(j)
+	if later: j.later = true; j.size = t.size; j.title = head.name
+	else: s.parts.undo.laying(p, j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
 func _ask(j: Dictionary, us: int) -> void:
 	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
 	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
-	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); var fit := Pattern.pick(rows, states, s.techs, s.storage, _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
+	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); if j.has("later") and free: jobs.erase(j); s.parts.plans.begin(j); return
+	var fit := Pattern.pick(rows, states, s.techs, s.storage, _price); var cost: Dictionary = fit[0]; var tiers: PackedByteArray = fit[1]; var short := {}
 	for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
 	if free == 0 or short:
 		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
@@ -121,11 +125,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		var r: Array = j.rows[j.at]; j.at += 1
 		var k := [r[0], r[5]]
 		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.refund(j.price[k]); j.left += 1; continue
-		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id); j.paid[b.id] = k
-		if r[5] > 1: s.fac.refit(b, r[5]); higher.append([b.id, r[5]])
-		if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
-		elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
-		if r[4] != "": s.fac.set_filter(b, r[4])
+		var b := stand(r); j.ids.append(b.id); j.paid[b.id] = k; if r[5] > 1: higher.append([b.id, r[5]])
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b
 		else: s._built(b, false)
@@ -137,6 +137,13 @@ func _lay(j: Dictionary, n: int) -> int:
 	if j.ids: last[j.name] = {ids = j.ids, until = s.time + Data.TABLET.back, price = j.price, paid = j.paid}
 	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids), j.ids.size()])
 	return n
+## One piece, [type, tile, rot, recipe, filter, tier], paid for and with room to stand. Nobody is told of it yet.
+func stand(r: Array) -> Factory.B:
+	var b := s.fac.add(r[0], r[1], r[2]); if r[5] > 1: s.fac.refit(b, r[5])
+	if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
+	elif Data.RECIPES.get(r[3], {}).has("of"): s.fac.set_recipe(b, Data.RECIPES[r[3]].of)   # a writing that is not known here: the usual way
+	if r[4] != "": s.fac.set_filter(b, r[4])
+	return b
 func _laid(j: Dictionary, n: int, left: int) -> void:
 	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)
 func _dearest(ids: Array) -> String:

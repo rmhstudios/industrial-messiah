@@ -6,7 +6,7 @@
 # Merge main into the branch first. The line is about these very files, and any other ones are tested again on main.
 cd "$(dirname "$0")/.."; export GODOT=${GODOT:-godot}; CORES=${CORES:-$(nproc 2> /dev/null || sysctl -n hw.ncpu)}; T0=$SECONDS; KEEP=$(git rev-parse --path-format=absolute --git-common-dir)/tested; mkdir -p "$KEEP"
 # --part 2/5: the second of five shares of all of them, about the same work in each, for as many machines. Only all shares together are all. The pull request is not told.
-# A suite that has passed on this machine with the same files is not run again. FORCE=1 runs it all the same.
+# A suite that has passed with the same files, on this machine or in a green run of main, is not run again. FORCE=1 runs it all the same.
 # name | cores it keeps busy | seconds of work on GitHub's machines, only to share them out | what is run | which files it looks at besides those of the tests, see `files`. Empty: everything but words and pictures for people.
 # Those with "all" measure time and have the machine to themselves. The longest first, so that none is left alone at the end.
 RULES='scripts native project.godot :!scripts/client :!scripts/rt'
@@ -41,13 +41,23 @@ dye|1|52|tests/dye.sh|"
 rules() { local -a w; read -ra w <<< "$RULES"; [ -z "$(git status --porcelain -- "${w[@]}")" ] && git ls-files -s -- "${w[@]}" | git hash-object --stdin; }
 waived() { local h; h=$(rules) && [ -f tests/waived ] && grep -qxF "$1 $h" tests/waived; } # SUITE
 # What git calls the files a suite looks at, all together. Nothing if one of them has been changed since the last commit.
-files() { # COMMAND PATHS
+files() { # COMMAND PATHS [INDEX]: that of another commit, and then what is on the disk does not matter
 	local -a w=() v; read -ra w <<< "${2:-. :!docs :!*.md :!.github :!media :!tools :!tests}"
 	read -ra v <<< "tests/*.gd tests/*.py tests/crew tests/data tools/lag_proxy.py scripts/client/player.gd $(grep -oE 'tests/[a-z]+\.sh' <<< "$1" | xargs)"
-	[ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
+	[ -n "${3:-}" ] || [ -z "$(git status --porcelain -- "${w[@]}"; git status --porcelain -- "${v[@]}")" ] || return
+	[ -z "${3:-}" ] || local -x GIT_INDEX_FILE=$3
 	{ git ls-files -s -- "${w[@]}"; git ls-files -s -- "${v[@]}"; echo "$1"; "$GODOT" --version; } | git hash-object --stdin; }
+# Marks for the suites that the last green runs of main went through, as if they had passed here. Not what was waived there, or run in another way. Offline there are none.
+main_passed() {
+	local c n x w i=$D/index r; local -a p; read -ra p <<< "$RULES"; git fetch -q origin main 2> /dev/null || return
+	for c in $(gh api "repos/$(repo)/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=3" --jq '.workflow_runs[].head_sha' 2> /dev/null); do
+		GIT_INDEX_FILE=$i git read-tree "$c" 2> /dev/null || continue; r=$(GIT_INDEX_FILE=$i git ls-files -s -- "${p[@]}" | git hash-object --stdin)
+		git show "$c:tests/all.sh" > "$D/theirs"; git show "$c:tests/waived" > "$D/waived" 2> /dev/null
+		while IFS='|' read -r n _ _ x w; do ! grep -qxF "$n $r" "$D/waived" && grep -qF "|$x|" "$D/theirs" && touch "$KEEP/$n-$(files "$x" "$w" "$i")"; done <<< "$SUITES"
+	done; }
+repo() { git remote get-url origin | sed -E 's#(\.git)?/?$##; s#.*[:/]([^/]+/[^/]+)$#\1#'; }
 say() { # passed|running|failed TEXT: one line in the pull request, for tools/ci/tested.sh. Without one, or before this commit is pushed, nothing happens
-	local r h n; r=$(git remote get-url origin | sed -E 's#(\.git)?/?$##; s#.*[:/]([^/]+/[^/]+)$#\1#'); h=$(git rev-parse HEAD)
+	local r h n; r=$(repo); h=$(git rev-parse HEAD)
 	n=$(gh api "repos/$r/pulls?state=all&head=${r%/*}:$(git branch --show-current)&per_page=1" --jq ".[] | select(.head.sha == \"$h\") | .number" 2> /dev/null); [ -n "$n" ] || return 1
 	gh api "repos/$r/pulls/$n" --jq '.body // ""' | tr -d '\r' | sed '/^Tests: .* on `[0-9a-f]*`$/d' > "$KEEP/body" && [ -z "$(tail -n 1 "$KEEP/body")" ] || echo >> "$KEEP/body"
 	echo "Tests: $1, $2, on \`$TREE\`" >> "$KEEP/body"; gh api -X PATCH "repos/$r/pulls/$n" -F body=@"$KEEP/body" > /dev/null 2>&1; }
@@ -64,6 +74,7 @@ if [ "$1" = --part ]; then
 fi
 [ $# != 0 ] || ! clean || { WHOLE=1; say running "since $(date -u +%H:%M) UTC"; }
 for n in "$@"; do grep -q "^$n|" <<< "$SUITES" || { echo "No suite $n. There are: $(cut -d '|' -f 1 <<< "$SUITES" | xargs)"; exit 1; }; done
+[ -n "${FORCE:-}" ] || [ $# != 0 ] || main_passed
 free=$CORES; port=26000; R=0; BAD=; declare -A NEED; declare -A SEEN; todo=(); N=0; OUT=
 while IFS='|' read -r n c _ x w; do
 	[ $# = 0 ] || [[ " $* " == *" $n "* ]] || continue

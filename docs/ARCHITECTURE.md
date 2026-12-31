@@ -498,7 +498,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 |---|---|
 | No line, GitHub does not answer, the line is cut | Five tries without a byte, then again in an hour. What has come is kept, also when the game ends |
 | The file is not what GitHub says it is | Thrown away. The next start of the game tries again |
-| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. The menu says *Get* |
+| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. What the system still holds after a minute goes at the next look. The menu says *Get* |
 | The folder may not be written, or macOS runs the app from a hidden copy (`AppTranslocation`) | Nothing is loaded. The menu says *Get* and opens the page |
 | Disk nearly full | Three times the size has to be free, else nothing is loaded |
 | Another game or server runs from the same folder | No swap: it would read its new `.pck` at the old places. The next start tries again |

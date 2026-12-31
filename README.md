@@ -44,7 +44,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Ctrl | dash, also in the air. Dashes and second jumps share three charges of stamina, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
-| 6 | what only your weapon can | | |
+| 6 | what only your weapon can | F4 | the wiki, on what you look at |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |

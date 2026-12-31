@@ -9,7 +9,9 @@ const SHOWN := 5   ## the menu has a tab for so many
 const ALL := [
 	["next", [
 		["A camera for pictures", "Key 9, or Camera in the journal. Fly free of your body and choose hour, lens, focus and blur. F12 saves only the view. Alone, the world waits."],
+		["Choose what the map shows", "Every kind of building has its colour. Streams, tracks, defences, names and idle machines each have a switch."],
 		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
+		["The wiki in the game", "F4 opens the page about what you look at, hold or have open. Search all pages, also without the internet. It is on the title screen too."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [

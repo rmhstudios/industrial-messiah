@@ -3294,3 +3294,29 @@ func test_recipes_page() -> void:
 	e.text_changed.emit("x"); await frames(2); ok(says.call().is_empty(), "nothing for nonsense"); e.text_changed.emit("90"); w.st.psalms = {labour = 10}; w.st.techs = w.st.techs.duplicate(); var fast: float = Data.psalm(w.st.psalms, "labour"); for q in h.live: q.call()
 	await frames(2); ok("%d Refiner's fire" % ceili(3.0 / fast - 0.0001) in says.call(), "faster machines, fewer of them (%s): %s" % [fast, says.call()]); f.ask("shroud"); await frames(3); w.st.psalms = {labour = 20}; for q in h.live: q.call()
 	ok(f._page.find_children("*", "LineEdit", true, false).filter(func(q): return q.is_visible_in_tree()).is_empty() and f._page.find_children("*", "Label", true, false).any(func(l): return "duelist" in l.text), "what the fallen leave is not reckoned"); f.ask("motor"); await frames(3); ok(f.item == "motor" and h.win == win, "another good in the open book"); f.ask(); ok(h.win == null, "and closed"); leave(w)
+## The wiki in its window: every page fits, links and the way back, a search that leads to the place, spoilers only when asked for.
+func test_wiki_window() -> void:
+	var was := WikiView.here; WikiView.here = ["getting-started", "", ""]; WikiView.past = []; var w := world(); await frames(3); var h = w.hud; var f = w.feature("wiki"); f.command("wiki"); await frames(2); var v: WikiView = f.view; ok(h.tab == "wiki" and v._name.text == "Getting started", "the key opens it")
+	var made := func(n := 6) -> void:
+		while v._jobs: v._jobs.pop_front().call()
+		await frames(n)
+	for g in Wiki.groups():
+		for id: String in g[1]: v.go(id); await made.call(2); ok(v._name.text == Wiki.page(id).title and v._body.get_combined_minimum_size().x <= WikiView.PAGE + 0.5 and v._lower.get_child_count() > 3, "%s fits: %s" % [id, v._body.get_combined_minimum_size()])
+	v.go("combat"); await made.call(); v._follow("factory.md#power"); await made.call(); var sees := func(t: String) -> bool: return v._body.find_children("*", "Label", true, false).any(func(l): return l.text == t and v._page.get_global_rect().encloses(l.get_global_rect()))
+	ok(v._name.text == "Factory" and sees.call("Power") and v._body.modulate.a == 1.0, "a link leads to the heading"); v.back(); await made.call(); ok(v._name.text == "Combat", "and back")
+	v.go("buildings", "faith", "Palm catapult"); var tick := 0; while not v._seen and tick < 200: tick += 1; await frames(1)
+	var line: Control = v._to; var y := line.global_position.y; ok(v._jobs.size() > 0 and v._page.get_global_rect().encloses(line.get_global_rect()), "the row shows before the page is complete"); while v._jobs or v._wait: await frames(1); ok(absf(line.global_position.y - y) < 1.5, "nothing moves while the page grows above: %s" % [line.global_position.y - y])
+	await frames(3); ok(absf(line.global_position.y - y) < 1.5 and v._upper.get_parent() == v._body and v._page.scroll_vertical > 3000, "nor after: %s %s" % [line.global_position.y - y, v._page.scroll_vertical])
+	v._look("whelk pump glass"); ok(not v._side.get_children().is_empty() and v._side.get_child(0) is Button, "found"); v._first(); await made.call(); ok(v._page.scroll_vertical > 0 or WikiView.here[1] == "", "its place: %s" % [WikiView.here]); v._look("xyzzy"); ok(v._side.get_child(0) is Label, "nothing for nonsense"); v._look(""); ok(v._rows.has("factory"), "the list is back")
+	v.go("forbidden-fruit"); await made.call(); var n := v._lower.get_child_count(); var b: Button = v._lower.get_children().filter(func(q): return q is Button)[0]; b.pressed.emit(); await made.call(); ok(v._lower.get_child_count() > n, "a spoiler opens when pressed")
+	f.command("wiki"); ok(h.win == null, "the key closes it"); WikiView.here = was; leave(w)
+## The key opens the page on what is before you.
+func test_wiki_subject() -> void:
+	var was := WikiView.here; var w := world(true); await frames(3); var h = w.hud; var f = w.feature("wiki"); var p := w.player
+	p.build = "splitter"; ok(f.subject()[1].begins_with("parting"), "in hand: %s" % [f.subject()]); p.build = ""
+	p.target = {b = w.fac.all.values()[0], text = ""}; ok(f.subject() == Wiki.about("building", w.fac.all.values()[0].type), "looked at"); p.target = {}
+	h.open("research"); ok(f.subject()[0] == "research", "a window"); h.stores_tab = 1; h.open("stores"); ok(f.subject() == ["factory", "the-ledger", ""], "and its page: %s" % [f.subject()]); h.stores_tab = 0; ok(f.TABS.stores.size() == h.STORES.size(), "every page of the stores has its heading")
+	h.open("market"); f.command("wiki"); await frames(3); ok(h.tab == "wiki" and WikiView.here[0] == "trade", "it opens there"); h.close()
+	for k: String in Data.BUILDINGS: ok(not Wiki.page(Wiki.about("building", k)[0]).is_empty(), "a page for %s" % k)
+	for q in [["worm", ""], ["worm", "old"], ["enemy", "gunner"], ["harvester", ""], ["harvester", "behemoth"], ["dove", ""], ["wreck", ""]]: w.ents.view[-7] = {id = -7, kind = q[0], sub = q[1]}; ok(not f._thing(-7).is_empty(), "a page for %s" % [q])
+	w.ents.view.erase(-7); WikiView.here = was; leave(w)

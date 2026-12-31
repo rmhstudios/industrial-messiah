@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd -->
+<!-- from: scripts/client/player.gd scripts/client/pad.gd scripts/client/hud.gd scripts/client/keys.gd scripts/client/keys_page.gd scripts/client/sky_eye.gd Data.SKY scripts/client/voice.gd scripts/client/features/tablets.gd scripts/client/features/tidings.gd scripts/client/features/lens.gd scripts/client/features/wiki.gd scripts/client/wiki_view.gd scripts/wiki.gd -->
 # Controls
 
 Every key and every controller button, by situation, as the game comes. Hints on screen follow the device you used last, and your own keys.
@@ -81,9 +81,24 @@ Tab sends your view up into the air. Your body stays where it stands and can be 
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
 | F2 | [recipes](items-and-recipes.md#the-book-of-recipes). Over the picture of a good: that good | / | [search the build menu](buildings.md#search-and-favourites) |
 | Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
-| F3 | news | | |
+| F3 | news | F4 | [this wiki](#the-wiki-in-the-game), on what you look at |
 
 *News* keeps the last 300 lines of news and chat until you quit the game or enter another garden. Pick *News*, *Dangers* or *Chat* to see only those. *Show* on a line about a place puts the mark there, until you arrive or press *Stop*. With a controller it is in the *Journal*.
+
+### The wiki in the game
+
+All these pages are in the game, also without the internet. F4 opens the one about what you have before you:
+
+- the good, building or person you look at, or the picture under the mouse
+- the building in your hand, the vehicle or serpent you are on
+- the window that is open, and its tab
+
+Look at nothing in particular, and it opens where you last read. F4 again closes it.
+
+- Type in the field on the left to search all pages. Enter opens the first one found.
+- What a page keeps secret stays covered until you press its button. The search says nothing of it.
+- With a controller it is in the *Journal*. The right stick scrolls the page, right on the D-pad leads from the list onto it.
+- *Wiki* on the title screen opens it without a world.
 
 ### On the map
 

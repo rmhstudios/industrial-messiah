@@ -10,8 +10,22 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"order": if a.size() > 2 and a[0] is int and a[1] is int and a[2] is int: _order(a[0], a[1], a[2])
 		"shut": if a.size() > 1 and a[0] is int and a[1] is bool: _shut(p, a[0], a[1])
+		"pilot": if a.size() > 1 and a[0] is int and a[1] is bool: _pilot(p, s.ents.get(a[0]), a[1])
+		"pilots": _pilots(p)
 		_: return false
 	return true
+## Switches the autopilot of one, from afar. Whoever sits at the wheel keeps it, only their own one do they hand over, as with the key.
+func _pilot(p: Sim.P, e: Sim.Ent, on: bool) -> void:
+	if not takes(e) or not s.techs.has("autopilot") or e.auto == on or e.state == "out": return
+	if e.driver and (e.driver != p.peer or e.lift > 0.0): s.toast("Somebody is at the wheel" if e.driver != p.peer else "Not in the air", "bad", p.peer); return
+	if e.driver: s._exit(p)
+	s.self_drive(e, on)
+## All that nobody drives, but for one with a wreck on its cable: that is somebody's work.
+func _pilots(p: Sim.P) -> void:
+	if not s.techs.has("autopilot"): return
+	var l := s.ents.values().filter(func(e): return takes(e) and not e.auto and e.driver == 0 and e.state != "out" and not _pulls(e)); for e: Sim.Ent in l: s.self_drive(e, true)
+	if l and s.players.size() > 1: s.toast("%s put all harvesters on autopilot" % p.name)
+func _pulls(e: Sim.Ent) -> bool: return s.ents.values().any(func(o): return o.kind == "wreck" and int(o.hopper) == e.id)
 func _ours(field: int) -> bool: return field >= 0 and field < s.claims.size() and s.claims[field]
 func _pad(id_: int) -> Factory.B: var b: Factory.B = s.fac.all.get(id_); return b if b and b.kind == "pad" else null
 static func takes(e: Sim.Ent) -> bool: return e != null and e.kind == "harvester" and e.sub not in Data.LENT

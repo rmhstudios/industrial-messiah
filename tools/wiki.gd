@@ -50,8 +50,8 @@ func _recipes() -> Array:
 		var d: Dictionary = Data.RECIPES[k]; return [_goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), _num(60.0 / d.time * d.output[k]), _tech(d)]))
 func _writings() -> Array:
 	return _table(["Writing", "Makes", "Machine", "Out of", ">Seconds", "The usual way takes", ">Seconds", "At the scriptorium"], Writings.ids().map(func(k):
-		var d: Dictionary = Data.RECIPES[k]; var u: Dictionary = Data.RECIPES[d.of]; var p: Dictionary = Data.WRITING_PRICES[d.field]
-		return ["**%s**" % d.name, _goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), "%s for %s" % [_goods(u.input), _goods(u.output)], _num(u.time), "%s talents, %s" % [_num(p.cost), _goods(p.items)]]))
+		var d: Dictionary = Data.RECIPES[k]; var u: Dictionary = Data.RECIPES[d.of]; var p: Dictionary = {} if d.has("lost") else Data.WRITING_PRICES[d.field]
+		return ["**%s**" % d.name, _goods(d.output), _pic(d.machine, 28) + " " + Data.BUILDINGS[d.machine].name, _goods(d.input), _num(d.time), "%s for %s" % [_goods(u.input), _goods(u.output)], _num(u.time), "%s talents, %s" % [_num(p.cost), _goods(p.items)] if p else "never"]))
 func _buildings(cat: String) -> Array:
 	return _table(["", "Building", ">Tiles", "Cost", ">Power, kW", ">Health", "Research, rank", ""], Data.BUILDINGS.keys().filter(func(k): return Data.BUILDINGS[k].cat == cat).map(func(k):
 		var d: Dictionary = Data.BUILDINGS[k]; return [_pic(k), "**%s**" % d.name, "%d×%d" % [d.size, d.size], _goods(_kit() if d.kind == "kit" else d.cost), ("%+d" % d.power) if d.power else "", _num(d.hp) if d.kind != "kit" else "", _tech(d), d.desc]))

@@ -14,11 +14,12 @@ A writing is a second recipe for something you make already. It takes other good
 | Veiled circuits | [Agag](keeps.md) | 10 |
 | Feed of the hunt | [Nimrod](keeps.md) | 11 |
 | Forged frames, Cores of fire | [Tubal-cain](keeps.md) | 13 |
+| Fine copper | The lost treasury, see [Scrolls in jars](scrolls.md) | never |
 
 - A writing belongs to the whole crew, like [research](research.md), and stays.
 - From then on the machine's window lists it right after the usual recipe. A machine that ran goes on as it was.
 - A [tablet](tablets.md) carved with a writing you do not know is laid with the usual recipe.
-- Under the covenant *Swords into plowshares* you learn all of them at the scriptorium, for talents and goods, from the rank shown above. So you do if your charter for a field is older than its stronghold, or if you had built where a keep would stand.
+- Under the covenant *Swords into plowshares* you learn all but fine copper at the scriptorium, for talents and goods, from the rank shown above. So you do if your charter for a field is older than its stronghold, or if you had built where a keep would stand.
 
 ![The Research window with the writings under it: what each takes and gives, its price, and those that open at a later rank](img/writings.jpg)
 
@@ -36,6 +37,7 @@ A writing is a second recipe for something you make already. It takes other good
 | **Feed of the hunt** | 12 serpent feed | <img src="../../assets/icons/refinery.png" width="28" alt=""> Refinery | 1 pot of manna | 3 | 2 manna residue, 2 water for 1 serpent feed | 3 | 130,000 talents, 150 motor |
 | **Forged frames** | 1 heavy frame | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 6 fireforged steel, 2 manna fuel | 12 | 4 fireforged steel, 3 gearset for 1 heavy frame | 10 | 180,000 talents, 250 motor, 300 circuit |
 | **Cores of fire** | 1 logic core | <img src="../../assets/icons/assembler.png" width="28" alt=""> Craftsmen's hall | 3 circuit, 1 manna essence | 10 | 5 circuit, 3 refined manna, 1 motor for 1 logic core | 12 | 180,000 talents, 250 motor, 300 circuit |
+| **Fine copper** | 1 brass fittings | <img src="../../assets/icons/smelter.png" width="28" alt=""> Refiner's fire | 12 copper ore, 2 manna fuel | 14 | 1 fireforged steel, 3 copper wire for 1 brass fittings | 12 | never |
 
 <!-- /data -->
 

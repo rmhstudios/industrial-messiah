@@ -177,6 +177,7 @@ func _measure(c: Control, o: Vector2, start: Vector2) -> void:
 	var p: Vector2 = w.hud.chart.place(px); if p.distance_to(start) < Riddles.STEP * 0.5: return
 	c.draw_dashed_line(o, px, UI.INK, 3.0, 9.0, true); c.draw_dashed_line(o, px, UI.BONE, 1.4, 9.0, true); c.draw_circle(px, 3.0, UI.INK, true, -1, true)
 	var say := [Riddles.WAYS[Riddles.way(start, p)], Riddles.cubits(Riddles.far(start, p))]; var f := UI.font("body", 600, 1); var y := px.y + (22.0 if px.y < 60.0 else -36.0)
+	var wide := maxf(f.get_string_size(say[0], 0, -1, 13).x, f.get_string_size(say[1], 0, -1, 13).x) * 0.5 + 6.0; c.draw_rect(Rect2(clampf(px.x, wide, maxf(wide, c.size.x - wide)) - wide, y - 15.0, wide * 2.0, 37.0), UI.STONE)   # over the names of fields
 	for i in 2:
 		var half := f.get_string_size(say[i], 0, -1, 13).x * 0.5 + 6.0; w.hud._name(c, Vector2(clampf(px.x, half, maxf(half, c.size.x - half)), y + i * 16.0), say[i], 13, UI.BONE)
 func on_map(m: Control, _to_map: Callable, _k: float) -> void: _map = m
@@ -207,7 +208,7 @@ func show_on_map() -> void:
 	w.hud.open("map"); var ch: Chart = w.hud.chart; ch.with_me = false; ch.at = p; ch.zoom = maxf(ch.zoom, Chart.ME); ch.fit(); w.hud._redraw_map()
 ## What lay in the treasury, in the words of its makers.
 func treasure() -> Array:
-	return [Data.BUILDINGS.get(C.relic, {}).get("name", ""), Data.RECIPES.get(C.writ, {}).get("name", ""), "Pure gold"].filter(func(s): return s != "")
+	return [Data.BUILDINGS.get(C.relic, {}).get("name", ""), Data.RECIPES.get(C.writ, {}).get("name", ""), "A crown of pure gold"].filter(func(s): return s != "")
 ## A sheet as of parchment.
 func _sheet(pad: float) -> Array:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(UI.STONE, 9, Vector2(pad + 6, pad))); var v := UI.v(int(pad * 0.5)); p.add_child(v); return [p, v]

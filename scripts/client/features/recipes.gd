@@ -40,7 +40,7 @@ func _now() -> Array: return [snappedf(w.mod("machines") * Data.psalm(w.st.get("
 static func _clear(c: Control) -> void: for q in c.get_children(): q.visible = false; q.queue_free()   # hidden first: the button that was pressed may be among them
 func _fill() -> void:
 	_clear(_page); var t := UI.h(12); t.add_child(UI.Chip.make(item, 34)); t.add_child(UI.title(Data.ITEMS[item].name, 20)); _page.add_child(t)
-	for k in Reckon.makes(item): _page.add_child(_recipe(k))
+	for k in Reckon.makes(item): if not Data.RECIPES[k].has("lost") or w.can_make(k): _page.add_child(_recipe(k))
 	if Reckon.DIGS.has(item): _page.add_child(_dug(Reckon.DIGS[item]))
 	elif item == "raw_spice": _page.add_child(UI.wrap(UI.label("Lies in the fields. Take it by hand, with a harvester or with a %s." % Data.BUILDINGS.derrick.name.to_lower(), 15), WIDE - 30.0))
 	if item in LEFT_BY: _page.add_child(UI.label("Felled serpents leave it, too.", 14, UI.DIM))

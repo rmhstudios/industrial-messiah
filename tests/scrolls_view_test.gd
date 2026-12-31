@@ -29,7 +29,7 @@ func test_scrolls_seen() -> void:
 	ok(f.there.size() == 2 and f.there[q].node.find_children("*", "MeshInstance3D", true, false).size() > 0 and not f.there[q].shut and f.spots().size() == 2, "the opened one stays: %s %s" % [f.there.keys(), f.spots()])
 	w.hud.open("scrolls"); ok(_words(w.hud.win).contains("Found by Ada"), "and who found it"); w.hud.close()
 ## Under water, in the caverns, and the treasury.
-func test_scrolls_places() -> void:
+func test_scrolls_seen_places() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("scrolls"); var c: Scrolls = s.parts.scrolls; s.parts.dev.still = true; r.go.call(0.5)
 	var q := _lake(s); ok(q.is_finite(), "a lake"); c.rows = [[Riddles.LAKE, 0, 0, 3, Vector2.ZERO, ""]]; c.at = [Riddles.LAKE, q, 0.0]; c.order = c.plan(); c._hold(); c._tell()
 	ok(f.there.has(q) and f.there[q].node.position.y < s.terrain.level - 2.0, "on the bed")
@@ -47,11 +47,11 @@ func test_scrolls_places() -> void:
 	ok(f.there[at].stone.position.distance_to(shut) < 0.01, "not heard: it has rolled back")
 	f.take({rows = rows, opened = [[Riddles.TREASURY, at, 0.6]], open = true}); for i in 40: f.step(0.1)
 	ok(f.there[at] == e and absf(e.stone.position.x - shut.x - f.GO) < 0.3 and f.aim(p.pos, Vector3.FORWARD).is_empty() and f.from() == Vector2.INF, "rolled aside: %s" % e.stone.position)
-	w.hud.open("scrolls"); var words: String = _words(w.hud.win); ok(words.contains("The treasury lies open") and words.contains("Pure gold") and words.contains(Data.BUILDINGS[Data.SCROLLS.relic].name), "what lay in it"); w.hud.close()
+	w.hud.open("scrolls"); var words: String = _words(w.hud.win); ok(words.contains("The treasury lies open") and words.contains("A crown of pure gold") and words.contains(Data.BUILDINGS[Data.SCROLLS.relic].name), "what lay in it"); w.hud.close()
 	f.take({}); ok(f.there.is_empty() and f.page().is_empty() and not w.fac.keep_out.any(func(k): return k.size() > 2 and k[2] in Scrolls.WHY), "and all gone")
 	f.take({rows = rows, opened = [[Riddles.TREASURY, at, 0.6]], open = true}); ok(absf(f.there[at].stone.position.x - shut.x - f.GO) < 0.3, "who comes later finds it open")
 ## The crown of pure gold is shown to everybody and can be chosen by whoever opened the treasury.
-func test_scrolls_crown() -> void:
+func test_scrolls_seen_crown() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var w: World = r.w; var had: Dictionary = Settings.achievements.duplicate()
 	Settings.achievements.erase("treasury"); w.hud.open("likeness"); var g: Likeness = w.hud.cur.glass; g.look = Look.plain(); g.go(Likeness.TABS.find("Crown"))
 	var locked := func() -> Array: return g.body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("locked") and not b.is_queued_for_deletion())

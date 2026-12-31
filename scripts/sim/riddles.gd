@@ -26,4 +26,4 @@ static func cubits(hundreds: int) -> String:
 	return " and ".join(l) + " cubits"
 static func verse(kind: int, i: int) -> Array: return SAID[kind][i % SAID[kind].size()]
 ## The line under the verse. `first`: from the landing, else from where the scroll lay.
-static func steps(way_: int, hundreds: int, first := false) -> String: return "Turn you %s, and measure from %s %s." % [WAYS[way_], "the place of your landing" if first else "this place", cubits(hundreds)]
+static func steps(way_: int, hundreds: int, first := false) -> String: return "Turn you %s, and measure from %s %s." % [WAYS[way_], "the place of your landing" if first else "where this scroll lay", cubits(hundreds)]

@@ -12,6 +12,7 @@ class P:
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var heavy := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	var place := 0             ## which of the places round the shack is theirs when they come or rise. Nobody else here has it
+	var asked := ""            ## the name they came with, until `greeted`
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
@@ -349,11 +350,15 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 		for q: Part in parts.values(): q.joined(p)
 		Passing.back(self, p, back); return p
 	if players.size() > 1: toast(p.name + " joined the crew")
-	var low := asked.to_lower()
-	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
-	if players.size() >= 8: ach("eight")
+	p.asked = asked
 	for q: Part in parts.values(): q.joined(p)
 	happen("joined", p.name); return p
+const REMEMBERED := ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]
+## The deeds of coming here. `Net` calls it once they can be told anything: in `join` nobody hears them yet. Nothing for whoever only came back.
+func greeted(peer: int) -> void:
+	var p: P = players.get(peer); if p == null or p.asked == "": return
+	if p.asked.to_lower() in REMEMBERED: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
+	p.asked = ""; if players.size() >= 8: ach("eight")
 ## An id as a client sends it, or "" for anything that is not one.
 static func hex_id(x: Variant) -> String:
 	if not x is String or x.length() != 16: return ""
@@ -610,13 +615,15 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	if why != "":
 		if not quiet: toast(why, "bad", p.peer)
 		return quiet
-	var cost := {} if piece else Data.tile_cost(type, pos, cost_of(type), covenant) if tier == 1 else Data.scaled(Tiers.price(type, tier, covenant), mod("build_cost")); if not can_afford(cost): toast("Not enough materials", "bad", p.peer); return false
-	pay(cost); var b := fac.add(type, pos, posmod(rot, 4)); if gifts.has(type):
+	var price := {} if piece else Data.tile_cost(type, pos, cost_of(type), covenant) if tier == 1 else Data.scaled(Tiers.price(type, tier, covenant), mod("build_cost"))
+	var bill := fac.bill(type, pos, price, covenant); var cost: Dictionary = bill[0]; if not can_afford(cost): toast("Not enough materials", "bad", p.peer); return false
+	if there and there.kind == "belt" and Factory.given(there): gifts[there.type] = gifts.get(there.type, 0) + 1   # as if it was taken down
+	pay(cost); refund(bill[1]); var b := fac.add(type, pos, posmod(rot, 4)); if gifts.has(type):
 		fac.present(b); gifts[type] -= 1; if gifts[type] < 1: gifts.erase(type)
 	fac.set_up(b, set_up, can_make)
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	if b.kind == "bed": beds[p.name] = b.id
-	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); parts.undo.built(p, b, cost, quiet, there if b.kind == "belt" or type == "beacon" else null); if not piece: _reached("build", type); happen("built", p.name, [type])
+	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); parts.undo.built(p, b, cost, quiet, there if b.kind == "belt" or type == "beacon" else null, bill[1]); if not piece: _reached("build", type); happen("built", p.name, [type])
 	if b.kind == "thumper" and calm(): toast(HUSH, "info", p.peer)
 	elif b.kind == "thumper": parts.brood.horn(p, b.center())
 	return true
@@ -1300,7 +1307,7 @@ func _giant(e: Ent, dt: float) -> void:
 		if n > 0.0: e.t = 0.6; e.quiet -= dt * mod("serpent_ears"); if not e.wroth: parts.wrath.dug(e)
 		if e.quiet <= 0.0 and not parts.brood.keeps_off(e.pos) and not parts.brood.ridden_near(e.pos, Data.BROOD.old): e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
-		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var all := minf(e.hopper, d.unload * dt); var n := clampf(all, 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); if fac.count.get("mast", 0): _bulk(e, all - n, d.bulk)
+		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var all := minf(e.hopper, d.unload * dt); var n := clampf(all, 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); if fac.count.get("mast", 0) > 0 or fac.extra.mast: _bulk(e, all - n, d.bulk)
 		e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; parts.ledger.got(k, deposit(k, w)); if d.refines: parts.ledger.got("residue", deposit("residue", w))
 		if e.hopper < 0.01: e.wroth = false
 
@@ -1771,9 +1778,10 @@ func to_save(whole := true) -> Dictionary:
 	for p: P in players.values(): if p.press != "": for k in Data.PRESS[p.press]: d.storage[k] = d.storage.get(k, 0) + Data.PRESS[p.press][k]   # nobody is aboard when it is opened again
 	for r in aboard.values(): var g := Passing.goods(r); for k in g: d.storage[k] = d.storage.get(k, 0) + g[k]
 	for e: Ent in ents.values(): if e.kind in Data.DRIVEN and e.sub not in Data.LENT: d.harvesters.append([e.id, e.kind, e.to if e.state in ["out", "land"] or e.sub != "" and e.lift > 0.0 else _clear(e.pos) if lands(e) and aloft(e) else e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
+	var out := Passing.now(self, ["enemy"]); if out: d.now = out   # or whoever closes the world in time has no raid
 	return d
 ## The whole world for another machine that takes over, while the peers in `staying` stay in it: what they carry and where they are goes along, see
-## Passing, and so does a fight. Everybody else leaves, so their things go to the stores as ever. It opens like any save.
+## Passing, and so do the serpents. Everybody else leaves, so their things go to the stores as ever. It opens like any save.
 func to_pass(staying: Array, whole := true) -> Dictionary:
 	var d := to_save(whole); var kept := aboard.duplicate(true)
 	for k in kept: _take_out(d.storage, Passing.goods(kept[k]))

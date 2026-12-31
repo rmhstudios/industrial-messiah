@@ -118,3 +118,13 @@ func test_scene_garrison() -> void:
 	e.pos = was; e.state = "wind"; w.cine._try_due(); ok(Scene.running() == (e.pos.distance_to(w.player.p2()) >= Scene.CLEAR), "nor while he winds up where he stands"); w.cine.stop()
 	e.state = "walk"; w.cine._due.og = g; Settings.profile.scenes = []; w.cine._try_due(); ok(w.cine.id == "og_gate" and w.cine.t < 1.0 and not w.cine._due.has("og"), "then it plays, from the start")
 	w.cine.stop(); Net.process_mode = Node.PROCESS_MODE_INHERIT; Net.stop(false); w.free()
+## Who stands between the scene's eye and what it looks at is left behind it; who stands aside is not minded; and it never jumps.
+func test_scene_past() -> void:
+	var eye := Vector3(0, 1.6, 0); var look := Vector3(0, 3.2, -10)
+	var o := Scene.past(eye, look, Vector3(0.1, 0, -3.7)); ok(o.z < -3.7 - 0.5 and o.z > -8.0, "past you: %s" % o)
+	ok(Scene.past(eye, look, Vector3(3.0, 0, -4.0)) == eye and Scene.past(eye, look, Vector3(0, 0, 4.0)) == eye, "aside or behind it: as it was")
+	ok(Scene.past(Vector3(0, 12, 0), Vector3(0, 3, -10), Vector3(0, 0, -3.0)) == Vector3(0, 12, 0), "far over your head: as it was")
+	var was := Scene.past(eye, look, Vector3(-3, 0, -3)); var most := 0.0
+	for i in 600: var q := Scene.past(eye, look, Vector3(-3.0 + i * 0.01, 0, -3)); most = maxf(most, q.distance_to(was)); was = q
+	for i in 1200: var q := Scene.past(eye, look, Vector3(0, 0, 2.0 - i * 0.01)); if i > 0: most = maxf(most, q.distance_to(was)); was = q
+	ok(most < 0.2, "no jump: %.2f m for a centimetre" % most)

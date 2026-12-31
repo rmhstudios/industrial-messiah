@@ -154,11 +154,20 @@ static func along(d: Dictionary, s: float) -> Array:
 	o.append(lerpf(b[3], c[3], smoothstep(0.0, 1.0, u))); return o
 ## Before `Player` works out its view: its own lens back.
 func before() -> void: w.player.cam.fov = _fov
+## You stand where the scene's eye looks past: then it goes on along its own line until you are behind it, and nobody's back hides the captain. Smoothly,
+## however near the line you are: you stand still and it moves. eye, look, feet of the body -> where the eye is.
+static func past(eye: Vector3, look: Vector3, body: Vector3) -> Vector3:
+	var a := Vector2(look.x - eye.x, look.z - eye.z); var b := Vector2(body.x - eye.x, body.z - eye.z); var l := a.length(); if l < 0.5: return eye
+	var u := b.dot(a) / (l * l); if u <= -0.2 or u >= 0.85: return eye
+	var v := clampf(u, 0.0, 1.0); var off := (b - a * v).length(); var under := lerpf(eye.y, look.y, v) - 0.5 * v * l - (body.y + 1.9)   # how far the line's lower view passes over your head
+	var w_ := (1.0 - smoothstep(1.0, 2.0, off)) * (1.0 - smoothstep(-0.4, 0.4, under)) * smoothstep(-0.2, 0.0, u) * (1.0 - smoothstep(0.6, 0.85, u))
+	return eye.lerp(look, clampf(u + 0.7 / l, 0.0, 0.7) * w_)
+
 ## After it: the scene laid over your view, wholly in the middle and not at all at either end.
 func shoot(_dt: float) -> void:
 	var cam := w.player.cam; var mine := cam.global_transform; _fov = cam.fov
 	var q := along(data, t); var pos: Vector3 = at * q[0]; var look: Vector3 = at * q[1]; var fov: float = q[2]
-	pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z) + 0.35)
+	pos = past(pos, look, w.player.pos); pos.y = maxf(pos.y, w.terrain.height(pos.x, pos.z) + 0.35)
 	var theirs := Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
 	var k := smoothstep(0.0, 1.0, t / float(data.enter)) * smoothstep(0.0, 1.0, (float(data.len) - t) / float(data.out))
 	if _leave >= 0.0:

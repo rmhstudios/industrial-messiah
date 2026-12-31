@@ -132,7 +132,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 |---|---|---|
 | `joined` | | Somebody came |
 | `grown` | | The world became one for a group. `who`: the second person who has played here for an hour |
-| `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
+| `built`, `removed` | type, and for tablets how many | By a player. A whole room is one `built`, of type `room` |
 | `raised` | how many | Somebody raised or lowered buildings with the trowel |
 | `lost` | type | A building was destroyed, nobody is named |
 | `rank` | level | A new rank |
@@ -370,16 +370,26 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 |---|---|
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
-| Player regrets something | *Load*, *Earlier*: any copy. The save it replaces is kept too |
+| Player regrets something | *Continue*, *…*, *Earlier saves*: any copy. The save it replaces is kept too |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
 | Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
 | New expedition with a name in use | Becomes "NAME 2" |
 | Two games, one save | The second is refused |
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+**What a world is called** stands in the save, in the small part before the packed world that lists can read without opening it: `{v, format, time, part, name, born, at, sum, view}`, at most 64 KB. A player may type anything there. The file has a name of its own, made from that one once (`Saves.key`): plain letters, digits and a few signs, nothing Windows keeps for itself. It never changes, so another name moves no file and no copy. In the code a world goes by its file (`Net.save_name`), and people read the title (`Saves.title`, `Sim.save_name`). A save from 0.5.7 or before has none and goes by its file. `Saves.called` cleans a name as the site does.
+
+**What stands beside a world** in the list comes from there too. `sum` is `Tally.sum`: the day, the rank, how much is built, and for the 16 who played longest their time and what `parts/tally.gd` has counted for them. Nothing hangs on these numbers. `view` is how the world looked last, 320 by 180 points as WebP, usually 5 to 15 KB (`Saves.small`). `chronicles.gd` takes it when the pause menu opens, with every great moment, once in a new world, and when the window is closed out of the game. Never at an autosave: the gauges are gone for one frame, and nobody should see them blink. Both may have been written by a stranger, so `Tally.read` and `Saves.seen` take nothing of another kind or size.
+
+A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
+
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
 **Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
+
+**Your own worlds are on your account too**, see "Worlds on the account" in `docs/NETWORKING.md`. The file here comes first, and nothing about writing it waits for the site.
+
+**Size.** A new world is about 1 KB, 2,247 buildings on a whole planet 14 KB, and 22 KB with 1,240 places dug. Until format 5 it was 27 and 40 KB: every save had the spice of all 65,536 places in it. Since 6 it has only those where some is gone (`dug`), as the ground follows from the seed. Think of that before you save an array of the whole map.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
@@ -438,7 +448,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, else the newest published number with its last part raised by one, and `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build made here has the number that stands in `data.gd`, and does not get into a game with a published one. A merge that changes nothing a player gets is not published. `tests/number.sh` tries all of it.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release `latest`. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build of `latest` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `tests/number.sh` tries all of it.
 
 **The files of a release**, see `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`.github/workflows/disk.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 

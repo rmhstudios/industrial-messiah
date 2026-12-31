@@ -13,6 +13,7 @@ const OLD: u32 = 0x494D_5331; // until 0.2.0: magic, size unpacked, body
 const NEW: u32 = 0x494D_5332;
 const HEAD: usize = 16;
 /// Copies kept: the last few, then the last one of each of the latest hours and days on which was played.
+const OUTSIDE: u32 = 65536; // the most that stands outside of the packed world: a small picture, and what people did there
 const RECENT: usize = 4;
 const HOURS: usize = 6;
 const DAYS: usize = 7;
@@ -65,6 +66,13 @@ fn swap(tmp: &Path, to: &Path) -> io::Result<()> {
 }
 /// A second name costs no space and cannot fail half way. Where a disk cannot do that, a copy.
 fn twin(from: &Path, to: &Path) -> io::Result<()> { if to.exists() { return Ok(()); } fs::hard_link(from, to).or_else(|_| swap(&lay_down(to, &fs::read(from)?)?, to)) }
+
+/// Where a save of that second goes on the shelf. Another one from the same second keeps its place, and this one goes to the next that is free.
+fn place(dir: &Path, t: u64, end: &str, data: &[u8]) -> PathBuf {
+    (t..).map(|t| dir.join(format!("{t}{end}.sav"))).find(|p| !p.exists() || fs::read(p).is_ok_and(|b| b == data)).unwrap()
+}
+/// A save that lies on the disk also becomes a copy with this ending.
+fn hold(file: &Path, dir: &Path, end: &str) -> io::Result<()> { fs::create_dir_all(dir)?; twin(file, &place(dir, stamp(file), end, &fs::read(file)?)) }
 
 /// (time, ending, path) of everything on a shelf, newest first. The ending is "" for a normal copy, "-keep", "-damaged" or "-first", which nothing ever removes.
 fn shelf(dir: &Path) -> Vec<(u64, String, PathBuf)> {
@@ -135,21 +143,30 @@ impl NativeSaves {
         let Some((raw, meta, body)) = unpack(&b) else { return VarArray::new() };
         varray![raw as i64, &PackedByteArray::from(meta), &PackedByteArray::from(body)]
     }
+    /// The same for a whole save that is not on the disk.
+    #[func] fn parts(b: PackedByteArray) -> VarArray {
+        let Some((raw, meta, body)) = unpack(b.as_slice()) else { return VarArray::new() };
+        varray![raw as i64, &PackedByteArray::from(meta), &PackedByteArray::from(body)]
+    }
     /// Only meta, for lists. Does not check the rest.
     #[func] fn peek(file: GString) -> PackedByteArray {
         let mut h = [0u8; HEAD]; let Ok(mut f) = File::open(path(&file)) else { return PackedByteArray::new() };
-        if f.read_exact(&mut h).is_err() || word(&h, 0) != NEW || word(&h, 12) > 4096 { return PackedByteArray::new(); }
+        if f.read_exact(&mut h).is_err() || word(&h, 0) != NEW || word(&h, 12) > OUTSIDE { return PackedByteArray::new(); }
         let mut m = vec![0; word(&h, 12) as usize]; if f.read_exact(&mut m).is_err() { return PackedByteArray::new(); }
         PackedByteArray::from(m)
     }
     /// Keeps this file as a copy that is not thinned out.
     #[func] fn pin(file: GString, dir: GString) -> bool {
-        let (f, d) = (path(&file), path(&dir)); let t = stamp(&f);
-        let r = fs::create_dir_all(&d).and_then(|_| twin(&f, &d.join(format!("{t}-keep.sav")))).is_ok(); thin(&d); r
+        let d = path(&dir); let r = hold(&path(&file), &d, "-keep").is_ok(); thin(&d); r
     }
     /// Keeps this file for good, whatever else is kept.
     #[func] fn seal(file: GString, dir: GString) -> bool {
-        let (f, d) = (path(&file), path(&dir)); fs::create_dir_all(&d).and_then(|_| twin(&f, &d.join(format!("{}-first.sav", stamp(&f))))).is_ok()
+        hold(&path(&file), &path(&dir), "-first").is_ok()
+    }
+    /// The same for a save that is not on the disk yet. at: when it was written.
+    #[func] fn shelve(data: PackedByteArray, dir: GString, at: i64) -> bool {
+        let (b, d) = (data.as_slice(), path(&dir)); let to = place(&d, at.max(0) as u64, "-first", b);
+        unpack(b).is_some() && (to.exists() || lay_down(&to, b).and_then(|t| swap(&t, &to)).is_ok())
     }
     /// One game at a time per save. The lock ends with the process, however that ends. True if it is ours, or if the disk has no locks.
     #[func] fn lock(&mut self, file: GString) -> bool {
@@ -217,6 +234,12 @@ mod tests {
             commit(&f, &all, &pack(1, b"m", b"later still"), 0).unwrap(); assert!(shelf(&all).iter().any(|x| x.1.is_empty()), "the next one is new");
             for x in shelf(&all) { fs::remove_file(x.2).unwrap(); }
         }
+        fs::remove_dir_all(&d).unwrap();
+    }
+    #[test] fn two_saves_of_one_second_are_both_held() {
+        let d = std::env::temp_dir().join(format!("messiah-held-{}", std::process::id())); let _ = fs::remove_dir_all(&d); let f = d.join("w.sav"); fs::create_dir_all(&d).unwrap(); let t = std::time::SystemTime::now();
+        for n in [1u8, 2, 1, 2, 3] { fs::write(&f, pack(1, b"m", &[n])).unwrap(); File::options().write(true).open(&f).unwrap().set_modified(t).unwrap(); hold(&f, &d.join("w"), "-first").unwrap(); fs::remove_file(&f).unwrap(); }
+        let mut held: Vec<_> = shelf(&d.join("w")).iter().map(|x| fs::read(&x.2).unwrap().pop().unwrap()).collect(); held.sort(); assert_eq!(held, [1, 2, 3]);
         fs::remove_dir_all(&d).unwrap();
     }
     #[test] fn any_flipped_bit_is_noticed() {

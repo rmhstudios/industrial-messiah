@@ -30,9 +30,16 @@ func _act(what: String, a: Array) -> Variant:
 		"build": w.guess.act("build", [a[0], Vector2i(a[1], a[2]), 0]); return true
 		"leave": await Online.leave(); Net.failed.emit(""); return true
 		"stop": Net.stop(); Net.failed.emit(""); return true   # as a window does that knows nothing of worlds on the site
-		"quit": get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST); return true
+		"quit":
+			var own: bool = Net.keeper == null; get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST); if own: get_tree().quit()   # as the engine does it by itself for a real window
+			return true
 		"local": var e := Net.host({seed = 5, crew = 0, name = a[0]}, false); await Account.until(plays, 60000); return e
 		"save": Net.save(); return true
+		"own": var e := Net.host({save = a[0]}.merged({copy = a[1]} if a.size() > 1 else {}), false); await Account.until(plays, 60000); return e
+		"close": Net.stop(); Net.failed.emit(""); return true
+		"cloud": return await Cloud.callv(a[0], a.slice(1))
+		"sort": a[0].sort = int(a[0].sort); return load("res://scripts/client/menu.gd").sorted(Cloud.rows(), a[0]).map(func(q): return q.title)
+		"rows": return Cloud.rows().map(func(q): q.copies = Saves.copies(q.name).size() if q.state != "there" else 0; q.sha = Cloud.sha(Cloud._here(q.name)); q.older = Saves.copies(q.name).map(func(c): return Cloud.sha(FileAccess.get_file_as_bytes(c.file))) if q.state != "there" else []; q.link = Cloud._link(q.name); return q)
 		"saves": return Saves.list().map(func(q): return q.name)
 		"state": return state()
 	return null

@@ -546,6 +546,7 @@ func open(t: String) -> void:
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
+	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
@@ -842,7 +843,7 @@ func _invite(c: Control) -> float:
 	if state == "in":
 		row.call("Open to", UI.tabs(["Whoever has the code", "Everybody"], _site.open, func(i): _site.open = i; _rebuild())); row.call("Password", pw.call(_site.lock, func(t): _site.lock = t))
 		var b := UI.button("Put this world online", _go_online, true, 16); c.add_child(b); var busy := UI.wrap(UI.label("", 14, UI.DIM), 545); c.add_child(busy); tall = 360.0
-		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Load as it is now"); live.back().call()
+		live.append(func(): b.disabled = _site.busy or Online.busy != ""; busy.text = Online.busy if Online.busy != "" else "This one stays under Continue as it is now"); live.back().call()
 	elif state == "asking": row.call("Go on in your browser", UI.button("Cancel", Account.cancel))
 	else:
 		c.add_child(UI.button("Sign in with RMH Studios", Account.sign_in, true, 16)); c.add_child(UI.wrap(UI.label(Account.error if Account.error != "" else "You get a code to send them", 14, UI.DIM), 545)); tall = 300.0
@@ -854,7 +855,7 @@ func _invite(c: Control) -> float:
 func _go_online() -> void:
 	if _site.busy or Online.busy != "": return
 	_site.busy = true; _live(); var bad := Net.save_now(); if bad != "": _site.busy = false; toast("Could not save: %s" % bad, "bad"); _live(); return
-	var a: Dictionary = await Online.create(Net.save_name if Net.save_name != "" else "Expedition", ["unlisted", "public"][_site.open], _site.lock, Net.save_name); if not a.has("error"): a = await Online.enter({id = a.world.id, password = _site.lock})
+	var a: Dictionary = await Online.create(Net.sim.save_name if Net.sim.save_name != "" else "Expedition", ["unlisted", "public"][_site.open], _site.lock, Net.save_name); if not a.has("error"): a = await Online.enter({id = a.world.id, password = _site.lock})
 	if not is_inside_tree(): return
 	_site.busy = false; if a.get("error", "") != "": toast(a.error, "bad")
 	if cur and tab == "invite": _live()
@@ -918,7 +919,7 @@ func finale(d: Dictionary) -> void:
 	var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
 	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim and Net.keeper == null: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; var ru: Dictionary = w.st.rules; World.onward(w.st); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, 17))
+	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim and Net.keeper == null: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.sim.save_name + " II"; var ru: Dictionary = w.st.rules; World.onward(w.st); Net.host({crew = cr, planet = n, name = nm, rules = ru, lock = Net.lock}, Net.online, Net.my_port, Settings.profile.upnp), false, 17))
 
 # ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive

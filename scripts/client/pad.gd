@@ -210,6 +210,7 @@ func _focus(c: Control) -> void:
 	view.told()
 func _go(s: String) -> void:
 	var r := root(); var d: Vector2 = SIDES[s]; if not is_instance_valid(at): _focus(_first(r)); return
+	if at.has_meta("carry") and at.get_meta("carry").call(d): _rect = at.get_global_rect(); return   # a row in the hand, see DragList
 	if d.x != 0.0 and _adjust(int(d.x)): return
 	var a := at.get_global_rect(); var sc := _box(at); var seen := sc == null or sc.get_global_rect().intersects(a)
 	var near: Control = null; var best := INF

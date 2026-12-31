@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs the exported builds in dist/ and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
-# main publishes v$VERSION, the number from version.sh, if the game has changed since v$LAST, and always replaces the pre-release "latest". A pushed tag v1.2.3
+# main publishes v$VERSION, the number from version.sh, if it is higher than $LAST, the newest one there, and always replaces the pre-release "latest". A pushed tag v1.2.3
 # works too. Under the table of downloads GitHub lists the pull requests merged since the last numbered version, by title.
 # For people there is one file for each system: IndustrialMessiah-1.2.3.exe, .dmg and .tar.gz. Beside them lie those the game fetches by itself, called by what they
 # are for: IndustrialMessiah-v1.2.3-windows.exe. Games out there update themselves: scripts/update.gd looks for exactly these four names, and for what is inside them
@@ -34,11 +34,9 @@ version() { # NAME: a permanent release. A second run for the same tag replaces 
 	if [ "$d" = false ]; then gh release upload "$1" "${UP[@]}" --clobber $R
 	else gh release create "$1" "${UP[@]}" $R --latest --target "$GITHUB_SHA" --title "Industrial Messiah ${1#v}" --notes-file notes.md --generate-notes ${LAST:+--notes-start-tag "v$LAST"}; fi
 }
-# What a player gets has changed since the last version. Words, tests and CI alone are no reason to have everybody load 400 MB
-changed() { [ -z "$LAST" ] || ! git diff --quiet "v$LAST" HEAD -- . :!docs ':!*.md' :!.github :!tests :!tools :!media; }
 if [[ $GITHUB_REF == refs/tags/* ]]; then version "$GITHUB_REF_NAME"; exit; fi
-V=v$VERSION; [ "$V" != v ]; [ -z "$LAST" ] || git fetch -q --depth 1 origin "+refs/tags/v$LAST:refs/tags/v$LAST"
-if changed; then version "$V"; else echo "Nothing in the game is new since $LAST" | tee -a "$GITHUB_STEP_SUMMARY"; V=v$LAST; fi
+V=v$VERSION; [ "$V" != v ]
+if [ "$VERSION" != "$LAST" ]; then version "$V"; else echo "Data.VERSION is not above $LAST, so this is only the pre-release" | tee -a "$GITHUB_STEP_SUMMARY"; fi
 called latest; printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md
 gh release delete latest --cleanup-tag --yes $R 2> /dev/null || true
 gh release create latest "${UP[@]}" $R --prerelease --target "$GITHUB_SHA" --title "Latest build from main" --notes-file notes.md --generate-notes --notes-start-tag "$V"

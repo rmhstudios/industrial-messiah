@@ -392,7 +392,7 @@ impl NativeFactory {
     #[func]
     fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
     /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
-    /// makes, -2 nothing leads away from it, -3 nothing chosen.
+    /// makes, -2 nothing leads away from it, -3 nothing chosen, -4 the stores keep the rest, -5 the ground is empty.
     #[func]
     fn stuck(&self) -> PackedInt32Array {
         let mut r = vec![];
@@ -401,6 +401,7 @@ impl NativeFactory {
             let why = match k {
                 Kind::Crafter if m.recipe < 0 => -3,
                 Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
+                Kind::Derrick if !m.outs.is_empty() && m.out[self.raw_item as usize] < 8 => -5,
                 Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
                 Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },
                 Kind::Pad => if m.outs.is_empty() && m.out[self.raw_item as usize] > 0 { -2 } else { continue },

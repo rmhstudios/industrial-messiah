@@ -2764,6 +2764,41 @@ func test_behemoth() -> void:
 	var o := s.spawn("worm", e.pos, "old"); s._bite(o); s.ents.erase(o.id); ok(s.giant("behemoth") == e and absf(e.hp / e.maxhp - (1.0 - d.bite)) < 0.01, "one bite leaves %.0f %%" % (100.0 * e.hp / e.maxhp)); ok(Sim.pace("behemoth", e.hp / e.maxhp) < d.speed * 0.95, "and it limps")
 	e.pos = s._yard(d); e.hopper = 9000.0; var had: int = s.storage.get("raw_spice", 0); run(s, 60); var got: float = s.storage.raw_spice - had; ok(s.storage.raw_spice == 3000 and absf(got + e.hopper + e.dist - 9000.0) < 1.0, "stores full and no mast, nothing lost: %.0f and %.0f" % [got, e.hopper]); var c := s.credits; var left := e.hopper; s.fac.add("mast", Vector2i(60, 60), 0); run(s, 20); ok(e.hopper < 0.5 and absf(s.credits - c - left * d.bulk) < 5.0 and s.storage.raw_spice == 3000 and s.glut.get("raw_spice", 0.0) == 0.0, "with one the rest is sold abroad: %.0f for %.0f" % [left, s.credits - c]); ok(e.hp > d.hp * 0.8, "mends")
 	var q := s.spawn("worm", e.pos, "old"); s._bite(q); s._bite(q); s._bite(q); ok(s.giant("behemoth") == null, "three bites are the end")
+## With full stores a mast on the deck sells the rest abroad, as one on the ground does.
+func test_deck_mast_sells() -> void:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); var d: Dictionary = Data.GIANTS.behemoth; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = d.hp; e.hp = d.hp; e.pos = s._yard(d); e.hopper = 3000.0; s.storage.raw_spice = 1000000
+	var c := 0.0; run(s, 5); ok(e.hopper == 3000.0, "no mast: it keeps what it has, %.0f" % e.hopper); c = s.credits; s.fac.extra.mast = true; run(s, 0.5); ok(s.credits > c + 100.0 and e.hopper < 3000.0, "sold: %.0f" % (s.credits - c))
+## A stream drawn over another kind: the old one counts towards the price, and what is left over of it comes back.
+func test_faster_stream() -> void:
+	var s := sim(); s.raid_t = 1e9; var p := s.join(1, "A"); s.techs.fast_belts = true; s.techs.express_belts = true; for k in ["plate", "gear", "steel", "motor"]: s.storage[k] = 100
+	var at := Vector2i(12, 12); p.pos = s.terrain.at(Vector2(at) * 2.0); var has := func() -> Array: return ["plate", "gear", "steel", "motor"].map(func(k): return s.storage[k])
+	var put := func(t: String, rot := 0) -> Array: s.request(1, "build", [t, at, rot]); return [s.fac.at(at).type if s.fac.at(at) else ""] + has.call()
+	ok(put.call("belt1") == ["belt1", 99, 100, 100, 100], "a stream"); ok(put.call("belt2") == ["belt2", 99, 99, 100, 100], "a fast one for one gearset more: %s" % [has.call()]); ok(put.call("belt2", 1) == ["belt2", 99, 99, 100, 100], "turned for nothing")
+	ok(put.call("belt3") == ["belt3", 100, 100, 99, 99], "what a rushing one does not need comes back: %s" % [has.call()]); ok(put.call("belt1") == ["belt1", 99, 100, 100, 100], "and slower again")
+	s.storage.plate = 0; ok(put.call("belt2") == ["belt2", 0, 99, 100, 100], "without a plate in store"); s.fac.remove(s.fac.at(at)); s.storage.plate = 0; put.call("belt2"); ok(s.fac.at(at) == null, "but not on bare ground")
+	s.storage.plate = 10; put.call("belt2"); var b := s.fac.at(at); b.hp = b.maxhp * 0.5; var worth := Factory.worth(b); put.call("belt3"); ok(s.storage.plate == 9 + worth.get("plate", 0), "a damaged one counts for less")
+	s.fac.remove(s.fac.at(at)); s.gifts = {belt1 = 1}; var had: Array = has.call(); put.call("belt1"); ok(has.call() == had and s.gifts.is_empty(), "a gift"); put.call("belt2"); ok(s.gifts == {belt1 = 1} and s.storage.plate == had[0] - 1 and s.storage.gear == had[1] - 1, "is a gift again, and pays for nothing: %s" % s.gifts)
+## Closing the world in time is no way out of a raid.
+func test_raid_saved() -> void:
+	var s := sim(); s.level = 5; s.raids_won = 3; s.raid_t = 0.0; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.start_raid(2); s.raid.t = 30.0; run(s, 1); var t := again_(s)
+	ok(t.raid.get("state") == "warn" and t.raid.house == 2 and is_equal_approx(t.raid.t, s.raid.t) and t.raid.budget == s.raid.budget, "announced: %s" % t.raid)
+	s = t; s.join(1, "A"); s.raid.t = 0.5; run(s, 3); var w: Wrath = s.parts.wrath; var n := w.of_band(s.raid.band).size(); ok(s.raid.state == "fight" and n > 2, "%d of them" % n); w.of_band(s.raid.band)[0].hp *= 0.5; s.spawn("worm", Vector2(400, 0)).state = "approach"
+	var mean := func(q: Sim) -> Array: return q.parts.wrath.of_band(q.raid.get("band", 0)).map(func(e): return [e.id, e.sub, e.pos, e.hp, e.maxhp, e.house])
+	t = again_(s); ok(mean.call(t) == mean.call(s) and t.raid.state == "fight" and t.raid.lost == s.raid.lost, "they stand where they stood"); ok(t.count_ents("worm") == 0, "no wild serpent waits for whoever comes back")
+	t.join(1, "A"); run(t, 5); ok(not t.raid.is_empty() and t.raids_won == 3, "not won by that"); for e in t.parts.wrath.of_band(t.raid.band): t.ents.erase(e.id)
+	t.raid.more = false; run(t, 2); ok(t.raid.is_empty() and t.raids_won == 4, "won when they are gone"); ok(not again_(t).to_save().has("now"), "then nothing of it is kept")
+## A spire over empty ground says so, and not that its output is full.
+func test_spire_dry() -> void:
+	var s := sim(); s.raid_t = 1e9; var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); var t := Vector2i((c * 0.5).floor()); var b := s.fac.add("derrick", t, 0); s.fac.add("belt1", t + Vector2i(2, 0), 0); var why := func() -> int: var l := Array(s.fac.nat.stuck()); var i := l.find(b.id); return l[i + 1] if i >= 0 else 0
+	run(s, 60); ok(why.call() == -1, "its stream is full: %d" % why.call()); s.fac.add("crate", t + Vector2i(3, 0), 0); run(s, 6); ok(why.call() == 0, "it digs: %d" % why.call())
+	s._grow = -1e9; s.spice.nat.take(c, 1e6, 60.0); run(s, 20)   # nothing grows back
+	ok(why.call() == -5, "empty ground: %d" % why.call())
+## The deeds of coming here are told once somebody can hear them, and only when they came.
+func test_greeted() -> void:
+	var s := sim(); var got := []; s.emit = func(m, d, to = 0): if m == "ach": got.append([d, to])
+	s.join(7, " Ruth "); ok(got.is_empty(), "nobody hears yet"); s.greeted(7); s.greeted(7); ok(got == [["egg_name", 7]], "once: %s" % [got]); got.clear()
+	for i in range(1, 7): s.join(i, "P%d" % i); s.greeted(i)
+	ok(got.is_empty(), "seven"); s.join(8, "P8"); s.greeted(8); ok(got == [["eight", 0]], "all eight: %s" % [got])
 ## One airlifter for both: the second call waits, a worm goes before the queue, the autopilot copes, and saves keep both.
 func test_airlifter() -> void:
 	var said := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 1e6; s.join(1, "A"); s.emit = func(m, d, _p): if m == "toast": said.append(d[0])

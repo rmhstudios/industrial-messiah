@@ -1,6 +1,6 @@
 class_name Passing
 ## What goes along when another machine takes over a world that people are in, see `Sim.to_pass`. A save alone puts whatever anybody carries into the
-## stores and lets a raid end: whoever opens it is alone. Here everybody comes back within moments and wants to be where they were.
+## stores, and of what is out there it keeps the raiders only. Here everybody comes back within moments and wants to be where they were.
 ## All of this was written by another machine, so nothing of it is believed unread.
 
 const WAIT := 60.0      ## seconds for which their things are kept for them. Then they are the crew's, as when somebody leaves
@@ -58,11 +58,11 @@ static func place(s: Sim, at: Vector3) -> Vector3:
 	return s._unbuilt(at)
 
 # ---------------------------------------------------------------- what is out there
-## A raid and parties with everybody in them, and serpents. Whatever is not as it began is told: most of an entity never is.
-static func now(s: Sim) -> Dictionary:
+## A raid and parties with everybody in them, and serpents, or only those of `kinds`. Whatever is not as it began is told: most of an entity never is.
+static func now(s: Sim, kinds: Array = FOES.keys()) -> Dictionary:
 	var l := []; var plain := Sim.Ent.new()
 	for e: Sim.Ent in s.ents.values():
-		if not FOES.has(e.kind) or e.kind == "worm" and e.home != 0 or e.state == "roam": continue
+		if not e.kind in kinds or e.kind == "worm" and e.home != 0 or e.state == "roam": continue
 		var q := {}; for k in _vars(): var x: Variant = e.get(k); if x != plain.get(k): q[k] = x
 		if not e.state in FOES[e.kind]: q.state = "leave" if e.kind == "worm" else "walk"; q.t = 0.0   # ridden, or in the air from a jawbone
 		l.append([e.id, e.kind, q])

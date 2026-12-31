@@ -468,7 +468,7 @@ func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.
 ## Alone, the world waits until the controller is back or someone takes the mouse.
 func pad_lost() -> void:
 	toast("Controller disconnected", "bad")
-	if not Net.online and win == null and not is_instance_valid(last): open("pause"); _freeze(true)
+	if not Net.online and win == null and not is_instance_valid(last): _freeze(true); open("pause")
 var frozen := false
 func _freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
@@ -719,7 +719,7 @@ func _go(quit: bool) -> void:
 func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
+	_head(c, "Paused" if frozen else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
 	if w.st.players.size() > 1: l.append(["Crew", open.bind("crew")])
 	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
 	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])

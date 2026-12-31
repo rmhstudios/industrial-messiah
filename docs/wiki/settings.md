@@ -92,6 +92,7 @@ Pranks, plagues and who may eat the forbidden fruit are rules of the world, not 
 ## Saves
 
 - The host's computer keeps the world. It saves every 3 minutes and when you leave or quit. The host can also save from the pause menu.
+- A [raid](houses-and-raids.md) goes on where it stood when you open the world again, and so do parties of raiders. You wake at your bed, and what you carried is in the stores.
 - An [online world](multiplayer.md#your-online-world) is saved on the website instead. The game keeps its last ten saves there.
 - *Continue* lists your worlds with a picture of what you saw last there. *Go* opens one.
 - *Sort by* puts the last played, last opened, newest or longest played first, or goes by name. Drag a world up or down to make an order of your own. With a controller, press the dots at the left, move it, and press again.

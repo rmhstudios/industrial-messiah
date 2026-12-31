@@ -212,7 +212,7 @@ func state() -> Dictionary:
 	if l.is_empty() and full_of.max() <= 0.0: return {}
 	var d := {w = full_of.map(func(x): return floori(x)), full = ceili(full()), bands = l}; if held: d.chains = held
 	return d
-## No more of a fight is saved than of a raid: whoever is out there has gone when the world is opened again.
+## Bands and who is in them are saved with the raid, see Passing.now.
 func keep() -> Dictionary:
 	var d := {}
 	if full_of.max() > 0.0: d.w = full_of.duplicate()

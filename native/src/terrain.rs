@@ -1,4 +1,4 @@
-//! Planet surface: 1025 x 1025 heights at 2 m. Same seed, same planet, on every machine.
+//! Planet surface: 2049 x 2049 heights at 2 m. Same seed, same planet, on every machine.
 use crate::noise::{lerp, smooth, Noise};
 use godot::classes::mesh::ArrayType;
 use godot::prelude::*;
@@ -7,6 +7,8 @@ use rayon::prelude::*;
 pub const N: usize = 2049;
 pub const STEP: f32 = 2.0;
 pub const HALF: f32 = 2048.0;
+/// Half the side of the settled square in the middle, where people build, manna lies, beasts graze and land lives and withers. Beyond it the land is wild.
+pub const INNER: f32 = 1024.0;
 
 struct Erg { c: (f32, f32), r: f32, out: (f32, f32) }
 impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect() } }
@@ -73,6 +75,12 @@ fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> C
     (v, no, co)
 }
 
+/// Shapes the ground of a named place outside the settled square: the last word on every point of a new planet. `y` is its height in metres and `rock` 0 to 1
+/// how much of it is rock (above 0.43 nothing burrows or grows there), both as the plain land has them. What it returns takes their place. Called once for each
+/// of the 4 million points on all cores, so whoever adds a place asks for the distance first and returns early. Same seed, same answer, on every machine.
+/// Inside `INNER` it must return what it was given: old worlds stand there. Water stands where the land lies below `sea`, which goes by the settled square alone.
+fn region(_seed: i64, _x: f32, _z: f32, y: f32, rock: f32) -> (f32, f32) { (y, rock) }
+
 /// Heights and rock of a whole planet.
 fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], all_cores: bool) -> Land {
     let s = (seed as i32).wrapping_mul(31);
@@ -129,7 +137,7 @@ fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], al
             }
             if flat > 0.0 { y = lerp(y, plateau_h, flat); rm = rm.max(smooth(0.25, 0.6, flat)); }
             y += fine.at(x, z) * 0.16 * (1.0 - flat);
-            hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
+            let (y, rm) = region(seed, x, z, y, rm); hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
         }
         (hs, rs)
     };

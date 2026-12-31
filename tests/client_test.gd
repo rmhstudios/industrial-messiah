@@ -2859,6 +2859,38 @@ func test_copy_settings() -> void:
 		s.request(1, "build", ["assembler", at, 0, 1] + bad); var b: Factory.B = s.fac.at(at); ok(b != null and b.recipe == Data.recipes_for("assembler")[0] and b.filter == "", "ignored: %s" % [bad]); if b: s.request(1, "remove", [b.id])
 	s.techs.erase(Data.RECIPES.motor.get("tech", "")); ok(not s.can_make("motor"), "a lesson forgotten"); s.request(1, "build", ["assembler", at, 0, 1, "motor", ""]); var c: Factory.B = s.fac.at(at); ok(c != null and c.recipe != "motor", "a recipe nobody learned is ignored"); leave(w)
 
+## The wheel of gestures: held, the mouse and the stick choose and the view stays, let go makes it. It ends by itself, by walking, and never starts where it has no place.
+func test_gestures() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var f: Gestures = w.feature("gestures"); p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); p.control = true; p.weapon = 1; await seconds(1.0); ok(p.grounded and p.tool() == 1, "on your feet, the blade in hand")
+	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	key.call(KEY_9, true); await frames(2); ok(f.open and f.ring.visible and p.picking and f.chosen == -1, "held, it is there"); var yaw := p.yaw; var pitch := p.pitch
+	p.turn_by(Vector2(0, 80)); await frames(2); ok(f.chosen == 3 and p.yaw == yaw and p.pitch == pitch, "the mouse moves the choice and not the view: %d" % f.chosen)
+	p.turn_by(Vector2(0, -200)); await frames(2); ok(f.chosen == 0, "and back up: %d" % f.chosen)
+	key.call(KEY_9, false); await frames(2); ok(not f.open and not f.ring.visible and p.mime == Figures.WAVE and p.pose_only() == Figures.WAVE and p.tool() == 0, "let go: a wave with an empty hand, %d" % p.pose_only())
+	await seconds(Data.GESTURES.time[0] + 0.3); ok(p.mime == 0 and p.pose_only() == 0 and p.tool() == 1, "it ends by itself, and the blade is back")
+	key.call(KEY_9, true); await frames(2); key.call(KEY_9, false); await frames(2); ok(not f.open and p.mime == 0, "nothing chosen, nothing made")
+	key.call(KEY_9, true); await frames(2); key.call(KEY_6, true); key.call(KEY_6, false); await frames(2); ok(not f.open and p.mime == Figures.REST, "a number chooses at once: %d" % p.mime); key.call(KEY_9, false)
+	await seconds(3.0); ok(p.mime == Figures.REST, "you stay sitting"); key.call(KEY_W, true); await seconds(0.4); key.call(KEY_W, false); ok(p.mime == 0, "until you walk")
+	await seconds(1.0); p.make_mime(Figures.WAVE); key.call(KEY_W, true); await seconds(0.3); key.call(KEY_W, false); ok(p.mime == Figures.WAVE, "a wave goes along"); p.drop_deeds()
+	await seconds(1.0); p.swims = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not in the water"); p.swims = false
+	p.dead = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not dead"); p.dead = false
+	p.armful = 7; p.make_mime(Figures.BOW); ok(p.mime == 0, "not with your arms full"); p.armful = 0
+	p.make_mime(Figures.BOW); ok(p.mime == Figures.BOW, "else it does"); p.drop_deeds()
+	# a controller: the stick chooses, the view stays, and a stick that springs back keeps its choice
+	var axis := func(a: JoyAxis, v: float) -> void: var ev := InputEventJoypadMotion.new(); ev.device = 0; ev.axis = a; ev.axis_value = v; Input.parse_input_event(ev); Input.flush_buffered_events()
+	var push := func(b: JoyButton, down: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
+	push.call(JOY_BUTTON_BACK, true); push.call(JOY_BUTTON_DPAD_LEFT, true); await frames(3); ok(f.open, "View and D-pad left"); yaw = p.yaw
+	axis.call(JOY_AXIS_RIGHT_X, 0.87); axis.call(JOY_AXIS_RIGHT_Y, 0.5); await seconds(0.3); axis.call(JOY_AXIS_RIGHT_X, 0.0); axis.call(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(f.chosen == 2 and p.yaw == yaw, "the right stick: %d" % f.chosen)
+	push.call(JOY_BUTTON_DPAD_LEFT, false); push.call(JOY_BUTTON_BACK, false); await frames(3); ok(not f.open and p.mime == Figures.BOW, "let go: %d" % p.mime); p.drop_deeds(); Pad.on = false; Pad.changed.emit()
+	# the host takes a sign, and nothing else that only looks like one
+	var me: Sim.P = s.players[1]; var say := func(o: Variant) -> int: Net._apply_state(1, [p.pos, 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, s.time + 100.0, 0, 0.0, 0, 0, o]); return me.only
+	ok(say.call(Figures.CHEER) == Figures.CHEER and say.call(Figures.REST) == Figures.REST, "a sign without any weapon"); ok(say.call(200) == 0 and say.call(1) == 0 and say.call("wave") == 0 and say.call(Figures.REST + 1) == 0, "nothing else")
+	# the pilgrims do what you do
+	var m: Script = w.feature("multitude").get_script()
+	for i in 5: ok(m.act_of(Figures.IDLE, 0.0, 0.0, Figures.WAVE + i) == 12 + i, "they copy %s" % Data.GESTURES.names[i])
+	ok(m.act_of(Figures.IDLE, 0.0, 0.0, Figures.REST) == 3, "they sit with you"); ok(m.act_of(Figures.IDLE, 2.0, 0.0, Figures.WAVE) != 12, "not while you walk")
+	leave(w)
+
 # ---------------------------------------------------------------- look here
 func test_beckon_look() -> void:
 	var h: Array = await copiers_(); var w: World = h[0]; var s: Sim = h[1]; var p: Player = h[2]; var aim: Callable = h[4]; var f = w.feature("beckon"); var part = s.parts.beckon; var ground := w.terrain.at(Vector2(75, 74))
@@ -3294,35 +3326,29 @@ func test_recipes_page() -> void:
 	e.text_changed.emit("x"); await frames(2); ok(says.call().is_empty(), "nothing for nonsense"); e.text_changed.emit("90"); w.st.psalms = {labour = 10}; w.st.techs = w.st.techs.duplicate(); var fast: float = Data.psalm(w.st.psalms, "labour"); for q in h.live: q.call()
 	await frames(2); ok("%d Refiner's fire" % ceili(3.0 / fast - 0.0001) in says.call(), "faster machines, fewer of them (%s): %s" % [fast, says.call()]); f.ask("shroud"); await frames(3); w.st.psalms = {labour = 20}; for q in h.live: q.call()
 	ok(f._page.find_children("*", "LineEdit", true, false).filter(func(q): return q.is_visible_in_tree()).is_empty() and f._page.find_children("*", "Label", true, false).any(func(l): return "duelist" in l.text), "what the fallen leave is not reckoned"); f.ask("motor"); await frames(3); ok(f.item == "motor" and h.win == win, "another good in the open book"); f.ask(); ok(h.win == null, "and closed"); leave(w)
-
-## The wheel of gestures: held, the mouse and the stick choose and the view stays, let go makes it. It ends by itself, by walking, and never starts where it has no place.
-func test_gestures() -> void:
-	var w := world(true); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var f: Gestures = w.feature("gestures"); p.unbind(); p.pos = w.terrain.at(Vector2(40, 84)); p.control = true; p.weapon = 1; await seconds(1.0); ok(p.grounded and p.tool() == 1, "on your feet, the blade in hand")
-	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
-	key.call(KEY_9, true); await frames(2); ok(f.open and f.ring.visible and p.picking and f.chosen == -1, "held, it is there"); var yaw := p.yaw; var pitch := p.pitch
-	p.turn_by(Vector2(0, 80)); await frames(2); ok(f.chosen == 3 and p.yaw == yaw and p.pitch == pitch, "the mouse moves the choice and not the view: %d" % f.chosen)
-	p.turn_by(Vector2(0, -200)); await frames(2); ok(f.chosen == 0, "and back up: %d" % f.chosen)
-	key.call(KEY_9, false); await frames(2); ok(not f.open and not f.ring.visible and p.mime == Figures.WAVE and p.pose_only() == Figures.WAVE and p.tool() == 0, "let go: a wave with an empty hand, %d" % p.pose_only())
-	await seconds(Data.GESTURES.time[0] + 0.3); ok(p.mime == 0 and p.pose_only() == 0 and p.tool() == 1, "it ends by itself, and the blade is back")
-	key.call(KEY_9, true); await frames(2); key.call(KEY_9, false); await frames(2); ok(not f.open and p.mime == 0, "nothing chosen, nothing made")
-	key.call(KEY_9, true); await frames(2); key.call(KEY_6, true); key.call(KEY_6, false); await frames(2); ok(not f.open and p.mime == Figures.REST, "a number chooses at once: %d" % p.mime); key.call(KEY_9, false)
-	await seconds(3.0); ok(p.mime == Figures.REST, "you stay sitting"); key.call(KEY_W, true); await seconds(0.4); key.call(KEY_W, false); ok(p.mime == 0, "until you walk")
-	await seconds(1.0); p.make_mime(Figures.WAVE); key.call(KEY_W, true); await seconds(0.3); key.call(KEY_W, false); ok(p.mime == Figures.WAVE, "a wave goes along"); p.drop_deeds()
-	await seconds(1.0); p.swims = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not in the water"); p.swims = false
-	p.dead = true; p.make_mime(Figures.BOW); ok(p.mime == 0, "not dead"); p.dead = false
-	p.armful = 7; p.make_mime(Figures.BOW); ok(p.mime == 0, "not with your arms full"); p.armful = 0
-	p.make_mime(Figures.BOW); ok(p.mime == Figures.BOW, "else it does"); p.drop_deeds()
-	# a controller: the stick chooses, the view stays, and a stick that springs back keeps its choice
-	var axis := func(a: JoyAxis, v: float) -> void: var ev := InputEventJoypadMotion.new(); ev.device = 0; ev.axis = a; ev.axis_value = v; Input.parse_input_event(ev); Input.flush_buffered_events()
-	var push := func(b: JoyButton, down: bool) -> void: var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
-	push.call(JOY_BUTTON_BACK, true); push.call(JOY_BUTTON_DPAD_LEFT, true); await frames(3); ok(f.open, "View and D-pad left"); yaw = p.yaw
-	axis.call(JOY_AXIS_RIGHT_X, 0.87); axis.call(JOY_AXIS_RIGHT_Y, 0.5); await seconds(0.3); axis.call(JOY_AXIS_RIGHT_X, 0.0); axis.call(JOY_AXIS_RIGHT_Y, 0.0); await frames(3); ok(f.chosen == 2 and p.yaw == yaw, "the right stick: %d" % f.chosen)
-	push.call(JOY_BUTTON_DPAD_LEFT, false); push.call(JOY_BUTTON_BACK, false); await frames(3); ok(not f.open and p.mime == Figures.BOW, "let go: %d" % p.mime); p.drop_deeds(); Pad.on = false; Pad.changed.emit()
-	# the host takes a sign, and nothing else that only looks like one
-	var me: Sim.P = s.players[1]; var say := func(o: Variant) -> int: Net._apply_state(1, [p.pos, 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, s.time + 100.0, 0, 0.0, 0, 0, o]); return me.only
-	ok(say.call(Figures.CHEER) == Figures.CHEER and say.call(Figures.REST) == Figures.REST, "a sign without any weapon"); ok(say.call(200) == 0 and say.call(1) == 0 and say.call("wave") == 0 and say.call(Figures.REST + 1) == 0, "nothing else")
-	# the pilgrims do what you do
-	var m: Script = w.feature("multitude").get_script()
-	for i in 5: ok(m.act_of(Figures.IDLE, 0.0, 0.0, Figures.WAVE + i) == 12 + i, "they copy %s" % Data.GESTURES.names[i])
-	ok(m.act_of(Figures.IDLE, 0.0, 0.0, Figures.REST) == 3, "they sit with you"); ok(m.act_of(Figures.IDLE, 2.0, 0.0, Figures.WAVE) != 12, "not while you walk")
-	leave(w)
+## The wiki in its window: every page fits, links and the way back, a search that leads to the place, spoilers only when asked for.
+func test_wiki_window() -> void:
+	var was := WikiView.here; WikiView.here = ["getting-started", "", ""]; WikiView.past = []; var w := world(); await frames(3); var h = w.hud; var f = w.feature("wiki"); f.command("wiki"); await frames(2); var v: WikiView = f.view; ok(h.tab == "wiki" and v._name.text == "Getting started", "the key opens it")
+	var made := func(n := 6) -> void:
+		while v._jobs: v._jobs.pop_front().call()
+		await frames(n)
+	for g in Wiki.groups():
+		for id: String in g[1]: v.go(id); await made.call(2); ok(v._name.text == Wiki.page(id).title and v._body.get_combined_minimum_size().x <= WikiView.PAGE + 0.5 and v._lower.get_child_count() > 3, "%s fits: %s" % [id, v._body.get_combined_minimum_size()])
+	v.go("combat"); await made.call(); v._follow("factory.md#power"); await made.call(); var sees := func(t: String) -> bool: return v._body.find_children("*", "Label", true, false).any(func(l): return l.text == t and v._page.get_global_rect().encloses(l.get_global_rect()))
+	ok(v._name.text == "Factory" and sees.call("Power") and v._body.modulate.a == 1.0, "a link leads to the heading"); v.back(); await made.call(); ok(v._name.text == "Combat", "and back")
+	v.go("buildings", "faith", "Palm catapult"); var tick := 0; while not v._seen and tick < 200: tick += 1; await frames(1)
+	var line: Control = v._to; var y := line.global_position.y; ok(v._jobs.size() > 0 and v._page.get_global_rect().encloses(line.get_global_rect()), "the row shows before the page is complete"); while v._jobs or v._wait: await frames(1); ok(absf(line.global_position.y - y) < 1.5, "nothing moves while the page grows above: %s" % [line.global_position.y - y])
+	await frames(3); ok(absf(line.global_position.y - y) < 1.5 and v._upper.get_parent() == v._body and v._page.scroll_vertical > 3000, "nor after: %s %s" % [line.global_position.y - y, v._page.scroll_vertical])
+	v._look("whelk pump glass"); ok(not v._side.get_children().is_empty() and v._side.get_child(0) is Button, "found"); v._first(); await made.call(); ok(v._page.scroll_vertical > 0 or WikiView.here[1] == "", "its place: %s" % [WikiView.here]); v._look("xyzzy"); ok(v._side.get_child(0) is Label, "nothing for nonsense"); v._look(""); ok(v._rows.has("factory"), "the list is back")
+	v.go("forbidden-fruit"); await made.call(); var n := v._lower.get_child_count(); var b: Button = v._lower.get_children().filter(func(q): return q is Button)[0]; b.pressed.emit(); await made.call(); ok(v._lower.get_child_count() > n, "a spoiler opens when pressed")
+	f.command("wiki"); ok(h.win == null, "the key closes it"); WikiView.here = was; leave(w)
+## The key opens the page on what is before you.
+func test_wiki_subject() -> void:
+	var was := WikiView.here; var w := world(true); await frames(3); var h = w.hud; var f = w.feature("wiki"); var p := w.player
+	p.build = "splitter"; ok(f.subject()[1].begins_with("parting"), "in hand: %s" % [f.subject()]); p.build = ""
+	p.target = {b = w.fac.all.values()[0], text = ""}; ok(f.subject() == Wiki.about("building", w.fac.all.values()[0].type), "looked at"); p.target = {}
+	h.open("research"); ok(f.subject()[0] == "research", "a window"); h.stores_tab = 1; h.open("stores"); ok(f.subject() == ["factory", "the-ledger", ""], "and its page: %s" % [f.subject()]); h.stores_tab = 0; ok(f.TABS.stores.size() == h.STORES.size(), "every page of the stores has its heading")
+	h.open("market"); f.command("wiki"); await frames(3); ok(h.tab == "wiki" and WikiView.here[0] == "trade", "it opens there"); h.close()
+	for k: String in Data.BUILDINGS: ok(not Wiki.page(Wiki.about("building", k)[0]).is_empty(), "a page for %s" % k)
+	for q in [["worm", ""], ["worm", "old"], ["enemy", "gunner"], ["harvester", ""], ["harvester", "behemoth"], ["dove", ""], ["wreck", ""]]: w.ents.view[-7] = {id = -7, kind = q[0], sub = q[1]}; ok(not f._thing(-7).is_empty(), "a page for %s" % [q])
+	w.ents.view.erase(-7); WikiView.here = was; leave(w)

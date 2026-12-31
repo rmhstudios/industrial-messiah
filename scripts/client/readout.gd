@@ -44,6 +44,7 @@ func _fill(w: World, b: Factory.B) -> bool:
 		if k != "": goods = [k]; nums = [""]
 	elif b.kind == "port":
 		if Data.ITEMS.has(b.filter): goods = [b.filter]; nums = [""]; rate = "%s in your stores" % Data.fmt(w.st.storage.get(b.filter, 0))
+	if goods: rate = String(rc.get("name", Data.ITEMS[goods.back() if not rc else rc.output.keys()[0]].name)) + ("   " + rate if rate else "")   # the picture alone says it only to whoever knows it
 	_row(_make, goods, nums, rate if goods else "")
 	_bar.visible = not rc.is_empty() and not g.is_empty()
 	if _bar.visible: if g[4] < _bar.shown - 0.5: _bar.shown = 0.0; _bar.value = g[4]
@@ -69,7 +70,7 @@ func _fill(w: World, b: Factory.B) -> bool:
 		_say(_power, ("Power %s of %s kW" % [_kw(-g[2] * g[3]), _kw(-g[2])] if short else "Power %s kW" % _kw(-g[2])) if takes else "Gives %s kW" % _kw(g[2]), UI.BAD if short else UI.BONE)
 	_fuel.visible = has and b.kind == "burner"
 	if _fuel.visible: _say(_fuel, "Fuel for %s" % UI.clock(g[6]))
-	_slow.visible = has and g[5] < 0.999
+	_slow.visible = has and g[5] < 0.999 and w.feature("law").rests(b) == ""   # a commandment is named behind the name already
 	if _slow.visible: _say(_slow, "Held still" if g[5] <= 0.0 else "Slowed to %d %%" % roundi(g[5] * 100.0), UI.AMBER)
 	return [_make, _held, _power, _fuel, _slow].any(func(c): return c.visible)
 

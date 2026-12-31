@@ -8,6 +8,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["One list of orders for many chariots", "In the window of a chariot, Copy orders takes those of another, once with Copy, or for good with Share."],
 		["What a sale will bring", "Each sell button in the market says what you would earn, and a fallen price says how long until it is back."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],

@@ -1,10 +1,12 @@
 extends Feature
+## What is about to be taken down glows red: the thing you point at with the tool in hand, on foot, from above and on the deck of the Behemoth.
 ## Taking down a whole area: from above, with the tool for taking down in hand, a frame is drawn around it. What goes glows, the plate at the frame says
 ## what comes back, and letting go does it. All of it is one deed for `undo`. A press that is not drawn takes down the one thing there, as ever.
 
 const RED := Color(1.0, 0.25, 0.12)
 var picks: Array = []                                  ## Factory.B that glow
 var _frame: AreaFrame; var _first := 0; var _key := 0  ## _first: id of what the button went down on
+var _above := false                                    ## they stand on the deck, which goes on and takes the glow along
 var _mat := ShaderMaterial.new(); var _lit: Array[Node] = []
 
 func _ready() -> void:
@@ -35,11 +37,17 @@ func _many() -> bool: return picks.size() > Data.CLEAR.pieces
 func _end() -> void: _frame.away(); picks = []; _key = 0; _light()
 
 func step(_dt: float) -> void:
-	if not _frame.drawn: return
+	if _above: for n: Node3D in _lit: n.transform = w.feature("village").view.transform
+	if not _frame.drawn: _point(); return
 	if not busy(): _end(); return
 	var new := _frame.follow(); var one := _one(); _frame.visible = not one; _frame.plate.visible = not one
 	var key := hash([_frame.rect, one, w.fac.all.size(), w.fac.shell.size()]); if key == _key: return
-	_key = key; picks = [] if one else Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP); _light(); _say()
+	_key = key; _above = false; picks = ([] if _first == 0 or not w.fac.all.has(_first) else Region.one(w.fac, w.fac.all[_first])) if one else Region.clear(w.fac, _frame.rect, w.player.p2(), Player.ARM, Guess.TEMP); _light(); _say()
+## Not drawn, or not yet: what one press would take.
+func _point() -> void:
+	var p := w.player; var b: Factory.B = p.target.b if p.removing and p.control and not w.playing() and p.target.has("b") else null; var above := p.decked()
+	var key := hash([b.id, b.type, b.tier, b.pos, b.rot, b.data.get("xf"), above, w.fac.shell.size()]) if b else 0; if key == _key: return
+	_key = key; _above = above; picks = [] if b == null else [b] if above else Region.one(w.fac, b); _light()
 func _say() -> void:
 	_frame.show_as("Take down %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], RED if picks else UI.DIM, _many()); var sum := {}
 	for b: Factory.B in picks: var c: Dictionary = w.back(Factory.worth(b, w.covenant)); for k in c: sum[k] = sum.get(k, 0) + c[k]
@@ -50,10 +58,11 @@ func _light() -> void:
 	for n in _lit: n.queue_free()
 	_lit.clear(); var by := {}
 	for b: Factory.B in picks:
-		if not b.data.has("xf"): continue
-		var k: String = w.builds.shape(b); if not by.has(k): by[k] = []
-		by[k].append((b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02).translated(Vector3.UP * (0.04 if Factory.beltlike(b) else 0.0)))
+		if not _above and not b.data.has("xf"): continue
+		var k: String = b.type if _above else w.builds.shape(b); if not by.has(k): by[k] = []
+		by[k].append((w.feature("village").view.place(b.type, b.pos, b.rot) if _above else b.data.xf as Transform3D).scaled_local(Vector3.ONE * 1.02).translated(Vector3.UP * (0.04 if Factory.beltlike(b) else 0.0)))
 	for k in by: for part in Mats.model(k):
-		var n := Mats.multi(part.mesh, by[k].size(), false); n.material_override = _mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _lit.append(n)
+		var n := Mats.multi(part.mesh, by[k].size(), false); n.material_override = _mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if _above: n.transform = w.feature("village").view.transform
+		add_child(n); _lit.append(n)
 		for i in by[k].size(): n.multimesh.set_instance_transform(i, by[k][i] * part.xf)
 		n.multimesh.visible_instance_count = by[k].size()

@@ -7,6 +7,7 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["What you take down glows red", "With X in hand, before you click. A roof that would fall with its wall glows too."],
 		["Take down a whole area", "Look from above with Tab, press X and drag a frame. It shows what goes and what comes back. Ctrl + Z puts all of it up again."],
 	]],
 	["0.6.2", [

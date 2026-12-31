@@ -23,6 +23,10 @@ static func clear(fac: Factory, rect: Rect2i, from: Vector2, far: float, below :
 	var go := {}; for b in l: go[b] = true
 	for r in _falling(fac, l): if r.id < below and not go.has(r): go[r] = true; l.append(r)
 	return order(l.filter(func(b: Factory.B): return b.kind != "shell" or b.def.layer != 0 or _on(fac, b).all(func(o): return go.has(o))))
+## What comes down with one press on `b`: it, and the roofs that rest on it. Nothing, if it cannot.
+static func one(fac: Factory, b: Factory.B) -> Array:
+	if b.type in ["hub", "hatch"] or fac.held(b) != "" or b.type == "track" and fac.rails.over(b.pos.x, b.pos.y): return []
+	return [b] + _falling(fac, [b])
 static func _on(fac: Factory, b: Factory.B) -> Array: return ([fac.at(b.pos), fac.piece(b.pos, 1)] + fac.edges(b.pos)).filter(func(o): return o != null)
 ## Roofs that nothing holds once the walls and roofs of `l` are gone.
 static func _falling(fac: Factory, l: Array) -> Array:

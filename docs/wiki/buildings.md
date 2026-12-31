@@ -1,9 +1,24 @@
-<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
+<!-- from: scripts/client/features/copy.gd scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/undo.gd scripts/client/features/undo.gd scripts/client/player.gd scripts/client/favourites.gd Data.BUILDINGS Data.TILE Data.ROOM_H Data.MEND Data.MEND_REACH Data.BODY Data.SOFT Data.FERTILE Data.FRUIT Data.CARAVAN -->
 # Buildings
 
 Press B to build. Everything is paid from your [stores](factory.md#stores), wherever you stand, and stands at once. Taking it down gives the full price back, so trying things out costs nothing.
 
-![The build menu: tabs for each kind, cards with the price below the name](img/build.jpg)
+![The build menu: tabs for each kind, a field to search, nine favourites, and cards with the price below the name](img/build.jpg)
+
+## Search and favourites
+
+**Search.** Press / anywhere, or click the field, and type. It looks through all tabs, by the name of a building or of a good its machine makes: *gear* finds the craftsmen's hall. Enter takes the first one you can build, Esc empties the field.
+
+**Favourites.** Nine buildings have a place on the keys 1 to 9.
+
+| | Mouse and keyboard | Controller |
+|---|---|---|
+| Keep one | Point at its card and press 1 to 9, or right-click it for the first free number | Y on its card |
+| Take it out | The same again | Y again |
+| Build it | Its number, with the pointer on no card. Or click it in the row | A in the row |
+| Change to it while placing | Its number | |
+
+They are kept with your settings on this computer and hold in every world. One you have not researched there is pale.
 
 ## Placing
 

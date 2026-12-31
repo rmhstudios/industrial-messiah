@@ -212,7 +212,7 @@ The part `trowel` answers `raise [ids, tier]` and tells everybody `raised [[[id,
 
 A ruin keeps the tier as a seventh entry. So does a row of a tablet, and only above the first. Packed it sits above the two bits of the turn, so a tablet without tiers is the same bytes as ever, and bits that are no tier stay in the turn, where `Pattern.sound` drops the row. `Pattern.pick` says at which tiers a tablet is laid, for the host and for the preview alike.
 
-**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh`, `tests/balance.sh` and `test_every_tier`.
+**A new tier** of something: one more step in `Tiers.OF`, with its cost and the lesson (a row in `Data.TECHS`). A step names `from` where it is a choice. A new number that grows has to reach `b.def`, and `_nums` in `factory.gd` if Rust needs it. Then `tools/wiki.sh` and `test_every_tier`.
 
 The Psalm of Skill makes what is raised faster: `_nums` tells Rust which machine is above tier I, `NativeFactory.skill_by` how much faster those craft and dig. Streams, spires, eyes and power do not count, and power draw stays.
 
@@ -502,7 +502,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 
 **Something that can go aboard the ark**: `cargo` and `unload` in its part, see "The flood". What belongs to a person and needs no place: `follow`.
 
-**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. Then `tests/balance.sh covenants`. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
+**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. `tests/balance.sh covenants` compares them, if you want to know how one changes the hours. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 

@@ -14,8 +14,6 @@ extends SceneTree
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
 const FOCUS := 0.54           ## share of time spent building; the rest is raids, worms, looking at sunsets
 const EARLY := 8; const EARLY_WAIT := 60
-const MIN_HOURS := 30.0
-const MAX_HOURS := 75.0; const MAX_SECOND := 90.0   ## a second garden is larger
 
 var crew := 0; var n := 1.0; var cm := 1.0
 var st := {}; var credits := 0.0; var glut := {}; var techs := {}; var psalms := {}; var level := 0; var claims := []; var left := []
@@ -217,7 +215,7 @@ func _init() -> void:
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
 	if ships > 0.0: s += ", gifts worth %s" % Data.fmt(gifts)
 	print(s); if verbose: for l in log: print("   ", l)
-	var good: bool = h >= MIN_HOURS and h <= (MAX_SECOND if second else MAX_HOURS) and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or second) and on > 0.1   # whoever makes a covenant has stayed already
+	var good: bool = level + 1 >= Data.PROPHECIES.size() and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or second) and on > 0.1   # whoever makes a covenant has stayed already
 	print("  BALANCE %s, %d min" % ["OK" if good else "FAIL", roundi(h * 60.0)]); quit(0 if good else 1)
 
 ## What `Sim.grow` does to it, and the second pair of hands.

@@ -1,7 +1,6 @@
 class_name Data
 extends RefCounted
-## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
-## numbers and fails the build if the campaign drops under 30 hours.
+## Every number that shapes the game lives here.
 
 const VERSION := "0.6.1"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
@@ -303,7 +302,7 @@ const VILLAGE := {seats = {harvester = 3, thopter = 2, eagle = 1, airlifter = 3,
 	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## What a world counts for. Every one begins as the first, and becomes the second for good once somebody else has played in it for `FLOOD.played`, see
-## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
+## `Sim.grow`. More hands work faster, so the garden is bigger, research costs more and raids hit harder.
 const MAX_PLAYERS := 8
 const CREWS := [
 	{name = "Alone", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},

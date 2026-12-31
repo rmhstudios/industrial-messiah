@@ -40,7 +40,7 @@ Nothing on the deck needs power, and nothing can hurt it as long as the Behemoth
 | Bed | Yours when you build it, or press **E** at it. You wake beside it after a fall and when you join |
 | Treasure chest | Holds 400 items, more in a higher tier. **E** unloads your pack. At home it empties into the stores, 20 items a second |
 | Shelves | 300 more room, more in a higher tier, for each item in the stores, only while the Behemoth is at home |
-| Trade mast | Opens the [market](trade.md) wherever the Behemoth is |
+| Trade mast | Opens the [market](trade.md) wherever the Behemoth is. With one, giants sell abroad what full stores do not take |
 | Watching eye | Shoots raiders |
 | Balm of Gilead | Mends the Behemoth, 10 health a second however many you have. Each also mends worn buildings and other harvesters within 24 m |
 | Lampstand | Gives light. It goes out in the [plague](plagues.md) of darkness and does not count towards the seven that end it |

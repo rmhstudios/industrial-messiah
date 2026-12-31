@@ -47,7 +47,7 @@ They need `sv_cheats 1`, which only the host can set. It is 0 again in every wor
 
 ## Keys
 
-`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`.
+`bind KEY "commands"`, `unbind`, `unbindall`, `key_listboundkeys`. Any key but Escape and that of the console. A command with `+` lasts as long as the key is down: `bind mouse4 +attack`. A key bound here no longer does what it does under [*Settings, Keys*](controls.md#change-a-key), until you `unbind` it. `+attack`, `+forward` and the like do what the game does, whichever key you chose for it there.
 
 `+forward +back +moveleft +moveright +jump +duck +speed +use +attack +attack2 +voicerecord +showscores`
 

@@ -317,12 +317,12 @@ impl NativeTerrain {
             let first = |side: f32| { let mut b = 1; while b < K && !sees(x, y, z, b * 8, side) { b += 1; } let (mut lo, mut hi) = ((b - 1) * 8, b * 8); while hi - lo > 1 { let m = (lo + hi) / 2; if sees(x, y, z, m, side) { hi = m } else { lo = m } } hi as f32 / (K * 16) as f32 };
             [(first(1.0) * 255.0) as u8, ((1.0 - first(-1.0)) * 255.0) as u8]
         };
-        // in the wild land every fourth one, those between them only where a shadow has its edge, and the rest is their mean
-        let inside = |i: usize| (i as f32 * 4.0 - HALF).abs() <= INNER; let wild = |i: usize, j: usize| !(inside(i) && inside(j));
-        let mut all: Vec<[u8; 2]> = (0..SUN * SUN).into_par_iter().map(|k| { let (i, j) = (k % SUN, k / SUN); if wild(i, j) && (i % 4 != 0 || j % 4 != 0) { [0, 0] } else { spot(i, j) } }).collect();
-        for g in [4usize, 2] { let last = SUN - g; let more: Vec<(usize, [u8; 2])> = (0..SUN * SUN).into_par_iter().filter_map(|k| { let (i, j) = (k % SUN, k / SUN); if i % (g / 2) != 0 || j % (g / 2) != 0 || !wild(i, j) || i % g == 0 && j % g == 0 { return None; }
+        // every other one, in the wild land every fourth. Those between them only where a shadow has its edge, elsewhere they are the mean of what lies round them
+        let inside = |i: usize| (i as f32 * 4.0 - HALF).abs() <= INNER; let wild = |i: usize, j: usize| !(inside(i) && inside(j)); let known = |i: usize, j: usize, g: usize| i % g == 0 && j % g == 0;
+        let mut all: Vec<[u8; 2]> = (0..SUN * SUN).into_par_iter().map(|k| { let (i, j) = (k % SUN, k / SUN); if known(i, j, if wild(i, j) { 4 } else { 2 }) { spot(i, j) } else { [0, 0] } }).collect();
+        for g in [4usize, 2] { let last = SUN - g; let more: Vec<(usize, [u8; 2])> = (0..SUN * SUN).into_par_iter().filter_map(|k| { let (i, j) = (k % SUN, k / SUN); let out = wild(i, j); if !known(i, j, g / 2) || known(i, j, g) || g == 4 && !out { return None; }
             let (a, b) = (i / g * g, j / g * g); let (c, d) = (((i + g - 1) / g * g).min(last), ((j + g - 1) / g * g).min(last)); let q = [all[b * SUN + a], all[b * SUN + c], all[d * SUN + a], all[d * SUN + c]];
-            let apart = (0..2).any(|f| q.iter().map(|q| q[f]).max().unwrap() - q.iter().map(|q| q[f]).min().unwrap() > 24); Some((k, if g == 4 && apart { spot(i, j) } else { std::array::from_fn(|f| ((q.iter().map(|q| q[f] as u32).sum::<u32>() + 2) / 4) as u8) })) }).collect(); for (k, v) in more { all[k] = v; } }
+            let apart = |by: u8| (0..2).any(|f| q.iter().map(|q| q[f]).max().unwrap() - q.iter().map(|q| q[f]).min().unwrap() > by); Some((k, if g == 4 && apart(24) || !out && apart(5) { spot(i, j) } else { std::array::from_fn(|f| ((q.iter().map(|q| q[f] as u32).sum::<u32>() + 2) / 4) as u8) })) }).collect(); for (k, v) in more { all[k] = v; } }
         PackedByteArray::from(all.concat())
     }
     /// What lies about: [kind, middle of its field, MultiMesh buffer] for fields of 128 m. 0 stones, 1 dry scrub, 2 ribs, 3 crests that sand blows off.

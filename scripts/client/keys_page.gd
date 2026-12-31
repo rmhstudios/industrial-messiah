@@ -82,7 +82,10 @@ func _choose(id: String, c: int) -> void:
 ## Before everybody else: while it waits, a key is for this and nothing besides.
 func _input(e: InputEvent) -> void:
 	if waiting == "": return
-	if e is InputEventMouseButton and e.pressed: _cancel(); return
+	if e is InputEventMouseButton and e.pressed:
+		if pad or not Binds.SIDE.has(int(e.button_index)): _cancel()
+		else: get_viewport().set_input_as_handled(); _choose(waiting, e.button_index)
+		return
 	if not e is InputEventKey: return
 	get_viewport().set_input_as_handled()
 	var k: int = e.physical_keycode

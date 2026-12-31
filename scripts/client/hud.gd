@@ -455,14 +455,14 @@ func _next_ach() -> void:
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.pressed and not e.echo): return
-	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
+	if not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed or e.is_echo(): return
+	if chat.visible: if e is InputEventKey and e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
 	var deed := Binds.action(e)
 	match deed:
 		"build", "research", "market", "map", "stores", "deeds", "tongue", "chat", "bare", "picture": command(deed)
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
-	match e.physical_keycode:
+	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
 			if lift(): return
 			if win: close()
@@ -509,11 +509,12 @@ var over: Control   ## lies on the window until the next "back", whatever it is 
 func lift() -> bool:
 	if not is_instance_valid(over): return false
 	over.queue_free(); over = null; Sfx.play("close"); return true
+const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
 	elif lift(): return
 	elif win == null: lead(null)
-	elif tab in ["settings", "rules", "crew"]: open("pause")
+	elif UP.has(tab): open(UP[tab])
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
 ## Alone, the world waits until the controller is back or someone takes the mouse.
@@ -547,7 +548,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
-	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
+	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and not UP.has(t): _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
 	if b.kind == "stop": w.feature("chariots").open(b.id); return
@@ -605,8 +606,9 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(652, 504); _machine(c)
 		"pause": sz = Vector2(560, _pause(c))
 		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
-		"crew": sz = Vector2(720 if _owner() else 560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
-		"invite": sz = Vector2(632, _invite(c))
+		"crew": e.win.set_meta("back", "back"); sz = Vector2(720 if _owner() else 600, 170 + 52 * (w.st.players.size() - 1)); _crew(c)
+		"journal": e.win.set_meta("back", "back"); sz = Vector2(560, _journal(c))
+		"invite": e.win.set_meta("back", "back"); sz = Vector2(632, _invite(c))
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
 		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
@@ -644,6 +646,7 @@ func rehearse(t: String) -> void: up_there = t == "deck"; tab = "build" if up_th
 
 func _head(c: Control, t: String, right: Control = null) -> void:
 	var r := head(c, t); if right: r.add_child(right)
+	if UP.has(tab): r.add_child(UI.button("Back", func(): open(UP[tab])))
 	var x := UI.button("✕", close); x.custom_minimum_size = Vector2(40, 36); r.add_child(x)
 ## The title plate: letters stamped in the stone, beside the lamp.
 static func head(c: Control, t: String) -> HBoxContainer:
@@ -788,18 +791,21 @@ func _go(quit: bool) -> void:
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
 func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
-## Returns how tall it is: what the host alone may do and the windows of features make it longer.
+## Returns how tall it is. Four ways on and one row for the way out, whatever there is in the world: more of its windows go into the
+## journal, and what is about people into the crew.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
-	if w.st.players.size() > 1: l.append(["Crew", open.bind("crew")])
-	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
-	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
-	if Net.sim: l.append(["Save now", Net.save.bind(true)])
-	l.append_array([["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]); var rows := [[l[0]]]; for i in range(1, l.size(), 2): rows.append(l.slice(i, i + 2))
-	for row in rows:
-		var r := UI.h(12); c.add_child(r)
-		for q in row: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(0, 44); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
-	return 100.0 + 56.0 * rows.size()
+	_head(c, "Paused" if not Net.online else "Menu")
+	for q in [["Return", close], ["Journal", open.bind("journal")], ["Crew", open.bind("crew")], ["Settings", open.bind("settings")]]: var b := UI.button(q[0], q[1], q[0] == "Return", 17); b.custom_minimum_size.y = 48; c.add_child(b)
+	c.add_child(UI.gap()); c.add_child(_buttons(([["Save now", Net.save.bind(true)]] if Net.sim else []) + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]], 14, 40)); return 392.0
+## A row of buttons of one size: [text, what it does].
+static func _buttons(l: Array, size := 16, tall := 44) -> HBoxContainer:
+	var r := UI.h(12); for q in l: var b := UI.button(q[0], q[1], false, size); b.custom_minimum_size.y = tall; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(b)
+	return r
+## What has been done here and what there is to look after: a button for each window of a feature, see `Feature.page`.
+func _journal(c: Control) -> float:
+	_head(c, "Journal"); var l := [["Deeds", open.bind("deeds")]]; for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
+	for i in range(0, l.size(), 2): c.add_child(_buttons(l.slice(i, i + 2)))
+	return 100.0 + 56.0 * ceili(l.size() / 2.0)
 func _rules(c: Control) -> void:
 	_head(c, "World rules")
 	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
@@ -807,7 +813,9 @@ func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k
 
 ## The others, and whose voice you do not want to hear. It lasts until you leave.
 func _crew(c: Control) -> void:
-	_head(c, "Crew"); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	_head(c, "Crew"); var more := [["Invite friends", open.bind("invite")]]; if _foot(): more.append(["Your likeness", open.bind("likeness")])
+	if w.chief() and Data.RULES: more.append(["World rules", open.bind("rules")])
+	c.add_child(_buttons(more, 15)); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
 	for p in l:
 		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
 		if _owner():

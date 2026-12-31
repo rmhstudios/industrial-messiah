@@ -298,17 +298,18 @@ func test_windows() -> void: await _windows(false)
 func test_windows_late() -> void: await _windows(true)
 func _windows(late: bool) -> void:
 	var w := world(late); await frames(3); var h = w.hud; var here := h.root.get_child_count() as int
-	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
+	for t: String in h.ORDER + ["garage", "airfield", "nest", "workshop", "pause", "journal", "crew", "invite", "settings", "rules"] + w.features.keys().filter(func(f): return not w.features[f].page().is_empty()):
 		h.open(t); if t == "market" and not late: ok(h.win == null, "no market without a mast"); continue
 		for i in 90: if h.nxt or h.cur.get("jobs", []): await get_tree().process_frame
 		ok(is_instance_valid(h.win) and h.tab == t, t + " opens"); if not is_instance_valid(h.win): continue
-		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules" and t != "crew": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
+		ok(not h.cur.jobs, t + " is complete"); ok(h.win.find_children("*", "Label", true, false).any(func(l): return l.text != ""), t + " says something"); if t != "rules": ok(Pad._targets(h.win).size() > 0, t + " can be used with a controller")
 		var s: Vector2 = h.win.size * h.win.scale; ok(s.x <= h.root.size.x + 1.0 and s.y <= h.root.size.y + 1.0, "%s fits: %s in %s" % [t, s, h.root.size]); h.close(); await frames(1); ok(h.win == null and w.player.control, t + " closes")
-	var rules := Data.RULES; var ends := []
-	for q in [rules, {}]:   # one button more or less: two in a row, and only the way back and the way out may stand alone
-		Data.RULES = q; h.open("pause"); var rows: Array = h.win.find_children("*", "HBoxContainer", true, false).map(func(r): return r.get_children().filter(func(b): return b is Button and b.text != "✕").map(func(b): return b.text)).filter(func(r): return r); h.close(); await frames(1)
-		ends.append(rows[-1].size()); ok(rows[0] == ["Return"] and rows[-1][-1] == "Quit to desktop" and rows.slice(1, -1).all(func(r): return r.size() == 2), "the menu: %s" % [rows])
-	Data.RULES = rules; ends.sort(); ok(ends == [1, 2], "with an odd number quitting stands alone: %s" % [ends])
+	var rows := func(t: String) -> Array: h.open(t); var l: Array = h.win.find_children("*", "Button", true, false).filter(func(b): return not b.text in ["✕", "Back"]).map(func(b): return b.text); h.close(); await frames(1); return l
+	ok(await rows.call("pause") == ["Return", "Journal", "Crew", "Settings", "Save now", "Leave planet", "Quit to desktop"], "the menu is short"); var book: Array = await rows.call("journal")
+	ok(book[0] == "Deeds" and w.features.values().all(func(f): return f.page().is_empty() or f.page()[1] in book), "every window of a feature is in the journal: %s" % [book])
+	var rules := Data.RULES; for q in [rules, {}]: Data.RULES = q; var l: Array = await rows.call("crew"); ok("Invite friends" in l and ("World rules" in l) == (not q.is_empty()), "the crew: %s" % [l])
+	Data.RULES = rules
+	for t in h.UP: h.open(t); h.pad_back(); ok(h.tab == h.UP[t], "back from %s to %s" % [t, h.tab]); h.close(); await frames(1)
 	if late:
 		for i in 4: h.market_tab = i; h.open("market"); h.market_tab = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "market page %d" % i)
 		for i in Data.CATS.size(): h.open("build"); h.cat = i; h._rebuild(); await frames(2); ok(is_instance_valid(h.win), "build page %d" % i)
@@ -2540,6 +2541,13 @@ func test_keys_chords() -> void:
 	var mac: InputEventKey = ev.call(KEY_Z); mac.meta_pressed = true; ok(Binds.action(mac) == "undo", "Command is Ctrl")
 	Binds.put("build", KEY_MASK_SHIFT | KEY_E); ok(Binds.action(ev.call(KEY_E, KEY_MASK_SHIFT)) == "build" and Binds.action(ev.call(KEY_E)) == "use", "a chord of your own"); ok(Binds.text(KEY_MASK_SHIFT | KEY_E) == "SHIFT+E", Binds.text(KEY_MASK_SHIFT | KEY_E)); Binds.as_it_was()
 ## A file from before loads as ever, one with nonsense in it keeps what makes sense.
+## The side buttons of a mouse are keys like any other, and the first talks until it has something else to do.
+func test_keys_side() -> void:
+	var kept := Binds.own.duplicate(); Binds.own = {}; var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_XBUTTON1; e.pressed = true
+	ok(Binds.action(e) == "" and Binds.fits("map", e.button_index) and Binds.fits("jump", e.button_index) and not Binds.fits("map", MOUSE_BUTTON_LEFT) and not Binds.fits("map", MOUSE_BUTTON_WHEEL_UP), "free as the game comes, the others are not to be had")
+	Binds.own = {map = int(MOUSE_BUTTON_XBUTTON1), jump = int(MOUSE_BUTTON_XBUTTON2)}; ok(Binds.action(e) == "map" and Binds.name_of("map") == "MOUSE 4" and Binds.clash("deeds", e.button_index) == "map", "the map: %s" % Binds.action(e))
+	var c := ConfigFile.new(); Binds.write(c); Binds.read(c); ok(Binds.own == {map = 8, jump = 9}, "and kept: %s" % Binds.own)
+	Binds.own = {}; var page := KeysPage.new(); add_child(page); page._start("deeds"); e.button_index = MOUSE_BUTTON_XBUTTON2; page._input(e); ok(Binds.code("deeds") == 9 and page.waiting == "", "chosen on the page: %s" % [page.ask]); page.queue_free(); Binds.own = kept
 func test_keys_file() -> void:
 	var c := ConfigFile.new(); c.set_value("options", "fov", 70); c.set_value("me", "name", "Ada"); Binds.read(c); ok(Binds.own.is_empty() and not Binds.pad_changed(), "an old file")
 	c.set_value("keys", "use", KEY_P); c.set_value("keys", "nothing_of_the_kind", KEY_U); c.set_value("keys", "jump", "banana"); c.set_value("keys", "run", KEY_MASK_CTRL | KEY_K); c.set_value("keys", "map", KEY_ESCAPE); c.set_value("keys", "build", 0x40fffff); c.set_value("keys", "undo", KEY_MASK_CTRL | KEY_Y)

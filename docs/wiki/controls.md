@@ -13,11 +13,12 @@ Keys go by their place on an English keyboard. Where the game can tell, it shows
 - Shift, Ctrl or Alt pressed and let go alone is a key of its own. Held with another key it makes a pair, such as Ctrl + Z. What you hold down, such as walking, jumping, using or talking, takes one key only.
 - Two actions on the same key in the same situation are not allowed. The page says which has it and offers *Swap*. On foot and at a wheel are two situations: W walks and drives.
 - *As it was* brings one key back, *All as they were* all of them.
-- The mouse buttons, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
+- The two side buttons of a mouse count as keys. The first of them talks as long as you give it nothing else.
+- The other mouse buttons, the wheel, Escape, F11 and the console's key cannot be changed, nor can the digits that answer a question to the crew.
 
 With a controller in use the same page shows the buttons, in three lists: on foot and building, vehicles and mounts, and with View held. Press a row, then the new button: the two change places. Menu or View gives up. The sticks, View, Menu and, at a wheel or on a mount, the triggers stay where they are. Windows are worked as ever.
 
-The [console](console.md#keys) can put commands on keys as well.
+The [console](console.md#keys) can put commands on keys as well. Your keys are kept with your settings on this computer and hold in every world.
 
 ## Keyboard and mouse
 
@@ -53,7 +54,7 @@ The [console](console.md#keys) can put commands on keys as well.
 | T | research | J | deeds, and beasts from there |
 | P | market | O | [tablets](tablets.md) |
 | I | stores | Y | games, on the [seventh day](seventh-day.md) |
-| Esc | close, or the menu | Enter | write to the crew |
+| Esc | close, or [the menu](settings.md#the-menu-in-a-world) | Enter | write to the crew |
 
 ### Always
 

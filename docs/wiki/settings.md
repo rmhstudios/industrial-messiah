@@ -1,4 +1,4 @@
-<!-- from: scripts/client/settings.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
@@ -6,6 +6,18 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 ## Keys and buttons
 
 *Settings*, *Keys* changes which key or controller button does what. See [Controls](controls.md#changing-keys-and-buttons).
+
+## The menu in a world
+
+Esc opens it.
+
+| | |
+|---|---|
+| *Return* | back into the garden |
+| *Journal* | deeds, and the windows that have no place of their own: [chronicles](scapegoat-and-chronicle.md), [beasts](beasts.md), [tablets](tablets.md), [chariots](chariots.md) once there are tracks, games on the [seventh day](seventh-day.md) |
+| *Crew* | who is here, *Invite friends*, *Your likeness*, and the *World rules* for the host |
+| *Settings* | this page |
+| *Save now*, *Leave planet*, *Quit to desktop* | *Save now* is there for whoever hosts. The other two save by themselves |
 
 ## Picture quality
 
@@ -17,6 +29,8 @@ Settings are in the title menu and the pause menu and are kept at once. This pag
 If the picture stutters, choose a lower preset first. If hardware ray tracing cannot run, its row says why. Texture detail and low latency change at the next start.
 
 ## All settings
+
+The page *Keys* is told of under [Controls](controls.md#changing-keys-and-buttons).
 
 *Low latency* only shows with a graphics card that has it: NVIDIA on Windows and Linux, AMD on Windows.
 
@@ -94,7 +108,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 
 <!-- /data -->
 
-Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu. See [Multiplayer](multiplayer.md).
+Pranks, plagues and who may eat the forbidden fruit are rules of the world, not settings. The host changes them in the pause menu under *Crew, World rules*. See [Multiplayer](multiplayer.md).
 
 ## Saves
 

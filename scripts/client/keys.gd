@@ -22,6 +22,7 @@ const HELD := ["forward", "back", "left", "right", "run", "jump", "sneak", "knee
 const POLLED := ["forward", "back", "left", "right", "run", "sneak", "kneel", "throttle", "rein", "climb", "descend", "talk"]
 ## Never to be had: the way out of everything, the console, the window.
 const NEVER := [KEY_NONE, KEY_ESCAPE, KEY_QUOTELEFT, KEY_F11, KEY_META]
+const SIDE := {MOUSE_BUTTON_XBUTTON1: "MOUSE 4", MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}   ## buttons of a mouse that count as keys. Their codes are below those of all keys
 const MODS := KEY_MASK_SHIFT | KEY_MASK_CTRL | KEY_MASK_ALT
 const PURE := [KEY_SHIFT, KEY_CTRL, KEY_ALT]
 ## What hints name and no key of this table is: the mouse, digits of a vote, two or four keys in one, and the same key under another word.
@@ -53,14 +54,17 @@ static func _mods(c: int) -> bool:
 	if c & KEY_MASK_SHIFT and not Input.is_physical_key_pressed(KEY_SHIFT): return false
 	if c & KEY_MASK_CTRL and not (Input.is_physical_key_pressed(KEY_CTRL) or OS.get_name() == "macOS" and Input.is_physical_key_pressed(KEY_META)): return false
 	return not c & KEY_MASK_ALT or Input.is_physical_key_pressed(KEY_ALT)
-static func down(a: String) -> bool: var c := code(a); return Input.is_physical_key_pressed(c & KEY_CODE_MASK) and _mods(c)
+static func down(a: String) -> bool: var c := code(a); return Input.is_mouse_button_pressed(c) if SIDE.has(c) else Input.is_physical_key_pressed(c & KEY_CODE_MASK) and _mods(c)
 ## The modifiers held with a press, without the one that is the key itself. The command key of a Mac counts as Ctrl.
 static func held_with(e: InputEventKey) -> int:
 	var m := (KEY_MASK_SHIFT if e.shift_pressed else 0) | (KEY_MASK_CTRL if e.ctrl_pressed or e.meta_pressed else 0) | (KEY_MASK_ALT if e.alt_pressed else 0)
 	var k := e.physical_keycode; return m & ~(KEY_MASK_SHIFT if k == KEY_SHIFT else KEY_MASK_CTRL if k == KEY_CTRL else KEY_MASK_ALT if k == KEY_ALT else 0)
 ## The action a press is for, or "". Two keys together go first, then the key alone, so that Ctrl held to sneak blocks nothing.
-static func action(e: InputEventKey) -> String:
-	var k := e.physical_keycode; var m := held_with(e); var best := ""; var most := -1
+static func action(e: InputEvent) -> String:
+	if e is InputEventMouseButton:
+		if SIDE.has(int(e.button_index)): for a: String in all(): if code(a) == e.button_index and not a in POLLED: return a
+		return ""
+	var k: int = e.physical_keycode; var m := held_with(e); var best := ""; var most := -1
 	for a: String in all():
 		var c := code(a); var cm := c & MODS; if c & KEY_CODE_MASK != k or cm & m != cm or a in POLLED: continue
 		var n := int(cm & KEY_MASK_SHIFT != 0) + int(cm & KEY_MASK_CTRL != 0) + int(cm & KEY_MASK_ALT != 0); if n > most: most = n; best = a
@@ -69,6 +73,7 @@ static func action(e: InputEventKey) -> String:
 # ---------------------------------------------------------------- names
 ## As short as a hint wants it, with the letter that stands on this keyboard where the engine knows it.
 static func text(c: int) -> String:
+	if SIDE.has(c): return SIDE[c]
 	var k := (c & KEY_CODE_MASK) as Key; var t := ""
 	if c & KEY_MASK_CTRL: t += "CMD+" if OS.get_name() == "macOS" else "CTRL+"
 	if c & KEY_MASK_ALT: t += "ALT+"
@@ -89,6 +94,7 @@ static func hints() -> Array: return FIXED.keys() + SEVERAL.keys() + ALIAS.keys(
 # ---------------------------------------------------------------- changing
 ## May this key be that action's at all?
 static func fits(a: String, c: int) -> bool:
+	if SIDE.has(c): return true
 	var k := c & KEY_CODE_MASK; if c & ~(MODS | KEY_CODE_MASK) or k in NEVER or k < KEY_SPACE or k > 255 and k < KEY_SPECIAL or OS.get_keycode_string(k) == "": return false
 	return not (c & MODS and (a in HELD or k in PURE))
 ## Who has this key already, where `a` counts too.

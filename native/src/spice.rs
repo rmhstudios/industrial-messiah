@@ -144,6 +144,24 @@ impl NativeSpice {
         self.amt = a.to_vec(); self.left.iter_mut().for_each(|v| *v = 0.0);
         for k in 0..self.amt.len() { if self.erg[k] > 0 { self.left[self.erg[k] as usize - 1] += self.amt[k] as f64; } }
     }
+    /// For a save: only the cells from which something is missing, first their numbers as u16, then what is left in them as f32. The rest follows from the seed.
+    /// A difference in the last digits is none, those come from `widen` and from other machines.
+    #[func]
+    fn dug(&self) -> PackedByteArray {
+        let c: Vec<usize> = (0..self.amt.len()).filter(|&k| (self.amt[k] - self.first[k]).abs() > self.first[k] * 1e-6).collect();
+        PackedByteArray::from(c.iter().flat_map(|&k| (k as u16).to_le_bytes()).chain(c.iter().flat_map(|&k| self.amt[k].to_le_bytes())).collect::<Vec<u8>>())
+    }
+    /// The same again on the ground as it was laid. held: the `reserve` of that time. Where a later version lays out more or less, what is left goes along with it.
+    #[func]
+    fn load_dug(&mut self, b: PackedByteArray, held: f64) {
+        let k = if held > 0.0 && (self.reserve / held - 1.0).abs() > 1e-6 { (self.reserve / held) as f32 } else { 1.0 };
+        let b = b.as_slice(); let n = b.len() / 6; let mut a = self.first.clone();
+        for i in 0..n {
+            let c = u16::from_le_bytes([b[i * 2], b[i * 2 + 1]]) as usize; let v = f32::from_le_bytes(b[n * 2 + i * 4..n * 2 + i * 4 + 4].try_into().unwrap()) * k;
+            if v.is_finite() { a[c] = v.clamp(0.0, self.first[c]); }
+        }
+        self.load_amounts(PackedFloat32Array::from(a));
+    }
     /// 256 x 256 R8 richness map: 0 none, 255 richest untouched sand.
     #[func]
     fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.amt.len()).map(|k| self.tint(k)).collect::<Vec<_>>()) }

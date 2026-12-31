@@ -1,8 +1,8 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What is merged goes out by itself under the next number, which nobody knows beforehand. So what players should hear of it goes on top, into a row called "next":
-## each build puts its own number there (tools/ci/stamp.sh). It collects until somebody chooses a number, and then gets that as its name.
+## What players should hear of goes on top, into a row called "next". It collects until somebody raises `Data.VERSION`, and then gets that as its name.
+## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
@@ -43,10 +43,18 @@ const ALL := [
 		["No serpent dies", "Beaten, a serpent of the grass sheds its skin and flees. The scales and gall are yours as before."],
 		["The shepherd's crook is given", "Nobody researches it any more. It comes with the third captain."],
 		["Trophies", "Each captain and the crooked serpent leave one to set up in your garden."],
+		["Your worlds on your account", "Signed in with RMH Studios, you go on with them on any computer. The ones you have go there by themselves."],
+		["Every world has its picture", "Continue shows what you saw last there. Drag your worlds into any order, or sort them."],
+		["What everybody has done", "The page of a world counts for each player: time, serpents, raiders, deaths, the way they walked. It starts with your next save."],
+		["Rename, duplicate, export, import, delete", "Press the three dots beside a world. A save from elsewhere can be dropped on the window."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],
 		["A stream does not run through others", "Drawn in red across them it is not laid. It used to turn or replace them."],
+	]],
+	["0.5.6", [
+		["You dodge what you see", "A blow counts by how you stood when it reached you on your own screen, however far away the host is."],
+		["One file for a Mac", "The download is a disk image now. Open it and pull the game into Applications."],
 	]],
 	["0.5.5", [
 		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],

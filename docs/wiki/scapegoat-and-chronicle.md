@@ -48,7 +48,7 @@ Leaving and coming back does not help. If you still stand when the raid ends, th
 
 ### Pages
 
-At great moments a page is painted from your own view: a new rank, a raid won, a serpent slain or ridden, a fruit eaten, a friend sold, a beast named, the flood.
+At great moments a page is painted from your own view: a new rank, a raid won, a serpent beaten or ridden, a fruit eaten, a friend sold, a beast named, the flood.
 
 - The last 12 pages stay until you close the game.
 - *Keep* saves a page as a picture of 1600 × 2000 pixels. The window names the folder, and *Open folder* opens it.

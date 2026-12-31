@@ -252,7 +252,7 @@ func test_ahead() -> void:
 # ---------------------------------------------------------------- menu and windows
 func test_menu_pages() -> void:
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); await frames(2); ok(m.page == "home", "starts at home")
-	for p in ["new", "load", "worlds", "settings", "credits", "news"]:
+	for p in ["new", "continue", "worlds", "settings", "credits", "news"]:
 		m.go(p, false); await frames(2); ok(m.page == p, p); ok(Pad._targets(m.panel).size() > 0, p + " can be used with a controller"); m.pad_back(); await frames(2); ok(m.page == "home", p + " goes back")
 	m.notice("No answer from 1.2.3.4:24545"); ok(m.note.text != "", "says what went wrong"); m.free()
 ## What is new comes up once after an update, and never for somebody who has just begun.
@@ -290,8 +290,8 @@ func test_way_in() -> void:
 		Net._heard -= 2100; Net._patience(); ok(said.size() == 1 and "127.0.0.1:9" in said[0] and not Net.online and Net.way_in() == "", "gives up and says why: %s" % [said])
 	Net.reached = Net.IN; Net._heard = 0; Net._patience(); ok(said.size() == 1, "whoever is in stays in"); Net.reached = Net.AWAY; Net.failed.disconnect(hear)
 	var m = load("res://scripts/client/menu.gd").new(); add_child(m); var words := func() -> Array: return m.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
-	for p in ["new", "load"]: m.go(p, false); await frames(1); ok(not words.call().any(func(t): return t in ["Port (UDP)", "Crew", "Let others join"]), p + ": one kind of world, and nobody is asked who may come: %s" % [words.call()])
-	for p in m.UP: ok(m.UP[p] in ["load", "worlds", "own"], p + " has a way back")
+	for p in ["new", "continue"]: m.go(p, false); await frames(1); ok(not words.call().any(func(t): return t in ["Port (UDP)", "Crew", "Let others join"]), p + ": one kind of world, and nobody is asked who may come: %s" % [words.call()])
+	for p in m.UP: ok(m.UP[p] in ["continue", "past", "worlds", "own", "stored"], p + " has a way back")
 	m.free()
 ## Every window at the start of a game and at its end: it opens, has something to choose and closes without a trace.
 func test_windows() -> void: await _windows(false)

@@ -103,6 +103,8 @@ static func wipe(p: String) -> bool:
 	var d := DirAccess.open(p) if DirAccess.dir_exists_absolute(p) and not _link(p) else null; if d == null: return not (FileAccess.file_exists(p) or _link(p)) or DirAccess.remove_absolute(p) == OK
 	d.include_hidden = true; for f in d.get_files() + d.get_directories(): wipe(p + "/" + f)
 	return DirAccess.remove_absolute(p) == OK
+## Windows holds a program for a moment after it has ended. Nobody would come back for these 380 MB.
+func _rid(p: String) -> void: for i in 40: if wipe(p) or _stop: return; _nap(0.25)
 static func _link(p: String) -> bool: var d := DirAccess.open(p.get_base_dir()); return d != null and d.is_link(p)
 func _look() -> void:
 	var b: String = _here.beside; var r := Core.staged(_here); if r and r.by == Data.VERSION and Core.newer(r.version, Data.VERSION): _tell("ready", r.version); return
@@ -113,7 +115,7 @@ func _look() -> void:
 	if was == "failed" or not _room(): _tell("byhand", rel.version); return
 	if not _there(func() -> bool: return _mine.take([b + "/lock"], true)): return   # another game is at it
 	var why := _bring(rel); if why == "": _tell("ready", rel.version); return
-	for f in ["ready", "ready.tmp", "new", "tried", "trial.log", "trial2.log"]: wipe(b + "/" + f)
+	for f in ["ready", "ready.tmp", "new", "tried", "trial.log", "trial2.log"]: _rid(b + "/" + f)
 	_there(func() -> bool: _mine.leave(); return true); wipe(b + "/lock"); DirAccess.remove_absolute(b)   # the folder only if no part of a file waits in it
 	if _stop: return
 	if why.begins_with("!"): Core.note(Core.exe, rel.tag, "failed"); _tell("byhand", rel.version, why.trim_prefix("!"))

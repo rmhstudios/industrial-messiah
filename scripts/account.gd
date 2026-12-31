@@ -98,7 +98,8 @@ func _answer(a: Errand) -> Dictionary:
 	if a.code >= 200 and a.code < 300: return d if d is Dictionary else {bytes = a.body} if not json else {error = AWAY, code = "away"}
 	var c: String = d.code if d is Dictionary and d.get("code") is String else "sign_in" if a.code == 401 else "not_found" if a.code == 404 else "too_many" if a.code == 429 else "away" if a.code >= 500 else "bad_input"
 	if a.code == 401: _forget("You were signed out. Sign in again")
-	return {error = d.error.left(300) if d is Dictionary and d.get("error") is String and d.error != "" else AWAY if c == "away" else "RMH Studios said no (%d)" % a.code, code = c}
+	var r := {error = d.error.left(300) if d is Dictionary and d.get("error") is String and d.error != "" else AWAY if c == "away" else "RMH Studios said no (%d)" % a.code, code = c}; if d is Dictionary and d.get("save") is Dictionary: r.save = d.save   # what is there instead, see Cloud
+	return r
 
 # ---------------------------------------------------------------- signing in
 ## Opens the browser and waits for it on a port that only this machine can reach.

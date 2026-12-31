@@ -1,33 +1,34 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What players should hear of goes on top, into a row called "next". It collects until somebody raises `Data.VERSION`, and then gets that as its name.
+## What players should hear of goes on top, into a row called "next", each in its place by the alphabet: at the end every new one would be in the way
+## of the others. Whoever raises the number puts the best first. It collects until somebody raises `Data.VERSION`, and then gets that as its name.
 ## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
-		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
-		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
-		["Every good says its name", "Rest the mouse on its picture, in any window."],
-		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
-		["A discerning eye for five goods", "Or for all but these. Press E on it."],
-		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
-		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
-		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
-		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],
-		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
-		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
 		["A damage report", "After a raid you read what broke and what it costs. The map shows where, and nothing is forgotten."],
+		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
-		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
-		["A raid waits for you", "To save and open the world again no longer ends it."],
-		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
-		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
-		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
+		["A raid waits for you", "To save and open the world again no longer ends it."],
+		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
+		["Every good says its name", "Rest the mouse on its picture, in any window."],
+		["Going back never costs you the save you went back to", "The oldest one you kept could vanish when you opened it."],
+		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
+		["Marks for low and full stores", "In the stores window. The crew is told once when a good runs low or fills up, and you can pin it to your screen."],
+		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
+		["Paint settings onto machines", "Copy one with the middle mouse button, then click or drag over others of its kind."],
+		["Power for what matters first", "Press E on anything that needs power: first, normal or last. Eyes, bows and balms are first by themselves."],
+		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
+		["See what a stream carries", "Look at one: its goods, how many a minute and how full it is."],
+		["Servants of clay", "From rank 9 on. Wake them at a potter's house. They carry goods between chests, lay plans, raise rubble and fill the defences. Give them water, and set each chest with E."],
 		["Ships to the gardens of friends", "Research Ships of Tarshish and build a harbour by the water. Send what you have too much of and name what you want. The ship arrives even while nobody is there."],
+		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
+		["Tablets as plans", "While a tablet hangs before you, Q lays it as a plan. Its pieces go up as the goods arrive, and you choose what goes first."],
+		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 	]],
 	["0.6.1", [
 		["A second key for everything", "Settings, Keys. The mouse buttons and the wheel can be moved there too."],

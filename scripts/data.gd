@@ -53,7 +53,60 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, potter = 4.2, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, harbour = 0.6, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5}
+const TOP := {
+	airfield = 0.3,
+	altar = 1.7,
+	assembler = 3.1,
+	barracks = 3.6,
+	beacon = 0.12,
+	bed = 0.55,
+	belt1 = 0.32,
+	belt2 = 0.32,
+	belt3 = 0.32,
+	catapult = 0.35,
+	cord = 4.5,
+	crate = 2.1,
+	derrick = 0.35,
+	dock = 0.4,
+	garage = 8.2,
+	generator = 2.4,
+	grove = 3.6,
+	harbour = 0.6,
+	harpoon = 1.6,
+	hub = 7.0,
+	lampstand = 2.0,
+	mast = 7.0,
+	miner = 2.2,
+	nest = 0.9,
+	pad = 0.25,
+	port = 1.5,
+	potter = 4.2,
+	rack = 2.3,
+	reactor = 6.0,
+	refinery = 3.1,
+	repair = 3.0,
+	sandpump = 2.0,
+	seller = 0.4,
+	shack = 2.7,
+	shrine = 0.7,
+	silo = 6.0,
+	smelter = 2.6,
+	solar = 1.4,
+	sorter = 1.3,
+	splitter = 0.5,
+	statue = 3.0,
+	stop = 0.34,
+	study = 2.9,
+	thumper = 2.0,
+	track = 0.12,
+	tunnel = 1.1,
+	turbine = 1.0,
+	turret = 2.0,
+	wall = 2.9,
+	windtrap = 6.4,
+	workshop = 3.1,
+	worm_pen = 2.4,
+}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -106,7 +159,22 @@ static func flood_level(t: float, river: float) -> float:
 	return l.back()[1]
 
 ## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
-const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "nest", "harbour", "pad"]
+const NOT_ALONE := [
+	"airfield",
+	"beacon",
+	"belt2",
+	"belt3",
+	"garage",
+	"harbour",
+	"nest",
+	"pad",
+	"sorter",
+	"splitter",
+	"stop",
+	"track",
+	"tunnel",
+	"workshop",
+]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -696,7 +764,18 @@ const ALERT := {gap = 0.05, pins = 6}
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "harbour", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := [
+	"beacon",
+	"harbour",
+	"hatch",
+	"hub",
+	"room",
+	"shack",
+	"statue",
+	"stop",
+	"track",
+]
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## The scarlet cord. hook: metres from the foot of a post to where its cords hang. reach, least: of one cord, most: cords to a post. sag: how far the middle hangs down, share of its
 ## length. clear: metres it keeps from the ground. near: from the hand to a post, slack: what a slow line allows the host. hang: from the feet of whoever rides to the cord. grab: from their chest to where they take hold.

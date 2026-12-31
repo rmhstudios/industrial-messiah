@@ -7,6 +7,7 @@ cat > "$T/bin/gh" <<'G'
 echo "gh $*" >> "$T/said"
 case "$*" in
 	*releases\?per_page*) cat "$T/published" ;;
+	*matching-refs*) cat "$T/tag" 2> /dev/null; exit 0 ;;
 	*generate-notes*) cat "$T/merged" ;;
 	"release view"*isDraft*) grep -q "^$3 " "$T/there" 2> /dev/null || exit 1; sed -n "s/^$3 //p" "$T/there" ;;
 	"release create"*) for f in "$@"; do f=${f%%#*}; [[ $f != out/* ]] || [ -s "$f" ] || { echo "$f is not there" >> "$T/said"; exit 1; }; done; [ "$3" = latest ] || cp notes.md "$T/notes" ;;
@@ -68,5 +69,9 @@ is "counted from the last number, and for latest from this one" "$(grep -oE 'tag
 is "once the old one is gone" "$(grep -oE 'release delete latest|tag_name=latest|release create latest' "$T/said" | tr '\n' ' ')" "release delete latest tag_name=latest release create latest "
 echo "v0.5.11 false" > "$T/there"; is "a second run puts the files there anew" "$(go)" "upload v0.5.11 delete latest create latest "
 echo "v0.5.11 true" > "$T/there"; is "what was stopped halfway is made anew" "$(go)" "delete v0.5.11 create v0.5.11 delete latest create latest "
-LAST=""; rm "$T/there"; is "the very first one, too" "$(go)" "create v0.5.11 delete latest create latest "
+echo "v0.5.11 false" > "$T/there"; echo abc > "$T/tag"; is "also once its tag is there" "$(go)" "upload v0.5.11 delete latest create latest "
+echo def > "$T/tag"; is "a tag on another commit is that number, and main leaves its files alone" "$(go)" "delete latest create latest "
+rm "$T/there"; is "even before they are up" "$(go)" "delete latest create latest "
+is "while the tag itself puts them there" "$(GITHUB_REF=refs/tags/v0.5.11 GITHUB_REF_NAME=v0.5.11 go)" "create v0.5.11 "; rm "$T/tag"
+LAST=""; is "the very first one, too" "$(go)" "create v0.5.11 delete latest create latest "
 [ $R = 0 ] && echo "NUMBER OK"; exit $R

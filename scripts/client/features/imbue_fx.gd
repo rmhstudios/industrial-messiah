@@ -57,7 +57,7 @@ func step(dt: float) -> void:
 	for id: int in held.keys():
 		var h: Array = held[id]
 		if _n - h[2] > 2: held.erase(id); continue
-		var e: PackedVector3Array = w.figs.nat.blade(h[0]); if e.size() < 3: continue
+		var e: PackedVector3Array = w.figs.nat.blade(h[0]); if e.size() < 4: continue
 		var l: Array = h[1]; who.append(id); who.append(l[0]); who.append(l[1] if l.size() > 1 else 0); edges.append_array(e)
 	var view: Dictionary = w.ents.view; var foes := PackedVector4Array(); var on := PackedVector2Array()
 	for id: int in lit:

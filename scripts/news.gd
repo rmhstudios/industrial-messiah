@@ -20,6 +20,7 @@ const ALL := [
 		["Each house attacks in its own way", "A siege, an ambush by night, a toll with archers behind it, or sabotage from several sides."],
 		["Some ground is held", "Camps stand on four veins and on rocks beside the outer fields. Fell them, cut the banner, and the ground is yours to build on."],
 		["Five weapons, five tiers each", "Make and improve them at the carpenter's shop, and set imbuements into them. You carry two."],
+		["Carved blades", "What you set into a weapon is carved into its blade, with light in the grooves."],
 		["Each weapon does something only it can", "Key 6, or guard and press the right stick."],
 		["Fallen strongholds teach second recipes", "Of other goods, never better in everything."],
 		["Defences can be supplied", "Glass for the watching eye, steel for the great bow, pots of manna for the watchmen's tower."],

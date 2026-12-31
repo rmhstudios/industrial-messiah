@@ -112,21 +112,21 @@ Made once at a carpenter's shop out of what [fallen enemies leave](held-ground.m
 
 <!-- /data -->
 
-What is in a weapon is seen in its blade: a pattern in the steel, a line of colour along the edge and a glow around it. A swing leaves a veil of the same light and small wisps that float off. With two, the first is the pattern, the second colours edge, glow and veil.
+What is in a weapon is carved into it, and its light shines out of the grooves. The blade has a glow of the same colour. A swing leaves a veil of it and small wisps that float off. With two, the first is the pattern, the second is the groove along the edge and gives glow and veil their colour.
 
-| Imbuement | Pattern | Light |
+| Imbuement | Carved | Light |
 |---|---|---|
-| Coal from the altar | Embers in the cracks of a dark crust | orange |
-| Hoary frost | Feathers of ice | pale blue |
-| Lightning | A white vein that keeps jumping | yellow |
-| Living water | Lines that run to the point | teal |
-| Bees and honey | A comb with honey | amber |
+| Coal from the altar | Cracks | orange |
+| Hoary frost | A feather of ice | pale blue |
+| Lightning | A forked vein | yellow |
+| Living water | Three waves | teal |
+| Bees and honey | A comb | amber |
 | Almond blossom | Blossoms on a twig | pink |
-| Serpent gall | Violet bubbles | violet |
-| The stars in their courses | Stars on a night sky | pale gold |
-| The iron bed | A lattice of iron | steel blue |
-| The delicate step | Arrowheads running to the point | red |
-| The hunter's eye | Eyes that look about | gold |
+| Serpent gall | Round bowls | violet |
+| The stars in their courses | Stars of four points | pale gold |
+| The iron bed | A riveted lattice | blue |
+| The delicate step | Arrowheads | red |
+| The hunter's eye | A row of eyes | gold |
 | The first furnace | Tongues of fire | deep orange |
 
 On an enemy: orange wisps while burning, pale blue ones about the legs while slowed, green for the fang's venom, violet while the gall weakens them, a broken gold ring overhead while their halo is out, an eye above whom you have marked.

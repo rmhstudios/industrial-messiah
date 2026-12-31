@@ -55,6 +55,8 @@ func test_scene_plays() -> void:
 	Settings.profile.scenes = []; kf._at_gate.clear(); w.hud.open("pause"); await _stand_at(_gate() * Vector3(9.0, 0, 2.0)); ok(not Scene.running(), "a window hinders"); w.hud.close(); await frames(3); ok(c.id == "og_gate", "then it begins: '%s'" % c.id); c.stop()
 	# dark: flames and lamps out, and all of it back afterwards
 	var v: KeepView = kf.props("og"); var lit := v.lamps.map(func(l): return l[3]); ok(_play("og_gate"), "begins"); c.t = 10.0; await frames(30); ok(c._dark and c._shade.color.a > 0.3 and v.lamps.all(func(l): return l[3] == 0.0 or l[4] == "angel"), "it is dark: %s" % c._shade.color.a); c.stop(); ok(v.lamps.map(func(l): return l[3]) == lit, "the lamps are as before")
+	for keep: String in Keeps.IDS:   # every keep's lamps come back, also those the row of which is changed while it is dark
+		var u: KeepView = kf.props(keep); var was := u.lamps.map(func(l): return l[3]); c._douse(u, true); await frames(5); c._douse(u, true); c._douse(u, false); ok(u.lamps.map(func(l): return l[3]) == was, keep + ": its lamps are as before")
 	# the second time only the end
 	ok(_play("og_gate"), "begins"); c.stop()
 	ok(Scene.play("og_gate", _gate()) and c.t >= float(c.data.len) - Scene.AGAIN, "seen: only the last of it, from %.1f" % c.t); c.stop()
@@ -86,3 +88,43 @@ func test_scene_cut_short() -> void:
 	var done := [false]; c.ended.connect(func(): done[0] = true); ok(_play("og_gate"), "begins"); Net.stop(false); w.free(); ok(done[0] and not Scene.running(), "gone with its world")
 func test_scene_warm() -> void:
 	await _world(); var stand_ := Node3D.new(); w.add_child(stand_); w.cine.warm(stand_); ok(stand_.get_child_count() == 4, "a title for each gate: %d" % stand_.get_child_count()); await frames(2); Net.stop(false); w.free()
+## A keep's own garrison that stands at its posts does not hinder; one of them that comes for you does, and the scene comes later.
+func test_scene_garrison() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); s = Net.sim; s.raid_t = Data.WRATH.never * 0.5   # later than that and there are no keeps
+	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); Settings.profile.scenes = []
+	stand = Stand.new(); w.add_feature("captains", stand); var kf: Object = w.feature("keep"); kf._at_gate.og = true; await frames(3)
+	var part: KeepRules = s.parts.keep; var k: KeepRules.Held = part.list[0]; s.parts.dev.god[1] = true; s.parts.dev.unseen[1] = true   # nobody is after you yet
+	var g := _gate(); await _stand_at(g * Vector3(0, 0, 8.0)); s.players[1].pos = w.player.pos
+	for c: int in KeepRules.plan("og").chambers: part._wake(k, c)
+	await frames(90)
+	# the field has holds and works of its own about: they are not the keep's, and go
+	var mine: Array = []; for c: int in k.band: if k.band[c]: mine.append_array(s.parts.wrath.of_band(k.band[c]).map(func(x): return x.id))
+	for n: int in w.ents.view.keys(): if w.ents.view[n].kind == "enemy" and not n in mine: ok(not w.cine._asleep(w.ents.view[n]), "a stranger is no sleeper of the keep"); s.ents.erase(n)
+	await frames(10)
+	var near := w.ents.view.values().filter(func(e): return e.kind == "enemy" and e.pos.distance_to(w.player.p2()) < Scene.CLEAR and KeepWalls.clear(w.terrain, w.player.pos, e.pos))
+	var all := w.ents.view.values().filter(func(e): return e.kind == "enemy")
+	ok(all.size() > 5 and not near.is_empty(), "the garrison is there, and some of it within reach of sight: %d of %d" % [near.size(), all.size()])
+	# a shooter whose chamber goes for whoever stands here has you: he is no sleeper, and hinders as long as he is there
+	var up := all.filter(func(e): return not w.cine._asleep(e))
+	ok(up.size() < all.size() / 3 and up.all(func(e): return Data.ENEMIES[e.sub].range > 6.0 and e.pos.distance_to(w.player.p2()) < Data.ENEMIES[e.sub].range), "all others stand at their posts and are after nobody: %s" % [up.map(func(e): return [e.sub, e.state])])
+	if near.any(func(e): return e in up): ok(not _play("og_gate"), "he would shoot: not now")
+	for e: Dictionary in up: s.ents.erase(e.id); near.erase(e)
+	await frames(10); ok(not near.is_empty(), "some are still about")
+	ok(_play("og_gate"), "they do not hinder"); w.cine._process(0.016); ok(Scene.running(), "and do not end it"); w.cine.stop()
+	# one of them is on his way to you: refused, not used up, and played when he is gone
+	var e: Dictionary = near[0]; var was: Vector2 = e.pos; Settings.profile.scenes = []
+	e.pos = w.player.p2() + (e.pos - w.player.p2()).limit_length(10.0); e.state = "walk"; var on := Node.PROCESS_MODE_DISABLED; w.ents.process_mode = on; Net.process_mode = on
+	w.cine._due.og = g; w.cine._try_due(); ok(not Scene.running() and w.cine._due.has("og") and Settings.profile.scenes.is_empty(), "he hinders, and it waits: %s" % [KeepWalls.clear(w.terrain, w.player.pos, e.pos)])
+	e.pos = was; e.state = "wind"; w.cine._try_due(); ok(Scene.running() == (e.pos.distance_to(w.player.p2()) >= Scene.CLEAR), "nor while he winds up where he stands"); w.cine.stop()
+	e.state = "walk"; w.cine._due.og = g; Settings.profile.scenes = []; w.cine._try_due(); ok(w.cine.id == "og_gate" and w.cine.t < 1.0 and not w.cine._due.has("og"), "then it plays, from the start")
+	w.cine.stop(); Net.process_mode = Node.PROCESS_MODE_INHERIT; Net.stop(false); w.free()
+## Who stands between the scene's eye and what it looks at is left behind it; who stands aside is not minded; and it never jumps.
+func test_scene_past() -> void:
+	var eye := Vector3(0, 1.6, 0); var look := Vector3(0, 3.2, -10)
+	var o := Scene.past(eye, look, Vector3(0.1, 0, -3.7)); ok(o.z < -3.7 - 0.25 and o.z > -8.0, "past you: %s" % o)
+	ok(Scene.past(eye, look, Vector3(3.0, 0, -4.0)) == eye and Scene.past(eye, look, Vector3(0, 0, 4.0)) == eye, "aside or behind it: as it was")
+	ok(Scene.past(Vector3(0, 12, 0), Vector3(0, 3, -10), Vector3(0, 0, -3.0)) == Vector3(0, 12, 0), "far over your head: as it was")
+	var was := Scene.past(eye, look, Vector3(-3, 0, -3)); var most := 0.0
+	for i in 600: var q := Scene.past(eye, look, Vector3(-3.0 + i * 0.01, 0, -3)); most = maxf(most, q.distance_to(was)); was = q
+	for i in 1200: var q := Scene.past(eye, look, Vector3(0, 0, 2.0 - i * 0.01)); if i > 0: most = maxf(most, q.distance_to(was)); was = q
+	ok(most < 0.2, "no jump: %.2f m for a centimetre" % most)

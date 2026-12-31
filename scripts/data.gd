@@ -53,7 +53,7 @@ const SWIM := {
 	eye = 0.12, cross = 0.08,                          ## metres no eye comes nearer to the surface, seconds from one side of it to the other
 }
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, cord = 4.5}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, nest = 0.9, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0, altar = 1.7, cord = 4.5}
 
 ## What of a building is in the way of a body, see scripts/client/solid.gd: the part `body` of its model, and these, which move only within their
 ## own shape. Rotors, arms and bows that sweep about are not.
@@ -142,6 +142,15 @@ const PLAGUE := {names = {frogs = "frogs", locusts = "locusts", darkness = "thic
 	locusts = {last = 480.0, wide = 20.0, stay = 40.0, speed = 10.0, gives = 0.1, bush = 25.0, swings = 4, driven = 3, from = 150.0, away = 75.0, lands = 5.0, by = 25.0},
 	darkness = {last = 360.0, sight = 9.0, light = 14.0, stands = 7, near = 60.0, reach = 4.0, eyes = 0.5},
 	blood = {last = 600.0, springs = 3, wood = 10, carry = 30, price = 600.0, reach = 6.0, mast = 8.0, apart = 25.0, deep = 0.3, span = 700.0}}
+
+## Signs and wonders. Each is offered for at the altar, and then called by anybody wherever they stand, at most once a day. cost: for one alone, times `CREWS.cost`. last: seconds.
+## waters: a road through a river. shore: metres to the bank from whoever calls, long: to the other one at most, wide: from its middle to a wall. rock: ahead: metres before their feet, room: that nobody
+## builds in, drink: within which one drinks. cloud: wide: metres around whoever leads it, speed: m/s it follows at most, loud: what is louder than that is heard through it.
+const WONDERS := {
+	waters = {name = "Part the waters", cost = {glass = 40, canned = 10}, last = 60.0, shore = 8.0, long = 90.0, wide = 4.0, slack = 8.0},
+	sun = {name = "The sun stands still", cost = {canned = 60, refined = 200}, last = 240.0},
+	rock = {name = "Water from the rock", cost = {glass = 20, steel = 20}, last = 1440.0, ahead = 3.5, room = 2.0, drink = 9.0, steep = 1.2, slack = 8.0},
+	cloud = {name = "Pillar of cloud", cost = {canned = 30, fuel = 60}, last = 480.0, wide = 25.0, speed = 24.0, loud = 20.0}}
 
 ## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
 ## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
@@ -410,6 +419,7 @@ const BUILDINGS := {
 	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
+	altar = {name = "Altar", cat = "Faith", size = 2, hp = 600, power = 0, kind = "station", use = 6.0, safe = true, cost = {plate = 40, glass = 20, canned = 10}, tech = "wonders", prompt = "Make an offering", desc = "Offer goods for a wonder. Call it wherever you need it."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 	trophy_bed = {name = "Og's bed", cat = "Base", size = 2, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, max = 1, cost = {}, writ = "trophy_bed", desc = "You wake here after a fall."},
 	trophy_veils = {name = "The veils of Agag", cat = "Base", size = 3, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_veils", desc = ""},
@@ -481,6 +491,7 @@ const TECHS := {
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},
 	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
+	wonders = {name = "Signs and wonders", level = 5, cost = 24000, items = {canned = 40, glass = 100}, desc = "Part the river, stop the sun, bring water out of a rock, or walk under a cloud."},
 	catapult = {name = "Palm catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
 	dove = {name = "Silver dove", level = 5, cost = 22000, items = {steel = 120, wire = 300}, desc = "Oh that I had wings. Build a nest to buy one."},
 	worm_pens = {name = "Serpent baskets", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},

@@ -9,6 +9,7 @@ const ALL := [
 	["next", [
 		["A book of recipes", "F2, or Journal. Type an amount a minute, and it tells the machines, ore and power for it. F2 over the picture of a good opens its page."],
 		["Search and favourites in the build menu", "/ searches all buildings. Point at a card and press 1 to 9 to keep it on that key, also while placing."],
+		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
 		["Every good says its name", "Rest the mouse on its picture, in any window."],
 		["A discerning eye for five goods", "Or for all but these. Press E on it."],
 		["One side goes first", "Press E on a parting of waters or where streams meet. The others get what is left."],
@@ -20,7 +21,7 @@ const ALL := [
 		["In the Book, Full Crew", "Two deeds that did not come to whoever had earned them by arriving."],
 		["Driver and passenger hear each other", "Their voices were muffled as if one stood outside."],
 		["A mast on the Behemoth sells for giants too", "With full stores, what they bring in goes abroad."],
-		["The great eagle comes home", "Press an empty one on the map, or ask for it at a nest."],
+		["Signs and wonders", "Offer goods at an altar and call a wonder where you need it, each once a day: a dry road through a river, longer daylight, a spring in the field, or a cloud that shades you and hides you from serpents."],
 	]],
 	["0.6.0", [
 		["Manna works", "Beside each rock that a house holds. Break them for their store: the house takes no share of that field, and its raids are smaller, until they are mended."],

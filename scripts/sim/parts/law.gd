@@ -24,8 +24,8 @@ static func act_says(r: Array) -> String:
 		"rest": return "thou shalt rest the " + D.rest[r[4]]
 	return "thou shalt not give out " + goods(r[4])
 static func says(r: Array) -> String: return when_says(r) + ", " + act_says(r)
-## Recipes that may be forbidden.
-static func makes() -> Array: return Data.RECIPES.keys().filter(func(k): return Data.RECIPES[k].machine not in D.fed)
+## Recipes that may be forbidden. Another way to the same good (`of`) goes by the usual one: who shall not make gearsets shall not cast them either.
+static func makes() -> Array: return Data.RECIPES.keys().filter(func(k): return Data.RECIPES[k].machine not in D.fed and not Data.RECIPES[k].has("of"))
 ## Is this a rule? It comes from other machines and out of saves. The keys of `Data` are StringNames, and `plain` makes words of them.
 static func sound(r: Variant) -> bool:
 	if not r is Array or r.size() != 5 or not r[2] is int or not [0, 1, 3, 4].all(func(i): return r[i] is String or r[i] is StringName): return false
@@ -40,7 +40,7 @@ static func plain(r: Array) -> Array: return [str(r[0]), str(r[1]), r[2], str(r[
 ## Whether a rule is about this machine. Host and clients ask the same.
 static func aims(r: Array, b: Factory.B) -> bool:
 	match r[3]:
-		"make": return b.kind == "crafter" and b.recipe == r[4]
+		"make": return b.kind == "crafter" and b.recipe != "" and str(Data.RECIPES[b.recipe].get("of", b.recipe)) == r[4]
 		"rest": return b.type == r[4]
 	return b.kind == "port" and b.filter == r[4]
 

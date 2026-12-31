@@ -29,7 +29,7 @@ The crew carves up to ten rules into two tables of stone, and the machines keep 
 
 | Thou shalt | What stands still |
 |---|---|
-| not make | every machine that makes this |
+| not make | every machine that makes this, by a [writing](writings.md) as well: cast gearsets are gearsets |
 | rest the | all refiner's fires, craftsmen's halls, refineries, ore miners, whelk pumps, dew lilies, manna spires or Towers of Babel |
 | not give out | every wellhouse that gives this |
 

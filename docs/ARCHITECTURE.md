@@ -100,15 +100,15 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair, and what any other feature offers there. Whatever hangs on where you stand and not on where you look says both |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
-| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
+| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the action `hit` (the left mouse button as the game comes) or the trigger and `guard(down)` for `guard` (the right one). What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `Player.armful` | No method: the pose of both hands while they are full, else 0. `Player.hands()` is false then: no sword, tools, building or horn, what was held is put away and `busy()` should be true as well, so that one press empties them. Moving, the controller's run and windows go on, `Player.able()` asks for those |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
-| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
-| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]`, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
+| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend. The map can be closer and turned (`Chart`, `scripts/client/chart.gd`): what lies on the ground is drawn in metres between `Chart.ground` and `Chart.done`, a picture of all of it with `Chart.sheet`. Names and signs go to `to_map` and stay upright |
+| `spots()`, `touched(at)` | On the large map: what can be pressed, rows `[where, what one reads under the pointer, Callable]` with the pixels from there to the mark as a fourth entry where they differ, and a press on the ground where there is none of them. Whoever marks something in `map` that leads somewhere gives it a row here |
 | `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
 | `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
@@ -144,6 +144,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `works` | house | `who` broke the manna works of a house, `""` if nobody can say |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
+| `ship_sent` | [name of the garden] | `who` loaded a ship for a friend |
+| `ship_traded` | [name of the garden] | A trade with that garden is done. Nobody is named: it may have been agreed while nobody was here |
 | `robbed` | house | A party took a load of manna |
 | `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
 | `retaken` | house | The house is back on it, for nothing was built there |
@@ -175,6 +177,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
+| `commanded` | what it asks, in words | `who` carved a commandment, or gave one new words |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
 
@@ -185,6 +188,14 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 **A new happening**: a row in `Verses.ROWS` with a weight and at least three wordings, or a place in `Verses.QUIET`. `test_verses` asks for it. If it is worth a page, also in `Verses.GREAT`. Something to be said at once and not at dusk: weight 0 and `s.parts.chronicles.tell(key, who, data)`.
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
+
+**How hard a world is.** `Data.MEASURES` are rules with a word instead of a switch: `usual` is 1, what every number is made for. `Sim.measure(key)` and `Data.measure(rules, key)` give the factor. `raids` scales the budget of a band, `serpents` the noise they heed and their bite, `manna` the reserve and with it every rank, `goods` the materials for buildings, technologies, psalms and chariots (`Sim.cost_of`, `tech_items`, `psalm_items`, on a client those of `World`). What is given back goes through `back(cost)`, never more than the usual price, or changing the rule would make goods out of nothing. `Sim.take_rules` takes rules from a save or the menu and leaves out what it does not know.
+
+**News that can be read again.** Whatever `HUD.toast`, `prophecy` or `achievement` shows goes into `Tidings.lines` too. A toast about a place names it: `toast(text, kind, peer, at)`, and the line then leads there.
+
+**Captions.** A sound that warns needs a row in `Sfx.CAPTIONS`. `Sfx.play` tells `heard` of it, also with the sound off, and the feature `captions` shows it.
+
+**Before a storm.** `Sim.storm_in()` is told as `omen` for the last `Data.STORM_WARN` seconds. `World.omen` goes from 0 to 1 with it: the sky, the way cloth blows (`Figures.turned`), the singing of pilgrims and `World.birdsong()` follow it.
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
@@ -273,6 +284,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
 
+**The commandments.** The part `law` keeps up to ten rules that the crew carves. A rule is `[when, good, amount, act, aim]`, and `Law.sound` says whether something is one, `Law.says` puts it into words, `Law.aims` whether it is about a machine: host and clients ask the same. Once a second it stops what has to stand with `Factory.hinder(id, "law", 0.0)`. For power it asks only `fac.gen` and `fac.draw`, so whatever divides the power that is there gets along with it. A new kind of machine that may be told to rest goes into `Data.LAW.rest`.
+
 **Lent for a game.** Serpents and harvesters whose `sub` is in `Data.LENT` belong to a game of the seventh day. They go over the wire like any other, but nobody owns them. Whatever counts, saves, hears, tows, bites or sells animals and vehicles leaves them out, on the client too.
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
@@ -280,6 +293,8 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 **Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too. Two more values, a reason and `true`, make it a circle that somebody holds: `Factory.holder(place)` gives that reason, and lines, ruins and the deck of the Behemoth ask it, for they are silent about everything else. Whatever puts something down goes through `can_place` or `can_shell`, and so refuses it.
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
+
+**A way through the water**: `Sim.tide(at)` says on the host how high the water stands at a place, `Player.water(at)` on clients. Both know the dry road of the part `wonders`, so ask them and never `Terrain.level` or `Factory.water` when somebody might stand there. What is drawn follows `World.road`, which is as wide as the walls of water stand apart at that moment: `Depths.covers` asks it, `NativeGarden.part` tells the living water, and the river's plane and its underside get a hole there (`WonderView._cut`). Whoever calls a wonder sees it at once, the host answers `wonder` to all or `wonder_no` to them.
 
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
 
@@ -355,6 +370,14 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 
 Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
 
+## Ships
+
+The part `harbour` decides which goods go where, the feature shows it, and `scripts/ships.gd` (autoload `Ships`) carries words between the part and RMH Studios. The part never waits and never calls the site. How nothing gets lost is told in "Ships between gardens" in `docs/NETWORKING.md`.
+
+- **Two places for goods of friends.** `lying` is at the quay, `yard` is ashore. `second` carries from one to the other for `Data.ashore(level, crew)` talents' worth a minute. Only `Sim.can_afford` and `Sim.pay` know of the yard, and `World.have` and `World.stock` on the client. So a rule that costs goods asks these and never `storage`. Selling, streams, withdrawing, offerings for a rank and loading ships look at `storage` alone.
+- **`place = "shore"`** asks for dry ground under all of it and open water at `Factory.berth`, along the length of a ship. `Factory.turns` says that such a building stays as it stands.
+- **The ship is a picture.** It lies there when a friend's offer waits or none of ours is out, and finds its way along the river by itself (`_course`).
+
 ## The multitude
 
 **Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
@@ -399,7 +422,7 @@ The part `arms` owns who has which weapon at what tier and what is set into it (
 
 A file from elsewhere (`Cloud.bring_in`) is opened and checked like one from the site before it becomes a world. A deleted world goes to the bin of the system if there is one.
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) or one of two that went on without each other (`Cloud`), and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load of an earlier save keeps the save it replaces that way, and so does every new version. The copy that is just being opened never makes room for another (`pin_but`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
 **Online worlds** have their save on the site, see "Online worlds" in `docs/NETWORKING.md`. What the host wrote last lies in `user://online/ID.sav` with copies like any other, but not in the list of saves: it is there so that nothing is lost while the site is away. `owed.json` beside it names those the site has not got yet. A save that comes from the site or from another player is checked like one from the disk (`Saves._open`): the checksum, the size, `Sim.sound`.
 
@@ -449,7 +472,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 |---|---|
 | No line, GitHub does not answer, the line is cut | Five tries without a byte, then again in an hour. What has come is kept, also when the game ends |
 | The file is not what GitHub says it is | Thrown away. The next start of the game tries again |
-| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. The menu says *Get* |
+| The new version does not run on this machine | It fails its trial, is thrown away and not loaded again. What the system still holds after a minute goes at the next look. The menu says *Get* |
 | The folder may not be written, or macOS runs the app from a hidden copy (`AppTranslocation`) | Nothing is loaded. The menu says *Get* and opens the page |
 | Disk nearly full | Three times the size has to be free, else nothing is loaded |
 | Another game or server runs from the same folder | No swap: it would read its new `.pck` at the old places. The next start tries again |
@@ -464,7 +487,7 @@ A published game keeps itself up to date: `scripts/update.gd` fetches, `scripts/
 | `IndustrialMessiah-update/` beside the game (macOS: beside the `.app`) | `HASH.part`, `new/`, `old/`, `ready`, `trial.log`, and `lock`, held by the one game that loads. On the same disk, so that moving is instant. Gone after a swap |
 | `user://installs/HASH.txt` | Which tag was put in or failed, for each place a game runs from. `.lock` beside it is held by every running game, on Linux and a Mac the program itself too |
 
-**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release `latest`. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build of `latest` and the version published before it have the same number and yet are different builds: they do not get into each other's games. `tests/number.sh` tries all of it.
+**The number** of a build is made by CI: `tools/ci/version.sh` takes `Data.VERSION` if it is higher than all that is published, and then the merge is a release. Else it takes the newest published number, and the build is only the pre-release `latest`. `tools/ci/stamp.sh` writes it into the files before the export. The repository is not changed by that. A build of `latest` and the version published before it have the same number and yet are different builds: they do not get into each other's games. A pushed tag `v1.2.3` is published from its own commit. While a number has its tag on another commit, `main` never touches the files of that number and only renews `latest`. A run on `main` is not stopped by the next merge, so a version gets out while more is merged; of the runs that wait, only the newest is built. `tests/number.sh` tries all of it.
 
 **The files of a release**, see `tools/ci/release.sh`: people take `IndustrialMessiah-1.2.3.exe`, `.dmg` or `.tar.gz`. The game takes `IndustrialMessiah-v1.2.3-windows.exe`, `windows.zip`, `macos.zip` or `linux.tar.gz`, shown on the page as *for updates*. Games out there look for exactly these four, so they stay: without them nobody gets the next version. The disk image is made on Linux (`tools/ci/dmg.sh`), because GitHub often has no Mac to give and drops the job after a quarter of an hour. A real Mac opens one and starts the game from it only when that script changes (`.github/workflows/disk.yml`). Pictures of the menu: `--menushot home --update coming`, `ready` or `byhand`. `tests/update.sh BUILD` plays all of it with an exported build and a stand-in for GitHub (`tests/update.py`), which `MESSIAH_UPDATE_FEED` points the game to.
 
@@ -492,11 +515,11 @@ Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says wh
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
-**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back.
+**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back. So do the servants of clay (`native/src/clay.rs`): their rules are in GDScript, `NativeFactory.way` finds their way round buildings, `NativeClayView` plays them back.
 
 **Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
-**A key for the game itself**: one row in `Binds.ACTIONS` (`scripts/client/keys.gd`) and its name in `Player.command` or `HUD.command`. Never ask for a `KEY_`: the player may have chosen another. `Binds.action(event)` says what a key or side button of the mouse is for, `Player.key(a)` and `Player.held(a)` whether it is down. Only what the player has changed is saved.
+**A key for the game itself**: one row in `Binds.ACTIONS` (`scripts/client/keys.gd`) and its name in `Player.command` or `HUD.command`. Never ask for a `KEY_`: the player may have chosen another. `Binds.action(event)` says what a key, mouse button or turn of the wheel is for, `Player.key(a)` and `Player.held(a)` whether it is down. Only what the player has changed is saved.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller, hints with `{dye}` and the page *Keys* of the settings read the row, and the player can move it.
 
@@ -510,6 +533,6 @@ static var EXTRA := {
 
 `Player.held("dye")` is true while it is held, and `released` says when that ends. A key that is only ever held goes into `Binds.HELD` too, so that nobody puts two keys on it. `test_features` fails for a key that another action has where both count, for a button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
 
-**Keys that can be changed** (`scripts/client/keys.gd`, `Binds`): the one table of what a key does, with where it counts (on foot, at a wheel or mount, both). Ask `Binds.down("jump")` or `Player.key("jump")` for what is held and `Binds.action(event)` for a press, never `KEY_` itself: the player may have moved it. Two keys together go before one alone. A new action of the game's own is one row in `Binds.ACTIONS` and a branch in `Player._unhandled_input` or `HUD._unhandled_input`. The controller keeps `Pad.MAP` as it is and exchanges buttons in front of it, one exchange table each for on foot, vehicles and View held. `settings.cfg` holds only what differs, in the sections `keys` and `pad`, and leaves out what it does not know.
+**Keys that can be changed** (`scripts/client/keys.gd`, `Binds`): the one table of what a key, a mouse button and the wheel do, with where each action counts (on foot, at a wheel or mount, both). An action has a first and an optional second code (`code(a, i)`, `codes(a)`); `SECOND` gives the preset second ones, which give way to whoever takes them. A mouse code is its `MouseButton`. `fits` keeps the wheel from what is held, and the left and right button from what the HUD does over windows. Menus, dragging and the map read the left button and the wheel directly. Ask `Binds.down("jump")` or `Player.key("jump")` for what is held and `Binds.action(event)` for a press, never `KEY_` itself: the player may have moved it. Two keys together go before one alone. A new action of the game's own is one row in `Binds.ACTIONS` and a branch in `Player._unhandled_input` or `HUD._unhandled_input`. The controller keeps `Pad.MAP` as it is and exchanges buttons in front of it, one exchange table each for on foot, vehicles and View held. `settings.cfg` holds only what differs, in the sections `keys` (first), `keys2` (second, 0 for emptied) and `pad`, and leaves out what it does not know.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

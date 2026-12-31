@@ -152,7 +152,7 @@ func _half(q: Vector2) -> float: return (q.length() - Data.PLATEAU_R) * 0.5
 func _set_out(h: int) -> void:
 	var q: Dictionary = _ask[h]; _ask[h] = {}; grown[h] = 0.0; party_t = W.rest; var e: Sim.Ent = s.ents.get(q.get("id", 0)); var lie: bool = q.what == "wreck"
 	bands[_new()] = {kind = "party", house = h, at = e.pos if e else q.at, from = Vector2.ZERO, state = "gather", t = 0.0 if lie else s.rng.randf_range(W.delay.x, W.delay.y), after = e.id if e else 0, lie = lie, idle = 0.0, hold = {}}
-	var say: String = W.say[q.what]; var name: String = Data.HOUSES[h].name; s.toast(say % ([name, e.sub if e.sub else "harvester"] if q.what == "dig" else [name]), "bad"); s.happen("party", "", [h])
+	var say: String = W.say[q.what]; var name: String = Data.HOUSES[h].name; s.toast(say % ([name, e.sub if e.sub else "harvester"] if q.what == "dig" else [name]), "bad", 0, e.pos if e else q.at); s.happen("party", "", [h])
 
 # ---------------------------------------------------------------- bands
 func _new() -> int: _ids += 1; return _ids - 1
@@ -184,7 +184,7 @@ func drop(id: int) -> void:
 func wave() -> int:
 	var r := s.raid; var n := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(s.home()) <= W.home).size(); if n < 2: return 0
 	var had := of_band(r.band).size(); muster("raid", r.house, Vector2.from_angle(r.ang) * 215.0, r.budget * W.wave_size * (n - 1), {band = r.band, pay = W.pay})
-	var more := of_band(r.band).size() - had; if more: s.toast("Behind them cometh another band", "bad")
+	var more := of_band(r.band).size() - had; if more: s.toast("Behind them cometh another band", "bad", 0, Vector2.from_angle(r.ang) * 215.0)
 	return more
 
 # ---------------------------------------------------------------- a party
@@ -217,7 +217,7 @@ func _seat(h: int, at: Vector2) -> float:
 func _come(id: int, b: Dictionary) -> void:
 	if b.after: var e: Sim.Ent = s.ents.get(b.after); if e and _open(e.pos): b.at = e.pos
 	var n := s.players.values().filter(func(p: Sim.P): return p.dead <= 0.0 and p.p2().distance_to(b.at) < W.near).size()
-	var size := maxf(W.least, Data.raid_size(s.level) * W.size * s.difficulty * (1.0 + W.crew * maxi(0, n - 1))); var from := _from(b.at, (-b.at).angle(), _half(b.at)) if b.lie else _from(b.at, _seat(b.house, b.at), W.off)
+	var size := maxf(W.least, Data.raid_size(s.level) * s.measure("raids") * W.size * s.difficulty * (1.0 + W.crew * maxi(0, n - 1))); var from := _from(b.at, (-b.at).angle(), _half(b.at)) if b.lie else _from(b.at, _seat(b.house, b.at), W.off)
 	if muster("party", b.house, from, size if parties else W.least, {band = id, spread = 6.0, pay = W.pay}.merged({} if parties else {only = "raider"})) == 0: b.t = 1.0; return
 	parties += 1; b.from = from; b.at = from; b.state = "lie" if b.lie else "go"; b.t = 0.0
 ## The harvester they came for, or the one that pulls the wreck, as long as they can get at it: in the open, and with no serpent after it. That one they leave to the serpent.
@@ -261,7 +261,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.
 func _cast(id: int, b: Dictionary, h: Sim.Ent) -> void:
-	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Chains on thy %s. Fell them or lose its load" % (h.sub if h.sub else "harvester"), "bad"); s.fx("hook", s.terrain.at(h.pos), h.id)
+	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Chains on thy %s. Fell them or lose its load" % (h.sub if h.sub else "harvester"), "bad", 0, h.pos); s.fx("hook", s.terrain.at(h.pos), h.id)
 ## Back to where they caught it: whoever steers it does so on their own machine, and may not know yet.
 func _hold(q: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[q.id]; if e.lift > 0.0: return
@@ -270,10 +270,10 @@ func _held(b: Dictionary, h: Sim.Ent, dt: float) -> void:
 	if h == null or h.id != b.hold.id: _free(b); return   # lifted out, or a serpent comes for it
 	b.hold.left -= dt; if b.hold.left > 0.0: return
 	var n := h.hopper; h.hopper = 0.0; h.wroth = false; _free(b); b.state = "leave"; b.t = W.away
-	s.toast("They took %s manna and went their way" % Data.fmt(n) if n >= 1.0 else "They found nothing and went their way", "bad"); if n >= 1.0: s.happen("robbed", "", [b.house])
+	s.toast("They took %s manna and went their way" % Data.fmt(n) if n >= 1.0 else "They found nothing and went their way", "bad", 0, h.pos); if n >= 1.0: s.happen("robbed", "", [b.house])
 func _free(b: Dictionary, say := false) -> void:
 	var e: Sim.Ent = s.ents.get(b.hold.get("id", 0)); b.hold = {}; if e == null: return
-	e.chain = 0; if say: s.toast("And the chains fell off", "good")
+	e.chain = 0; if say: s.toast("And the chains fell off", "good", 0, e.pos)
 
 # ---------------------------------------------------------------- told and kept
 ## bands: [id, kind, house, x, z, how many live, id of what they are after]. Nobody lives as long as they gather. chains: [harvester, seconds until its load is gone].
@@ -289,8 +289,8 @@ func state() -> Dictionary:
 	if dear.max() > 0.0: d.gift = range(4).map(step_of)
 	if truce.max() > 0.0: d.truce = truce.map(func(x): return ceili(x / 60.0) * 60)
 	return d
-## No more of a fight is saved than of a raid: whoever is out there has gone when the world is opened again. `bonds` says that `Sim.rep` is the one relationship:
-## before that there was wrath beside it, and nothing said so.
+## Bands and who is in them are saved with the raid, see Passing.now.
+## `bonds` says that `Sim.rep` is the one relationship: before that there was wrath beside it, and nothing said so.
 func keep() -> Dictionary:
 	var d := {}
 	if full_of.max() > 0.0: d.w = full_of.duplicate()

@@ -53,8 +53,12 @@ const DEFS := {
 	hud = ["On screen", "Game", "opt", 0, ["What matters", "Everything"], [], ""],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
+	compass_turn = ["Compass turns with you", "Game", "bool", true, [], [], ""],
+	map_turn = ["Map turns with you", "Game", "bool", false, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Controls", "bool", false, [], [], ""],
+	run_press = ["Run", "Controls", "opt", 0, ["Hold", "Press"], [], "Press: until you stop or press it again."],
+	kneel_press = ["Kneel", "Controls", "opt", 0, ["Hold", "Press"], [], ""],
 	pad_sens = ["Stick sensitivity", "Controls", "range", 1.0, [0.2, 3.0, 0.01], [], ""],
 	pad_invert = ["Invert stick look", "Controls", "bool", false, [], [], ""],
 	pad_zone = ["Stick dead zone", "Controls", "range", 0.15, [0.05, 0.5, 0.01], [], "Raise it if the view drifts by itself."],
@@ -74,6 +78,7 @@ const DEFS := {
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
 	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],
+	captions = ["Captions", "Sound", "bool", false, [], [], "Names the sounds that warn you, and where they come from."],
 	hush = ["Mute in background", "Sound", "bool", false, [], [], "You still hear the voices of your crew."],
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
@@ -85,7 +90,7 @@ var preset := 3
 var auto := true       ## the preset follows what this graphics card can do, see Climb below
 var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
-var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", port = 24545, upnp = true, tips = [], used = {}, look = "", seen = "", scenes = [], worlds = {}, favourites = [], pins = []}
 var _t := 0.0; var _avg := 16.0
 var _known := false   ## there were settings already: somebody has played here before
 var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set

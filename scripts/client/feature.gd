@@ -56,10 +56,10 @@ func of_machine(_b: Factory.B) -> Control: return null
 func word(_b: Factory.B) -> String: return ""
 ## A word behind the name in the line at the bottom while you place a building of that type, its middle at `at`. "": none.
 func ghost_word(_type: String, _at: Vector2) -> String: return ""
-## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
+## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. The map may be turned: draw what lies on the ground between `Chart.ground` and `Chart.done`. `map_side` adds rows under its legend.
 func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
 func map_side(_v: VBoxContainer) -> void: pass
-## What can be pressed on the large map: [where, what one reads under the pointer, Callable]. Draw it in `map`. `touched`: the ground was pressed there, where
+## What can be pressed on the large map: [where, what one reads under the pointer, Callable, and how many pixels beside it if its mark does not lie on the place]. Draw it in `map`. `touched`: the ground was pressed there, where
 ## nothing of this kind is. The first that answers true keeps it.
 func spots() -> Array: return []
 func touched(_at: Vector2) -> bool: return false

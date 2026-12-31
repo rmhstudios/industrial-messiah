@@ -36,6 +36,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	multitude = "res://scripts/client/features/multitude.gd",
 	flood = "res://scripts/client/features/flood.gd",
 	caravan = "res://scripts/client/features/caravan.gd",
+	harbour = "res://scripts/client/features/harbour.gd",
 	wrath = "res://scripts/client/features/wrath.gd",
 	strongholds = "res://scripts/client/features/strongholds.gd",
 	forts = "res://scripts/client/features/forts.gd",   # after `strongholds`, whose rows it goes by
@@ -45,6 +46,8 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	trophies = "res://scripts/client/features/trophies.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
+	law = "res://scripts/client/features/law.gd",
+	recipes = "res://scripts/client/features/recipes.gd",
 	dev = "res://scripts/client/features/dev.gd",
 	trowel = "res://scripts/client/features/trowel.gd",
 	offering = "res://scripts/client/features/offering.gd",
@@ -54,12 +57,19 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	diggings = "res://scripts/client/features/diggings.gd",
 	undo = "res://scripts/client/features/undo.gd",
 	copy = "res://scripts/client/features/copy.gd",
+	servants = "res://scripts/client/features/servants.gd",
 	beckon = "res://scripts/client/features/beckon.gd",
 	ledger = "res://scripts/client/features/ledger.gd",
+	wonders = "res://scripts/client/features/wonders.gd",
+	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
+	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
 	flow = "res://scripts/client/features/flow.gd",
+	plans = "res://scripts/client/features/plans.gd",
+	damage = "res://scripts/client/features/damage.gd",
+	alerts = "res://scripts/client/features/alerts.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes
@@ -75,9 +85,11 @@ func up(d: Dictionary) -> void:
 	var go := func():   # under a still picture nobody sees whether a frame is late, so then as many steps go into one as there is time for
 		one.call(); var end := Time.get_ticks_msec() + 30; while soft and Crossing.lies() and Time.get_ticks_msec() < end: one.call()
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
+## The manna of a garden before anybody took of it, laid out by the same numbers as at the host. d: as in `Sim.welcome`.
+static func field(d: Dictionary, land: Terrain) -> SpiceField: return SpiceField.new(land, Data.reserve(d.crew, d.planet, d.stats.rules), Data.COVENANTS.get(d.get("covenant", ""), {}).get("fields", []))
 func setup(d: Dictionary) -> void:
-	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
-	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1), Data.COVENANTS.get(covenant, {}).get("fields", []))
+	guess.w = self; over = d.get("over", false); looks = d.get("looks", {}); _untold = true; _tell_look()
+	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = field(d, terrain)
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	if soft: await _next
 	add_child(sky); add_child(tv); tv.setup(terrain, spice)
@@ -160,6 +172,8 @@ func _opts() -> void:
 	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; Settings.paint(_pm)
 
 # ---------------------------------------------------------------- features
+var road := []   ## the dry one through the water, as wide as it is seen: [bank, bank, metres to either side of its middle]. [] while there is none
+func dry(at: Vector3) -> bool: return not road.is_empty() and Wonders.between(road[0], road[1], Vector2(at.x, at.z), road[2])
 func feature(id: String) -> Feature: return features.get(id)
 func _tell_features() -> void: for f: Feature in features.values(): f.state(st.get("parts", {}).get(f.id, {}))
 ## What a feature offers there. `by` leads the use key back to it.
@@ -183,8 +197,8 @@ func full() -> bool: return player.armful != 0
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:
-	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
-	return null
+	var r := UI.h(16); for f: Feature in features.values(): var c := f.of_machine(b); if c: r.add_child(c)
+	return r
 ## What the features say of the place where you are about to build, see `Feature.ghost_word`.
 func ghost_word() -> String:
 	var t := ""; if player.path.is_empty(): return t
@@ -215,17 +229,29 @@ func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 ## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+## See `Sim.back`, `tech_items`, `psalm_items`.
+func kept() -> float: return minf(1.0, Data.measure(st.rules, "goods"))
+func back(cost: Dictionary) -> Dictionary: return Data.scaled(cost, kept())
+func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew, Data.measure(st.rules, "goods"))
+func offer(rank: int) -> Dictionary: return Data.offer(rank, crew, Data.measure(st.rules, "goods"))
+func psalm_items(id: String, had: int) -> Dictionary: return Data.psalm_items(id, had, crew, Data.measure(st.rules, "goods"))
 func build_cost(type: String) -> Dictionary: return {} if gratis else Data.scaled(Data.build_cost(type, _gifts(), covenant), mod("build_cost"))
 func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
 ## On the back of the Behemoth gifts do not count, see Village._put.
 func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
 func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", []) and not Data.RECIPES[r].has("writ")
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
-## What a whole line costs. The first of them are gifts, as long as there are any.
-func line_cost(type: String, path: Array) -> Dictionary: return {} if gratis else Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
+## What a whole line costs. The first of them are gifts, as long as there are any. A stream of this kind only turns, one of another kind counts towards the price.
+func line_cost(type: String, path: Array) -> Dictionary:
+	if gratis: return {}
+	var each := Data.scaled(Data.cost_in(type, covenant), mod("build_cost")); var free := int(st.gifts.get(type, 0)); if Data.BUILDINGS[type].kind != "belt": return Data.line_cost(type, path.slice(free), each, covenant)
+	var r := {}
+	for q in path.filter(func(t): var o := fac.at(t[0]); return o == null or o.type != type).slice(free): var due: Dictionary = fac.bill(type, q[0], each, covenant, kept())[0]; for k in due: r[k] = r.get(k, 0) + due[k]
+	return r
+var over := false                 ## you came from the garden before this one
 var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 ## What a goal of the crew takes, see Sim.goals: goods, and talents.
-func goal_items(g: Array) -> Dictionary: return Data.tech_items(g[1], crew) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
+func goal_items(g: Array) -> Dictionary: return tech_items(g[1]) if g[0] == "tech" else build_cost(g[1]) if g[0] == "build" else Data.ware(g[1]).cost
 func goal_price(g: Array) -> float: return tech_cost(g[1]) if g[0] == "tech" else 0.0 if g[0] == "build" else ware_price(g[1])
 func ware_price(k: String) -> float: return (Data.harvester_price(ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "").size(), crew) if k == "harvester" else float(Data.ware(k).price)) * float(Data.CREWS[crew].cost)
 ## As Sim.kept_back: what the goals take of a good, and with it what somebody set.
@@ -253,9 +279,15 @@ func pack_load() -> int:
 	return n
 ## Whether the stores have room for any of it.
 func can_unload() -> bool: var k: Dictionary = my_stat()[3]; return k.keys().any(func(i): return k[i] > 0 and st.storage.get(i, 0) < st.cap)
+## The mirror of Sim.stock, and all of it.
+func have(item: String) -> int: return maxi(0, st.storage.get(item, 0) + _yard().get(item, 0))
+func stock() -> Dictionary:
+	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
+	return d
+func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
-	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
+	for k in cost: if have(k) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
 	return ""
 ## The nearest good spice in a claimed field, on the side you come from.
 var _spot := Vector2.INF; var _spot_t := -1e9
@@ -268,11 +300,13 @@ func spot_of_spice() -> Vector2:
 func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
+	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
+		-5: return "no manna left in reach"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
@@ -319,7 +353,7 @@ func _on(m: String, d: Variant) -> void:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": for c in range(2, 7): st.players[k][c] = i[c]   # "me" is newer
 			if mod("halo") <= 0.0: me()["shield_on"] = false
-			_show_rubble(); _tell_features()
+			_tell_features()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
@@ -362,15 +396,9 @@ func placed(d: Array, loud: bool) -> void:
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
 	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
-## What was wrecked and can be raised again lies about as rubble.
-func near_ruin(p: Vector2) -> bool: return ruins().any(func(r): return (r[5] as Vector2).distance_to(p) < 6.0)
-func ruins() -> Array: return st.get("ruins", [])
-var _rubble: MultiMeshInstance3D; var _rubble_n := -1
-func _show_rubble() -> void:
-	var r := ruins(); if hash(r) == _rubble_n: return
-	_rubble_n = hash(r); if _rubble == null: _rubble = Mats.multi(Mats.model("rubble")[0].mesh, 80); add_child(_rubble)
-	_rubble.multimesh.visible_instance_count = mini(r.size(), 80)
-	for i in mini(r.size(), 80): var c: Vector2 = r[i][5]; var k: float = Data.BUILDINGS[r[i][0]].size; _rubble.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(k, sqrt(k), k)), terrain.at(c)))
+## What was wrecked and can be raised again lies about as rubble, see the feature `damage`.
+func near_ruin(p: Vector2) -> bool: var f = feature("damage"); return f != null and f.near(p)
+func ruins() -> Array: var f = feature("damage"); return f.rows.values() if f else []
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
 	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return
@@ -475,6 +503,10 @@ func _keep_pace(real: float) -> float:
 	_span += real; if _span < 2.0: return pace
 	var seen: float = (ents._stamp - _from) / _span; pace = clampf(seen, 1.0, speed) if seen < speed * 0.9 else speed; _from = ents._stamp; _span = 0.0; return pace
 var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
+## Before a whirlwind: 0 to 1, how much is to be seen of it coming, and how much of a storm it is by then.
+var omen := 0.0; const HERALD := 0.12
+## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
+func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return
@@ -484,7 +516,8 @@ func _process(dt: float) -> void:
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
-	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
+	omen = move_toward(omen, float(st.get("omen", 0) > 0 or st.storm > 0.0), dt * 0.2); figs.turned = -2.4 * smoothstep(0.0, 1.0, omen)
+	sky.storm = lerpf(sky.storm, maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	_land()

@@ -19,9 +19,9 @@ func _deed(p: Sim.P, kind: String, far := REACH) -> Dictionary:
 	if l and l[-1].seq == p.seq and l[-1].kind == kind: return l[-1]
 	l.append({kind = kind, seq = p.seq, far = far, recs = [], tried = false}); if l.size() > MOST: l.pop_front()
 	return l[-1]
-## `was`: what stood on that tile before, a belt that was replaced or the track under a lamp.
-func built(p: Sim.P, b: Factory.B, cost: Dictionary, line: bool, was: Factory.B) -> void:
-	_deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, paid = {} if s.parts.dev.gratis() else cost.duplicate(), was = _snap(was) if was else null})
+## `was`: what stood on that tile before, a belt that was replaced or the track under a lamp. `left`: what such a belt gave beyond the price, see Factory.bill.
+func built(p: Sim.P, b: Factory.B, cost: Dictionary, line: bool, was: Factory.B, left := {}) -> void:
+	_deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, paid = {} if s.parts.dev.gratis() else cost.duplicate(), was = _snap(was) if was else null, left = left})
 ## A belt that was drawn over another way.
 func turned(p: Sim.P, b: Factory.B, was: int, line: bool) -> void: _deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, turn = [was, b.rot]})
 ## A room was paid as one: what was paid is shared among its pieces by their prices, to the last grain.
@@ -48,7 +48,7 @@ func dismantle(p: Sim.P, b: Factory.B) -> String:
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
 func _snap(b: Factory.B) -> Dictionary:
 	var shell := b.kind == "shell"
-	return {id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, hp = b.hp, recipe = b.recipe, filter = b.filter, inv = {} if shell or b.kind in Factory.RAILS else b.inv, out = {} if shell or b.kind in Factory.RAILS else b.out, gave = Factory.worth(b, s.covenant), gift = Factory.given(b)}
+	return {id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, hp = b.hp, recipe = b.recipe, filter = b.filter, inv = {} if shell or b.kind in Factory.RAILS else b.inv, out = {} if shell or b.kind in Factory.RAILS else b.out, gave = s.back(Factory.worth(b, s.covenant)), gift = Factory.given(b)}
 ## A lamp that comes down leaves a new tile of track: whoever knew the old one knows this one now.
 func _track(snap: Dictionary) -> void:
 	var o := s.fac.at(snap.pos) if snap.type == "beacon" else null; if o == null or o.type != "track": return
@@ -108,8 +108,9 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 		if r.has("turn"):
 			if b.rot == r.turn[1]: s.fac.set_rot(b, r.turn[0]); s._upd(b); done += 1
 			continue
-		var w := Factory.worth(b, s.covenant); var hurt := 1.0 - b.hp / b.maxhp; var unchanged: bool = b.type == r.type and b.tier == r.tier
+		var w := s.back(Factory.worth(b, s.covenant)); var hurt := 1.0 - b.hp / b.maxhp; var unchanged: bool = b.type == r.type and b.tier == r.tier
 		var why := held(s.fac, b); if why == "": why = _down(b)
+		if why == "" and r.was != null and r.was.type != "track": why = _owed(r, unchanged, w)
 		if why != "" or s.fac.all.has(r.id):
 			if why != "": no.append(_no(r.type, why))
 			continue
@@ -122,12 +123,19 @@ func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
 		if r.was == null: continue
 		if r.was.type == "track":
 			var o := s.fac.at(r.pos); if o and o.type == "track": _moved(r, o.id)
-		elif s.fac.at(r.pos) == null: _stand(p, r.was)   # the belt that was replaced, which gave nothing back
+		elif s.fac.at(r.pos) == null:   # the belt that was replaced: it counted towards the price, so only what it gave beyond that is owed
+			s.pay(r.left if unchanged else r.was.gave); if r.was.gift: s.gifts[r.was.type] -= 1; if s.gifts[r.was.type] < 1: s.gifts.erase(r.was.type)
+			r.was.hp = minf(r.was.hp, Data.BUILDINGS[r.was.type].hp * (1.0 - hurt)); _stand(p, r.was)
 	return [done, no]
+## Why the belt that was replaced cannot come back, or "". `w`: what taking down the new one gives, if it is not the one that was paid for.
+func _owed(r: Dictionary, unchanged: bool, w: Dictionary) -> String:
+	if r.was.gift and s.gifts.get(r.was.type, 0) < 1: return "The gift of it is in use"
+	var owed: Dictionary = r.left if unchanged else r.was.gave
+	return "" if s.parts.dev.gratis() or owed.keys().all(func(k): return s.storage.get(k, 0) + (0 if unchanged else w.get(k, 0)) >= owed[k]) else POOR
 ## `Sim.take_down`, and a floor that only meets walls which stood before it and rest on the floor beyond: a room beside another one goes again.
 func _down(b: Factory.B) -> String:
 	if s.fac.held(b) == "": return s.take_down(b)
-	s.refund(Factory.worth(b, s.covenant)); s._kill_building(b, false); return ""
+	s.refund(s.back(Factory.worth(b, s.covenant))); s._kill_building(b, false); return ""
 ## Why this cannot be taken back, or "". Your machine asks the same.
 static func held(fac: Factory, b: Factory.B) -> String:
 	var why := fac.held(b); if why == "" or b.def.layer != 0 or fac.at(b.pos) or fac.piece(b.pos, 1): return why

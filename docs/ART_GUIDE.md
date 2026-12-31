@@ -59,6 +59,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `seller` | five steps of arches, on them a shaft of brick with one ramp round it, 290 m up into a cloud of its own with golden light in it (Genesis 11:4). Baskets of light go up through the middle while it sells. The cloud hangs above the 260 m to which people fly, so nobody sees an end. It is the part `cloud`: it gathers up there while the tower rises, and throws no shadow. `--shot tower` | Tower of Babel |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
+| `law` | two round-headed tables of marble with a gilt rim, as tall as a man, on a step in a small paved court. Beside them the pot of manna, the rod that budded (Hebrews 9:4) and an old olive. The game writes on their fronts, so these stay bare between 0.45 and 1.95 m | Tables of stone |
 | `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
 | `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
 
@@ -249,6 +250,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 - **Prefer a control to an instruction.** The map has a *Charters* button, not a line that says where charters are.
 - **Say it once.** A window does not repeat the tooltip. If only part of a description is useful there, set `panel` next to `desc` in `data.gd`.
 - **Tutorial goals, warnings, empty states and errors stay.** They say what to do next. Keep them to one short sentence.
+- **A good is always `UI.Chip.make(item)`.** It says its name to the mouse by itself, and `recipes` opens the book at it. So it needs no `tooltip_text`, in no window.
 - **A joke or a line of lore is fine** in ranks, deeds and research, as long as it is not posing as an explanation.
 
 | Element | Redundant | Better |

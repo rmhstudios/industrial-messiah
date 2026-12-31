@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE -->
+<!-- from: scripts/sim/factory.gd scripts/sim/sim.gd scripts/sim/parts/flow.gd scripts/sim/parts/ledger.gd scripts/client/features/ledger.gd native/src/ledger.rs scripts/client/player.gd native/src/factory.rs Data.PORT_KEEP Data.PORT_MOST Data.EYE_MOST Data.POWER Data.BARE_CAP Data.BUILDINGS Data.RECIPES Data.LAND Data.HAND_ORE scripts/sim/parts/alerts.gd scripts/client/features/alerts.gd Data.ALERT -->
 # Factory
 
 Streams carry goods from machine to machine and into your stores. Everything you build, learn and sell is paid out of those stores, so a line that ends at your cottage pays for the next one.
@@ -22,7 +22,7 @@ Streams carry goods from machine to machine and into your stores. Everything you
 - Draw a line from machine to machine in one drag. The parts on top of the machines fall away. A line that ends beside a machine turns into it, and one that ends on another stream joins it from the side. A line that starts on a stream turns that tile, even where the game warns you that it led somewhere else.
 - Partings, eyes and burrows in the way of a line stay as they are, and the stream goes on behind them. Begin the line beside one, not on it.
 - To turn a tile that lies there, point at it with the same stream in hand, rotate with R and click. That is free.
-- Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay the full price and get nothing back for the old one.
+- Draw a line over an old one, the same way round, to replace it with another kind. What floats on it stays. You pay only the difference: the old one counts towards the price, less when it is damaged, and what the new kind does not need comes back to your stores.
 - Two streams cannot cross. A line drawn across another or against it is not laid. Go under it with a burrow.
 - [Thorns](land.md#thorns) halve the speed of a stream on withered land.
 
@@ -58,7 +58,7 @@ A sign floats over a machine that has stood still for a few seconds, and looking
 
 | Sign | Meaning |
 |---|---|
-| A dot in the colour of a good | It waits for that good |
+| A small picture of a good | It waits for that good |
 | Three bars | No room for what it makes. On a manna spire also: no manna left within reach |
 | → | No stream leads away |
 | ? | Nothing chosen yet |
@@ -98,7 +98,7 @@ All these numbers are for the first tier.
 
 **Wellhouse.** It puts one chosen item from the stores onto every stream that leads away from it, anywhere in the garden and without power. Press E to choose the item and how many it leaves in your stores: 0, 60, 200, 1,000, or any number up to 99,999 that you type. For goods that buildings are made of it leaves 60 unless you say otherwise, for all others 0.
 
-**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute and one kind after the other, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone.
+**Treasure chest.** Holds 400 items of any kind, apart from your stores. It passes them on, 600 a minute and one kind after the other, as soon as a stream leads away. Take it down and its goods go to your stores. If raiders break it, they are gone. [Servants of clay](servants.md) can empty it or keep it filled.
 
 ## The ledger
 
@@ -120,11 +120,24 @@ For talents, **Made** is what you earn and **Used** what you spend.
 - **Open a row** to see which machines make it, how many stand still and why. **Show** closes the window and marks the nearest of them, until you are there or a minute has passed.
 - The count begins anew when a world is opened. What the Behemoth builds on its back is not in it.
 
+## Marks
+
+The third page of your stores window: press I, then **Marks**. It has a row for every good the crew has, has made or has marked. Type a number under **Low**, under **High**, or both. An empty field means no mark. **Low** must be below **High**.
+
+![The Marks page: a row for each good with its low and high mark, and the pinned goods under the compass](img/marks.jpg)
+
+- **The crew is told once** when a good falls below its low mark, and once when it reaches its high mark. Everybody hears it.
+- It is told again only after the stores have gone back over the mark by 5 %: above it for a low mark, below it for a high one.
+- Full stores count as reaching the high mark, however high you set it.
+- **On screen** pins a good under your compass, with what the stores hold. The number is red below the low mark and green at the high one. You can pin 6 goods. Pins show only on your screen, and you keep them from world to world.
+
+The marks are the same for the whole crew, and anybody can change them.
+
 ## Power
 
 There are no cables. All sources feed all machines. At the top right you read how much is drawn and how much there is, while there is too little and while you build.
 
-- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on.
+- **Shortage** slows machines down. Whatever is set to **First** gets its power before all others, then **Normal**, and **Last** gets what is left. Within a group all slow down alike: with 60 % of the power it needs, all of it works at 60 %. Nothing falls below 12 %, so a dark factory still creeps on. A [commandment](commandments.md) can let some rest, so that the others keep their speed.
 - Press E on anything that needs power to choose its group. Watching eyes, great bows and balms of Gilead start as first, everything else as normal. A tablet keeps the group.
 - A machine that waits draws a fifth of its power, and a harvester pad never more than that. Watching eyes, great bows, balms, watchmen's towers, lampstands and seraph perches always draw all of it.
 - Nothing stores power. Plan for the night.

@@ -24,6 +24,7 @@ const KINDS: usize = 11;
 pub struct NativeGarden {
     land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, fresh: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, bare: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32, // of the water now. A flood lifts it
+    pub road: Option<(Vector2, Vector2, f32)>, // a dry one through the water, from bank to bank, and metres to either side of its middle. See features/wonders.gd
     pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
     base: Base<RefCounted>,
 }
@@ -67,6 +68,8 @@ impl NativeGarden {
         let seed = t.seed; let calm = |i: usize, j: usize| { let (x, z) = (at(i), at(j)); if x.abs().max(z.abs()) <= INNER { 1.0 } else { smooth(-10.0, -90.0, crate::sea::offshore(seed, x, z)) } };
         self.flow = (0..RIVER * RIVER).into_par_iter().map(|k| { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } if raw[k][2] < -2.0 { return [0.0, 0.0, raw[k][2]]; } let c = calm(i as usize, j as usize); [s.x / n * c, s.y / n * c, raw[k][2]] }).collect();
     }
+    /// Is that on the dry road?
+    pub fn dry(&self, x: f32, z: f32) -> bool { self.road.is_some_and(|(a, b, wide)| { let d = b - a; let l = d.length().max(0.01); let p = Vector2::new(x, z) - a; let u = p.dot(d) / l; u >= 0.0 && u <= l && (p.x * d.y - p.y * d.x).abs() / l <= wide }) }
     /// Metres per second the water carries what floats on it.
     pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; let b = crate::sea::back(x, z); Vector2::new(f[0] * 1.1 + b.0, f[1] * 1.1 + b.1) }
     fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
@@ -182,6 +185,7 @@ impl NativeGarden {
     #[func] fn flow_bytes(&mut self) -> PackedByteArray { self.stream(); PackedByteArray::from(self.flow.iter().flat_map(|f| [(f[0] * 0.5 + 0.5) * 255.0, (f[1] * 0.5 + 0.5) * 255.0, (f[2] / 4.0).clamp(0.0, 1.0) * 255.0]).map(|v| v as u8).collect::<Vec<_>>()) }
     /// 256 x 256 R8 of the settled square, for the ground and the water.
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
+    #[func] fn part(&mut self, a: Vector2, b: Vector2, wide: f32) { self.road = if wide > 0.0 { Some((a, b, wide)) } else { None }; }
     #[func] fn stream_at(&self, p: Vector2) -> Vector2 { self.current(p.x, p.y) }
     #[func] pub fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
     /// Everything that stands in one field. layer 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Grass is planted by shaders/grass.gdshader. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.

@@ -46,7 +46,7 @@ The storeys decide how many places there are for what comes along:
 
 ## What may come along
 
-One of these takes one place. All research, talents, buildings and goods that are not aboard stay under the water.
+One of these takes one place. All research, talents, buildings and goods that are not aboard stay under the water. The friends of your [harbour](ships.md) come along without a place.
 
 | Cargo | In the next garden |
 |---|---|
@@ -111,7 +111,7 @@ It is a new land, and you begin at the first rank again.
 
 - It holds 1.7 times as much manna as the last one.
 - [Raids](houses-and-raids.md) are larger, and raiders have more health and hit harder, each by 35 % of what it was in the first garden.
-- The rules of the world and your looks stay as they were.
+- The rules of the world and your looks stay as they were. Your [commandments](commandments.md) come along too, and hold once tables of stone stand there.
 
 At its end the table stands there again. Every further garden adds as much once more.
 

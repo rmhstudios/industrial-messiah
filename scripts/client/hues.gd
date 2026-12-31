@@ -14,6 +14,7 @@ static var n := 0; static var signs := false
 static var _kept := {}   ## id of a material -> [weakref, "dye" or the kind of ghost, house, how much lighter]
 
 static func pick(k: String) -> Color: return SETS[n][k]
+static func plot(kind: String) -> Color: return SETS[n].plot[kind]
 static func house(i: int) -> Color: return Data.HOUSES[i].color if n == 0 else SETS[n].houses[i]
 
 ## The two settings, at the start and whenever one of them changes. Everything that is there already follows. root: where the labels hang.
@@ -108,7 +109,7 @@ static func outline(at: Vector2, r: float, shape: int) -> PackedVector2Array:
 ## their rim and the rest stays plain. px: how long a pixel is where it is drawn. On a square of less than 6 pixels nothing could be read.
 static func stamp(c: CanvasItem, kind: String, r: Rect2, px := 1.0) -> void:
 	if not signs or r.size.x < 6.0 * px or kind in ["guard", "rest"]: return
-	var col: Color = SETS[n].plot[kind]; var ink := UI.INK if col.get_luminance() > 0.3 else UI.BONE; var o := r.get_center(); var h := r.size.x * 0.32; var t := maxf(1.2 * px, r.size.x * 0.14)
+	var col := plot(kind); var ink := UI.INK if col.get_luminance() > 0.3 else UI.BONE; var o := r.get_center(); var h := r.size.x * 0.32; var t := maxf(1.2 * px, r.size.x * 0.14)
 	if kind == "farm": c.draw_rect(Rect2(o - Vector2.ONE * h * 0.6, Vector2.ONE * h * 1.2), ink); return
 	if kind in ["stream", "power"]: c.draw_line(o - Vector2(h, 0), o + Vector2(h, 0), ink, t)
 	if kind in ["track", "power"]: c.draw_line(o - Vector2(0, h), o + Vector2(0, h), ink, t)

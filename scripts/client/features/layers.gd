@@ -22,7 +22,7 @@ func plot(m: Control, P: Callable, k: float) -> void:
 	Chart.ground(m, P, k)
 	for i in range(ROWS.size() - 1, -1, -1):
 		var id_: String = ROWS[i][0]; if not by.has(id_) or not shows(id_): continue
-		var col: Color = Hues.pick("plot")[id_]; var edge := 1.0 / k if id_ == "guard" else 0.0   # pale ones have a rim, or they were lost on pale rock
+		var col: Color = Hues.plot(id_); var edge := 1.0 / k if id_ == "guard" else 0.0   # pale ones have a rim, or they were lost on pale rock
 		for b: Factory.B in by[id_]:
 			var z := Vector2.ONE * maxf((2.4 if edge else 1.0) / k, b.size * 2.0); var c := b.center()
 			if edge: m.draw_rect(Rect2(c - z * 0.5, z).grow(edge), UI.BONE)
@@ -46,7 +46,7 @@ class Swatch extends Control:
 		if id_ == "idle": draw_rect(r, UI.BAD, false, 2.0); return
 		if id_ == "names": draw_string(UI.font("body", 700), Vector2(0, 12), "A", HORIZONTAL_ALIGNMENT_CENTER, 14, 14, UI.BONE); return
 		if id_ == "guard": draw_rect(r.grow(1.0), UI.BONE)
-		draw_rect(r, Hues.pick("plot")[id_]); Hues.stamp(self, id_, r)
+		draw_rect(r, Hues.plot(id_)); Hues.stamp(self, id_, r)
 func column() -> VBoxContainer:
 	var v := UI.v(6)
 	for q: Array in ROWS:

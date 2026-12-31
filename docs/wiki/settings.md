@@ -36,7 +36,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 
 Two rows in *Settings*, page *Game*. Both take effect at once, and each works by itself.
 
-**Colours** has *Usual* and three sets for eyes that see red, green or blue poorly: *Red-blind*, *Green-blind*, *Blue-blind*. A set changes what tells things apart: what can and cannot be built, the lamps of the [golden track](chariots.md), the four [houses](houses-and-raids.md) on cloth and maps, and the numbers for enough and too little.
+**Colours** has *Usual* and three sets for eyes that see red, green or blue poorly: *Red-blind*, *Green-blind*, *Blue-blind*. A set changes what tells things apart: what can and cannot be built, the lamps of the [golden track](chariots.md), the four [houses](houses-and-raids.md) on cloth and maps, the [kinds of buildings](staying-alive.md#what-the-map-shows) on the map, and the numbers for enough and too little.
 
 **Patterns** says the same without colour:
 
@@ -47,6 +47,7 @@ Two rows in *Settings*, page *Game*. Both take effect at once, and each works by
 | Too few goods or talents, too little power | *!* before the number |
 | A pin below its low mark, above its high one | ▼, ▲ |
 | On the maps | enemies and serpents are diamonds, harvesters squares, watchmen triangles, the crew stays round |
+| Your buildings on the map, close up | machines a slanting line, power a cross, fields a dot, streams a level line, tracks an upright one |
 
 | House | On its cloth and flags | Round its fields on the map |
 |---|---|---|

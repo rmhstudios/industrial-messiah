@@ -484,7 +484,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		var goal := _hold(e); var far: float = goal.distance_to(e.hand); e.hand = e.hand.move_toward(goal, (Data.WORM_RIDE + 14.0) * dt); if e.perch >= 1.0 and far < 0.05: e.erase("hand")
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.fx.burst("worm", on); if big > 1.0: w.fx.burst("worm", on + Vector3(9, 0, 4))
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.shake(0.75 * hear); w.tv.stamp(on, 0.0, 9.0 * big, 9.0 * big, 0.6, 0.4)
-	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("swing_heavy", head, 1.4)   # six wings beat once
+	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("swing_heavy", head, 1.4); Sfx.caption("wings", head)   # six wings beat once
 	if leap and t0 < SLAM and e.t >= SLAM:   # forty tons of neck come down
 		var back := Vector3(sin(e.yaw), 0, cos(e.yaw)); w.shake(0.95 * hear); Sfx.play("land", on, 1.3); Sfx.play("explode", on, 0.5); w.fx.burst("worm", on + back * 7.0 * big); w.fx.burst("blast", on + back.cross(Vector3.UP) * 5.0 * big); w.fx.burst("blast", on - back.cross(Vector3.UP) * 5.0 * big)
 		w.tv.scuff(on, 20.0 * big, 0.8); w.tv.ripple(on, 17.0, 3.4, 0.16)
@@ -684,7 +684,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.on > 0 and p.seat == Data.CLAWS.seat and view.get(p.on, {}).get("kind", "") == "eagle": an = Figures.CARRIED; wp = 0
 	elif p.dead:
-		an = Figures.DEAD; var top: float = pl.water(); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
+		an = Figures.DEAD; var top: float = pl.water(at); if Flood.swims(top - maxf(ground(Vector2(at.x, at.z)), at.y - 0.4), false): an = Figures.FLOAT; wp = 0; at.y = top - 0.06   # where friends can see them
 	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
 	elif an in [Figures.CLIMB, Figures.HANG]: wp = 0   # both hands are needed
@@ -698,7 +698,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var arms: Feature = w.feature("arms")
 	if arms: arms.bear(p.fig, id, (pl.arm() if me else p.get("arm", 0)) if wp == 1 else 0, pl.only if me else p.get("only", 0))
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
-	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water() - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
+	if an == Figures.SWIM: w.figs.nat.meet(p.fig, maxf(pl.water(at) - at.y, 0.0))   # on top or below: a body in a river goes downhill without diving
 	elif an in [Figures.WALL_L, Figures.WALL_R] and not hide: w.figs.nat.meet(p.fig, pl._gap if me and pl.gait.mode() == NativeGait.WALL else _wall_by(at, p.yaw, an == Figures.WALL_L))
 	elif me and an == Figures.VAULT and pl._over: w.figs.nat.meet(p.fig, pl._over[1].y - at.y)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)

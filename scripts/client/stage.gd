@@ -76,12 +76,29 @@ static func home(s: Sim, rooms := 5) -> void:
 ## The four stations round the shack, the garage, the airfield and the nest with their free ground, and somebody working at each.
 static func stations(s: Sim, busy := true) -> void:
 	home(s, 5)
-	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0]]:
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0], ["nest", Vector2i(-20, -8), 1, 0], ["law", Vector2i(2, 9), 1, 0]]:
 		var n: int = Data.BUILDINGS[q[0]].size
 		for i in 1200:
 			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
 			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
+## Rules on the tables of stone, some of which apply.
+static func laws(s: Sim, n := 4) -> void:
+	var l: Law = s.parts.law; var all := [["over", "plate", 100, "make", "plate"], ["power", "", 0, "rest", "assembler"], ["under", "raw_spice", 120, "give", "raw_spice"], ["raid", "", 0, "rest", "smelter"], ["night", "", 0, "rest", "sandpump"], ["over", "canned", 1000000, "make", "canned"], ["under", "ore_cu", 500, "make", "wire"], ["over", "frame", 40, "give", "steel"], ["night", "", 0, "rest", "seller"], ["over", "tooth", 12500, "rest", "assembler"]]
+	l.take({laws = range(n).map(func(i): return [i + 1, all[i], ["Ada", "Tahn", "Ilyra"][i % 3]])}); l.second()
+
+## A harbour on the nearest shore, with friends, a ship of theirs at the quay and two more under way.
+static func harbour(s: Sim) -> void:
+	for i in range(200, 20000):
+		var t := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.9); var rot := range(4).filter(func(r): return s.fac.can_place("harbour", t, r) == ""); if rot: s.fac.add("harbour", t, rot[0]); break
+	s._count_buildings(); trade(s)
+static func trade(s: Sim) -> void:
+	var p: Harbour = s.parts.harbour; var id := func(k: int) -> String: return ("%d" % k).repeat(32)
+	p.mark = id.call(9); p.lying = {steel = 260, circuit = 90}; p.yard = {glass = 140}
+	var f := func(k: int, name: String, owner: String, level: int, away: int) -> Dictionary: return {id = id.call(k), name = name, owner = owner, away = away, about = {level = level, ashore = roundi(Data.ashore(level, 0)), knows = Harbour.useful(Data.TECHS.keys().filter(func(t): return Data.TECHS[t].level <= level))}}
+	var v := func(k: int, side: String, name: String, cargo: Dictionary, pay: Dictionary, state: String, turn: String, wait: int) -> Dictionary: return {id = id.call(k), side = side, name = name, cargo = cargo, take = cargo, pay = pay, state = state, turn = turn, rev = 0, wait = wait}
+	p.known = {code = "FIG-TREE-42", friends = [f.call(1, "Havilah", "Ada", 6, 60), f.call(2, "Land of Nod", "Jubal", 4, 7300), f.call(3, "The land of Ophir beyond the great river", "Sabri of the long river", 9, 200000)], voyages = [
+		v.call(4, "to", "Havilah", {steel = 200, motor = 40}, {glass = 300}, "open", "to", 0), v.call(5, "from", "The land of Ophir beyond the great river", {plate = 400, gear = 120}, {circuit = 80}, "open", "to", 254), v.call(6, "from", "Land of Nod", {wire = 500}, {glass = 200}, "open", "from", 0), v.call(7, "from", "Havilah", {canned = 60}, {motor = 30}, "agreed", "from", 433)]}
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
 	while true:

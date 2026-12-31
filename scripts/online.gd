@@ -99,6 +99,8 @@ func _owe(id: String, epoch: int) -> void:
 	if epoch > 0: d[id] = {epoch = epoch, site = Account.site, user = _me.get("id", "")}
 	elif not d.erase(id): return
 	DirAccess.make_dir_recursive_absolute(DIR); var f := FileAccess.open(DEBTS, FileAccess.WRITE); if f: f.store_string(JSON.stringify(d)); f.close()
+## Has the site not got all of the world we run yet?
+func owes() -> bool: return _sending or _debts().has(world.get("id", ""))
 var _paying := false
 func _pay() -> void:
 	if _paying or Account.state != "in": return

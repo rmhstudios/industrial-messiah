@@ -10,7 +10,7 @@ const CMDS := {
 	give = ["Puts goods into your pack.", C, ["item", "", "player"], "<item> [number]"], gear = ["Gives you what is made at a carpenter's shop.", C, ["gear", "player"], "<gear | all>"], arm = ["Gives you a weapon at a tier, 1 to 5.", C, ["weapon", "", "player"], "<weapon | all> [tier]"], imbue = ["Gives you an imbuement.", C, ["imbue", "player"], "<imbuement | all>"], impulse = ["101: all gear, health and water.", C, ["", "player"], "<number>"],
 	talents = ["Gives talents to the crew, or takes them if below zero.", C, [""], "<number>"], stock = ["Puts goods into the stores.", C, ["item", ""], "<item | all> [number]"], research = ["Learns without talents or materials.", C, ["tech"], "<technology | all>"],
 	rank = ["Raises the crew to a rank.", C, [""], "<number>"], charter = ["Signs the charter of a field for nothing.", C, ["field"], "<field | all>"], objective = ["Goes to a step of the guide.", C, [""], "<number | next>"], time = ["The hour of the day, 0 to 24.", C, [""], "<hour>"],
-	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
+	storm = ["Begins or ends a whirlwind.", C, [""], "[0 | 1]"], raid = ["Sends raiders, or ends the raid.", C, ["house", ""], "[house | end] [size]"], relation = ["What a house thinks of the crew, -100 to 100.", C, ["house", ""], "<house | all> <number>"], plague = ["Brings a plague, or ends it.", C, ["plague"], "<plague | end>"], wonder = ["A wonder waits to be called, without an offering and once more today.", C, ["wonder"], "<wonder | all>"], sabbath = ["Begins or ends a day of rest.", C, [""], "[0 | 1]"],
 	dream = ["You dream of years to come. Again: they come, and pass.", C, ["player"], ""],
 	fruit = ["A gift of the forbidden fruit, without the curse.", C, ["gift"], "<gift | all>"], land_heal = ["All land lives.", C, [], ""], land_wither = ["All land withers.", C, [], ""], manna_regrow = ["Every field is full again.", C, [], ""],
 	ent_create = ["Puts something where you look.", C, ["kind", ""], "<kind> [number]"], npc_create = ["Puts raiders, beasts or serpents where you look.", C, ["npc", ""], "<kind> [number]"],
@@ -69,6 +69,7 @@ static func table(list: String) -> Dictionary:
 		"imbue": return Data.IMBUE
 		"gift": return Data.FRUIT.gifts
 		"plague": return Data.PLAGUE.names
+		"wonder": return Data.WONDERS
 		"kind": return _kinds()
 		"npc": return _kinds(true)
 		"thing": return _things()
@@ -305,6 +306,10 @@ func _do_plague(q: Ask) -> void:
 	if why == "": why = "Not during a raid" if s.raid else "The crew is asked whether it rests" if s.parts.sabbath.phase != "" else "" if g._can(k) else "There is nothing here for it"
 	if why != "": _no(q, why); return
 	g.begin(k); _did(q)
+func _do_wonder(q: Ask) -> void:
+	var g: Wonders = s.parts.wonders; var k := pick(Data.WONDERS, q.word(0)); var l := Data.WONDERS.keys() if q.word(0) == "all" else [k]; if l == [""]: _usage(q, "wonder"); return
+	for i: String in l: g.called.erase(i); g.ready[i] = true
+	_did(q)
 func _do_sabbath(q: Ask) -> void:
 	var b: Sabbath = s.parts.sabbath; var on: bool = not s.resting() if q.word(0) == "" else q.word(0) not in ["0", "end"]
 	if on == s.resting(): _no(q, "The crew rests already" if on else "Nobody rests"); return

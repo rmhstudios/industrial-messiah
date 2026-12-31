@@ -2,8 +2,9 @@
 # Balance gate: solo and groups of 2, 4 and 8 must land between 30 and 75 hours. Each plain and with fruit, where somebody eats at every
 # rank, in the order of gifts that came out shortest (docs/BALANCE.md), and all of it once more with a rest every seventh day. Extra args go to
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
-# subdue take over 12 % longer than the other. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
+# subdue take over 12 % longer than the other. With what an altar does when the sun stands still every day. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
 # to need at least 10 % longer, whatever their hours.
+# ships=1: friends of a finished world send whatever is short, as much as comes ashore. It has to hold with that, too.
 # all: every order of fruit for every crew and way, with and without the rest, some 40 minutes on 4 cores. Prints the shortest of each, to be
 # grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # written into the lists below.
@@ -19,7 +20,8 @@ SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow gi
 	C+=("0 fruit=5 land=dress" "0 fruit=1 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=14 land=dress" "1 players=4 fruit=23 land=subdue" "1 players=8 fruit=59 land=dress" "1 players=8 fruit=16 land=subdue"
 		"0 fruit=2 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=8 land=dress sabbath=1" "1 players=2 fruit=6 land=subdue sabbath=1" "1 players=4 fruit=8 land=dress sabbath=1" "1 players=4 fruit=6 land=subdue sabbath=1" "1 players=8 fruit=59 land=dress sabbath=1" "1 players=8 fruit=4 land=subdue sabbath=1"
 		"1 players=8 land=mixed" "1 players=8 fruit=62 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=9 land=mixed sabbath=1"
-		"0 houses=1" "0 houses=-1" "1 players=4 houses=1" "1 players=4 houses=-1" "1 players=8 fruit=62 land=mixed houses=1" "1 players=8 fruit=62 land=mixed houses=-1"); }
+		"0 houses=1" "0 houses=-1" "1 players=4 houses=1" "1 players=4 houses=-1" "1 players=8 fruit=62 land=mixed houses=1" "1 players=8 fruit=62 land=mixed houses=-1"
+		"0 fruit=4 wonders=1" "1 players=2 fruit=4 wonders=1" "1 players=4 fruit=23 wonders=1" "1 players=8 fruit=43 wonders=1" "1 players=8 land=mixed wonders=1" "1 players=8 fruit=62 land=mixed wonders=1" "1 players=8 fruit=9 land=mixed sabbath=1 wonders=1"); }
 ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.
@@ -29,7 +31,7 @@ for c in "${C[@]}"; do   # as many at a time as there are cores
 	while [ "$(jobs -pr | wc -l)" -ge "${JOBS:-$(nproc)}" ]; do sleep 0.1; done
 	{ timeout 100 "$G" --headless --path . -s tests/balance_sim.gd -- $c "$@" >"$D/${c//[ =]/}" 2>&1 || echo "$c" >>"$D/.bad"; } &
 done
-BARE=(); [ $# -gt 0 ] || [ "$VOW$ALL" ] || BARE=("${CREWS[@]}")
+BARE=(); [ $# -gt 0 ] || [ "$VOW$ALL" ] || for c in "${CREWS[@]}"; do BARE+=("$c" "$c sabbath=1" "$c land=dress"); done
 for c in "${BARE[@]}"; do   # these may well fail what the others must pass
 	while [ "$(jobs -pr | wc -l)" -ge "${JOBS:-$(nproc)}" ]; do sleep 0.1; done
 	{ timeout 100 "$G" --headless --path . -s tests/balance_sim.gd -- $c tiers=0 >"$D/bare${c//[ =]/}" 2>&1 || true; } &
@@ -51,8 +53,9 @@ if [ "$VOW" ]; then
 fi
 cat "$D"/[!b]* | grep -vE '^Godot|^$'
 hours() { sed -nE 's/.*: ([0-9.]+) h, earned.*/\1/p' "$D/$1"; }
-for c in "${BARE[@]}"; do
-	awk -v a="$(hours "${c//[ =]/}")" -v b="$(hours "bare${c//[ =]/}")" -v c="$c" 'BEGIN { f = !(a > 0 && b >= a * 1.1); printf "tiers, %s: with %s h, without %s h%s\n", c, a, b, (f ? "  FAIL" : ""); exit f }' || F=1
+mean() { local r; for r in "" sabbath1 landdress; do hours "$1$r"; done | awk '{ s += $1 } END { printf "%.1f", (NR == 3 ? s / 3 : 0) }'; }   # as in docs/BALANCE.md. A single run moves by up to 15 % when anything new can be learned
+[ ${#BARE[@]} = 0 ] || for c in "${CREWS[@]}"; do
+	awk -v a="$(mean "${c//[ =]/}")" -v b="$(mean "bare${c//[ =]/}")" -v c="$c" 'BEGIN { f = !(a > 0 && b >= a * 1.1); printf "tiers, %s: with %s h, without %s h%s\n", c, a, b, (f ? "  FAIL" : ""); exit f }' || F=1
 done
 [ $# -gt 0 ] || for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do
 	n=${c//[ =]/}; q=${r//[ =]/}; awk -v a="$(hours "${n}landdress$q")" -v b="$(hours "${n}landsubdue$q")" -v c="$c$r" 'BEGIN { m = a < b ? a : b; d = a > 0 && b > 0 ? (a > b ? a - b : b - a) / m * 100 : 999; f = (d > 12); printf "land, %s: dressed %s h, subdued %s h, %.0f %% apart%s\n", c, a, b, d, (f ? "  FAIL" : ""); exit f }' || F=1

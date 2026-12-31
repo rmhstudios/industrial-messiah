@@ -37,7 +37,7 @@ pub struct NativeWater {
     /// The water as it is shown, in a window that starts at ox, oz. Nobody changes it while the next one is made from it.
     q: Arc<Vec<Cell>>, bed: Arc<Vec<Bed>>, ox: i32, oz: i32, set: bool, any: bool, live: Vec<bool>, lines: FxHashMap<(i32, i32), V>,
     /// How high the water stood when the cells were last worked out, and the row up to which they are being gone over again because it has risen.
-    tide: f32, row: i32,
+    tide: f32, row: i32, road: Option<(Vector2, Vector2, f32)>,
     /// The next one, on its way, and what it is made in, handed back and forth.
     way: Option<Receiver<Grid>>, spare: [Vec<Cell>; 2],
     /// The picture of it: when it was made the window may have been elsewhere.
@@ -71,7 +71,7 @@ impl NativeWater {
                 let (dx, dz) = (x - c.c[0], z - c.c[2]); let turn = (c.a[0] * c.b[0] + c.a[2] * c.b[2]).abs() < 0.3;
                 let (side, d) = if turn { let (qx, qz) = (dx - c.a[0] - c.b[0], dz - c.a[2] - c.b[2]); let r = qx.hypot(qz).max(0.05); let (tx, tz) = (-qz / r, qx / r); let s = if tx * (c.b[0] - c.a[0]) + tz * (c.b[2] - c.a[2]) < 0.0 { -1.0 } else { 1.0 }; (r - 1.0, [tx * s, tz * s]) } else { (dx * -c.b[2] + dz * c.b[0], [c.b[0], c.b[2]]) };
                 if side.abs() < 0.73 { let s = dx * d[0] + dz * d[1]; let v = c.speed * 2.0; Bed { deep: 0.18, level: c.c[1] - 0.0575 + if s < 0.0 { -s * c.a[1] } else { s * c.b[1] }, flow: [d[0] * v, d[1] * v], stream: true } } else { Bed::default() }
-            } else { let deep = level - land.height(x, z); if deep > 0.02 && level > -90.0 { let f = garden.current(x, z) * if risen { still(deep) } else { 1.0 }; Bed { deep, level, flow: [f.x, f.y], stream: false } } else { Bed::default() } };
+            } else { let deep = level - land.height(x, z); if deep > 0.02 && level > -90.0 && !garden.dry(x, z) { let f = garden.current(x, z) * if risen { still(deep) } else { 1.0 }; Bed { deep, level, flow: [f.x, f.y], stream: false } } else { Bed::default() } };
         });
     }
     /// Something was built or taken away: only its tiles are worked out again.
@@ -167,11 +167,11 @@ impl NativeWater {
         let (land, garden, belts) = (land.bind(), garden.bind(), belts.bind()); let n = N as i32; self.out.clear(); self.join();
         let want = |v: f32| ((v / D / HOP as f32).round() as i32) * HOP - n / 2; let (wx, wz) = (want(mid.x), want(mid.z)); let (dx, dz) = (wx - self.ox, wz - self.oz);
         let whole = !self.set || dx.abs() >= n || dz.abs() >= n;
-        if whole { self.q = Arc::new(vec![[0.0; 6]; N * N]); self.live = vec![false; M * M]; self.bed = Arc::new(vec![Bed::default(); N * N]); self.any = false; self.ox = wx; self.oz = wz; self.set = true; self.tide = garden.level; self.row = n; self.lines = belts.channels(wx as f32 * D - 2.0, wz as f32 * D - 2.0, (N as f32) * D + 4.0); self.fill(&land, &garden, 0, n, 0, n); }
+        if whole { self.q = Arc::new(vec![[0.0; 6]; N * N]); self.live = vec![false; M * M]; self.bed = Arc::new(vec![Bed::default(); N * N]); self.any = false; self.ox = wx; self.oz = wz; self.set = true; self.tide = garden.level; self.road = garden.road; self.row = n; self.lines = belts.channels(wx as f32 * D - 2.0, wz as f32 * D - 2.0, (N as f32) * D + 4.0); self.fill(&land, &garden, 0, n, 0, n); }
         else if (dx != 0 || dz != 0) && (fresh || (mid.x / D - (self.ox + n / 2) as f32).abs().max((mid.z / D - (self.oz + n / 2) as f32).abs()) > HOP as f32 * 0.7) {
             self.shift(dx, dz); if self.row < n { self.row = 0; } self.ox = wx; self.oz = wz; self.rebuilt(&land, &garden, &belts); let (i0, i1) = if dx > 0 { (n - dx, n) } else { (0, -dx) }; let (j0, j1) = if dz > 0 { (n - dz, n) } else { (0, -dz) }; if dx != 0 { self.fill(&land, &garden, i0, i1, 0, n); } if dz != 0 { self.fill(&land, &garden, 0, n, j0, j1); }
         } else if fresh { self.rebuilt(&land, &garden, &belts); }
-        if !whole && self.row >= n && (garden.level - self.tide).abs() > 0.015 { self.tide = garden.level; self.row = 0; }
+        if !whole && self.row >= n && ((garden.level - self.tide).abs() > 0.015 || garden.road != self.road) { self.tide = garden.level; self.road = garden.road; self.row = 0; }
         if self.row < n { let j = self.row; self.row += ROWS; self.fill(&land, &garden, 0, n, j, j + ROWS); }
         if dt <= 0.0 { return PackedFloat32Array::new(); }
         self.rest = (self.rest + dt).min(H * 6.0); let steps = (self.rest / H) as i32; self.rest -= steps as f32 * H; let mut act: Vec<Act> = vec![];

@@ -11,6 +11,10 @@ All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scri
 
 **One row is one path.** The bot buys what it can in order of price, so a small change moves a single row by 2 to 3 hours, and more where an offering is involved. Judge a change by several rows, for example plain, `sabbath=1` and `land=dress`.
 
+## Servants of clay
+
+The bot builds up to three potter's houses once it has learned of them, and each makes its own work 4 % quicker (`SERVED` in `tests/balance_sim.gd`, a guess: four servants with 20 pieces in their hands do the odd job, not the building). All rows of `tests/balance.sh` then lie between 34.7 and 61.8 hours. With three times that share the shortest ones stay at 35.7 h (eight, dressed), 37.8 h (eight, mixed, fruit and rest) and 45.0 h (alone, dressed): hands are not what a crew waits for that late.
+
 ## Tiers and offerings
 
 A crew gets on by making its works better (`docs/superpowers/specs/2026-12-30-31-tiers-design.md`). Three things make it so:
@@ -141,6 +145,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
 | Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
+| An altar | `cost` and `last` in `WONDERS`. `wonders=1` lets the sun stand still every day, the only wonder that makes goods. It costs about what it gives, so the hours hardly feel it |
 | Plagues | `every` in `PLAGUE`. The hours hardly feel them, but a pay for them they would |
 | What a covenant is worth | its row in `COVENANTS`, and its `say` with it |
 | What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |
@@ -149,6 +154,7 @@ Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |
 | What a sample for the merchants does | `lift` in `CARAVAN`, `crowd` for how much less it does the more of you there are, then `high`. The bot goes every ten minutes. Money is what holds up four people and more, so they feel it most: a sample that lifts a price all the way takes them to the end in 25 h, which is why there is a `crowd`. `caravan=0` plays without |
 | What a foretold famine is worth | `thin` in `YEARS`: how much of the two goods the market takes before their price falls in the lean years, `crowd` for how much less of it the more of you there are, then `rest`. The bot reads every dream aright and keeps both goods until the famine. Before tiers and offerings the usual depth took crews of eight through in 28.8 h, so the depth is half, and 27 % for eight. With tiers and offerings goods hold a crew up more than talents do: over four sizes of crew, plain, dressed and resting, a campaign is on average as long as without the years, single ones 7 % shorter to 13 % longer. `years=0` plays without, `years=2`, `3` .. with other goods, `deaf=1` with a crew that heeds nothing |
+| What friends can send | `ashore` and `grows` in `SHIPS`. Goods of friends cannot be sold, and money and digging are what holds a crew up, so they save work and hardly any hours. `tests/balance.sh ships=1` plays with friends who always send just what is short, as much as comes ashore: 34 h and more for every crew. `ships=3` is three times as fast. Without it the bot has no friends and leaves the research out |
 | How soon a house turns, what friends pay and gifts cost | `BONDS` |
 | Crew scaling | `CREWS[].cost` and `raid` |
 

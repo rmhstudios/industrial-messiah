@@ -176,7 +176,7 @@ func _scares() -> PackedFloat32Array:
 	for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, -F.run])
 	for e: Sim.Ent in s.ents.values():
 		var half: float = Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else (Data.FRUIT.hulls[e.kind].y if e.kind in ["harvester", "wreck"] else 0.0); if half > 0.0 and e.lift <= 0.0: r.append_array([e.pos.x, e.pos.y, half + (F.wheels if e.driver or e.dig else F.hull)]); continue   # from its middle: a Behemoth is 77 m long
-		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
+		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT and not Brood.ours(e.sub) else (F.raider if e.kind == "enemy" and e.sub != "works" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
 	return r
 ## Every tile with a mosaic floor, gathered again when a piece of a room came or went.
 func _shut() -> PackedInt32Array:
@@ -226,10 +226,11 @@ func _cry(p: Sim.P, id: int) -> void:
 		if e.kind != "worm" or e.state != "approach" or e.home != 0 or _cried.has([p.peer, e.id]) or p.dead > 0.0 or e.target.distance_to(p.p2()) > G.raven.near: continue
 		var d := e.pos.distance_to(e.target); if maxf(0.0, d - 60.0) / 15.0 + (minf(d, 60.0) - 5.0) / 20.0 > G.raven.before: continue
 		_cried[[p.peer, e.id]] = true; s.toast("%s cries out. A serpent is under you" % _own("raven"), "bad", p.peer); s.fx("raven", s.terrain.at(_at(id)))
-## The hare hears a raid before its horn is blown: `Wrath` leaves it the time. While none can come it hears nothing, and tells anew what is left of the time after that.
+## The hare hears a raid before its horn is blown: `Wrath` leaves it the time. An ambush has no horn, but the hare hears it all the same, see `Raids.unheard`.
+## While none can come it hears nothing, and tells anew what is left of the time after that.
 func _prick() -> void:
-	var pace := s.mod("raids"); if s.raid or s.parts.wrath.coming < 0 or s.parts.wrath.fighting() or pace <= 0.0 or s.raid_t / pace > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer) and not _below(p): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), ceili(s.raid_t / pace)], "bad", peer)
+	var t: float = s.parts.raids.unheard(); if t > G.hare: _heard.clear(); return
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer) and not _below(p): _heard[peer] = true; s.toast("%s pricks up its ears. Raid in %d s" % [_own("hare"), ceili(t)], "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()

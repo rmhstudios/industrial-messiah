@@ -29,7 +29,7 @@ You have 100 water and lose it in the sun on open ground.
 - Below 25 you cannot run.
 - At 0 you stop healing and lose 1.5 health a second, down to 40. Thirst alone never kills.
 - You drink by standing within 16 m of the cottage or 9 m of a dew lily that has power. A full drink takes 7 seconds. In a [river of blood](plagues.md) nobody can drink.
-- A water skin from the carpenter's shop makes water last one and a half times as long.
+- A water skin from the carpenter's shop makes water last one and a half times as long. Its second and third [tier](tiers.md#water-skins), twice and three times.
 
 Shade comes from hills up to 90 m away and buildings up to 14 m away. Trees do not count.
 
@@ -78,7 +78,7 @@ While a raider or a surfaced serpent is within 12 m, nobody can be raised where 
 [Serpents](serpents.md) do not surface in rock. The rock you land on reaches 135 m out, and every other field has a rock outpost about 40 m wide to each side, on the side towards your base.
 
 - Stay away from the edge: a serpent that surfaces bites up to 10 m around it, for 85 health.
-- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. The gauge *Serpent* shows how near one is to coming. Quiet lets it sink.
+- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The arc round the compass shows how near one is to coming. Quiet lets it sink.
 - From rank 4 on, rogue serpents come every 25 to 40 minutes and do cross the rock. They go for buildings, but come no closer than 70 m to its middle.
 
 Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along. In deep water you [swim](movement.md#swimming).

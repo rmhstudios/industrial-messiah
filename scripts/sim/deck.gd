@@ -69,8 +69,9 @@ func why(type: String, at: Vector2i, rot := 0) -> String:
 	if not on: return "Off the deck"
 	if pieces() >= Data.VILLAGE.pieces: return FULL
 	return fac.can_place(type, at, rot)
-func put(type: String, at: Vector2i, rot: int, id := 0) -> Factory.B:
-	var b := fac.add(type, at, posmod(rot, 4), id); if b.kind == "crate": b.data.chest = {}
+func put(type: String, at: Vector2i, rot: int, id := 0, tier := 1) -> Factory.B:
+	var b := fac.add(type, at, posmod(rot, 4), id); if tier > 1: fac.refit(b, tier)
+	if b.kind == "crate": b.data.chest = {}
 	return b
 ## Takes it away, and every roof that nothing holds any more.
 func take(id: int) -> Array:
@@ -78,9 +79,9 @@ func take(id: int) -> Array:
 	fac.remove(b); var r := [b]; if b.kind == "shell" and b.def.layer == 2: for o in fac.falling(): fac.remove(o); r.append(o)
 	return r
 func clear() -> void: for id: int in fac.all.keys(): if id > FLOORS: fac.remove(fac.all[id])
-## [id, type, tile, rot, what a chest holds], in the order they were built.
+## [id, type, tile, rot, what a chest holds, tier], in the order they were built.
 func rows() -> Array:
-	var ids := fac.all.keys().filter(func(i): return i > FLOORS); ids.sort(); return ids.map(func(i): var b: Factory.B = fac.all[i]; return [i, b.type, b.pos, b.rot, b.data.get("chest", {}).duplicate()])
+	var ids := fac.all.keys().filter(func(i): return i > FLOORS); ids.sort(); return ids.map(func(i): var b: Factory.B = fac.all[i]; return [i, b.type, b.pos, b.rot, b.data.get("chest", {}).duplicate(), b.tier])
 ## In place of all that stands there. What cannot stand is left out: rows come from saves and over the line. A room may have lost a wall
 ## since the bed was put into it, the bed stays as it does on the ground.
 func load(l: Array) -> void:
@@ -89,12 +90,14 @@ func load(l: Array) -> void:
 		more = false; var wait := []
 		for r in left:
 			if fac.all.has(r[0]) or not why(r[1], r[2], r[3]) in ["", "Needs a finished room"]: wait.append(r); continue
-			var b := put(r[1], r[2], r[3], r[0]); more = true; if b.data.has("chest"): b.data.chest = _goods(r[4])
+			var b := put(r[1], r[2], r[3], r[0], _tier(r)); more = true; if b.data.has("chest"): b.data.chest = _goods(r[4], b.def.cap)
 		left = wait
 static func _order(type: String) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[type].get("layer", -1), 3)
 static func _row(r: Variant) -> bool: return r is Array and r.size() > 4 and r[0] is int and r[0] > FLOORS and r[1] is String and r[1] in Data.DECK_MAY and Data.BUILDINGS.has(r[1]) and r[2] is Vector2i and r[3] is int
-static func _goods(d: Variant) -> Dictionary:
-	var r := {}; var n: int = Data.BUILDINGS.crate.cap; if d is Dictionary: for k in d: if Data.ITEMS.has(k) and d[k] is int and d[k] > 0 and n > 0: r[k] = mini(d[k], n); n -= r[k]
+## Rows of an older game have none, and nonsense is the first.
+static func _tier(r: Array) -> int: return r[5] if r.size() > 5 and r[5] is int and Tiers.has(r[1]) and r[5] > 1 and r[5] <= Tiers.count(r[1]) else 1
+static func _goods(d: Variant, n: int) -> Dictionary:
+	var r := {}; if d is Dictionary: for k in d: if Data.ITEMS.has(k) and d[k] is int and d[k] > 0 and n > 0: r[k] = mini(d[k], n); n -= r[k]
 	return r
 static func filled(chest: Dictionary) -> int: return chest.values().reduce(func(n, k): return n + k, 0)
 

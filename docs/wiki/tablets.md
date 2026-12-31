@@ -12,7 +12,7 @@ A tablet keeps the pattern of something you built, so that you can lay it again 
 ![A frame drawn over machines from above](img/carve.jpg)
 
 - A frame is at most 32 × 32 tiles and holds 1,024 pieces, no further than 110 m from you.
-- It takes everything that lies wholly inside, with recipes, chosen items and what a wellhouse keeps back. It does not take the goods.
+- It takes everything that lies wholly inside, with recipes, chosen items, [tiers](tiers.md) and what a wellhouse keeps back. It does not take the goods.
 - Carving costs nothing. The list holds 40 tablets.
 
 These are left out: garden temple, cottage, Colossus, golden tracks, signal lamps, chariot stops, the hatches of the gopher ark, and shafts, pillars and hoists.
@@ -23,11 +23,13 @@ These are left out: garden temple, cottage, Colossus, golden tracks, signal lamp
 2. You look [from above](controls.md#from-above), and its shape hangs at the mouse pointer. **R** turns it, **Z** mirrors it. **Tab** goes back to your own eyes with it.
 3. The left mouse button lays it. A short press of the right mouse button or Esc ends it.
 
-- It costs what its pieces cost one by one. The card shows the sum. If the stores lack anything, nothing is laid.
+- It costs what its pieces cost one by one, at their tiers. The card shows the sum. If the stores lack even what the first tier of everything costs, nothing is laid.
+- A tier you have not learned is laid lower. If the stores cannot pay for every higher tier, the card says how many are laid a tier lower: the first pieces laid get the higher tier, as long as the goods last.
+- A building that stands there already, in any tier, is skipped.
 - Red pieces cannot stand there, because the place is taken or the [research](research.md) is missing. They are left out and cost nothing.
 - A piece that already stands there in the same way is skipped and costs nothing. So you can lay a tablet over a base that was damaged and get what is missing.
 - A stream that is there already is never replaced.
-- For 20 seconds the page shows a button that takes your last laying back. You get the full price and all goods.
+- For 20 seconds the page shows a button that takes your last laying back. You get the full price and all goods, also for tiers you raised with the trowel since.
 
 ## The stone in your hands
 
@@ -45,7 +47,7 @@ The stone breaks if you land too hard, fall in a fight, are thrown or are struck
 
 ## Sharing
 
-*Copy text* puts a tablet on your clipboard as text that you can send to anybody. *Paste* makes a tablet of such a text, in any garden. Pieces that your version of the game does not know are left out.
+*Copy text* puts a tablet on your clipboard as text that you can send to anybody. *Paste* makes a tablet of such a text, in any garden. Pieces that your version of the game does not know are left out. A version of the game without tiers leaves out what has one.
 
 A tablet can go into the next garden aboard the [gopher ark](flood.md).
 

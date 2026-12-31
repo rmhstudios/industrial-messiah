@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|feathers|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood|cord|steps|arms]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -159,6 +159,21 @@ def wings():
     hum = sum(np.sin(TAU*f(q)*t + p)*a*(.75 + .25*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, 1., 0, 1), (110., .7, 1.1, 2), (146.8, .5, 2.3, 1), (220., .22, .4, 3), (293.7, .10, 1.9, 2)))
     save('thopter', x + hum*.085, .7, 3, None); R = keep
 
+def feathers():
+    """The made birds. A stroke of a great wing: linen fills, pushes a soft bank of air down, and the feathers close with a whisper. The eagle far off: three falling calls between A and D, from the
+    other side of a valley. And the air over the feathers of one that glides, which has a faint D and A in it as a reed has."""
+    global R; keep, R = R, np.random.default_rng(126); d = .46; t = T(d); push = np.clip(t/.13, 0, 1)**2*np.exp(-np.clip(t - .13, 0, None)*13); fill = np.exp(-((t - .07)/.035)**2)
+    x = filt(noise(d), 60, 330)*push*1.9 + filt(noise(d), 250, 950)*push**1.5*.62 + sweep(d, 104, 52, 4)*push*.42 + filt(noise(d), 900, 2600)*fill*.16 + filt(noise(d), 1700, 5600)*np.exp(-((t - .27)/.07)**2)*wobble(d, 60, .7)*.13
+    save('wing', x*np.clip((d - t)/.10, 0, 1), .6)
+    def call(l, f0, f1, a):   # up in a moment, held, and down: a voice with a little breath in it
+        t = T(l); u = t/l; f = (f0*(1 - .16*np.exp(-t*42)) + (f1 - f0)*np.clip((u - .22)/.78, 0, 1)**1.25)*(1 + .010*np.sin(TAU*23*t)*np.clip(u*3, 0, 1)); p = np.cumsum(f)/SR; g = np.clip(t/.022, 0, 1)*np.clip(1 - u, 0, 1)**.9
+        return (np.sin(TAU*p) + .34*np.sin(TAU*2*p + .5) + .15*np.sin(TAU*3*p + 1.1) + .05*np.sin(TAU*4*p))*g*a*(1 - .16*wobble(l, 60)) + filt(noise(l), 1600, 4200)*g*a*.10
+    d = 1.3; x = mix(1.05, (0, call(.52, 1760, 1174.7, 1.)), (.46, call(.24, 1568, 1174.7, .50)), (.68, call(.34, 1480, 880, .62))); save('cry', verb(filt(x, 400, 5200), 2.4, .52, 3000)[:int(d*SR)]*np.clip((d - T(d))/.40, 0, 1)[:, None], .5)
+    d = 6.
+    def air(l):
+        t = T(l); w = lambda k, p, a: 1 - a + a*(.5 + .5*np.sin(TAU*k/d*t + p)); reed = sum(np.sin(TAU*round(f*d)/d*t + p + .5*np.sin(TAU*k/d*t))*a*w(k, p, .7) for f, a, p, k in ((293.7, .030, 0, 2), (440., .026, 1.3, 3), (587.3, .012, 2.1, 5)))
+        return np.stack([filt(noise(l), 140, 620)*.85*w(2, q, .30) + filt(noise(l), 600, 2100)*.50*w(3, q + 1, .45) + filt(noise(l), 2400, 5800)*.15*w(5, q + 2, .7)*(.7 + .3*np.sin(TAU*14*t + q)) + reed for q in (0., 1.1)], 1)
+    save('glide', ring(d, 1., air), .5, 3, None); R = keep
 def crawler():
     """A harvester is a creature the size of a house: it purrs in D and A, breathes in and out twice, and its petals brush through the grass with a soft wooden patter."""
     global R; keep, R = R, np.random.default_rng(61); d = 8.
@@ -417,6 +432,40 @@ def cord():
     t = T(.9); f = 146.8*(1 + .5*np.exp(-t*16)); p = np.cumsum(f)/SR; twang = sum(np.sin(TAU*p*k + k)*np.exp(-t*(5 + 2.6*k))/k**.9 for k in range(1, 9))*np.clip(t/.002, 0, 1)
     save('cord_take', verb(mix(1.0, (0, filt(noise(.07), 700, 4200)*env(.07, .001, .06, 3)*.55), (0, thump(.16, 190, 80)*.45), (.012, filt(twang, 110)*.42), (.05, brass(.8, 1174.7, 5.5)*.07), (.05, brass(.8, 880., 5.)*.05)), 1.2, .18, 4200)[:int(1.1*SR)], .6); R = keep
 
+def arms():
+    """Five weapons, four sounds each: it moves, it meets flesh, it meets a guard or a halo, it is drawn or set down. Told apart by weight: the hammer is stone and low air, the great
+    sword long, the spear wood and a thin whistle, the sword the bell, the fang bone and the hiss of the serpent it came from. What rings is in D or A."""
+    global R; keep, R = R, np.random.default_rng(163)
+    def air(d, at, lo, hi, w, top=.55):
+        t = T(d); g = np.exp(-((t - at)/w)**2)*(t < at) + np.exp(-((t - at)/(w*1.7))**2)*(t >= at); return filt(noise(d), lo, lo*3.2)*g + filt(noise(d), hi, min(hi*2.4, 16000))*g**3*top
+    def blow(d, f0, f1, g=2.6): x = sat(sweep(d, f0, f1, 9)*env(d, .001, None, 3.2)*g); return filt(x, 55) + .5*filt(sat(x*2), 150, 700)
+    def burst(d, lo, hi, a=.0005): return filt(noise(d), lo, hi)*env(d, a, d*.7, 3)
+    def tear(d, lo=700, hi=5200): t = T(d); return filt(noise(d)*(R.random(len(t)) < .16*np.exp(-t*9)), lo, hi)*2.4
+    def slide(d, lo, hi, p=2): return filt(noise(d), lo, hi)*np.clip(T(d)/(d*.6), 0, 1)**p*env(d, d*.5)
+    def stone(d): return mix(d, (0, burst(.05, 900, 3800)*1.2), (.012, tear(d*.8, 300, 2600)*.9))   # chips that fly
+    def out(n, x, peak): x = x*np.clip((len(x) - np.arange(len(x)))/(SR*.02), 0, 1); save(n, x, peak)
+    out('sword_swing', air(.42, .14, 480, 2500, .055), .52)
+    out('sword_hit', mix(.7, (0, blow(.4, 270, 62)), (0, burst(.09, 700, 5200)*1.4), (.004, tear(.35)*1.2), (.03, breathe(.6, 260, 1500, .15)*.7)), .78)
+    out('sword_block', mix(.8, (0, blow(.3, 230, 70)*.55), (0, burst(.08, 2200, 9000)*1.1), (0, metal(.7, 587.3, 8, 8, 4)*.7), (.018, metal(.4, 1174.7, 5, 17, 9)*.3)), .68)
+    out('sword_draw', slide(.65, 2600, 9000) + metal(.65, 2349.3, 5, 7, 8)*np.clip(T(.65)/.3, 0, 1)**3*.4, .38)
+    out('gideon_swing', mix(.8, (0, air(.8, .32, 190, 1300, .12)), (0, brass(.8, 146.8, 3)*np.exp(-((T(.8) - .33)/.12)**2)*.22)), .55)
+    out('gideon_hit', mix(1.0, (0, blow(.6, 190, 42, 3.2)*1.2), (0, burst(.12, 500, 4200)*1.4), (.006, tear(.5, 500, 4000)*1.3), (.04, breathe(.8, 180, 1100, .15)*.8)), .74)
+    out('gideon_block', mix(1.4, (0, blow(.4, 180, 55)*.7), (0, burst(.1, 1600, 8000)), (0, metal(1.3, 293.7, 9, 4.5, 21)*.75), (.02, brass(1.2, 440, 3.5)*.18)), .58)
+    out('gideon_draw', mix(1.1, (0, slide(.85, 1500, 6500)), (.1, metal(.9, 1174.7, 6, 4, 23)*np.clip(T(.9)/.4, 0, 1)**2*.35), (.8, thump(.2, 150, 60)*.5)), .4)
+    out('abishai_swing', air(.5, .17, 900, 3400, .05, .8) + .12*sweep(.5, 880, 440)*np.exp(-((T(.5) - .18)/.05)**2), .5)
+    out('abishai_hit', mix(.6, (0, blow(.22, 340, 90)*.9), (0, burst(.05, 1500, 7000)*1.3), (.01, tear(.25, 900, 6000)), (.02, wood(.3, 146.8, 22, 31)*.6)), .72)
+    out('abishai_block', mix(.7, (0, wood(.4, 220, 20, 32)*1.1), (0, burst(.04, 2000, 8000)*.8), (.004, metal(.55, 880, 6, 11, 33)*.45), (.06, wood(.3, 293.7, 34, 34)*.35)), .68)
+    out('abishai_draw', mix(.8, (0, slide(.5, 500, 2600, 1)), (.42, wood(.3, 146.8, 24, 35)*.8), (.44, burst(.3, 3000, 9000, .04)*.25)), .38)
+    out('breaker_swing', mix(.9, (0, air(.9, .40, 110, 640, .15, .35)), (0, sweep(.9, 146.8, 55)*np.exp(-((T(.9) - .43)/.13)**2)*.45)), .38)
+    out('breaker_hit', mix(1.1, (0, thump(.6, 150, 34)*1.3), (0, blow(.5, 160, 38, 3.4)), (0, stone(.7)*1.1), (.05, breathe(.7, 150, 800, .1)*.6)), .6)
+    out('breaker_block', mix(1.2, (0, thump(.35, 130, 50)), (0, stone(.6)), (0, metal(1.0, 220, 8, 6, 41)*.55), (.015, brass(.9, 587.3, 6)*.15)), .7)
+    out('breaker_draw', mix(.9, (0, slide(.45, 250, 1500, 1)*.8), (.36, thump(.4, 120, 38)), (.37, stone(.35)*.45)), .23)
+    out('fang_swing', air(.3, .09, 1500, 5200, .034, .7) + filt(noise(.3), 5200, 9500)*np.exp(-((T(.3) - .11)/.05)**2)*.5, .45)
+    out('fang_hit', mix(.45, (0, blow(.2, 420, 110)*.7), (0, burst(.035, 1800, 8000)*1.2), (.006, tear(.2, 1400, 7000)*1.1), (.02, breathe(.3, 2600, 7000, .2)*.5)), .66)
+    out('fang_block', mix(.55, (0, wood(.2, 880, 40, 51)*1.0), (0, burst(.03, 3000, 11000)*.8), (.004, metal(.45, 1760, 5, 13, 52)*.4), (.012, wood(.15, 1174.7, 60, 53)*.4)), .6)
+    out('fang_draw', mix(.75, (0, breathe(.55, 3200, 9000, .7)*.8), (.30, brass(.45, 1174.7, 7)*.22), (.31, brass(.4, 1760, 9)*.12), (.33, wood(.12, 440, 60, 54)*.35)), .36)
+    R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, feathers=feathers, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood, cord=cord, steps=steps, arms=arms)[a]()

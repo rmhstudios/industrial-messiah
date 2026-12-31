@@ -36,7 +36,7 @@ A writing belongs to the crew, like research, and is in the machine's window bes
 | Og | Stores hold a fifth more |
 | Agag | Streams run a tenth faster |
 | Nimrod | A perch bears 5 harvesters, not 3 |
-| Tubal-cain | **The first forge**, a building: a refiner's fire as fast as four, on the ground of three, for four times the power. One model more |
+| Tubal-cain | **The first forge**: the refiner's fire has a fourth tier, see `26` |
 
 ## 2. What the works give fights
 

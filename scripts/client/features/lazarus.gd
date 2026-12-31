@@ -46,8 +46,8 @@ func load_() -> int: var q := w.ents.load_(); return q if bodies.has(q) else 0
 func busy() -> bool: return load_() != 0
 func press() -> bool: return true   # nobody throws the fallen
 func guard(down: bool) -> bool: return down
-func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "Kneel at a bed or at home"   # how to set them down stands below the crosshair
-func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise here, half the pack is lost"
+func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "Kneel at a bed or home"   # how to set them down stands below the crosshair
+func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise, lose half the pack"
 ## Can somebody be called forth there?
 func place(at: Vector3) -> bool:
 	if w.feature("village").bed_by(at, L.bed): return true
@@ -74,7 +74,7 @@ func use(t: Dictionary) -> bool:
 	return true
 func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() == _whom else w.ents.people[_whom].at) else L.here
 ## The same as the host asks, or the bar would fill for nothing.
-func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
+func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" and e.sub != "works" or e.kind == "worm" and not Brood.ours(e.sub) and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
 func _kneel(dt: float) -> void:
 	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.pos) else beside() if mine_ == 0 else 0
 	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and (p.wish() != Vector3.ZERO or p.swims): q = 0

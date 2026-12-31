@@ -8,6 +8,7 @@ const EYES := [[], [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.
 	[Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413), Vector3(-0.011820, 0.042940, 0.968881)],   # no green
 	[Vector3(1.255528, -0.076749, -0.178779), Vector3(-0.078411, 0.930809, 0.147602), Vector3(0.004733, 0.691367, 0.303900)]]   # no blue
 const APART := 55.0   ## ΔE that everything of a set for one of them keeps. The usual set comes down to 11
+const KINDS := 48.0   ## and the seven kinds of buildings on the map, which are many for so few colours. The usual ones come down to 6
 static func lab(c: Color, eye: int) -> Vector3:
 	var l := c.srgb_to_linear(); var v := Vector3(l.r, l.g, l.b); if eye: v = Vector3(v.dot(EYES[eye][0]), v.dot(EYES[eye][1]), v.dot(EYES[eye][2])).clamp(Vector3.ZERO, Vector3.ONE)
 	var f := func(t: float) -> float: return pow(t, 1.0 / 3.0) if t > pow(6.0 / 29.0, 3.0) else t / (3.0 * pow(6.0 / 29.0, 2.0)) + 4.0 / 29.0
@@ -21,13 +22,14 @@ static func contrast(a: Color, b: Color) -> float:
 func least(of: int, eye: int) -> Dictionary:
 	var s: Dictionary = Hues.SETS[of]; var houses := INF; var h: Array = range(4).map(func(i): return Data.HOUSES[i].color if of == 0 else s.houses[i])
 	for i in 4: for j in i: houses = minf(houses, minf(apart(h[i], h[j], eye), apart(h[i].lightened(0.12), h[j].lightened(0.12), eye)))   # as they are on the maps, too
-	return {ghost = apart(s.free, s.stuck, eye), trowel = apart(s.trim, s.stuck, eye), lamps = apart(s.lamp_free, s.lamp_held, eye), numbers = apart(s.good, s.bad, eye), houses = houses}
+	var kinds := INF; var p: Array = s.plot.values(); for i in p.size(): for j in i: kinds = minf(kinds, apart(p[i], p[j], eye))
+	return {kinds = kinds, ghost = apart(s.free, s.stuck, eye), trowel = apart(s.trim, s.stuck, eye), lamps = apart(s.lamp_free, s.lamp_held, eye), numbers = apart(s.good, s.bad, eye), houses = houses}
 
 func test_hues_apart() -> void:
 	ok(Hues.SETS.size() == Settings.DEFS.hues[4].size(), "one set for each choice")
 	for of in [1, 2, 3]:
 		var q := least(of, of); print("  set %d as its eyes see it: %s, the usual one: %s" % [of, q, least(0, of)])
-		for k: String in q: ok(q[k] >= APART and least(of, 0)[k] >= APART, "set %d, %s: %.1f and %.1f to all others" % [of, k, q[k], least(of, 0)[k]])
+		for k: String in q: ok(minf(q[k], least(of, 0)[k]) >= (KINDS if k == "kinds" else APART), "set %d, %s: %.1f and %.1f to all others" % [of, k, q[k], least(of, 0)[k]])
 		ok(q.values().min() > 2.0 * least(0, of).values().min(), "and far better than the usual one")
 		for ink: Color in [Hues.SETS[of].good, Hues.SETS[of].bad]: for paper: Color in [UI.INK, UI.WARM]: ok(contrast(ink, paper) >= 4.5, "set %d, %s on %s: %.2f to 1" % [of, ink.to_html(), paper.to_html(), contrast(ink, paper)])
 func test_hues_usual() -> void:   # nothing changes for whoever chose nothing

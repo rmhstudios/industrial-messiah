@@ -131,3 +131,16 @@ func test_idle_page() -> void:
 	b = named(w, "idleHopper full/"); if b: b.pressed.emit()
 	await frames(3); var g: Array = w.hud.goal(); ok(b != null and f.follow == e.id and g and g[0].distance_to(e.pos) < 3.0, "led to it: %s" % [g])
 	p.pos = w.terrain.at(e.pos + Vector2(4, 0)); await frames(3); ok(f.follow == 0, "until you are there"); leave(w)
+
+# ---------------------------------------------------------------- what the large map shows
+func test_map_layers() -> void:
+	var had: Array = Settings.profile.hidden.duplicate(); Settings.profile.hidden = ["idle"]; var w := world(); await frames(3); var f = w.feature("layers"); var L: GDScript = f.get_script(); var hud = w.hud
+	var rows_: Array = L.ROWS.map(func(q): return q[0]); ok(Data.BUILDINGS.keys().all(func(t): return L.layer(t) in rows_ and Hues.SETS.all(func(q): return q.plot.has(L.layer(t)))), "a colour for every building")
+	ok(["belt1", "sorter", "tunnel", "track", "stop", "smelter", "turbine", "wall", "field", "crate"].map(L.layer) == ["stream", "stream", "stream", "track", "track", "make", "power", "guard", "farm", "rest"], "the right one")
+	w.placed([9001, "smelter", Vector2i(36, 36), 0, 100.0, "", ""], false); w.stuck = {9001: Data.IDX.ore_fe}; var b: Factory.B = w.fac.all[9001]
+	hud.open("map"); await frames(3); ok(f.shows("stream") and not f.shows("idle") and f.spots().is_empty(), "idle ones are not shown at first")
+	var s: UI.Switch = named(w, "layer_idle"); ok(s != null and not s.on, "a switch"); s.flip(); await frames(2); ok(f.shows("idle") and Settings.profile.hidden.is_empty(), "switched on")
+	ok(f.spots().is_empty(), "from far away a press is one on the ground"); hud.chart.zoom = Chart.NEAR; hud.chart.at = b.center(); hud.chart.fit(); await frames(2)
+	var at: Array = hud._spot_at(hud.chart.spot(b.center())); ok(at.size() > 1 and at[1] == "%s: needs iron ore" % b.def.name, "it says why: %s" % [at]); hud._press_map(hud.chart.spot(b.center())); await frames(2); ok(hud.win == null and w.feature("ledger").mark == 9001, "and leads there")
+	hud.open("map"); await frames(2); for k in ["guard", "track", "stream", "names"]: s = named(w, "layer_" + k); s.flip()
+	await frames(3); ok(Settings.profile.hidden == ["guard", "track", "stream", "names"], "all put out: %s" % [Settings.profile.hidden]); Settings.profile.hidden = had; Settings.save(); leave(w)

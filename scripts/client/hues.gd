@@ -3,11 +3,11 @@ class_name Hues extends RefCounted
 ## others are made for eyes that see no red, no green or no blue (tests/hues_test.gd holds them to it). With signs on, a pattern or a shape says the same.
 ## Nothing else in the client writes such a colour down. What keeps one is made with `dye` or `ghost`, which follow the settings by themselves.
 
-const SETS := [   ## houses: in the order of Data.HOUSES, which holds those of the usual set
-	{free = Color(0.35, 0.75, 1.0), stuck = Color(1.0, 0.25, 0.12), trim = Color(1.0, 0.78, 0.25), lamp_free = Color("ffc93c"), lamp_held = Color("ff6f55"), good = Color("1b7a50"), bad = Color("c92a50")},
-	{free = Color(0.25, 0.55, 1.0), stuck = Color(1.0, 0.78, 0.10), trim = Color(0.72, 0.88, 1.0), lamp_free = Color("ffe05a"), lamp_held = Color("2860f0"), good = Color("0a5fb4"), bad = Color("a34100"), houses = [Color("710000"), Color("192395"), Color("e2ba40"), Color("47d8e1")]},
-	{free = Color(0.25, 0.55, 1.0), stuck = Color(1.0, 0.74, 0.05), trim = Color(0.72, 0.88, 1.0), lamp_free = Color("ffe05a"), lamp_held = Color("2860f0"), good = Color("0a5fb4"), bad = Color("a04400"), houses = [Color("720000"), Color("0b1fa6"), Color("f2bc10"), Color("45d8e6")]},
-	{free = Color(0.20, 0.92, 0.85), stuck = Color(1.0, 0.14, 0.22), trim = Color(0.88, 0.94, 1.0), lamp_free = Color("50e8e0"), lamp_held = Color("e01030"), good = Color("006e68"), bad = Color("b80f3c"), houses = [Color("d01030"), Color("34109c"), Color("ecc13c"), Color("10d860")]},
+const SETS := [   ## plot: the kinds of buildings on the map. houses: in the order of Data.HOUSES, which holds those of the usual set
+	{free = Color(0.35, 0.75, 1.0), stuck = Color(1.0, 0.25, 0.12), trim = Color(1.0, 0.78, 0.25), lamp_free = Color("ffc93c"), lamp_held = Color("ff6f55"), good = Color("1b7a50"), bad = Color("c92a50"), plot = {make = Color("7b3fc4"), farm = Color("1d6b2c"), power = Color("e0a800"), guard = Color("fffaf0"), stream = Color("1673c9"), track = Color("8a4b1c"), rest = Color("3a2349")}},
+	{free = Color(0.25, 0.55, 1.0), stuck = Color(1.0, 0.78, 0.10), trim = Color(0.72, 0.88, 1.0), lamp_free = Color("ffe05a"), lamp_held = Color("2860f0"), good = Color("0a5fb4"), bad = Color("a34100"), houses = [Color("710000"), Color("192395"), Color("e2ba40"), Color("47d8e1")], plot = {make = Color("8a9deb"), farm = Color("19bb58"), power = Color("ffff3a"), guard = Color("fffaf0"), stream = Color("5f05ed"), track = Color("762200"), rest = Color("3a2349")}},
+	{free = Color(0.25, 0.55, 1.0), stuck = Color(1.0, 0.74, 0.05), trim = Color(0.72, 0.88, 1.0), lamp_free = Color("ffe05a"), lamp_held = Color("2860f0"), good = Color("0a5fb4"), bad = Color("a04400"), houses = [Color("720000"), Color("0b1fa6"), Color("f2bc10"), Color("45d8e6")], plot = {make = Color("d68bfb"), farm = Color("650005"), power = Color("ffff00"), guard = Color("fffaf0"), stream = Color("4941f0"), track = Color("de9454"), rest = Color("3a2349")}},
+	{free = Color(0.20, 0.92, 0.85), stuck = Color(1.0, 0.14, 0.22), trim = Color(0.88, 0.94, 1.0), lamp_free = Color("50e8e0"), lamp_held = Color("e01030"), good = Color("006e68"), bad = Color("b80f3c"), houses = [Color("d01030"), Color("34109c"), Color("ecc13c"), Color("10d860")], plot = {make = Color("f40006"), farm = Color("700a02"), power = Color("21ff02"), guard = Color("fffaf0"), stream = Color("686eff"), track = Color("eb17fa"), rest = Color("3a2349")}},
 ]
 const SHAPES := {round = 0, diamond = 1, square = 2, triangle = 3}
 static var n := 0; static var signs := false
@@ -103,6 +103,16 @@ static func outline(at: Vector2, r: float, shape: int) -> PackedVector2Array:
 	if shape == SHAPES.square: return square(at, r * 0.75)
 	var o := PackedVector2Array(); for i in (3 if shape == SHAPES.triangle else 4): o.append(at + Vector2.from_angle(i * TAU / (3 if shape == SHAPES.triangle else 4) - PI * 0.5) * r * (1.15 if shape == SHAPES.triangle else 1.0))
 	return o
+
+## The sign of a kind of building on its square: machines a slope, fields a dot, power a cross, streams a level line, tracks an upright one. Defences have
+## their rim and the rest stays plain. px: how long a pixel is where it is drawn. On a square of less than 6 pixels nothing could be read.
+static func stamp(c: CanvasItem, kind: String, r: Rect2, px := 1.0) -> void:
+	if not signs or r.size.x < 6.0 * px or kind in ["guard", "rest"]: return
+	var col: Color = SETS[n].plot[kind]; var ink := UI.INK if col.get_luminance() > 0.3 else UI.BONE; var o := r.get_center(); var h := r.size.x * 0.32; var t := maxf(1.2 * px, r.size.x * 0.14)
+	if kind == "farm": c.draw_rect(Rect2(o - Vector2.ONE * h * 0.6, Vector2.ONE * h * 1.2), ink); return
+	if kind in ["stream", "power"]: c.draw_line(o - Vector2(h, 0), o + Vector2(h, 0), ink, t)
+	if kind in ["track", "power"]: c.draw_line(o - Vector2(0, h), o + Vector2(0, h), ink, t)
+	if kind == "make": c.draw_line(o + Vector2(-h, h), o + Vector2(h, -h), ink, t)
 
 ## A little drawing for a legend. draws: func(c: Control).
 static func swatch(wide: float, tall: float, draws: Callable) -> Control:

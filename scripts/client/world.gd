@@ -16,6 +16,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	scapegoat = "res://scripts/client/features/scapegoat.gd",
 	chronicles = "res://scripts/client/features/chronicles.gd",
 	fruit = "res://scripts/client/features/fruit.gd",
+	hulls = "res://scripts/client/features/hulls.gd",
 	jawbone = "res://scripts/client/features/jawbone.gd",
 	arms = "res://scripts/client/features/arms.gd",
 	writings = "res://scripts/client/features/writings.gd",

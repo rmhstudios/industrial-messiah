@@ -355,6 +355,10 @@ What somebody chose at a building is one string, `B.filter`. It goes through sav
 - **A post that breaks** remembers its cords (`fallen`) and has them back when it is mended. One that is taken down forgets them.
 - **Drawing.** One MultiMesh, one tube for each cord, bent by the shader. It is written when something was built or tied, never by the frame.
 
+## Vehicles and what is in their way
+
+`Factory.roads()` is the ground plan of everything built that nothing can roll over, laid anew after such a thing was built or taken down. `native/src/roads.rs` answers two questions on it: how deep a hull is in something (`depth`), and the way round it all (`way`). `scripts/sim/tracks.gd` drives by that: `drive` for the autopilot on the host, `step` for whoever sits at the wheel, so both meet the same walls. A hull that is in something already, because it was built over, may move wherever it is less deep. The feature `hulls` keeps people on foot out of them.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.

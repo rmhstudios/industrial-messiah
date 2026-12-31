@@ -42,16 +42,23 @@ The two [giants](giants-and-flight.md) dig as well.
 - It drives at 9.5 m/s and digs at 4.2 m/s. It takes up manna within 9 m of it.
 - It digs only on fields your crew holds the charter for. See [Manna and ranks](manna-and-ranks.md).
 - The digging speeds above are those where Good ground begins. On Rich [ground](manna-and-ranks.md#fertile-ground) it takes about one and a half times as much a minute, on Stony ground less than three quarters.
-- It needs no fuel. Buildings stop it, but not streams, golden tracks and harvester pads.
+- It needs no fuel. Buildings, walls and other vehicles stop it, but not streams, golden tracks and harvester pads. Nobody walks through it either.
 - Up to three friends can [ride along](giants-and-flight.md#taking-friends-along).
 - It has 600 health. Only a [balm of Gilead](defence.md) mends it, 10 health a second within 24 m.
 - In the [flood](flood.md) it stops in water deeper than 1.5 m.
 - *Hopper full* over a parked one says that its hold is full.
 - Digging withers the [land](land.md) within 15 m.
 
+## On autopilot
+
+- It goes round your buildings and keeps about 8 m away from them wherever there is room.
+- To reach a pad it needs a gap at least 12 m wide. If everything round the pad is built up, it tells you, tries another pad or the cottage, and looks again after a minute.
+- At a pad the next harvester waits a little way off until the one before it has left.
+- Two that meet get out of each other's way. If one is stuck, it rolls back a bit and tries another way.
+
 ## Unloading
 
-- **At a harvester pad:** drive to within 7 m of its middle. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000, more in a higher [tier](tiers.md), and passes it on by [stream](factory.md). When it is full, unloading stops.
+- **At a harvester pad:** drive onto it, or up to its edge with the nose or the tail. It unloads 60 manna a second, the stronger kinds 100 and 233. A pad holds 2000, more in a higher [tier](tiers.md), and passes it on by [stream](factory.md). When it is full, unloading stops.
 - **At the cottage:** within 16 m the hold empties straight into your stores, 60 manna a second. What finds no room stays in the hold.
 
 ## Stronger harvesters

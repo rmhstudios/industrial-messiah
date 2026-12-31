@@ -16,6 +16,32 @@ func world(late := false) -> World:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
 	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
+## A harvester is solid: at the wheel it stops at a wall and at another one, and on foot one goes round it.
+func test_hulls() -> void:
+	var w := world(); var s: Sim = Net.sim; var p := w.player; p.unbind(); p.control = true; w.set_process(false); var c := Vector2.INF
+	for i in 900:
+		var q := (Vector2.from_angle(i * 2.4) * sqrt(i) * 1.25).round() * 4.0; var free := true
+		for y in range(-24, 25, 4): for x in range(-24, 25, 4): if free: var u := q + Vector2(x, y); free = w.terrain.is_rock(u.x, u.y) and w.fac.at(Factory.tile(Vector3(u.x, 0, u.y))) == null and absf(w.terrain.height(u.x, u.y) - w.terrain.height(q.x, q.y)) < 1.5
+		if free: c = q; break
+	ok(c.is_finite(), "room for it"); if not c.is_finite(): leave(w); return
+	s.fac.add("silo", Vector2i((c / Data.TILE).round()) - Vector2i(1, 1), 0, 9001); w.fac.add("silo", Vector2i((c / Data.TILE).round()) - Vector2i(1, 1), 0, 9001); w.set_process(true)
+	var press := func(k: int, down: bool) -> void: var ev := InputEventKey.new(); ev.keycode = k; ev.physical_keycode = k; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events()
+	var h := s.spawn("harvester", c + Vector2(0.5, 20)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; var o := s.spawn("harvester", c + Vector2(12, 24)); o.maxhp = 600.0; o.hp = 600.0; o.state = "idle"; s.players[1].pos = s.terrain.at(h.pos + Vector2(5, 0)); p.pos = s.players[1].pos
+	for i in 200: if not (w.ents.view.has(h.id) and w.ents.view.has(o.id)): await get_tree().process_frame
+
+	s.request(1, "enter", [h.id]); await seconds(0.3); if p.vehicle != h.id: p.enter(h.id, h.pos, 0.0)
+	var run := func(keys: Array, secs: float) -> float:
+		var deep := 0.0; for k in keys: press.call(k, true)
+		var t0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - t0 < secs * 1000.0: await get_tree().process_frame; deep = maxf(deep, w.fac.roads().depth(p.vpos, p.vyaw, Vector2(3.5, 6.5), false, w.ents.hulls(h.id)))
+		for k in keys: press.call(k, false)
+		return deep
+	var deep: float = await run.call([KEY_W], 5.0); ok(deep < 0.01 and p.vpos.y > c.y + 8.0, "a silo stops it, %.2f m in, %.1f m from its middle" % [deep, p.vpos.y - c.y]); ok(p.vpos.y < c.y + 13.0, "but it drives up to it")
+	deep = await run.call([KEY_W, KEY_D], 2.0); deep = maxf(deep, await run.call([KEY_S, KEY_D], 5.0)); ok(deep < 0.01, "nor does it turn or back into anything, %.2f m" % deep); ok(p.vpos.distance_to(c + Vector2(0.5, 20)) > 1.0, "and it still gets away")
+	var e: Dictionary = w.ents.view[h.id]; w.set_process(false)
+	# on foot
+	p.vehicle = 0; p.on = 0; w.ents.view.erase(o.id); var f = w.feature("hulls"); p.pos = w.terrain.at(e.pos); var fore := Vector2(-sin(e.yaw), -cos(e.yaw)); var side := fore.orthogonal()
+	var q: Vector2 = f.round(e.pos + side * 2.0 + fore, 0.3) - e.pos; ok(absf(q.dot(side)) >= 3.3 and absf(q.dot(fore) - 1.0) < 0.01, "nobody stands inside, %.1f m to its side" % q.dot(side)); var far: Vector2 = e.pos + side * 4.0; ok(f.round(far, 0.3).distance_to(far) < 0.001, "beside it one is free")
+	p.pos.y += 8.0; ok(f.round(e.pos, 0.3) == e.pos, "nor over it"); leave(w)
 func leave(w: World) -> void: Net.stop(false); w.free()
 func scripts(at := "res://scripts") -> PackedStringArray:
 	var r := PackedStringArray(); for d in DirAccess.get_directories_at(at): r.append_array(scripts(at + "/" + d))

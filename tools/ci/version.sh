@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # version.sh : the number this build gets, as lines for $GITHUB_OUTPUT. A merge into main is published under a number only if somebody has raised Data.VERSION. See release.sh.
-# `version`  Data.VERSION, where it is higher than all that is published. Else the newest published one: such a build is only the pre-release "latest", and goes over to the
+# `version`  Data.VERSION, where it is higher than all that is published. Else the newest published one: such a build is only the pre-release from main, and goes over to the
 #            next number like the others. A pushed tag v1.2.3 is 1.2.3.
 # `last`     the newest published one, "" before the first
 # `news`     what the row "next" in scripts/news.gd is called in this build: `version` if it is a new one, else "latest"

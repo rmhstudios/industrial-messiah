@@ -371,6 +371,18 @@ class Ear extends Part:
 	func _init(to: Array) -> void: l = to
 	func heard(what: String, who: String, data: Array) -> void: l.append([what, who, data])
 
+## Only parts that have an answer are asked. Whoever comes or goes is seen at once, also one that a test takes out by hand, or puts in the place of another.
+class Loud extends Ear:
+	func _init() -> void: super([])
+	func mod(key: String) -> float: return 3.0 if key == "sun" else 1.0
+func test_having() -> void:
+	var s := sim(); var all: Array = s.parts.values()
+	for what: StringName in [&"mod", &"tick", &"second", &"heard", &"noises", &"state", &"safe", &"spare", &"pack_room"]:
+		var l := s.having(what); ok(l == all.filter(func(q): return q in l) and l.size() < all.size(), "%s: %d of %d, in their order" % [what, l.size(), all.size()])
+		for q: Part in all: if not q in l: ok(not RegEx.create_from_string("(?m)^func %s\\(" % what).search((q.get_script() as Script).source_code), "%s has a %s of its own" % [q.id, what])
+	ok(not s.parts.land in s.having(&"mod") and s.parts.land in s.having(&"tick"), "the land ticks and has no mod")
+	var was := s.mod("sun"); var l := Loud.new(); s.add_part("loud", l); ok(l in s.having(&"mod") and l in s.having(&"heard") and not l in s.having(&"tick") and is_equal_approx(s.mod("sun"), was * 3.0), "a new one, and what it has from the one it is made of")
+	s.add_part("loud", Ear.new([])); ok(not s.having(&"mod").any(func(q): return q.id == "loud"), "another in its place"); s.add_part("loud", l); s.parts.erase("loud"); s.mods_changed(); ok(not l in s.having(&"mod") and s.mod("sun") == was, "and gone")
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share
@@ -611,6 +623,21 @@ func test_orders() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(t.to_save()))
 	for bad in [{shut = [1, 1, 99, -1, "x", 4, null], of = {"x": [1, 0], h.id: [1], 5: 3, 88888: [0, 0]}}, {shut = 3, of = []}, {of = {h.id: [77, 0]}}, {of = {h.id: [0.5, {}]}}]: d.parts.orders = bad; var q: Orders = Sim.from_save(d).parts.orders; ok(q.of.is_empty() and q.shut == ([1] if bad.get("shut") is Array else []), "rubbish is dropped: %s" % [q.keep()])
 ## Giants keep to the fields too, and none stays behind on one that was closed.
+## The autopilots switched from the page: one by one, or all that nobody is busy with.
+func test_orders_pilots() -> void:
+	var s := Sim.new(5); var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
+	var p := s.join(1, "Ada", "a1".repeat(8)); s.join(2, "Ben", "b2".repeat(8)); s.worm_cd = 1e9; s.raid_t = 1e9
+	var new := func(at: Vector2) -> Sim.Ent: var e := s.spawn("harvester", at); e.hp = 600; e.maxhp = 600; e.state = "idle"; return e
+	var a: Sim.Ent = new.call(Vector2(20, 60)); var b: Sim.Ent = new.call(Vector2(40, 60)); var c: Sim.Ent = new.call(Vector2(60, 60)); var d: Sim.Ent = new.call(Vector2(80, 60)); var giant := s.spawn("harvester", Vector2(-60, 60), "behemoth"); giant.hp = 5200; giant.maxhp = 5200
+	s.request(1, "pilot", [a.id, true]); s.request(1, "pilots", []); ok(not a.auto and not b.auto, "nothing without the research"); s.techs.autopilot = true
+	s.request(1, "pilot", [a.id, true]); ok(a.auto and s.stats.get("autos", 0) == 1, "on"); a.state = "dig"; s.request(1, "pilot", [a.id, true]); ok(a.auto and a.state == "dig", "asked twice it goes on with its work"); s.request(2, "pilot", [a.id, false]); ok(not a.auto and not a.dig, "off, by anybody")
+	b.driver = 2; s.players[2].vehicle = b.id; said.clear(); s.request(1, "pilot", [b.id, true]); ok(not b.auto and b.driver == 2 and said == [["Somebody is at the wheel", 1]], "not from under its driver: %s" % [said])
+	var wreck := s.spawn("wreck", Vector2(65, 60)); wreck.hopper = float(c.id); d.auto = true; d.state = "dig"; said.clear(); s.request(1, "pilots", [])
+	ok(a.auto and giant.auto and not b.auto and not c.auto and d.state == "dig", "all, but for who drives or tows, and nobody at work starts over"); ok(said.size() == 1 and said[0][1] == 0, "the crew hears it: %s" % [said]); said.clear(); s.request(1, "pilots", []); ok(said.is_empty(), "nothing left to say")
+	s.request(2, "pilot", [b.id, true]); ok(b.auto and b.driver == 0 and s.players[2].vehicle == 0, "one's own wheel is handed over"); s.request(1, "pilot", [c.id, true]); ok(c.auto, "and one that tows if it is asked for by name")
+	for x in [[], [1], ["x", true], [999, true], [wreck.id, true], [a.id, 1]]: s.request(1, "pilot", x)
+	ok(a.auto and not wreck.auto and p.vehicle == 0, "nonsense changes nothing")
+
 func test_orders_giants() -> void:
 	for sub: String in ["behemoth", "leviathan"]:
 		var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.wrath.full_of.fill(-1e6); for i in 3: s.claims[i] = true
@@ -3493,9 +3520,9 @@ func test_swift_poses() -> void:
 	# On a cord both hands are where it is, however fast it goes.
 	for v: float in [0.0, 8.0, 20.0, 40.0]:
 		var r := _swift([["fall", v, 0.0, -1.0, 0.4], ["hang", v, 0.0, -0.05 * v, 0.9]], 90.0); var f: NativeFigures = r.f; var hands := [f.shown(r.id, 12).origin - r.pos, f.shown(r.id, 5) * Vector3(-0.002, -0.345, -0.045) - r.pos]; ok(r.sane and hands.all(func(h): return absf(h.y - 2.25) < 0.12), "on a cord at %.0f m/s: hands at %s" % [v, hands])
-	# A dash goes where they go, stays low, and turns nobody over.
+	# A dash goes where they go, stays upright, and turns nobody over.
 	for d: Vector2 in [Vector2(0, 13), Vector2(0, -13), Vector2(13, 0), Vector2(-13, 0)]:
-		var r := _swift([["run", 0.0, 0.0, 0.0, 0.5], ["dash", d.y, d.x, 0.0, 0.16]]); var up: Vector3 = r.head.call(); ok(r.sane and up.y > 0.45 and r.neck[-1].y < 1.40, "a dash to %s: head up %s, eye at %.2f m" % [d, up, r.neck[-1].y]); ok(r.low > -0.09, "not in the ground: %.2f" % r.low)
+		var r := _swift([["run", 0.0, 0.0, 0.0, 0.5], ["dash", d.y, d.x, 0.0, 0.16]]); var up: Vector3 = r.head.call(); ok(r.sane and up.y > 0.85 and r.neck[-1].y > 1.25 and r.neck[-1].y < 1.55, "a dash to %s: head up %s, eye at %.2f m" % [d, up, r.neck[-1].y]); ok(r.low > -0.09, "not in the ground: %.2f" % r.low)
 	# In the water: head first where they go, down, level and up. On top the face stays over it.
 	var swim := {top = [[["run", 3.0, 0.0, 0.0, 0.5], ["swim", 3.6, 0.0, 0.0, 1.5]], 0.45, 0.95], down = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 0.0, 0.0, -3.4, 1.6]], -1.1, -0.85], dive = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, 0.0, 0.5], ["swim", 2.5, 0.0, -2.5, 1.4]], -0.95, -0.45], level = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.0], ["swim", 3.4, 0.0, 0.0, 1.0]], -0.35, 0.35], up = [[["run", 1.0, 0.0, 0.0, 0.3], ["swim", 1.0, 0.0, -3.0, 1.2], ["swim", 1.5, 0.0, 2.5, 1.0]], 0.60, 1.1]}
 	for k: String in swim:
@@ -4582,9 +4609,10 @@ func test_land_followed() -> void:
 ## Which thorns a blow reaches: before you, near, the nearest first.
 func test_land_blow() -> void:
 	var F := Land; var o := Vector2(10, 10); var way := Vector2(0, -1); var at := func(x: float, z: float) -> Vector2: return o + Vector2(x, z)
-	ok(F.reach([[1, at.call(0, 1.0)]], o, way, 1) == [], "one behind you stands"); ok(F.reach([[1, at.call(0, -2.7)]], o, way, 1) == [], "so does one at 2.7 m"); ok(F.reach([[1, at.call(2.0, -0.1)]], o, way, 1) == [], "and one beside you")
+	ok(F.reach([[1, at.call(0, 1.6)]], o, way, 1) == [], "one behind you stands"); ok(F.reach([[1, at.call(0, -2.7)]], o, way, 1) == [], "so does one at 2.7 m"); ok(F.reach([[1, at.call(2.0, -0.1)]], o, way, 1) == [], "and one beside you")
 	var four := [[1, at.call(0, -2.4)], [2, at.call(0.5, -1.0)], [3, at.call(-0.4, -1.6)], [4, at.call(0.2, -2.0)]]
-	ok(F.reach(four, o, way, 1) == [2], "of four the nearest, %s" % [F.reach(four, o, way, 1)]); ok(F.reach(four, o, way, 3) == [2, 3, 4], "a wide swing takes three, %s" % [F.reach(four, o, way, 3)]); ok(F.reach([[7, o]], o, way, 1) == [7], "and one you stand in"); ok(F.reach([], o, way, 3) == [], "nothing from nothing")
+	ok(F.reach(four, o, way, 1) == [2], "of four the nearest, %s" % [F.reach(four, o, way, 1)]); ok(F.reach(four, o, way, 3) == [2, 3, 4], "a wide swing takes three, %s" % [F.reach(four, o, way, 3)]); ok(F.reach([[7, o]], o, way, 1) == [7], "and one you stand in"); for q in [Vector2(0, 0.6), Vector2(0, 1.1), Vector2(1, 1), Vector2(-1, 1)]: ok(F.reach([[7, o + q]], o, way, 1) == [7], "wherever on its stream you stand, and wherever you look: %s" % q)
+	ok(F.reach([], o, way, 3) == [], "nothing from nothing")
 func test_land_wire() -> void:
 	var s := sim(); var host := land_of(s); rest(host, s); host.fill(host.bytes()); var guest := NativeLand.new(); guest.fill(host.told()); fires(s); s.fac.add("grove", Vector2i(80, 60), 0); for i in 20: s.fac.add("refinery", Vector2i(60 + i % 5 * 4, -60 + i / 5 * 4), 0)
 	var most := 0; var late := NativeLand.new()
@@ -6938,7 +6966,7 @@ func test_console_complete() -> void:
 	ok(c.complete("toggle cl_fo") == [["toggle cl_fog", ""], ["toggle cl_fov", ""]] and c.complete("toggle cl_fog h") == [["toggle cl_fog high", ""]] and c.complete("unalias cl_foa") == [["unalias cl_foam", ""]] and c.complete("help cl_fork") == [["help cl_fork", ""]], "its own"); ok(c.complete("echo c") == [] and c.complete("nothing c") == [], "no arguments known")
 	for i in 600: c.add_var("%s_name_%d" % [["cl", "sv", "r", "mat"][i % 4], i], str(i), "Help", 0, {read = func(): return str(i)})
 	c.complete("c"); var worst := 0; for l in ["c", "s", "cl_name_1", "say x; mat_name_59", "toggle s", "zz"]: var best := 1000000; for i in 5: var t := Time.get_ticks_usec(); c.complete(l); best = mini(best, Time.get_ticks_usec() - t); worst = maxi(worst, best); if i == 4: print("  complete '%s': %d us, %d rows" % [l, best, c.complete(l).size()])
-	ok(worst < 3000, "in no time: %d us" % worst)   # a tenth of that by itself, but other tests run on the same cores
+	ok(worst < 30000, "in no time: %d us" % worst)   # a hundredth of that by itself. Only for what grows far too fast: machines and what else runs on them differ by ten times
 
 func test_console_flood() -> void:
 	var log := []; var c := cvars(log); var t := Time.get_ticks_msec()

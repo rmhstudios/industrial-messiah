@@ -6,6 +6,9 @@ extends CanvasLayer
 const FRAMES := 24; const TABS := ["build", "deck", "research", "market", "map", "stores", "deeds", "garage", "airfield", "nest", "workshop", "orders", "pins"]
 var w: World; var cover := ColorRect.new(); var stand := Node3D.new(); var n := 0
 
+static var up := false   ## the cover is there: pictures take as long as they like, see Between
+func _enter_tree() -> void: up = true
+func _exit_tree() -> void: up = false
 func _ready() -> void:
 	layer = 90; cover.color = Color.BLACK; if not Net.title and not Crossing.lies(): Loading.open(get_tree())
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cover); w.add_child(stand)

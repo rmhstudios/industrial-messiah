@@ -98,7 +98,7 @@ Measured with a layer under Vulkan that lets the driver drop all drawing, so tha
 
 ## Settings that matter most
 
-Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, sand detail. *Dynamic resolution* (always on with the automatic preset) holds a target frame rate by lowering render scale. *Potato* turns off everything optional and halves draw distance.
+Render scale with FSR 1, then shadows, volumetric haze, global illumination, sand detail. *Dynamic resolution* (always on with the automatic preset) holds a target frame rate by lowering render scale. *Potato* turns off everything optional and halves draw distance.
 
 *Frame generation* shows 2 to 4 pictures for each drawn one, see RENDERING.md. Only limited by the processor (no graphics work, 320x180, High): 211 pictures a second without, 355 at 2x, 482 at 4x.
 

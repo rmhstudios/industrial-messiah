@@ -38,16 +38,16 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 
 | Page | Option |  |
 |---|---|---|
-| Display | **Upscaling** | FSR 2.2 looks best. MetalFX needs a Mac. |
+| Display | **Upscaling** | FSR 2.2 and MetalFX Temporal make thin lines shimmer. MetalFX needs a Mac. |
 | Display | **Render scale** | Resolution of the 3D world before upscaling. Lower is faster. |
 | Display | **Dynamic resolution** | Lowers render scale to hold the target frame rate. Always on with the automatic preset. |
 | Display | **Target frame rate** | Only for dynamic resolution. |
-| Display | **Frame generation** | Up to four times as many pictures from the same graphics card. Best from 40 fps up without it. |
+| Display | **Frame generation** | More pictures from the same graphics card. Pauses while they cannot come evenly, mostly on fast screens. |
 | Display | **Low latency** | Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on. |
 | Display | **Frame rate limit** |  |
 | Display | **V-Sync** |  |
 | Display | **Window** |  |
-| Display | **Edge smoothing** | Leave off with FSR 2.2, which already does it. |
+| Display | **Edge smoothing** | Leave off with FSR 2.2, which already does it. TAA makes thin lines shimmer. |
 | Display | **Limit to 15 fps in background** |  |
 | Lighting | **Shadow quality** |  |
 | Lighting | **Shadow distance** |  |
@@ -72,13 +72,16 @@ The page *Keys* is told of under [Controls](controls.md#changing-keys-and-button
 | World | **Small building distance** | Streams, partings of waters and walls. |
 | World | **People distance** |  |
 | World | **Painting** | Colours and lines of a painting. 0 leaves the bare picture. |
-| World | **Paint texture** | Screen paints over the whole picture, World the things themselves. |
+| World | **Paint texture** | Brush strokes over everything. Screen paints the whole picture, World the things themselves. |
+| World | **Wiggling outlines** | Lines are drawn anew 8 times a second. Only on what is near, so nothing far away flashes. |
 | World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
 | Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
+| Game | **Compass turns with you** |  |
+| Game | **Map turns with you** |  |
 | Controls | **Mouse sensitivity** |  |
 | Controls | **Invert look** |  |
 | Controls | **Run** | Press: until you stop or press it again. |

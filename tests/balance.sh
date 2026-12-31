@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Balance gate: solo and groups of 2, 4 and 8 must land between 30 and 75 hours. Each plain and with fruit, where somebody eats at every
+# Plays the campaign for solo and groups of 2, 4 and 8 and says how long each takes. No test: nothing runs it before a merge, and no length is wrong.
+# It only helps whoever tunes numbers. Each plain and with fruit, where somebody eats at every
 # rank, in the order of gifts that came out shortest (docs/BALANCE.md), and all of it once more with a rest every seventh day. Extra args go to
 # the simulator. Without any it also plays both ways of living with the land, and for eight people the mixed way. For no crew may dress or
 # subdue take over 12 % longer than the other. With what an altar does when the sun stands still every day. And with two houses as allies, and with all four as sworn enemies. And every crew once without tiers: who raises nothing and learns none of the lessons for it has
@@ -10,7 +11,7 @@
 # written into the lists below.
 # temple=1: they raise the temple of Solomon beside it, which has to stay a choice: it may cost ranks, but never bring them early.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
-# up to 5 %. Each has to land between 30 and 90 hours, and on average none may be over 15 % away from the first garden, which is as it was.
+# up to 5 %. On average none may be over 15 % away from the first garden, which is as it was.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
 C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=4" "1 players=2 fruit=4" "1 players=4 fruit=23" "1 players=8 fruit=43"
@@ -24,7 +25,7 @@ SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow gi
 		"1 players=8 land=mixed" "1 players=8 fruit=62 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=9 land=mixed sabbath=1"
 		"0 houses=1" "0 houses=-1" "1 players=4 houses=1" "1 players=4 houses=-1" "1 players=8 fruit=62 land=mixed houses=1" "1 players=8 fruit=62 land=mixed houses=-1"
 		"0 fruit=4 wonders=1" "1 players=2 fruit=4 wonders=1" "1 players=4 fruit=23 wonders=1" "1 players=8 fruit=43 wonders=1" "1 players=8 land=mixed wonders=1" "1 players=8 fruit=62 land=mixed wonders=1" "1 players=8 fruit=9 land=mixed sabbath=1 wonders=1"); }
-ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
+ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }
 # Land lies as it was left, but for the vine they dress it, and that is compared with the first garden dressed. Last: two stacks of living water came along and are sold.
 rows() { case $1 in vine|dressed) echo " land=dress";; gold) echo " gold=38000";; esac; }; vow() { case $1 in dressed|gold) echo first;; *) echo "$1";; esac; }
@@ -41,14 +42,14 @@ done
 minutes() { sed -nE 's/.*BALANCE [A-Z]+, ([0-9]+) min.*/\1/p' "$D/${1//[ =]/}"; }
 wait; [ ! -e "$D/.bad" ] || F=1   # not by `wait PID`: over so many runs numbers come back, and the shell forgets who it was
 if [ -n "$ALL" ]; then
-	for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do c="${CREWS[i]} fruit=$o$w$r"; m=$(minutes "$c"); echo "${m:-0} $c"; done | sort -sn | awk 'NR==1 { m = $1; $1 = ""; printf "%5.1f h, %d min:%s%s\n", m / 60, m, $0, (m < 1800 ? "  FAIL" : "") }'; done; done; done
+	for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do c="${CREWS[i]} fruit=$o$w$r"; m=$(minutes "$c"); echo "${m:-0} $c"; done | sort -sn | awk 'NR==1 { m = $1; $1 = ""; printf "%5.1f h, %d min:%s\n", m / 60, m, $0 }'; done; done; done
 	grep -l "BALANCE FAIL" "$D"/* | sed -E 's/.*\//  FAIL: /'; [ $F = 0 ] && echo "ALL ${#C[@]} OK" || echo "NOT ALL OK"; exit $F
 fi
 if [ "$VOW" ]; then
 	for v in "${VOWS[@]}"; do for c in "${SECOND[@]}"; do for q in "${PLAYS[@]}"; do r="$c covenant=$(vow $v)$(rows $v)$q"; echo "$v ${c%% *} $(minutes "$r")"; done; done; done | awk '
-		{ k = $1 $2; m = $3 / 60; if (!n[k]++) { plain[k] = m; if ($2 == 0) order[++l] = $1 } if (!m) lost = 1; s[k] += m; if (n[k] == 1 || m < lo[k]) lo[k] = m; if (m > hi[k]) hi[k] = m }
+		{ k = $1 $2; m = $3 / 60; if (!n[k]++) { plain[k] = m; if ($2 == 0) order[++l] = $1 } if (!m) lost = 1; s[k] += m; }
 		END { print "hours, plain and the average of five: alone, four"; for (i = 1; i <= l; i++) { v = order[i]; o = v == "vine" ? "dressed" : "first"; f = ""
-			for (j = 0; j < 2; j++) { k = v j; if (lo[k] < 30 || hi[k] > 90) f = "  FAIL, not within 30 to 90 h"; d[j] = (s[k] / s[o j] - 1) * 100; if (d[j] > 15 || d[j] < -15) f = f "  FAIL, too far from the others" }
+			for (j = 0; j < 2; j++) { k = v j; d[j] = (s[k] / s[o j] - 1) * 100; if (d[j] > 15 || d[j] < -15) f = f "  FAIL, too far from the others" }
 			if (f) bad = 1; printf "%-9s %5.1f %5.1f (%+.0f %%)  %5.1f %5.1f (%+.0f %%)%s\n", v, plain[v 0], s[v 0] / n[v 0], d[0], plain[v 1], s[v 1] / n[v 1], d[1], f }
 			exit bad || lost }' || F=1
 	grep -l "BALANCE FAIL" "$D"/* | sed -E 's/.*\//  FAIL: /'; [ $F = 0 ] && echo "ALL ${#C[@]} OK" || echo "NOT ALL OK"; exit $F

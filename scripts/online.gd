@@ -169,8 +169,8 @@ func _go_in(q: Dictionary, me: int, first: bool, lost := 0, dead := false) -> Di
 				var how := await _join(j, me, dead); if me != _run: return {}
 				if how == "": return {role = "guest", world = world}
 				if how == "back": return {back = true}
-				last = {error = how, code = "no_way"}; if first and how != NO_WAY: last.code = "refused"; return last
-				if first and lost == 0: lost = int(j.epoch); since = Time.get_ticks_msec(); busy = "The host does not answer"   # he may be gone, and then the world is ours in a few seconds
+				last = {error = how, code = "no_way"}; if first and not how in NO_WAY.values(): last.code = "refused"; return last
+				if first and lost == 0: lost = int(j.epoch); since = Time.get_ticks_msec(); busy = how   # he may be gone, and then the world is ours in a few seconds
 		if late: return last
 		await Account.wait(clampi(int(j.get("retryMs", 1000)), 200, 2000)); if me != _run: return {}
 	return {}
@@ -179,13 +179,17 @@ func _heard_again() -> bool: return Net.sim == null and Net.quiet >= 0.0 and Net
 func _join(j: Dictionary, me: int, dead: bool) -> String:
 	if not CrossingLine.sane(j.get("crossing")): return CLOSED
 	var w := CrossingLine.Way.new(j.crossing); await Account.until(func(): return me != _run or w.poll() != "" or dead and _heard_again(), 20000)
-	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY
-	if w.peer == null: return NO_WAY
+	if me != _run or w.how == "": w.stop(); return "back" if me == _run and dead and _heard_again() else NO_WAY[w.far]
+	if w.peer == null: print("ONLINE no way, as far as: ", w.far); return NO_WAY[w.far]
 	_why = ""; _people = {}; _cover(""); _drop(); Net.my_name = _me.name; Net.who = ""; Net.take(w.peer, j.world.name, str(j.get("ticket", "")), self); _is_in(j); _set_part("way")
 	await Account.until(func(): return me != _run or _why != "" or Net.reached == Net.IN, 60000); if me != _run: return ""
-	if Net.reached != Net.IN: return _why if _why != "" else NO_WAY
+	if Net.reached != Net.IN: return _why if _why != "" else NO_WAY.line
 	print("ONLINE guest"); _set_part("guest"); return ""
-const NO_WAY := "No way was found to the host of that garden"
+const NO_WAY := {   ## by CrossingLine.Way.far: whose line it is that fails
+	away = "The server that connects players does not answer. It is off, or a firewall blocks UDP 24600 to 25000",
+	host = "The host of that garden has no line to the server that connects players",
+	line = "The host of that garden does not answer"}
+const UNHEARD := "Nobody can join: the server that connects players does not answer. It is off, or a firewall blocks UDP 24600 to 25000"
 const CLOSED := "Gardens of others cannot be joined at the moment. Try again later"
 var _why := ""
 func _is_in(j: Dictionary) -> void: world = j.world; _epoch = int(j.epoch); changed.emit()
@@ -313,7 +317,9 @@ func _end() -> void:
 # ---------------------------------------------------------------- hosts change: those who stay
 var _sim: Sim; var _asking := false   ## _sim: the world that was given to us, not ours yet
 func _tick() -> void:
-	if _line: _line.poll()
+	if _line == null: return
+	_line.poll(); if _line.unheard() and Net.sim and not Net.hold and _mute != _line: _mute = _line; print("ONLINE the crossing does not answer"); Net.sim.toast(UNHEARD, "bad", 1)
+var _mute: CrossingLine.Host   ## the line of which we have said so, once
 func _process(_dt: float) -> void:
 	_tick(); if _part == "guest" and not _asking and Net.quiet > QUIET: _run += 1; _again_in(_run, true)
 ## A word from the host about the change.

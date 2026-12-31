@@ -103,7 +103,7 @@ func light(on: bool) -> void:
 func _turn(on: bool) -> void: _lit = on; if on: w.feature("fertile").light(false)
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _old: _picture()
-	if _lit and _map: m.draw_texture_rect(_map, Rect2(to_map.call(Vector2(-1024, -1024)), Vector2.ONE * 2048.0 * k), false)
+	if _lit and _map: Chart.sheet(m, to_map, k, _map)
 func _picture() -> void:
 	_old = false; var px := nat.map_rgba(UI.GROWN, UI.STRAW); if px.is_empty(): return
 	var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, px)

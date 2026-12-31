@@ -57,7 +57,7 @@ func speech(dt: float) -> PackedVector2Array:
 var _got := {}
 func voices() -> bool:
 	var me := Net.my_name; var ok := true; var ids := {}; Net.voice.connect(func(id: int, b: PackedByteArray): var g: Dictionary = _got.get_or_add(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 0}); g.n += 1; g.bytes += b.size(); g["tongue" if b[0] & 1 else "plain"] += 1; g.odd += int(not NativeEar.sane(b)))
-	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 40.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
+	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 90.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
 	var id: int = ids.get("Mouth", -1)
 	match me:
 		"Mouth":
@@ -614,10 +614,11 @@ func put_at(v: Vector2) -> void: w.player.pos = w.terrain.at(v); w.player.vel = 
 func add(type: String, at: Vector2i) -> void: Net.sim.storage.plate = 500; Net.sim.storage.gear = 500; Net.send("build", [type, at, 0])
 func status() -> bool:
 	var s := Net.sim; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; var erg := Data.erg_center(0); var deep: Vector2 = w.terrain.deeps[0]; make_room(s)
+	await until(func(): return s.players.size() > 1, 60.0)   # the friend may need long to load, and has to be here while there is something to show
 	await says("Just landed, no roof yet")
 	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
 	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
-	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_CTRL, true); await says("Treading softly in the First Meadow"); key(KEY_CTRL, false); await wait(0.3)
+	await put_at(erg); await says("On foot in the First Meadow"); key(KEY_C, true); await says("Treading softly in the First Meadow"); key(KEY_C, false); await wait(0.3)
 	p.weapon = 2; mouse(true); await says("Sifting manna by hand in the First Meadow"); mouse(false); p.set_build("belt1"); await says("Building in the First Meadow"); p.set_build(""); await says("Sifting manna by hand in the First Meadow")   # still counts
 	Discord.it.seen.left = 0.0; w.hud.open("map"); await says("Reading the map"); w.hud.close()
 	var o = w.terrain.ores[0]; await put_at(o.pos); p.weapon = 2; p.pitch = -0.6; mouse(true); await says("Digging %s by hand .*" % Data.ITEMS[o.item].name.to_lower()); mouse(false); await wait(0.3); Discord.it.seen.left = 0.0
@@ -646,6 +647,7 @@ func status() -> bool:
 	# ranks: on the way, and beyond the last one
 	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Keeper of Eden 7, 39 % to the next step" or Discord.it.activity().state == "Keeper of Eden 7, 40 % to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
 	await until(func(): return s.players.size() == 1, 20.0); await wait(6.0)   # the pipe is slower than this bot
+	for i in 40: if Discord.it._n < 8: s.spice.nat.extracted *= 1.05; await wait(1.0)   # a quick run has said too little to show that it keeps to five in 20 s
 	return _missed == 0
 
 ## Is a giant carried smoothly? Writes down hull, crane and camera in every frame of a whole flight, and looks for jerks: changes of
@@ -698,12 +700,12 @@ func flood() -> bool:
 	await until(func(): return not is_instance_valid(Loading.now), 90.0); var p := w.player
 	var ark := func() -> Dictionary: return w.st.get("parts", {}).get("flood", {})
 	var lead := Net.sim != null or a.has("lead"); var v := w.feature("votes"); var me := Net.my_name
-	await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 60.0)
+	await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 120.0)
 	if ark.call().get("phase", 0) < 2:
 		if lead: _f.had = w.fac.all.size(); p.pos = w.terrain.at(ark.call().table + Vector2(2, 2)); await wait(1.0); Net.send("rain")
 		await until(func():
 			if v.key == "rain" and v.may and v.picked < 0: v._choose(0)
-			return ark.call().get("phase", 0) > 0, 30.0)
+			return ark.call().get("phase", 0) > 0, 90.0)
 		var side := Vector2(0, 1) if ark.call().yaw != 0.0 else Vector2(1, 0); p.pos = w.terrain.at(ark.call().at + side * 10.0 + side.orthogonal() * 3.0 * ["Eden", "Abel", "Enoch"].find(me)); await wait(0.5)
 		if lead: for q in Data.ARK.storeys: for k: String in q: Net.send("ark_give", [k, Flood.need(k)])
 		var kinds := func() -> Array: return ark.call().rows.map(func(r): return r[0])

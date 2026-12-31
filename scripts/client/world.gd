@@ -65,6 +65,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	tidings = "res://scripts/client/features/tidings.gd",   # before `pins`: it hears first who is followed
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
+	tasks = "res://scripts/client/features/tasks.gd",   # before `pins`: a press on the map that places a task sets no pin
 	pins = "res://scripts/client/features/pins.gd",
 	recall = "res://scripts/client/features/recall.gd",
 	temple = "res://scripts/client/features/temple.gd",

@@ -701,6 +701,8 @@ const HOMES := {thopter = "airfield", eagle = "nest"}   ## flyers that can be se
 const HOMING := {here = 45.0, room = 9.0}   ## metres from the cottage at which one is home where no station stands, and between two that stand
 ## Pins on the map: how many the crew has and each player for themselves, letters in a name, and the signs to choose from, by their names in `UI.SIGNS`.
 const PINS := {most = 40, own = 20, letters = 24, signs = ["flag", "star", "warn", "home", "dig", "fight", "drop", "eye"], near = 10.0}   ## near: metres at which one that you follow is reached
+## Tasks in the crew's own words: open ones at most, letters in one, finished ones that stay, lines of yours on the screen. near: as for pins.
+const TASKS := {most = 40, letters = 60, done = 12, shown = 3, near = 10.0}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]

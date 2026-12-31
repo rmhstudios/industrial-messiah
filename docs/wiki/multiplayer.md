@@ -113,6 +113,8 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
 
+Write down who does what under [Tasks](staying-alive.md#tasks).
+
 ## Look here
 
 Hold **5** (View + RB on a controller), look at what you mean and let go. A light stands there for 8 seconds in your colour, with your name and what it is. It shows on the map and the radar too.

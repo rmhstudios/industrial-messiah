@@ -14,6 +14,6 @@ void fragment() {
 	vec3 a = mix(gold, warm, COLOR.r), b = mix(warm, pale, COLOR.r), c = mix(a, b, step(0.5, COLOR.b));   // one half of a face in light, the other in shade
 	c = mix(c, pale, smoothstep(0.82, 0.88, COLOR.g) * (0.35 + 0.65 * COLOR.r)); c = mix(rim, c, smoothstep(0.10, 0.16, COLOR.g)); c = mix(c, gold, smoothstep(0.35, 0.05, face) * 0.5);
 	float run = fract(h * 1.6 + TIME * 1.7); c = mix(c, vec3(1.0), smoothstep(0.86, 0.98, run) * 0.7 * COLOR.r);
-	c = mix(c, vec3(1.0, 0.99, 0.94), max(heat, smoothstep(-0.12, 0.0, edge) * step(0.01, gone)));
-	ALBEDO = c * (1.05 + heat * 0.8); ALPHA = 1.0;
+	c = mix(c, vec3(1.0, 0.99, 0.94), max(heat * 0.55, smoothstep(-0.12, 0.0, edge) * step(0.01, gone)));
+	ALBEDO = c * (1.0 + heat * 0.25); ALPHA = 1.0;
 }

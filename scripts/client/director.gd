@@ -1320,10 +1320,17 @@ func _prayer() -> void:
 	if "pray" in only:
 		s.raid = {house = 0, state = "warn", t = 45.0, ang = 0.0, budget = 5.0, n = 0, band = 1, style = "plain", lost = 0, helped = -1}; kneel.call(true); await step.call(5.5); from.call(g + Vector3(-5.2, 2.5, 4.6), g + Vector3(1.0, 0.8, -1.0), 48.0); await step.call(0.5); await snap.call("pray"); kneel.call(false); s.raid = {}; await step.call(1.0)
 	if "aim" in only:
-		foes.call(); w.hud.visible = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.control = true; p.pitch = -0.04; p.kneel_t = 0.0; await step.call(1.5); await snap.call("aim"); print("SHOT tip ", f.tip()); w.hud.visible = o_hud()
-	for q: Array in [["fall", 0.47, Vector3(-9.5, 1.5, 3.5), 5.2, 62.0], ["blow", 0.62, Vector3(-8.0, 1.6, 1.5), 3.4, 58.0], ["stand", 0.95, Vector3(8.5, 1.8, 2.0), 3.9, 60.0]]:
+		foes.call(); w.hud.visible = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.control = true; p.pitch = -0.04; p.kneel_t = 0.0; crew_[0].pos = w.terrain.at(c + Vector2(-5, 3)); crew_[1].pos = w.terrain.at(c + Vector2(5, 3)); await step.call(1.5); await snap.call("aim"); print("SHOT tip ", f.tip()); w.hud.visible = o_hud()
+	for q: Array in [["fall", 0.40, Vector3(-10.5, 1.4, 4.0), 6.6, 66.0], ["blow", 0.62, Vector3(-8.0, 1.6, 1.5), 3.4, 58.0], ["stand", 0.95, Vector3(8.5, 1.8, 2.0), 3.9, 60.0]]:
 		if not q[0] in only: continue
 		var l: Array = foes.call(); await step.call(0.8); P.rest.clear(); s.storage.refined = 60; var e: Sim.Ent = l[0]; var to := w.terrain.at(e.pos); from.call(to + Vector3(q[2].x, 0, q[2].z) + Vector3.UP * q[2].y, to + Vector3.UP * q[3], q[4]); s.players[1].pos = p.pos; f._fall.clear(); P.request(s.players[1], "sword", [e.id]); f._call(e.id, e.pos, true); await step.call(q[1]); await snap.call(q[0]); await step.call(2.0)
+	if "film" in only:   # they kneel, the raiders come, the sword falls. One picture for every second one of the game
+		var film := func(sec: float) -> void:
+			var e := t + sec; while t < e - 0.001: for q: Sim.P in crew_: q.stamp = s.time; s.players[1].hp = 100.0; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s_film_%06d.jpg" % [out, roundi(t * 1000.0)], 0.93); await get_tree().process_frame
+		s.ents.clear(); s.raid = {house = 0, state = "warn", t = 45.0, ang = 0.0, budget = 5.0, n = 0, band = 1, style = "plain", lost = 0, helped = -1}; crew_[0].pos = w.terrain.at(c + Vector2(2.2, -0.7)); crew_[1].pos = w.terrain.at(c + Vector2(0.9, -2.5)); p.pos = w.terrain.at(c); kneel.call(true); from.call(g + Vector3(-5.2, 2.3, 4.6), g + Vector3(1.0, 0.8, -1.0), 48.0); await step.call(4.6); await film.call(2.2)
+		kneel.call(false); s.raid = {}; var l: Array = foes.call(); for e: Sim.Ent in l: e.state = "walk"; e.t = 0.0; e.pos += Vector2(0, -7)
+		from.call(g + Vector3(-4.4, 2.0, 3.4), g + Vector3(1.0, 2.6, -9.0), 62.0); await step.call(0.4); await film.call(1.3); P.rest.clear(); s.storage.refined = 60; var one: Sim.Ent = l[0]; if s.ents.has(one.id): P.request(s.players[1], "sword", [one.id]); f._call(one.id, one.pos, true)
+		await film.call(2.3); print("SHOT film")
 	get_tree().quit()
 func _wonders() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var f := w.feature("wonders"); var part: Wonders = s.parts.wonders; var crew_ := []; var only := String(a.get("only", "altar,road,rock,cloud,page")).split(",")

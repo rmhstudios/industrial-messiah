@@ -4,9 +4,10 @@ render_mode blend_premul_alpha, depth_draw_never, unshaded, cull_disabled, shado
 uniform vec4 col : source_color = vec4(1.0, 0.80, 0.36, 1.0);
 uniform float shown = 1.0;
 uniform float grown = 1.0;   // shaft: how wide. rings: how far the wave has run. curtain: how high
-varying float kind;
+varying float kind; varying float back;
 void vertex() {
-	kind = UV2.x;
+	kind = UV2.x; back = 1.0;
+	if (kind > 1.5 && kind < 2.5) { vec2 out_ = normalize(VERTEX.xz), eye = normalize(CAMERA_POSITION_WORLD.xz - MODEL_MATRIX[3].xz); back = -dot(out_, eye); }   // 1 behind them, -1 between them and the eye
 	if (kind < 0.5) { vec3 o = MODEL_MATRIX[3].xyz, away = CAMERA_POSITION_WORLD - o; vec3 side = normalize(vec3(away.z, 0.0, -away.x) + vec3(1e-4, 0.0, 0.0)); vec3 p = o + side * VERTEX.x * grown + vec3(0.0, VERTEX.y, 0.0) - normalize(vec3(away.x, 0.0, away.z)) * 0.9;   // behind what stands in it
 		 VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz; }
 	else if (kind > 2.5) VERTEX = (inverse(MODEL_MATRIX) * vec4(MODEL_MATRIX[3].xyz + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * grown, 1.0)).xyz;
@@ -24,7 +25,7 @@ void fragment() {
 		a = max(max(line * 0.95, thin * 0.7), max(petals * 0.8, wave)) + 0.13 * (1.0 - smoothstep(0.80, 0.9, d)); a *= smoothstep(grown + 0.02, grown - 0.02, d); c = mix(c, pale, line * 0.6);
 	} else if (kind < 2.5) {   // UV.x round, UV.y 0 above
 		float ray = 0.6 + 0.25 * sin(UV.x * 6.28318 * 9.0 + TIME * 0.7) + 0.15 * sin(UV.x * 6.28318 * 23.0 - TIME * 0.9), up = 1.0 - UV.y;
-		float h = clamp(up / max(grown, 0.01), 0.0, 1.0); a = (1.0 - h) * (1.0 - h) * (0.30 + 0.45 * ray); c = mix(c, pale, (1.0 - up) * 0.5);
+		float h = clamp(up / max(grown, 0.01), 0.0, 1.0); a = (1.0 - h) * (1.0 - h) * (0.30 + 0.45 * ray) * mix(0.22, 1.0, smoothstep(-0.1, 0.7, back)) * smoothstep(0.0, 0.35, abs(back)); c = mix(c, pale, (1.0 - up) * 0.5);
 	} else {
 		float d = length(q), t = atan(q.y, q.x), n = 0.62 + 0.38 * cos(t * 9.0) * cos(t * 5.0 + 1.0);
 		a = smoothstep(0.06, 0.0, d - n * 0.95) * 0.75; c = mix(c, pale, smoothstep(0.05, 0.0, d - n * 0.6));

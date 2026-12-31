@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/crossing_line.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd scripts/client/hud.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN -->
+<!-- from: scripts/sim/parts/beckon.gd scripts/client/features/beckon.gd Data.BECKON scripts/sim/parts/votes.gd scripts/sim/vote.gd scripts/net.gd scripts/invite.gd scripts/account.gd scripts/online.gd scripts/sim/passing.gd scripts/client/voice.gd scripts/talk.gd scripts/client/menu.gd Data.CREWS Data.MAX_PLAYERS Data.RULES Data.MEASURES Data.VOTE_SHOWN scripts/crossing_line.gd scripts/client/hud.gd -->
 # Multiplayer
 
 Up to 8 players share one garden, one store and one purse. Anybody can come in at any time.
@@ -110,6 +110,19 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
 
+## Look here
+
+Hold **5** (View + RB on a controller), look at what you mean and let go. A light stands there for 8 seconds in your colour, with your name and what it is. It shows on the map and the radar too.
+
+- You can point at the ground, a building, a raider, a serpent, a vehicle, a beast or a friend. A machine that stands still says why.
+- While you hold the key you read what you would point at.
+- You cannot point through ground, walls or roofs, nor further than you see, 300 m at most.
+- A light on something that moves goes with it, and goes out when it is gone.
+- You have one light at a time, and can point three times in ten seconds.
+- Your colour is that of your robe. If it has none, or somebody wears the same, you get another.
+- Fallen or swallowed you cannot point.
+- To cancel, open a window while you hold the key.
+
 ## The host
 
 The host is whoever has the world on their computer. The host sets the world rules in the pause menu, under *Crew*, at any time, and everybody is told. All switches are on at first. You can also set them under *New expedition*.
@@ -129,7 +142,7 @@ Four more rules have strengths. *Usual* is what every number in this wiki is abo
 | Raids | None, Weak, Usual, Strong | How many raiders come, half as many to half as many again. *None*: no raid and no party comes |
 | Serpents | None, Weak, Usual, Strong | How fast noise calls serpents and rogues, and how hard they bite. *None*: only a ram's horn calls one, and it bites as a weak one does |
 | Manna for a rank | Less, Usual, More | 60 % or 150 % of the manna each [rank](manna-and-ranks.md) takes |
-| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, research, psalms, chariots. Talents stay the same |
+| Goods to build and learn | Less, Usual, More | Half or one and a half times the goods for buildings, raising them, research, psalms, chariots and the [offering](manna-and-ranks.md) for a rank. Talents stay the same |
 
 - Your rank stays when *Manna for a rank* changes. You are then nearer to the next one, or farther from it.
 - Taking a building down gives back what it costs now, but never more than the usual price.

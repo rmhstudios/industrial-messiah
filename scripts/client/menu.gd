@@ -391,7 +391,7 @@ func _tell_where() -> void:
 	if own.state == "here": _where.add_child(UI.signed("upload", "Upload to account", func(): if _safe(await safe.put(own.name)): own.state = safe.state(own.name); go("past", false)))
 	elif own.state != "there": _where.add_child(UI.signed("off", "Remove from account", go.bind("off")))
 static func _date(at: int) -> String: var t := Saves.when(at).capitalize(); return "Today" if not " " in t else t.left(t.rfind(" ")) if ":" in t else t
-const TABLE := [["Played", 74], ["Last here", 108], ["Built", 54], ["Serpents slain", 96], ["Raiders slain", 88], ["Deaths", 50], ["Walked", 66]]
+const TABLE := [["Played", 74], ["Last here", 108], ["Built", 54], ["Serpents beaten", 96], ["Raiders slain", 88], ["Deaths", 50], ["Walked", 66]]
 func _players(l: VBoxContainer, d: Dictionary) -> void:
 	if d.is_empty(): l.add_child(UI.label("What each player did here stands in the next save", 15, UI.DIM)); return
 	var line := func(t: Array, tone: Color, size: int) -> void:

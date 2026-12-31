@@ -1,0 +1,199 @@
+class_name Undo extends Part
+## What each person built, raised or took down last, so that they can take it back. The host keeps the last ten deeds of everybody, in memory only.
+## Nobody gains by it: what is taken back gives what was paid for it, and what is put up again costs what taking it down gave.
+## The person hears `undo`: [their request number, their deeds as [kind, ids, far] with the newest last, ids just taken back or null].
+
+const MOST := 10                   ## deeds of one person
+const REACH := 60.0; const LINE := 170.0   ## metres, as for building
+const SLACK := 4.0                 ## a room is measured by its middle, its pieces stand a little farther
+
+var deeds := {}                    ## peer -> [{kind, seq, far, recs or job, tried}], the newest last
+var _dirty := {}                   ## peers to be told at the next tick: a line is one message, not eighty
+var _told := {}                    ## peer -> what they were last told
+
+# ---------------------------------------------------------------- what is done
+## The deed of this request, a new one for the first thing of it.
+func _deed(p: Sim.P, kind: String, far := REACH) -> Dictionary:
+	if not deeds.has(p.peer): deeds[p.peer] = []
+	var l: Array = deeds[p.peer]; _dirty[p.peer] = true
+	if l and l[-1].seq == p.seq and l[-1].kind == kind: return l[-1]
+	l.append({kind = kind, seq = p.seq, far = far, recs = [], tried = false}); if l.size() > MOST: l.pop_front()
+	return l[-1]
+## `was`: what stood on that tile before, a belt that was replaced or the track under a lamp.
+func built(p: Sim.P, b: Factory.B, cost: Dictionary, line: bool, was: Factory.B) -> void:
+	_deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, paid = {} if s.parts.dev.gratis() else cost.duplicate(), was = _snap(was) if was else null})
+## A belt that was drawn over another way.
+func turned(p: Sim.P, b: Factory.B, was: int, line: bool) -> void: _deed(p, "built", LINE if line else REACH).recs.append({id = b.id, type = b.type, pos = b.pos, turn = [was, b.rot]})
+## A room was paid as one: what was paid is shared among its pieces by their prices, to the last grain.
+func room(p: Sim.P, cost: Dictionary) -> void:
+	var l: Array = deeds.get(p.peer, []); if not l or l[-1].seq != p.seq or s.parts.dev.gratis(): return
+	var recs: Array = l[-1].recs; var prices := recs.map(func(r): return Factory.price(s.fac.all[r.id], s.covenant)); for r in recs: r.paid = {}
+	for k in cost:
+		var sum := 0; for c in prices: sum += c.get(k, 0)
+		var at := 0; var had := 0
+		for i in recs.size():
+			at += prices[i].get(k, 0); var upto: int = cost[k] if i == recs.size() - 1 else cost[k] * at / maxi(sum, 1); if upto > had: recs[i].paid[k] = upto - had
+			had = upto
+## The trowel: rows of [id, was, to, paid, given back, share of its health before].
+func raised(p: Sim.P, rows: Array) -> void: _deed(p, "raised").recs.append_array(rows)
+## A tablet was ordered. `j` is its job in the part `tablets`.
+func laying(p: Sim.P, j: Dictionary) -> void: _deed(p, "tablet").job = j
+## Dismantling: `Sim.take_down`, and what it takes to undo it.
+func dismantle(p: Sim.P, b: Factory.B) -> String:
+	var snap := _snap(b); var roofs := s.fac.shell.values().filter(func(r): return r.def.layer == 1) if b.kind == "shell" and b.def.layer == 2 else []
+	var no := s.take_down(b); if no != "" or s.fac.all.has(snap.id): return no
+	var recs := [snap]; for r: Factory.B in roofs: if not s.fac.all.has(r.id): recs.append(_snap(r))
+	_deed(p, "removed").recs = recs; _track(snap)
+	return no
+## All that it takes to put one up again as it stands now, and what taking it down gives for it.
+func _snap(b: Factory.B) -> Dictionary:
+	var shell := b.kind == "shell"
+	return {id = b.id, type = b.type, pos = b.pos, rot = b.rot, tier = b.tier, hp = b.hp, recipe = b.recipe, filter = b.filter, inv = {} if shell or b.kind in Factory.RAILS else b.inv, out = {} if shell or b.kind in Factory.RAILS else b.out, gave = s.back(Factory.worth(b, s.covenant)), gift = Factory.given(b)}
+## A lamp that comes down leaves a new tile of track: whoever knew the old one knows this one now.
+func _track(snap: Dictionary) -> void:
+	var o := s.fac.at(snap.pos) if snap.type == "beacon" else null; if o == null or o.type != "track": return
+	for l: Array in deeds.values(): for d: Dictionary in l: if d.kind == "built": for r: Dictionary in d.recs: if r.get("was") != null and r.was.type == "track" and r.pos == snap.pos: _moved(r, o.id)
+## The track under a lamp of `r` has another number now.
+func _moved(r: Dictionary, to: int) -> void: var from: int = r.was.id; r.was.id = to; _rename(from, to)
+func _rename(from: int, to: int) -> void:
+	for l: Array in deeds.values(): for d: Dictionary in l: if d.kind != "tablet": for r: Variant in d.recs:
+		if r is Array:
+			if r[0] == from: r[0] = to
+		elif r.id == from: r.id = to
+
+# ---------------------------------------------------------------- taking it back
+func request(p: Sim.P, act: String, _a: Array) -> bool:
+	if act != "undo": return false
+	var gone := []; if p.dead <= 0.0 and not s.parts.games.plays(p): _undo(p, gone)
+	_tell(p, gone); return true
+## The newest deed of which something is left.
+func _undo(p: Sim.P, gone: Array) -> void:
+	var l: Array = deeds.get(p.peer, [])
+	while l:
+		var d: Dictionary = l[-1]
+		if d.kind == "tablet":
+			if _tablet(p, d.job): l.pop_back(); return
+		else:
+			var here := _places(d); if here:
+				if here.any(func(at): return at.distance_to(p.p2()) > d.far + SLACK): s.toast("Too far away", "bad", p.peer); return
+				var r: Array = call("_un" + d.kind, p, d, gone)   # [how many were done, [what could not be, ...]]
+				if r[0] > 0 or r[1]:
+					if r[0] > 0 or d.tried: l.pop_back()
+					else: d.tried = true   # stores may fill and ground may clear: once more, then it is given up
+					if r[1]: s.toast(r[1][0] + (". %d more cannot either" % (r[1].size() - 1) if r[1].size() > 1 else ""), "bad", p.peer)
+					return
+		l.pop_back()
+	s.toast("Nothing to take back", "info", p.peer)
+## Where what is left of a deed is. Empty: there is nothing left of it.
+func _places(d: Dictionary) -> Array:
+	var r := []
+	for q: Variant in d.recs:
+		if d.kind == "removed":
+			if not s.fac.all.has(q.id): r.append((Vector2(q.pos) + Vector2.ONE * Data.BUILDINGS[q.type].size * 0.5) * Data.TILE)
+		elif d.kind == "raised":
+			var b: Factory.B = s.fac.all.get(q[0]); if b and Tiers.at(b.type, b.tier) == q[2]: r.append(b.center())
+		else:
+			var b := _same(q); if b and (not q.has("turn") or b.rot == q.turn[1]): r.append(b.center())
+	return r
+## The building of a record, if it is still there. The trowel may have made a stream another type.
+func _same(r: Dictionary) -> Factory.B:
+	var b: Factory.B = s.fac.all.get(r.id); return b if b and b.pos == r.pos and (b.type == r.type or b.type in Tiers.ROADS and r.type in Tiers.ROADS) else null
+static func _no(type: String, why: String) -> String: return "%s: %s" % [Data.BUILDINGS[type].name, why]
+const POOR := "Not enough materials"
+
+func _unbuilt(p: Sim.P, d: Dictionary, gone: Array) -> Array:
+	var done := 0; var no := []
+	for i in range(d.recs.size() - 1, -1, -1):
+		var r: Dictionary = d.recs[i]; var b := _same(r); if b == null: continue
+		if r.has("turn"):
+			if b.rot == r.turn[1]: s.fac.set_rot(b, r.turn[0]); s._upd(b); done += 1
+			continue
+		var w := s.back(Factory.worth(b, s.covenant)); var hurt := 1.0 - b.hp / b.maxhp; var unchanged: bool = b.type == r.type and b.tier == r.tier
+		var why := held(s.fac, b); if why == "": why = _down(b)
+		if why != "" or s.fac.all.has(r.id):
+			if why != "": no.append(_no(r.type, why))
+			continue
+		if unchanged:   # what was paid instead of what it is worth, worn as for any dismantling
+			for k in w: s.storage[k] -= w[k]
+			var back: Dictionary = r.paid
+			if hurt >= 0.02: var less := Factory.part(back, Data.MEND * hurt); back = back.duplicate(); for k in back: back[k] -= less[k]
+			s.refund(back)
+		done += 1; gone.append(r.id)
+		if r.was == null: continue
+		if r.was.type == "track":
+			var o := s.fac.at(r.pos); if o and o.type == "track": _moved(r, o.id)
+		elif s.fac.at(r.pos) == null: _stand(p, r.was)   # the belt that was replaced, which gave nothing back
+	return [done, no]
+## `Sim.take_down`, and a floor that only meets walls which stood before it and rest on the floor beyond: a room beside another one goes again.
+func _down(b: Factory.B) -> String:
+	if s.fac.held(b) == "": return s.take_down(b)
+	s.refund(s.back(Factory.worth(b, s.covenant))); s._kill_building(b, false); return ""
+## Why this cannot be taken back, or "". Your machine asks the same.
+static func held(fac: Factory, b: Factory.B) -> String:
+	var why := fac.held(b); if why == "" or b.def.layer != 0 or fac.at(b.pos) or fac.piece(b.pos, 1): return why
+	return why if Factory.DIRS.any(func(d): return fac.edge(b.pos, b.pos + d) != null and fac.piece(b.pos + d, 0) == null) else ""
+func _unraised(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
+	var done := []; var no := []
+	for i in range(d.recs.size() - 1, -1, -1):
+		var r: Array = d.recs[i]; var b: Factory.B = s.fac.all.get(r[0]); if b == null or Tiers.at(b.type, b.tier) != r[2]: continue
+		var why := Trowel.why(b, r[1], s.techs); if why == "" and not s.can_afford(r[4]): why = POOR
+		if why != "": no.append(_no(b.type, why)); continue
+		var share := b.hp / b.maxhp; s.pay(r[4]); s.refund(Factory.part_down(r[3], 1.0 - Data.MEND * maxf(0.0, r[5] - share))); s.fac.refit(b, r[1]); done.append([b.id, r[1]])
+		if share > r[5] + 0.001: b.hp = b.maxhp * r[5]; s._upd(b)   # mended since, at the price of the other tier: that is not carried over
+	if done: s.parts.trowel._said(done, p.peer, p.seq)
+	return [done.size(), no]
+func _unremoved(p: Sim.P, d: Dictionary, _gone: Array) -> Array:
+	var done := 0; var no := []; var left: Array = d.recs.filter(func(r): return not s.fac.all.has(r.id)); var more := true
+	while more:   # roofs hang from one another, so go on while any of them finds its hold
+		more = false; no.clear()
+		for r: Dictionary in left.duplicate():
+			var why := _cannot(r); if why != "": no.append(_no(r.type, why)); continue
+			s.pay(r.gave); if r.gift: s.gifts[r.type] -= 1; if s.gifts[r.type] < 1: s.gifts.erase(r.type)
+			var b := _stand(p, r); left.erase(r); done += 1; more = true
+			var short := false
+			for side in ["inv", "out"]:
+				var got := {}
+				for k in r[side]: var n: int = clampi(s.storage.get(k, 0), 0, r[side][k]); short = short or n < r[side][k]; if n > 0: s.storage[k] -= n; got[k] = n
+				if got: b.set(side, got)
+			if short: s.toast("Not all that was in it is in the stores", "info", p.peer)
+	return [done, no]
+func _cannot(r: Dictionary) -> String:
+	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
+	if o and not (r.type == "beacon" and o.type == "track"): return "Something is already here"
+	var why := s.fac.can_place(r.type, r.pos, r.rot); if why != "": return why
+	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
+	return "" if s.can_afford(r.gave) else POOR
+## Puts it up again as it was, under its old number: what was told of it before holds of it again.
+func _stand(p: Sim.P, r: Dictionary) -> Factory.B:
+	var b := s.fac.add(r.type, r.pos, r.rot, r.id)
+	if r.recipe != "": s.fac.set_recipe(b, r.recipe)
+	elif b.kind == "crafter": b.recipe = ""
+	if r.filter != "": s.fac.set_filter(b, r.filter)
+	s.emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); s._clear_ruin(b.type, b.pos, b.rot); s._built(b); s.parts.trowel.set_tier(b, r.tier)
+	if r.hp < b.maxhp: b.hp = r.hp; s._upd(b, p)
+	return b
+## Tablets take themselves back, while there is time. False: there is nothing of it, so the deed before it is meant.
+func _tablet(p: Sim.P, j: Dictionary) -> bool:
+	var t = s.parts.tablets; var coming: Array = t.jobs.filter(func(q): return not q.has("back") and q.name == p.name)
+	if coming and is_same(coming[-1], j): t._back(p); return true
+	var ids: Array = j.get("ids", []); if not ids.any(func(id): return s.fac.all.has(id)) or t.jobs.any(func(q): return q.has("back") and ids and q.ids.has(ids[0])): return false
+	var l: Dictionary = t.last.get(p.name, {})
+	if l and is_same(l.ids, ids) and s.time < l.until + 1.0: t._back(p)
+	else: s.toast("Too late to take the tablet back", "bad", p.peer)
+	return true
+
+# ---------------------------------------------------------------- what they are told
+## Enough for their machine to show it at once: of what was built, the pieces that would go. Deeds of which nothing is left are left out.
+func summary(peer: int) -> Array:
+	var r := []
+	for d: Dictionary in deeds.get(peer, []):
+		if d.kind == "tablet":
+			var j: Dictionary = d.job; if s.parts.has("tablets") and s.parts.tablets.jobs.any(func(q): return is_same(q, j)) or j.ids.any(func(id): return s.fac.all.has(id)): r.append([d.kind, [], d.far])
+		elif _places(d): r.append([d.kind, d.recs.filter(func(q): return d.kind == "built" and not q.has("turn") and _same(q) != null and (q.was == null or q.was.type == "track")).map(func(q): return q.id), d.far])
+	return r
+func _tell(p: Sim.P, gone: Variant = null) -> void:
+	var l := summary(p.peer); _told[p.peer] = l; _dirty.erase(p.peer); s.emit.call("undo", [p.seq, l, gone], p.peer)
+func tick(_dt: float) -> void: for peer in _dirty.keys(): var p: Sim.P = s.players.get(peer); if p: _tell(p)
+## Others take down and raise as well.
+func second() -> void: for peer in deeds: var p: Sim.P = s.players.get(peer); if p and summary(peer) != _told.get(peer, []): _tell(p)
+func left(p: Sim.P) -> void: for d: Dictionary in [deeds, _dirty, _told]: d.erase(p.peer)

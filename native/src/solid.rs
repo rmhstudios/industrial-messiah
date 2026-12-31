@@ -138,7 +138,7 @@ impl Poly {
 
 /// `k`: the column in the model of the cell at the world's 0, 0, and how much further one cell along x and along z is in it. `y`: how high the
 /// model's ground is in its middle, and how much it rises for a metre along x and along z. `x`, `z`: where those of the model go.
-struct Stand { shape: Arc<Shape>, tile: [i32; 2], k: [i32; 3], x: P2, z: P2, y: [f32; 3], mid: P2 }
+struct Stand { shape: Arc<Shape>, under: bool, tile: [i32; 2], k: [i32; 3], x: P2, z: P2, y: [f32; 3], mid: P2 }
 impl Stand {
     fn column(&self, x: i32, z: i32) -> &[Span] { self.shape.column((self.k[0] + (x - self.tile[0] * PER) * self.k[1] + (z - self.tile[1] * PER) * self.k[2]) as usize) }
     /// What of a cell is covered, as it stands in the world.
@@ -188,18 +188,32 @@ impl Space {
     fn shape(&mut self, name: &str, tiles: usize, tris: &[P3]) -> i64 {
         let Some(s) = Shape::new(tiles, tris) else { self.shapes.remove(name); return 0 }; let n = s.count(); self.shapes.insert(name.to_string(), Arc::new(s)); n as i64
     }
+    /// Several at once, on all cores: the squares of a fortress.
+    fn shapes(&mut self, all: &[(String, Vec<P3>)], tiles: usize) -> Vec<i64> {
+        use rayon::prelude::*; let made: Vec<Option<Shape>> = all.par_iter().map(|(_, t)| Shape::new(tiles, t)).collect();
+        all.iter().zip(made).map(|((name, _), s)| match s { Some(s) => { let n = s.count() as i64; self.shapes.insert(name.clone(), Arc::new(s)); n } None => { self.shapes.remove(name); 0 } }).collect()
+    }
     /// xf: where the model's x, y and z go, and its middle. Whoever has one of the tiles already is gone: the game put this one there since.
-    fn put(&mut self, id: i64, name: &str, tile: [i32; 2], tiles: usize, xf: [P3; 4]) -> bool {
+    fn put(&mut self, id: i64, name: &str, tile: [i32; 2], tiles: usize, xf: [P3; 4]) -> bool { self.stand(id, name, tile, tiles, xf, false) }
+    /// The same for what is wider than a building and no building: a fortress. It takes only the free tiles it has something on and drops nobody, and whoever
+    /// is put there later takes the tile from it.
+    fn lay(&mut self, id: i64, name: &str, tile: [i32; 2], tiles: usize, xf: [P3; 4]) -> bool { self.stand(id, name, tile, tiles, xf, true) }
+    fn stand(&mut self, id: i64, name: &str, tile: [i32; 2], tiles: usize, xf: [P3; 4], under: bool) -> bool {
         self.drop_it(id); let Some(shape) = self.shapes.get(name) else { return false }; let n = shape.n as i32;
         if n != tiles as i32 * PER || tile.iter().any(|t| t.unsigned_abs() > 100_000) || !xf.iter().all(|c| sane(c)) { return false; }
         // the model's x lies along one of the world's, the model's z along the other
         let x: [i32; 2] = if xf[0][0].abs() >= xf[0][2].abs() { [if xf[0][0] < 0.0 { -1 } else { 1 }, 0] } else { [0, if xf[0][2] < 0.0 { -1 } else { 1 }] };
         let z: [i32; 2] = if x[0] != 0 { [0, if xf[2][2] < 0.0 { -1 } else { 1 }] } else { [if xf[2][0] < 0.0 { -1 } else { 1 }, 0] };
         let first = |a: [i32; 2]| if a[0] + a[1] < 0 { n - 1 } else { 0 }; let rise = |i: usize| x[i] as f32 * xf[0][1] + z[i] as f32 * xf[2][1];
-        let s = Stand { shape: shape.clone(), tile, x: x.map(|v| v as f32), z: z.map(|v| v as f32), k: [first(x) + first(z) * n, x[0] + z[0] * n, x[1] + z[1] * n], y: [xf[3][1], rise(0), rise(1)], mid: [tile[0] as f32 * 2.0 + tiles as f32, tile[1] as f32 * 2.0 + tiles as f32] };
-        for t in s.tiles() { if let Some(&o) = self.tiles.get(&t) { self.drop_it(o); } self.tiles.insert(t, id); } self.all.insert(id, s); true
+        let s = Stand { shape: shape.clone(), under, tile, x: x.map(|v| v as f32), z: z.map(|v| v as f32), k: [first(x) + first(z) * n, x[0] + z[0] * n, x[1] + z[1] * n], y: [xf[3][1], rise(0), rise(1)], mid: [tile[0] as f32 * 2.0 + tiles as f32, tile[1] as f32 * 2.0 + tiles as f32] };
+        for t in s.tiles() {
+            let o = self.tiles.get(&t).copied(); let theirs = o.is_some_and(|o| !self.all[&o].under);
+            if under { if theirs || !(0..PER * PER).any(|k| !s.column(t.0 * PER + k % PER, t.1 * PER + k / PER).is_empty()) { continue; } } else if let (Some(o), true) = (o, theirs) { self.drop_it(o); }
+            self.tiles.insert(t, id);
+        }
+        self.all.insert(id, s); true
     }
-    fn drop_it(&mut self, id: i64) { if let Some(s) = self.all.remove(&id) { for t in s.tiles() { self.tiles.remove(&t); } } }
+    fn drop_it(&mut self, id: i64) { if let Some(s) = self.all.remove(&id) { for t in s.tiles() { if self.tiles.get(&t) == Some(&id) { self.tiles.remove(&t); } } } }
     fn wipe(&mut self) { self.all.clear(); self.tiles.clear(); }
     fn at(&self, tx: i32, tz: i32) -> Option<&Stand> { self.all.get(self.tiles.get(&(tx, tz))?) }
     /// Every column up to r cells around a place that has something in it: where it is counted from the first one, whose it is, its spans, and what to add to them.
@@ -316,10 +330,17 @@ impl NativeSolid {
     /// Makes the shape of a model for a square of `size` tiles: three points a triangle, y up, its middle at 0, 0. Says how many cells of the square
     /// are solid at any height. 0: nothing to collide with, and then nothing is kept.
     #[func] fn shape(&mut self, name: GString, size: i64, tris: PackedVector3Array) -> i64 { let t: Vec<P3> = tris.as_slice().iter().map(|v| p3(*v)).collect(); self.s.shape(&name.to_string(), size.clamp(0, 99) as usize, &t) }
+    /// `shape` for several at once, the triangles of each in `tris`.
+    #[func] fn shapes(&mut self, names: PackedStringArray, size: i64, tris: Array<PackedVector3Array>) -> PackedInt64Array {
+        let all: Vec<(String, Vec<P3>)> = names.as_slice().iter().zip(tris.iter_shared()).map(|(n, t)| (n.to_string(), t.as_slice().iter().map(|v| p3(*v)).collect())).collect();
+        PackedInt64Array::from(&self.s.shapes(&all, size.clamp(0, 99) as usize)[..])
+    }
     /// Takes over all shapes of another one, without a copy.
     #[func] fn share(&mut self, other: Gd<NativeSolid>) { if other.instance_id() != self.base().instance_id() { for (k, v) in &other.bind().s.shapes { self.s.shapes.insert(k.clone(), v.clone()); } } }
     /// Stands a building there or moves it. tile: the one with the lowest x and y. False without a shape for it, and then it is nowhere.
     #[func] fn put(&mut self, id: i64, name: GString, tile: Vector2i, size: i64, xf: Transform3D) -> bool { self.s.put(id, &name.to_string(), [tile.x, tile.y], size.clamp(0, 99) as usize, [p3(xf.basis.col_a()), p3(xf.basis.col_b()), p3(xf.basis.col_c()), p3(xf.origin)]) }
+    /// `put` for what is no building and wider than one, see `Space::lay`.
+    #[func] fn lay(&mut self, id: i64, name: GString, tile: Vector2i, size: i64, xf: Transform3D) -> bool { self.s.lay(id, &name.to_string(), [tile.x, tile.y], size.clamp(0, 99) as usize, [p3(xf.basis.col_a()), p3(xf.basis.col_b()), p3(xf.basis.col_c()), p3(xf.origin)]) }
     #[func] fn drop_it(&mut self, id: i64) { self.s.drop_it(id); }
     #[func] fn wipe(&mut self) { self.s.wipe(); }
     /// x: the highest top under the feet that is not above p.y + step, -INF for none. y: 1 when a body cannot stand there.
@@ -508,6 +529,14 @@ mod tests {
         assert!(!s.put(1, "none", [0, 0], 1, FLAT) && !s.put(1, "a", [0, 0], 3, FLAT)); assert!(s.put(1, "a", [0, 0], 2, FLAT)); assert!(on(&s, 2.0)); assert!(s.put(1, "a", [5, 0], 2, FLAT)); assert!(!on(&s, 2.0) && on(&s, 12.0)); assert_eq!(s.tiles.len(), 4);
         assert!(s.put(1, "a", [6, 0], 2, FLAT)); assert_eq!(s.tiles.len(), 4, "over itself"); assert!(s.put(2, "b", [6, 0], 1, FLAT)); assert_eq!((s.tiles.len(), s.all.len()), (1, 1), "the new one has the tile"); s.drop_it(1); assert!(on(&s, 13.0)); s.drop_it(2); s.drop_it(2); assert!(s.tiles.is_empty());
         s.put(3, "b", [0, 0], 1, FLAT); assert!(!s.put(3, "none", [0, 0], 1, FLAT)); assert!(s.all.is_empty()); s.put(3, "b", [0, 0], 1, FLAT); s.wipe(); assert!(s.all.is_empty() && s.tiles.is_empty() && !s.shapes.is_empty());
+    }
+    #[test]
+    fn ground_under_buildings() {
+        let mut s = Space::default(); s.shape("fort", 4, &cuboid([-3.8, 0.0, -0.3], [3.8, 3.0, 0.3])); s.shape("b", 1, &cuboid([-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]));
+        assert!(s.put(1, "b", [-2, -1], 1, FLAT) && s.lay(-1, "fort", [-2, -2], 4, FLAT)); assert_eq!(s.ground([-3.0, 0.0, -1.0], STEP).0, f32::NEG_INFINITY); assert!(s.all.len() == 2 && s.tiles[&(-2, -1)] == 1, "the building keeps its tile");
+        assert!(!s.tiles.contains_key(&(0, -2)), "and nothing is taken where nothing stands"); assert!(s.ground([1.0, 0.0, 0.1], STEP).1);
+        assert!(s.put(2, "b", [0, 0], 1, FLAT)); assert!(s.all.len() == 3 && s.ground([2.0, 0.0, -0.2], STEP).1, "a building takes a tile, not the whole");
+        s.drop_it(-1); assert!(s.all.len() == 2 && s.tiles.len() == 2 && !s.ground([3.5, 0.0, -0.2], STEP).1);
     }
     #[test]
     fn walks_at_random() {

@@ -61,7 +61,7 @@ static func house(life: float) -> int: return roundi(10.0 * (1.0 - (1.0 - D.pilg
 func _count(say := true) -> void:
 	var l: Array = s.fac.of("shrine"); if l.is_empty(): return
 	var n := pilgrims(); if n + s.parts.multitude.home != s._pil: s._count_buildings()
-	if n < l.size() * 10 and say and not away: away = true; s.toast("Some pilgrims stay away from withered land. An olive grove near the shrine brings them back")
+	if n < l.size() * 10 and say and not away: away = true; s.toast("Pilgrims shun withered land. Plant olives by the shrine")
 
 # ---------------------------------------------------------------- thorns
 ## Which thorns a blow from `at` towards `way` clears: in reach and before you, nearest first. thorns: [[id, middle of its stream]]. Whoever strikes decides it.
@@ -77,7 +77,7 @@ func second() -> void:
 		var id := _dry[_rng.randi() % _dry.size()]; if thorns.has(id): continue
 		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
 		_thorn(id); s.emit.call("thorns", [PackedInt32Array([id]), PackedInt32Array()], 0)
-		if not told: told = true; s.toast("Thorns grow over your streams. One blow clears them", "info", 0, s.fac.all[id].center() if s.fac.all.has(id) else Vector2.INF)
+		if not told: told = true; s.toast("Thorns on your streams. One blow clears them", "info", 0, s.fac.all[id].center() if s.fac.all.has(id) else Vector2.INF)
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
@@ -85,6 +85,8 @@ func _balms() -> PackedFloat32Array:
 	var l := s.fac.of("repair"); if l == _had: return _by
 	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
 	return _by
+## A balm reaches further than it did, see Trowel.
+func forget_balms() -> void: _had = []
 ## Streams that thorns may grow over: all of them, or one part of a round.
 func _streams(part := 0, of := 1) -> PackedInt32Array: return s.fac.nat.dry_streams(nat, D.dry, part, of)
 func _thorn(id: int) -> void: thorns[id] = true; s.fac.hinder(id, "thorn", D.thorn.pace)

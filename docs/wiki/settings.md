@@ -1,7 +1,11 @@
-<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
+<!-- from: scripts/client/settings.gd scripts/client/sfx.gd scripts/client/features/captions.gd scripts/client/hud.gd scripts/client/keys_page.gd scripts/saves.gd scripts/sim/parts/tally.gd scripts/update.gd scripts/core.gd scripts/news.gd -->
 # Settings and saves
 
 Settings are in the title menu and the pause menu and are kept at once. This page also tells how worlds are saved, how you get an earlier one back, and how the game updates itself.
+
+## Keys and buttons
+
+*Settings*, *Keys* changes which key or controller button does what. See [Controls](controls.md#changing-keys-and-buttons).
 
 ## The menu in a world
 
@@ -26,7 +30,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 
 ## All settings
 
-The page *Keys* is told of under [Controls](controls.md#change-a-key).
+The page *Keys* is told of under [Controls](controls.md#changing-keys-and-buttons).
 
 *Low latency* only shows with a graphics card that has it: NVIDIA on Windows and Linux, AMD on Windows.
 
@@ -72,6 +76,7 @@ The page *Keys* is told of under [Controls](controls.md#change-a-key).
 | World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
+| Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
 | Controls | **Mouse sensitivity** |  |
@@ -84,6 +89,8 @@ The page *Keys* is told of under [Controls](controls.md#change-a-key).
 | Controls | **Vibration** |  |
 | Controls | **Button labels** |  |
 | Game | **Pranks** | Friends may carry you, throw you and worse. Off: nobody can, and you cannot either. |
+| Game | **Entrance scenes** |  |
+| Game | **Blades** | Friends may fight you, and you them. |
 | Game | **Discord status** |  |
 | Game | **Automatic updates** | 300 to 450 MB each. A new version takes over with the next start. |
 | Game | **Camera shake** |  |

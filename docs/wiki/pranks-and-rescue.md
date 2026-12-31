@@ -25,6 +25,10 @@ You can carry friends, throw them, sell them and hang bells on them. You can als
 
 The jawbone is made at the carpenter's shop. It reaches 3 m. A friend you strike flies off and loses no health. The same friend cannot be struck again for 5 seconds. A guard raised at the last moment turns the blow on the striker. For raiders see [Combat](combat.md).
 
+### Claws
+
+The [great eagle](birds.md#the-claws-of-the-eagle) seizes friends and drops them somewhere else. They fall unhurt. **E** lets go of the claws. Everybody reads who bore whom away.
+
 ### Golden bells
 
 <img src="../../assets/icons/gear_bells.png" width="48" alt="">
@@ -39,7 +43,7 @@ On open ground 90 seconds of ringing steps call a [serpent](serpents.md) to the 
 
 ### Rest between pranks
 
-After a prank nobody can lift or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace. In a game of the seventh day it is never longer than 6 seconds.
+After a prank nobody can lift, seize or strike you for 6 seconds. Each further prank doubles this, up to 96 seconds. It is forgotten after 60 seconds of peace. In a game of the seventh day it is never longer than 6 seconds.
 
 ### Opting out
 
@@ -58,9 +62,8 @@ Inside nothing else can hurt you, and you keep your pack. Friends see where you 
 
 | How to get somebody out | |
 |---|---|
-| Wound the serpent | 80 damage in all, or kill it |
+| Wound the serpent | 80 damage in all, or put it to flight |
 | Sound a ram's horn | Within 60 m of it, not on the day of rest |
-| Ride it | Hold **C** for 2 seconds |
 | Wait | After 50 seconds it lets go by itself on dry rock |
 
 If everybody alive is inside, it lets go after 8 seconds. You can strike the wall with the left mouse button. Friends see it, but it does not free you. For 4 seconds after you are out no serpent can hurt you.

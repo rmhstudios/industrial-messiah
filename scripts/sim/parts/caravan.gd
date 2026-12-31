@@ -2,7 +2,7 @@ class_name Caravan extends Part
 ## Merchants camped somewhere in the garden. Whoever brings them a sample of one thing raises its price, and they move on. Never the same
 ## thing twice in a row, or a crew could live off one. The numbers are `Data.CARAVAN`.
 
-const C := Data.CARAVAN; const SLACK := 2.0; const TRIES := 200; const GIVE_UP := 6000   ## SLACK: metres more than the client allows itself, for it is a moment ahead. TRIES: places looked at in a second, GIVE_UP: in all, before it begins anew
+const C := Data.CARAVAN; const SLACK := 2.0; const TRIES := 200; const GIVE_UP := 6000   ## SLACK: metres more than the client allows itself, for it is a moment ahead. TRIES: places looked at in a second, GIVE_UP: after so many the place they left will do again
 var at := Vector2.INF              ## where they are, INF: nowhere
 var last := ""                     ## the item they had last
 var camps := 0                     ## how many there have been
@@ -17,19 +17,19 @@ static func lifted(price: float, value: float, cost: float, people: int) -> floa
 static func pick(pack: Dictionary, last_: String, value: Callable, price: Callable, cost: float, people: int) -> String:
 	var best := ""; var most := 0.0001
 	for k: String in pack:
-		if k == last_ or pack[k] < C.sample or not Data.ITEMS.has(k): continue
+		if k == last_ or pack[k] < C.sample or not Data.ITEMS.has(k) or k in Data.SPOILS: continue
 		var now: float = price.call(k); var gain: float = (lifted(now, value.call(k), cost, people) - now) * float(Data.ITEMS[k].depth); if gain > most: most = gain; best = k
 	return best
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act == "sample" and a and a[0] is String: _sample(p, a[0])
 	return act == "sample"
 func _sample(p: Sim.P, k: String) -> void:
-	if not at.is_finite() or not Data.ITEMS.has(k) or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
+	if not at.is_finite() or not Data.ITEMS.has(k) or k in Data.SPOILS or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
 	var now := s.price(k); var to := lifted(now, s.value(k), s.cost_mul(), s.players.size())
 	if to <= now * 1.0001: s.toast("It cannot sell for more", "bad", p.peer); return
 	p.pack[k] -= C.sample; if p.pack[k] <= 0: p.pack.erase(k)
 	s.glut[k] = s.glut.get(k, 0.0) - s.depth(k) * log(to / now); last = k
-	s.toast("%s gave the merchants a sample. %s: ◎ %.2f, now ◎ %.2f" % [p.name, Data.ITEMS[k].name, now, to], "good"); s.happen("sample", p.name, [k]); _go()
+	s.toast("%s sampled %s: ◎ %.2f → %.2f" % [p.name, Data.ITEMS[k].name, now, to], "good"); s.happen("sample", p.name, [k]); _go()
 
 # ---------------------------------------------------------------- where they are
 func second() -> void:
@@ -38,17 +38,17 @@ func second() -> void:
 func _lift() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF; _next = 0
 func _pitch(q: Vector2) -> void: at = q; _bare = [q, C.room, "The merchants are camped here"]; s.fac.keep_out.append(_bare)
 func _go() -> void: _from = at; _lift(); _look()
-## So many places at a time. In most worlds the first lot has one.
+## So many places at a time, one lot a second. Flat rock that nobody holds is rare, about one place in two thousand, so it goes on looking ever closer.
 func _look() -> void:
 	var h := s.home()
 	for i in TRIES:
 		var k := _next + camps * 131 + s.seed % 4096; _next += 1
 		var q := h + Vector2.from_angle(k * 2.399963) * lerpf(C.near, C.far, fposmod(k * 0.7548777, 1.0)); if not _good(q): continue
-		if camps == 0: s.toast("Merchants are camped in the garden. Bring them %d of one thing, and its price rises" % C.sample, "info", 0, q)
+		if camps == 0: s.toast("Merchants are here: %d of one thing lifts its price" % C.sample, "info", 0, q)
 		camps += 1; _pitch(q); return
-	if _next >= GIVE_UP: _next = 0; _from = Vector2.INF
+	if _next % GIVE_UP == 0: _from = Vector2.INF
 func _good(q: Vector2) -> bool:
-	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q): return false
+	if not s.terrain.is_rock(q.x, q.y) or maxf(absf(q.x), absf(q.y)) > Data.WORLD * 0.5 - 60.0 or _from.is_finite() and q.distance_to(_from) < C.apart or s.fac.kept(q) or s.parts.strongholds.near(q, Data.HELD.merchants): return false
 	var lo := INF; var hi := -INF
 	for i in 9:
 		var o := q + (Vector2.from_angle(i * TAU / 8.0) * 5.0 if i else Vector2.ZERO); var y := s.terrain.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y)

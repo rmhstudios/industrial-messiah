@@ -82,7 +82,10 @@ Everybody needs the same version of the game. It [updates itself](settings.md#up
 | This crew has a password | Type it below the address |
 | This crew is full | 8 players are in |
 | Gardens of others cannot be joined at the moment | The service of RMH Studios that connects players is off. Your own worlds work |
-| No way was found to the host of that garden | The two computers could not be connected. Try again |
+| The server that connects players does not answer | The service of RMH Studios is off, or your router or firewall blocks UDP ports 24600 to 25000. If nobody can join, it is the service. Try another network, or play [on your own network](#without-an-account) |
+| Nobody can join: the server that connects players does not answer | The same, said to whoever hosts. Playing alone works |
+| The host of that garden has no line to the server that connects players | It is the host's router or firewall that blocks these ports |
+| The host of that garden does not answer | The host's game or line has just broken off. Try again |
 | That garden is changing hands | Another computer is taking it over. Try again in a moment |
 | The owner of this garden has shut you out | It holds for this world only |
 | You and the host both have the same version, but not the same build of it | Both should get the newest one |

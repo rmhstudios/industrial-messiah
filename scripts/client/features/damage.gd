@@ -140,21 +140,21 @@ func _card(dt: float) -> void:
 static func _cross(m: Control, r: float) -> void:
 	for q in [[5.0, UI.INK], [2.4, UI.BAD]]:
 		for d: Vector2 in [Vector2(r, r), Vector2(r, -r)]: m.draw_line(-d, d, q[1], q[0], true)
-## Marks in the map's own measure, one for all that lie within GROUP pixels: [place, how many].
-func grouped(to_map: Callable, zoom: float) -> Array:
-	if _marks_of == [_ver, zoom]: return _marks
+## One mark for all that lie within GROUP pixels: [place, how many]. k: how long a metre is on the map.
+func grouped(k: float) -> Array:
+	if _marks_of == [_ver, k]: return _marks
 	var by := {}
 	for r: Array in rows.values():
-		var p: Vector2 = to_map.call(r[5]); var c := Vector2i((p * zoom / GROUP).floor())
+		var p: Vector2 = r[5]; var c := Vector2i((p * k / GROUP).floor())
 		var g: Array = by.get_or_add(c, [Vector2.ZERO, 0]); g[0] += p; g[1] += 1
-	_marks = by.values().map(func(g): return [g[0] / g[1], g[1]]); _marks_of = [_ver, zoom]; return _marks
-func on_map(m: Control, to_map: Callable, _k: float) -> void:
+	_marks = by.values().map(func(g): return [g[0] / g[1], g[1]]); _marks_of = [_ver, k]; return _marks
+func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if rows.is_empty(): return
-	var zoom: float = w.hud.map_zoom; var zero: Vector2 = Vector2(300, 300) - w.hud.map_at * zoom; var fo := UI.font("body", 700)
-	for g: Array in grouped(to_map, zoom):
-		m.draw_set_transform(zero + g[0] * zoom, 0.0, Vector2.ONE); _cross(m, 5.0)
+	var fo := UI.font("body", 700)
+	for g: Array in grouped(k):
+		m.draw_set_transform(to_map.call(g[0])); _cross(m, 5.0)
 		if g[1] > 1: m.draw_string_outline(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(UI.INK, 0.9)); m.draw_string(fo, Vector2(6, 9), str(g[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UI.BONE)
-	m.draw_set_transform(zero, 0.0, Vector2.ONE * zoom)
+	Chart.done(m)
 func _count_broken() -> int:
 	var n := rows.size(); for b: Factory.B in w.fac.all.values(): n += int(hurt(b))
 	return n

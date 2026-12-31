@@ -614,6 +614,7 @@ func put_at(v: Vector2) -> void: w.player.pos = w.terrain.at(v); w.player.vel = 
 func add(type: String, at: Vector2i) -> void: Net.sim.storage.plate = 500; Net.sim.storage.gear = 500; Net.send("build", [type, at, 0])
 func status() -> bool:
 	var s := Net.sim; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; var erg := Data.erg_center(0); var deep: Vector2 = w.terrain.deeps[0]; make_room(s)
+	await until(func(): return s.players.size() > 1, 60.0)   # the friend may need long to load, and has to be here while there is something to show
 	await says("Just landed, no roof yet")
 	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
 	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
@@ -646,6 +647,7 @@ func status() -> bool:
 	# ranks: on the way, and beyond the last one
 	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Keeper of Eden 7, 39 % to the next step" or Discord.it.activity().state == "Keeper of Eden 7, 40 % to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
 	await until(func(): return s.players.size() == 1, 20.0); await wait(6.0)   # the pipe is slower than this bot
+	for i in 40: if Discord.it._n < 8: s.spice.nat.extracted *= 1.05; await wait(1.0)   # a quick run has said too little to show that it keeps to five in 20 s
 	return _missed == 0
 
 ## Is a giant carried smoothly? Writes down hull, crane and camera in every frame of a whole flight, and looks for jerks: changes of

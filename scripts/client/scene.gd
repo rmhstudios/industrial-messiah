@@ -51,8 +51,22 @@ func _quiet(far: float) -> bool:
 	for e: Dictionary in w.ents.view.values():
 		if e.kind == "worm" and e.get("sub", "") != "young" and e.get("state", "") in ["approach", "emerge"]:
 			for q: int in w.ents.people: var a: Dictionary = w.ents.people[q]; if a.has("at") and Vector2(a.at.x, a.at.z).distance_to(e.pos) < 80.0: return false
-		if e.kind == "enemy" and not e.get("sub", "") in Keeps.IDS and e.pos.distance_to(p.p2()) < far and KeepWalls.clear(w.terrain, p.pos, e.pos): return false
+		if e.kind == "enemy" and not e.get("sub", "") in Keeps.IDS and e.pos.distance_to(p.p2()) < far and KeepWalls.clear(w.terrain, p.pos, e.pos) and not _asleep(e): return false
 	return true
+
+## A keep's own garrison that is after nobody: one of its house, standing idle on a post of its map, see KeepRules. Whoever has someone to go for has left
+## it or is winding up. A shooter stands where he is: he is after you if, as the host judges it, his chamber goes for whoever is where you are.
+func _asleep(e: Dictionary) -> bool:
+	if not e.get("state", "") in ["walk", "idle"]: return false
+	var id := Keeps.here(w.terrain, e.pos); if id == "" or int(e.get("house", -1)) != Keeps.IDS.find(id): return false
+	var of := KeepRules.plan(id); var on := func(t: Vector2i) -> bool: return KeepRules.spot(w.terrain, id, t).distance_to(e.pos) < 1.5
+	var c := -1
+	for q: Dictionary in [of.posts, of.shots]:
+		for n: int in q: if q[n].any(on): c = n
+	for q: Array in of.keepers: if on.call(q[1]): c = q[0]
+	if c < 0: return false
+	var me := w.player.p2(); var far: float = Data.ENEMIES[e.sub].range; if far <= 6.0 or e.pos.distance_to(me) >= far: return true
+	var r := KeepRules.room(w.terrain, id, me); return r != c and not of.near.get(c, {}).has(r)
 
 ## The scene `name_` in the frame `at_`, where a keep stands in its place. folk: [the captain], else he is looked for. False: not now.
 func begin(name_: String, at_: Transform3D, folk: Array = []) -> bool:

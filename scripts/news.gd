@@ -1,12 +1,14 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first.
-## What players should hear of goes to the end of the row "next", each on a line of its own. That row always stays on top, and a release does not touch it:
-## when a game is built, tools/ci/news.py sorts what is in it into the versions it came out with. What is in none yet is called "latest" in the pre-release.
+## What players should hear of goes into the row "next", each on a line of its own and in its place by the alphabet: at the end every new one would be in the
+## way of the others. That row always stays on top, and a release does not touch it: when a game is built, tools/ci/news.py sorts what is in it into the versions
+## it came out with. What is in none yet is called "latest" in the pre-release.
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

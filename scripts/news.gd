@@ -7,6 +7,8 @@ const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
 	["next", [
+		["A free camera over your base", "Tab lets you fly over it with W A S D while the mouse points, builds and takes down. Hold the right mouse button to turn the view."],
+		["Tablets are carved and laid from up there", "A short press of the right mouse button still ends it."],
 		["Choose your own keys", "Settings, Keys. Every hint on screen follows them."],
 		["A short menu", "Invite friends, Your likeness and World rules are under Crew. Beasts, Chronicles and Tablets are in the Journal."],
 		["A faster stream costs only the difference", "Drawn over an old one, that one counts towards the price."],
@@ -22,6 +24,10 @@ const ALL := [
 		["Machines keep nothing back", "Choose another recipe or take one down, and all that was in it is in your stores, however full they are."],
 		["Watchmen fall one at a time", "A single blow or dart used to strike every watchman near the raider."],
 		["Two may press Deliver at once", "The second press used to fill the next contract in the list."],
+		["Line up your goals", "Research, buildings and vehicles, up to 8. The next one moves up by itself."],
+		["Goods that are not for sale", "Type how many to keep, and \"All\" in the market stops there. What your goals take is kept as well."],
+		["Contracts in parts", "Deliver what you have, as often as you like. The house pays once the order is full."],
+		["A wellhouse leaves any number", "Type it beside the quick choices."],
 	]],
 	["0.5.7", [
 		["Full stores cost you nothing", "What does not fit when you unload by hand stays in your pack."],

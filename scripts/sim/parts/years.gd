@@ -15,7 +15,7 @@ var _woke := {}                    ## peer -> seconds until they remember what t
 
 # ---------------------------------------------------------------- what it does to a price
 static func times(phase_: String) -> float: return C.fat if phase_ == "fat" else C.lean if phase_ == "lean" else 1.0
-func tide(item: String) -> float: return times(phase) if item in goods else 1.0
+func season(item: String) -> float: return times(phase) if item in goods else 1.0
 ## The more people there are, the more they could bring, and the less it takes of each.
 static func buys(people: int) -> float: return C.thin / pow(maxi(1, people), C.crowd)
 func deep(item: String) -> float: return thin if phase == "lean" and item in goods else 1.0

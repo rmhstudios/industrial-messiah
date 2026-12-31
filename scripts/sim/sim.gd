@@ -273,10 +273,10 @@ func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_m
 ## What one is worth while nobody has sold any.
 func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
 ## How many times its value is paid just now, see the part `years`.
-func tide(item: String) -> float: return parts.years.tide(item)
-func price(item: String) -> float: return value(item) * tide(item) * exp(-glut.get(item, 0.0) / depth(item))
+func season(item: String) -> float: return parts.years.season(item)
+func price(item: String) -> float: return value(item) * season(item) * exp(-glut.get(item, 0.0) / depth(item))
 func market_sell(item: String, n: int) -> float:
-	var d := depth(item); var g: float = glut.get(item, 0.0); var v := value(item) * tide(item)
+	var d := depth(item); var g: float = glut.get(item, 0.0); var v := value(item) * season(item)
 	var gain := v * d * (exp(-g / d) - exp(-(g + n) / d))
 	glut[item] = g + n; credits += gain; stats.earned = stats.get("earned", 0.0) + gain; stats.sold = stats.get("sold", 0) + n
 	return gain

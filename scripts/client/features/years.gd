@@ -22,7 +22,7 @@ func on(m: String, d: Variant) -> bool:
 
 # ---------------------------------------------------------------- what it does to a price
 func moved(item: String) -> bool: return WORDS.has(phase) and item in goods
-func tide(item: String) -> float: return Years.times(phase) if moved(item) else 1.0
+func season(item: String) -> float: return Years.times(phase) if moved(item) else 1.0
 ## How much less of it the market takes, as Years.deep.
 func deep(item: String) -> float: return thin if phase == "lean" and item in goods else 1.0
 ## The word for a row of the market, "" for any other good. Not while it is only dreamed of: that is for the crew to find out.

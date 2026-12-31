@@ -25,7 +25,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return act == "sample"
 func _sample(p: Sim.P, k: String) -> void:
 	if not at.is_finite() or not Data.ITEMS.has(k) or k in Data.SPOILS or k == last or p.dead > 0.0 or p.on != 0 or not s.afoot(p) or p.p2().distance_to(at) > C.reach + SLACK or p.pack.get(k, 0) < C.sample: return
-	var now := s.price(k); var to := lifted(now, s.value(k) * minf(1.0, s.tide(k)), s.cost_mul(), s.players.size())
+	var now := s.price(k); var to := lifted(now, s.value(k) * minf(1.0, s.season(k)), s.cost_mul(), s.players.size())
 	if to <= now * 1.0001: s.toast("It cannot sell for more", "bad", p.peer); return
 	p.pack[k] -= C.sample; if p.pack[k] <= 0: p.pack.erase(k)
 	s.glut[k] = s.glut.get(k, 0.0) - s.depth(k) * log(to / now); last = k

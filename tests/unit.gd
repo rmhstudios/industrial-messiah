@@ -272,8 +272,8 @@ func test_years_waking() -> void:
 	var g := dreamers(["A"]); ok(g.parts.years._dice().randi() == g.parts.years._dice().randi(), "no luck in it")
 ## What was sold before the famine begins or ends weighs on the price as before, and a strange number does no harm.
 func test_years_depth() -> void:
-	var C := Data.YEARS; var s := dreamers(["A"]); var y: Years = s.parts.years; y.dream(s.players[1]); y._next(); var k: String = y.goods[0]; s.market_sell(k, int(s.depth(k))); var part := s.price(k) / s.tide(k)
-	y._next(); ok(y.phase == "lean" and is_equal_approx(s.price(k) / s.tide(k), part), "into the famine"); var d := s.depth(k); s.join(2, "B"); ok(s.depth(k) == d, "who comes meanwhile changes nothing"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.price(k), s.price(k)) and is_equal_approx(t.depth(k), d), "nor does a save")
+	var C := Data.YEARS; var s := dreamers(["A"]); var y: Years = s.parts.years; y.dream(s.players[1]); y._next(); var k: String = y.goods[0]; s.market_sell(k, int(s.depth(k))); var part := s.price(k) / s.season(k)
+	y._next(); ok(y.phase == "lean" and is_equal_approx(s.price(k) / s.season(k), part), "into the famine"); var d := s.depth(k); s.join(2, "B"); ok(s.depth(k) == d, "who comes meanwhile changes nothing"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(t.price(k), s.price(k)) and is_equal_approx(t.depth(k), d), "nor does a save")
 	y._next(); ok(y.phase == "" and is_equal_approx(s.price(k), part) and y.thin == 1.0, "and out of it"); for n in [NAN, 0, -1.0, 9.0, "x"]: t.parts.years.take(t.parts.years.keep().merged({thin = n}, true)); ok(t.parts.years.thin > 0.0 and t.parts.years.thin <= C.thin, "thin %s" % n)
 func test_years_words() -> void:
 	for k in Verses.DREAMS: ok(Data.ITEMS.has(k) and Verses.DREAMS[k].size() >= 2, k)

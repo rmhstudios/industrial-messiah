@@ -24,7 +24,7 @@
 - Part and feature `years`, `class_name Years`. `phase`: `""`, `"told"`, `"fat"`, `"lean"`. `left`: seconds of it. `wait`: seconds until a dream may come. `goods`, `signs` (a riddle for each), `who`
 - `state()`: `{}`, `{sleep = true}` while a dream waits, else `{phase, left, who, goods, signs}`
 - To the dreamer: message `dream`, `[goods, signs]`
-- `Sim.tide(item)`: 1, or what the years make of it. `price = value * tide * exp(-glut / depth)`, and `market_sell` alike. `World.tide(item)` says the same. `slow_state().price` always holds the goods of fat and lean years
+- `Sim.season(item)`: 1, or what the years make of it. `price = value * season * exp(-glut / depth)`, and `market_sell` alike. `World.season(item)` says the same. `slow_state().price` always holds the goods of fat and lean years
 - `Years.slept(p)`: called by `bed` and `deck_bed`
 
 ## Edge cases

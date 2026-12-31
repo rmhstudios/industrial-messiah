@@ -39,9 +39,9 @@ func _lie(q: Vector2) -> Transform3D:
 
 # ---------------------------------------------------------------- the sample
 func here() -> bool: return at.is_finite() and stands == at and _given <= 0.0 and w.player.p2().distance_to(at) <= C.reach
-func price(k: String) -> float: return w.st.price.get(k, w.value(k) * w.tide(k))
+func price(k: String) -> float: return w.st.price.get(k, w.value(k) * w.season(k))
 ## In fat years they lift a price above what is paid then, not above what it is worth, see `Caravan`.
-func worth(k: String) -> float: return w.value(k) * minf(1.0, w.tide(k))
+func worth(k: String) -> float: return w.value(k) * minf(1.0, w.season(k))
 func _cost() -> float: return float(Data.CREWS[w.crew].cost)
 func pick() -> String: return Caravan.pick(w.my_stat()[3], last, worth, price, _cost(), w.st.players.size())
 func aim(o: Vector3, dir: Vector3) -> Dictionary:

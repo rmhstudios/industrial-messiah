@@ -22,7 +22,7 @@ WORDS = dict(sign_in='Sign in', not_found='There is no such garden', password_ne
 class Site:
     LEASE = 30; HEARD = 13
     def __init__(s, port, ttl=3600):
-        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.room = {}, False, False, 0, 1000; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
+        s.codes, s.access, s.refresh, s.worlds, s.log, s.puts, s.answers, s.lock = {}, {}, {}, {}, [], [], [], threading.RLock(); s.kept, s.gone, s.spoil, s.slow, s.hold, s.room = {}, False, False, 0, 0, 1000; s.ttl = ttl; s.down = False; s.ports, s.routes, s.ships = {}, set(), {}; s.secret = secrets.token_hex(16); s.renewed = 0
         s.users = {n.lower(): dict(id='u_' + n.lower(), name=n, handle=n.lower(), who=hashlib.sha256(n.encode()).hexdigest()[:16]) for n in ['Adam', 'Eve', 'Seth', 'Enoch']}
         s.crossing = RealCrossing(port + 5000, s.secret) if os.environ.get('CROSSING') else Crossing(port + 1, s.secret); site = s
         class H(BaseHTTPRequestHandler):
@@ -66,7 +66,7 @@ class Site:
     def cloud(s, h, how, path, q, raw):   # worlds on the account, by docs/cloud-saves.md of the site. kept: id -> [owner, name, [versions, the newest last]]
         who, until = s.access.get((h.headers.get('Authorization') or '')[7:], (None, 0))
         if who is None or time.time() > until: raise No('sign_in')
-        time.sleep(s.slow); p = path.split('/')[3:]; show = lambda i: dict({k: v for k, v in s.kept[i][2][-1].items() if k != 'raw'}, id=i, name=s.kept[i][1])
+        time.sleep(s.slow + s.hold * (how == 'PUT')); p = path.split('/')[3:]; show = lambda i: dict({k: v for k, v in s.kept[i][2][-1].items() if k != 'raw'}, id=i, name=s.kept[i][1])
         with s.lock:
             if not p: assert q == {'game': 'industrial-messiah'}; return {'saves': [show(i) for i in s.kept if s.kept[i][0] == who]}
             i = p[0]; w = s.kept.get(i); assert re.fullmatch('[0-9a-f]{32}', i)
@@ -307,7 +307,7 @@ def cloud(s):   # one player, two computers
     s.site.down = True; x = played(s, b, 'Eden', 3); s.ok(row(b, 'Eden')['state'] == 'both', 'played on without the newer one'); played(s, a, 'Eden', 1); at(s, a, 'Eden', 'up', 'no line, so it waits'); s.site.down = False; a('cloud', 'look'); at(s, a, 'Eden', 'same', 'and goes up when there is one'); b('cloud', 'look')
     r = at(s, b, 'Eden', 'both', 'two computers'); q = b('cloud', 'fetch', r); s.ok(q.get('code') == 'both', 'the player is asked'); rev = newest(s, 'Eden')['rev']; o = b('cloud', 'other', 'Eden'); s.ok(o.get('time', -1) >= 0 and o.get('device') == 'Linux', f'and told what the other is {o}')
     theirs = newest(s, 'Eden')['sha256']; q = b('cloud', 'choose', 'Eden', True); s.ok(q == {'name': 'Eden'} and theirs in row(b, 'Eden')['older'], f'ours: the other one lies among the copies {q}'); r = at(s, b, 'Eden', 'same', 'ours goes up'); s.ok(newest(s, 'Eden')['rev'] == rev + 1 and newest(s, 'Eden')['sha256'] == r.get('sha'), 'as the next version')
-    s.site.down = True; played(s, a, 'Eden', 1); s.site.down = False; a('cloud', 'look'); r = at(s, a, 'Eden', 'both', 'the other way round'); q = a('cloud', 'choose', 'Eden', False); t = row(a, 'Eden'); s.ok(q == {'name': 'Eden'} and t['state'] == 'same' and t['sha'] == newest(s, 'Eden')['sha256'] and r['sha'] in t['older'], f'theirs: ours lies among the copies {q} {t} {r["sha"]} {newest(s, "Eden")["sha256"]}')
+    s.site.hold = 4; played(s, a, 'Eden', 1); a('cloud', 'look'); r = at(s, a, 'Eden', 'both', 'the other way round, chosen while ours is still on its way'); s.ok(a('cloud', 'other', 'Eden').get('device') == 'Linux', 'and told of it'); q = a('cloud', 'choose', 'Eden', False); t = row(a, 'Eden'); s.ok(q == {'name': 'Eden'} and t['state'] == 'same' and t['sha'] == newest(s, 'Eden')['sha256'] and r['sha'] in t['older'], f'theirs: ours lies among the copies {q} {t} {r["sha"]} {newest(s, "Eden")["sha256"]}'); s.site.hold = 0
     v = a('cloud', 'versions', t); s.ok([k['rev'] for k in v] == list(range(rev + 1, 0, -1)), f'{len(v)} versions'); q = a('cloud', 'earlier', t, v[-1]); s.ok('copy' in q, f'the first one comes {q}'); k = played(s, a, 'Eden', 0, q['copy']); s.ok(k <= first, f'back to the first one, with {k} of {first}'); at(s, a, 'Eden', 'same', 'which is the newest now')
     q = a('cloud', 'take_off', row(a, 'Eden')); s.ok(not q.get('error') and not s.site.kept and row(a, 'Eden')['state'] == 'here', f'taken off, and still here {q}'); played(s, a, 'Eden', 1); time.sleep(1); s.ok(not s.site.kept, 'it stays off'); b('cloud', 'look'); s.ok(row(b, 'Eden')['state'] == 'here', 'the other computer keeps its own, too')
     q = a('cloud', 'put', 'Eden'); s.ok(not q.get('error') and row(a, 'Eden')['state'] == 'same', f'on it again {q}')

@@ -1740,7 +1740,7 @@ func test_features() -> void:
 	for a: String in P.ACTIONS: ok(P.ACTIONS[a][1] in P.GROUPS and (a in P.POLLED or src.contains('"%s"' % a)), "somebody answers the key of %s" % a)
 	for a in P.EXTRA:
 		var q: Array = P.EXTRA[a]; ok(q.size() in [3, 4] and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a)
-		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a == "damage" or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map: no button is free for it
+		if P.ACTIONS.has(q[1]) or q[1] == "guard" or q[1] == "" and (a in ["damage", "wiki"] or P.MAP.values().any(func(m): return m.values().has(a))): continue   # done with the button of that one, or it has places of its own. The damage report opens from the map and the wiki from the journal: no button is free for them
 		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
@@ -8020,6 +8020,70 @@ func test_arms_shop() -> void:
 func test_arms_tooth() -> void:
 	var s := arm_crew(); s.storage.fang = 0; var w := s.spawn_worm(Vector2(300, 0)); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a grown serpent leaves a tooth"); w = s.spawn_worm(Vector2(300, 0), false, false, "young"); s.hurt_worm(w, 1e9); ok(s.storage.fang == 1, "a young one none")
 
+# ---------------------------------------------------------------- the tent in the field
+## A spot on a rock outpost where a tent can stand, `off` metres and more from its middle.
+func tent_spot(s: Sim, off := 0.0, outpost := 1) -> Vector2i:
+	var c := s.terrain.outposts[outpost]
+	for i in 900:
+		var t := Factory.tile(s.terrain.at(c + Vector2.from_angle(i * 2.4) * (off + sqrt(float(i)))))
+		if s.fac.can_place("tent", t) == "" and s.fac.can_place("tent", t + Vector2i(3, 0)) == "": return t
+	ok(false, "a spot for a tent"); return Vector2i.ZERO
+## A has a bed at home and pitched the tent in the field, B stands beside it. -> [sim, A, B, the tent, what was said: [text, peer]]
+func tent_camp() -> Array:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
+	var a := s.join(1, "Ada"); var b := s.join(2, "Ben"); var bed := s.fac.add("bed", Vector2i(30, 30), 0); s.request(1, "bed", [bed.id]); s.request(2, "bed", [bed.id])
+	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; a.pos = s.terrain.at(at + Vector2(5, 0)); b.pos = s.terrain.at(at + Vector2(0, 4)); s.request(1, "build", ["tent", t, 0]); said.clear()
+	return [s, a, b, s.fac.of("tent")[0] if s.fac.of("tent") else null, said]
+## Falls, and says where they rise.
+func tent_rises(s: Sim, p: Sim.P) -> Vector2: p.hp = 100.0; s.parts.lazarus.risen(p); s.kill_player(p); p.dead = 0.05; s._players(0.1); return p.p2()
+static func tent_told(said: Array, what: String, peer: int) -> int: return said.filter(func(q): return q[0] == what and q[1] == peer).size()
+func test_tent_pitched() -> void:
+	var s := sim(); s.raid_t = 1e9; var p := s.join(1, "Ada"); var sand := Data.erg_center(0); p.pos = s.terrain.at(sand); s.request(1, "build", ["tent", Factory.tile(p.pos), 0]); ok(s.fac.of("tent").is_empty(), "not on grass")
+	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; ok(at.distance_to(s.home()) > Data.PLATEAU_R, "far from the landing, %.0f m" % at.distance_to(s.home())); p.pos = s.terrain.at(at + Vector2(5, 0)); s.storage.plate = 6; s.request(1, "build", ["tent", t, 0])
+	var first: Factory.B = s.fac.of("tent")[0] if s.fac.of("tent") else null; ok(first != null and s.storage.plate == 0 and s.parts.tent.sleepers == ["Ada"], "pitched on rock, and it is where Ada wakes")
+	ok(s.fac.nat.lured(at.x, at.y) != first.id, "no serpent is drawn to it")
+	s.request(1, "build", ["tent", t + Vector2i(3, 0), 1]); var l := s.fac.of("tent"); ok(l.size() == 1 and l[0].pos == t + Vector2i(3, 0) and s.storage.plate == 0 and s.ruins.is_empty(), "moved, with empty stores: the old one gave its price back")
+	s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); ok(s.fac.of("tent")[0].rot == 1, "not onto itself")
+	s.request(1, "undo", []); ok(s.fac.of("tent").is_empty() and s.storage.plate == 6, "taken back, and nobody gained: %d" % s.storage.plate)
+	s.request(1, "remove", [0]); s.request(1, "build", ["tent", t, 0]); s.request(1, "remove", [s.fac.of("tent")[0].id]); s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); s.request(1, "undo", []); s.request(1, "undo", [])
+	ok(s.fac.of("tent").size() <= 1, "never two of them")
+func test_tent_waking() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var said: Array = q[4]; var part: Tents = s.parts.tent
+	var bed: Factory.B = s.fac.of("bed")[0]; ok(s.beds.Ada == bed.id and s.beds.Ben == bed.id, "the beds at home stay theirs")
+	var up := tent_rises(s, a); ok(up.distance_to(t.center()) < 4.0 and Factory.gap(t, up) > 0.0, "Ada rises before the tent: %.1f m" % up.distance_to(t.center())); ok(tent_rises(s, b).distance_to(bed.center()) < 1.0, "Ben in the bed: the tent is Ada's so far")
+	b.pos = s.terrain.at(t.center() + Vector2(40, 0)); s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada"], "not from 40 m"); b.pos = s.terrain.at(t.center() + Vector2(0, 4))
+	for bad: Array in [[], [null], ["x"], [1e18], [bed.id], [t.id, 1]]: s.request(2, "tent", bad); ok(part.sleepers == ["Ada"], "%s is no tent" % [bad])
+	s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada", "Ben"] and tent_rises(s, b).distance_to(t.center()) < 4.0, "Wake here")
+	s.request(2, "bed", [bed.id]); ok(part.sleepers == ["Ada"] and tent_rises(s, b).distance_to(bed.center()) < 1.0, "a bed chosen gives the tent up"); b.pos = s.terrain.at(t.center() + Vector2(0, 4)); s.request(2, "tent", [t.id])
+	ok(not s.parts.lazarus.place(t.center()), "nobody is called forth there as at a bed")
+	said.clear(); s.request(1, "remove", [t.id]); run(s, 0.5); ok(s.fac.of("tent").is_empty() and part.sleepers.is_empty() and tent_told(said, "The tent is torn down", 1) == 1 and tent_told(said, "The tent is torn down", 2) == 1, "told once each: %s" % [said])
+	run(s, 1.0); ok(tent_told(said, "The tent is torn down", 1) == 1, "and not again"); ok(tent_rises(s, a).distance_to(bed.center()) < 1.0 and tent_rises(s, b).distance_to(bed.center()) < 1.0, "everybody wakes in the bed they had")
+	ok(Data.TABLET_NOT.has("tent"), "no tablet carries one")
+func tent_worm(s: Sim, far: float, state: String, rogue := false) -> Sim.Ent:
+	var t: Factory.B = s.fac.of("tent")[0]; var e := s.spawn("worm", t.center() + Vector2(far, 0)); e.state = state; e.rogue = rogue; e.hp = 1e6; e.maxhp = 1e6; return e
+func test_tent_serpent() -> void:
+	var T := Data.TENT; var q := tent_camp(); var s: Sim = q[0]; var t: Factory.B = q[3]
+	for c: Array in [[T.rises + 2.0, "emerge", false], [T.passes + 2.0, "approach", true], [3.0, "approach", false], [3.0, "circle", false]]:
+		var e := tent_worm(s, c[0], c[1], c[2]); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "it stands %.0f m from one that does %s" % [c[0], c[1]]); s.ents.erase(e.id)
+	s.rules.serpents = "none"; var still := tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "with serpents off none tears it down"); s.ents.erase(still.id); s.rules.serpents = "usual"
+	tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id) and s.ruins.is_empty(), "one that rises 12 m off flattens it"); s.parts.tent.tick(0.1); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears")
+	q = tent_camp(); s = q[0]; t = q[3]; tent_worm(s, 5.0, "approach", true); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id), "a rogue one only has to go by")
+## Raiders of a party that comes near go for it, with their own hands and as `native/src/foes.rs` leads them.
+func test_tent_raiders() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var w: Wrath = s.parts.wrath; a.pos = s.terrain.at(s.home()); b.pos = a.pos
+	var at := t.center() + Vector2(14, 0); var id := w.muster("party", 0, at, 3.0, {only = "raider", spread = 2.0}); w.bands[id].merge({state = "go", idle = 0.0, after = 0, lie = false}, true)
+	for i in 300: if s.fac.all.has(t.id): s.tick()
+	ok(not s.fac.all.has(t.id), "torn down"); run(s, 0.3); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears"); ok(tent_rises(s, a).distance_to((s.fac.of("bed")[0] as Factory.B).center()) < 1.0, "who now rises in the bed")
+func test_tent_kept() -> void:
+	var q := tent_camp(); var s: Sim = q[0]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; s.request(2, "tent", [t.id]); var part: Tents = s.parts.tent
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var again := Sim.from_save(d.duplicate(true)); ok(again.parts.tent.sleepers == ["Ada", "Ben"] and again.fac.of("tent").size() == 1, "saved and opened")
+	var heard := []; again.emit = func(m, x, to := 0): if m == "toast": heard.append([x[0], to])
+	var a2 := again.join(1, "Ada"); ok(a2.p2().distance_to(t.center()) < 4.0, "who comes into the world wakes there")
+	again.take_down(again.fac.of("tent")[0]); run(again, 0.3); ok(tent_told(heard, "The tent is torn down", 1) == 1 and again.parts.tent.untold.keys() == ["Ben"], "Ben is away")
+	var later := Sim.from_save(bytes_to_var(var_to_bytes(again.to_save()))); later.emit = again.emit; heard.clear(); later.join(2, "Ben"); later.greeted(2); later.greeted(2); ok(tent_told(heard, "The tent is torn down", 2) == 1 and later.parts.tent.untold.is_empty(), "and hears it once, when he is back: %s" % [heard])
+	for bad: Dictionary in [{sleepers = 3}, {sleepers = [1, "", "x".repeat(99), null]}, {untold = [1]}, {untold = {"Ben": 4, 5: Vector2.ZERO, "Cy": Vector2(NAN, 0)}}, {at = "x"}]:
+		part.take(bad); ok(part.sleepers.is_empty() and part.untold.is_empty(), "%s is nothing" % [bad])
+
 # ---------------------------------------------------------------- one kind of world, and from one machine to the next
 const ABEL := "00000000000000aa"; const EVE := "00000000000000ee"
 ## Every world begins as one for one person, and becomes one for a group when a second has played in it for an hour. Once, and for good.
@@ -8387,66 +8451,62 @@ func test_contract_meant() -> void:
 	ok(s.contracts.size() == 1 and s.contracts[0].item == "gear" and s.storage.gear == 1000 and s.storage.plate == 995, "both pressed it, and only that one is filled: %s" % [s.contracts])
 	s.contracts = [c.call("gear", 7, false)]; s.request(1, "accept", [0, "plate", 0]); ok(not s.contracts[0].on, "nor is another accepted"); s.request(1, "accept", [1, "gear", 0]); ok(s.contracts[0].on, "it moved up: still the one"); s.request(1, "deliver", [0]); ok(s.contracts.is_empty(), "without a name, as older games ask")
 
-# ---------------------------------------------------------------- the tent in the field
-## A spot on a rock outpost where a tent can stand, `off` metres and more from its middle.
-func tent_spot(s: Sim, off := 0.0, outpost := 1) -> Vector2i:
-	var c := s.terrain.outposts[outpost]
-	for i in 900:
-		var t := Factory.tile(s.terrain.at(c + Vector2.from_angle(i * 2.4) * (off + sqrt(float(i)))))
-		if s.fac.can_place("tent", t) == "" and s.fac.can_place("tent", t + Vector2i(3, 0)) == "": return t
-	ok(false, "a spot for a tent"); return Vector2i.ZERO
-## A has a bed at home and pitched the tent in the field, B stands beside it. -> [sim, A, B, the tent, what was said: [text, peer]]
-func tent_camp() -> Array:
-	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; var said := []; s.emit = func(m, d, to := 0): if m == "toast": said.append([d[0], to])
-	var a := s.join(1, "Ada"); var b := s.join(2, "Ben"); var bed := s.fac.add("bed", Vector2i(30, 30), 0); s.request(1, "bed", [bed.id]); s.request(2, "bed", [bed.id])
-	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; a.pos = s.terrain.at(at + Vector2(5, 0)); b.pos = s.terrain.at(at + Vector2(0, 4)); s.request(1, "build", ["tent", t, 0]); said.clear()
-	return [s, a, b, s.fac.of("tent")[0] if s.fac.of("tent") else null, said]
-## Falls, and says where they rise.
-func tent_rises(s: Sim, p: Sim.P) -> Vector2: p.hp = 100.0; s.parts.lazarus.risen(p); s.kill_player(p); p.dead = 0.05; s._players(0.1); return p.p2()
-static func tent_told(said: Array, what: String, peer: int) -> int: return said.filter(func(q): return q[0] == what and q[1] == peer).size()
-func test_tent_pitched() -> void:
-	var s := sim(); s.raid_t = 1e9; var p := s.join(1, "Ada"); var sand := Data.erg_center(0); p.pos = s.terrain.at(sand); s.request(1, "build", ["tent", Factory.tile(p.pos), 0]); ok(s.fac.of("tent").is_empty(), "not on grass")
-	var t := tent_spot(s); var at := (Vector2(t) + Vector2.ONE) * Data.TILE; ok(at.distance_to(s.home()) > Data.PLATEAU_R, "far from the landing, %.0f m" % at.distance_to(s.home())); p.pos = s.terrain.at(at + Vector2(5, 0)); s.storage.plate = 6; s.request(1, "build", ["tent", t, 0])
-	var first: Factory.B = s.fac.of("tent")[0] if s.fac.of("tent") else null; ok(first != null and s.storage.plate == 0 and s.parts.tent.sleepers == ["Ada"], "pitched on rock, and it is where Ada wakes")
-	ok(s.fac.nat.lured(at.x, at.y) != first.id, "no serpent is drawn to it")
-	s.request(1, "build", ["tent", t + Vector2i(3, 0), 1]); var l := s.fac.of("tent"); ok(l.size() == 1 and l[0].pos == t + Vector2i(3, 0) and s.storage.plate == 0 and s.ruins.is_empty(), "moved, with empty stores: the old one gave its price back")
-	s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); ok(s.fac.of("tent")[0].rot == 1, "not onto itself")
-	s.request(1, "undo", []); ok(s.fac.of("tent").is_empty() and s.storage.plate == 6, "taken back, and nobody gained: %d" % s.storage.plate)
-	s.request(1, "remove", [0]); s.request(1, "build", ["tent", t, 0]); s.request(1, "remove", [s.fac.of("tent")[0].id]); s.request(1, "build", ["tent", t + Vector2i(3, 0), 0]); s.request(1, "undo", []); s.request(1, "undo", [])
-	ok(s.fac.of("tent").size() <= 1, "never two of them")
-func test_tent_waking() -> void:
-	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var said: Array = q[4]; var part: Tents = s.parts.tent
-	var bed: Factory.B = s.fac.of("bed")[0]; ok(s.beds.Ada == bed.id and s.beds.Ben == bed.id, "the beds at home stay theirs")
-	var up := tent_rises(s, a); ok(up.distance_to(t.center()) < 4.0 and Factory.gap(t, up) > 0.0, "Ada rises before the tent: %.1f m" % up.distance_to(t.center())); ok(tent_rises(s, b).distance_to(bed.center()) < 1.0, "Ben in the bed: the tent is Ada's so far")
-	b.pos = s.terrain.at(t.center() + Vector2(40, 0)); s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada"], "not from 40 m"); b.pos = s.terrain.at(t.center() + Vector2(0, 4))
-	for bad: Array in [[], [null], ["x"], [1e18], [bed.id], [t.id, 1]]: s.request(2, "tent", bad); ok(part.sleepers == ["Ada"], "%s is no tent" % [bad])
-	s.request(2, "tent", [t.id]); ok(part.sleepers == ["Ada", "Ben"] and tent_rises(s, b).distance_to(t.center()) < 4.0, "Wake here")
-	s.request(2, "bed", [bed.id]); ok(part.sleepers == ["Ada"] and tent_rises(s, b).distance_to(bed.center()) < 1.0, "a bed chosen gives the tent up"); b.pos = s.terrain.at(t.center() + Vector2(0, 4)); s.request(2, "tent", [t.id])
-	ok(not s.parts.lazarus.place(t.center()), "nobody is called forth there as at a bed")
-	said.clear(); s.request(1, "remove", [t.id]); run(s, 0.5); ok(s.fac.of("tent").is_empty() and part.sleepers.is_empty() and tent_told(said, "The tent is torn down", 1) == 1 and tent_told(said, "The tent is torn down", 2) == 1, "told once each: %s" % [said])
-	run(s, 1.0); ok(tent_told(said, "The tent is torn down", 1) == 1, "and not again"); ok(tent_rises(s, a).distance_to(bed.center()) < 1.0 and tent_rises(s, b).distance_to(bed.center()) < 1.0, "everybody wakes in the bed they had")
-	ok(Data.TABLET_NOT.has("tent"), "no tablet carries one")
-func tent_worm(s: Sim, far: float, state: String, rogue := false) -> Sim.Ent:
-	var t: Factory.B = s.fac.of("tent")[0]; var e := s.spawn("worm", t.center() + Vector2(far, 0)); e.state = state; e.rogue = rogue; e.hp = 1e6; e.maxhp = 1e6; return e
-func test_tent_serpent() -> void:
-	var T := Data.TENT; var q := tent_camp(); var s: Sim = q[0]; var t: Factory.B = q[3]
-	for c: Array in [[T.rises + 2.0, "emerge", false], [T.passes + 2.0, "approach", true], [3.0, "approach", false], [3.0, "circle", false]]:
-		var e := tent_worm(s, c[0], c[1], c[2]); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "it stands %.0f m from one that does %s" % [c[0], c[1]]); s.ents.erase(e.id)
-	s.rules.serpents = "none"; var still := tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(s.fac.all.has(t.id), "with serpents off none tears it down"); s.ents.erase(still.id); s.rules.serpents = "usual"
-	tent_worm(s, 12.0, "emerge"); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id) and s.ruins.is_empty(), "one that rises 12 m off flattens it"); s.parts.tent.tick(0.1); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears")
-	q = tent_camp(); s = q[0]; t = q[3]; tent_worm(s, 5.0, "approach", true); s.parts.tent.tick(0.1); ok(not s.fac.all.has(t.id), "a rogue one only has to go by")
-## Raiders of a party that comes near go for it, with their own hands and as `native/src/foes.rs` leads them.
-func test_tent_raiders() -> void:
-	var q := tent_camp(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; var w: Wrath = s.parts.wrath; a.pos = s.terrain.at(s.home()); b.pos = a.pos
-	var at := t.center() + Vector2(14, 0); var id := w.muster("party", 0, at, 3.0, {only = "raider", spread = 2.0}); w.bands[id].merge({state = "go", idle = 0.0, after = 0, lie = false}, true)
-	for i in 300: if s.fac.all.has(t.id): s.tick()
-	ok(not s.fac.all.has(t.id), "torn down"); run(s, 0.3); ok(tent_told(q[4], "The tent is torn down", 1) == 1, "and Ada hears"); ok(tent_rises(s, a).distance_to((s.fac.of("bed")[0] as Factory.B).center()) < 1.0, "who now rises in the bed")
-func test_tent_kept() -> void:
-	var q := tent_camp(); var s: Sim = q[0]; var b: Sim.P = q[2]; var t: Factory.B = q[3]; s.request(2, "tent", [t.id]); var part: Tents = s.parts.tent
-	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var again := Sim.from_save(d.duplicate(true)); ok(again.parts.tent.sleepers == ["Ada", "Ben"] and again.fac.of("tent").size() == 1, "saved and opened")
-	var heard := []; again.emit = func(m, x, to := 0): if m == "toast": heard.append([x[0], to])
-	var a2 := again.join(1, "Ada"); ok(a2.p2().distance_to(t.center()) < 4.0, "who comes into the world wakes there")
-	again.take_down(again.fac.of("tent")[0]); run(again, 0.3); ok(tent_told(heard, "The tent is torn down", 1) == 1 and again.parts.tent.untold.keys() == ["Ben"], "Ben is away")
-	var later := Sim.from_save(bytes_to_var(var_to_bytes(again.to_save()))); later.emit = again.emit; heard.clear(); later.join(2, "Ben"); later.greeted(2); later.greeted(2); ok(tent_told(heard, "The tent is torn down", 2) == 1 and later.parts.tent.untold.is_empty(), "and hears it once, when he is back: %s" % [heard])
-	for bad: Dictionary in [{sleepers = 3}, {sleepers = [1, "", "x".repeat(99), null]}, {untold = [1]}, {untold = {"Ben": 4, 5: Vector2.ZERO, "Cy": Vector2(NAN, 0)}}, {at = "x"}]:
-		part.take(bad); ok(part.sleepers.is_empty() and part.untold.is_empty(), "%s is nothing" % [bad])
+## Every page of the wiki is read into blocks without markdown left over, and all its links and pictures lead somewhere.
+func test_wiki_pages() -> void:
+	var ids: Array = []; for g in Wiki.groups(): ids.append_array(g[1])
+	ok(ids.size() >= 45 and ids.size() == DirAccess.get_files_at(Wiki.DIR).size() - 1, "%d pages in README" % ids.size())
+	for id: String in ids:
+		var p := Wiki.page(id); ok(p.get("title", "") != "" and p.says != "" and p.blocks, "%s: title, words beside it, blocks" % id)
+		var pieces: Array = []; var links: Array = p.foot.map(func(f): return f[1]); var pics: Array = []
+		for b: Dictionary in p.blocks:
+			if b.k == "img": pics.append(b.src)
+			if b.k in ["p", "li", "h"]: pieces.append(b.runs)
+			if b.k == "table":
+				for row: Array in [b.head] + b.rows: pieces.append_array(row)
+		for l: Array in pieces:
+			var t := ""
+			for r: Dictionary in l:
+				if r.has("url"): links.append(r.url)
+				if r.has("img"): pics.append(r.img)
+				if not r.has("c"): t += r.t
+			for bad in ["**", "](", "<img", "<!--", "<details", "`"]: ok(not t.contains(bad), "%s: %s left in: %s" % [id, bad, t])
+		for u: String in links:
+			var to := Wiki.link(id, u)
+			if to[0] == "page": ok(Wiki.page(to[1]) and (to[2] == "" or Wiki.page(to[1]).blocks.any(func(b): return b.k == "h" and b.slug == to[2])), "%s: link %s" % [id, u])
+		for src: String in pics: ok(Wiki.picture(src) != null, "%s: picture %s" % [id, src])
+
+func test_wiki_parse() -> void:
+	var p := Wiki.parse("<!-- from: x -->\n# A `b`\n\nsee **[the *x*](a.md#b) `**`** and\nmore\n\n## Twice\n## Twice\n\n|  |  |\n|---|--:|\n| `a|b` | c\\|d |\n\n<details><summary>Boo</summary>\n\n1. one\n\n</details>\n\n[All pages](README.md) · [B](b.md)\n")
+	var b: Array = p.blocks; ok(p.title == "A b" and p.foot == [["B", "b.md"]] and b.size() == 5, "%s" % [p])
+	ok(Wiki.plain(b[0].runs) == "see the x ** and more" and b[0].runs[1] == {t = "the ", b = true, url = "a.md#b"} and b[0].runs[2].i, "%s" % [b[0].runs])
+	ok(b[1].slug == "twice" and b[2].slug == "twice-1", "repeated headings")
+	ok(b[3].head == [] and b[3].right == [false, true] and b[3].rows[0].size() == 2 and Wiki.plain(b[3].rows[0][0]) == "a|b" and Wiki.plain(b[3].rows[0][1]) == "c|d", "%s" % [b[3]])
+	ok(b[4].k == "li" and b[4].n == 1 and b[4].hide == "Boo", "%s" % [b[4]])
+	var f: Dictionary = Wiki.parse("```mermaid\nflowchart LR\n  A[Gather] --> B[Sell]\n  B --> A\n```\n").blocks[0]
+	ok(f.nodes == {A = "Gather", B = "Sell"} and f.edges == [["A", "B"], ["B", "A"]], "%s" % [f])
+	ok(Wiki.link("a", "#c") == ["page", "a", "c"] and Wiki.link("a", "../SERVER.md#x") == ["web", Wiki.REPO + "blob/main/docs/SERVER.md#x"] and Wiki.path("../../media/x.jpg") == "res://media/x.jpg", "links")
+
+func test_wiki_search() -> void:
+	var dash := Wiki.search("dash")
+	ok(dash.slice(0, 2).any(func(r): return r.page == "movement" and r.slug == "dash"), "dash: %s" % [dash.slice(0, 3)])
+	var a := Wiki.search("serpent basket"); var b := Wiki.search("basket SERPENT"); ok(a and b and a.any(func(r): return r.slug == "serpent-baskets") and b.any(func(r): return r.slug == "serpent-baskets"), "any order")
+	ok(Wiki.search("qqzzxv").is_empty() and Wiki.search("").is_empty() and Wiki.search("a").is_empty(), "nothing")
+	ok(Wiki.search("Fell the most raiders").is_empty(), "spoilers stay unsaid: %s" % [Wiki.search("Fell the most raiders")])
+	for r: Dictionary in a: ok(r.say.length() <= 96, r.say)
+
+func test_wiki_about() -> void:
+	var there := func(kind: String, what: String) -> void:
+		var q := Wiki.about(kind, what); var p: Dictionary = Wiki.page(q[0]) if q else {}
+		ok(p and (q[1] == "" or p.blocks.any(func(b): return b.k == "h" and b.slug == q[1])), "%s %s: %s" % [kind, what, q])
+		if q and q[2] != "" and p: ok(Wiki._has_row(p, q[1], q[2]), "%s %s: no row %s in %s#%s" % [kind, what, q[2], q[0], q[1]])
+	for k in Data.BUILDINGS: there.call("building", k)
+	for k in Data.ITEMS: there.call("item", k)
+	for k in Data.ENEMIES.keys() + Wiki.THINGS.keys(): there.call("thing", k)
+	for k in Data.BEASTS: there.call("beast", k)
+	for k in Wiki.WINDOWS: there.call("window", k)
+	for k in Wiki.FEATURES: there.call("feature", k)
+	ok(Wiki.about("building", "nothing") == [] and Wiki.about("item", "nothing") == [], "unknown")
+func test_wiki_shapes() -> void:
+	for src in ["img/works.jpg", "img/ledger.jpg", "../../media/worm.jpg"]: var i := Wiki.picture(src); ok(i != null and absf(Wiki.shape(src) - float(i.get_height()) / i.get_width()) < 0.001, "%s: %s" % [src, Wiki.shape(src)])
+	var i := Image.create(960, 596, false, Image.FORMAT_RGB8); var f := FileAccess.open("user://shape.jpg", FileAccess.WRITE); f.store_buffer(i.save_webp_to_buffer(true, 0.8)); f.close()   # as addons/wiki packs them
+	ok(absf(Wiki.shape_of("user://shape.jpg") - 596.0 / 960.0) < 0.001, "WebP under the name of a jpg: %s" % Wiki.shape_of("user://shape.jpg")); DirAccess.remove_absolute("user://shape.jpg")

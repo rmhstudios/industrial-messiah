@@ -51,3 +51,5 @@ When [raiders](raids.md) come within 30 m, all servants of the house run home an
 They also stay in on the [day of rest](seventh-day.md) and while it rains before the [flood](flood.md). When their house is broken or taken down, they are gone with it.
 
 What a servant held is never lost: it goes back into your stores.
+
+[All pages](README.md) · [Factory](factory.md) · [Defence](defence.md) · [Buildings](buildings.md)

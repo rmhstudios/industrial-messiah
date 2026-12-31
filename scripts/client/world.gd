@@ -67,15 +67,17 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
+	layers = "res://scripts/client/features/layers.gd",   # after `pins`: whose mark lies on a machine is pressed first
 	recall = "res://scripts/client/features/recall.gd",
 	temple = "res://scripts/client/features/temple.gd",
+	tent = "res://scripts/client/features/tent.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
-	tent = "res://scripts/client/features/tent.gd",
+	wiki = "res://scripts/client/features/wiki.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes

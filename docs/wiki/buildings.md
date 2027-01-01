@@ -37,7 +37,7 @@ They are kept with your settings on this computer and hold in every world. One y
 | [Take back](#taking-back) your last deed | Ctrl + Z |
 | Stop | Right mouse |
 
-A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream that meets something in its way is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
+A tile is 2 by 2 metres. The picture in your hand is blue where the building may stand and red where it may not, and beside it you read why. A stream [goes under](factory.md#going-under) what is in its way, and where it cannot it is not laid at all. Any other red line is still built where it can be, without the tiles that are blocked.
 
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
@@ -184,7 +184,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 - Raiders and serpents never harm beds, shelves, the scriptorium, the ark, the carpenter's shop or the landing flower. Your stores are safe as well.
 - The cottage cannot be destroyed. If raiders break it, it stands again with half its health, you lose 8 % of your talents, and the raid is lost.
 - What was in a broken machine or chest is gone. Rubble shows what stood there. Baskets and ram's horns leave none.
-- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
+- **Mend** with E beside damage or rubble. It puts right everything within 14 m that your stores can pay for. A [smith](callings.md) reaches further and pays less. Rebuilding costs half the price, mending the same share of the damage: a wall at 50 % costs a quarter. What a machine made and how it was set comes back with it, and a stream runs the way it ran last. The [damage report](raids.md#what-they-broke) on the map says where everything broken lies and what it costs.
 - A balm of Gilead mends by itself and for free, but does not raise rubble. [Servants of clay](servants.md) raise it for the same goods.
 
 ## Base

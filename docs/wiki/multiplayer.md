@@ -108,6 +108,8 @@ Nobody has to forward a port for an online world, and no player ever learns the 
 
 A password has up to 60 characters. The password of an online world goes to RMH Studios over an encrypted line. The one of a server or of a world on your network is never sent, only a proof that you know it. What the games tell each other while you play is not encrypted.
 
+A [calling](callings.md) lets each of you be good at something else.
+
 ## Talking
 
 | What | Key | Controller |
@@ -122,6 +124,8 @@ A password has up to 60 characters. The password of an online world goes to RMH 
 - With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
+
+Write down who does what under [Tasks](staying-alive.md#tasks).
 
 ## Look here
 

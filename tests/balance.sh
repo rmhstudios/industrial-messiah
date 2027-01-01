@@ -9,6 +9,7 @@
 # all: every order of fruit for every crew and way, with and without the rest, some 40 minutes on 4 cores. Prints the shortest of each, to be
 # grow: a world that somebody else joined after so many hours, and that is one for a group from then on (`Sim.grow`), with=1 after they left again.
 # written into the lists below.
+# callings=1: everybody has a calling, see tests/balance_sim.gd.
 # temple=1: they raise the temple of Solomon beside it, which has to stay a choice: it may cost ranks, but never bring them early.
 # covenants: the second garden, alone and with four, under each of `Data.COVENANTS`: plain and with fruit in four orders, because one row alone moves by
 # up to 5 %. On average none may be over 15 % away from the first garden, which is as it was.
@@ -17,6 +18,7 @@ CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); 
 C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=4" "1 players=2 fruit=4" "1 players=4 fruit=23" "1 players=8 fruit=43"
 	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=3 sabbath=1" "1 players=2 fruit=1 sabbath=1" "1 players=4 fruit=21 sabbath=1" "1 players=8 fruit=54 sabbath=1"
 	"0 grow=1" "0 grow=10" "0 grow=20" "0 grow=1 with=4" "0 grow=10 with=4" "0 grow=20 with=4" "0 grow=1 with=1" "0 grow=10 with=1"
+	"0 callings=1" "1 players=2 callings=1" "1 players=4 callings=1" "1 players=8 callings=1"
 	"0 temple=1" "1 players=2 temple=1" "1 players=4 temple=1" "1 players=8 temple=1" "1 players=8 fruit=43 temple=1" "1 players=8 fruit=59 land=dress temple=1")
 SECOND=("0 reserve=1.7" "1 players=4 reserve=3.4"); VOWS=(first summer narrow giants ear swords vine tongues); PLAYS=("" " fruit=1" " fruit=2" " fruit=3" " fruit=4"); VOW=; [ "${1:-}" = covenants ] && { VOW=1; shift; }
 [ $# -gt 0 ] || [ "$VOW" ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done

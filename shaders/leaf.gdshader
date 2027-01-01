@@ -12,6 +12,7 @@ uniform vec4 bow[6]; uniform vec4 bow_d[6]; uniform int bow_n = 0;   // who tree
 uniform vec4 shook[8]; uniform int shook_n = 0;   // trees that tremble: x, z, how far, seconds since
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; global uniform float storm; global uniform float rays; global uniform vec3 middle;
 #include "res://shaders/strokes.gdshaderinc"
+#include "res://shaders/season.gdshaderinc"
 varying vec3 wp; varying float pick; varying float own; varying float high; varying vec3 soft;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; float far = distance(root, middle), size = smoothstep(span.x, span.y, far) * (1.0 - smoothstep(span.z, span.w, far)); if (span.y <= 0.0) { size = 1.0 - smoothstep(span.z, span.w, far); }
@@ -34,17 +35,37 @@ void vertex() {
 		}
 	} else { VERTEX.xz += (vec2(sin(TIME * 1.3 + wp.x * 0.3 + h), cos(TIME * 1.1 + wp.z * 0.3)) * 0.5 + (g - 0.3) * 1.6) * sway * (0.4 + storm * 2.0) * min(h * h * 0.10, 0.30); }
 	if (form == 1 || form == 3) { for (int i = 0; i < push_n; i++) { vec3 d = root - push[i].xyz; float k = smoothstep(push[i].w, push[i].w * 0.35, length(d.xz)) * smoothstep(2.5, 0.8, abs(d.y)); if (k > 0.0) { vec3 o = transpose(mat3(MODEL_MATRIX)) * vec3(normalize(d.xz + 0.001), 0.0).xzy; VERTEX.xz += normalize(o.xz + 1e-4) * k * h * 0.9; VERTEX.y *= 1.0 - 0.6 * k; } } }   // it bends away from whoever walks here
+	vec4 year = year_at(root.x); if (year.w > 0.0) { if (form == 1) { VERTEX.y *= 1.0 - 0.35 * year.w; } else if (form == 3 && span.w < 9000.0) { size *= 1.0 - 0.7 * year.w; } }   // under the snow grass is short and wild flowers hide. Those on machines stay
 	VERTEX *= size;
 }
 void fragment() {
 	float n = texture(noise_t, wp.xz * 0.02).g; vec3 c = mix(tint.rgb, tint2.rgb, clamp(form == 1 ? high * 1.1 + (n - 0.5) * 0.8 : pick * 0.45 + n * 0.6, 0.0, 1.0));
 	if (form == 3) { c = own < 0.42 ? tint.rgb : own < 0.62 ? vec3(1.0, 0.76, 0.24) : own < 0.80 ? vec3(0.62, 0.42, 1.0) : vec3(0.34, 0.62, 1.0); c = mix(c, tint2.rgb, pick * 0.25); }
+	vec4 s = year_at(wp.x); float snow = 0.0;
+	if (seasonal(s)) {
+		if (form == 1) { c = green_year(c, s, high, n); }
+		else if (form == 2 && heart < 20.0) {   // a crown. Heart 50 is the golden one, which knows no time
+			if (heart > 4.5) { c = mix(c, c * vec3(0.75, 0.85, 0.80), s.z + s.w); }   // heart 5 is a cypress: evergreen
+			else {
+				c = mix(c, c * vec3(1.20, 1.18, 0.80), s.x); c = mix(c, own < 0.5 ? vec3(0.95, 0.80, 0.78) : vec3(0.95, 0.30, 0.46), s.x * step(0.54, pick));   // blossom in clumps, each tree white or rose
+				c = mix(c, c * vec3(0.72, 0.90, 0.70), s.y);
+				vec3 fall = own < 0.14 ? c * vec3(1.15, 1.0, 0.65) : own < 0.44 ? vec3(0.95, 0.50, 0.025) : own < 0.72 ? vec3(0.80, 0.20, 0.012) : vec3(0.36, 0.022, 0.045);   // every tree its own, a few still green
+				c = mix(c, fall * (0.70 + 0.65 * pick + (own < 0.44 ? 0.0 : 0.2 * step(0.75, pick))), s.z);
+				c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.55, 0.78, 0.72), s.w * 0.7);
+			}
+			snow = s.w * smoothstep(0.10, 0.34, (high - heart) / (heart * 0.75) + (pick - 0.5) * 0.8 + (n - 0.5) * 0.7);   // on the upper side
+		} else if (form != 2 && rough > 0.9) {   // fronds and flowers. Feathers are not of the field
+			c = mix(c, green_year(c, s, 0.5, n), smoothstep(0.0, 0.08, c.g - c.r));
+			c = mix(c, SNOW, s.w * (0.25 + 0.35 * step(0.6, pick)));
+		}
+	}
 	if (form == 2) { float up = smoothstep(-0.55, 0.60, (high - heart) / (heart * 0.75)); c *= mix(vec3(0.42, 0.50, 0.86), vec3(1.10, 1.05, 0.92), up); c *= mix(vec3(1.0), mix(vec3(0.78, 0.90, 0.84), vec3(0.74, 1.12, 1.30), smoothstep(0.0, 0.18, c.r - c.g * 0.55)), rays); }   // cool below, warm on top. Traced light is sun alone here and misses the blue of the sky
 	if (form == 1) { c *= mix(vec3(0.50, 0.66, 0.80), vec3(1.0), smoothstep(0.0, 0.45, high)); }
 	if (form == 4) { float a = texture(noise_t, vec2(wp.x + wp.z, wp.y * 0.22) * 0.55).g; c = mix(tint.rgb, tint2.rgb, smoothstep(0.35, 0.62, a + own * 0.1));
 		if (strokes > 0.0) { vec3 rise; float dist = length(VERTEX); c = painted(c, wp, dFdx(wp), dFdy(wp), (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, dist / abs(PROJECTION_MATRIX[1][1]), 1.0, rise); NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(rise, 0.0)).xyz * (1.0 - smoothstep(60.0, 260.0, dist))); }
 	}
-	ALBEDO = c * mix(1.0, COLOR.r, form == 1 ? 0.2 : 0.55); SPECULAR = 0.2; METALLIC = metallic; BACKLIGHT = c * through; EMISSION = glow.rgb * glow_power;
+	if (snow > 0.0) { c = mix(c, mix(SNOW_SHADE, SNOW, smoothstep(-0.3, 0.7, (high - heart) / (heart * 0.75) + pick * 0.3)), snow); }
+	ALBEDO = c * mix(1.0, COLOR.r, form == 1 ? 0.2 : 0.55 - 0.40 * snow); SPECULAR = 0.2; METALLIC = metallic; BACKLIGHT = c * through * (1.0 - 0.8 * snow); EMISSION = glow.rgb * glow_power;
 	ROUGHNESS = rough;   // 0.97 and 1.0 tell the ink what this is
 	if (form == 1 || form == 2) { NORMAL = soft / max(length(soft), 1e-4); }   // the engine itself turns it round on the back of a leaf
 }

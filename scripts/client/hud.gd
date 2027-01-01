@@ -504,7 +504,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_: if Pad.EXTRA.has(deed) and Pad.EXTRA[deed][2]: command(deed)
 	if e is InputEventKey: match e.physical_keycode:
 		KEY_ESCAPE:
-			if lift(): return
+			if lift() or w.feature("tasks").unpick(): return
 			if win: close()
 			elif w.player.build != "" or w.player.removing or w.feature("trowel").out: w.player.set_build("")
 			else: open("pause")
@@ -556,7 +556,7 @@ func lift() -> bool:
 const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
-	elif lift(): return
+	elif lift() or w.feature("tasks").unpick(): return
 	elif win == null: lead(null)
 	elif UP.has(tab): open(UP[tab])
 	else: close()
@@ -633,7 +633,7 @@ func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
-		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
+		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research") * w.gift("learn")]
 		"map": return "%s%d%s" % [s.claims, s.level, _where_now()]
 		"stores": return w.feature(STORES[stores_tab]).key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
@@ -770,7 +770,7 @@ func _research(c: Control) -> void:
 			if d.desc != "": q.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 276))
 			q.add_child(UI.gap())
 			if not done:
-				var it := w.tech_items(k); var co := w.tech_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
+				var it := w.tech_items(k); var co := w.learn_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
@@ -1006,6 +1006,7 @@ func _spot_at(px: Vector2) -> Array:
 	for f: Feature in w.features.values(): for q: Array in f.spots(): var d := px.distance_to(chart.spot(q[0]) + (q[3] if q.size() > 3 else Vector2.ZERO)); if d < least: least = d; best = q
 	return best
 func _press_map(px: Vector2) -> void:
+	if w.feature("tasks").choosing(): w.feature("tasks").touched(chart.place(px)); return   # the place of a task, whatever lies there
 	var best := _spot_at(px); if best: best[2].call(); return
 	if _where_now() == "": for f: Feature in w.features.values(): if f.touched(chart.place(px)): return   # pins are for the garden
 ## In its corner: which way is north, closer, farther, you.
@@ -1173,11 +1174,14 @@ var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_below() -> void: pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
 ## A large interface on a small screen has no room for it below the guide: there it is read in the research window.
 func _pin_now() -> void:
-	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); pin_card.visible = l.size() > 0 and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty(): _pin_key = []; return
+	var l: Array = w.st.get("goals", []).filter(func(g): return g[0] != "tech" or not w.st.techs.has(g[1])); var f: Feature = w.features.get("tasks"); var todo: Array = f.mine() if f else []; pin_card.visible = (l.size() > 0 or todo.size() > 0) and (root.size.y > 600.0 or not obj_card.visible); if l.is_empty() and todo.is_empty(): _pin_key = []; return
 	pin_card.modulate.a = obj_card.modulate.a; _pin_below()
+	if l.is_empty():
+		if _pin_key != [todo]: _pin_key = [todo]; _pin_clear(); _pin_tasks(todo)
+		return
 	var kind: String = l[0][0]; var k: String = l[0][1]; var it := w.goal_items(l[0]); var co := w.goal_price(l[0]); var why := _goal_waits(kind, k); var ready_: bool = why == "" and w.cant_afford(it) == "" and w.st.credits >= co; var at: String = "study" if kind == "tech" else Data.SOLD_AT.get(k, "")
-	var key := [root.size.y > 700.0, l, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
-	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
+	var key := [root.size.y > 700.0, l, todo, why, ready_, co, w.st.credits >= co, at != "" and w.fac.station(at, w.player.p2()) != null] + it.keys().map(func(i): return mini(w.have(i), it[i])); if key == _pin_key: return
+	_pin_key = key; var v := _pin_v; _pin_clear()
 	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.goal_name(kind, k), 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(l[0][2], 13, UI.DIM))
 	if ready_: v.add_child(UI.wrap(UI.label("Ready to build" if at == "" else "Ready. %s %s" % ["Go to the" if key[6] else "Build %s" % ("an" if Data.BUILDINGS[at].name[0] in "AEIOU" else "a"), Data.BUILDINGS[at].name.to_lower()], 13, UI.GOOD), 214))
 	elif why != "": v.add_child(UI.wrap(UI.label(why, 13, UI.DIM), 214))
@@ -1185,4 +1189,10 @@ func _pin_now() -> void:
 		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
 		for i in it: var n: int = mini(w.have(i), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 13, UI.BONE if n >= it[i] else UI.BAD))
 	if l.size() > 1 and root.size.y > 700.0: v.add_child(UI.wrap(UI.label("Then " + ", ".join(l.slice(1, 4).map(func(g): return Data.goal_name(g[0], g[1]))) + (" and %d more" % (l.size() - 4) if l.size() > 4 else ""), 13, UI.DIM), 214))
+	_pin_tasks(todo)
+func _pin_clear() -> void: for z in _pin_v.get_children(): _pin_v.remove_child(z); z.queue_free()
+## Under the goals: what you have taken on, a line each.
+func _pin_tasks(l: Array) -> void:
+	for t: String in l:
+		var h := UI.h(7); _pin_v.add_child(h); h.add_child(UI.mark("task", 12.0, UI.BONE)); var n := UI.label(t, 13); n.custom_minimum_size.x = 195; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(n)
 	pin_card.reset_size()

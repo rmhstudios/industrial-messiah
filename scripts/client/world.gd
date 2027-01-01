@@ -48,6 +48,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	serpent = "res://scripts/client/features/serpent.gd",
 	brood = "res://scripts/client/features/brood.gd",
 	trophies = "res://scripts/client/features/trophies.gd",
+	scrolls = "res://scripts/client/features/scrolls.gd",
 	angels = "res://scripts/client/features/angels.gd",
 	captains = "res://scripts/client/features/captains.gd",
 	law = "res://scripts/client/features/law.gd",
@@ -75,6 +76,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	pins = "res://scripts/client/features/pins.gd",
 	layers = "res://scripts/client/features/layers.gd",   # after `pins`: whose mark lies on a machine is pressed first
 	recall = "res://scripts/client/features/recall.gd",
+	away = "res://scripts/client/features/away.gd",
 	temple = "res://scripts/client/features/temple.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
@@ -87,6 +89,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
 }
 var features := {}     ## id -> Feature
+var hour := -1.0   ## the hour a picture is taken at, on your screen alone, see features/lens.gd. -1: the world's
 var cine: Scene        ## plays the entrance scenes
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -526,6 +529,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"banner": feature("strongholds").fell(x)
+		"scroll_jar", "treasury": feature("scrolls").burst(n, p)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)
@@ -567,7 +571,6 @@ var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the wo
 var omen := 0.0; const HERALD := 0.12
 ## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
 func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
-var hour := -1.0   ## the hour a picture is taken at, on your screen alone, see features/lens.gd. -1: the world's
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return

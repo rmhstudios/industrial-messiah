@@ -3507,6 +3507,41 @@ func test_saves() -> void:
 	f = FileAccess.open(Saves.dir + "backups/D", FileAccess.WRITE); f.close(); f = FileAccess.open(Saves.dir + "wall", FileAccess.WRITE); f.close(); var old := Saves.dir; Saves.dir += "wall/"; ok(put.call(5.0) != "", "a place that cannot be written says so"); Saves.dir = old
 	s.join(2, "Ada").pack = {gear = 7}; ok(s.to_save().storage.gear == s.storage.gear + 7, "what people carry is not lost")
 	w.release(); v.release(); OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
+## A number that went bad is put back before it is written, and what cannot be put right is not written at all.
+func test_save_checked() -> void:
+	Saves.dir = "user://test_checked_%d/" % OS.get_process_id(); var w := Saves.new(); var s := sim(); var told := []; s.emit = func(m, d, _t = 0): if m == "toast": told.append(d[0])
+	var put := func(q: Sim) -> String: w.start(q, "A"); return w.finish()
+	var back := func() -> Sim: return Saves.open("A").sim
+	var d: Dictionary = s.to_save(); d.credits = NAN; ok(Sim.fault(d) == "credits is nan" and not Sim.sound(d), "says which: %s" % Sim.fault(d)); d.credits = 1.0; d.storage.plate = INF; ok(Sim.fault(d) == "storage plate is inf" and Sim.fault(7) != "" and Sim.fault(s.to_save()) == "", "and of the stores: %s" % Sim.fault(d))
+	s.credits = 5.0; s.threat = 2.0; s.time = 30.0; s.storage.plate = 500; s.spice.nat.extracted = 40.0; s.storage.erase("gear"); ok(put.call(s) == "" and told.is_empty(), "a good one")
+	var was := FileAccess.get_file_as_bytes(Saves.file("A")); s.credits = NAN; s.threat = INF; s.time = NAN; s.storage.plate = INF; s.storage.gear = NAN; s.spice.nat.extracted = NAN
+	ok(put.call(s) == "" and told == [Saves.MENDED], "put right and written: %s %s" % [w.error, told]); ok(s.credits == 5.0 and s.threat == 2.0 and s.time == 30.0 and s.storage.plate == 500 and s.storage.gear == 0 and s.spice.extracted == 40.0, "the world goes on with what the last save had: %s %s %s" % [s.credits, s.time, s.storage.plate])
+	var o: Sim = back.call(); ok(o.credits == 5.0 and o.threat == 2.0 and o.storage.plate == 500 and o.storage.gear == 0 and o.spice.extracted == 40.0, "and so does the save"); ok(Saves.copies("A").all(func(c): return Saves._open(c.file).has("sim")), "no copy is bad")
+	# one that was opened, and never saved since, has what it was opened with. A new one what a new world has
+	o.credits = NAN; var v := Saves.new(); v.start(o, "B"); ok(v.finish() == "" and o.credits == 5.0, "as opened: %s" % o.credits)
+	var n := Sim.new(5); var had := n.credits; n.credits = INF; v.start(n, "C"); ok(v.finish() == "" and n.credits == had, "as new: %s" % n.credits)
+	# as the game saves, a frame at a time, and with somebody carrying what went bad
+	var ada := s.join(2, "Ada"); ada.pack = {gear = 3, plate = NAN}; s.credits = NAN; told.clear(); w.start(s, "A"); var done := 0; var from := Time.get_ticks_msec()
+	while done == 0 and Time.get_ticks_msec() - from < 20000: done += 1 if w.poll() == Saves.DONE else 0
+	ok(done == 1 and w.error == "" and w.poll() == Saves.IDLE and told == [Saves.MENDED] and ada.pack == {gear = 3} and s.credits == 5.0, "done once: %s %s %s" % [w.error, told, ada.pack])
+	# what is no such number stays as it is, and so does the save
+	was = FileAccess.get_file_as_bytes(Saves.file("A")); var files := DirAccess.get_files_at(Saves.shelf("A")); s.level = -1; ok(put.call(s) == Saves.UNFIT and not w.writing(), "said: %s" % w.error)
+	ok(FileAccess.get_file_as_bytes(Saves.file("A")) == was and DirAccess.get_files_at(Saves.shelf("A")) == files and back.call().credits == 5.0, "nothing is written")
+	s.level = 0; ok(put.call(s) == "", "and once it is right it is saved again")
+	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
+## A file that is whole and cannot be opened is not damaged: it stays for good, and it is said for what it is.
+func test_save_refused() -> void:
+	Saves.dir = "user://test_refused_%d/" % OS.get_process_id(); var w := Saves.new(); var s := sim(); s.credits = 1.0
+	var bad := func(n: String, at: float) -> PackedByteArray: var d := s.to_save(); d.credits = NAN; d.time = at; var raw := var_to_bytes(d); var q := NativeSaves.new(); q.start(ProjectSettings.globalize_path(Saves.file(n)), ProjectSettings.globalize_path(Saves.shelf(n)), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); q.finish(); return FileAccess.get_file_as_bytes(Saves.file(n))
+	var firsts := func(n: String) -> Array: return Array(DirAccess.get_files_at(Saves.shelf(n))).filter(func(f): return f.contains("-first"))
+	w.start(s, "A"); w.finish(); var b: PackedByteArray = bad.call("A", 10.0)
+	var r := Saves.open("A"); ok(r.has("sim") and r.sim.credits == 1.0 and r.note.begins_with("This version could not open the last save. This one is from "), "the one before, and why: %s" % r.get("note", r.get("error")))
+	Saves.open("A"); ok(firsts.call("A").size() == 1 and FileAccess.get_file_as_bytes(Saves.shelf("A") + firsts.call("A")[0]) == b, "kept for good, once: %s" % [firsts.call("A")])
+	for i in 12: w.start(s, "A"); w.finish(); OS.execute("python3", ["-c", "import os,sys;t=os.stat(sys.argv[1]).st_mtime-7200;os.utime(sys.argv[1],(t,t))", ProjectSettings.globalize_path(Saves.file("A"))])
+	ok(firsts.call("A").size() == 1 and FileAccess.get_file_as_bytes(Saves.shelf("A") + firsts.call("A")[0]) == b and not Saves.open("A").note.contains("could not"), "and outlives the others")
+	ok(Saves.open("A", Saves.shelf("A") + firsts.call("A")[0]).get("error") == Saves.REFUSED and firsts.call("A").size() == 1, "chosen by hand")
+	bad.call("B", 20.0); ok(Saves.open("B").get("error") == Saves.REFUSED and firsts.call("B").size() == 1 and FileAccess.file_exists(Saves.file("B")), "nothing else opens: %s" % [Saves.open("B")])
+	OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
 func test_save() -> void:
 	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)

@@ -184,6 +184,8 @@ Sign in with RMH Studios, and your worlds are kept on your account too. You then
 The game keeps the last 4 copies, the last one of each of the 6 latest hours and of the 7 latest days you played. The save you replace is kept as well, so you can change your mind.
 
 - If a save is damaged or missing, the newest good copy opens and the game says so.
+- If your version of the game cannot open a save that is not damaged, that save is kept for good, and the newest copy it can open is used. The game says so.
+- If a number in the world goes wrong, such as your talents or a stored amount, it goes back to what it was at the last save, and the game says so.
 - After an update the world as it was before is kept as a copy.
 - A world saved by a newer version does not open in an older one.
 

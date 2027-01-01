@@ -152,6 +152,7 @@ var save_name := ""                ## what it is saved under
 var due := false                   ## something is done that nobody wants to do twice: Net saves at once
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
+var good := {}                     ## `numbers` as they were in the last save, or as this world was begun or opened, see `mend`
 
 static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
@@ -163,6 +164,7 @@ func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	storage = {plate = 100, gear = 10}
 	for k in PARTS: add_part(k, load(PARTS[k]).new())
+	good = numbers()
 ## What was promised before this garden began, one of `Data.COVENANTS`, or "" as in most.
 var covenant := ""
 func promise() -> Dictionary: return Data.COVENANTS.get(covenant, {})
@@ -1911,20 +1913,45 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
-static func sound(d: Variant) -> bool:
-	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false
-	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return false
-	if d.format < 6 and (not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536) or d.format > 5 and (not d.get("dug") is PackedByteArray or d.dug.size() % 6 or d.dug.size() > 65536 * 6 or not _number(d.get("held"))): return false
-	if d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
-	if d.format > 2 and not d.get("parts") is Dictionary: return false
-	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return false
-	for k in NUMBERS: if not _number(d.get(k)): return false
-	for k in MAYBE: if d.has(k) and not _number(d[k]): return false
-	for k in d.storage: if not _number(d.storage[k]): return false
-	if d.has("rep") and (d.rep.size() != 4 or not d.rep.all(_number)) or d.level < 0 or d.level >= Data.PROPHECIES.size() or d.claims.size() != Data.ERGS.size(): return false
-	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return false
-	for h in d.harvesters: if not h is Array or h.size() < 8: return false
-	return true
+static func sound(d: Variant) -> bool: return fault(d) == ""
+## Why it cannot, in a few words for the log that name the key: "credits is nan". "" when it can. Also asked before a save is written, on a worker thread,
+## so it looks at nothing but what it is given.
+static func fault(d: Variant) -> String:
+	if not d is Dictionary: return "no save"
+	if not d.get("format") is int or d.format < 1 or d.format > FORMAT: return "format is %s" % [d.get("format")]
+	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return "%s is %s" % [k, type_string(typeof(d.get(k)))]
+	if d.format < 6 and (not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536): return "amt is not the ground"
+	if d.format > 5 and (not d.get("dug") is PackedByteArray or d.dug.size() % 6 or d.dug.size() > 65536 * 6): return "dug is not what was dug"
+	if d.format > 5 and not _number(d.get("held")): return "held is %s" % [d.get("held")]
+	if d.crew < 0 or d.crew >= Data.CREWS.size(): return "crew is %d" % d.crew
+	if not d.has("made"): return "made is missing"
+	if d.format > 2 and not d.get("parts") is Dictionary: return "parts is missing"
+	for k in SHAPES: if d.has(k) and typeof(d[k]) != SHAPES[k]: return "%s is %s" % [k, type_string(typeof(d[k]))]
+	for k in NUMBERS: if not _number(d.get(k)): return "%s is %s" % [k, d.get(k)]
+	for k in MAYBE: if d.has(k) and not _number(d[k]): return "%s is %s" % [k, d[k]]
+	for k in d.storage: if not _number(d.storage[k]): return "storage %s is %s" % [k, d.storage[k]]
+	if d.has("rep") and (d.rep.size() != 4 or not d.rep.all(_number)): return "rep is %s" % [d.rep]
+	if d.level < 0 or d.level >= Data.PROPHECIES.size(): return "level is %d" % d.level
+	if d.claims.size() != Data.ERGS.size(): return "claims has %d fields" % d.claims.size()
+	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return "buildings has a strange one"
+	for h in d.harvesters: if not h is Array or h.size() < 8: return "harvesters has a strange one"
+	return ""
+## The numbers of `NUMBERS`, `MAYBE` and the stores, as a copy.
+func numbers() -> Dictionary:
+	var r := {storage = storage.duplicate()}
+	for k in NUMBERS + MAYBE: r[k] = spice.extracted if k == "extracted" else get(k)
+	return r
+## Puts those that went bad, as a fault in a calculation leaves them, back to what they are in `good`. True if there was one.
+func mend() -> bool:
+	var was := numbers(); var r := false
+	for k in NUMBERS + MAYBE:
+		if _number(was[k]): continue
+		r = true
+		if k == "extracted": spice.nat.extracted = good[k]
+		else: set(k, good[k])
+	for k in storage.keys(): if not _number(storage[k]): storage[k] = good.storage.get(k, 0); r = true
+	for p: P in players.values(): for k in p.pack.keys(): if not _number(p.pack[k]): p.pack.erase(k); r = true   # they are saved with the stores
+	return r
 ## Holds a building this version does not know: a later build wrote it, though it kept our format.
 static func strange(d: Dictionary) -> bool: return d.get("buildings") is Array and d.buildings.any(func(b): return b is Array and b.size() > 1 and b[1] is String and not Data.BUILDINGS.has(b[1]))
 static func from_save(d: Dictionary) -> Sim:
@@ -1960,4 +1987,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.techs.erase("hooks"); if not "hooks" in s.gear.get("*", []): s.gear["*"] = s.gear.get("*", []) + ["hooks"]
 	if d.format < 7: s.parts.strongholds.settle()   # no camps before 0.6.0
 	s.aboard = Passing.clean(d.get("aboard")); s._kept_t = Passing.WAIT; Passing.resume(s, d.get("now"))
+	s.good = s.numbers()
 	return s

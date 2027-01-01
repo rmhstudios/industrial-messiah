@@ -48,7 +48,7 @@ Some goods have a use that the table does not show:
 |---|--:|--:|--:|---|---|
 | Raw manna | 2 | 1,500 |  |  | refined manna |
 | Iron ore | 0.5 | 300 |  |  | iron plate, copper wire, fireforged steel |
-| Copper ore | 0.5 | 300 |  |  | copper wire |
+| Copper ore | 0.5 | 300 |  |  | copper wire, brass fittings |
 | White sand | 0.2 | 300 |  |  | glass |
 | Water | 0.8 | 300 |  |  | manna fuel, serpent feed, serpent scale, wheat, grapes, milk, bread |
 | Iron plate | 2.5 | 160 | 10 | Refiner's fire | fireforged steel, gearset, pot of manna, circuit |
@@ -56,7 +56,7 @@ Some goods have a use that the table does not show:
 | Glass | 2 | 160 | 8 | Refiner's fire | manna essence, circuit |
 | Refined manna | 11 | 1,400 |  | Refinery | manna essence, pot of manna, logic core |
 | Manna residue | 0.3 | 300 |  | Refinery | fireforged steel, manna fuel, serpent feed |
-| Manna fuel | 3 | 200 |  | Refinery | fireforged steel, heavy frame |
+| Manna fuel | 3 | 200 |  | Refinery | fireforged steel, heavy frame, brass fittings |
 | Gearset | 8 | 140 | 32 | Craftsmen's hall, Refiner's fire | motor, heavy frame |
 | Circuit | 14 | 140 |  | Craftsmen's hall | logic core, motor |
 | Fireforged steel | 11 | 140 |  | Refiner's fire | motor, heavy frame, brass fittings, gearset |
@@ -69,7 +69,7 @@ Some goods have a use that the table does not show:
 | Logic core | 190 | 90 |  | Craftsmen's hall | living water, cunning work |
 | Manna essence | 135 | 700 |  | Refinery | living water, cunning work, logic core |
 | Living water | 950 | 260 |  | Refinery |  |
-| Brass fittings | 19 | 100 |  | Craftsmen's hall | gold fittings |
+| Brass fittings | 19 | 100 |  | Craftsmen's hall, Refiner's fire | gold fittings |
 | Gold fittings | 110 | 60 |  | Craftsmen's hall | cunning work |
 | Cunning work | 570 | 50 |  | Craftsmen's hall |  |
 | Broken blade | 1 | 100 |  |  |  |

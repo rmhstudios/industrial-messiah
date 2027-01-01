@@ -7,7 +7,7 @@ func works_(covenant := "") -> Sim:
 ## Each writing makes what it says, in its own machine, and nobody makes it before it is found.
 func test_writings_make() -> void:
 	var s := works_(); var x := 4
-	ok(Writings.ids().size() == 8, "eight")
+	ok(Writings.ids().size() == 9, "eight and the lost one")
 	for k in Writings.ids():
 		var d: Dictionary = Data.RECIPES[k]; var usual: Dictionary = Data.RECIPES[d.of]; ok(usual.output.keys() == d.output.keys() and not usual.has("writ"), "%s is another way for %s" % [k, d.of])
 		var b := s.fac.add(d.machine, Vector2i(x, 30), 0); x += 6; ok(not s.can_make(k), k + " is not known"); s.request(1, "recipe", [b.id, k]); ok(b.recipe != k, k + " is refused")
@@ -32,7 +32,7 @@ func test_writings_found() -> void:
 	var s := works_(); s.parts.writings.second(); ok(s.parts.writings.taught().is_empty(), "nothing to learn by study where there are camps")
 	for f in [1, 2, 3]: s.parts.writings.field(f)
 	ok(["cast_gear", "iron_wire", "ore_steel"].all(func(k): return s.techs.has(k)) and Writings.ids().filter(func(k): return s.techs.has(k)).size() == 3, "the fields hold three")
-	s = works_("swords"); ok(s.parts.writings.taught().size() == 8, "the covenant offers all"); s.level = 0; s.credits = 1e9
+	s = works_("swords"); ok(s.parts.writings.taught().size() == 8, "the covenant offers all but the lost one"); s.level = 0; s.credits = 1e9
 	var b := s.fac.add("study", Vector2i(12, 12), 0); s.players[1].pos = s.terrain.at(b.center() + Vector2(4, 0))
 	s.request(1, "writ", ["cast_gear"]); ok(not s.techs.has("cast_gear"), "not before the rank of its field"); s.level = Writings.rank("cast_gear"); var had: int = s.storage.plate
 	s.request(1, "writ", ["cast_gear"]); ok(s.techs.has("cast_gear") and s.storage.plate < had and s.credits < 1e9, "paid and learned")

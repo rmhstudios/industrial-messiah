@@ -161,6 +161,7 @@ func start() -> void:
 	if a.shot in FEAST: _feast(); return
 	if a.shot in FLOOD: _flood(); return
 	if a.shot in TEMPLE: _temple(); return
+	if a.shot in SCROLL_SHOTS: _scrolls(); return
 	if a.shot in ["belly", "bulge"]: _jonah(); return
 	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
@@ -1256,6 +1257,36 @@ func _temple() -> void:
 	await _friends(12.0 if a.shot == "temple_rising" else 3.0); cam.fov = row[5]; cam.look_at_from_position(eye, x * to); if a.shot == "temple_plans": w.my_stat()[3] = {gear = 20, plate = 12}; w.hud.visible = true; w.hud.open("temple")
 	await _friends(0.4, true); for k in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if k == 0 else String(a.out).trim_suffix(".png") + "_%d.png" % k); await _friends(0.0, true)
 	print("SHOT ", a.shot, " stage ", f.stage, " shown ", snappedf(f._shown, 0.01), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
+## Scrolls in jars: `scrolls_jar` a sealed one beside an opened one, `scrolls_lake` one on the bed of a lake, `scrolls_treasury` the lost treasury, shut and then
+## open. `--clock 0.92` for the night, `--eye x,y,z,x,y,z` for another look, both from the place with its front towards -Z. What the host knows is made up here.
+const SCROLL_SHOTS := ["scrolls_jar", "scrolls_lake", "scrolls_treasury"]
+## Riddles as a crew late in the hunt has them, with long names.
+static func _scroll_word(open: bool, at: Array = [], done: Array = []) -> Dictionary:
+	var rows := [[Riddles.CLIFF, 0, 0, 7, Vector2.ZERO, ""], [Riddles.LAKE, 1, 3, 12, Vector2(0, -350), "Ilyra"], [Riddles.GRASS, 2, 6, 9, Vector2(420, 40), "Sabri of the long river"], [Riddles.KEEP, 0, 1, 23, Vector2(-60, 260), "Ada"], [Riddles.CAVERN, 0, 4, 4, Vector2(300, -500), "Tahn"]]
+	var d := {rows = rows, at = [Riddles.CAVERN, Vector2(300, -300), 0.0], opened = [[Riddles.CLIFF, Vector2(0, -350), 0.0], [Riddles.LAKE, Vector2(420, 40), 0.0], [Riddles.GRASS, Vector2(-60, 260), 0.0]], ring = [Vector2(280, -320)], open = false}
+	if open: rows.append([Riddles.TREASURY, 1, 2, 15, Vector2(300, -300), "Ada"]); d = {rows = rows, opened = d.opened + [[Riddles.TREASURY, Vector2(600, -200), 0.0]], open = true}
+	if at: d = {rows = rows.slice(0, 1), at = at, opened = done}
+	return d
+## The nearest place to p under `deep` metres of water.
+func _scroll_place(p: Vector2, deep: float) -> Vector2:
+	for i in 6000: var q := p + Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; if w.terrain.height(q.x, q.y) < w.terrain.level - deep: return q
+	return p
+func _scrolls() -> void:
+	done = true; var p := w.player; var s := Net.sim; s.parts.scrolls.second(); cam = p.cam; w.hud.visible = o_hud(); p.camera_owned = false; p.control = false; p.first_person = false; p._in = 0.0; var f := w.feature("scrolls")
+	var lake: bool = a.shot == "scrolls_lake"; var chest: bool = a.shot == "scrolls_treasury"; var rule: Array = [] if lake else s.parts.scrolls.place(Riddles.TREASURY if chest else Riddles.CLIFF, Vector2(40, 200), RandomNumberGenerator.new()); var c: Vector2 = _scroll_place(Vector2(40, 200), 3.5) if lake else rule[1]   # where the rules would put it
+	var kind := Riddles.TREASURY if chest else Riddles.LAKE if lake else Riddles.CLIFF; var yaw: float = rule[2] if chest else 0.0; var eye := Vector3(-8, 4.0, -15) if chest else Vector3(0.6, 1.3, -2.6) if lake else Vector3(1.0, 1.5, -3.0); var to := Vector3(0, 2.0, 0) if chest else Vector3(0.5, 0.45, 0)
+	var u := String(a.get("eye", "")).split_floats(","); if u.size() == 6: eye = Vector3(u[0], u[1], u[2]); to = Vector3(u[3], u[4], u[5])
+	var x := Transform3D(Basis(Vector3.UP, yaw), w.terrain.at(c)); eye = x * eye; to = x * to; eye.y = maxf(eye.y, w.terrain.height(eye.x, eye.z) + (0.5 if lake else 1.2)); if lake: eye.y = minf(eye.y, w.terrain.level - 0.6)
+	var by := c + (Vector2(9, -12).rotated(-yaw) if chest else Vector2(5, 9) if lake else Vector2(3, -2))   # near enough that it shines, out of the picture or at its back
+	p.pos = w.terrain.at(by); p.body_yaw = atan2(by.x - c.x, by.y - c.y); s.players[w.my_id].pos = p.pos; s.clock = float(a.get("clock", "0.40")); w.st.clock = s.clock; w.sky.clock = s.clock
+	var shots: Array = [["", false]]; if chest: shots.append(["_open", true])
+	for q: Array in shots:
+		var done: Array = [] if chest else [[kind, c + Vector2(1.3, 0.2), 0.3]]
+		f.take({rows = _scroll_word(false).rows, opened = [[kind, c, yaw]], open = true} if q[1] else _scroll_word(false, [kind, c, yaw], done))
+		if q[1]: f.there[c].roll = 0.0; f._stone(f.there[c], 0.0)
+		cam.fov = 55; cam.look_at_from_position(eye, to); w.tv.update(eye, 0.0); w.garden.update(eye, 0.0, true); await _friends(4.0); cam.look_at_from_position(eye, to); await _friends(0.4, true)
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "%s.png" % q[0]); print("SHOT %s%s at %s, draws %d" % [a.shot, q[0], c, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	get_tree().quit()
 ## `--shot smite`: the jawbone through the real rules: a swing that meets a friend and a raider with a wall behind him, the same through your own
 ## eyes, one that is turned, and one that meets you. `--only swing,eyes,parry,fly` takes just those.
 func _caverns() -> void:
@@ -1876,6 +1907,7 @@ func tick(dt: float) -> void:
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	if a.shot in ["farm", "fishing"]: t += dt; return
+	if a.shot in SCROLL_SHOTS: t += dt; return
 	if a.shot == "readout": t += dt; return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
@@ -2114,8 +2146,12 @@ const UI_WINDOWS := {
 	harbour_new = 0,
 	harbour_none = 0,
 	writings = 0,
+	scrolls = 0,
+	scrolls_open = 0,
+	map_scrolls = 0,
 	damage = 0,
 	map_damage = 0,
+	away = 0,
 	refiner = 0,
 	crafter = 0,
 	port = 0,
@@ -2269,6 +2305,7 @@ func _ui() -> void:
 		if not q in ["spawn", "early"]: for k in ["build", "research", "market", "map", "stores", "dye", "overview", "tablets", "swap", "plant"]: Settings.profile.used[k] = Settings.LEARNT
 		w.feature("tasks")._take([] if q in ["spawn", "early", "tasks_none"] else todo.duplicate(true))
 		match q:
+			"scrolls", "scrolls_open", "map_scrolls": s.parts.scrolls.second(); w.feature("scrolls").take(_scroll_word(q == "scrolls_open")); h.open("map" if q == "map_scrolls" else "scrolls")
 			"workshop", "workshop_hidden", "workshop_gear":   # the armoury with the most there is to show, then with next to nothing
 				var all: bool = q != "workshop_hidden"; Armoury.page = int(q == "workshop_gear"); Armoury.pick = "gideon" if all else "abishai"; Armoury.mark = "lightning" if all else "bed"
 				s.parts.arms.rows[m[1]] = {own = {sword = [5, ["frost", "water"]], gideon = [3, ["lightning", ""]], fang = [2, ["", ""]]}, hold = ["gideon", "fang"], have = ["frost", "water", "lightning", "coal", "step"]} if all else {own = {sword = [1, ["", ""]]}, hold = ["sword", ""], have = []}
@@ -2289,6 +2326,7 @@ func _ui() -> void:
 				t.tell(); w.feature("harbour").state(t.state())
 			"tablets_none": w.feature("tablets").heads = []
 			"tablets_shelf", "tablets_shelf_none": _shelf_staged(q == "tablets_shelf_none")
+			"away": w.feature("away").rehearse(true); for x in h.toasts.get_children(): x.queue_free()
 			# `rest`: it began a while ago, so its great words are gone when a game is on
 			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
 			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra")
@@ -2445,6 +2483,7 @@ func _ui() -> void:
 		if q == "reins": p.on = 0; p.seat = 0
 		if q in ["flood", "flood_raft", "covenant"]: var f := w.feature("flood"); f.now = Flood.NONE; f._id = 0; p.on = 0; f._vows = []; if q.begins_with("flood"): f.page_.rehearse(false)
 		if q in ["temple", "temple_done"]: w.feature("temple").page_.rehearse(false)
+		if q in ["scrolls", "scrolls_open", "map_scrolls"]: w.feature("scrolls").take({})
 		if q == "covenant": w._on("vote_end", [Flood.VOW, -2, []])
 		if q in ["chariots_full", "chariots_idle", "chariots_copy", "chariots_shared"]: w.feature("chariots")._asked = 0; w.feature("chariots")._copying = false
 		if q == "map_land": w.feature("land").light(false); Settings.v.map_turn = false

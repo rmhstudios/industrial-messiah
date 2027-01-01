@@ -39,6 +39,7 @@ tests/one.sh GAME.exe          # the Windows build as one single file starts wit
 tests/update.sh BUILD          # an exported build updates itself from a stand-in for GitHub: line cut, wrong file, second game, folder that cannot be written
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
+tools/published.sh 1.2.3       # after a release, in a pull request of its own: writes tests/data/published.json and a world of that version
 tests/number.sh                # which number a build gets, and what goes to the Releases page under it
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags

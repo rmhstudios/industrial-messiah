@@ -1910,6 +1910,9 @@ func to_pass(staying: Array, whole := true) -> Dictionary:
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d
 static func _take_out(from: Dictionary, g: Dictionary) -> void: for k in g: from[k] -= g[k]
+## Ids that a published version wrote into saves and that data.gd no longer has, because from_save or a part translates or drops them: group as in
+## tools/lint_saves.gd -> ids. That check lets such an id go only if it is named here.
+const GONE := {}
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false

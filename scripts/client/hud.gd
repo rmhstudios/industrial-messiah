@@ -223,13 +223,16 @@ func _where(m: String) -> Array:
 	return [at, n] if at.is_finite() else []
 func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pick", "") if Settings.v.guide and o < Data.OBJECTIVES.size() else ""
 
-## What a sheet of land shows: the garden, or the caverns while you are in them. -> its corner, and how many metres it is wide.
-func _sheet(m: ShaderMaterial) -> Rect2: var deep := _deep(); m.set_shader_parameter("deep", deep); m.set_shader_parameter("high", w.feature("caverns").relief if deep else land); return _span()
-func _span() -> Rect2: var half: float = Data.CAVERN.half; return Rect2(Data.CAVERN.aside * Data.TILE - half, -half, half * 2.0, half * 2.0) if _deep() else Rect2(-1024, -1024, 2048, 2048)
-func _deep() -> bool: return w.features.has("caverns") and w.features.caverns.below
+## What a sheet of land shows: the garden, or the caverns or clouds while you are in them. -> its corner, and how many metres it is wide.
+func _sheet(m: ShaderMaterial) -> Rect2: var k := _where_now(); m.set_shader_parameter("deep", k == "caverns"); m.set_shader_parameter("aloft", k == "clouds"); m.set_shader_parameter("high", w.feature(k).relief if k else land); return _span()
+func _span() -> Rect2:
+	var k := _where_now(); if k == "": return Rect2(-1024, -1024, 2048, 2048)
+	var d: Dictionary = Data.CAVERN if k == "caverns" else Data.CLOUD; return Rect2(d.aside * Data.TILE - d.half, -d.half, d.half * 2.0, d.half * 2.0)
+## The feature whose land the eye is in, "": in the garden.
+func _where_now() -> String: return "caverns" if w.features.has("caverns") and w.features.caverns.below else "clouds" if w.features.has("clouds") and w.features.clouds.above else ""
 func _known(p: Vector2) -> bool: return not Data.below(p.x) or w.features.has("caverns") and not w.features.caverns.unseen(p)
-## A friend in the caverns stands on your maps where they would come up, and the other way round.
-func _level(p: Vector2) -> Vector2: return p if Data.below(p.x) == Data.below(w.player.pos.x) else Data.across(p)
+## A friend in the caverns or the clouds stands on your maps where they would come out, and the other way round.
+func _level(p: Vector2) -> Vector2: var x := w.player.pos.x; p = Data.under_sun(p); return Data.across(p) if Data.below(x) else Data.skyward(p) if Data.above(x) else p
 const RADAR := 210.0   ## metres from the middle to the rim
 const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   ## its size, the paper round it, and its middle within the control
 func _draw_radar() -> void:
@@ -297,7 +300,7 @@ func _hint() -> void:
 		t = "     ".join(k.map(func(q): return q[1]))
 	if t != "" and (p.build != "" or p.removing or f != null and f.id == "trowel"): t = w.feature("undo").hinted(t)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores" + ("" if p.idle() else "     {gesture} gestures") + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else null
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
 ## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
@@ -630,7 +633,7 @@ func _key() -> String:
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
 		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
-		"map": return "%s%d%s" % [s.claims, s.level, _deep()]
+		"map": return "%s%d%s" % [s.claims, s.level, _where_now()]
 		"stores": return w.feature(STORES[stores_tab]).key() if stores_tab else "%d" % s.cap
 		"garage", "airfield", "nest": return _fleet_key()
 		"workshop": return "%s%d,%d" % [Data.GEAR.keys().filter(w.has_gear), w.st.techs.size(), Binds.version]
@@ -793,11 +796,12 @@ func _market(c: Control) -> void:
 	match market_tab:
 		0:
 			var ys: Feature = w.feature("years"); v.add_child(ys.card(live)); _rows(ys.first(Data.ITEMS.keys()), func(k):
-				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 48; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 82; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 86; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
-				for q in [1, 50, 500]: r.add_child(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
-				var also := UI.h(3); also.custom_minimum_size.x = 56; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
-				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0); all.disabled = w.st.storage.get(k, 0) <= w.kept_back(k)); live.back().call()
+				var p := UI.card(10); var r := UI.h(8); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); r.add_child(n); var mk := UI.label("", 13); mk.custom_minimum_size.x = 46; r.add_child(mk); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 60; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 76; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(90, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
+				var sells: Array = [1, 50, 500].map(func(q): return UI.priced(UI.button(str(q), func(): w.guess.act("sell", [k, q]), false, 13), 64)); for b: Button in sells: r.add_child(b)
+				var e := UI.typed(w.st.get("hoard", {}).get(k, 0), Data.HOARD_MOST, _hoard.bind(k)); e.tooltip_text = "\"All\" leaves this many"; var all := UI.priced(UI.button("All", func(): e.release_focus(); w.guess.act("sell", [k, 999999, true]), false, 13), 64); r.add_child(all); r.add_child(UI.label("Keep", 13, UI.DIM)); r.add_child(e)
+				var also := UI.h(3); also.custom_minimum_size.x = 50; also.tooltip_text = "Also kept, for your goals"; also.add_child(UI.mark("goal", 14, UI.AMBER)); var more := UI.label("", 13, UI.AMBER); also.add_child(more); r.add_child(also)
+				live.append(func(): UI.retype(e, w.st.get("hoard", {}).get(k, 0)); var aim := w.for_goals(k); more.text = "+" + UI.short(aim); also.modulate.a = float(aim > 0)); live.back().call()
+				var back := UI.label("", 13, UI.DIM); back.position.y = 12; g.add_child(back); live.append(func(): _sums(k, sells + [all], back)); live.back().call()
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); mk.text = ys.mark(k); mk.visible = mk.text != ""; mk.add_theme_color_override("font_color", ys.tone()); n.custom_minimum_size.x = 110.0 if mk.visible else 170.0; var now: float = w.st.price.get(k, w.value(k) * w.season(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = minf(1.0, full); g.custom_minimum_size.x = 90.0 * clampf(full, 1.0, Data.CARAVAN.high); g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
@@ -812,6 +816,13 @@ func _market(c: Control) -> void:
 		4:
 			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := UI.card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
+## Under each sell button what it would bring, under the price bar how long until the price is back. Written anew only when something it hangs on has changed.
+func _sums(k: String, sells: Array, back: Label) -> void:
+	var have: int = w.st.storage.get(k, 0); var key := [have, w.kept_back(k), w.price(k), w.depth(k)]; if back.get_meta("key", []) == key: return
+	back.set_meta("key", key); var counts := [mini(1, have), mini(50, have), mini(500, have), maxi(0, have - key[1])]
+	for i in 4:
+		var b: Button = sells[i]; var n: int = counts[i]; var got := w.sale(k, n); b.disabled = n <= 0; b.get_meta("sum").text = "" if n <= 0 else "◎ " + ("%.1f" % got if got < 100.0 else UI.short(got))
+	var t := w.price_back(k); back.text = "back in %d min" % ceili(t / 60.0) if t > 0.0 else ""
 ## How one house thinks of you, what changed that last, and what a gift to it costs now. Neutral is in the middle of the bar.
 const BOND := {sworn = UI.BAD, hostile = UI.BAD, neutral = UI.AMBER, friend = UI.GOOD, ally = UI.GOOD}
 func _house(i: int) -> Control:
@@ -951,12 +962,12 @@ func _go_online() -> void:
 
 func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); var ways := UI.h(8); var fleet := UI.button("Harvesters", open.bind("orders")); ways.add_child(UI.button("Pins", open.bind("pins"))); ways.add_child(fleet); live.append(func(): fleet.visible = w.st.techs.has("harvester")); live.back().call()
-	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var deep := _deep(); chart.over(_span()); _head(c, "The caverns" if deep else "The garden", ways)
+	ways.add_child(UI.button("Charters", func(): market_tab = 3; open("market"))); var there := _where_now(); var deep := there != ""; chart.over(_span()); _head(c, {caverns = "The caverns", clouds = "The clouds"}.get(there, "The garden"), ways)
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; m.clip_contents = true; r.add_child(m); var ld := _land(Vector2(600, 600), true); ld.show_behind_parent = true; m.add_child(ld); m.draw.connect(_draw_map.bind(m)); m.gui_input.connect(_touch_map.bind(m)); live.append(m.queue_redraw); _map_buttons(m); var v := UI.v(8); r.add_child(v); var two := UI.h(28); v.add_child(two); var left := UI.v(8); if not deep: two.add_child(left)
 	two.add_child(w.feature("layers").column())
 	if not deep: for i in range(Data.ERGS.size()).filter(w.spice.bears): var q := UI.h(12); left.add_child(q); var g := UI.Ring.new(44); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 13, UI.DIM))
 	v.add_child(UI.gap()); for q in [["Crew", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Deep grass", UI.WATER]].filter(func(q): return not deep or q[0] == "Crew"): var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 13, UI.DIM)); v.add_child(h)
-	for f: Feature in [w.features.caverns] if deep else w.features.values(): f.map_side(v)
+	for f: Feature in [w.features[there]] if deep else w.features.values(): f.map_side(v)
 func _draw_map(m: Control) -> void:
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; _sheet(lm); lm.set_shader_parameter("at", (chart.at - chart.mid) / chart.land + Vector2(0.5, 0.5)); lm.set_shader_parameter("span", 1.0 / chart.zoom); lm.set_shader_parameter("yaw", chart.yaw); var k := chart.scale(); var P := chart.spot
 	for f: Feature in w.features.values(): f.on_map(m, P, k)
@@ -989,7 +1000,7 @@ func _spot_at(px: Vector2) -> Array:
 	return best
 func _press_map(px: Vector2) -> void:
 	var best := _spot_at(px); if best: best[2].call(); return
-	if not _deep(): for f: Feature in w.features.values(): if f.touched(chart.place(px)): return   # pins are for the garden
+	if _where_now() == "": for f: Feature in w.features.values(): if f.touched(chart.place(px)): return   # pins are for the garden
 ## In its corner: which way is north, closer, farther, you.
 func _map_buttons(m: Control) -> void:
 	var v := UI.v(6); m.add_child(v); var tell := func(b: Button, t: String, a: String) -> void: b.custom_minimum_size = Vector2(38, 38); v.add_child(b); b.tooltip_text = t; b.mouse_entered.connect(func(): b.tooltip_text = t if a == "" else "%s   %s" % [t, Binds.hint(a)])   # the window is kept, the key may have moved since

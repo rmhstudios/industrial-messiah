@@ -61,17 +61,32 @@ var armful := 0  ## what they hold while a feature needs both, or 0: no sword, b
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
 	if w.full(): return armful
+	if mime: return 0
 	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
 	if extra: return extra
 	return _work if weapon == 2 else weapon
+# ---- signs to the others, see features/gestures.gd
+var mime := 0; var mime_t := 0.0   ## the sign you are making, `Figures.WAVE` and on, 0: none. It goes with the pose as `only` does, which a weapon fills
+var picking := false; var picked := Vector2.ZERO   ## while the wheel is open the mouse moves this and not the view
+## Where one can stay as one is: on one's own feet, with free hands.
+func _may_stay() -> bool: return _legs() and not bound and not swims and not clings() and not w.full() and stands() and not idle() and not tumbling and not guide.is_valid() and manner == 0
+func make_mime(k: int) -> void:
+	if k == mime or not (control and _may_stay() and grounded and anim & 31 == Figures.IDLE and act == 0): return
+	if build != "" or removing: set_build("")
+	only = 0; mime = k; mime_t = 0.0; Sfx.play("cloth", pos)
+func pose_only() -> int: return only if only else mime
+## It ends with anything else the body does, after its time, and the bow and the seat as soon as you walk.
+func _mimes(dt: float, a: int, walking: bool) -> void:
+	mime_t += dt; var long: float = Data.GESTURES.time[mime - Figures.WAVE]
+	if a or only or not _may_stay() or walking and mime in [Figures.BOW, Figures.REST] or long > 0.0 and mime_t >= long: mime = 0
 ## A short movement of the hands for something that happens at once.
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
 var shut := false            ## the door of the ark has fallen to: until the new land there is only the bench, the talk and the question
 ## Fallen, in a belly or behind that door: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
-func drop_deeds() -> void: only = 0; act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
+func drop_deeds() -> void: mime = 0; only = 0; act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims and not clings()
 ## In water one may go under in, with free hands and light feet. In the flood everybody stays on top.
@@ -89,6 +104,7 @@ func decked() -> bool: return on > 0 and seat == Sim.WALKS
 func _unhandled_input(e: InputEvent) -> void:
 	if not control or sky.input(e): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: turn_by(e.relative)
+	elif picking and Favourites.digit(e) >= 0 and Favourites.digit(e) < 6: w.feature("gestures").take(Favourites.digit(e))
 	elif build != "" and Favourites.at(Favourites.digit(e)) != "": w.hud.take(Favourites.at(Favourites.digit(e)))
 	elif e is InputEventKey or e is InputEventMouseButton: _pressed(e)
 ## Keys and buttons of the mouse alike, see `Binds`. Two keys can hold one deed: the first to go down begins it, the last to come up ends it.
@@ -128,7 +144,9 @@ func _deed(deed: String) -> void:
 		"turn", "turn_back", "swap", "trowel", "remove", "use", "auto", "shield", "plant", "lifter", "overview", "jump", "roll": command(deed)
 		_: if Pad.EXTRA.has(deed) and not Pad.EXTRA[deed][2]: command(deed)
 
-func turn_by(v: Vector2) -> void: var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - v.x * s, -PI, PI); pitch = clampf(pitch - v.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
+func turn_by(v: Vector2) -> void:
+	if picking: picked = (picked + v).limit_length(Data.GESTURES.reach); return
+	var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - v.x * s, -PI, PI); pitch = clampf(pitch - v.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll", "trowel", "copy", "undo"]
 func _take(q: int) -> void:
@@ -246,7 +264,8 @@ var _turned := 0.0
 ## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
 func turn(dt: float) -> void:
 	if not Pad.on or not control: _turned = 0.0; return
-	var v := Pad.look(dt); _turned += dt; yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+	var v := Pad.look(dt); _turned += dt; if picking: return
+	yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 ## Does the view go exactly where the mouse goes? Not on a serpent, which drags it along.
 func steers() -> bool: return control and camera_owned and _glass <= 0.0 and not dead and worm == 0 and _sit <= 0.0 and (only_eyes() or glass == null and not overview and not focus.is_finite())
 ## What the view turns around: your own head, or yourself from behind.
@@ -254,7 +273,8 @@ func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0
 func _pad(dt: float) -> void:
 	if not Pad.on: latch(dt, keys() != Vector2.ZERO or key("jump"))
 	if not Pad.on or not control: return
-	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; if picking: v = Vector2.ZERO
+	yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): _away(exp(-dt * 1.7))
 	elif Pad.held("farther"): _away(exp(dt * 1.7))
 	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not (able() or swims): _run = false   # a flick from left to right does not count as stopping
@@ -267,7 +287,8 @@ func _secret(k: int) -> void:
 func set_build(t: String) -> void:
 	_lay_down()
 	if decked() and not t in Data.DECK_MAY: t = ""
-	build = t if stands() and not bound and not swims and not clings() and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if stands() and not bound and not swims and not clings() and not idle() and not w.full() else ""; removing = false; if build != "": mime = 0
+	drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var dye = w.feature("dye"); if dye and dye.press(): _lmb = dye; return   # whatever is in your hands
@@ -593,7 +614,7 @@ func _grips(wd: Vector3) -> bool:
 	else:
 		if gait.mode() not in [NativeGait.AIR, NativeGait.WALL] or vel.y > Data.GAIT.climb_catch or not held("jump") or pos.y - surface(pos)[0] < 0.2: return false
 		_wall = _beside_wall(false, true); if _wall == Vector3.ZERO or way.dot(_wall) > -0.7: return false
-	if _rock and Data.below(pos.x) or not gait.grab(_rock): return false   # the rock of the caverns is there to be dug
+	if _rock and Data.apart(pos.x) or not gait.grab(_rock): return false   # the rock of the caverns is there to be dug, and cloud holds no hand
 	grounded = false; _climbed = held("jump"); drop_work(); Sfx.play("cloth", pos); return true
 var _reached := 0.0          ## metres since the last hold
 var _out_by := 0.45            ## metres from the wall. Under a ledge the body hangs out as far as the arms go, to get past it
@@ -769,6 +790,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	elif held("kneel") or kneel_t > 0.0: a = Figures.KNEEL
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
+	if mime: _mimes(dt, a, walking)
 	if weapon == 2 and not mining and on == 0: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
 	if a == Figures.WIND and anim & 31 != a: w.ents.drawn(yaw)
 	anim = manner if manner else a | (tool() << 5); if lmb: lmb_t += dt
@@ -904,6 +926,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 
 const STEP := 0.05   ## seconds, see World.strides
 func tick(dt: float) -> void:
+	if mime and (vehicle or worm or not _may_stay()): mime = 0   # what never comes to `_pose`: a seat, the water, a fall
 	_features(); sky.tick(); clock += dt; dt = minf(dt, STEP); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
@@ -930,7 +953,7 @@ func tick(dt: float) -> void:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(_loud()) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
 		var seen := anim & ~31 if _chain > 0.0 else anim
-		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, seen, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2], arm(), only])
+		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, seen, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2], arm(), pose_only()])
 
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.
@@ -954,7 +977,7 @@ func _camera(dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
 	if k < 1.0:
-		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE else 1.58 if on >= 0 else 0.6); var d := dist; var side := _over_shoulder(dt, b.x); var py := pitch; var yw := yaw
+		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE or mime == Figures.REST else 1.58 if on >= 0 else 0.6); var d := dist; var side := _over_shoulder(dt, b.x); var py := pitch; var yw := yaw
 		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
 		if vehicle and Data.BIRDS.has(w.ents.view.get(vehicle, {}).get("kind", "")): var c: Vector2 = Flyer.BIRDS[w.ents.view[vehicle].kind].view; foc.y += c.y - 2.6; d *= c.x
 		if vehicle: side = 0.0

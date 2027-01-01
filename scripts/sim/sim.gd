@@ -144,7 +144,9 @@ var due := false                   ## something is done that nobody wants to do 
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 
+static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
+	if born != null: born.append(weakref(self))
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
 	terrain = Terrain.clean(s); if terrain.nat.dug(): terrain.nat.dig_all(PackedInt32Array())   # another world on the same planet dug there
 	spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
@@ -206,8 +208,8 @@ func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q 
 func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
 ## On the ground or on the deck of the Behemoth, held by nothing: free to walk there, or where they fell. The numbers are those of `hold`.
 static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
-## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns nothing does.
-func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.below(p.pos.x)
+## Or at the head of a serpent, where sun and raiders reach them just as well. In the caverns and the clouds nothing does.
+func exposed(p: P) -> bool: return p.worm != 0 or afoot(p) and not Data.apart(p.pos.x)
 ## How high the water stands there. On the road through it there is none.
 func tide(at: Vector2) -> float: return -INF if parts.has("wonders") and parts.wonders.dry(at) else maxf(fac.water, terrain.level)
 ## Water over the head of a raider who stands there: they walk through it, but strike nobody from it.
@@ -219,10 +221,12 @@ func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
 func chief() -> P: return players.get(1, players.values()[0] if players else null)
 
+static func _to_nobody(_m, _d, _p = 0) -> void: pass   # a function made on the spot would hold the world it was made in
 ## Its parts and it hold each other. A world that was only opened to look at it lets go of them, or it would stay in memory for good.
+## So does every world that is over: about 10 MB each. What it told others with may hold it too.
 func forget() -> void:
 	for q: Part in parts.values(): q.s = null
-	parts.clear(); fac.sim = null
+	parts.clear(); _with.clear(); fac.sim = null; heir = null; emit = Sim._to_nobody; archive = Callable(); desk = Callable()
 
 func crew_def() -> Dictionary: return Data.CREWS[crew]
 func reserve_total() -> float: return Data.reserve(crew, planet, rules)
@@ -1114,7 +1118,7 @@ func _players(dt: float) -> void:
 ## Who is indoors and how the land under them does: both change slowly, so once a second is enough.
 func _suits() -> void:
 	for p: P in players.values():
-		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.below(p.pos.x)
+		p.inside = fac.indoors(Factory.tile(p.pos)) or Data.apart(p.pos.x)
 		if fac.count.get("shack", 0): var h := fac.store_near(p.p2(), 3.0); if h and h.kind == "hub" and h.center().distance_to(p.p2()) < 6.0: p.inside = true
 		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 

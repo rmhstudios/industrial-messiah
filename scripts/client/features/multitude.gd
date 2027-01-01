@@ -90,9 +90,10 @@ func _make_room() -> void:
 		var l := Games.gates(w.terrain); var n := l.size(); for i in n: var a := l[i]; var b := l[(i + 1) % n]; var k := ceili(a.distance_to(b) / 4.0); for j in k: var t := (a.lerp(b, float(j) / k) * 0.5).floor(); _race.append_array([int(t.x) - BESIDE, int(t.y) - BESIDE, BESIDE * 2 + 1])
 
 # ---------------------------------------------------------------- what they see somebody do
-## Which of their movements that is. high: metres over whatever is below. The numbers are those of crowd.rs.
-static func act_of(anim: int, spd: float, high: float) -> int:
+## Which of their movements that is. high: metres over whatever is below. only: the sign they make, see `Data.GESTURES`. The numbers are those of crowd.rs.
+static func act_of(anim: int, spd: float, high: float, only := 0) -> int:
 	var pose := anim & 31; var tool := anim >> 5
+	if pose == Figures.IDLE and only >= Figures.WAVE and spd <= 0.3 and high < 0.25: return 3 if only == Figures.REST else 12 + only - Figures.WAVE   # who walks does not copy
 	match pose:
 		Figures.KNEEL: return 5
 		Figures.FLOAT: return 6
@@ -119,7 +120,7 @@ func step(dt: float) -> void:
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
 	for id: int in w.ents.people: if id != w.my_id and _afoot(w.ents.people[id]): all.append(w.ents.people[id].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})
-	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.surface(at)[0]))
+	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.surface(at)[0]), p.get("only", 0))
 	crowd.step(dt, _now, at, yaw, act, all); _show(); _glow(dt, crowd.choirs() if w.sky.dark > 0.02 else [])
 ## The water rises to them. When they leave hangs on when the rain began, by their clock, and so whoever joins sees them on their way as everybody does.
 func _rains() -> void:

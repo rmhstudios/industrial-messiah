@@ -494,6 +494,6 @@ func looks() -> void:
 	for n in ["hud", "menu", "pad_view"]: for m in re.search_all(FileAccess.get_file_as_string("res://scripts/client/%s.gd" % n)): if int(m.get_string(2)) > 5 and int(m.get_string(2)) < 13: check("%s: letters of %s are too small: %s" % [n, m.get_string(2), m.get_string().left(60)], false)
 	check("the same box is made once", UI.box(UI.IRON, 9) == UI.box(UI.IRON, 9))
 	for s in [Vector2(6, 6), Vector2(40, 20), Vector2(900, 60)]:
-		for k in ["up", "down", "flat"]:
+		for k in ["up", "down", "field", "flat"]:
 			var q: Array = (UI.box(UI.SPICE, 14, Vector2(4, 4), k, UI.SPICE) as UI.Cast)._make(s); var room := Rect2(Vector2.ZERO, s).grow(0.01); var fine: bool = q[1].size() == q[2].size() and Array(q[0]).max() < q[1].size(); for v: Vector2 in q[1]: fine = fine and room.has_point(v)
 			if not fine: check("a %s box of %s leaves its place" % [k, s], false)

@@ -28,6 +28,10 @@ pub trait Ground {
     fn life(&self, p: P2) -> f32;
     /// Height of open water.
     fn level(&self) -> f32;
+    /// It is frozen there: what stands on it stands on the water, not in it.
+    fn ice(&self, _p: P2) -> bool { false }
+    /// The height of the water that is in the way there.
+    fn sea(&self, p: P2) -> f32 { if self.ice(p) { -999.0 } else { self.level() } }
     /// The nearest machine within r metres: how far, and its middle.
     fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)>;
     /// Something stands there that nobody walks over.
@@ -105,7 +109,7 @@ impl Field {
     /// How wrong a place is for a wild one, 0: not at all.
     fn ill(&self, g: &impl Ground, p: P2) -> f32 {
         let mut v = g.machine(p, self.n.shy).map_or(0.0, |(d, _)| 2.0 - d / self.n.shy); if !self.shut.is_empty() && self.shut.contains(&tile(p)) { v += 1.0; }
-        let deep = g.level() + 0.1 - g.height(p); if deep > 0.0 { v += 1.0 + deep; } let l = g.life(p); if l < self.n.foot { v += 1.0 + self.n.foot - l; } let out = p[0].abs().max(p[1].abs()) - EDGE; if out > 0.0 { v += 1.0 + out; } v + (slope(g, p) - self.n.steep).max(0.0)
+        let deep = g.sea(p) + 0.1 - g.height(p); if deep > 0.0 { v += 1.0 + deep; } let l = g.life(p); if l < self.n.foot { v += 1.0 + self.n.foot - l; } let out = p[0].abs().max(p[1].abs()) - EDGE; if out > 0.0 { v += 1.0 + out; } v + (slope(g, p) - self.n.steep).max(0.0)
     }
     /// Whoever stands in a wrong place already, because somebody built beside it or the land withered, may only get out.
     fn may(&self, g: &impl Ground, a: P2, b: P2) -> bool {
@@ -117,9 +121,9 @@ impl Field {
     fn calm(&self, p: P2) -> bool { self.fear.iter().all(|q| off(p, [q[0], q[1]]) > q[2] - self.n.meets + 1.0) }
     /// A step that does not lead into what frightens, or leads out of it.
     fn clear(&self, a: P2, b: P2) -> bool { self.fear.iter().all(|q| { let c = [q[0], q[1]]; off(b, c) > q[2] + 0.5 || off(b, c) > off(a, c) }) }
-    fn open(&self, g: &impl Ground, p: P2) -> bool { self.calm(p) && !self.room_near(p, 6.0) && g.machine(p, 6.0).is_none() && g.height(p) > g.level() + 0.1 && g.life(p) >= self.n.foot && slope(g, p) <= self.n.steep && !g.rock(p) }
+    fn open(&self, g: &impl Ground, p: P2) -> bool { self.calm(p) && !self.room_near(p, 6.0) && g.machine(p, 6.0).is_none() && g.height(p) > g.sea(p) + 0.1 && g.life(p) >= self.n.foot && slope(g, p) <= self.n.steep && !g.rock(p) }
     /// As `may`, but machines are none of its fears.
-    fn passes(&self, g: &impl Ground, a: P2, b: P2) -> bool { self.clear(a, b) && !self.shut.contains(&tile(b)) && g.height(b) > (g.level() + 0.1).min(g.height(a)) && slope(g, b) <= self.n.steep.max(slope(g, a)) && (g.height(b) - g.height(a)).abs() <= self.n.steep * off(a, b).max(0.5) }
+    fn passes(&self, g: &impl Ground, a: P2, b: P2) -> bool { self.clear(a, b) && !self.shut.contains(&tile(b)) && g.height(b) > (g.sea(b) + 0.1).min(g.height(a)) && slope(g, b) <= self.n.steep.max(slope(g, a)) && (g.height(b) - g.height(a)).abs() <= self.n.steep * off(a, b).max(0.5) }
     fn alone(&self, p: P2, r: f32) -> bool { self.folk.iter().all(|f| off(f.p, p) >= r) }
     fn meet(&mut self, folk: &[f32]) {
         let had = std::mem::take(&mut self.folk);
@@ -334,6 +338,7 @@ impl Ground for World<'_> {
     fn rock(&self, p: P2) -> bool { self.t.is_rock(p[0], p[1]) }
     fn life(&self, p: P2) -> f32 { self.l.life_at(p[0], p[1]) }
     fn level(&self) -> f32 { self.l.level }
+    fn ice(&self, p: P2) -> bool { self.t.frozen(p[0], p[1]) }
     fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)> { self.f.machine_near(p[0], p[1], r) }
     fn built(&self, p: P2) -> bool { self.f.blocks_at(p[0], p[1]) }
     fn flowers(&self, p: P2) -> bool { crate::garden::bed(p[0], p[1]) }

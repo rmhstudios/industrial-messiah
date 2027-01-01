@@ -25,6 +25,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	lazarus = "res://scripts/client/features/lazarus.gd",
 	cords = "res://scripts/client/features/cords.gd",   # before `carry`, which would take the jump that lets go of a cord
 	carry = "res://scripts/client/features/carry.gd",
+	fish = "res://scripts/client/features/fish.gd",
 	tablets = "res://scripts/client/features/tablets.gd",
 	dye = "res://scripts/client/features/dye.gd",
 	jonah = "res://scripts/client/features/jonah.gd",
@@ -67,6 +68,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	captions = "res://scripts/client/features/captions.gd",
 	orders = "res://scripts/client/features/orders.gd",
 	pins = "res://scripts/client/features/pins.gd",
+	layers = "res://scripts/client/features/layers.gd",   # after `pins`: whose mark lies on a machine is pressed first
 	recall = "res://scripts/client/features/recall.gd",
 	temple = "res://scripts/client/features/temple.gd",
 	farm = "res://scripts/client/features/farm.gd",
@@ -75,7 +77,9 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
+	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
+	wiki = "res://scripts/client/features/wiki.gd",
 }
 var features := {}     ## id -> Feature
 var cine: Scene        ## plays the entrance scenes
@@ -351,9 +355,9 @@ func _scenery() -> void:
 	for o in terrain.ores:
 		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", Color.from_hsv(c.h, minf(1.0, c.s * 1.5), maxf(c.v, 0.82))); q.set_shader_parameter("metallic", 0.1); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
 		if Data.below(o.pos.x): _bare(n, c)
-		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
-	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
-	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
+		n.position = terrain.bed_at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
+	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.bed_at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
+	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.bed_at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
 	var rng := RandomNumberGenerator.new(); rng.seed = terrain.seed; var lists := {}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-930, 930), rng.randf_range(-930, 930)); var near := false
@@ -361,7 +365,7 @@ func _scenery() -> void:
 		if not near or p.length() < 60.0 and rng.randf() < 0.7: continue
 		var kind := 1 + rng.randi() % 2 if rng.randf() < 0.93 else 3; var s := rng.randf_range(0.25, 1.3) * (1.0 if kind < 3 else 0.9); var key := "%d,%d,%d" % [kind, floori(p.x / ROCKS), floori(p.y / ROCKS)]
 		if not lists.has(key): lists[key] = []
-		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.at(p) - Vector3.UP * 0.25 * s))
+		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.bed_at(p) - Vector3.UP * 0.25 * s))
 	for k in lists:
 		var mi := Mats.multi(Mats.model("rock" + String(k).get_slice(",", 0))[0].mesh, lists[k].size()); for i in lists[k].size(): mi.multimesh.set_instance_transform(i, lists[k][i]); statics.append(["rock" + String(k).get_slice(",", 0), lists[k][i]]); mi.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		mi.multimesh.visible_instance_count = lists[k].size(); mi.visibility_range_end = 700.0; add_child(mi)
@@ -382,7 +386,7 @@ func _air(c: Vector3) -> void:
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
 	var v := 0.05 if soft else (0.12 if spd > 5.0 else 0.10)   # your own feet are so near that all above 0.27 is equally loud, see `max_db` of the players in sfx.gd
-	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, v); return
+	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2 or terrain.frozen(Vector2(p.x, p.z)): Sfx.play("step_rock", p, v); return
 	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, v)
 
 func _on(m: String, d: Variant) -> void:

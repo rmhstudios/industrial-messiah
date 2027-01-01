@@ -249,7 +249,7 @@ func _waters() -> Array:
 	while r <= D.blood.span and _springs.size() < D.blood.springs:
 		for i in 24:
 			var q := h + Vector2.from_angle(i * TAU / 24.0) * r
-			if _springs.size() < D.blood.springs and s.terrain.height(q.x, q.y) <= low and _springs.all(func(o): return Vector2(o[0], o[1]).distance_to(q) >= D.blood.apart): _springs.append([q.x, q.y])
+			if _springs.size() < D.blood.springs and s.terrain.bed_height(q.x, q.y) <= low and _springs.all(func(o): return Vector2(o[0], o[1]).distance_to(q) >= D.blood.apart): _springs.append([q.x, q.y])
 		r += 6.0
 	return _springs
 func _wood(p: Sim.P) -> int: return now.wood.get(p.name, 0)

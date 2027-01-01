@@ -88,7 +88,7 @@ func offer(b: Factory.B) -> Dictionary:
 func _seat(b: Factory.B) -> Dictionary:
 	if _ate.has(b.id): return {text = "You have eaten"}
 	var no: String = w.cant_afford(T.cost); if no: return {text = "%s   %s" % [b.def.name, no.to_lower()]}
-	return {use = "feast", by = id, text = "Join the feast" if b.id in tables else "Eat", cost = T.cost}
+	return {use = "feast", by = id, text = "Join the feast" if b.id in tables else "Eat", cost = Farm.meal(w.st.storage)}
 func use(t: Dictionary) -> bool:
 	if not t.get("use", "") in ["tend", "feast"] or w.player.idle(): return false
 	var b: Factory.B = t.b; w.player.gesture(Figures.USE); if t.use == "feast": _ate[b.id] = _t; Sfx.play("feast", _top(b, 1.0)); w.guess.act("feast", [b.id]); return true

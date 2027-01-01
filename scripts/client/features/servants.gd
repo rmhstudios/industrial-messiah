@@ -17,7 +17,7 @@ func _ready() -> void:
 	for k: String in Data.ITEMS: shape.append(w.builds.SHAPES.get(k, 0)); tone.append((Data.ITEMS[k].color as Color).lightened(0.22).srgb_to_linear())
 	view.goods(shape, tone)
 	for i in w.builds.item_nodes.size():   # as they ride on a stream, but without the leaf they float on
-		var from: Mesh = Mats.model(["item", "pile", "ingot", "can"][i])[0].mesh; var had: Mesh = w.builds.item_nodes[i].multimesh.mesh; var mesh := ArrayMesh.new()
+		var from: Mesh = Mats.model(BuildView.MODELS[i])[0].mesh; var had: Mesh = w.builds.item_nodes[i].multimesh.mesh; var mesh := ArrayMesh.new()
 		for j in from.get_surface_count():
 			if Mats.kind(from.surface_get_material(j)) in ["stem", "marble"]: continue
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, had.surface_get_arrays(j)); mesh.surface_set_material(mesh.get_surface_count() - 1, had.surface_get_material(j))

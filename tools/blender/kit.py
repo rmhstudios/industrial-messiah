@@ -126,7 +126,7 @@ class Model:
         return s
     def export(s, out, far=None, fine=None):
         """far: how far shade reaches, fine: longest edge, so shade has points to live on."""
-        global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can'); L = []
+        global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can', 'draught'); L = []
         for n, p in s.parts.items():
             bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p['at'] = p['at']*s.size; bm.transform(Matrix.Translation(p['at']) @ Matrix.Scale(s.size, 4)); L.append(bm)
         lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length

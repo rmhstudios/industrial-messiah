@@ -48,7 +48,7 @@ static func _beside(ter: Terrain, vein: Vector2, open: Array) -> Vector2:
 		var c := vein + vein.normalized().rotated((i + 1) / 2 * (0.25 if i % 2 else -0.25)) * r; var lo := INF; var hi := -INF; var bad := i * 0.03 + (r - 12.0) * 0.04
 		for q: Vector2 in ter.outposts.slice(1): bad += maxf(0.0, 46.0 - q.distance_to(c)) * 0.3
 		for q: Vector2 in open: bad += maxf(0.0, H.build + 7.0 - q.distance_to(c)) * 0.3
-		for k in 17: var o := c + Vector2.from_angle(k * TAU / 8.0) * (9.0 if k < 8 else 5.0 if k < 16 else 0.0); var y := ter.height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y); bad += 9.0 * float(not ter.is_rock(o.x, o.y) or ter.wet(o.x, o.y))
+		for k in 17: var o := c + Vector2.from_angle(k * TAU / 8.0) * (9.0 if k < 8 else 5.0 if k < 16 else 0.0); var y := ter.bed_height(o.x, o.y); lo = minf(lo, y); hi = maxf(hi, y); bad += 9.0 * float(not ter.is_rock(o.x, o.y) or ter.wet(o.x, o.y))
 		bad += hi - lo; if bad < least: least = bad; best = c
 	return best
 static func place(ter: Terrain, id: int) -> Dictionary:

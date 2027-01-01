@@ -13,7 +13,7 @@ var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of :
 var _tag: PanelContainer; var _cannot: Label; var _shake := 0.0
 var _was := {}                                          ## request -> {id: [tile, turn, filter]}: where it stood before you moved it, until the host has answered
 
-func _init() -> void: tint = Tablets.FREE
+func _init() -> void: hue = "free"
 func _ready() -> void:
 	super(); _light_mat.shader = load("res://shaders/ghost.gdshader")
 	_tag = UI.card(10); _tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cannot = UI.label("", 14, UI.BAD); _tag.add_child(_cannot); w.hud._pin(_tag, 0.5, 0.5, Vector2(84, 0), Vector2.ZERO); _tag.grow_vertical = Control.GROW_DIRECTION_BOTH; _tag.visible = false
@@ -76,7 +76,7 @@ func _do(one: bool, many: bool, l: Array) -> void:
 func _point() -> void:
 	var b := _aim() if w.player.control else null; var key := hash([b.id, b.type, b.tier, b.pos, b.rot, b.data.get("xf"), w.fac.shell.size()]) if b else 0; if key == _key: return
 	_key = key; picks = _single(b) if b else []; _light()
-func _say() -> void: _frame.show_as("Pick up %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], tint if picks else UI.DIM, _many())
+func _say() -> void: _frame.show_as("Pick up %d" % picks.size() if not _many() else "%d / %d" % [picks.size(), Data.CLEAR.pieces], Hues.pick(hue) if picks else UI.DIM, _many())
 
 func step(dt: float) -> void:
 	if not out: return
@@ -121,7 +121,7 @@ func _ask() -> void:
 	var i := _i; _i = Pattern.check(w.fac, Moving.ALL, rows, at, _states, _i, Tablets.SLICE, _dream, Tablets.SLICE_US)
 	for k in range(i, _i):
 		var r: Array = rows[k]; var t := at + Vector2i(r[1], r[2]); var room := Pattern.layer(r[0]) >= 0; var on: bool = not way.floors.is_empty() if room else way.floors.has(Vector2i(r[1], r[2]))
-		_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, Tablets.FREE if _states[k] == Pattern.FREE else Tablets.RED)
+		_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, Tablets.can() if _states[k] == Pattern.FREE else Tablets.taken())
 	w.fac.rejoin(); _g.send()
 	if _i == rows.size(): _red = rows.size() - _states.count(Pattern.FREE); _tag.visible = _red > 0; _cannot.text = "%d cannot stand here" % _red; _tag.reset_size()
 func _put() -> void:

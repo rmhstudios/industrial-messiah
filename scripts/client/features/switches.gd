@@ -10,7 +10,7 @@ var _drawing := false; var _done := {}; var _here: Factory.B
 var _mats: Array[ShaderMaterial] = []; var _glow: Array[Node] = []; var _key := []
 
 func _ready() -> void:
-	for c: Color in [UI.AMBER, UI.GOOD]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); m.set_shader_parameter("col", c); m.set_shader_parameter("body", 0.35); _mats.append(m)
+	for k: String in ["trim", "free"]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(m, k); m.set_shader_parameter("body", 0.35); _mats.append(m)
 
 func hello(d: Dictionary) -> void:
 	w.fac.rested = d.get("off", {}).duplicate()

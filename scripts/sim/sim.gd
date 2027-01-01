@@ -103,9 +103,11 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	serpent = "res://scripts/sim/parts/serpent.gd",
 	brood = "res://scripts/sim/parts/brood.gd",
 	trophies = "res://scripts/sim/parts/trophies.gd",
+	scrolls = "res://scripts/sim/parts/scrolls.gd",
 	captains = "res://scripts/sim/parts/captains.gd",
 	angels = "res://scripts/sim/parts/angels.gd",
 	tally = "res://scripts/sim/parts/tally.gd",
+	away = "res://scripts/sim/parts/away.gd",
 	wonders = "res://scripts/sim/parts/wonders.gd",
 	caverns = "res://scripts/sim/parts/caverns.gd",
 	clouds = "res://scripts/sim/parts/clouds.gd",
@@ -1782,7 +1784,8 @@ func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
 
 func _contracts_second() -> void:
 	for c in contracts.duplicate():
-		c.left -= mod("contracts")
+		var was: float = c.left; c.left -= mod("contracts")
+		if c.on and was > Data.CONTRACT_WARN and c.left <= Data.CONTRACT_WARN and c.left > 0.0: _warn(c)   # crossed just now, so not again after loading
 		if c.left <= 0.0: contracts.erase(c); deposit(c.item, c.get("got", 0)); if c.on: toast("%s is offended: contract failed%s" % [Data.HOUSES[c.house].name, ". What you delivered is back" if c.get("got", 0) else ""], "bad"); parts.wrath.failed(c.house)
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
@@ -1793,6 +1796,11 @@ func _contracts_second() -> void:
 		if opts.is_empty(): return
 		var it: String = opts[rng.randi() % opts.size()]; var n := int(clampf(fac.made[it] * 0.06 + 20.0, 20.0, float(Data.ITEMS[it].depth) * 0.5)); 
 		contracts.append({house = h, item = it, n = n, pay = snappedf(n * float(Data.ITEMS[it].value) * 1.6 * parts.wrath.pays(h), 1.0), left = 600.0, on = false}); toast("%s offers a contract" % Data.HOUSES[h].name)
+## An accepted contract is about to run out. What is missing is what the house still wants, unless the stores hold it all.
+func _warn(c: Dictionary) -> void:
+	var n: int = c.n - c.get("got", 0); var what: String = Data.ITEMS[c.item].name.to_lower(); var who: String = Data.HOUSES[c.house].name
+	var t := "deliver your %s to %s" % [what, who] if storage.get(c.item, 0) >= n else "%s still wants %d %s" % [who, n, what]
+	toast("%d minutes left: %s" % [roundi(Data.CONTRACT_WARN / 60.0), t], "bad")
 ## Which contract they mean: [place in the list, item, house]. The list may have moved up while the word was on its way. -1: it is gone.
 func _offer(a: Array) -> int:
 	var fits := func(i: int) -> bool: return a.size() < 3 or contracts[i].item == a[1] and contracts[i].house == a[2]
@@ -1858,6 +1866,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
 ## 9 after 0.6.2: Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds.
+## It has the golden pot of manna as well, which the treasury of the scrolls brings home.
 const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

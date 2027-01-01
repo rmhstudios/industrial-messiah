@@ -95,6 +95,8 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 | Dark | All other buildings | |
 | Names | Names of fields, deep grass, pins, herds and merchants. Numbers stay | yes |
 
+These are the usual colours. *Colours* and *Patterns* in the [settings](settings.md#colours-you-can-tell-apart) give others, and a sign for each kind.
+
 *Idle machines* is off until you switch it on. Come closer and rest the pointer on a red frame to read why the machine stands still. Press it, and you are led there.
 
 The switches are yours alone, and you keep them from world to world.
@@ -116,7 +118,7 @@ Press the ground on the map, without pulling it, to set a pin there, with a sign
 
 A task is something to do, in your own words, up to 60 letters. *Journal*, *Tasks*, *New task*. Alone it is your notebook.
 
-- A task can have a place: *Here* is where you stand, *On the map* lets you press the place. With a controller, move the map and choose *Here in the middle*.
+- A task can have a place: *Here* is where you stand, *On the map* lets you press the place. With a controller, move the map and choose *Here in the middle*. In the caverns and the clouds you can only write one without a place.
 - *Take on* puts your name on it, and it stands on your screen under the crew's goals, the first 3 of them. *Put down* takes your name off. Several players can be on one task.
 - Tick the box to finish it. Finished ones stay at the bottom, the last 12 of them. Tick again to open one.
 - Anybody may change, finish or remove any task.

@@ -41,6 +41,8 @@ A tile is 2 by 2 metres. The picture in your hand is blue where the building may
 
 **Taking down** also brings back the goods inside, what a machine was just working on what lay on a stream, and all that its tiers cost. A damaged building gives less, by what mending it would cost. Take down what stands on a floor before the floor itself.
 
+If you cannot tell blue from red well, choose [other colours or stripes](settings.md#colours-you-can-tell-apart).
+
 Prices are the same for every size of crew. The curse of [Toil](forbidden-fruit.md) makes them half as high again while it lasts, and what it adds does not come back.
 
 ## Take down an area
@@ -214,6 +216,7 @@ Streams run through walls. Raiders do not come in through doorways, they have to
 | <img src="../../assets/icons/trophy_antlers.png" width="48" alt=""> | **The antlers of Nimrod** | 2×2 | free |  | 100 |  | Its hooks show the second weapon of whoever stands near. |
 | <img src="../../assets/icons/trophy_anvil.png" width="48" alt=""> | **The anvil of Tubal-cain** | 2×2 | free |  | 100 |  |  |
 | <img src="../../assets/icons/trophy_skin.png" width="48" alt=""> | **The skin of the crooked serpent** | 9×9 | free |  | 100 |  |  |
+| <img src="../../assets/icons/trophy_manna.png" width="48" alt=""> | **The golden pot of manna** | 1×1 | free |  | 100 |  |  |
 
 <!-- /data -->
 

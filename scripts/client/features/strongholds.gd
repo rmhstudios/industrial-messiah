@@ -80,7 +80,7 @@ func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
 		var slot := Mats.kind(mesh.surface_get_material(i)); if slot != "house" and not anim: continue
 		var mk := "%s/%d/%d" % [slot, house, anim]
 		if not _cloth.has(mk):
-			var mat := Mats.slot(slot, anim); if slot == "house": mat = mat.duplicate(); mat.set_shader_parameter("tint", (Data.HOUSES[house].color as Color).lightened(0.12))
+			var mat := Mats.slot(slot, anim); if slot == "house": mat = mat.duplicate(); Hues.dye(mat, house, 0.12)
 			_cloth[mk] = mat
 		mesh.surface_set_material(i, _cloth[mk])
 	_cloth[key] = mesh; return mesh
@@ -229,9 +229,10 @@ func nearest(kind: int) -> Array:
 func map(on: Control, to: Callable) -> void:
 	for c: Dictionary in camps.values():
 		var q: Vector2 = to.call(Vector2(c.at.x, c.at.z)); if not q.is_finite(): continue
-		var col: Color = UI.GOOD if c.broken else (Data.HOUSES[c.house].color as Color).lightened(0.12); var top := q + Vector2(0, -15)
-		var flag := PackedVector2Array([top, top + Vector2(11, 0), top + Vector2(8, 4), top + Vector2(11, 8), top + Vector2(0, 8)])
-		on.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); on.draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2], flag[3], flag[4], flag[0]]), Color(UI.INK, 0.9), 4.0, true); on.draw_line(q, top, UI.BONE, 1.8, true); on.draw_colored_polygon(flag, col)
+		var col: Color = UI.GOOD if c.broken else Hues.house(c.house).lightened(0.12); var s := 1.45 if Hues.signs else 1.0; var top := q + Vector2(0, -15) * s
+		var flag := PackedVector2Array([top, top + Vector2(11, 0) * s, top + Vector2(8, 4) * s, top + Vector2(11, 8) * s, top + Vector2(0, 8) * s])
+		on.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); on.draw_polyline(PackedVector2Array([flag[0], flag[1], flag[2], flag[3], flag[4], flag[0]]), Color(UI.INK, 0.9), 4.0, true); on.draw_line(q, top, UI.BONE, 1.8, true); if c.broken: on.draw_colored_polygon(flag, col)
+		else: Hues.fill(on, flag, c.house, col)
 func on_map(m: Control, to_map: Callable, _k: float) -> void:
 	for id: int in camps:
 		var c: Dictionary = camps[id]

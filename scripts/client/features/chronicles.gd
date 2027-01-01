@@ -93,7 +93,7 @@ func _begin() -> void:
 	var hud = w.hud; var room: float = hud.root.size.x - 32.0; for c: Control in hud.toasts.get_children(): room = minf(room, hud.root.size.x - 2.0 * (c.size.x + 16.0))   # between the news on the left and as much on the right
 	var wide := clampf(room, 320.0, 900.0); _label.offset_left = -wide * 0.5; _label.offset_right = wide * 0.5; _label.offset_top = -170.0; _label.offset_bottom = -170.0; _label.text = _lines[0]; _label.visible = true; _t = 0.0; Sfx.play("vesper")
 	var f := _label.get_theme_font("font"); var high := f.get_multiline_string_size(_lines[0], HORIZONTAL_ALIGNMENT_CENTER, wide, _label.get_theme_font_size("font_size")).y; var r := Rect2((hud.root.size.x - wide) * 0.5, hud.root.size.y - 170.0 - high, wide, high)
-	_tight = [hud.obj_card, hud.pin_card].any(func(c): return c.visible and Rect2(c.position, c.size).intersects(r))   # on a small picture the goal makes way
+	_tight = [hud.obj_card, hud.pin_card, hud.deal_card].any(func(c): return c.visible and Rect2(c.position, c.size).intersects(r))   # on a small picture the goal makes way
 
 # ---------------------------------------------------------------- the picture
 func moment(key: String, line: String, day: int) -> void:

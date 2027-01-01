@@ -19,9 +19,9 @@ func world() -> Array:
 	for i in 4: s.join(i + 1, char(65 + i))
 	s.emit = func(m, d, _to = 0): said.append([m, d])
 	run(s, 1.2); return [s, said]
-## Every captain has fallen and the serpent has bowed.
+## Every captain has fallen and the serpent has bowed. The treasury of the scrolls is opened by `all_`.
 func win(s: Sim) -> void: s.parts.keep._fill(); for k in s.parts.keep.list: k.trophy = "A"
-func all_(s: Sim) -> void: win(s); s.parts.serpent.tamed = true; run(s, 1.2)
+func all_(s: Sim) -> void: win(s); s.parts.serpent.tamed = true; s.parts.scrolls.open = true; run(s, 1.2)
 func spot_(s: Sim, type: String, from := Vector2i(12, 24)) -> Vector2i:
 	for r in 60:
 		for y in range(-r, r + 1):
@@ -44,8 +44,8 @@ func test_trophies_not_before_won() -> void:
 		ok(not s.parts.trophies.won(type) and put(s, type) == null and s.fac.count.get(type, 0) == 0, "%s before it is won" % type)
 func test_trophies_won_once_each() -> void:
 	var q := world(); var s: Sim = q[0]; win(s); run(s, 3.0)
-	for type: String in Data.TROPHIES: ok(s.parts.trophies.won(type) == (type != "trophy_skin"), "the captains bring all but the skin: " + type)
-	s.parts.serpent.tamed = true; run(s, 3.0); ok(s.parts.trophies.won("trophy_skin") and toasts(q[1]).size() == 5, "told once each: %d" % toasts(q[1]).size())
+	for type: String in Data.TROPHIES: ok(s.parts.trophies.won(type) == (type not in ["trophy_skin", "trophy_manna"]), "the captains bring all but the skin and the pot: " + type)
+	s.parts.serpent.tamed = true; s.parts.scrolls.open = true; run(s, 3.0); ok(s.parts.trophies.won("trophy_skin") and s.parts.trophies.won("trophy_manna") and toasts(q[1]).size() == 6, "told once each: %d" % toasts(q[1]).size())
 func test_trophies_one_of_each_and_moved() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s)
 	for type: String in Data.TROPHIES:
@@ -57,7 +57,7 @@ func test_trophies_one_of_each_and_moved() -> void:
 func test_trophies_saved() -> void:
 	var q := world(); var s: Sim = q[0]; all_(s); var at := {}
 	for type: String in Data.TROPHIES: var b := put(s, type); if b: at[type] = b.pos
-	ok(at.size() == 5, "all placed: %s" % [at.keys()])
+	ok(at.size() == 6, "all placed: %s" % [at.keys()])
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var said := []; t.emit = func(m, d, _to = 0): said.append([m, d]); run(t, 2.0)
 	for type: String in at: var b := t.fac.at(at[type]); ok(b != null and b.type == type and t.parts.trophies.won(type), "loaded: " + type)
 	ok(toasts(said).is_empty(), "not told again")

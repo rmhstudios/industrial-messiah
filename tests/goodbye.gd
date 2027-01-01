@@ -3,6 +3,7 @@ const Door := preload("res://tests/door.gd")
 ## godot --headless --path . -s tests/goodbye.gd   Real games that are told to end (SIGTERM, as when a terminal closes or the system goes down) while they play, load, connect or wait. They say goodbye, so nobody has to find out by silence, and a server saves. ~25 s, tests/run.sh runs it.
 const SOON := 2.0   ## seconds until the host knows. By silence it takes 21 to 40
 const GONE := 5.0   ## until the game itself is gone, which takes longer on a busy machine
+const BUILT := 90.0 ## until a world is built at the very most. Alone it takes 10, beside other tests it has taken 32
 var n := 0; var fails := 0; var pids := []
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
@@ -15,7 +16,7 @@ func _wait(f: Callable, secs: float) -> bool:
 	return f.call()
 ## A game of its own. `timeout` hands a signal on, twice as it happens, and ends the game for good should this test break off.
 func _start(args: Array, before := []) -> int:
-	var p := OS.create_process("timeout", ["-s", "KILL", "50"] + before + [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), "--max-fps", "60"] + args); pids.append(p); return p
+	var p := OS.create_process("timeout", ["-s", "KILL", "150"] + before + [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), "--max-fps", "60"] + args); pids.append(p); return p
 func _game(port: int, more := [], before := []) -> int: return _start(["--", "--nosave", "--join", "127.0.0.1:%d" % port] + more, before)
 const NOHUP := ["sh", "-c", "trap '' HUP; exec \"$@\"", "sh"]   ## what `nohup` does, without its file
 func _end(pid: int) -> void: OS.execute("kill", ["-TERM", str(pid)])
@@ -43,8 +44,9 @@ func _told_to_end() -> void:
 	var a := _game(port, ["--name", "Nobody"]); ok(await _wait(func(): return came.values().has(false), 30.0), "turned away"); await _wait(func(): return false, 0.5); _end(a); await _ended(a, "at the title")
 	# while the world is built, which is done first, and in the middle of it
 	var b := _game(port, ["--name", "Load", "--password", "manna"]); var c := _game(port, ["--name", "Play", "--password", "manna"], NOHUP); ok(await _wait(func(): return who.call("Load") != null, 30.0), "let in"); _end(b)
-	ok(await _wait(func(): return who.call("Load") == null, 15.0), "while loading: they leave as soon as the world is built"); await _ended(b, "while loading")
-	ok(await _wait(func(): return who.call("Play") != null and who.call("Play").stamp > 0.0, 30.0), "playing"); await _wait(func(): return false, 0.5)
+	# both build at once and take as long as the machine needs. So the one that plays says when the other should be done, and no clock
+	ok(await _wait(func(): return who.call("Play") != null and who.call("Play").stamp > 0.0, BUILT), "playing"); await _wait(func(): return false, 0.5)
+	ok(await _wait(func(): return who.call("Load") == null, GONE), "while loading: they leave as soon as the world is built"); await _ended(b, "while loading")
 	_tell(c, "HUP"); await _wait(func(): return false, 0.5); ok(OS.is_process_running(c) and who.call("Play") != null, "with nohup they play on when the terminal closes")
 	_end(c); var t := Time.get_ticks_msec(); ok(await _wait(func(): return who.call("Play") == null, SOON), "playing: gone at once, not after a long silence"); print("  the host knew after %d ms" % (Time.get_ticks_msec() - t)); await _ended(c, "playing")
 	host.stop(); hall.free()

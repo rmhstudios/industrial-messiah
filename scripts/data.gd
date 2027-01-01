@@ -370,6 +370,9 @@ const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, res
 const AWAY := {least = 600.0, sat = 60.0, people = 32, techs = 40, kinds = 24, giants = 4, by = 16, n = 1000000, deeds = 4, worth = {built = 1.0, felled = 3.0, slain = 25.0, found = 20.0, raised = 8.0, sold = 0.01, fell = 0.5}}
 ## A light where somebody points. life: seconds it stands, most: that many in `per` seconds, reach: metres, never more than one sees.
 const BECKON := {life = 8.0, most = 3, per = 10.0, reach = 300.0}
+## The wheel of signs, in its order, clockwise from the top. time: seconds each lasts, 0: until you move. The same as `LASTS` in figures.rs,
+## and no more than a clip of the crowd holds. reach: how far the mouse goes to choose, and how far it must have gone.
+const GESTURES := {names = ["Wave", "Nod", "Bow", "Cheer", "Beckon", "Sit"], time = [1.9, 1.4, 1.9, 1.8, 1.8, 0.0], reach = 100.0, least = 28.0}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
@@ -854,7 +857,7 @@ const ALERT := {gap = 0.05, pins = 6}
 ## The free camera, see SkyEye. start: metres it begins from you, so that 32 tiles have room in the picture. pitch: how it looks then. reach: metres
 ## it goes from your body, a little further than one can build. low, high: over the ground, and over you. speed: m/s near the ground, more: for each metre above it. fast: times that. sight: metres it looks for the ground.
 const SKY := {start = 34.0, pitch = -1.0, reach = 70.0, low = 2.0, high = 80.0, speed = 12.0, more = 0.5, fast = 2.5, sight = 260.0}
-const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
+const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0, shelf = 400}
 const CLEAR := {side = 48, pieces = 1024}   ## a frame around what is to come down: tiles across, and how many pieces go at once
 ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const TABLET_NOT := [

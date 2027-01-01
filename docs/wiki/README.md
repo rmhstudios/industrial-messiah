@@ -95,6 +95,7 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | [Multiplayer](multiplayer.md) | Online worlds, codes and links, joining, voice, rules of the world, votes |
+| [While you were away](while-you-were-away.md) | What you are told when you come back |
 | [Pranks and rescue](pranks-and-rescue.md) | Carrying, throwing, bells, getting friends back |
 | [Scapegoat and chronicle](scapegoat-and-chronicle.md) | Who bears the blame, and what the garden remembers |
 | [Deeds](deeds.md) | All achievements |

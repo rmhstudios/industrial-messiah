@@ -7,6 +7,7 @@ signal changed
 const GAME := "industrial-messiah"; const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const DIR := "user://online/"
 const MOST := 16 << 20      ## bytes of a save, as the site has it
 const BEAT := 10000         ## ms between two signs of life for the site. It waits for 30 s
+const AGAIN := 2000         ## ms until the next one after one without an answer, which has used up 7000 by then. So two lost in a row still leave the world ours
 const QUIET := 8.0          ## seconds without a word from the host until we ask the site who runs the world now
 const LOST := 20000         ## ms for which we say that we have lost the host. If the site still hears him, it is only our line
 const HEARD := 14000        ## ms after which the site is sure whether it still hears a host
@@ -235,11 +236,13 @@ func _rest(id: String, ep: int) -> void: await _write(_of(id, "/rest"), {epoch =
 ## Any port: everybody comes through the crossing. More lines than people, for one who comes back while his old line is still dying.
 static func _open_port() -> ENetMultiplayerPeer: var p := ENetMultiplayerPeer.new(); return p if p.create_server(0, 24) == OK else null
 func _beat(id: String, ep: int) -> Dictionary:
-	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 8000)
+	var l := _people.values(); l.append(_me.id); return await _write(_of(id, "/beat"), {epoch = ep, players = l, seconds = int(Net.sim.time) if Net.sim else 0}, 7000)
+## How long until the next beat. `too_many` is an answer, and gets the long one.
+static func _pause(r: Dictionary) -> int: return AGAIN if r.get("code") == "away" else BEAT
 ## Before the world stands: only that the lease stays ours.
 func _beating(id: String, ep: int, on: Array) -> void:
 	await Account.wait(BEAT)
-	while on[0]: await _beat(id, ep); await Account.wait(BEAT)
+	while on[0]: var r := await _beat(id, ep); await Account.wait(_pause(r))
 func _until_it_stands(ep: int) -> void:   # while our own world is built nothing goes out, and the others would take us for dead
 	while is_host() and ep == _epoch and Net.hold: _tell_all("passing", []); await Account.wait(1000)
 func _keep(ep: int) -> void:
@@ -248,7 +251,7 @@ func _keep(ep: int) -> void:
 		if r.get("code") == "not_host": _dethroned(); return
 		var bad: Array = r.banned if r.get("banned") is Array else []; if _me.id in bad or r.get("code") == "banned": await leave(); Net.failed.emit(OUT); return
 		if not r.has("error"): _out(bad); if _debts().has(world.id) and not _sending: _send_up()
-		await Account.wait(BEAT)
+		await Account.wait(_pause(r))
 const OUT := "The owner of this garden has shut you out"
 func _out(ids: Array) -> void: for p: int in _people.keys(): if _people[p] in ids: _people.erase(p); Net._eject(p, OUT)
 ## Somebody knocks, with a ticket from the site.

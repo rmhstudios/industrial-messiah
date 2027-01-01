@@ -15,6 +15,7 @@ const ALL := [
 		["See how far it reaches", "Place or look at an eye, a great bow, a balm, a grove, a beehive or a potter's house: a ring shows its reach and lights up what it covers."],
 		["The wiki in the game", "F4 opens the page about what you look at, hold or have open. Search all pages, also without the internet. It is on the title screen too."],
 		["What stands still", "Idle, the last page of the stores: every machine and harvester that does nothing, by cause and the worst first. Show leads you there."],
+		["Wheel of gestures", "Hold 9, or View and D-pad left: wave, nod, bow, cheer, beckon or sit. Pilgrims who follow you copy you."],
 	]],
 	["0.6.2", [
 		["The temple of Solomon", "Research it at rank 9. Seven stages want goods by stream, chariot, pack or pilgrim, and each gives the crew a lasting gift. You choose the order of the gifts."],

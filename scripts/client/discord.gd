@@ -3,7 +3,7 @@ extends Node
 ## Your Discord status. Says what you do, where, and what threatens you, and how far the crew has come. See "Discord" in docs/NETWORKING.md.
 
 const GAME := "https://github.com/rmhstudios/industrial-messiah"; const ART := "https://raw.githubusercontent.com/rmhstudios/industrial-messiah/main/"
-const GAP := 4.0      ## Discord takes five updates in twenty seconds
+const GAP := 4.2      ## Discord takes five updates in twenty seconds. A little slower: what arrives a moment early would be the sixth
 const LINGER := 12.0  ## work counts this long after the last move, so the text does not jump between two scoops of sand
 const READ := 2.5     ## a window counts once it has been open this long
 const REST := 180.0   ## without a step or a look around, you are taking a break

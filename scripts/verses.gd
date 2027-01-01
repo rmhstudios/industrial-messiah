@@ -31,6 +31,7 @@ const ROWS := {
 	raid_won = [40, ["And {what} came up against them, and went home fewer.", "And {what} came one way, and fled seven ways.", "And they that came up against the garden were scattered, and supper was yet warm."]],
 	plague = [40, ["And {what} came upon all the garden, and {who} stood in the midst.", "And {what} came unbidden, and departed unthanked.", "And they had their fill of {what}, and no man wondered any more."]],
 	rested = [35, ["And on the seventh day they laid down their tools, and the garden was heard.", "To every thing there is a season, and a time to every purpose under the heaven: and they sat down.", "And they rested; and {who} slept until noon."]],   # Eccl 3:1
+	season = [30, ["And {what} came upon the garden, according to the promise: seedtime and harvest, and cold and heat.", "While the earth remaineth, seedtime and harvest shall not cease; and {what} came in the night.", "And they looked out in the morning, and behold, {what}."]],   # Gen 8:22
 	eaten = [35, ["And the serpent took a harvester, and left not a wheel.", "And {who} went out full, and came home on foot.", "And they counted the harvesters, and counted again; and the serpent was content."]],
 	fell = [16, ["And {who} fell {n} times, and rose, and said it was the ground.", "For a just man falleth seven times, and riseth up again: and {who} was on the way to be just.", "And {who} stood where it was not good to stand, and was moved.", "And one lay down in the grass, and not to sleep."]],   # Prov 24:16
 	research = [14, ["And {who} read by night, and in the morning cried, {what}! And the house awoke.", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow. And {who} increased it.", "And it was written in the book, {what}; and some understood."]],   # Eccl 1:18
@@ -97,7 +98,7 @@ const DREAMS := {
 static func dream(goods: Array, signs: Array) -> String:
 	var l := []; for i in mini(goods.size(), signs.size()): if DREAMS.has(goods[i]): l.append(DREAMS[goods[i]][signs[i] % DREAMS[goods[i]].size()])
 	return "Behold, there stood by the river %s. And seven lean kine came up out of the river, and did eat them up." % "; and ".join(l)
-const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised"]   ## never told, not even counted
+const QUIET := ["rose", "ripe", "swung", "felled", "fed", "raised", "undone"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "serpent_tamed", "worm_ridden", "ate", "friend_sold", "named", "flood", "temple", "captain", "treasury"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]
@@ -126,7 +127,7 @@ static func what(key: String, data: Array) -> String:
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
-			if not Data.BUILDINGS.has(x): return str(x)
+			x = data[0]; if not Data.BUILDINGS.has(x): return str(x)   # after it: how many
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
 		"anointed":
 			if not Data.WEAPONS.has(x): return "the sword"

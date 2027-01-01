@@ -2,7 +2,7 @@ class_name Data
 extends RefCounted
 ## Every number that shapes the game lives here.
 
-const VERSION := "0.6.2"
+const VERSION := "0.6.3"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -274,7 +274,7 @@ const NOT_ALONE := [
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
-	summer = {name = "Long summer", say = "Days three times as long, nights as before. No storms", mods = {day = 3.0, storm = 0.0}},
+	summer = {name = "Long summer", say = "It is always summer. Days three times as long, nights as before. No storms", season = "summer", mods = {day = 3.0, storm = 0.0}},
 	narrow = {name = "The narrow way", say = "Streams cost double, chariots half", cost = {belt1 = 2.0, belt2 = 2.0, belt3 = 2.0, track = 0.5, beacon = 0.5, stop = 0.5}, chariot = 0.5},
 	giants = {name = "Giants in the earth", say = "Old serpents roam from the first day. Scales bring double", mods = {scales = 2.0}, roam = true},
 	ear = {name = "The full ear", say = "Fields twice as rich and half as many", fields = [0, 2, 4, 7]},
@@ -283,6 +283,17 @@ const COVENANTS := {
 	tongues = {name = "Tongues of fire", say = "Machines a fifth faster, power a third dearer", mods = {machines = 1.2, draw = 1.333}},
 	first = {name = "The first garden", say = "As it was"},
 }
+## The year, see the part `seasons`. days: of each season. glide: seconds until the look has turned. rows: the seasons in their order, a world begins in
+## the first. grow: how fast fields, vineyards and beehives grow. rush: how fast rivers carry. sun: what great sunflowers give. harvest: how many times
+## a field or vineyard brings it. fuel: how fast burning bushes eat. say: what a player has to know, in the toast when it turns and in the journal.
+const SEASONS := {days = 3, glide = 60.0, rows = {
+	spring = {name = "Spring", grow = 1.5, rush = 1.6, say = "Fields, vineyards and beehives grow half as fast again, and rivers carry you faster"},
+	summer = {name = "Summer", sun = 1.25, say = "Great sunflowers give a quarter more"},
+	autumn = {name = "Autumn", harvest = 2.0, say = "Every harvest of a field or vineyard is doubled"},
+	winter = {name = "Winter", grow = 0.0, fuel = 1.5, say = "Fields, vineyards and beehives rest, burning bushes eat half as much fuel again, and you can walk on frozen ponds"}}}
+const YEARLY := ["", "crop", "hive", "bush"]   ## `year` in the row of a building: what the year does to it, see `yearly` in native/src/factory.rs
+## Which season a day is in. Days are counted from 0, see `Sim.days`.
+static func season_of(day: int) -> String: return SEASONS.rows.keys()[posmod(floori(day / float(SEASONS.days)), SEASONS.rows.size())]
 ## Seconds until the first one, from one to the next and that it takes to cross. Metres: from home to where it comes and goes, how near it notices
 ## somebody, how near to home none comes before the rank `hunts`. From then on every second one goes for whatever is loudest.
 const ROAM := {first = 300.0, every = 900.0, time = 240.0, from = 300.0, near = 60.0, shy = 200.0, hunts = 6}
@@ -619,9 +630,9 @@ const BUILDINGS := {
 	smelter = {name = "Refiner's fire", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel.", panel = ""},
 	assembler = {name = "Craftsmen's hall", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, pots of manna and more.", panel = ""},
 	refinery = {name = "Refinery", cat = "Production", size = 3, hp = 350, power = -14, kind = "crafter", cost = {plate = 40, gear = 10, wire = 20}, tech = "refining", desc = "Refined manna, fuel, serpent feed, essence, living water.", panel = ""},
-	field = {name = "Wheat field", cat = "Farming", size = 3, hp = 120, power = 0, kind = "grower", cap = 48, cost = {plate = 8}, tech = "fields", desc = "6 wheat a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it."},
-	vineyard = {name = "Vineyard", cat = "Farming", size = 3, hp = 160, power = 0, kind = "grower", cap = 48, cost = {plate = 16, gear = 2}, tech = "vines", desc = "6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it."},
-	hive = {name = "Beehives", cat = "Farming", size = 2, hp = 100, power = 0, kind = "grower", cap = 20, cost = {plate = 12}, tech = "vines", desc = "3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m."},
+	field = {name = "Wheat field", cat = "Farming", size = 3, hp = 120, power = 0, kind = "grower", year = "crop", cap = 48, cost = {plate = 8}, tech = "fields", desc = "6 wheat a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it."},
+	vineyard = {name = "Vineyard", cat = "Farming", size = 3, hp = 160, power = 0, kind = "grower", year = "crop", cap = 48, cost = {plate = 16, gear = 2}, tech = "vines", desc = "6 grapes a minute on living land, 8 near beehives. Tend it by hand or lead a stream of water to it."},
+	hive = {name = "Beehives", cat = "Farming", size = 2, hp = 100, power = 0, kind = "grower", year = "hive", cap = 20, cost = {plate = 12}, tech = "vines", desc = "3 honey a minute on living land, if 4 fields, vineyards, olive groves or sunflowers blossom within 20 m."},
 	fold = {name = "Sheepfold", cat = "Farming", size = 4, hp = 200, power = 0, kind = "grower", cap = 24, cost = {plate = 40, gear = 4}, tech = "flocks", desc = "6 milk a minute on living land, from wheat and water. Tend it by hand or by stream."},
 	seine = {name = "River net", cat = "Farming", size = 2, hp = 150, power = 0, kind = "grower", cap = 40, place = "reach", cost = {plate = 20, wire = 20}, tech = "seines", desc = "5 fish a minute where the land lives. Its net reaches to the other bank, 40 m at most."},
 	bakehouse = {name = "House of bread", cat = "Farming", size = 3, hp = 250, power = -6, kind = "crafter", cost = {plate = 24, gear = 4}, tech = "fields", desc = "Bread, wine, honey cakes. Does not wither the land.", panel = "Does not wither the land."},
@@ -630,7 +641,7 @@ const BUILDINGS := {
 	seller = {name = "Tower of Babel", cat = "Trade", size = 4, hp = 800, power = -15, kind = "seller", cost = {plate = 60, gear = 20, wire = 40}, tech = "orbital", desc = "Sells everything streams bring it, at the market price."},
 	turbine = {name = "Wind flower", cat = "Power", size = 2, hp = 150, power = 24, kind = "wind", cost = {plate = 16, wire = 8}, desc = "24 kW, more in a storm."},
 	solar = {name = "Great sunflower", cat = "Power", size = 2, hp = 120, power = 45, kind = "solar", cost = {glass = 20, circuit = 4, plate = 10}, tech = "solar", desc = "45 kW in full sun, nothing at night."},
-	generator = {name = "Burning bush", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 manna fuel a minute, and is not consumed."},
+	generator = {name = "Burning bush", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", year = "bush", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 manna fuel a minute, and is not consumed."},
 	reactor = {name = "Pillar of fire", cat = "Power", size = 4, hp = 900, power = 900, kind = "burner", burn = "canned", burn_rate = 6.0, cost = {frame = 30, core = 10, motor = 30}, tech = "reactor", desc = "900 kW. Burns 6 pots of manna a minute."},
 	worm_pen = {name = "Serpent basket", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
@@ -942,6 +953,11 @@ const RESTS := [
 	"solar",
 	"turret",
 	"wind",
+]
+const MOVE_NOT := [   ## what cannot be picked up and set down elsewhere, besides what no tablet takes: birds rest on it, or others hang from it
+	"airfield",
+	"cord",
+	"nest",
 ]
 ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const TABLET_NOT := [

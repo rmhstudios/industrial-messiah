@@ -14,4 +14,4 @@ func button(e: Dictionary) -> Control:
 func spots() -> Array: return w.ents.view.values().filter(can).map(func(e): return [e.pos, Recall.title(e.kind), _ask.bind(e)])
 func _ask(e: Dictionary) -> void:
 	var v: VBoxContainer = w.feature("pins").sheet(Recall.title(e.kind), 300.0); var r := UI.h(12); v.add_child(r)
-	r.add_child(UI.label("%d m away" % e.pos.distance_to(w.player.p2()), 15, UI.DIM)); r.add_child(UI.gap()); r.add_child(UI.button("Send home", func(): send(e); w.hud.lift(), true))
+	r.add_child(UI.label("%d m away" % w.metres(e.pos), 15, UI.DIM)); r.add_child(UI.gap()); r.add_child(UI.button("Send home", func(): send(e); w.hud.lift(), true))

@@ -1,2 +1,0 @@
-Contracts stay in sight
-An accepted contract shows below your goals with what is missing and the time left, and you are told 5 minutes before the end.

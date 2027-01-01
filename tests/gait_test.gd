@@ -10,6 +10,7 @@ func keys(l: Array) -> void: for k: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIF
 func open() -> void:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos
 	w = World.new(); add_child(w); w.setup(d); w.set_process(false); Net.set_process(false); p = w.player; p.control = true; p.first_person = true
+## The garden is in spring, when rivers pull harder. What a stroke alone is worth is measured with `w.garden.rush` at 1.
 func close() -> void: keys([]); Net.set_process(true); Net.stop(false); w.free()
 ## Stands there and is rested, looking that way.
 func put(at: Vector3, yaw := 0.0, v := Vector3.ZERO, stands := true) -> void: p.unbind(); p.gait.spend(-9.0); p.pos = at; p.vel = v; p.yaw = yaw; p.body_yaw = yaw; p._yaw = yaw; p.grounded = stands; p._built = false; p.dodge_t = 0.0; p.act = 0; p.launched = false
@@ -305,6 +306,13 @@ func test_gait_hands() -> void:
 	keys([KEY_A]); go(0.6); ok(p.clings() and Vector2(p.pos.x - at.x, p.pos.z - at.z).length() > 1.0 and absf(p.pos.y - at.y) < 0.3, "sideways: %s" % (p.pos - at)); p.gait.spend(-9.0); at = p.pos; keys([KEY_S]); go(0.4); ok(p.pos.y < at.y - 0.7, "down: %.2f" % (p.pos.y - at.y)); go(6.0, 60.0, func(_t): return p.grounded); ok(p.grounded and not p.clings(), "onto the ground")
 	up.call(); keys([]); p.command("jump"); ok(not p.clings() and p.vel.dot(out) > 4.0 and p.vel.y > 6.0, "a leap off it: %s" % p.vel); up.call(); keys([KEY_C]); go(0.1); ok(not p.clings(), "let go")
 	up.call(); p.act = 0; p.pace = 0.5; go(0.1); ok(not p.clings(), "nobody climbs who is heavy"); close()
+## Where a cliff ends in a steep foot the feet take over on the way down. The hands held the last of the wall for good there, with the ground right under the feet.
+func test_gait_foot() -> void:
+	open(); var bad := []
+	for q: Array in [[453.38, 416.71, 1.679], [397.81, -96.28, -2.714], [408.66, -496.94, -0.606], [303.67, 85.46, 1.163], [-387.26, 121.42, 0.762], [-114.92, -382.86, -1.443]]:
+		put(w.terrain.at(Vector2(q[0], q[1])) + Vector3.UP * 2.5, q[2], Vector3.ZERO, false); p.gait.grab(true); keys([KEY_W]); go(0.1); ok(p.clings(), "on the wall at %s" % p.pos)
+		go(8.0, 60.0, func(_t): return p.hands() and p.grounded); if not p.hands() or not p.grounded: bad.append(p.pos)
+	ok(bad.is_empty(), "down every cliff onto one's feet, but not at %s" % [bad]); close()
 ## The walls of the caverns are there to be dug: the hands take no hold of them, neither walking into them nor at a leap.
 func test_gait_below() -> void:
 	open(); var halls: Array = Array(w.terrain.nat.halls()).slice(0, 3); var walls := 0; var held_ := 0; var rose := 0.0
@@ -496,7 +504,7 @@ func test_swim_fall() -> void:
 	# in the middle of a dash, a slide and of a blow
 	into(q, -0.5, Vector3(0, -6, -13)); p.dodge_t = 0.3; p.act = Figures.LIGHT; p.lmb = false; go(0.3); ok(p.swims and p.dodge_t == 0.0 and p.act == 0 and p.gait.breaths() > 2.9, "what one was doing ends"); close()
 func test_swim_dive() -> void:
-	open(); var q := lake(8.0); var ends := []
+	open(); w.garden.rush = 1.0; var q := lake(8.0); var ends := []
 	for fps: float in [30.0, 60.0, 144.0]:
 		into(q); go(0.2, fps); keys([KEY_C]); go(0.5, fps); var d := under(); ok(p.gait.dived() and d > 1.9 and p.anim == Figures.SWIM, "down: %.2f at %d" % [d, fps])
 		keys([]); go(1.5, fps); ok(under() < d + 1.3 and p.vel.y > 0.3 and p.vel.y < 0.8, "without keys slowly up: %.2f from %.2f" % [under(), d]); d = under(); keys([KEY_W]); p.pitch = -0.6; var at := p.pos; go(1.0, fps); ok(under() > d + 0.7 and p.pos.z < at.z - 1.8, "where one looks, down: %s" % (p.pos - at))
@@ -585,7 +593,7 @@ func test_swim_brink() -> void:
 	print("  %d places: %.2f changes in 6 s, %d at most, %s" % [at.size(), float(all) / had, worst[0], worst[1]]); ok(at.size() == 30 and worst[0] <= 8 and all < had * 2, "%d changes at %s" % worst); close()
 ## What is built in the water stops a swimmer, and lets them climb onto it.
 func test_swim_built() -> void:
-	open(); var q := lake(8.0); var t := Factory.tile(Vector3(q.x, 0, q.y))
+	open(); w.garden.rush = 1.0; var q := lake(8.0); var t := Factory.tile(Vector3(q.x, 0, q.y))
 	var b: Factory.B = w.fac.add("crate", t, 0); var top := w.garden.level + 0.6; b.data.xf = Transform3D(Basis.IDENTITY, Vector3(b.center().x, top - 2.1, b.center().y)); w._firm(b, true); var c := b.center()
 	for fps: float in [30.0, 144.0]:
 		for v: float in [3.0, 20.0]: for down: float in [1.15, 2.2]:

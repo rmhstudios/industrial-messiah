@@ -125,6 +125,7 @@ func start() -> void:
 	if a.shot == "ice": _ice(); return
 	if a.shot == "clear": _clear(); return
 	if a.shot in ["grove", "river"]: _grove(); return
+	if a.shot == "levels": _levels(); return
 	if a.shot == "glide": _glide(); return
 	if a.shot == "seasons": _seasons(); return
 	if a.shot == "farm": _farm(); return
@@ -256,17 +257,26 @@ func _blind(n: int) -> void:
 	RenderingServer.render_loop_enabled = true
 ## The pointer goes where that place is in the picture.
 func _point(at: Vector3) -> void: get_viewport().warp_mouse(w.player.cam.unproject_position(at))
-## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down.
+## `--shot carve`: from above, a frame half drawn over the row of smelters. With `--down 1` they are to be taken down, with `--move 1` three of them hang at the pointer,
+## with `--rest 1` three were switched off by a friend, with 2 the window of one is open, too.
 func _carving() -> void:
-	var down: bool = a.has("down"); var f := w.feature("clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
-	if down: p.sky.show(true); p.command("remove")
-	else: f._carve()
+	var down: bool = a.has("down"); var moved: bool = a.has("move"); var f := w.feature("moving" if moved else "clear" if down else "tablets"); var p := w.player; p.pos = w.terrain.at(Vector2(38, 48)); p.yaw = 0.0
+	if down or moved or a.has("rest"): p.sky.show(true)
+	if down: p.command("remove")
+	elif moved: f.take()
+	elif not a.has("rest"): f._carve()
 	w.hud.visible = true; await _blind(14)
-	for q in [Vector2(15, 23), Vector2(67, 41)]:
-		_point(w.terrain.at(q)); await _blind(4)
-		if not f._frame.drawn: f.press()
+	if a.has("rest"):
+		var l := range(3).map(func(i): return Net.sim.fac.at(Vector2i(8 + i * 4, 15)).id); Net.sim.request(1, "rest", [l, true]); for i in l: w.fac.rested[i] = "Tahn"
+		w.feature("switches")._key = []; if a.rest != "1": w.hud.open_machine(w.fac.all[l[2]])
+		await _blind(10)
+	else:
+		for q in [Vector2(15, 23), Vector2(41, 41) if moved else Vector2(67, 41)]:
+			_point(w.terrain.at(q)); await _blind(4)
+			if not f._frame.drawn: f.press()
+		if moved: f.release(); _point(w.terrain.at(Vector2(30, 52))); await _blind(12)
 	for i in 6: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._frame.words.text); get_tree().quit()
+	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", w.feature("moving")._red if moved else f._frame.words.text if not a.has("rest") else ""); get_tree().quit()
 ## Three tablets in the list, with their pictures made at once, as staged pages are not stepped, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
 	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend
@@ -328,7 +338,8 @@ func _ice() -> void:
 	p.pos = t.bed_at(at); p.pos.y = maxf(p.pos.y, t.level); p.body_yaw = atan2(way.x, way.y) + 0.5; p.yaw = p.body_yaw
 	for n: String in ["near", "far", "half", "summer"]:
 		if a.has("only") and not n in String(a.only).split(","): continue
-		t.freeze(n != "summer"); w.garden.ice(0.0 if n == "summer" else (0.45 if n == "half" else 1.0))
+		Net.sim.days = Data.SEASONS.days * (1 if n == "summer" else 3); for i in 10: await get_tree().process_frame
+		w.feature("seasons").hello(Net.sim.parts.seasons.state()); if n == "half": w.garden.ice(0.45)
 		var back := 6.0 if n == "near" else 26.0; var e := Vector2(at.x, at.y) - way * back + side * back * 0.3; var eye := Vector3(e.x, maxf(t.height(e.x, e.y), t.level) + (2.6 if n == "near" else 24.0), e.y)
 		var to := Vector3(at.x, t.level + 0.8, at.y) if n == "near" else Vector3(at.x + way.x * 20.0, t.level, at.y + way.y * 20.0)
 		if own.size() == 6: eye = p.pos + Vector3(own[0], own[1], own[2]); to = p.pos + Vector3(own[3], own[4], own[5])
@@ -1643,6 +1654,23 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot levels`: one tree after the other from far to near, always as large in the picture, to see what is left out at which distance. `--trees olive,cypress`,
+## `--dists 300,90,20`, `--wide` keeps the lens as it is, so that they come nearer as they do for a player.
+func _levels() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var out := String(a.out).trim_suffix(".png")
+	p.pos = w.terrain.at(Vector2(68, 48)); g.update(p.pos, 0.0, true); var at := {}; var from := p.pos
+	for f in g.trees.values(): for x in f.xf: if x[1].origin.distance_to(from) < (at[x[0]] as Vector3).distance_to(from) if at.has(x[0]) else true: at[x[0]] = x[1].origin
+	for n: String in String(a.get("trees", "olive,cypress,pomegranate")).split(","):
+		if not at.has(n): print("SHOT levels: no ", n); continue
+		for q in String(a.get("dists", "300,150,90,60,48,30")).split(","):
+			var d := float(q); var t: Vector3 = at[n]; var best := Vector3.INF
+			for i in 24:   # from where nothing stands between
+				var e := t + Vector3(d, 0, 0).rotated(Vector3.UP, i * TAU / 24.0); e.y = maxf(w.terrain.height(e.x, e.z), g.level) + float(a.get("high", 7.0)); if not best.is_finite() or e.y > best.y + 0.5: best = e
+			cam.fov = 62.0 if a.has("wide") else rad_to_deg(2.0 * atan(8.0 / d)); w.tv.update(best, 0.0)
+			for i in 8: cam.look_at_from_position(best, t + Vector3.UP * 4.5); p.pos = best; g.update(w.middle(), 0.0, true); RenderingServer.render_loop_enabled = i > 4; await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%03d.png" % [out, n, int(d)]); print("SHOT levels %s %d m, %d thousand triangles, %d draws" % [n, int(d), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			if a.has("census"): await _census(); return
+	get_tree().quit()
 ## `--shot seasons`: the same two views, the hub and a shore under rock, in each time of the year. `--only winter,none` takes some, `none` is the
 ## garden without one, and `night` adds a winter night. `--eye x,y,z,x,y,z` another first view.
 func _seasons() -> void:
@@ -1938,6 +1966,7 @@ const PLAYED := [
 	"ice",
 	"leaf",
 	"lens",
+	"levels",
 	"linen",
 	"naming",
 	"people",

@@ -96,7 +96,7 @@ func _apply() -> void:
 		"locusts": if _settled(): for b: Factory.B in _food(): if b.center().distance_to(now.cloud.at) <= D.locusts.wide: on[b.id] = why
 		"blood": for b: Factory.B in s.fac.of("windtrap"): if not Data.apart(b.center().x): on[b.id] = why
 	for id: int in _held: if on.get(id) != _held[id]: s.fac.hinder(id, _held[id], 1.0)
-	for id: int in on: if _held.get(id) != why: s.fac.hinder(id, why, D.locusts.gives if why == "locusts" else 0.0)
+	for id: int in on: if not s.fac.slowed(id, why): s.fac.hinder(id, why, D.locusts.gives if why == "locusts" else 0.0)
 	_held = on; s.fac.nat.forbid(Data.IDX.water, _is("blood")); s.fac.horn_anywhere = _is("locusts")
 	if _dark != _is("darkness"): _dark = not _dark; s.mods_changed()
 func mod(key: String) -> float:

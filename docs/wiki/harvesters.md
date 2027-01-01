@@ -84,7 +84,7 @@ Research it at rank 3. At the wheel, F hands the harvester over and you get out.
 
 - **Open fields:** switch a field off, and no autopilot digs there or crosses it digging, not even one that has it as its own. A giant's cherub turns away from it too.
 - **Field:** the harvester digs only there. *Any field* lets it choose by itself.
-- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
+- **Pad:** the harvester unloads only there, not even at the cottage, and waits when the pad is full. While somebody has [switched that pad off](factory.md#rest-a-machine), it goes to any other. *Any pad* lets it choose. With two pads or more, the large map shows their numbers.
 - Giants take a field but no pad. If none of their fields is open, they stay at home.
 
 - **Autopilot:** the switch sends a harvester off or stops it where it is, from any distance. It is pale while somebody else is at the wheel. At your own wheel it hands the harvester over, as F does.

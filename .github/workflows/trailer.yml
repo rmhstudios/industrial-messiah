@@ -1,5 +1,5 @@
 name: Trailer
-# Films the trailer, a machine for every shot, cuts it and puts it on the current release as trailer.mp4. Runs when its plan, shots or music
+# Films the trailer, a machine for every shot, cuts it and puts it on the Releases page under a name of its own, trailer-N. Runs when its plan, shots or music
 # change on main, or by hand. Without graphics cards a picture takes some seconds, side by side the whole takes a quarter of an hour.
 on:
   push:
@@ -76,7 +76,7 @@ jobs:
         with: { name: trailer, path: trailer.mp4, compression-level: 0, retention-days: 30 }
       - if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          V=v$(sed -n 's/^const VERSION := "\(.*\)".*/\1/p' scripts/data.gd)
-          for i in $(seq 120); do gh release view "$V" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break; sleep 30; done   # a new version may still be building
-          gh release upload "$V" trailer.mp4 --clobber --repo "$GITHUB_REPOSITORY"
+        run: |   # a release that is out takes no more files, so the film gets one of its own. A pre-release: no game takes it for a new version, and release.sh leaves it alone
+          printf 'The trailer, filmed from `main` at %s. The game is on the page of the newest version.\n' "$GITHUB_SHA" > notes.md
+          gh release create "trailer-$GITHUB_RUN_NUMBER" trailer.mp4 --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Trailer $GITHUB_RUN_NUMBER" --notes-file notes.md
+          echo "For the README: ../../releases/download/trailer-$GITHUB_RUN_NUMBER/trailer.mp4" | tee -a "$GITHUB_STEP_SUMMARY"

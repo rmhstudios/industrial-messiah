@@ -71,7 +71,7 @@ What is higher than that you climb hand over hand.
 
 | Key | On the wall |
 |---|---|
-| W, S | up, down. At the top you climb over the edge |
+| W, S | up, down. At the top you climb over the edge, at the foot your feet take over, and where that is steep you slide |
 | A, D | along it, to where it ends |
 | Shift | faster |
 | Space | leap off, outwards and up |
@@ -89,7 +89,7 @@ Both your hands are busy: no sword, tool or building.
 
 Where the water is deeper than 1.25 m you swim. Nobody drowns. To get across with dry feet, [part the waters](wonders.md#part-the-waters).
 
-- **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
+- **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along, in [spring](seasons.md) 1.6 times as fast.
 - **C** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
 - **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself. Coming down you are in the water for a quarter of a second before the next leap, and it slows you. Press Space on the way in and you leap as soon as you can.
 - **Ctrl** dashes about 5 m in the water, for one charge of [stamina](#stamina). Under water it goes where you look.

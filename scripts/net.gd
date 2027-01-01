@@ -210,6 +210,9 @@ func _goodbye(p: ENetMultiplayerPeer) -> void:
 ## A world that is over goes out of memory, once nobody is in the middle of it. Unless it goes on: the site gives us one that we had.
 func _let_go(old: Sim) -> void: if old: (func(): if sim != old: old.forget()).call_deferred()
 ## keep: false when it has just been saved. A world of the site is handed over or put away first, and that can take seconds.
+## The next world is told from its start: no clock runs on from the one before, and nothing counts as told already.
+func _afresh() -> void:
+	_me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.1; _soon = false; _still = false; _since.clear()   # `_tm`: what you carry is told at once
 func stop(keep := true) -> void:
 	if keeper: var k := keeper; k.leave_now(); if keeper == k: keeper = null; keep = false
 	ticket = ""
@@ -217,7 +220,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
 	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -311,7 +314,7 @@ func pass_on(next: Sim) -> void:
 	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.desk = _desk; next.save_name = old.save_name
 	for p: Sim.P in old.players.values(): next.join(p.peer, p.name, "", p)
 	next.emit = _emit; old.emit = func(_m, _d, _p = 0): pass
-	sim = next; _me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.0; _soon = false; _still = false; _since.clear()
+	sim = next; _afresh()
 	for id: int in ready_peers: if id != 1 or dedicated: _deaf[id] = true; _greet(id, true)
 	if dedicated: print("SERVER goes over into garden %d, seed %d" % [sim.planet, sim.seed])
 	save(); if ready_peers.has(1) and not dedicated: _greet(1, true)   # ours last: it builds a whole world

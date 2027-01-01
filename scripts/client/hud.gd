@@ -103,7 +103,7 @@ func _state(first := false) -> void:
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now(); _deal_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
-	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
+	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); var year: Feature = w.features.get("seasons"); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else year.title() + "  " if year else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now()
 	if cur:
 		for c in cur.live: c.call()
@@ -194,7 +194,9 @@ func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else 
 var vitals := UI.h(12); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
 var _led := false
-func goal() -> Array:
+## Who is in the caverns or the clouds is led along under or over the way to a place in the garden, and the other way round.
+func goal() -> Array: var g := _goal(); return g if g.is_empty() or _level(g[0]) == g[0] else [_level(g[0])] + g.slice(1)
+func _goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
 	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
 	if way != "": if off(way) > 0.0: return _where(way)
@@ -286,7 +288,7 @@ func _hint() -> void:
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s%s\n%s" % [w.feature("trowel").build_hint(), "     {favourite} favourites" if Favourites.some() and not Pad.on else "", w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
-	elif p.removing: t = "{hit} take down     {remove} done"
+	elif p.removing: t = "{hit} take down     %s{remove} done" % ("" if p.decked() else "{swap} pick up     ")
 	elif p.sky.on(): t = "%s     {build} build     {remove} take down     {overview} back" % ("{ls} fly     {jump} up     {sneak} down" if Pad.on else "{walk} fly     {jump} up     {descend} down     hold {tilt} look around")
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
@@ -428,7 +430,7 @@ func _draw_stuck() -> void:
 func signs() -> Array:
 	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, overlay.size).grow(20.0)
 	for id in w.stuck:
-		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
+		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf") or w.stuck[id] == -7: continue   # a whole winter long: no sign, look at it and it says so
 		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
 		var q := cam.unproject_position(at); if room.has_point(q): l.append([q, clampf(1.5 - d / 32.0, 0.0, 1.0), w.stuck[id]])
 		if l.size() >= 12: break
@@ -910,7 +912,7 @@ func _machine(c: Control) -> void:
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
 		var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); var e := UI.typed(Factory.keeps(b), Data.PORT_MOST, _leaves.bind(b)); r.add_child(e); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), Data.PORT_KEEP.find(Factory.keeps(b)), func(i: int): e.release_focus(); _leaves(Data.PORT_KEEP[i], b))); v.add_child(r)
 	var rows := minf(250.0, w.feature("flow").high(b) - 206.0); if rows > 200.0 and root.size.y < 600.0 and Switches.may(b): rows -= 40.0   # the row to rest it needs that on a small screen
-	_scroll(c, v, Vector2(568, rows)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); if Factory.draws(b.type): f.add_child(w.feature("flow").power(b)); f.add_child(UI.gap())
+	_scroll(c, v, Vector2(568, rows)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); w.feature("moving").window(f, b, self); f.add_child(UI.gap()); if Factory.draws(b.type): f.add_child(w.feature("flow").power(b)); f.add_child(UI.gap())
 	w.feature("switches").window(c, b, self); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 ## How much a port leaves in the stores. A field that closes with the window says so as well, and then there is nothing to draw again.
 func _leaves(n: int, b: Factory.B) -> void:

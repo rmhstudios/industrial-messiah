@@ -157,6 +157,7 @@ const WINDOWS := {
 	research = "research#how-to-learn",
 	rules = "multiplayer#the-host",
 	scrolls = "scrolls",
+	seasons = "seasons",
 	servants = "servants#what-they-do",
 	settings = "settings#all-settings",
 	stores = "factory#stores",

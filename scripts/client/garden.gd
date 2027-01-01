@@ -3,17 +3,19 @@ extends Node3D
 ## What grows in Eden, what stands in it, and the water. Where plants stand and how much life is left is worked out in native/src/garden.rs.
 ## Here: which fields are near enough to be drawn, a few new ones per frame.
 
-const KIND := ["lily", "lilywhite", "sunflower", "bloomfar", "olive", "cypress", "pomegranate", "deadtree", "olivefar", "cypressfar", "pomegranatefar"]
+const KIND := ["lily", "lilywhite", "sunflower", "olive", "cypress", "pomegranate", "deadtree", "olivefar", "cypressfar", "pomegranatefar"]
 ## layer: [side of a field, drawn how far]. The last one is only there for the sun: every tree near enough casts the shadow of its
 ## plain far shape, in fields small enough to stay out of the shadow maps they do not touch. Leaves in all of them cost millions of triangles.
-const LAYERS := [[8.0, 15.0], [16.0, 46.0], [32.0, 125.0], [16.0, 170.0], [64.0, 110.0], [256.0, 1500.0], [64.0, 0.0], [64.0, 230.0]]
+## Trees stand in three layers only so that fields are small where they are many triangles: 4 up to NEXT[0] metres, 8 up to NEXT[1], 5 beyond. Every tree is drawn by
+## one of them, and looks the same in each, see Levels. Their sides have to be multiples of 64 / 7 m, the distance of trees.
+const LAYERS := [[8.0, 28.0], [16.0, 46.0], [32.0, 125.0], [16.0, 175.0], [256.0 / 7.0, 120.0], [256.0, 1500.0], [64.0, 0.0], [64.0, 230.0], [64.0, 330.0]]
+const NEXT := [110.0, 320.0]
 ## Layers of grass: [side of a cell, size of a tuft, model, fades at]. All squares of a layer are one and the same: shaders/grass.gdshader makes them differ.
-const GRASS := {0: [0.625, 0.62, "tuft", Vector2(10, 15)], 1: [0.8, 0.66, "tuftfar", Vector2(36, 46)], 2: [1.6, 1.12, "tuftfar", Vector2(100, 125)], 7: [3.2, 2.0, "tuftfar", Vector2(180, 230)]}
+## Each tuft comes and goes at a distance of its own between the two, and those of 0 lose blade after blade before that.
+const GRASS := {0: [0.625, 0.62, "tuft", Vector2(18, 28)], 1: [0.8, 0.66, "tuftfar", Vector2(22, 46)], 2: [1.6, 1.12, "tuftfar", Vector2(80, 125)], 7: [3.2, 2.0, "tuftfar", Vector2(150, 230)]}
 const SHADE := 0.88      ## how big that shape is beside the crown, so that the outer leaves stay in the light
 const PER_FRAME := 5
 const BACK := 60.0       ## metres the camera may be away from the middle, see Player._away
-const TREE := 52.0       ## metres to which trees show every leaf, at model detail 1
-const BLOOM := 44.0      ## the same for flowers
 const LOOSE := 1100.0    ## leaves that lie about or fall at the same time
 const BOLE := {olive = 0.42, cypress = 0.26, pomegranate = 0.30, deadtree = 0.34}   ## how thick a trunk is, metres from the middle
 const GIANT := {harvester = Vector2(4.2, 8.0), leviathan = Vector2(13.0, 24.0), behemoth = Vector2(16.6, 34.0), worm = Vector2(5.0, 9.0)}   ## half its width and length
@@ -37,11 +39,12 @@ func _icing() -> void:
 	_wet.set_shader_parameter("ice", _iced)
 	if _iced > 0.0: _wet.set_shader_parameter("land_t", _tall); _wet.set_shader_parameter("surface", level)   # its banks, to the metre
 var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
-var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: ImageTexture; var _trod := 0.0; var _path := 0   ## grass: layer -> the square all of it is made of, squares not in use
+var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: ImageTexture; var _trod := 0.0; var _path := 0   ## grass: layer -> the squares all of it is made of, by step, squares not in use
 var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
 
 func setup(world: World) -> void:
-	w = world; Settings.changed.connect(_opts); var clear := PackedFloat32Array([0, 0, 24.0]); var fields := PackedFloat32Array()
+	w = world; Settings.changed.connect(_opts); for n: String in Levels.KINDS: Levels.of(n)   # all of them now, a dead tree may be the first of its kind in play
+	var clear := PackedFloat32Array([0, 0, 24.0]); var fields := PackedFloat32Array()
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
@@ -118,19 +121,20 @@ func _look(c: Vector3) -> void:
 	for l in LAYERS.size():
 		var r: float = minf(LAYERS[l][1], Settings.v.view) if l != 6 else float(Settings.v.shadow_dist) * float(Settings.v.shadow > 0)
 		if GRASS.has(l): r *= Settings.v.meadow
-		if thick <= 0.0 and (l < 4 or l == 7) or l == 0 and thick < 0.6 or l == 7 and Settings.v.meadow <= 1.0 or l == 6 and r <= 0.0: r = -1.0
+		if thick <= 0.0 and (l < 4 or l == 7) or l == 0 and thick < 0.6 or l == 7 and Settings.v.meadow <= 1.0 or l == 6 and r <= 0.0 or l == 8 and Settings.v.view <= NEXT[0]: r = -1.0
 		q.append_array([side(l), r])
 	_boles(c); var a := nat.look(c, q, 4); for k: Vector3i in a[0]: _drop(k)
 	_want = a[1]
 ## Further out they are larger, or there would be more of them than the processor likes to hand over.
-static func side(l: int) -> float: return LAYERS[l][0] * (2.0 if GRASS.has(l) and (l > 0 or Settings.v.meadow > 1.3) else 1.0) * (2.0 if l > 0 and GRASS.has(l) and Settings.v.meadow > 1.3 else 1.0)
+static func side(l: int) -> float: return LAYERS[l][0] * (1.0 if l == 0 or not GRASS.has(l) else 4.0 if Settings.v.meadow > 1.3 else 2.0)
 ## Nothing to work out here: a square is moved to where it is needed.
 func _sow(k: Vector3i) -> void:
 	var g: Array = GRASS[k.x]; var s := side(k.x); var far: float = Settings.v.meadow; var m: MultiMeshInstance3D = _spare.pop_back() if _spare else MultiMeshInstance3D.new()
 	if not _beds.has(k.x):
 		var n := roundi(s / g[0]); var b := PackedFloat32Array(); b.resize(n * n * 12); for i in n * n: var o := i * 12; b[o] = 1.0; b[o + 5] = 1.0; b[o + 10] = 1.0; b[o + 3] = (i % n + 0.5) * g[0] - s * 0.5; b[o + 11] = (i / n + 0.5) * g[0] - s * 0.5
-		var mm := Mats.multi(Mats.model(g[2])[0].mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x] = mm.multimesh; mm.free()
-	m.multimesh = _beds[k.x]; m.material_override = _green; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _box(m, k)
+		_beds[k.x] = []; for mesh: Mesh in (Levels.of(g[2]) if k.x == 0 else [Mats.model(g[2])[0].mesh]): var mm := Mats.multi(mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x].append(mm.multimesh); mm.free()
+	m.set_instance_shader_parameter("whole", Levels.whole(g[2]) if k.x == 0 else Vector2.ZERO)
+	m.multimesh = _beds[k.x][-1]; m.material_override = _green; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _box(m, k)
 	m.set_instance_shader_parameter("span", Vector4(8, 24, g[3].x * far, g[3].y * far) if k.x == 2 else Vector4(0, 0, g[3].x * far, g[3].y * far)); m.set_instance_shader_parameter("cell", Vector2(g[0], g[1]))   # how far it is seen the shader says, from the middle. Squares outside are taken away
 	m.visible = true; if not m.is_inside_tree(): add_child(m)
 	_f[k] = {nodes = [m]}; nat.planted(k)
@@ -151,26 +155,45 @@ func _grass() -> void:
 	_green.set_shader_parameter("level", level)
 func _grow(k: Vector3i) -> void:
 	if GRASS.has(k.x): _sow(k); return
-	var s: float = LAYERS[k.x][0]; var L := nat.field(mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
+	var s: float = LAYERS[k.x][0]; var L := nat.field(4 if TREES.has(k.x) else mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var show: Array = []; var names := []
 	for i in range(0, L.size(), 2):
 		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; if k.x == 6: for a in range(0, v.size(), 12): for b in [0, 1, 2, 4, 5, 6, 8, 9, 10]: v[a + b] *= SHADE
-		var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s + BACK; if span.x > s + BACK: m.visibility_range_begin = span.x - s - BACK
+		var mesh: Mesh = Levels.of(n)[-1] if k.x != 6 else Mats.model(n)[0].mesh; var m := Mats.multi(mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s + BACK; if span.x > s + BACK: m.visibility_range_begin = span.x - s - BACK
+		if k.x != 6: m.set_instance_shader_parameter("whole", Levels.whole(n)); _tall_box(m, v, s); m.set_meta("v", v)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if k.x == 6 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.layers = 1; add_child(m); nodes.append(m)
+		m.layers = 1; add_child(m); nodes.append(m); names.append(n)
 		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
 	for m in old: m.queue_free()
-	_f[k] = {nodes = nodes}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; _at = Vector3.INF; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
-func _span(l: int, n: String, q: float) -> Vector4:
+	_f[k] = {nodes = nodes, names = names}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; _at = Vector3.INF; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
+func _span(l: int) -> Vector4:
 	if l == 6: return Vector4(0, 0, 9000, 9001)
-	var t := TREE * q; var b := BLOOM * minf(q, 1.5)
-	match l:
-		3: return Vector4(b * 0.8, b, 135, 170) if n == "bloomfar" else Vector4(0, 0, b * 0.8, b)
-	if n == "deadtree": return Vector4(0, 0, t * 0.92, t * 1.06) if l == 4 else Vector4(t * 0.86, t, 620, 700)
-	return Vector4(t * 0.86, t, 1420, 1500) if n.ends_with("far") else Vector4(0, 0, t * 0.92, t * 1.06)
+	if l == 3: return Vector4(0, 0, 110, 175)
+	var at: int = TREES[l]; var lo: float = NEXT[at - 1] if at else 0.0; var hi: float = NEXT[at] if at < 2 else 1500.0; return Vector4(lo, lo, hi if at < 2 else 1400.0, hi)
+const TREES := {4: 0, 8: 1, 5: 2}   ## layers of trees, from near to far
+## Every field gets the plainest mesh that still shows all there is to see of it from here. Grass goes by the middle of the garden, all else by the eye.
+func _steps() -> void:
+	var c := get_viewport().get_camera_3d(); if c == null: return
+	var r := Levels.reach(c); if r != _reach: _reach = r; Levels.turn(r, get_tree())
+	var eye := c.global_position; var off := eye.distance_to(_mid); var q := PackedFloat32Array(); for l in LAYERS.size(): q.append_array([LAYERS[l][0], maxf(NEXT[TREES[l] - 1] - off, 0.0) if TREES[l] else 0.0] if TREES.has(l) else [0.0, 0.0])
+	_put(nat.step(eye, q, Levels.starts(Levels.TREE, r))); _put(nat.step(eye, PackedFloat32Array([0, 0, 0, 0, 0, 0, LAYERS[3][0], 0]), Levels.starts(Levels.FLOWER, r)))
+	var a := nat.step(Vector3(_mid.x, -1e3, _mid.z), PackedFloat32Array([side(0), 0]), Levels.starts(Levels.GRASS, r))
+	for i in range(0, a.size(), 4): var f: Dictionary = _f.get(Vector3i(a[i], a[i + 1], a[i + 2]), {}); if not f.is_empty(): f.nodes[0].multimesh = _beds[0][a[i + 3]]
+func _put(a: PackedInt32Array) -> void:
+	for i in range(0, a.size(), 4):
+		var f: Dictionary = _f.get(Vector3i(a[i], a[i + 1], a[i + 2]), {}); if not f.is_empty(): for j in f.nodes.size(): _dress(f.nodes[j], f.names[j], a[i + 3])
+var _reach := -1.0; var _mid := Vector3.ZERO
+## A MultiMesh of its own for each mesh it has ever been drawn with: to give one another mesh would read its places back from the graphics card.
+func _dress(m: MultiMeshInstance3D, n: String, step: int) -> void:
+	var made: Dictionary = m.get_meta("made", {}); if not made.has(step): var v: PackedFloat32Array = m.get_meta("v"); var d := Mats.multi(Levels.of(n)[step], v.size() / 12, false); d.multimesh.buffer = v; d.multimesh.visible_instance_count = -1; made[step] = d.multimesh; d.free(); m.set_meta("made", made)
+	m.multimesh = made[step]
+## Room for crowns in the wind and for larger leaves.
+func _tall_box(m: MultiMeshInstance3D, v: PackedFloat32Array, s: float) -> void:
+	var lo := INF; var hi := -INF; for i in range(7, v.size(), 12): lo = minf(lo, v[i]); hi = maxf(hi, v[i])
+	m.custom_aabb = AABB(Vector3(-s * 0.5 - 9.0, lo - 2.0, -s * 0.5 - 9.0), Vector3(s + 18.0, hi - lo + 26.0, s + 18.0))
 
 ## c: the middle of what grows thick, see World.middle.
 func update(c: Vector3, dt: float, all := false) -> void:
-	RenderingServer.global_shader_parameter_set("middle", c)
+	RenderingServer.global_shader_parameter_set("middle", c); _mid = c
 	if not _staged:   # paths people have worn since, once around in ten seconds
 		_trod += dt; if _trod > 10.0 / PATHS: _trod = 0.0; nat.room(w.tv.traffic, _path, PATHS); _path = (_path + 1) % PATHS; if _path == 0: _rooms()
 	_t += dt; if _t > TICK and not _staged: _t = 0.0; _piece = 0
@@ -181,7 +204,7 @@ func update(c: Vector3, dt: float, all := false) -> void:
 	var n := 0
 	while not _want.is_empty() and (all or n < PER_FRAME * 4): n += 1 if GRASS.has(_want[-1].x) else 4; _grow(_want.pop_back())
 	n = ceili(n / 4.0); if n < PER_FRAME: for k in _old.keys(): _grow(k); n += 1; if n >= PER_FRAME: break
-	_drift(c, dt, _wade(c)); _bow(c, dt)
+	_steps(); _drift(c, dt, _wade(c)); _bow(c, dt)
 ## Grass and flowers bend away from whoever comes through. As many places as the shaders have, and the last four are kept for features.
 const FEET := 12
 func _wade(c: Vector3) -> PackedVector4Array:
@@ -254,8 +277,9 @@ func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true)
 ## For tests: what stands on screen by kind, [instances, triangles in thousands] of everything within its range.
 func census(c: Vector3) -> Dictionary:
 	var r := {}
-	for k: Vector3i in _f: for m: MultiMeshInstance3D in _f[k].nodes:
-		var d := m.position.distance_to(Vector3(c.x, 0, c.z)); var s: Vector4 = m.get_instance_shader_parameter("span"); if d > s.w + side(k.x) or d < s.x - side(k.x): continue
+	for k: Vector3i in _f: for j in _f[k].nodes.size():
+		var m: MultiMeshInstance3D = _f[k].nodes[j]; var d := m.position.distance_to(Vector3(c.x, 0, c.z)); var s: Vector4 = m.get_instance_shader_parameter("span"); if d > s.w + side(k.x) or d < s.x - side(k.x): continue
 		var mesh := m.multimesh.mesh; var t := 0; for i in mesh.get_surface_count(): t += mesh.surface_get_array_index_len(i) / 3
-		var n := "%d %s" % [k.x, (KIND + ["tuft", "tuftfar"]).filter(func(q): return Mats.model(q)[0].mesh == mesh)[0]]; var o: Array = r.get(n, [0, 0.0]); r[n] = [o[0] + m.multimesh.instance_count, o[1] + m.multimesh.instance_count * t / 1000.0]
+		var n := "%d %s" % [k.x, GRASS[k.x][2] if GRASS.has(k.x) else _f[k].names[j]]; if k.x != 6 and not GRASS.has(k.x) or k.x == 0: n += " step %d" % Levels.of("tuft" if k.x == 0 else _f[k].names[j]).find(mesh)
+		var o: Array = r.get(n, [0, 0.0]); r[n] = [o[0] + m.multimesh.instance_count, o[1] + m.multimesh.instance_count * t / 1000.0]
 	return r

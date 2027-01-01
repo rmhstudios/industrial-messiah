@@ -93,7 +93,7 @@ func _statics(c: Vector3) -> Array:
 		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): for m: String in _split.get(n[2] + "/" + p.name, []): for i in b.xf.size(): var high := w.builds.stands(b.ids[i], n[2] + "/" + p.name); if high > 0.0: L.append([m, b.xf[i] * p.xf.scaled_local(Vector3(1.0, high, 1.0))])
 		out[k] = L
 	for k: String in w.garden.trees:   # fields of trees, see Garden
-		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 45.0; if d > NEAR_TREE: continue
+		var b: Dictionary = w.garden.trees[k]; var n := k.trim_prefix("t").split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * Garden.LAYERS[4][0]).distance_to(c2) - 26.0; if d > NEAR_TREE: continue
 		near.append([d + 20.0, k]); if _sent.get(k) == b.ver: continue
 		_sent[k] = b.ver; var L := []; for x in b.xf: for p in Mats.model(x[0]): L.append([x[0] + "/" + p.name, x[1] * p.xf])
 		out[k] = L

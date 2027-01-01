@@ -83,9 +83,11 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	tent = "res://scripts/client/features/tent.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
+	seasons = "res://scripts/client/features/seasons.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
+	moving = "res://scripts/client/features/moving.gd",
 	switches = "res://scripts/client/features/switches.gd",
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
@@ -246,6 +248,8 @@ func middle() -> Vector3:
 	var p := player; if title or not p.camera_owned or p.puppet or p.dead or p.inside() or p.glass or p.focus.is_finite(): return cam_pos()
 	var at := p.pos + Vector3.UP * 1.6; if not p.sky.on() or not p.sky.at.is_finite(): return at
 	var off := Vector2(p.sky.at.x - at.x, p.sky.at.z - at.z); off = off.limit_length(maxf(off.length() - 24.0, 0.0)); return Vector3(at.x + off.x, terrain.height(at.x + off.x, at.z + off.y) + 1.6, at.z + off.y) if off else at   # it follows the free camera, but not before that is away from you
+## How far it is over the ground, also from the caverns and the clouds.
+func metres(at: Vector2) -> float: return Data.under_sun(player.p2()).distance_to(Data.under_sun(at))
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
@@ -367,6 +371,7 @@ func trouble(b: Factory.B) -> String:
 		-3: return "nothing chosen yet"
 		-5: return "no manna left in reach"
 		-6: return "nothing grows on withered land"
+		-7: return "rests in winter"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
@@ -580,7 +585,7 @@ var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the wo
 ## Before a whirlwind: 0 to 1, how much is to be seen of it coming, and how much of a storm it is by then.
 var omen := 0.0; const HERALD := 0.12
 ## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
-func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
+func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0)) * (1.0 - 0.6 * (features.seasons.winter() if features.has("seasons") else 0.0))
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return

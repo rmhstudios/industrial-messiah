@@ -55,7 +55,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
 | `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
 | `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
-| `scripts/news/`, `scripts/news.gd` | What each version brought, one file for each piece of news, and up to 0.6.2 in the script. Shown once after an update, and under *What's new* in the menu |
+| `scripts/news/`, `scripts/news.gd` | What each version brought, one file for each piece of news, and up to 0.6.3 in the script. Shown once after an update, and under *What's new* in the menu |
 | `scripts/wiki.gd`, `scripts/client/wiki_view.gd`, `addons/wiki/` | The wiki inside the game: pages read from `docs/wiki`, search, which page F4 opens. Read "The wiki in the game" in `docs/ARCHITECTURE.md` |
 | `scripts/net.gd`, `scripts/invite.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/online.gd`, `scripts/account.gd`, `scripts/crossing_line.gd`, `scripts/errand.gd` | Worlds that live on RMH Studios and pass from host to host, signing in there, the way through the site's crossing, one request. Read "Online worlds" in `docs/NETWORKING.md`. The site's side: `docs/hosted-worlds.md` in its repo |
@@ -76,6 +76,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, `install` (locks and names while an update takes over), rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/client/daubs.gd`, `shaders/daubs.glsl` | Paint texture *Screen*: keeps every dab on its place in the world. See "The painter" in `docs/RENDERING.md` |
+| `scripts/client/levels.gd`, `native/src/levels.rs`, `shaders/levels.gdshaderinc` | How plants get plainer with the distance, piece by piece. Nothing may swap or shrink before one's eyes. Read "Levels of detail" in `docs/RENDERING.md`, and look with `tools/levels.sh` |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |

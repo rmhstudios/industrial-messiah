@@ -29,15 +29,17 @@ static func kind(type: Variant) -> String:
 	if not type is String or not Data.BUILDINGS.has(type): return ""
 	var k: String = Data.BUILDINGS[type].kind; return "belt1" if k == "belt" else "wall" if k == "wall" else type
 static func _bump(d: Dictionary, k: String, n: float) -> void: if k != "" and (d.has(k) or d.size() < C.kinds): d[k] = mini(int(d.get(k, 0)) + int(n), C.n)
-## One bump for each happening and each who is gone, however many tiles a tablet laid in one.
+## data: [type, how many, {type: how many}], the last two where many were built in one go. The type is the dearest of them then.
 func heard(what: String, who: String, data: Array) -> void:
 	if books.is_empty(): return
 	var placed := what in ["built", "removed", "lost"]; var type := kind(data[0]) if placed and data else ""; var n := float(data[1]) if what in ["built", "removed"] and data.size() > 1 else 1.0
+	var all: Dictionary = data[2] if data.size() > 2 else data[0] if what == "undone" else {data[0]: n} if placed and data else {}
 	for k: String in books:
 		var r: Dictionary = books[k]
 		match what:
-			"built": _bump(r.built, type, n)
-			"removed": if r.built.has(type): r.built[type] -= int(n); if r.built[type] <= 0: r.built.erase(type)   # taken back: not a new one after all
+			"built": for t in all: _bump(r.built, kind(t), all[t])
+			"removed", "undone":   # not new ones after all
+				for t in all: var k_ := kind(t); if r.built.has(k_): r.built[k_] -= int(all[t]); if r.built[k_] <= 0: r.built.erase(k_)
 			"lost": _bump(r.lost, type, 1.0)
 			"research": if r.techs.size() < C.techs and data and not data[0] in r.techs: r.techs.append(data[0])
 			"raid_won": r.raids[0] += 1

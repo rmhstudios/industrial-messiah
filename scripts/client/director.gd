@@ -295,7 +295,7 @@ var _shelf_was := ""
 ## no more of them, 5 a full one with nowhere to unload, 6 choosing whose orders to copy and 7 sharing them, both with as many of long names as there can be. Its id.
 func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
-	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
+	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Bitten, 58 s left"; f.state(c.state() if how != 3 else {}); f.at = ids[0] if how in [2, 4] else q.id; f._adding = how == 1
 	if how >= 4: f._asked = 1 << 40   # what the host says of them would put it right again
 	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, with = 0, say = ""}
 	if how >= 6: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = "Kibroth-hattaavah %d" % (i + 3), load = {}, orders = q.orders.duplicate(true), at = 0, with = 0, say = ""}

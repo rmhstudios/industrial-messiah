@@ -396,9 +396,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"bond":
 			if _angel(p) != k:
-				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Fell its keeper first", "bad", p.peer)
+				if not k.angel and k.stands and _at(p, angel_at(s.terrain, k.id), K.bond): s.toast("Defeat its keeper first", "bad", p.peer)
 			elif _near.get(p.peer, ["", 0.0])[0] == k.id and _near[p.peer][1] >= K.hold - 0.5:   # half a second for the line
-				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s loosed the bonds of the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
+				k.angel = true; _near.erase(p.peer); _show(k); s.toast("%s freed the angel" % p.name, "good"); if s.parts.has("angels") and s.parts.angels.has_method("freed"): s.parts.angels.freed(k.id, p)
 		"casket": if a.size() > 1 and a[1] is int and k.stands: _casket(p, k, a[1])
 		"altar": if a.size() > 1 and a[1] is String and _at(p, altar_at(s.terrain, k.id), K.altar): _altar(p, k, a[1])
 	return true
@@ -422,7 +422,7 @@ func _altar(p: Sim.P, k: Held, what: String) -> void:
 	match what:
 		"call":
 			if not s.parts.has("captains") or not Data.CAPTAINS.has(k.id): return
-			var cost := {seal = K.seals}; if not s.can_afford(cost): s.toast("Five seals of wrath call him back", "bad", p.peer); return
+			var cost := {seal = K.seals}; if s.lacks(p, cost): return
 			s.pay(cost); k.called = true; _call(k); if k.stands: k.shut = true
 			_show(k)
 		"fall":

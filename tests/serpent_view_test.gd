@@ -64,7 +64,7 @@ func test_serpent_seen() -> void:
 
 	# bowed: the hand on its head, with a crook
 	say.call("lay", to); run.call(3.0); stand.call(to + Vector2(3, 0)); var dir := Vector3(-1, 0, 0); w.st.gear = {}
-	ok(f.aim(p.pos, dir).get("text", "") == "It wants a shepherd's crook", "without a crook: %s" % [f.aim(p.pos, dir)])
+	ok(f.aim(p.pos, dir).get("text", "") == "You need a shepherd's crook", "without a crook: %s" % [f.aim(p.pos, dir)])
 	w.st.gear = {"*": ["hooks"]}; ok(f.aim(p.pos, dir).get("use", "") == "serpent_tame", "with one: %s" % [f.aim(p.pos, dir)])
 	ok(f.use(f.aim(p.pos, dir)), "and it is held"); f.released("use")
 
@@ -72,7 +72,7 @@ func test_serpent_seen() -> void:
 	f.state({}); run.call(0.2)
 	ok(not f.shown.has("head") and not f.shown.has("coal") and not f.shown.has("breath") and not f.bar.visible and f.round(to, 0.4) == to, "all gone")
 	var horn: Factory.B = w.fac.add("thumper", Factory.tile(w.terrain.at(mid)), 0); w.builds.active[horn.id] = true; stand.call(horn.center() + Vector2(2, 0))
-	w.st.storage.seal = 0; ok(f.aim(p.pos, dir).get("text", "") == "It wants a seal of wrath", "no seal: %s" % [f.aim(p.pos, dir)])
+	w.st.storage.seal = 0; ok(f.aim(p.pos, dir).get("text", "") == "You need a seal of wrath", "no seal: %s" % [f.aim(p.pos, dir)])
 	w.st.storage.seal = 1; ok(f.aim(p.pos, dir).get("use", "") == "serpent_wake", "with a seal: %s" % [f.aim(p.pos, dir)])
 
 	# what a state from the host brings

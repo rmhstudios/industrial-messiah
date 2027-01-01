@@ -227,10 +227,10 @@ func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.on or p.vehicle or p.worm or p.dead or w.playing(): return {}
 	if act == "":
 		var b := _sounding() if not tamed else null; if b == null or not _facing(dir, b.center()): return {}
-		if w.have("seal") < 1: return {use = "", text = "It wants a seal of wrath"}
+		if w.have("seal") < 1: return {use = "", text = "You need a seal of wrath"}
 		return {use = "serpent_wake", horn = b.id, text = "Hold to wake it"}
 	if act == "lay" and p.p2().distance_to(to) <= D.reach and _facing(dir, to):
-		if not w.has_gear("hooks"): return {use = "", text = "It wants a shepherd's crook"}
+		if not w.has_gear("hooks"): return {use = "", text = "You need a shepherd's crook"}
 		return {use = "serpent_tame", text = "Hold to lay your hand on it"}
 	return {}
 func use(t: Dictionary) -> bool:

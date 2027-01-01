@@ -71,7 +71,7 @@ func _fill(w: World, b: Factory.B) -> bool:
 	_fuel.visible = has and b.kind == "burner"
 	if _fuel.visible: _say(_fuel, "Fuel for %s" % UI.clock(g[6]))
 	_slow.visible = has and g[5] < 0.999 and b.kind != "grower" and w.feature("law").rests(b) == "" and not w.fac.rested.has(b.id)   # who switched it off, a commandment and what a field lacks are said behind the name already
-	if _slow.visible: _say(_slow, "Held still" if g[5] <= 0.0 else "Slowed to %d %%" % roundi(g[5] * 100.0), UI.AMBER)
+	if _slow.visible: _say(_slow, "Held still" if g[5] <= 0.0 else "Slowed to %d%%" % roundi(g[5] * 100.0), UI.AMBER)
 	return [_make, _held, _power, _fuel, _slow].any(func(c): return c.visible)
 
 ## Item index and count, as the host sends them, by name.

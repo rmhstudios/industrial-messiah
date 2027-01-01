@@ -24,7 +24,7 @@ Whoever has been in a world once needs neither code nor password again, until th
 
 | | |
 |---|---|
-| Open to | *Whoever has the code*, or *Everybody*: then it is in the list |
+| Open to | *Anyone with the code*, or *Everybody*: then it is in the list |
 | Password | Asked of everybody who comes in for the first time, also in the list |
 | Begin with | A new garden or one of your own saves. The save itself stays as it is |
 

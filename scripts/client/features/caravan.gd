@@ -50,7 +50,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var k := pick(); if k: return {use = "sample", item = k, text = "Give %d %s  ◎ %.2f → %.2f" % [C.sample, Data.ITEMS[k].name.to_lower(), price(k), Caravan.lifted(price(k), worth(k), _cost(), w.st.players.size())]}
 	var pack: Dictionary = w.my_stat()[3]; var enough := pack.keys().filter(func(i): return pack[i] >= C.sample and Data.ITEMS.has(i))
 	if enough.is_empty(): return {use = "", text = "Bring %d of one thing" % C.sample}
-	return {use = "", text = "They have %s. Bring another thing" % Data.ITEMS[last].name.to_lower() if enough.size() == 1 and enough[0] == last else "Nothing you carry can rise"}
+	return {use = "", text = "They have %s. Bring another thing" % Data.ITEMS[last].name.to_lower() if enough.size() == 1 and enough[0] == last else "Nothing you carry can rise in price"}
 func use(target: Dictionary) -> bool:
 	if target.get("use", "") != "sample" or not here(): return true
 	_given = WAIT; w.player.gesture(Figures.USE); Sfx.play("silver", _camp.transform * Vector3(0, 1, 0)); w.guess.act("sample", [target.item]); return true

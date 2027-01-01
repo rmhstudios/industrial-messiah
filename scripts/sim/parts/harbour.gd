@@ -46,6 +46,7 @@ func spend(k: String, n: int) -> int:
 	yard[k] -= q; if yard[k] <= 0: yard.erase(k)
 	return q
 func _have(goods: Dictionary) -> bool: return goods.keys().all(func(k): return s.storage.get(k, 0) >= goods[k])
+func _short(goods: Dictionary) -> String: return "Missing: " + ", ".join(goods.keys().filter(func(k): return s.storage.get(k, 0) < goods[k]).map(func(k): return "%s %s" % [Data.fmt(goods[k] - s.storage.get(k, 0)), Data.ITEMS[k].name.to_lower()]))
 func _load(goods: Dictionary) -> void: for k in goods: s.storage[k] -= goods[k]
 func stands() -> bool: return s.fac.count.get("harbour", 0) > 0
 ## Something has changed that must not be forgotten, and is told to everybody.
@@ -73,9 +74,9 @@ func _no(p: Sim.P, t: String) -> void: s.toast(t, "bad", p.peer)
 func _send(p: Sim.P, to: String, cargo: Dictionary, pay: Dictionary) -> void:
 	var f := friend(to); if f.is_empty() or cargo.is_empty(): return
 	if out() >= D.out: _no(p, "All your ships are out"); return
-	if stacks(cargo) > D.hold or stacks(pay) > D.hold: _no(p, "That does not fit on a ship"); return
+	if stacks(cargo) > D.hold or stacks(pay) > D.hold: _no(p, "That is too much for one ship"); return
 	for k in cargo.keys() + pay.keys(): if not k in f.about.knows: _no(p, "%s has no use for %s yet" % [f.name, Data.ITEMS[k].name.to_lower()]); return
-	if not _have(cargo): _no(p, "Not enough in your stores"); return
+	if not _have(cargo): _no(p, _short(cargo)); return
 	_load(cargo); _word({do = "send", id = _draw(), to = to, name = f.name, cargo = cargo, pay = pay}, true)
 	s.toast("%s sent a ship to %s" % [p.name, f.name], "good"); s.happen("ship_sent", p.name, [f.name])
 ## `rev`: the offer that was read. Another one may have come meanwhile.
@@ -90,7 +91,7 @@ func _answer(p: Sim.P, which: String, rev: int, what: String, take_: Dictionary,
 		"end": take_ = {}; pay = {}
 		_: return
 	if v.side == "to":
-		if not _have(pay): _no(p, "Not enough in your stores"); return
+		if not _have(pay): _no(p, _short(pay)); return
 		_load(pay); if pay: aside[which] = pay
 	if what == "end": ended[which] = true
 	var w := {do = "answer", id = which, rev = rev, say = what}; if what == "offer": w.take = take_; w.pay = pay
@@ -132,7 +133,7 @@ func hear(d: Dictionary) -> void:
 		var was: Dictionary = had.get(v.id, {}); var mine: Dictionary = aside.get(v.id, {}); var waits := say.any(func(w): return w.get("id", "") == v.id)
 		if v.state == "open":
 			if v.side == "to" and v.turn == "to" and not waits and mine: aside.erase(v.id); s.refund(mine); touch()   # they want something else for it
-			if v.wait == 0 and v.turn == v.side and (was.is_empty() or was.wait > 0 or was.turn != v.turn): s.toast(("%s lies at the quay" if v.side == "to" else "%s names another price") % ("A ship from " + v.name if v.side == "to" else v.name), "good")
+			if v.wait == 0 and v.turn == v.side and (was.is_empty() or was.wait > 0 or was.turn != v.turn): s.toast(("%s is at your harbour" if v.side == "to" else "%s has made a new offer") % ("A ship from " + v.name if v.side == "to" else v.name), "good")
 		elif v.side == "to":
 			var agreed: bool = v.state == "agreed"; aside.erase(v.id); _land(v, _less(mine, v.pay) if agreed else mine, v.take if agreed else {})
 			if agreed: s.toast("%s: the goods are yours" % v.name, "good"); _traded(v)

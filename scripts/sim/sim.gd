@@ -107,6 +107,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	tally = "res://scripts/sim/parts/tally.gd",
 	wonders = "res://scripts/sim/parts/wonders.gd",
 	caverns = "res://scripts/sim/parts/caverns.gd",
+	clouds = "res://scripts/sim/parts/clouds.gd",
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
 	recall = "res://scripts/sim/parts/recall.gd",
@@ -143,7 +144,9 @@ var due := false                   ## something is done that nobody wants to do 
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 
+static var born = null   ## every world made since, while tests keep count of them, see tests/tidy.gd
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
+	if born != null: born.append(weakref(self))
 	seed = s; crew = crew_i; planet = planet_n; covenant = covenant_; rng.seed = s
 	terrain = Terrain.clean(s); if terrain.nat.dug(): terrain.nat.dig_all(PackedInt32Array())   # another world on the same planet dug there
 	spice = SpiceField.new(terrain, reserve_total(), promise().get("fields", [])); fac = Factory.new(self)
@@ -218,10 +221,12 @@ func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
 func chief() -> P: return players.get(1, players.values()[0] if players else null)
 
+static func _to_nobody(_m, _d, _p = 0) -> void: pass   # a function made on the spot would hold the world it was made in
 ## Its parts and it hold each other. A world that was only opened to look at it lets go of them, or it would stay in memory for good.
+## So does every world that is over: about 10 MB each. What it told others with may hold it too.
 func forget() -> void:
 	for q: Part in parts.values(): q.s = null
-	parts.clear(); fac.sim = null
+	parts.clear(); _with.clear(); fac.sim = null; heir = null; emit = Sim._to_nobody; archive = Callable(); desk = Callable()
 
 func crew_def() -> Dictionary: return Data.CREWS[crew]
 func reserve_total() -> float: return Data.reserve(crew, planet, rules)
@@ -1847,6 +1852,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 6 after 0.5.7: `dug` in the place of `amt`. Of the ground only what is missing from it, so a save takes a third of the room.
 ## 7 since 0.6.0: the nest is a new building, and two kinds of birds stand among the vehicles. An older version would take them for damage as well. One number for all of 0.6.0.
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
+## 9 after 0.6.2: Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds, and river nets.
 const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

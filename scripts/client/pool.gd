@@ -3,7 +3,7 @@ extends RefCounted
 ## Living water round the viewer: tells the solver who stands or strikes in it, hands its picture to the shaders, and shows and plays what splashes. See native/src/water.rs.
 
 const REACH := 19.0   ## metres from the viewer within which limbs count
-const HULLS := {harvester = 2.4, worm = 3.0}   ## how thick what drives or swims is where it meets the water
+const HULLS := {harvester = 2.4, worm = 3.0, boat = 0.7}   ## how thick what drives or swims is where it meets the water
 var w; var nat := NativeWater.new(); var tex: ImageTexture; var _built := -1; var _was := PackedFloat32Array()   ## the limbs of the picture before
 
 func _init(world) -> void:
@@ -13,7 +13,7 @@ func anew() -> void: _built = -1
 func update(dt: float, eye: Vector3) -> void:
 	var c: Camera3D = w.get_viewport().get_camera_3d(); var f := -c.global_basis.z if c else Vector3.FORWARD; var mid := eye + Vector3(f.x, 0, f.z) * 7.0
 	var a: PackedFloat32Array = w.figs.nat.limbs(mid, REACH); var k := 1 << 20
-	for id in w.ents.view: var e: Dictionary = w.ents.view[id]; var r: float = HULLS.get(e.kind, 0.0); if r > 0.0 and absf(e.pos.x - mid.x) < 24.0 and absf(e.pos.y - mid.z) < 24.0: a.append_array([k + (int(id) % 4096) * 8192, e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + r * 0.5, e.pos.y, r])
+	for id in w.ents.view: var e: Dictionary = w.ents.view[id]; var r: float = HULLS.get(e.kind, 0.0); if r > 0.0 and absf(e.pos.x - mid.x) < 24.0 and absf(e.pos.y - mid.z) < 24.0: a.append_array([k + (int(id) % 4096) * 8192, e.pos.x, w.garden.level if e.kind == "boat" else w.terrain.height(e.pos.x, e.pos.y) + r * 0.5, e.pos.y, r])
 	var now: int = w.builds.changes; var out := nat.step(dt, mid, a, w.terrain.nat, w.garden.nat, w.builds.belt_view, now != _built); _built = now
 	var b := nat.picture(); if not b.is_empty(): var n := NativeWater.size(); tex.update(Image.create_from_data(n, n, false, Image.FORMAT_RGBAH, b))
 	RenderingServer.global_shader_parameter_set("pool_w", nat.window())

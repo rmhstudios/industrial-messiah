@@ -13,7 +13,7 @@ var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active :
 const ITEM_CAP := 6000
 const MODELS := ["item", "pile", "ingot", "can", "draught"]   ## what a good looks like on a stream. SHAPES says which of them it is
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sapphire = 1, onyx = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
-	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4}
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4, deepfish = 4, greatfish = 4}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])

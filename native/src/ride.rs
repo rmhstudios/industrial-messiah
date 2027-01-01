@@ -57,6 +57,26 @@ fn drawn(b: &Body, at: Vector2, yaw: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw) * Basis::from_axis_angle(Vector3::RIGHT, p) * Basis::from_axis_angle(Vector3::BACK, -r), Vector3::new(at.x, b.y + SAG, at.y))
 }
 
+/// A boat on its keel: `at`, where it looks, m/s and how fast it turns. `half`: from its middle to its side and to its bow.
+struct Hull { x: f32, z: f32, yaw: f32, vx: f32, vz: f32, spin: f32 }
+impl Hull {
+    /// One step under oars. It glides on for long, turns best at some speed, and hardly goes sideways. Where the water is shallower than `draft` the bottom holds the end that
+    /// is over it and the rest swings round. `free`: nothing built ahead.
+    fn step(&mut self, throttle: f32, steer: f32, top: f32, draft: f32, half: Vector2, free: bool, deep: &impl Fn(f32, f32) -> f32) {
+        let (fx, fz) = (-self.yaw.sin(), -self.yaw.cos()); let (rx, rz) = (-fz, fx); let (mut v, mut s) = (self.vx * fx + self.vz * fz, self.vx * rx + self.vz * rz);
+        let push = if throttle < 0.0 { throttle * 0.5 } else { throttle }; v += (push * 2.0 - 2.0 * v * v.abs() / (top * top) - v * 0.12) * H; s -= s * 1.8 * H; if !free && v * throttle >= 0.0 { v = 0.0; }
+        let turn = steer * (0.35 + 0.45 * (v.abs() / 3.0).min(1.0)) * if v < -0.3 { -1.0 } else { 1.0 }; self.spin += (turn - self.spin) * 2.2 * H;
+        (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s);
+        for (a, b) in [(0.0, 1.0), (0.0, -1.0), (1.0, 0.45), (-1.0, 0.45), (1.0, -0.45), (-1.0, -0.45)] {
+            let (ox, oz) = (rx * a * half.x + fx * b * half.y, rz * a * half.x + fz * b * half.y); let (px, pz) = (self.x + ox, self.z + oz); let short = draft - deep(px, pz); if short <= 0.0 { continue; }
+            let (gx, gz) = (deep(px + 1.0, pz) - deep(px - 1.0, pz), deep(px, pz + 1.0) - deep(px, pz - 1.0)); let l = gx.hypot(gz); let (nx, nz) = if l > 1e-3 { (gx / l, gz / l) } else { (-ox / ox.hypot(oz), -oz / ox.hypot(oz)) }; // to where it is deeper
+            let into = self.vx * nx + self.vz * nz; if into < 0.0 { self.vx -= nx * into * 1.15; self.vz -= nz * into * 1.15; }
+            let off = (short * 3.0).min(2.0) * H; self.x += nx * off; self.z += nz * off; self.spin += (oz * nx - ox * nz) * (short.min(0.5) * 1.5 * H); self.spin -= self.spin * 3.0 * H;
+        }
+        self.yaw += self.spin * H; self.x = (self.x + self.vx * H).clamp(-920.0, 920.0); self.z = (self.z + self.vz * H).clamp(-920.0, 920.0);
+    }
+}
+
 /// How well tracks hold sideways for this step, and `loose` runs down.
 fn grip(loose: &mut f32, rock: bool) -> f32 {
     if *loose > 0.0 { *loose = (*loose - H).max(0.0); 1.2 } else if rock { 9.0 } else { 5.0 }
@@ -202,6 +222,13 @@ impl NativeRide {
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos()][..])
     }
+    /// A boat for one frame. Returns [x, z, yaw, speed, how high the water stands]. `lake`: that of rivers and lakes, a flood may stand over it. See `Hull`.
+    #[func] fn row(&mut self, throttle: f32, steer: f32, top: f32, draft: f32, half: Vector2, free: bool, lake: f32, dt: f32) -> PackedFloat32Array {
+        let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); let sea = lake.max(self.sea); self.rest += dt.clamp(0.0, 0.1); let mut b = Hull { x: self.x, z: self.z, yaw: self.yaw, vx: self.vx, vz: self.vz, spin: self.spin };
+        while self.rest >= H { self.rest -= H; b.step(throttle, steer, top, draft, half, free, &|x, z| sea - l.height(x, z)); }
+        (self.x, self.z, self.yaw, self.vx, self.vz, self.spin, self.y) = (b.x, b.z, b.yaw, b.vx, b.vz, b.spin, sea);
+        PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos(), sea][..])
+    }
     /// A wheel of eyes for one frame. Returns [x, z, yaw, forward speed, height, bank, nose].
     /// load: 0 a wheel of eyes, 1 the empty airlifter, 2 with a giant under it. Heavier is slower to start, to stop and to turn.
     #[func] fn fly(&mut self, throttle: f32, slide: f32, lift: f32, yaw: f32, pitch: f32, load: f32, dt: f32) -> PackedFloat32Array {
@@ -246,6 +273,15 @@ impl NativeRide {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A round lake of 40 m, two metres deep and flat, with a beach.
+    #[test] fn a_boat_stays_in_its_lake() {
+        let deep = |x: f32, z: f32| (2.0f32).min((40.0 - x.hypot(z)) * 0.3); let half = Vector2::new(0.8, 2.6);
+        let mut b = Hull { x: 0.0, z: 0.0, yaw: 0.0, vx: 0.0, vz: 0.0, spin: 0.0 }; let mut fast = 0.0f32;
+        for _ in 0..(5.0 / H) as i32 { b.step(1.0, 0.0, 6.0, 0.4, half, true, &deep); fast = fast.max(b.vx.hypot(b.vz)); } assert!((3.0..6.0).contains(&fast) && b.z < -8.0, "{fast} {}", b.z);
+        for i in 0..(120.0 / H) as i32 { b.step(1.0, if i % 9000 < 2500 { 1.0 } else { 0.0 }, 6.0, 0.4, half, true, &deep); assert!(b.x.hypot(b.z) < 40.0 && b.vx.hypot(b.vz) < 6.5 && b.spin.abs() < 1.5, "{} {} {}", b.x, b.z, b.spin); }
+        for _ in 0..(20.0 / H) as i32 { b.step(-1.0, 0.0, 6.0, 0.4, half, true, &deep); } let v = b.vx.hypot(b.vz); let was = (b.x, b.z); for _ in 0..(4.0 / H) as i32 { b.step(-1.0, 0.3, 6.0, 0.4, half, true, &deep); } assert!(v > 0.3 || (b.x - was.0).hypot(b.z - was.1) > 0.5, "stuck at {was:?}");
+        for _ in 0..(60.0 / H) as i32 { b.step(0.0, 0.0, 6.0, 0.4, half, true, &deep); } assert!(b.vx.hypot(b.vz) < 0.1);
+    }
     /// A Behemoth where the ground is twisted: it settles and does not jump.
     #[test] fn stands_still_on_twisted_ground() {
         for twist in [0.0f32, 1.0, 4.0, 9.0] { for lean in [0.0f32, 6.0] {

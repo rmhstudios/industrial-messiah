@@ -37,7 +37,7 @@ const SEVERAL := {walk = ["forward", "left", "back", "right"], wings = ["throttl
 const ALIAS := {dig = "hit", done = "guard", tilt = "guard", beat = "climb", stoop = "descend"}
 ## The buttons of a controller that can change places, in each of three groups. Sticks, View and Menu stay, and a vehicle's triggers are analog.
 const PADS := {foot = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "l3", "r3", "up", "down", "left", "right"], seat = ["a", "b", "x", "y", "lb", "rb", "l3", "r3", "up", "down", "left", "right"], more = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "l3", "r3", "up", "down", "left", "right"]}
-const SEATS := ["drive", "fly", "soar", "ride", "reins"]   ## rows of `Pad.MAP` that go by the group `seat`
+const SEATS := ["drive", "fly", "soar", "ride", "reins", "row"]   ## rows of `Pad.MAP` that go by the group `seat`
 
 static var own := {}                                        ## action -> code, only what was moved
 static var second := {}                                     ## action -> second code, only what differs from SECOND, 0: emptied

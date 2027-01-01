@@ -45,7 +45,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | 6 | what only your weapon can | 9 (hold) | gestures: wave, nod, bow, cheer, beckon, sit |
-| F4 | the wiki, on what you look at | | |
+| F4 | the wiki, on what you look at | F9 | camera for pictures |
 | H | plant a ram's horn | L | call the cherub for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
@@ -82,6 +82,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
+
+**A camera for pictures.** Press F9, or pick *Camera* in the journal: the view flies free of your body, with your choice of hour, lens, focus and blur. Alone, the world waits meanwhile.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the journal has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 

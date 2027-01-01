@@ -531,15 +531,29 @@ func command(a: String) -> bool:
 			if not root.visible: root.visible = true; Settings.put("hud", 0)
 			elif Settings.v.hud == 0: Settings.put("hud", 1)
 			else: root.visible = false
-		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
+		"picture": if keep_picture(): toast("Picture saved")
 		_: return w.command(a) != null
 	return true
+
+## A name that no picture has yet, also for two in the same second.
+static func picture_path(dir := "user://shots") -> String:
+	var t := int(Time.get_unix_time_from_system()); var p := "%s/%d.png" % [dir, t]; var i := 1
+	while FileAccess.file_exists(p): i += 1; p = "%s/%d_%d.png" % [dir, t, i]
+	return p
+## What is on the screen, into a file.
+func keep_picture() -> bool: DirAccess.make_dir_recursive_absolute("user://shots"); return get_viewport().get_texture().get_image().save_png(picture_path()) == OK
+## The camera for pictures, while it is on.
+func _lens() -> Feature: var f: Feature = w.features.get("lens"); return f if f != null and f.active else null
 
 # ---------------------------------------------------------------- controller, see pad.gd
 const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
 func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
+	var cm := _lens()
+	if cm:
+		if press: cm.pad(a)
+		return
 	if a == "tongue" and press and w.feature("votes").command("vote"): return   # the same button, while there is something to answer. It leads to a plate, as the others lead to a window
 	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]
 	if not mine: w.player.pad_do(a, press, b); return
@@ -559,6 +573,7 @@ func lift() -> bool:
 	over.queue_free(); over = null; Sfx.play("close"); return true
 const UP := {settings = "pause", journal = "pause", crew = "pause", invite = "crew", rules = "crew"}   ## where "back" leads from there
 func pad_back() -> void:
+	if _lens(): _lens().stop(); return
 	if is_instance_valid(last): _stay()
 	elif lift() or w.feature("tasks").unpick(): return
 	elif win == null: lead(null)
@@ -613,6 +628,7 @@ func open(t: String) -> void:
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
 	if t == "pause" and win == null: w.feature("chronicles").glimpse()
 	if w.cine: w.cine.stop()   # it lies over the window, and could not end by itself while the world waits
+	if _lens(): _lens().stop()
 	lift(); aside = null; chart.whole(); tab = t; w.player.control = false; w.player.lmb = false; waits = t == "pause" or UP.has(t) or (waits or frozen) and t in READS; _freeze(waits and _may())
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void:
@@ -921,7 +937,7 @@ static func _buttons(l: Array, size := 16, tall := 44) -> HBoxContainer:
 	return r
 ## What has been done here and what there is to look after: a button for each window of a feature, see `Feature.page`.
 func _journal(c: Control) -> float:
-	_head(c, "Journal"); var l := [["Deeds", open.bind("deeds")]]; for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
+	_head(c, "Journal"); var l := [["Deeds", open.bind("deeds")]]; for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], g[2] if g.size() > 2 else open.bind(g[0])])
 	for i in range(0, l.size(), 2): c.add_child(_buttons(l.slice(i, i + 2)))
 	return 100.0 + 56.0 * ceili(l.size() / 2.0)
 func _rules(c: Control) -> void:

@@ -3,7 +3,7 @@ extends Feature
 ## of the grass leave behind. The rules are in scripts/sim/parts/brood.gd.
 
 const UNIT := 1.75     ## how much larger than built the models of a serpent are drawn, as native/src/worm.rs has it
-const FAR := 150.0     ## metres beyond which the plainer models will do
+const FAR := 320.0     ## metres beyond which the plainer models will do
 const MOST := 8        ## crooked ones at once, one for everybody
 const RINGS := 24      ## rings of a serpent, see native/src/worm.rs
 var owners := {}       ## id of a serpent -> the peer it came for
@@ -38,11 +38,11 @@ func step(_dt: float) -> void:
 	for e: Dictionary in w.ents.view.values() + w.ents._going:
 		if e.kind != "worm" or e.sub != "crooked" or e.node == null: continue
 		var rings: Array = w.ents.worms.own(e.id); if rings.size() < RINGS: continue
-		var head: Transform3D = e.node.transform; var far := "_far" if head.origin.distance_to(cam) > FAR else ""
+		var head: Transform3D = e.node.transform; var far := "_far" if head.origin.distance_to(cam) > Levels.plain(FAR) else ""
 		at["head" + far].append(head); at["neck" + far].append(rings[0]); at["seg" + far].append_array(rings.slice(1, RINGS - 1)); at["tail" + far].append(rings[RINGS - 1])
 	var shown := {}
 	for q: Array in _skins:
-		var g: float = q[3]; var p := w.terrain.at(Vector2(q[0], q[1])); var far := "_far" if p.distance_to(cam) > FAR else ""
+		var g: float = q[3]; var p := w.terrain.at(Vector2(q[0], q[1])); var far := "_far" if p.distance_to(cam) > Levels.plain(FAR) else ""
 		var key := Vector2(q[0], q[1]); shown[key] = true; if not _shown.has(key) and q[4] > Data.BROOD.skin - 2.0: w.fx.burst("petals", p + Vector3.UP * 3.0); w.fx.burst("worm", p)
 		at["sloughed" + far].append(Transform3D(Basis(Vector3.UP, q[2]) * Basis.from_scale(Vector3.ONE * g), p + Vector3.DOWN * maxf(0.0, 6.0 - q[4]) * 0.5 * g))   # the garden takes it back
 	_shown = shown

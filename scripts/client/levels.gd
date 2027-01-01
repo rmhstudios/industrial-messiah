@@ -16,6 +16,17 @@ const SUN := {near = 20.0, thin = [], rest = FLOWER.rest, steps = FLOWER.steps, 
 const GRASS := {near = 6.5, thin = ["leaf"], rest = [0.0, 0.0, 0.0, 0.0], steps = [Vector2(1.0, 0.0), Vector2(0.45, 0.0), Vector2(0.2, 0.1), Vector2(0.08, 0.1)]}   # blades
 const KINDS := {olive = TREE, cypress = TREE, pomegranate = TREE, deadtree = TREE, lily = FLOWER, lilywhite = FLOWER, sunflower = SUN, tuft = GRASS}
 static var _made := {}
+static var now := 1.0   ## `reach` of the picture being drawn, kept by Garden
+static var lens := 1.0   ## the same without the setting, for what has one of its own
+
+## Metres from which a plain model takes the place of a whole one: where the two can no longer be told apart at 1080p, so a long lens sends it further out.
+static func plain(m: float) -> float: return m * now
+## Something drawn only from so many metres and until so many, which go along with the lens. 0: no such limit.
+static func between(n: GeometryInstance3D, from: float, to: float) -> void: n.set_meta("between", Vector2(from, to)); n.add_to_group(&"between"); _range(n)
+static func _range(n: GeometryInstance3D) -> void: var q: Vector2 = n.get_meta("between") * now; n.visibility_range_begin = q.x; n.visibility_range_end = q.y
+## The lens or a setting has changed.
+static func turn(r: float, tree: SceneTree) -> void:
+	now = r; RenderingServer.global_shader_parameter_set("reach", r); for n: GeometryInstance3D in tree.get_nodes_in_group(&"between"): _range(n)
 
 ## The share of pieces at this distance, with whole.x * reach = `near`. least: whole.y
 static func share(d: float, near: float, least := 0.0) -> float: return clampf(FULL * pow(near / maxf(d, 0.1), FALL), least, FULL)
@@ -26,7 +37,8 @@ static func starts(how: Dictionary, r: float) -> PackedFloat32Array: return Pack
 ## How much further than usual everything is drawn finely: the setting, the lens and how large the picture is.
 static func reach(c: Camera3D) -> float:
 	var high := float(c.get_window().size.y) if c.is_inside_tree() else 1080.0
-	return sqrt(float(Settings.v.lod)) * clampf(0.6 / tan(deg_to_rad(c.fov) * 0.5), 0.8, 3.0) * clampf(sqrt(high / 1080.0), 0.8, 1.4)
+	lens = clampf(0.6 / tan(deg_to_rad(c.fov) * 0.5), 0.8, 3.0) * clampf(sqrt(high / 1080.0), 0.8, 1.4)
+	return sqrt(float(Settings.v.lod)) * lens
 ## For the shader: metres, and the share that is always left. Of grass nothing is.
 static func whole(n: String, r := 1.0) -> Vector2: var how: Dictionary = KINDS[n]; return Vector2(how.near * r, 0.0 if how == GRASS else how.steps[-1].x)
 ## The meshes of a model, the finest first.

@@ -173,7 +173,7 @@ const TREES := {4: 0, 8: 1, 5: 2}   ## layers of trees, from near to far
 ## Every field gets the plainest mesh that still shows all there is to see of it from here. Grass goes by the middle of the garden, all else by the eye.
 func _steps() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
-	var r := Levels.reach(c); if r != _reach: _reach = r; RenderingServer.global_shader_parameter_set("reach", r)
+	var r := Levels.reach(c); if r != _reach: _reach = r; Levels.turn(r, get_tree())
 	var eye := c.global_position; var off := eye.distance_to(_mid); var q := PackedFloat32Array(); for l in LAYERS.size(): q.append_array([LAYERS[l][0], maxf(NEXT[TREES[l] - 1] - off, 0.0) if TREES[l] else 0.0] if TREES.has(l) else [0.0, 0.0])
 	_put(nat.step(eye, q, Levels.starts(Levels.TREE, r))); _put(nat.step(eye, PackedFloat32Array([0, 0, 0, 0, 0, 0, LAYERS[3][0], 0]), Levels.starts(Levels.FLOWER, r)))
 	var a := nat.step(Vector3(_mid.x, -1e3, _mid.z), PackedFloat32Array([side(0), 0]), Levels.starts(Levels.GRASS, r))

@@ -5,7 +5,7 @@ extends Feature
 
 const H := Data.HELD
 const MODELS := ["shard", "shroud", "quill", "ember", "seal"]   ## of spoils, by their number in `Strongholds.LEFT`
-const FAR_FROM := 95.0   ## metres at which the plainer model takes over
+const FAR_FROM := 280.0  ## metres at which the plainer model takes over
 const PLAIN := ["banner", "tent_big", "tent_small", "stakes"]   ## those that have one
 const QUIET := 17.0; const ROUSED := 6.0   ## a raider so near a banner who stands about has seen nobody, unless one of them stirred in the last seconds
 const FALL := 1.6   ## seconds in which a camp comes down
@@ -70,7 +70,7 @@ func _make(on: Node3D, n: String, house: int) -> Array:
 	for lod in (2 if far else 1):
 		for p: Dictionary in Mats.model("camps/" + n + ("_far" if lod else "")):
 			var m := Mats.multi(_dyed(n, p, house, lod), 1, false); var i: MultiMeshInstance3D = m
-			i.visibility_range_begin = FAR_FROM if lod else 0.0; i.visibility_range_end = 0.0 if lod or (not far and n != "banner_cut") else FAR_FROM if far else 600.0
+			Levels.between(i, FAR_FROM if lod else 0.0, 0.0 if lod or (not far and n != "banner_cut") else FAR_FROM if far else 600.0)
 			on.add_child(m); r.append([m, p.xf])
 	return r
 func _dyed(n: String, p: Dictionary, house: int, lod: int) -> Mesh:
@@ -243,7 +243,7 @@ func warm(stand: Node3D) -> void:
 	for h in 4:
 		var n := Node3D.new(); stand.add_child(n)
 		for m in ["banner", "banner_cut", "campfire", "tent_small", "bales", "stakes"]:
-			for i: Array in _make(n, m, h): i[0].multimesh.visible_instance_count = 1; i[0].multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(k), Vector3.ZERO)); i[0].visibility_range_begin = 0.0; i[0].visibility_range_end = 0.0
+			for i: Array in _make(n, m, h): i[0].multimesh.visible_instance_count = 1; i[0].multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(k), Vector3.ZERO)); Levels.between(i[0], 0.0, 0.0)
 	for i in MODELS.size():
 		var s := Mats.node("camps/" + MODELS[i]); s.scale = k; stand.add_child(s); var g := MeshInstance3D.new(); g.mesh = _glow[i].mesh; g.scale = k; stand.add_child(g)
 	var f := w.fx.emitter("spice", 4, w.fx.proc(0.5, 0.1, Vector2(0.2, 0.4), Vector3.UP, 10.0, Vector3.ONE * 0.02, Vector3.ZERO, 1.0), 0.5); f.material_override = _flame(); stand.add_child(f); _the_ring()

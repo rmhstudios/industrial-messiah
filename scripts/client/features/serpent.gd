@@ -3,7 +3,7 @@ extends Feature
 ## how it moves in native/src/crooked.rs. All that moves is one MultiMesh for each part of each model, the plainer ones from `FAR` on.
 
 const D := Data.SERPENT
-const FAR := 150.0
+const FAR := 320.0
 const MODELS := {head = 1, neck = 1, neck_open = 1, seg = 25, seg_open = 25, tail = 1, scar = 2, mound = 180, coal = 90, breath = 1}
 const WAKE_HOLD := 2.0             ## seconds of {use} at the horn
 const UNIT := 1.75                 ## metres of one of the models at the size of a serpent of the grass, as in worm.rs
@@ -119,7 +119,7 @@ func _put(n: String, x: Transform3D, part := {}) -> void:
 	if not shown.has(n): shown[n] = []
 	shown[n].append([x, part])
 func _commit(n: String) -> void:
-	var far := w.cam_pos().distance_to(nat.brow() if act != "" else w.terrain.at(mid)) > FAR
+	var far := w.cam_pos().distance_to(nat.brow() if act != "" else w.terrain.at(mid)) > Levels.plain(FAR)
 	var l: Array = shown.get(n, []); var count := mini(l.size(), MODELS[n])
 	for lod in 2:
 		for q: Array in _many[n][lod]:

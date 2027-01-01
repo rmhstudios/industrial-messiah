@@ -346,13 +346,27 @@ impl NativeTerrain {
             out
         }).collect();
         let mut r = VarArray::new(); for (q, f) in fields.into_iter().enumerate() { let q = q as i64; let mid = Vector2::new(((q % FIELD) as f32 + 0.5) * 128.0 - HALF, ((q / FIELD) as f32 + 0.5) * 128.0 - HALF);
-            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
+            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; if k == 0 {   // the largest stones first, so that the small ones can be left out from afar
+                let big = |q: &[f32]| q[0] * q[0] + q[4] * q[4] + q[8] * q[8]; let mut l: Vec<&[f32]> = v.chunks(16).collect(); l.sort_by(|a, b| big(b).total_cmp(&big(a))); v = l.concat();
+            } else { let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } }
+            r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
         r
     }
-    /// Highest minus lowest point of every chunk, see `chunks`: cliffs keep their outline further away than dunes.
+    /// For every chunk the metres from which it may be drawn with every 2nd, 4th and 8th height only: where its surface is then nowhere, or all but nowhere,
+    /// more than OFF away, seen at 1080p. So cliffs keep their outline for long, and dunes do not. At least as far as NEAREST. See `chunks`.
     #[func]
     fn relief(&self, at: PackedInt32Array, cells: i64) -> PackedFloat32Array {
-        PackedFloat32Array::from(at.as_slice().chunks(2).map(|c| { let (mut a, mut b) = (f32::MAX, f32::MIN); for j in 0..=cells { for i in 0..=cells { let v = self.h[((c[1] as i64 + j) * N as i64 + c[0] as i64 + i) as usize]; a = a.min(v); b = b.max(v); } } b - a }).collect::<Vec<_>>())
+        const OFF: f32 = 3.0 / 900.0; const NEAREST: [f32; 3] = [90.0, 260.0, 620.0]; let (h, n) = (&self.h[..], cells as usize);
+        let made: Vec<[f32; 3]> = at.as_slice().par_chunks(2).map(|c| { let (x, z) = (c[0] as usize, c[1] as usize); let get = |i: usize, j: usize| h[(z + j) * N + x + i]; std::array::from_fn(|k| {
+            let s = 2usize << k; let mut off = Vec::with_capacity(n * n);
+            for j in 0..n { for i in 0..n {
+                let (a, b) = (i / s * s, j / s * s); let (u, v) = ((i - a) as f32 / s as f32, (j - b) as f32 / s as f32); let (p, q, r, t) = (get(a, b), get(a + s, b), get(a, b + s), get(a + s, b + s));
+                let (top, low) = (p + (q - p) * u, r + (t - r) * u); let wide = s as f32 * STEP; let (gx, gz) = (((q - p) * (1.0 - v) + (t - r) * v) / wide, (low - top) / wide);
+                off.push((top + (low - top) * v - get(i, j)).abs() / (1.0 + gx * gx + gz * gz).sqrt());   // straight out of the surface: a cliff that moves by a step is not as high off as it is tall
+            } }
+            let m = off.len() * 199 / 200; let (_, e, _) = off.select_nth_unstable_by(m, f32::total_cmp); (*e / OFF).max(NEAREST[k])
+        }) }).collect();
+        PackedFloat32Array::from(made.concat())
     }
     /// Whole planet as one triangle mesh for ray tracing: [positions f32x3, normals f32x3, indices u32].
     /// Rock is marked by a half length normal, so the hit shader needs no extra buffer.
@@ -442,21 +456,21 @@ impl NativeTerrain {
     }
 }
 
-/// Which of its four shapes every chunk of 128 m wears: plainer with distance, cliffs later than dunes.
+/// Which of its four shapes every chunk of 128 m wears: plainer with distance, each from where that can't be told, see `relief`.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeChunks { at: Vec<(Vector2, f32, i32, bool)>, base: Base<RefCounted> }
+pub struct NativeChunks { at: Vec<(Vector2, [f32; 3], i32, bool)>, base: Base<RefCounted> }
 #[godot_api]
 impl NativeChunks {
-    /// tall: see `relief`, `side` chunks to a row.
+    /// from: see `relief`, `side` chunks to a row.
     #[func]
-    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
+    fn setup(&mut self, from: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = from.as_slice().chunks_exact(3).enumerate().map(|(k, h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), [h[0], h[1], h[2]], -1, true)).collect(); }
     /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
     #[func]
     fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
         let mut r = vec![];
         for (i, c) in self.at.iter_mut().enumerate() {
-            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let k = detail * c.1; let want = if d < 90.0 * k { 0 } else if d < 260.0 * k { 1 } else if d < 620.0 * k { 2 } else { 3 }; let seen = d < view;
+            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let want = c.1.iter().rposition(|&from| d >= from * detail).map_or(0, |k| k as i32 + 1); let seen = d < view;
             if want != c.2 || seen != c.3 { c.2 = want; c.3 = seen; r.extend([i as i32, want, seen as i32]); }
         }
         PackedInt32Array::from(r.as_slice())

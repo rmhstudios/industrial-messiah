@@ -72,17 +72,17 @@ func map(c: Control, at: Callable) -> void:
 		var e: Dictionary = w.ents.view.get(id, {}); var q: Vector2 = at.call(e.pos) if e else Vector2.INF; if q.is_finite(): c.draw_arc(q, 6.5, 0, TAU, 24, Color(UI.INK, 0.85), 4.4, true); c.draw_arc(q, 6.5, 0, TAU, 24, UI.BAD, 2.0, true)
 	for b: Array in bands:
 		if b[1] != "party" or b[5] == 0 or lies(b): continue
-		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): _banner(c, q, Data.HOUSES[b[2]].color)
+		var q: Vector2 = at.call(Vector2(b[3], b[4])); if q.is_finite(): _banner(c, q, b[2])
 ## A pennon on its staff in the colour of the house, its foot where they are.
-func _banner(c: Control, q: Vector2, col: Color) -> void:
-	var top := q + Vector2(0, -17); var l := PackedVector2Array([top, top + Vector2(13, 4.5), top + Vector2(0, 9)])
-	c.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); c.draw_polyline(PackedVector2Array([l[0], l[1], l[2], l[0]]), Color(UI.INK, 0.9), 4.0, true); c.draw_line(q, top, UI.BONE, 1.8, true); c.draw_colored_polygon(l, col)
+func _banner(c: Control, q: Vector2, house: int, col := Hues.house(house)) -> void:
+	var s := 1.45 if Hues.signs else 1.0; var top := q + Vector2(0, -17) * s; var l := PackedVector2Array([top, top + Vector2(13, 4.5) * s, top + Vector2(0, 9) * s])
+	c.draw_line(q, top, Color(UI.INK, 0.9), 5.0, true); c.draw_polyline(PackedVector2Array([l[0], l[1], l[2], l[0]]), Color(UI.INK, 0.9), 4.0, true); c.draw_line(q, top, UI.BONE, 1.8, true); Hues.fill(c, l, house, col)
 ## A field wears the colour of the house whose land it is, for whoever wants to know beforehand whom they will anger there.
 func on_map(m: Control, to_map: Callable, k: float) -> void:
-	for i in range(Data.ERGS.size()).filter(w.spice.bears): m.draw_arc(to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, 0, TAU, 64, Data.HOUSES[i % 4].color.lightened(0.12), 5.0, true)
+	for i in range(Data.ERGS.size()).filter(w.spice.bears): Hues.ring(m, to_map.call(Data.erg_center(i)), Data.ERGS[i].r * k + 3.5, Hues.house(i % 4).lightened(0.12), i % 4)
 func map_side(v: VBoxContainer) -> void:
 	var g := UI.grid(4, 12); v.add_child(g)
-	for d: Dictionary in Data.HOUSES: var h := UI.h(8); var c := ColorRect.new(); c.color = d.color.lightened(0.12); c.custom_minimum_size = Vector2(9, 9); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(c); h.add_child(UI.label(d.name.trim_prefix("House of "), 13, UI.DIM)); g.add_child(h)
+	for i in Data.HOUSES.size(): var h := UI.h(8); h.add_child(Hues.legend(i)); h.add_child(UI.label(Data.HOUSES[i].name.trim_prefix("House of "), 13, UI.DIM)); g.add_child(h)
 
 ## How long until its load is gone, over every harvester but your own: that one says so at the foot of the picture.
 func marks() -> Array:

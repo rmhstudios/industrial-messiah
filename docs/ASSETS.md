@@ -12,7 +12,7 @@
 | `assets/fonts/Nunito.ttf` | [Google Fonts](https://fonts.google.com/specimen/Nunito) | SIL OFL 1.1, text beside the file. Everything to read |
 | `assets/fonts/Forum.ttf` | [Google Fonts](https://fonts.google.com/specimen/Forum) | SIL OFL 1.1, text beside the file. The name of the game, titles and the words of the menu |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file. The film |
-| `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
+| `assets/fonts/Symbols.ttf` | six signs (◎ ✦ ✕ → ▲ ▼) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
 | Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
 | Voice codec | [unsafe-libopus](https://crates.io/crates/unsafe-libopus) 0.2, Opus 1.3.1 turned into Rust. With it: arrayref, num-complex, num-traits, autocfg | BSD 3-clause (Xiph.Org, Skype and others). arrayref BSD 2-clause, the rest MIT or Apache 2.0 |
 | The tongue of angels | `native/src/tongue.rs`, spoken from nothing. Words and sounds are our own | same as the project |

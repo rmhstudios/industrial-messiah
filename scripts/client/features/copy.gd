@@ -2,7 +2,6 @@ extends Feature
 ## The building you point at comes into your hand, as it stands there. On empty ground, the last one you had.
 ## With the settings of a machine in hand, a press on another of its type gives it those, and dragging on paints every further one.
 
-const Trow := preload("res://scripts/client/features/trowel.gd")
 
 var last := ""      ## the type you had in hand last
 var along := []     ## [recipe, filter] that comes with it, [] for a fresh one
@@ -13,7 +12,7 @@ var _done := {}                  ## id -> true, painted during this press
 var _glow: Array[MultiMeshInstance3D] = []; var _glow_key := []; var _mat: ShaderMaterial
 
 func _ready() -> void:
-	_mat = ShaderMaterial.new(); _mat.shader = load("res://shaders/ghost.gdshader"); _mat.set_shader_parameter("col", Trow.TRIM); _mat.set_shader_parameter("body", 0.25)
+	_mat = ShaderMaterial.new(); _mat.shader = load("res://shaders/ghost.gdshader"); Hues.ghost(_mat, "trim"); _mat.set_shader_parameter("body", 0.25)
 
 func command(a: String) -> bool:
 	if a != "copy": return false

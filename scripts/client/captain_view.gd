@@ -34,7 +34,7 @@ func _hold(model: String, kit: Array, into: Array[Node3D]) -> void:
 		var w := Mats.node(model)
 		for mi: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
 			if mi.name.begins_with("hot"): mi.visible = false
-			for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); h.set_shader_parameter("tint", Data.HOUSES[kit[0] - 1].color); mi.set_surface_override_material(i, h)
+			for i in mi.mesh.get_surface_count(): if Mats.kind(mi.mesh.surface_get_material(i)) == "house": var h: ShaderMaterial = mi.mesh.surface_get_material(i).duplicate(); Hues.dye(h, kit[0] - 1); mi.set_surface_override_material(i, h)
 		add_child(w); into.append(w)
 func show_far(far: bool) -> void:
 	_far = far

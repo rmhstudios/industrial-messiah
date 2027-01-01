@@ -55,7 +55,7 @@ Every field belongs to a house, and what you do there costs you its favour. Nobo
 | Pison | Singing Hills, Field of Blood |
 | Euphrates | Sea of Glass, Land of Nod |
 
-The map (M) rings each field in the colour of its house.
+The map (M) rings each field in the colour of its house, and with [patterns](settings.md#colours-you-can-tell-apart) in a line of its own kind.
 
 <!-- data:favour -->
 

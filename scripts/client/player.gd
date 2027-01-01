@@ -1189,7 +1189,7 @@ func _ghost_room() -> void:
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
 	if why == "": why = w.cant_afford(cost, n)
 	_tint()
-func _tint() -> void: ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12)); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
+func _tint() -> void: Hues.ghost(ghost_mat, "free" if why == "" else "stuck"); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
 ## Track as it will lie: each tile bends towards the next one of the line and towards what is there already.
 func _ghost_track() -> void:
 	var plan := {}; for q in path: plan[q[0]] = true

@@ -95,6 +95,8 @@ The world is 2,048 m across and you land in its middle. Eight manna fields lie a
 | Dark | All other buildings | |
 | Names | Names of fields, deep grass, pins, herds and merchants. Numbers stay | yes |
 
+These are the usual colours. *Colours* and *Patterns* in the [settings](settings.md#colours-you-can-tell-apart) give others, and a sign for each kind.
+
 *Idle machines* is off until you switch it on. Come closer and rest the pointer on a red frame to read why the machine stands still. Press it, and you are led there.
 
 The switches are yours alone, and you keep them from world to world.

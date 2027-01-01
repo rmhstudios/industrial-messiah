@@ -1,7 +1,7 @@
 extends Node
 ## Voices of the crew. Opens the microphone while it is needed, sends what is said, and plays the others: from where they
-## stand while they are near, on the wind beyond. Sound is worked on in Rust (native/src/voice.rs) and never kept. With the tongue
-## of angels on, the words are gone before anything leaves this machine. See "Voices" in docs/NETWORKING.md.
+## stand while they are near, on the wind beyond. Sound is worked on in Rust (native/src/voice.rs) and never kept. With another
+## tongue on, the words are gone before anything leaves this machine. See "Voices" in docs/NETWORKING.md.
 
 const RATE := 32000.0; const SLOTS := 7; const IDLE := 20.0   ## the microphone closes this long after the last word
 var w: World; var ears := []; var muted := {}; var mirror: Control; var trouble := ""   ## ears: who listens. mirror: a switch in the settings, while it is on and in view you hear yourself
@@ -15,6 +15,8 @@ func _ready() -> void:
 var _mode := -1; var _dev := ""
 func _opts() -> void:
 	var i := AudioServer.get_bus_index("Voice"); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(Settings.v.voice_vol, 0.0001)))
+	if Settings.v.tongue: _tongue = Settings.v.tongue
+	for e: NativeEar in heard.values(): e.aramaic(Settings.v.aramaic)
 	if _dev != Settings.v.mic: _dev = Settings.v.mic; shut(); trouble = ""; _fail = 0.0
 	if _mode != Settings.v.voice: _mode = Settings.v.voice; if w: Net.listen(_mode > 0)
 ## From one garden into the next people go on talking, and until that stands everybody is heard on the wind. Who listens and whom you do not want to hear stays.
@@ -26,7 +28,7 @@ func enter(world: World) -> void:
 	over = false; _mode = Settings.v.voice; Net.listen(_mode > 0)
 func leave(world: World) -> void:
 	if w == world: w = null; if not over: _end()
-func _end() -> void: ears = []; shut(); for s in slots: s.stop()
+func _end() -> void: ears = []; heard = {}; shut(); for s in slots: s.stop()
 func _on(m: String, d: Variant) -> void:
 	if m != "ears" or w == null and not over: return
 	ears = d; if w and company() and _mode == 1 and not "voice" in Settings.profile.tips: Settings.profile.tips.append("voice"); Settings.save(); w.hud.toast("Hold {talk} to talk")
@@ -79,9 +81,16 @@ func trial() -> void:
 	var m := NativeMic.open("Default"); var n := 0; for i in 30: await get_tree().create_timer(0.1).timeout; if m: n += m.take().size()
 	print("MIC ", "state %d, %d samples" % [m.state(), n] if m else "left to the engine"); m = null; await get_tree().create_timer(0.5).timeout; print("MIC closed")
 func swap_tongue() -> void:
-	Settings.put("tongue", not Settings.v.tongue); if w: w.hud.toast("You speak with the tongue of angels" if Settings.v.tongue else "You speak plainly")
+	Settings.put("tongue", 0 if Settings.v.tongue else _tongue); if w: w.hud.toast(["You speak plainly", "You speak with the tongue of angels", "You speak Aramaic"][Settings.v.tongue])
+var _tongue := 1   ## the one the key turns on: the last that was chosen
 
 # ---------------------------------------------------------------- hearing
+## The ear for each speaker. It is kept, as in Aramaic it knows their voice and how far the phrase has come. Your own echo stays as you send it.
+var heard := {}
+func ear_of(id: int, sown: int) -> NativeEar:
+	if heard.has(id): heard[id].again(); return heard[id]
+	var e := NativeEar.at(sown); if id: heard[id] = e; e.aramaic(Settings.v.aramaic)
+	return e
 func hear(id: int, b: PackedByteArray) -> void:
 	if w == null and not over or _mode == 0 or muted.has(id) or id == Net.my_id(): return
 	var free: Slot = null
@@ -92,11 +101,11 @@ func hear(id: int, b: PackedByteArray) -> void:
 func mute(id: int, on: bool) -> void:
 	muted.erase(id); if not on: return
 	muted[id] = true; for s in slots: if s.who == id: s.stop()
-## Who is speaking: [id, loudness, with the tongue of angels]. You come first.
+## Who is speaking: [id, loudness, in another tongue than they spoke]. You come first.
 var staged := []   ## for pictures of the interface
 func speaking() -> Array:
 	if staged: return staged
-	var out := []; if _said > 0.0 and w and not mirrored(): out.append([w.my_id, level, Settings.v.tongue])
+	var out := []; if _said > 0.0 and w and not mirrored(): out.append([w.my_id, level, Settings.v.tongue > 0])
 	for i in SLOTS: if slots[i].who != -1 and slots[i].ear.speaking(): out.append([slots[i].who, slots[i].ear.level(), slots[i].ear.foreign()])
 	return out
 ## The halo and the eyes of whoever speaks brighten with the voice.
@@ -125,7 +134,7 @@ class Slot:
 		v = voice; _seed = i + 1; ear = NativeEar.at(_seed); body.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; body.max_db = 6.0; body.panning_strength = 0.7
 		for p in [body, wind]: var s := AudioStreamGenerator.new(); s.mix_rate = RATE; s.buffer_length = 0.2; p.stream = s; p.bus = "Voice"; v.add_child(p)
 	func take(id: int, b: PackedByteArray) -> void:
-		if who == -1: who = id; quiet = 0.0; _dry = -1; g = v._place(id)[1] if id else Vector2(0, 1); ear = NativeEar.at(_seed + id); _loud(); _where(); body.play(); wind.play()
+		if who == -1: who = id; quiet = 0.0; _dry = -1; g = v._place(id)[1] if id else Vector2(0, 1); ear = v.ear_of(id, _seed + id); _loud(); _where(); body.play(); wind.play()
 		ear.push(b)
 	func stop() -> void: who = -1; body.stop(); wind.stop()
 	func _loud() -> void: body.volume_db = linear_to_db(maxf(g.x, 0.0001)); wind.volume_db = linear_to_db(maxf(g.y, 0.0001))

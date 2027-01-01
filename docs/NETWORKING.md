@@ -224,7 +224,7 @@ The host runs more or fewer ticks a second, and everybody's `Engine.time_scale` 
 | Where | What |
 |---|---|
 | `native/src/voice.rs` | microphone to packets, packets to the ear, the wind, the hall |
-| `native/src/tongue.rs` | the tongue of angels |
+| `native/src/tongue.rs` | the tongue of angels, and Aramaic |
 | `native/src/mic.rs` | the microphone of a Mac. On other systems Godot opens it |
 | `scripts/client/voice.gd` | when the microphone is open, what is played where |
 | `scripts/talk.gd`, `scripts/net.gd` | what the host lets through |
@@ -262,6 +262,49 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 | People | ta-mi *friend*, ne-so *stranger*, o-ra-vi *elder*, li-nu *child*, va-rosh *enemy*, se-li-ne *blade*, ma-ye *home*, i-lo *eye*, ha-ni *hand*, lu-dhe *heart*, nor *strong*, mil *quiet*, re-no *asleep* |
 | Work | bo-lu-me *mill*, fa-ri-yo *promise*, a-lu-ve *song*, sho-re-na *journey*, du-mi-ra *danger*, yo-la-me *bell*, ke-lu *burden*, hu-ri *go*, me-lo *wait*, no-va *sow* |
 | Rest | la-ru *great*, ti-ni *small*, be-ro *old*, o-ri *gold*, u-ne *one*, a-ma-li *many*, so-fe *under*, ri-ve *listen*, yal *yes* |
+
+### Aramaic
+
+The same with real words: whole phrases from the Aramaic chapters of Daniel and Ezra. Each is spoken from its first syllable to its last, one for every syllable of the speaker, however often they take a breath, and then another is drawn by lot. **It is not a translation.** No speech is recognised, so what is heard has nothing to do with what was said.
+
+It can be chosen on both sides, in *Settings*, *Sound*:
+
+| Setting | Where it happens | What becomes of the words |
+|---|---|---|
+| *Speak in another tongue* | on the machine of the speaker, before packing | they never leave it |
+| *Hear everyone in Aramaic* | on the machine of the listener, after unpacking | they came in plain, as without it. This is for the ear, not for secrecy |
+
+On the wire nothing is new. Either tongue is marked with the same bit, which says that the words are not the speaker's any more, so older games play Aramaic too. A listener's game changes only sentences without that bit: whoever has chosen a tongue keeps it. It begins with the next sentence after the switch, adds the same 60 ms once more, and costs about 1 % of one core for each voice that is speaking, at most 4 at a time. What it has learnt about a voice stays between sentences (`Ear::again`).
+
+The last sound of a syllable matters in real words, so it is closed just before the next one is due, which is known 60 ms ahead.
+
+**How it is read.** As scholars do: b g d k p t become v gh dh kh f th where the text has no dot in them, a murmured vowel is e, long and short vowels are the same. ʿ is ayin, a voice pressed deep in the throat, ḥ a hoarse h from there, q a k far back, ṭ a dark t, ṣ is ts. Our game speaks Aramaic this way everywhere. The text is the Westminster Leningrad Codex. Verses as in the King James Version, whose words are the meaning, in brackets as in the Hebrew Bible where they differ.
+
+| Phrase | Verse | Meaning |
+|---|---|---|
+| leheve shemeh di elaha mevarakh | Dan 2:20 | Blessed be the name of God |
+| min ʿalma veʿadh ʿalma | Dan 2:20 | for ever and ever |
+| di ḥokhmetha ughevurtha di leh hi | Dan 2:20 | for wisdom and might are his |
+| yahev ḥokhmetha leḥakkimin | Dan 2:21 | he giveth wisdom unto the wise |
+| hu gale ʿammiqatha umesatteratha | Dan 2:22 | He revealeth the deep and secret things |
+| havath leṭur rav umelath kol arʿa | Dan 2:35 | became a great mountain, and filled the whole earth |
+| shelamkhon yisge | Dan 4:1 (3:31) | Peace be multiplied unto you |
+| malkhutheh malkhuth ʿalam | Dan 4:3 (3:33) | his kingdom is an everlasting kingdom |
+| vesholṭaneh ʿim dar vedhar | Dan 4:3 (3:33) | and his dominion is from generation to generation |
+| reva ilana utheqif | Dan 4:11 (4:8) | The tree grew, and was strong |
+| verumeh yimṭe lishmayya | Dan 4:11 (4:8) | and the height thereof reached unto heaven |
+| ʿofyeh shappir veinbeh saggi | Dan 4:12 (4:9) | The leaves thereof were fair, and the fruit thereof much |
+| meshabbaḥ umeromem umehaddar lemelekh shemayya | Dan 4:37 (4:34) | praise and extol and honour the King of heaven |
+| di khol maʿavadhohi qeshoṭ | Dan 4:37 (4:34) | all whose works are truth |
+| di hu elaha ḥayya veqayyam leʿalmin | Dan 6:26 (6:27) | for he is the living God, and stedfast for ever |
+| mesheziv umaṣṣil veʿavedh athin vethimhin | Dan 6:27 (6:28) | He delivereth and rescueth, and he worketh signs and wonders |
+| arbaʿ ruḥe shemayya meghiḥan leyamma rabba | Dan 7:2 | the four winds of the heaven strove upon the great sea |
+| levusheh kithlagh ḥivvar | Dan 7:9 | whose garment was white as snow |
+| galgillohi nur daliq | Dan 7:9 | his wheels as burning fire |
+| nehar di nur naghedh venafeq min qodhamohi | Dan 7:10 | A fiery stream issued and came forth from before him |
+| dina yethiv vesifrin pethiḥu | Dan 7:10 | the judgment was set, and the books were opened |
+| sholṭaneh sholṭan ʿalam di la yeʿde | Dan 7:14 | his dominion is an everlasting dominion, which shall not pass away |
+| anaḥna himmo ʿavdhohi dhi elah shemayya vearʿa | Ezra 5:11 | We are the servants of the God of heaven and earth |
 
 ## Passing over into another world
 

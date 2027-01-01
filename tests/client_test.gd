@@ -174,6 +174,31 @@ func test_hush() -> void:
 	Settings.v.music = 0.01; Settings.sound.emit(); ok(not bus.call("Music")[1], "the lowest step is still heard")
 	Settings.sound.disconnect(Sfx._vol); Settings.v = kept; Settings.away = was; for b in ["Music", "Effects"]: AudioServer.remove_bus(AudioServer.get_bus_index(b))
 	AudioServer.set_bus_volume_db(0, master[0]); AudioServer.set_bus_mute(0, master[1]); Settings.sound.emit()
+## The voice used to be a switch.
+func test_old_tongue() -> void:
+	for t in [[true, 1], [false, 0], [2, 2]]: var c := ConfigFile.new(); c.set_value("options", "tongue", t[0]); Settings.get_script()._carry(c); var x = c.get_value("options", "tongue"); ok(x is int and x == t[1], "the tongue %s becomes %s" % [t[0], x])
+## The key turns the last chosen tongue on and off, and everybody in Aramaic reaches the ears that are there.
+func test_tongues() -> void:
+	var kept := Settings.v.duplicate(); var was := Voice._tongue; Settings.put("tongue", 0); Voice._tongue = 1; var got := []
+	for i in 2: Voice.swap_tongue(); got.append(Settings.v.tongue)
+	Settings.put("tongue", 2)
+	for i in 2: Voice.swap_tongue(); got.append(Settings.v.tongue)
+	ok(got == [1, 0, 0, 2], "%s" % [got]); var e := Voice.ear_of(77, 5); ok(Voice.ear_of(77, 6) == e and Voice.ear_of(0, 1) != Voice.ear_of(0, 1), "an ear for each, your own echo has none"); Settings.put("aramaic", true); Settings.put("aramaic", false); ok(Voice.heard[77] == e, "kept")
+	# somebody speaks plainly, stops for a second and speaks again: the ear is the same, and both times it is Aramaic that comes out
+	var over: bool = Voice.over; Settings.put("voice", 1); Settings.put("aramaic", true); Voice.over = true; var m := NativeMouth.at(48000.0, 3); var ph := 0.0
+	for turn in 2:
+		var loud := 0.0
+		for i in 60:
+			var x := PackedVector2Array(); x.resize(800)
+			for k in 800: ph += 140.0 / 48000.0; var y := (sin(TAU * ph) + 0.5 * sin(TAU * 3 * ph)) * 0.2 * (0.55 - 0.45 * cos(TAU * (i * 800 + k) / 12000.0)); x[k] = Vector2(y, y)
+			for b in m.feed(x, true, 0): Voice.hear(78, b)
+			await frames(1)
+			if Voice.heard.has(78): Voice.heard[78].pull(533); loud = maxf(loud, Voice.heard[78].level())   # nobody plays it as fast as the test runs
+		for b in m.feed(PackedVector2Array(), false, 0): Voice.hear(78, b)
+		ok(loud > 0.03 and not Voice.heard[78].foreign() and Voice.slots.any(func(s): return s.who == 78 and s.ear == Voice.heard[78]), "heard, %.2f" % loud); for i in 90: Voice.heard[78].pull(1066); await frames(1)
+		ok(not Voice.slots.any(func(s): return s.who == 78), "silent again")
+	Voice.over = over; Voice.heard.erase(78)
+	Voice.heard.erase(77); Settings.v = kept; Settings.sound.emit(); Voice._tongue = was
 ## The calm picture is what everybody gets: no preset lays paint on, and nothing saved by an older version does.
 func test_calm() -> void:
 	var D: Dictionary = Settings.DEFS; ok(D.dabs[3] == Settings.Paint.OFF and D.dabs[5].all(func(x): return x == Settings.Paint.OFF), "no preset paints strokes"); ok(not D.has("canvas") and not D.has("brush"), "older choices are let go")

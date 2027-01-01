@@ -42,7 +42,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, take hold of a cord, carry a friend or somebody fallen. When you have fallen: wake in your bed |
 | Ctrl | dash, also in the air. Dashes and second jumps share three charges of stamina, each comes back | F | autopilot in a harvester, orders at the reins of a chariot |
-| N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
+| N, or the thumb button of the mouse | hold to talk | K | speak in another tongue |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | 6 | what only your weapon can | 9 (hold) | gestures: wave, nod, bow, cheer, beckon, sit |
 | F4 | the wiki, on what you look at | F9 | camera for pictures |
@@ -137,7 +137,7 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 Without an account: *Invite friends*, *Only your network*, *Open* lets in whoever is on your network, and [a server](docs/SERVER.md) is joined by its address. All of it: [Multiplayer](docs/wiki/multiplayer.md).
 
-**Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
+**Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Or let them hear lines of Daniel and Ezra in Aramaic, and hear everyone else that way too. It does not translate. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
 **Share what you built**: *Copy text* on a tablet, send it to anyone, and *Paste* carves it in their garden.
 

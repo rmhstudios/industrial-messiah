@@ -116,7 +116,7 @@ Look at nothing in particular, and it opens where you last read. F4 again closes
 | Key | |
 |---|---|
 | N or the first side button of the mouse (hold) | talk |
-| K | tongue of angels |
+| K | another tongue |
 | 5 (hold) | [look here](multiplayer.md#look-here): point something out to the others |
 | 9 (hold) | [gestures](multiplayer.md#gestures): wave, bow, sit and more |
 | 7 | at a watchmen's tower: [choose your angel](angels.md) |
@@ -204,7 +204,7 @@ Tapped alone, View opens the map. Held, it also shows everything on the [screen]
 | D-pad down | stores | LT | cherub |
 | D-pad left (hold) | [gestures](multiplayer.md#gestures) | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
-| B | tongue of angels, or answer a question | Right stick press | games |
+| B | another tongue, or answer a question | Right stick press | games |
 | X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
 | Menu | the [trowel](tiers.md) | | |
 

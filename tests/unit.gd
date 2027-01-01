@@ -4930,13 +4930,14 @@ func test_voice_gate() -> void:
 	ok(Talk.may(f, 2, 80.0), "a lump after a stall passes")
 ## From sound to packets and back, plain and in the tongue of angels, with loss and rubbish in between.
 func test_voice_packets() -> void:
-	for secret in [false, true]:
-		var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0; ok(m.feed(PackedVector2Array(), true, secret).is_empty(), "no sound, no packets")
+	for tongue in 3:
+		var secret := tongue > 0
+		var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0; ok(m.feed(PackedVector2Array(), true, tongue).is_empty(), "no sound, no packets")
 		for i in 180:
 			var x := PackedVector2Array(); x.resize(800)
 			for k in 800: var s := (i * 800 + k) / 48000.0; ph += (140.0 + 25.0 * sin(s * 3.0)) / 48000.0; var y := (sin(TAU * ph) + 0.5 * sin(TAU * 2 * ph) + 0.4 * sin(TAU * 5 * ph)) * 0.2 * (0.55 - 0.45 * cos(TAU * 4.0 * s)); x[k] = Vector2(y, y)
-			out.append_array(m.feed(x if i < 150 else PackedVector2Array(range(800).map(func(_q): return Vector2.ZERO)), i < 150, secret))
-		ok(out.size() > 58 and out.size() < 75 and out.all(NativeEar.sane) and out.all(func(b): return b.size() <= 160 and (b[0] & 1 == 1) == secret), "%d packets for 2.5 s, marked %s" % [out.size(), secret]); ok(m.feed(PackedVector2Array(), false, secret).is_empty(), "silent afterwards")
+			out.append_array(m.feed(x if i < 150 else PackedVector2Array(range(800).map(func(_q): return Vector2.ZERO)), i < 150, tongue))
+		ok(out.size() > 58 and out.size() < 75 and out.all(NativeEar.sane) and out.all(func(b): return b.size() <= 160 and (b[0] & 1 == 1) == secret), "%d packets for 2.5 s, marked %s" % [out.size(), secret]); ok(m.feed(PackedVector2Array(), false, tongue).is_empty(), "silent afterwards")
 		var e := NativeEar.at(1); var top := 0.0; var loud := 0; var i := 0
 		while i < out.size() or e.busy():
 			if i < out.size() and i % 9 != 4: ok(e.push(out[i]), "taken")
@@ -4944,6 +4945,25 @@ func test_voice_packets() -> void:
 			for v in e.far(): top = maxf(top, absf(v.x))
 		var c := e.count(); ok(c[0] > 48 and c[1] + c[2] >= 5 and c[3] <= 1, "played, mended, guessed, late: %s" % c); ok(top > 0.1 and top <= 1.0 and loud > 20000 and e.foreign() == secret, "it can be heard and does not clip: %.2f, %d" % [top, loud])
 		for k in out.size(): var b: PackedByteArray = out[k]; var fat := b.duplicate(); fat.resize(161); ok(not NativeEar.sane(b.slice(0, 5)) and not NativeEar.sane(fat), "cut and overlong"); b = b.duplicate(); b[3] = 0x7c; ok(not NativeEar.sane(b) and not e.push(b), "of another kind")
+## Whoever wants everybody in Aramaic hears other sounds for as long, and the ear can be used again.
+func test_voice_aramaic() -> void:
+	var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0
+	for i in 150:
+		var x := PackedVector2Array(); x.resize(800)
+		for k in 800: var s := (i * 800 + k) / 48000.0; ph += 140.0 / 48000.0; var y := (sin(TAU * ph) + 0.5 * sin(TAU * 2 * ph) + 0.4 * sin(TAU * 5 * ph)) * 0.2 * (0.55 - 0.45 * cos(TAU * 4.0 * s)); x[k] = Vector2(y, y)
+		out.append_array(m.feed(x, true, 0))
+	out.append_array(m.feed(PackedVector2Array(), false, 0)); var e := NativeEar.at(1); var play := func() -> PackedVector2Array:
+		var got := PackedVector2Array(); var i := 0
+		while i < out.size() or e.busy() and i < 400:
+			if i < out.size(): e.push(out[i])
+			i += 1; got.append_array(e.pull(2560))
+		return got
+	var loud := func(x: PackedVector2Array) -> float:
+		var q := 0.0; for v in x.slice(16000, 72000): q += v.x * v.x
+		return sqrt(q / 56000.0)
+	var plain: PackedVector2Array = play.call(); e.again(); e.aramaic(true); var other: PackedVector2Array = play.call(); ok(not e.foreign() and not e.busy(), "marked as plain, and it ends")
+	ok(plain != other and loud.call(other) > loud.call(plain) * 0.5 and loud.call(other) < loud.call(plain) * 2.0, "other sounds, as loud: %.3f, %.3f" % [loud.call(plain), loud.call(other)])
+	e.again(); e.aramaic(false); ok(play.call() == plain, "and back")
 ## Near it comes from the body, far away on the wind, and never not at all.
 func test_voice_places() -> void:
 	var last := 9.0

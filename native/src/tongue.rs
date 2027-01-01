@@ -1,6 +1,7 @@
-//! The tongue of angels, a sung language of our own. Hears where the syllables of a voice begin, how high, how loud and how long
-//! they are, and speaks syllables of the invented language in that rhythm and melody. No recognition of any kind: which
-//! word comes next is drawn by lot, so nothing of what was said is left in the sound.
+//! Two tongues for a voice: that of angels, a sung language of our own, and Aramaic, whole phrases of Daniel and Ezra. Hears where
+//! the syllables of a voice begin, how high, how loud and how long they are, and speaks syllables of the other language in that
+//! rhythm and melody. No recognition of any kind, so no translation either: which word or phrase comes next is drawn by lot, and
+//! nothing of what was said is left in the sound.
 //!
 //! It still sounds like the speaker, because the beats of the vocal cords are theirs: single periods of the voice with
 //! its words filtered out (the residual of linear prediction), taken from earlier vowels and set at the pitch of now.
@@ -13,7 +14,12 @@ pub const HOP: usize = 160;
 /// Hops the speech lags behind the voice, so that the start of a syllable is known when it is due.
 pub const LAG: usize = 6;
 
-// ---------------------------------------------------------------- the language
+// ---------------------------------------------------------------- the languages
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Lang {
+    Angels,
+    Aramaic,
+}
 /// Words, with syllables apart. Particles come first, they join the others. Meanings are in docs/NETWORKING.md.
 const PARTICLES: usize = 7;
 #[rustfmt::skip]
@@ -24,9 +30,38 @@ const WORDS: [&str; 52] = [
     "bo-lu-me", "fa-ri-yo", "a-lu-ve", "sho-re-na", "du-mi-ra", "yo-la-me", "ke-lu", "hu-ri", "me-lo", "no-va",
     "la-ru", "ti-ni", "be-ro", "o-ri", "u-ne", "a-ma-li", "so-fe", "ri-ve", "yal",
 ];
+/// The Aramaic of Daniel and Ezra, word for word as it stands there (Westminster Leningrad Codex, public domain, verses counted as in
+/// the Hebrew Bible). Spoken as scholars read it: b g d k p t soften to v gh dh kh f th where the text has no dot, a murmured
+/// vowel is e. ʿ ḥ q ṭ ṣ are ayin, a hoarse h, a k far back, a dark t and ts. Meanings are in docs/NETWORKING.md.
+#[rustfmt::skip]
+const PHRASES: [(&str, &str); 23] = [
+    ("Dan.2.20", "le-he-ve she-meh di e-la-ha me-va-rakh"),
+    ("Dan.2.20", "min ʿal-ma ve-ʿadh ʿal-ma"),
+    ("Dan.2.20", "di ḥokh-me-tha u-ghe-vur-tha di leh hi"),
+    ("Dan.2.21", "ya-hev ḥokh-me-tha le-ḥak-ki-min"),
+    ("Dan.2.22", "hu ga-le ʿam-mi-qa-tha u-me-sat-te-ra-tha"),
+    ("Dan.2.35", "ha-vath le-ṭur rav u-me-lath kol ar-ʿa"),
+    ("Dan.3.31", "she-lam-khon yis-ge"),
+    ("Dan.3.33", "mal-khu-theh mal-khuth ʿa-lam"),
+    ("Dan.3.33", "ve-shol-ṭa-neh ʿim dar ve-dhar"),
+    ("Dan.4.8", "re-va i-la-na u-the-qif"),
+    ("Dan.4.8", "ve-ru-meh yim-ṭe lish-may-ya"),
+    ("Dan.4.9", "ʿof-yeh shap-pir ve-in-beh sag-gi"),
+    ("Dan.4.34", "me-shab-baḥ u-me-ro-mem u-me-had-dar le-me-lekh she-may-ya"),
+    ("Dan.4.34", "di khol ma-ʿa-va-dho-hi qe-shoṭ"),
+    ("Dan.6.27", "di hu e-la-ha ḥay-ya ve-qay-yam le-ʿal-min"),
+    ("Dan.6.28", "me-she-ziv u-maṣ-ṣil ve-ʿa-vedh a-thin ve-thim-hin"),
+    ("Dan.7.2", "ar-baʿ ru-ḥe she-may-ya me-ghi-ḥan le-yam-ma rab-ba"),
+    ("Dan.7.9", "le-vu-sheh kith-lagh ḥiv-var"),
+    ("Dan.7.9", "gal-gil-lo-hi nur da-liq"),
+    ("Dan.7.10", "ne-har di nur na-ghedh ve-na-feq min qo-dha-mo-hi"),
+    ("Dan.7.10", "di-na ye-thiv ve-sif-rin pe-thi-ḥu"),
+    ("Dan.7.14", "shol-ṭa-neh shol-ṭan ʿa-lam di la yeʿ-de"),
+    ("Ezra.5.11", "a-naḥ-na him-mo ʿav-dho-hi dhi e-lah she-may-ya ve-ar-ʿa"),
+];
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[rustfmt::skip]
-pub enum Con { None, B, D, K, T, Dh, F, V, S, Sh, H, L, M, N, R, Y }
+pub enum Con { None, B, D, K, T, Dh, F, V, S, Sh, H, L, M, N, R, Y, P, G, Z, Th, Kh, Gh, Q, Tt, Ts, Hh, Ayin }
 #[derive(Clone, Copy, Debug)]
 pub struct Syl {
     pub on: Con,
@@ -37,7 +72,8 @@ pub struct Syl {
 const VOWELS: [[f32; 3]; 5] = [[770.0, 1240.0, 2600.0], [470.0, 1920.0, 2620.0], [305.0, 2220.0, 2950.0], [460.0, 850.0, 2520.0], [330.0, 800.0, 2400.0]];
 pub fn syllable(s: &str) -> Syl {
     #[rustfmt::skip]
-    const NAMES: [(&str, Con); 15] = [("dh", Con::Dh), ("sh", Con::Sh), ("b", Con::B), ("d", Con::D), ("k", Con::K), ("t", Con::T), ("f", Con::F), ("v", Con::V), ("s", Con::S), ("h", Con::H), ("l", Con::L), ("m", Con::M), ("n", Con::N), ("r", Con::R), ("y", Con::Y)];
+    const NAMES: [(&str, Con); 26] = [("dh", Con::Dh), ("sh", Con::Sh), ("th", Con::Th), ("kh", Con::Kh), ("gh", Con::Gh), ("ʿ", Con::Ayin), ("ḥ", Con::Hh), ("ṭ", Con::Tt), ("ṣ", Con::Ts), ("q", Con::Q), ("p", Con::P), ("g", Con::G), ("z", Con::Z),
+        ("b", Con::B), ("d", Con::D), ("k", Con::K), ("t", Con::T), ("f", Con::F), ("v", Con::V), ("s", Con::S), ("h", Con::H), ("l", Con::L), ("m", Con::M), ("n", Con::N), ("r", Con::R), ("y", Con::Y)];
     let con = |t: &str| NAMES.iter().find(|q| t.starts_with(q.0)).map_or(Con::None, |q| q.1);
     let at = s.find(['a', 'e', 'i', 'o', 'u']).unwrap_or(0);
     Syl { on: if at > 0 { con(s) } else { Con::None }, v: "aeiou".find(&s[at..at + 1]).unwrap_or(0), coda: con(s[at + 1..].trim_start_matches(['a', 'e', 'i', 'o', 'u'])) }
@@ -64,13 +100,19 @@ impl Dice {
         (self.roll() + self.roll() + self.roll() - 1.5) * 2.0
     }
 }
-/// Goes on speaking for ever: a word, now and then a particle, never the same word twice in a row.
+/// Goes on speaking for ever. Of angels: a word, now and then a particle, never the same word twice in a row. Aramaic: a phrase from
+/// its first word to its last, however often the speaker takes a breath meanwhile, then another one.
 struct Speech {
+    lang: Lang,
     left: Vec<Syl>,
     last: usize,
 }
 impl Speech {
     fn next(&mut self, d: &mut Dice) -> Syl {
+        if self.left.is_empty() && self.lang == Lang::Aramaic {
+            self.last = (self.last + 1 + d.roll_to(PHRASES.len() - 1)) % PHRASES.len();
+            self.left = PHRASES[self.last].1.split([' ', '-']).rev().map(syllable).collect();
+        }
         if self.left.is_empty() {
             let mut w = self.last;
             while w == self.last {
@@ -223,6 +265,7 @@ pub struct Tongue {
     voiced: f32, // share of the last moments that had a tone. 0 is whispering
     throat: f32, // length of the throat, 1 is a man's
     seen: f32,
+    look: u8,
     top: f32,
     dip: f32,
     dip_at: usize,
@@ -274,15 +317,15 @@ const BANDS: usize = 6;
 const COLOUR: [f32; BANDS] = [220.0, 500.0, 1100.0, 2100.0, 3600.0, 5600.0];
 
 impl Tongue {
-    pub fn new(seed: u32) -> Self {
+    pub fn new(seed: u32, lang: Lang) -> Self {
         let mut dice = Dice::new(seed);
         let syl = Syl { on: Con::None, v: 0, coda: Con::None };
         let still = vowel(0, 1.0);
         let rest = Mouth { tone: 0.0, breath: 0.0, ..still };
         let mut t = Tongue {
             past: [0.0; PAST], slow: [0.0; 256], lp: [Biquad::low(900.0, 0.54), Biquad::low(900.0, 1.31)], song: [Biquad::high(250.0, 0.7), Biquad::low(3200.0, 0.7)], song_e: 0.0, loud: -50.0, stay: 0, pitches: [0.0; 5],
-            usual: 0.0, voiced: 1.0, throat: 1.0, seen: 0.0, top: -90.0, dip: -90.0, dip_at: 0, since: 0, was_on: false, line: [Heard::default(); LAG + 1], beats: vec![], beat_n: 0, common: [0.0; 2 * MID], sign: 0.0,
-            speech: Speech { left: vec![], last: 0 }, syl, part: Part::Still, plan: vec![], left: 0.0, held: 0.0, peak: 0.0, long: 0.0, now: rest, goal: rest, even: 0.0, even_to: 0.0, level: 0.0, hz: 0.0, sway: 0.0, due: 0.0,
+            usual: 0.0, voiced: 1.0, throat: 1.0, seen: 0.0, look: 0, top: -90.0, dip: -90.0, dip_at: 0, since: 0, was_on: false, line: [Heard::default(); LAG + 1], beats: vec![], beat_n: 0, common: [0.0; 2 * MID], sign: 0.0,
+            speech: Speech { lang, left: vec![], last: 0 }, syl, part: Part::Still, plan: vec![], left: 0.0, held: 0.0, peak: 0.0, long: 0.0, now: rest, goal: rest, even: 0.0, even_to: 0.0, level: 0.0, hz: 0.0, sway: 0.0, due: 0.0,
             beat_i: 0, step: 1, out: vec![0.0; 2048], at: 0, res: [Biquad::default(); 5], hiss: [Biquad::default(); 2], turn: 0.0, trill: 0.0, grit: 0.0, tilt: 0.0, floor: Biquad::high(75.0, 0.7), before: 0.0, drift: [0.0; 3],
             ears: [COLOUR.map(|f| Biquad::band(f, f * 0.6)); 2], mean: [[0.0; BANDS]; 2], eq: [Biquad { b: [1.0, 0.0, 0.0], ..Default::default() }; BANDS], eq_db: [0.0; BANDS], dice: Dice::new(1),
         };
@@ -296,10 +339,21 @@ impl Tongue {
         t.dice = dice;
         t
     }
+    /// Another language from the next syllable on. What is known about the speaker stays.
+    pub fn speak_in(&mut self, lang: Lang) {
+        if self.speech.lang != lang {
+            self.speech = Speech { lang, left: vec![], last: 0 };
+        }
+    }
     /// The pitch it speaks at now.
     #[cfg(test)]
     pub fn hz(&self) -> f32 {
         self.hz
+    }
+    /// How many clear vowels it has learnt from.
+    #[cfg(test)]
+    pub fn known(&self) -> f32 {
+        self.seen
     }
     pub fn sounding(&self) -> bool {
         self.part != Part::Still || self.level > 1e-4
@@ -346,7 +400,10 @@ impl Tongue {
         }
         if on {
             self.voiced += (ok as i32 as f32 - self.voiced) * 0.012;
-            if ok && sure > 0.8 && h.song > self.top - 14.0 {
+            // the dear part. Once the voice is known a look now and then will do, as a listener has up to four of them to pay for
+            self.look = (self.look + 1) % 4;
+            let due = self.look == 0 || self.speech.lang == Lang::Angels || self.seen < 100.0;
+            if ok && due && sure > 0.8 && h.song > self.top - 14.0 {
                 self.study(p);
             }
         }
@@ -354,7 +411,10 @@ impl Tongue {
         self.line.copy_within(1.., 0);
         self.since += 1;
         self.dip_at += 1;
-        self.top = self.top.max(h.song);
+        if h.song > self.top {
+            self.top = h.song;
+            if self.speech.lang == Lang::Aramaic { self.dip = h.song } // still rising: a dip has to come after the top, or one syllable counts twice
+        }
         if h.song < self.dip || !on {
             self.dip = h.song;
             self.dip_at = 0;
@@ -509,8 +569,12 @@ impl Tongue {
         self.long += 0.01;
         if self.part == Part::Vowel {
             self.peak = self.peak.max(h.song);
+            // real words need their last sound: it comes before the next syllable is due
+            let due = self.speech.lang == Lang::Aramaic && self.line[1..LAG].iter().any(|h| h.first);
             // the vowel dies away: close it. One that goes on and on gets company
-            if self.syl.coda != Con::None && self.long > 0.09 && (h.song < self.peak - 4.0 || !h.on) {
+            if self.syl.coda != Con::None && due && self.long > 0.04 {
+                self.close();
+            } else if self.syl.coda != Con::None && self.long > 0.09 && (h.song < self.peak - 4.0 || !h.on) {
                 self.close();
             } else if h.on && self.long > HOLD {
                 self.begin();
@@ -639,7 +703,7 @@ impl Tongue {
         self.res[3].ring(3450.0 * self.throat, WIDTH[3]);
         self.res[4].ring(4550.0 * self.throat, WIDTH[4]);
         for i in 0..2 {
-            let f = Biquad::band(n.band[0] * if i == 0 { 1.0 } else { n.band[2] }, n.band[1] * (1.0 + i as f32));
+            let f = Biquad::band((n.band[0] * if i == 0 { 1.0 } else { n.band[2] }).min(7300.0), n.band[1] * (1.0 + i as f32));
             (self.hiss[i].b, self.hiss[i].a) = (f.b, f.a);
         }
     }
@@ -724,6 +788,8 @@ fn sound(c: Con, v: usize, throat: f32) -> Vec<Mouth> {
     const NO: [f32; 3] = [1200.0, 500.0, 2.0];
     // lips, teeth, palate, soft palate
     let (lip, tooth, palate, back) = (near([260.0, 800.0, 2200.0], 0.45), near([280.0, 1700.0, 2600.0], 0.25), near([280.0, 1850.0, 2500.0], 0.3), near([300.0, 1500.0, 2150.0], 0.55));
+    // the root of the tongue: far back, a dark t, and the throat itself drawn in
+    let (deep, dark, low) = (near([430.0, 900.0, 2450.0], 0.35), near([370.0, 1050.0, 2600.0], 0.3), near([860.0, 1250.0, 2300.0], 0.25));
     let shut = |f: [f32; 3], hum: f32, secs: f32| Mouth { tau: 0.012, wide: 2.0, ..m(f, hum, 0.0, 0.0, NO, secs) };
     match c {
         Con::None => vec![Mouth { tau: 0.03, ..m(near([420.0, 1200.0, 2450.0], 0.9), 0.55, 0.12, 0.0, NO, 0.02) }], // no catch in the throat, one flows into the next
@@ -742,6 +808,18 @@ fn sound(c: Con, v: usize, throat: f32) -> Vec<Mouth> {
         Con::M => vec![Mouth { wide: 2.2, ..m([255.0 * throat, 1050.0 * throat, 2250.0 * throat], 0.6, 0.0, 0.0, NO, 0.065) }],
         Con::N => vec![Mouth { wide: 2.2, ..m([265.0 * throat, 1500.0 * throat, 2500.0 * throat], 0.6, 0.0, 0.0, NO, 0.06) }],
         Con::R => vec![m(near([430.0, 1450.0, 2150.0], 0.5), 0.85, 0.05, 0.0, NO, 0.024), Mouth { tau: 0.007, ..m(near([380.0, 1550.0, 2300.0], 0.4), 0.22, 0.03, 0.0, NO, 0.017) }], // one tap of the tongue
+        // what Aramaic has besides
+        Con::P => { let lip = near([260.0, 760.0, 2100.0], 0.15); vec![shut(lip, 0.0, 0.05), m(lip, 0.1, 0.05, 0.3, [650.0, 700.0, 2.6], 0.01)] }
+        Con::G => { let f = [1700.0, 2150.0, 2400.0, 1250.0, 1100.0][v]; let back = [300.0, f, f + 550.0].map(|f| f * throat); vec![shut(back, 0.2, 0.036), m(back, 0.5, 0.08, 0.36, [f, 500.0, 2.1], 0.016), m(back, 0.8, 0.06, 0.0, NO, 0.014)] } // it opens where the vowel is
+        Con::Z => vec![m(tooth, 0.45, 0.03, 0.2, [5300.0, 2400.0, 1.25], 0.065)],
+        Con::Th => vec![m(tooth, 0.0, 0.05, 0.11, [4300.0, 4200.0, 1.6], 0.07)],
+        Con::Kh => vec![Mouth { beat: 0.55, rate: 32.0, ..m(back, 0.0, 0.14, 0.32, [1750.0, 700.0, 2.0], 0.08) }],
+        Con::Gh => vec![Mouth { beat: 0.35, rate: 32.0, ..m(back, 0.5, 0.06, 0.14, [1500.0, 700.0, 2.0], 0.055) }],
+        Con::Q => vec![shut(deep, 0.0, 0.042), m(deep, 0.15, 0.03, 0.36, [1050.0, 450.0, 2.4], 0.009)],
+        Con::Tt => vec![shut(dark, 0.0, 0.042), m(dark, 0.25, 0.0, 0.3, [2900.0, 1500.0, 1.5], 0.007), m(dark, 0.7, 0.02, 0.0, NO, 0.014)],
+        Con::Ts => vec![shut(dark, 0.0, 0.026), m(dark, 0.0, 0.03, 0.34, [4700.0, 1800.0, 1.3], 0.055)],
+        Con::Hh => vec![Mouth { wide: 1.2, ..m(low, 0.0, 0.4, 0.3, [1100.0, 450.0, 2.2], 0.08) }],
+        Con::Ayin => vec![Mouth { beat: 0.5, rate: 48.0, wide: 1.2, ..m(low, 0.7, 0.04, 0.0, NO, 0.05) }],
     }
 }
 #[cfg(test)]
@@ -749,8 +827,8 @@ mod tests {
     use super::*;
     #[test]
     fn every_word_can_be_spoken() {
-        for w in WORDS {
-            for s in w.split('-') {
+        for w in WORDS.into_iter().chain(PHRASES.map(|p| p.1)) {
+            for s in w.split([' ', '-']) {
                 let q = syllable(s);
                 assert!(q.on != Con::None || "aeiou".contains(&s[..1]), "{w}");
                 for c in [q.on, q.coda] {
@@ -760,11 +838,163 @@ mod tests {
             }
         }
     }
+    /// Every letter that is written is also spoken, none falls through to silence.
+    #[test]
+    fn no_letter_of_a_phrase_is_lost() {
+        let name = |c: Con| match c {
+            Con::None => String::new(),
+            Con::Ayin => "ʿ".into(),
+            Con::Hh => "ḥ".into(),
+            Con::Tt => "ṭ".into(),
+            Con::Ts => "ṣ".into(),
+            _ => format!("{c:?}").to_lowercase(),
+        };
+        for s in PHRASES.iter().flat_map(|p| p.1.split([' ', '-'])) {
+            let q = syllable(s);
+            assert_eq!(s, format!("{}{}{}", name(q.on), &"aeiou"[q.v..q.v + 1], name(q.coda)));
+        }
+    }
+    /// A phrase is spoken to its end, across pauses, and then comes another.
+    #[test]
+    fn aramaic_comes_in_whole_phrases() {
+        let (mut s, mut d, mut was) = (Speech { lang: Lang::Aramaic, left: vec![], last: 0 }, Dice::new(4), 0);
+        for _ in 0..200 {
+            let q: Vec<Syl> = { let a = s.next(&mut d); std::iter::once(a).chain(std::iter::from_fn(|| if s.left.is_empty() { None } else { Some(s.next(&mut d)) })).collect() };
+            assert!(s.last != was, "never the same twice in a row");
+            was = s.last;
+            let want: Vec<Syl> = PHRASES[s.last].1.split([' ', '-']).map(syllable).collect();
+            assert!(q.len() == want.len() && q.iter().zip(&want).all(|(a, b)| (a.on, a.v, a.coda) == (b.on, b.v, b.coda)));
+        }
+    }
+    /// A buzz at 120 Hz shaped by two resonances, four syllables a second. `vowels` says which mouth each has.
+    fn spoken(vowels: impl Fn(usize) -> usize, secs: f32) -> Vec<f32> {
+        let mut r = [Biquad::default(); 3];
+        let mut ph = 0.0f32;
+        let even = [0, 1, 2, 3, 4].map(|v| 0.9 / throat_gain(&vowel(v, 1.0), 1.0)); // all as loud, as loudness is kept and tells no words
+        (0..(secs * SR) as usize).map(|i| {
+            let s = i as f32 / SR;
+            if i % 160 == 0 { for (k, q) in r.iter_mut().enumerate() { q.ring(VOWELS[vowels((s * 4.0) as usize)][k], 100.0) } }
+            ph += 120.0 / SR;
+            let x = if ph >= 1.0 { ph -= 1.0; 1.0 } else { 0.0 };
+            r.iter_mut().fold(x, |x, f| f.run(x)) * even[vowels((s * 4.0) as usize)] * (0.55 - 0.45 * (TAU * 4.0 * s).cos())
+        }).collect()
+    }
+    fn change(t: &mut Tongue, x: &[f32]) -> Vec<f32> {
+        x.chunks_exact(HOP).flat_map(|c| { let mut y = [0f32; HOP]; t.run(c.try_into().unwrap(), true, &mut y); y }).collect()
+    }
+    const EARS: [f32; 14] = [250.0, 400.0, 560.0, 740.0, 950.0, 1200.0, 1500.0, 1850.0, 2250.0, 2700.0, 3300.0, 4100.0, 5100.0, 6300.0];
+    /// Loudness of 14 bands in dB, every 10 ms.
+    fn heard(x: &[f32]) -> Vec<[f32; 14]> {
+        let mut f = EARS.map(|f| Biquad::band(f, f * 0.22));
+        x.chunks_exact(HOP).map(|c| { let mut e = [3e-6f32; 14]; for v in c { for (e, f) in e.iter_mut().zip(&mut f) { let y = f.run(*v); *e += y * y / HOP as f32; } } e.map(|e| 10.0 * e.log10()) }).collect()
+    }
+    fn apart(a: &[[f32; 14]], b: &[[f32; 14]]) -> f32 {
+        (a.iter().zip(b).flat_map(|(a, b)| a.iter().zip(b).map(|(a, b)| (a - b) * (a - b))).sum::<f32>() / (a.len() * 14) as f32).sqrt()
+    }
+    fn timbre(x: &[f32]) -> Vec<[f32; 14]> {
+        heard(x).into_iter().map(|e| { let m = e.iter().sum::<f32>() / 14.0; e.map(|v| v - m) }).collect()
+    }
+    /// Two people say quite different vowels in the same rhythm and tune. What comes out is as good as the same.
+    #[test]
+    fn nothing_of_the_words_is_left() {
+        for lang in [Lang::Angels, Lang::Aramaic] {
+            let (mut r, mut w) = (0.0, 0.0);
+            let n = if cfg!(debug_assertions) { 1 } else { 6 }; // slow without the optimizer
+            for seed in 1..=n {
+                // vowels by lot, and never the same in both
+                let mut d = Dice::new(seed * 77);
+                let lot: Vec<(usize, usize)> = (0..241).map(|_| (d.roll_to(5), 1 + d.roll_to(4))).collect();
+                let (a, b) = (spoken(|n| lot[n].0, 60.0), spoken(|n| (lot[n].0 + lot[n].1) % 5, 60.0));
+                // which of the two was said? For each syllable, compare the timbre, without the loudness, with both
+                let (p, q) = (timbre(&a), timbre(&b));
+                let right = |z: &[f32], lag: usize| { let z = timbre(z); (32..239).filter(|n| { let i = n * 25; apart(&z[i + lag..i + 25], &p[i..]) < apart(&z[i + lag..i + 25], &q[i..]) }).count() as f32 / 207.0 };
+                assert!(right(&a, 0) > 0.99 && right(&b, 0) < 0.01, "unchanged voices are told apart");
+                r += right(&change(&mut Tongue::new(seed, lang), &a), LAG) / n as f32;
+                w += right(&change(&mut Tongue::new(seed + 9, lang), &b), LAG) / n as f32;
+            }
+            println!("{lang:?}: said a, sounds like a in {r:.3} of the syllables. Said b, in {w:.3}");
+            assert!((r - w).abs() < if n > 1 { 0.08 } else { 0.2 }, "{lang:?} gives away what was said: {r} {w}");
+        }
+    }
+    /// Whoever has heard each consonant 32 times knows it when it is spoken again.
+    #[test]
+    fn consonants_can_be_told_apart() {
+        use Con::*;
+        let all = [None, B, D, K, T, Dh, F, V, S, Sh, H, L, M, N, R, Y, P, G, Z, Th, Kh, Gh, Q, Tt, Ts, Hh, Ayin];
+        type Said = Vec<[f32; 14]>; // the first 110 ms of a syllable
+        for &v in if cfg!(debug_assertions) { &[0usize][..] } else { &[0, 2, 4] } {
+            let q: Vec<(Said, Vec<Said>)> = all.iter().map(|c| {
+                let mut t = Tongue::new(7, Lang::Aramaic);
+                t.speech.left = vec![Syl { on: *c, v, coda: None }; 200];
+                // an even voice of 120 Hz with a syllable every 250 ms
+                let h = heard(&(0..79 * 25).flat_map(|h| {
+                    for (i, q) in t.line.iter_mut().enumerate() { *q = Heard { level: 0.1, song: -20.0, pitch: 120.0, on: true, first: (h + i) % 25 == 0 } }
+                    let mut y = [0f32; HOP];
+                    t.speak(&mut y);
+                    y
+                }).collect::<Vec<_>>());
+                let one = |n: usize| h[n * 25..n * 25 + 11].to_vec();
+                let mut mean = vec![[0f32; 14]; 11];
+                for n in 16..48 { for (m, x) in mean.iter_mut().zip(one(n)) { for (m, x) in m.iter_mut().zip(x) { *m += x / 32.0 } } }
+                (mean, (48..79).map(one).collect())
+            }).collect();
+            let (mut right, mut worst, mut mixed) = (0, (99, None), std::collections::BTreeMap::new());
+            for (i, q1) in q.iter().enumerate() {
+                let mut n = 0;
+                for x in &q1.1 {
+                    let j = (0..all.len()).min_by(|&a, &b| apart(x, &q[a].0).total_cmp(&apart(x, &q[b].0))).unwrap();
+                    if i == j { n += 1 } else { *mixed.entry(format!("{:?} as {:?}", all[i], all[j])).or_insert(0) += 1 }
+                }
+                right += n;
+                if n < worst.0 { worst = (n, all[i]) }
+            }
+            println!("before {}: {right} of {} known again, fewest {worst:?} of 31. {mixed:?}", &"aeiou"[v..v + 1], 31 * all.len());
+            assert!(right > 31 * all.len() * 9 / 10 && worst.0 > 18, "{right}, {worst:?}");
+        }
+    }
+    /// A child's throat is short, so everything lies high. No sound may run away there.
+    #[test]
+    fn every_sound_stays_tame_in_a_short_throat() {
+        for p in PHRASES.map(|p| p.1).into_iter().chain(WORDS) {
+            let mut t = Tongue::new(2, Lang::Aramaic);
+            t.throat = 1.35;
+            t.speech.left = p.split([' ', '-']).rev().map(syllable).collect();
+            let mut heard = 0;
+            for h in 0..200 {
+                for (i, q) in t.line.iter_mut().enumerate() { *q = Heard { level: 0.1, song: -20.0, pitch: 330.0, on: h < 170, first: (h + i) % 12 == 0 && h < 160 } }
+                let mut y = [0f32; HOP];
+                t.speak(&mut y);
+                assert!(y.iter().map(|v| v * v).sum::<f32>() < 0.3 * HOP as f32, "{p} runs away"); // nor may it be no number
+                if y.iter().any(|v| v.abs() > 0.002) { heard = h }
+                assert!(h >= 160 || h < heard + 25, "{p} dies"); // a k that closes one syllable and opens the next is silent for a while
+            }
+        }
+    }
+    /// One syllable for each of the speaker's.
+    #[test]
+    fn it_keeps_the_rhythm() {
+        let mut t = Tongue::new(3, Lang::Aramaic);
+        t.speech.left = vec![syllable("la"); 200];
+        change(&mut t, &spoken(|n| n % 5, 20.0));
+        let n = 200 - t.speech.left.len();
+        assert!((78..=82).contains(&n), "{n} syllables for 80");
+    }
+    /// Seven voices at once have to fit into the time they last, many times over.
+    #[test]
+    fn seven_voices_cost_little() {
+        let x = spoken(|n| n % 5, 5.0);
+        let mut t: Vec<Tongue> = (0..7).map(|i| Tongue::new(i, Lang::Aramaic)).collect();
+        let at = std::time::Instant::now();
+        for c in x.chunks_exact(HOP) { for t in &mut t { let mut y = [0f32; HOP]; t.run(c.try_into().unwrap(), true, &mut y); } }
+        let ms = at.elapsed().as_secs_f32() * 1000.0 / (x.len() / HOP) as f32;
+        println!("7 voices: {ms:.3} ms for every 10 ms");
+        assert!(cfg!(debug_assertions) || ms < 10.0, "{ms} ms for every 10 ms");
+    }
     /// The melody is the speaker's, at any height, and it falls silent with them.
     #[test]
     fn it_sings_the_speakers_melody() {
-        for deep in [95.0f32, 130.0, 210.0, 280.0] {
-            let mut t = Tongue::new(9);
+        for (deep, lang) in [95.0f32, 130.0, 210.0, 280.0].into_iter().flat_map(|d| [(d, Lang::Angels), (d, Lang::Aramaic)]) {
+            let mut t = Tongue::new(9, lang);
             let (mut ph, mut off, mut n) = (0.0f32, 0.0, 0);
             let glide = |s: f32| deep * (1.0 + 0.2 * (TAU * 0.5 * s).sin());
             let mut said = 0.0;

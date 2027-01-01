@@ -87,7 +87,8 @@ const DEFS := {
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
 	mic = ["Microphone", "Sound", "mic", "Default", [], [], ""],
-	tongue = ["Tongue of angels", "Sound", "bool", false, [], [], "The crew hears a heavenly tongue in your voice. Your words never leave this machine."],
+	tongue = ["Speak in another tongue", "Sound", "opt", 0, ["Off", "Tongue of angels", "Aramaic"], [], "The crew hears your voice with other words, not a translation. Your own never leave this machine."],
+	aramaic = ["Hear everyone in Aramaic", "Sound", "bool", false, [], [], "Their voice and tune with lines of Daniel and Ezra. It does not translate what they said."],
 }
 var v := {}
 var preset := 3
@@ -105,6 +106,7 @@ func _ready() -> void:
 	for k in DEFS: v[k] = DEFS[k][3]
 	var c := ConfigFile.new(); _good = _read(c, PATH)
 	_known = _good or _read(c, PATH + ".bak"); if _known:
+		_carry(c)
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
@@ -116,6 +118,8 @@ func _ready() -> void:
 	elif preset >= 0: use_preset(preset, false, false)   # what a preset means may have changed with the version
 	apply()
 
+## What older versions saved otherwise: `tongue` was a switch until Aramaic came.
+static func _carry(c: ConfigFile) -> void: var t = c.get_value("options", "tongue", 0); if t is bool: c.set_value("options", "tongue", int(t))
 ## The paint texture was `brush` up to 0.5.1 and `canvas` up to 0.6.0, on by default: too restless a picture. What was saved under those names is let go on purpose, so that it is calm once for everybody.
 
 ## How the finished picture is painted, for every material of post.gdshader.

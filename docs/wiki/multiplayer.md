@@ -115,13 +115,17 @@ A [calling](callings.md) lets each of you be good at something else.
 | What | Key | Controller |
 |---|---|---|
 | Talk | hold **N** or the rear thumb button of the mouse | View + right trigger |
-| Tongue of angels | **K** | View + B |
+| Another tongue | **K** | View + B |
 | Chat | **Enter** | View + A |
 
 - Voices are at full loudness up to 9 m and fade until 42 m. Beyond that you hear them faintly on the wind. Two in the same serpent hear each other at full loudness. If only one of you is inside one, or somebody sits at a wheel, the voice is half as loud and fades within 17 m.
 - A chat line has up to 160 letters.
 - Up to 4 people are heard at once. Whoever speaks shines.
-- With the **tongue of angels** the others hear your voice singing in a made-up language. Your words never leave your computer.
+- **K** turns another tongue on and off. The others hear your voice, your tune and your rhythm, but other words. Your own never leave your computer. *Settings*, *Sound*, *Speak in another tongue* has two:
+  - the **tongue of angels**, a made-up language that is sung,
+  - **Aramaic**, whole lines from Daniel and Ezra, such as *shelamkhon yisge*, "Peace be multiplied unto you", or *nehar di nur*, "a fiery stream".
+- *Hear everyone in Aramaic*, in the same place, does it for you alone: whoever speaks plainly is heard in Aramaic in their own voice. Whoever has chosen a tongue keeps it.
+- Neither is a translation. The lines come by lot and have nothing to do with what was said.
 - *Settings*, *Sound* has push to talk, open microphone and off, the choice of microphone and a way to hear yourself. Use headphones with an open microphone.
 - To mute somebody, open *Crew* in the pause menu. It lasts until you leave. *Voice off* there means that this person does not hear voices.
 

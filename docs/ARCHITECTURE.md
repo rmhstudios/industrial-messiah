@@ -175,6 +175,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
+| `season` | [spring, summer, autumn or winter] | The year turned. `who` is `""` |
 | `flood` | | The first drop falls. `who` called for it at the table |
 | `game` | race, derby, hide or contest | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |

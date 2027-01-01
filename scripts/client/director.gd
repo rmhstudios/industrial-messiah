@@ -328,7 +328,8 @@ func _ice() -> void:
 	p.pos = t.bed_at(at); p.pos.y = maxf(p.pos.y, t.level); p.body_yaw = atan2(way.x, way.y) + 0.5; p.yaw = p.body_yaw
 	for n: String in ["near", "far", "half", "summer"]:
 		if a.has("only") and not n in String(a.only).split(","): continue
-		t.freeze(n != "summer"); w.garden.ice(0.0 if n == "summer" else (0.45 if n == "half" else 1.0))
+		Net.sim.days = Data.SEASONS.days * (1 if n == "summer" else 3); for i in 10: await get_tree().process_frame
+		w.feature("seasons").hello(Net.sim.parts.seasons.state()); if n == "half": w.garden.ice(0.45)
 		var back := 6.0 if n == "near" else 26.0; var e := Vector2(at.x, at.y) - way * back + side * back * 0.3; var eye := Vector3(e.x, maxf(t.height(e.x, e.y), t.level) + (2.6 if n == "near" else 24.0), e.y)
 		var to := Vector3(at.x, t.level + 0.8, at.y) if n == "near" else Vector3(at.x + way.x * 20.0, t.level, at.y + way.y * 20.0)
 		if own.size() == 6: eye = p.pos + Vector3(own[0], own[1], own[2]); to = p.pos + Vector3(own[3], own[4], own[5])

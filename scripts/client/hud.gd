@@ -103,7 +103,7 @@ func _state(first := false) -> void:
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now(); _deal_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
-	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
+	pw_l.text = Hues.lack("%d / %d kW" % [s.draw, s.gen], s.sat < 1.0); pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); var year: Feature = w.features.get("seasons"); clock.text = "Storm %s" % UI.clock(s.omen) if s.get("omen", 0) > 0 and s.storm <= 0.3 else ("Storm   " if s.storm > 0.3 else year.title() + "  " if year else "") + "%02d:%02d" % [ck / 60, ck % 60]
 	_card_now()
 	if cur:
 		for c in cur.live: c.call()
@@ -428,7 +428,7 @@ func _draw_stuck() -> void:
 func signs() -> Array:
 	var cam := w.player.cam; var l := []; var room := Rect2(Vector2.ZERO, overlay.size).grow(20.0)
 	for id in w.stuck:
-		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
+		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf") or w.stuck[id] == -7: continue   # a whole winter long: no sign, look at it and it says so
 		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
 		var q := cam.unproject_position(at); if room.has_point(q): l.append([q, clampf(1.5 - d / 32.0, 0.0, 1.0), w.stuck[id]])
 		if l.size() >= 12: break

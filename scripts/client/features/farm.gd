@@ -62,6 +62,7 @@ func blossoms(b: Factory.B) -> int:
 static func item(b: Factory.B) -> String: return Data.recipes_for(b.type)[0]
 func _says(b: Factory.B) -> String:
 	if alive(b) <= 0.01: return "nothing grows on withered land"
+	if w.feature("seasons").fallow(b): return "rests in winter"
 	if b.type == "seine": return w.feature("fish").says(b)
 	if b.type == "hive": var n := blossoms(b); return "" if n >= F.full else "%d of %d blossoms" % [n, F.full] if n else "no blossoms within %d m" % F.bees
 	return "no bees within %d m" % F.bees if b.type != "fold" and not Farm.bees(b.center(), w.fac) else ""
@@ -71,6 +72,7 @@ func word(b: Factory.B) -> String:
 	return "   ".join(l)
 ## What it waits for. The host says so only after a while, but one that rests and holds nothing can lack only this.
 func _lacks(b: Factory.B) -> String:
+	if w.feature("seasons").fallow(b): return ""
 	var why: int = w.stuck.get(b.id, 0); if why > 0: return Data.KEYS[why]
 	var need: Dictionary = Data.RECIPES[item(b)].input; return need.keys()[0] if need and why == 0 and b.data.get("ripe", 0) == 0 and not w.builds.active.has(b.id) and not w.resting() and alive(b) > 0.01 else ""
 

@@ -92,6 +92,7 @@ The deed *And Yet the Net Was Not Broken* is for 153 fish that the crew has land
 ## What stops it
 
 - While the [waters are blood](plagues.md) there are no fish, and river nets stay empty.
+- In [winter](seasons.md#winter) still water lies under ice and gives no fish, whatever you fish with. Running rivers stay open.
 - With a full pack you cannot fish.
 
 [All pages](README.md) · [Farming and feasts](farming.md) · [Living and withered land](land.md) · [Trade](trade.md)

@@ -514,6 +514,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var b := B.new(); b.nat = nat; b.def = Data.BUILDINGS[type]; b.type = type; b.kind = b.def.kind; b.pos = pos; b.rot = rot; b.size = b.def.size
 	b.maxhp = b.def.hp; b.hp = b.maxhp
 	if id == 0: id = next_id
+	elif id < next_id: again += 1
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO; var side := ""
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
@@ -588,6 +589,9 @@ func hinder(id: int, by: String, factor: float) -> void:
 	if h: hindered[id] = h
 	else: hindered.erase(id)
 	nat.hinder(id, pace(id))
+func slowed(id: int, by: String) -> bool: return hindered.get(id, {}).has(by)
+## How many came back under the number they had before: taken down and undone, or raised out of their rubble. Nothing slows them any more, so whoever slows buildings looks at this, too.
+var again := 0
 func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(id) else 1.0
 
 func remove(b: B) -> void:

@@ -796,7 +796,7 @@ func raise_ruin(r: Array, share := 1.0) -> String:
 		if Data.BUILDINGS[r[0]].get("layer", -1) != 1 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # a roof may only be waiting for its wall, a lamp for its track
 		return no
 	var c := mend_cost(r, covenant, kept() * share); if not can_afford(c): return POOR
-	pay(c); _clear_ruin(r[0], r[1], r[2]); var id: int = r[7] if r.size() > 7 else 0; var b := fac.add(r[0], r[1], r[2], 0 if fac.all.has(id) else id); if r[3] != "": fac.set_recipe(b, r[3])
+	pay(c); _clear_ruin(r[0], r[1], r[2]); var id: int = r[7] if r.size() > 7 else 0; var b := fac.add(r[0], r[1], r[2], 0 if fac.all.has(id) else id); parts.land.clear([id]); if r[3] != "": fac.set_recipe(b, r[3])
 	if r[4] != "": fac.set_filter(b, r[4])
 	emit.call("badd", [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter], 0); if r.size() > 6 and r[6] > 1: parts.trowel.set_tier(b, r[6])
 	_count_buildings(); if b.kind in ["shaft", "pillar", "hoist"]: parts.caverns.built(b)

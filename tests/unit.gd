@@ -8230,6 +8230,24 @@ func test_undo_area() -> void:
 	p.dead = 5.0; s.request(1, "clear", [s.fac.all.keys()]); ok(stand_(s) == had, "nor who is dead"); p.dead = 0.0
 	s.fac.all[edge].data.stays = true; s.request(1, "clear", [[edge]]); ok(s.fac.all.has(edge), "nor what stays"); s.fac.all[edge].data.erase("stays")
 
+## Taken down and back within the same second, before any part has looked: whatever slows it still does.
+func test_undo_slowed() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; s.fac.add("field", Vector2i(14, 14), 0); s.fac.add("smelter", Vector2i(18, 14), 0); var l: Array = ["field", "smelter"].map(func(k): return s.fac.of(k)[0].id)
+	s.fac.add("law", Vector2i(24, 24), 0); s.parts.law.laws = [[1, ["night", "", 0, "rest", "smelter"], "A"]]; s.clock = 0.0; s.parts.farm.second(); s.parts.law.second(); var pace := func() -> Array: return l.map(func(id): return s.fac.pace(id))
+	var had: Array = pace.call(); ok(had == [Data.FARM.alone, 0.0], "slowed: %s" % [had])
+	for id in l: s.request(1, "remove", [id]); s.request(1, "undo", [])
+	ok(l.all(func(id): return s.fac.all.has(id)), "back under their numbers"); s.parts.farm.second(); s.parts.law.second(); ok(pace.call() == had, "and slowed as before: %s" % [pace.call()])
+	s.parts.land._open(); s.request(1, "build", ["belt1", Vector2i(30, 20), 0]); var id: int = s.fac.at(Vector2i(30, 20)).id; s.parts.land._thorn(id); s.request(1, "remove", [id]); s.request(1, "undo", []); ok(s.fac.all.has(id) and not s.parts.land.thorns.has(id) and s.fac.pace(id) == 1.0, "a thorn goes with its stream")
+## Each kind by its own number: what a tablet laid, a whole area taken down, and what was taken back.
+func test_away_by_kind() -> void:
+	var q := undo_crew_(); var s: Sim = q[0]; var a: Away = s.parts.away; var line := range(5).map(func(i): return [Vector2i(12 + i, 20), 0]); a.books = {x = a._blank()}; var r: Dictionary = a.books.x
+	s.request(1, "line", ["belt1", line]); s.request(1, "build", ["smelter", Vector2i(12, 16), 0]); ok(r.built == {belt1 = 5, smelter = 1}, "by hand: %s" % [r.built])
+	s.request(1, "carve", ["Mill", Rect2i(12, 16, 5, 5)]); s.request(1, "tablet_lay", [1, Vector2i(22, 16), 0]); run(s, 0.3); ok(r.built == {belt1 = 10, smelter = 2}, "by a tablet: %s" % [r.built])
+	var l: Array = s.parts.chronicles._log.values().filter(func(e): return e.key == "built"); ok(l.size() == 1 and Verses.what("built", l[0].data) == Verses.what("built", ["smelter"]), "the chronicle names what was built, not how many: %s" % [l])
+	s.request(1, "undo", []); run(s, 0.3); ok(r.built == {belt1 = 5, smelter = 1}, "the tablet taken back: %s" % [r.built])
+	s.request(1, "line", ["belt1", range(3).map(func(i): return [Vector2i(12 + i, 24), 0])]); s.request(1, "build", ["room", Vector2i(24, 26), 0]); ok(r.built == {belt1 = 8, smelter = 1, room = 1}, "more: %s" % [r.built]); s.request(1, "undo", []); s.request(1, "undo", []); ok(r.built == {belt1 = 5, smelter = 1}, "and taken back: %s" % [r.built])
+	s.request(1, "clear", [s.fac.all.values().filter(func(b): return b.type in ["belt1", "smelter"]).map(func(b): return b.id)]); ok(r.built.is_empty(), "all of it taken down: %s" % [r.built])
+
 func test_moving() -> void:
 	var q := undo_crew_(); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = q[2]; var u: Undo = s.parts.undo
 	var last := func() -> String: var l: Array = told_(said, "toast"); return l[-1][1][0] if l else ""

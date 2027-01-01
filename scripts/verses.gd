@@ -127,7 +127,7 @@ static func what(key: String, data: Array) -> String:
 	var x: Variant = data[-1]
 	match key:
 		"built", "removed", "lost":
-			if not Data.BUILDINGS.has(x): return str(x)
+			x = data[0]; if not Data.BUILDINGS.has(x): return str(x)   # after it: how many
 			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
 		"anointed":
 			if not Data.WEAPONS.has(x): return "the sword"

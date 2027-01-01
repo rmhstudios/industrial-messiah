@@ -3485,3 +3485,9 @@ func test_wiki_subject() -> void:
 	for k: String in Data.BUILDINGS: ok(not Wiki.page(Wiki.about("building", k)[0]).is_empty(), "a page for %s" % k)
 	for q in [["worm", ""], ["worm", "old"], ["enemy", "gunner"], ["harvester", ""], ["harvester", "behemoth"], ["dove", ""], ["wreck", ""]]: w.ents.view[-7] = {id = -7, kind = q[0], sub = q[1]}; ok(not f._thing(-7).is_empty(), "a page for %s" % [q])
 	w.ents.view.erase(-7); WikiView.here = was; leave(w)
+
+## A world that is over goes out of memory. One that goes on, as when the site gives us one that we had, does not.
+func test_worlds_end() -> void:
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var was: WeakRef = weakref(Net.sim); Net.sim.tick(); Net.stop(false); await frames(2); ok(was.get_ref() == null, "the first is gone once it has been left")
+	Net.host({seed = 6, crew = 0, name = "unit"}, false); var s: Sim = Net.sim; var parts := s.parts.size(); ok(Net.host({sim = s, file = "worlds_end", name = "unit", seed = 6}, false) == "" and Net.sim == s, "the same again"); await frames(2); ok(parts > 0 and s.parts.size() == parts, "and it goes on: %d of %d parts" % [s.parts.size(), parts]); s = null
+	Net.stop(false); await frames(2)

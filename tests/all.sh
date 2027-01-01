@@ -34,7 +34,7 @@ tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/s
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
 title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd
-load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py tests/data/published.json
+load|Scripts load|1|1|tools/check.sh game|scripts shaders tools/*.gd tests/*.gd project.godot tools/check.sh tools/lint_else.py
 words|Words and wiki|1|1|tools/check.sh words|scripts docs/wiki tools/wiki.sh tools/wiki.gd tools/lint_text.py tools/lint_wiki.py tools/check.sh
 releases|Packing and publishing|1|1|tests/metal.sh && tests/number.sh|tools/ci
 dye|The dye reads the right spot|1|1|tests/dye.sh|tests/dye.gd scripts/client/features/dye.gd scripts/client/features/dye_eye.gd scripts/client/ui.gd scripts/client/settings.gd"

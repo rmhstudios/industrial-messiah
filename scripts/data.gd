@@ -1132,6 +1132,21 @@ const BONDS := {levels = {sworn = -100.0, hostile = -60.0, neutral = -20.0, frie
 	works = -6.0, dig = -3.0, giant = -5.0, load = -1.0, loads = 300.0, charter = -8.0, wreck = -4.0, stronghold = -12.0, failed = -8.0, filled = 10.0, gift = 15.0, rival = -8.0, dearer = 2.0, cool = 3600.0, calm = 1200.0, heal = 2.0,
 	pays = {friend = 1.15, ally = 1.3}, sworn = 0.6, rest = 1200.0, large = 1.25, truce = 10800.0, held = 0.2,
 	betray = {friend = 2.0, ally = 3.0}, fallen = {friend = -30.0, ally = -70.0}}
+## Bargains with the houses, see the part `parley`. level: rank from which on they listen. gift: points that one first gift is worth, and `take` the same for what they pay. wants: how much more goods they want are worth to them.
+## pacts: cost: points it costs them, peace by how they stand. last: seconds. from: how they must stand at least. foe: what holding back another house does to its favour. again: share of its time from which on a pact can be renewed.
+## mood: points for each point of favour. fear: for each fortress held, works broken, their captain down, and the most of it. rival: their rival is your friend. oath: you broke your word, `shame` seconds long, and `broken` is what the one it was given to takes ill.
+## purse: gifts' worth of talents a house has to give, back after `refill` seconds. kind: favour for a bargain, once in `calm` seconds. beg: for taking only. quit: for ending a pact.
+## pays: of a contract under a trade pact. offers: seconds from one offer of theirs to the next, stands: how long it does, cheap: how much cheaper.
+const PARLEY := {level = 2, gift = 10.0, take = 11.0, wants = 1.3,
+	pacts = {
+		peace = {name = "Peace", desc = "No parties and no raids from them", cost = {sworn = 30.0, hostile = 14.0, neutral = 5.0}, last = 3600.0, from = "sworn"},
+		passage = {name = "Right to dig", desc = "Digging on their fields costs no favour", cost = 12.0, last = 3600.0, from = "sworn"},
+		trade = {name = "Trade pact", desc = "Their contracts pay 15% more and come twice as often", cost = -4.0, last = 5400.0, from = "neutral"},
+		aid = {name = "Help in raids", desc = "Their fighters come when another house raids you", cost = 12.0, last = 5400.0, from = "friend"},
+		hold = {name = "Hold back a house", desc = "That house sends nobody, and thinks 10 less of you", cost = 20.0, last = 3600.0, from = "neutral"},
+	},
+	again = 0.25, foe = -10.0, mood = 0.2, fear = {fort = 4.0, works = 3.0, captain = 6.0, most = 15.0}, rival = -8.0, oath = -15.0, shame = 7200.0, broken = -10.0,
+	purse = 1.5, refill = 7200.0, kind = 3.0, calm = 1800.0, beg = -5.0, quit = -5.0, pays = 1.15, offers = Vector2(900, 1500), stands = 600.0, cheap = 0.1}
 ## How raiders fight, see native/src/foes.rs. firm: seconds in which a slow blow does not stagger again whom one has staggered.
 ## guard: quick blows in a row that make a raider raise theirs, up: seconds it stays up, open: seconds they are open after it. aside: metres they step from a slow blow they see coming,
 ## again: seconds until they can once more. ring: how many strike at one person at once, the others go round to the back at `round` metres.

@@ -38,6 +38,8 @@ func _home(name: String) -> void:
 	for e: Sim.Ent in _of(id):
 		if e.pos.distance_to(b.center()) > W.jump and s.players.values().all(func(p: Sim.P): return p.p2().distance_to(e.pos) > W.unseen): e.pos = b.center() + Vector2(4.5, 0)
 
+func renamed(from: String, to: String, shared: bool) -> void:
+	if not shared: Part.pass_on(with, from, to)   # one tower each: else it stays with the old name
 ## One step of a watchman who goes with `p`, see Sim._guard.
 func go_with(e: Sim.Ent, dt: float, p: Sim.P) -> void:
 	if p.dead > 0.0 or p.vehicle or p.worm: e.state = "idle"; return   # they wait until their friend stands on the ground again

@@ -2897,6 +2897,88 @@ func test_folk() -> void:
 	d.folk = {ka: ["Asher", "Asher 2"], kb: 5}; ok(Sim.from_save(d.duplicate(true)).folk == {ka: ["Asher", "Asher 2"]}, "what is right of it stays")
 	s.leave(4); for i in 100: s.join(100, "P%d" % i, "%016x" % (4096 + i)); s.leave(100)
 	ok(s.folk.size() == 64 and s.folk.has(ka) and not s.folk.has(kb) and s.folk.has(s.folk_key("%016x" % 4195)) and not s.folk.has(s.folk_key("%016x" % 4096)), "at most 64, the oldest who is away goes first: %d" % s.folk.size())
+## Who comes back from the same machine under another name takes what is theirs along, see `Sim._renamed`.
+const NAMED_A := "00000000000000aa"
+const NAMED_B := "00000000000000bb"
+## Comes, and goes again at once: who is away is renamed by no one.
+func drop_by_(s: Sim, name: String, id: String) -> void: s.join(9, name, id); s.leave(9)
+## Everything that is stored by a player's name, or as near to it as can be had without playing for hours.
+func wear_names_(s: Sim, name: String) -> void:
+	var p: Sim.P = s.players.values().filter(func(q: Sim.P): return q.name == name)[0]; var b := s.fac.add("bed", Vector2i(20, 20), 0); var tower := s.fac.add("barracks", Vector2i(30, 30), 0)
+	s.gear[name] = ["shield"]; s.beds[name] = b.id; s.parts.arms.equip(p, "gideon", 4); s.parts.arms.gift(p, "coal")
+	s.parts.beasts.tame[name] = "fox"; s.parts.beasts._found[name] = 12.0; s.parts.beasts._shuns[name] = true
+	s.parts.watchmen.with[name] = tower.id; s.parts.brood.folk[name] = "Coil"; s.parts.brood.again[name] = 500.0; s.parts.brood.owner[77] = name
+	s.parts.bearer.sash[name] = [1, s.day() + 2]; s.parts.games.wreaths[name] = s.day() + 2; s.parts.games.best[name] = 61.5; s.parts.multitude.love[name] = 5.0
+	s.parts.tent.sleepers.append(name); s.parts.tent.untold[name] = Vector2(3, 4); s.parts.farm.fed[name] = 900.0; s.parts.angels.have = [Keeps.IDS[0]]; s.parts.angels.chosen = Keeps.IDS[0]; s.parts.angels.who = name
+	s.parts.serpent.act = "lay"; s.parts.serpent.fought[name] = true; s.parts.scapegoat.goat = name; s.parts.scapegoat._id = p.id; s.parts.scapegoat.time_left = 900.0
+	s.parts.plagues.now = {kind = "blood", on = false, t = 30.0, wood = {name: 2}, deeds = {name: 3}, fourth = name, cloud = {}, driven = 0, blows = 0, out = {}, springs = [], cut = {}}
+	s.parts.keep._fill(); s.parts.keep.list[0].stood = true; s.parts.keep.list[0].trophy = name; s.parts.keep.list[0].striker = name; s.parts.wonders.on["cloud"] = {t = 60.0, who = name, at = Vector2.ZERO}
+	s.parts.plans.list.append({id = 1, name = "x", by = name, at = Vector2i.ZERO, size = Vector2i.ONE, rows = [], left = PackedInt32Array(), had = 1, first = "", hold = false})
+	s.parts.flood.phase = Flood.RAIN; s.parts.flood.rows = [{part = "fruit", kind = "gift", id = "x", name = "x", icon = "x", data = null, who = name}]
+	s.parts.tablets.last[name] = {ids = [], until = 1e9, price = {}, paid = {}}
+	s.goals = [["tech", Data.TECHS.keys()[0], name]]
+## Where a word stands in what is saved, as a key or by itself.
+static func found_(x: Variant, word: String, at := "") -> Array:
+	var l := []
+	if x is Dictionary:
+		for k in x: var to := "%s.%s" % [at, k]; l.append_array(([to] if str(k) == word else []) + found_(x[k], word, to))
+	elif x is Array:
+		for i in x.size(): l.append_array(found_(x[i], word, "%s.%d" % [at, i]))
+	elif (x is String or x is StringName) and x == word: l.append(at)
+	return l
+func test_new_name() -> void:
+	var s := sim(); s.gear = {}; s.raid_t = 1e9; var ka := s.folk_key(NAMED_A); s.join(1, "Ada", NAMED_A); wear_names_(s, "Ada"); s.leave(1)
+	var before: Dictionary = s.parts.arms.row("Ada"); var p := s.join(1, "Bea", NAMED_A)
+	ok(p.name == "Bea" and s.known_as(ka) == ["Bea", "Bea"] and s.known_as("nobody") == [], "the new name")
+	ok(s.gear == {Bea = ["shield"]} and s.has_gear(p, "shield") and s.beds.keys() == ["Bea"] and s.goals[0][2] == "Bea", "gear, bed and goal: %s %s %s" % [s.gear, s.beds, s.goals])
+	ok(s.parts.arms.row("Bea") == before and not s.parts.arms.rows.has("Ada"), "weapons: %s" % [s.parts.arms.rows])
+	ok(s.parts.beasts.tame == {Bea = "fox"} and s.parts.beasts._found == {Bea = 12.0} and s.parts.beasts.mine.has(1), "their fox is with them at once")
+	ok(s.parts.watchmen.with.keys() == ["Bea"] and s.parts.brood.folk == {Bea = "Coil"} and s.parts.brood.owner[77] == "Bea", "watchmen and serpent")
+	ok(s.parts.scapegoat._is(p) and s.parts.angels.who == "Bea" and s.parts.wonders.on.cloud.who == "Bea" and s.parts.keep.list[0].trophy == "Bea", "horns, angel, cloud and trophy")
+	ok(s.parts.tablets.last.keys() == ["Bea"] and s.parts.tent.sleepers == ["Bea"] and s.parts.farm.fed.keys() == ["Bea"] and s.parts.serpent.fought.keys() == ["Bea"] and s.parts.plagues.now.wood == {Bea = 2}, "and the rest")
+	# no key and no word of a later save may still say the old name. What does only tells who did something, and is listed here with why
+	var history := ["chronicles"]   # the chronicle, and who ever came: what has happened has happened
+	var d := s.to_save(); for k: String in history: d.parts.erase(k)
+	ok(found_(d, "Ada") == [], "nothing is left under the old name. A new part that stores by name needs `renamed`: %s" % [found_(d, "Ada")])
+	ok(found_(d, "Bea").size() > 25, "and all of it is saved: %d" % found_(d, "Bea").size())
+	# back and forth, saved and opened in between
+	s.leave(1); s = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); p = s.join(1, "Ada", NAMED_A)
+	ok(p.name == "Ada" and s.gear == {Ada = ["shield"]} and s.parts.arms.row("Ada") == before and s.parts.beasts.tame == {Ada = "fox"} and s.beds.keys() == ["Ada"] and s.parts.brood.folk == {Ada = "Coil"} and s.parts.watchmen.with.keys() == ["Ada"], "all of it back: %s %s" % [s.gear, s.parts.beasts.tame])
+## Another goes by the old name, or by the new one.
+func test_new_name_shared() -> void:
+	for here: bool in [false, true]:   # the other one is another machine that is away, or one without an id that is here now
+		var s := sim(); s.gear = {}; s.raid_t = 1e9; s.join(1, "Ada", NAMED_A); wear_names_(s, "Ada"); s.leave(1)
+		if here: s.join(2, "Ada")
+		else: s.folk[s.folk_key(NAMED_B)] = ["Ada", "Ada"]
+		var p := s.join(1, "Bea", NAMED_A)
+		ok(s.gear == {Ada = ["shield"], Bea = ["shield"]} and s.parts.arms.row("Bea") == s.parts.arms.row("Ada") and s.parts.arms.tier("Bea", "gideon") == 4, "gear and weapons are copied: %s" % [s.gear])
+		ok(s.beds.keys() == ["Ada"] and s.parts.beasts.tame == {Ada = "fox"} and s.parts.watchmen.with.keys() == ["Ada"] and s.parts.games.best == {Ada = 61.5} and s.goals[0][2] == "Ada" and p.name == "Bea", "all else stays with the old name")
+		ok(s.parts.scapegoat._is(p), "but the horns are on the machine")
+	# somebody of the new name was here
+	var s := sim(); s.gear = {}; s.raid_t = 1e9; s.join(1, "Bea"); wear_names_(s, "Bea"); var q: Sim.P = s.players[1]
+	s.gear.Bea = ["hooks"]; s.parts.arms.equip(q, "gideon", 2); s.parts.arms.equip(q, "abishai", 3); s.parts.arms.gift(q, "step"); s.parts.beasts.tame.Bea = "lion"; s.parts.games.best.Bea = 40.0; s.parts.games.wreaths.Bea = s.day() + 1; s.parts.multitude.love.Bea = 9.0
+	var bed: int = s.beds.Bea; s.leave(1); s.join(1, "Ada", NAMED_A); wear_names_(s, "Ada"); s.leave(1); s.join(1, "Bea", NAMED_A); var r: Dictionary = s.parts.arms.row("Bea")
+	ok(s.gear == {Bea = ["hooks", "shield"]}, "both: %s" % [s.gear]); ok(r.own.gideon[0] == 4 and r.own.abishai[0] == 3 and "coal" in r.have and "step" in r.have and not s.parts.arms.rows.has("Ada"), "the better tier of each: %s" % [r])
+	ok(s.parts.games.best == {Bea = 40.0} and s.parts.games.wreaths == {Bea = s.day() + 2} and s.parts.multitude.love == {Bea = 9.0}, "the better of two counts")
+	ok(s.parts.beasts.tame == {Bea = "lion", Ada = "fox"} and s.beds.Bea == bed and s.beds.has("Ada"), "of what one has one of, the other stays: %s %s" % [s.parts.beasts.tame, s.beds])
+## Who is not renamed.
+func test_new_name_not() -> void:
+	var s := sim(); s.gear = {}; s.raid_t = 1e9; var ka := s.folk_key(NAMED_A); s.join(1, "Ada", NAMED_A); s.gear.Ada = ["shield"]; s.leave(1)
+	# only a number for a day: the asked name is the same
+	s.join(2, "Ada"); var p := s.join(1, "Ada", NAMED_A); ok(p.name == "Ada 2" and s.gear == {Ada = ["shield"]} and s.known_as(ka) == ["Ada", "Ada"], "taken today: %s" % [s.gear]); s.leave(1); s.leave(2)
+	p = s.join(1, "ADA", NAMED_A); ok(p.name == "Ada" and s.has_gear(p, "shield") and s.gear == {Ada = ["shield"]}, "other letters, the same name: %s" % p.name); s.leave(1)
+	# the same name from another machine, and another machine under another name
+	p = s.join(1, "Ada", NAMED_B); ok(s.has_gear(p, "shield"), "by name, as ever"); s.leave(1); drop_by_(s, "Cid", NAMED_B)
+	ok(s.gear == {Ada = ["shield"], Cid = ["shield"]}, "shared with the first machine, so copied: %s" % [s.gear])
+	# who was numbered for good, and changes their name
+	s = sim(); s.gear = {}; s.raid_t = 1e9; s.join(1, "Ada", NAMED_A); s.join(2, "Ada", NAMED_B); s.gear["Ada 2"] = ["hooks"]; s.gear.Ada = ["shield"]; s.leave(2); drop_by_(s, "Dan", NAMED_B)
+	ok(s.gear == {Ada = ["shield"], Dan = ["hooks"]}, "the second's goes along: %s" % [s.gear]); s.join(2, "Eve"); drop_by_(s, "Eve", NAMED_B)
+	ok(s.gear == {"Ada": ["shield"], "Eve 2": ["hooks"]} and s.known_as(s.folk_key(NAMED_B)) == ["Eve", "Eve 2"], "to the numbered name, if that is theirs now: %s" % [s.gear])
+	# "*" is everybody's
+	s = sim(); s.gear = {"*": ["hooks"]}; drop_by_(s, "*", NAMED_A); drop_by_(s, "Ada", NAMED_A); ok(s.gear == {"*": ["hooks"]}, "nobody takes what is everybody's")
+	# whoever is still aboard: nothing is touched until they come as anybody does
+	s = sim(); s.gear = {}; s.raid_t = 1e9; s.join(1, "Ada", NAMED_A); s.gear.Ada = ["shield"]; var o := Sim.from_save(bytes_to_var(var_to_bytes(s.to_pass([1]))))
+	o.join(1, "Bea", NAMED_A); ok(o.gear == {Ada = ["shield"]}, "aboard: %s" % [o.gear]); o.leave(1); o.join(1, "Bea", NAMED_A); ok(o.gear == {Bea = ["shield"]}, "the next time: %s" % [o.gear])
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))

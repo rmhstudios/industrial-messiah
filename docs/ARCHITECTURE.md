@@ -75,6 +75,7 @@ A world and its parts hold each other. When it is over, `Net.stop` lets go of it
 | `tick(dt)` | 10 times a second, after everything else moved |
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
+| `renamed(from, to, shared)` | Before `joined`, when somebody comes back from the same machine and asks for another name: what is stored by name goes along, `Part.pass_on` moves it. `shared`: another goes by `from`, so nothing is taken from under it. Every part that stores anything by a player's name has it |
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
@@ -173,7 +174,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `borne` | name | `who` seized that friend with the great eagle. Once for each pair within `Data.CARRY.rest` |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
-| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
+| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.beast_renamed`) |
 | `rested` | | The crew rested to the end |
 | `season` | [spring, summer, autumn or winter] | The year turned. `who` is `""` |
 | `flood` | | The first drop falls. `who` called for it at the table |

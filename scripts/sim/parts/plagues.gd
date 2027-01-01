@@ -302,6 +302,11 @@ func hello(_p: Sim.P) -> Dictionary:
 	return r
 
 # ---------------------------------------------------------------- saves
+## The wood in their arms and what they have done against it.
+func renamed(from: String, to: String, shared: bool) -> void:
+	if shared or now.is_empty(): return
+	for d: Dictionary in [now.wood, now.deeds]: Part.pass_on(d, from, to, func(a, b): return maxi(a, b))
+	if now.fourth == from: now.fourth = to
 func keep() -> Dictionary:
 	if now.is_empty() and wait < 0.0 and last == "": return {}
 	var r := {wait = wait, last = last, now = now.duplicate(true)}

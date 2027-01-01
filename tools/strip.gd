@@ -4,6 +4,7 @@ extends SceneTree
 ## What goes somewhere (slide, wall_l, wall_r, vault, hang, dash, fall, and in the water float, dive, down, deep, hover, rise, glide, leap) has the ground, the wall, the crate or the cord it needs. ACT may be a chain with seconds:
 ## run+slide:0.8+run, moments count from the second one. After [near], `-` for the usual: metres a second, degrees between where it goes and where it looks, slope of the ground in degrees,
 ## and a word for a cloak. On a slope it is real land, seen from two sides, and the degrees say whether it goes down (0) or across (90) or up (180).
+const SIGNS := ["wave", "nod", "bow", "cheer", "beckon", "rest"]   ## with a sign for ACT, the strip goes through the whole of it: tools/strip.sh OUT.png wave worker [first] [step]
 const PLAY := {idle = [0, 0.0], walk = [0, 1.6], run = [0, 7.5], slide = [27, 9.0], wall_l = [28, 8.0], wall_r = [29, 8.0], vault = [30, 3.6], hang = [31, 14.0], dash = [7, 13.0], fall = [13, 8.0], cut = [4, 8.0], heavy = [5, 8.0], block = [6, 8.0], float = [26, 3.6], dive = [26, 2.2, -2.8], down = [26, 0.0, -3.4], deep = [26, 3.4], hover = [26, 0.0], rise = [26, 1.6, 3.0], glide = [26, 9.0], leap = [13, 5.0]}   ## the third number: metres a second up
 func _play(a: PackedStringArray) -> void:
 	var L := []; for q in a[1].split("+"): var k := q.get_slice(":", 0); L.append([PLAY[k][0], PLAY[k][1], float(q.get_slice(":", 1)) if ":" in q else 9.0, k, PLAY[k][2] if PLAY[k].size() > 2 else 0.0])
@@ -47,6 +48,7 @@ func _play(a: PackedStringArray) -> void:
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	await process_frame
+	if OS.get_cmdline_user_args()[1] in SIGNS: _signs(OS.get_cmdline_user_args()); return
 	if OS.get_cmdline_user_args()[2].begins_with("arm") or OS.get_cmdline_user_args()[2].begins_with("own"): _arms(OS.get_cmdline_user_args()); return
 	if OS.get_cmdline_user_args()[2].begins_with("eyes"): _eyes(); return
 	if OS.get_cmdline_user_args()[2] == "hand": _hand(); return
@@ -92,6 +94,31 @@ func _slope(a: PackedStringArray, L: Array) -> void:
 		cam.look_at_from_position(mid + Vector3.UP * 0.5 + d.normalized() * 20.0, mid + Vector3.UP * 0.5); for i in 5: await process_frame
 		await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); out.blit_rect(im, Rect2i(0, 0, 1600, 900), Vector2i(0, 900 * r)); r += 1
 	out.save_png(a[0]); print("STRIP ok, neck at %.2f" % figs.nat.neck(ids[5]).y); quit()
+## A sign from beginning to end in eight drawings, from the front, from the front quarter and from the side. With `eyes` for WHO: through your own.
+func _signs(a: PackedStringArray) -> void:
+	var k := SIGNS.find(a[1]); var own := a[2].begins_with("eyes"); var long: float = load("res://scripts/data.gd").GESTURES.time[k]; if long == 0.0: long = 1.3
+	var n := 8; var t0 := float(a[3]) if a.size() > 3 else 0.06; var step := float(a[4]) if a.size() > 4 else (long - t0) / float(n - 1); root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X
+	var figs = load("res://scripts/client/figures.gd").new(); root.add_child(figs); var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("efe6dc"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("cfd4ff"); env.environment.ambient_light_energy = 0.7; root.add_child(env)
+	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.9, 0.7, 0); sun.light_energy = 1.4; root.add_child(sun); var cam := Camera3D.new(); root.add_child(cam); cam.make_current(); var dt := 1.0 / 120.0; var gap := 1.55
+	if own:
+		var out := Image.create_empty(1600, 900, false, Image.FORMAT_RGB8); var me: int = figs.nat.spawn(0, 1.0); var other: int = figs.nat.spawn(0, 1.0); var fl := MeshInstance3D.new(); fl.mesh = PlaneMesh.new(); fl.mesh.size = Vector2(60, 60); root.add_child(fl); cam.fov = 75; cam.near = 0.035; var t := -1.0; var i := 0; var look := -0.06
+		while i < 9:
+			RenderingServer.render_loop_enabled = false; figs.nat.eyes(me, true, 0.0, look); figs.nat.only(me, 16 + k if t >= 0.0 else 0); figs.nat.put(me, Vector3.ZERO, 0.0, 0.0, 0, 0.0, look, 0, 0.0, 0.0); figs.nat.put(other, Vector3(0.6, 0, -3.0), PI, PI, 0, 0.0, 0.0, 0, 0.0, 0.0); figs.update(dt, Vector3(0, 1.6, 0)); t += dt
+			if t >= t0 + (long - t0) / 8.0 * i:
+				cam.position = figs.nat.neck(me) + Vector3(0, 0.125, -0.13); cam.rotation = Vector3(look, 0, 0); RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw
+				var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(533, 300, Image.INTERPOLATE_BILINEAR); out.blit_rect(im, Rect2i(0, 0, 533, 300), Vector2i(i % 3 * 533, i / 3 * 300)); i += 1
+		out.save_png(a[0]); print("STRIP ok"); quit(); return
+	var rows := 3; var ids := []; for i in n * rows: ids.append(figs.nat.spawn(0, 1.0))
+	var wide := gap * n; var tall := wide * 9.0 / 16.0; var high := tall / rows; cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = tall; var mid := Vector3(gap * (n - 1) * 0.5, tall * 0.5 - 0.12, 0); cam.look_at_from_position(mid + Vector3.BACK * 20, mid)
+	for i in n * rows: var fl := MeshInstance3D.new(); fl.mesh = BoxMesh.new(); fl.mesh.size = Vector3(gap * 0.85, 0.02, 0.8); var mt := StandardMaterial3D.new(); mt.albedo_color = Color("d9b98c"); fl.material_override = mt; root.add_child(fl); fl.position = Vector3((i % n) * gap, high * (rows - 1 - i / n) - 0.01, 0)
+	var last := 1.0 + t0 + step * n
+	for f in int(last / dt):
+		for i in n * rows:
+			var t := (f + 1) * dt - last + t0 + step * (i % n); var yaw: float = [PI, PI - 0.7, -PI * 0.5][i / n]
+			figs.nat.only(ids[i], 16 + k if t >= 0.0 else 0); figs.nat.put(ids[i], Vector3((i % n) * gap, high * (rows - 1 - i / n), 0), yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0)
+		figs.update(dt, Vector3(gap * 4, 3, 5))
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(a[0]); print("STRIP ok"); quit()
 ## The same blow through the eyes of whoever strikes it, with a knight in reach: tools/strip.sh OUT.png heavy eyes[:tool] [first] [step]
 func _eyes() -> void:
 	var a := OS.get_cmdline_user_args(); var act: int = {idle = 0, light = 4, heavy = 5, block = 6, wind = 10, smite = 23}.get(a[1], PLAY.get(a[1], [0])[0]); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else (6 if act == 23 else 1); var go := Vector3.ZERO if act in [0, 4, 5, 6, 10, 23] else Vector3(0, PLAY[a[1]][2] if PLAY[a[1]].size() > 2 else 0.0, -PLAY[a[1]][1]); var look := -0.06 if go.y == 0.0 else atan2(go.y, -go.z)   # who moves takes the floor and the knight along

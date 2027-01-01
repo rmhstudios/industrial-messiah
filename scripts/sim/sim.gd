@@ -279,10 +279,11 @@ func _at(p: P, type: String) -> Factory.B:
 	b.timer = 5.0; return b
 ## Open ground for a delivery, as close to the wanted spot as it gets.
 func _apron(want: Vector2) -> Vector2:
-	for i in 90:
+	var turns := Tracks.half("harvester", "").length() + 0.5
+	for i in 160:
 		var q := want + Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; var free := terrain.is_rock(q.x, q.y); var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5))
 		for y in range(-3, 4): for x in range(-3, 4): var u := t + Vector2i(x, y); if fac.at(u) or fac.piece(u, 0) or fac.kept((Vector2(u) + Vector2(0.5, 0.5)) * Data.TILE): free = false
-		for e: Ent in ents.values(): if e.pos.distance_to(q) < 9.0: free = false
+		for e: Ent in ents.values(): if e.pos.distance_to(q) < maxf(9.0, Tracks.half(e.kind, e.sub).length() + turns if e.kind != "airlifter" else 0.0): free = false   # each can turn on the spot, or whoever boards the one behind is stuck
 		if free: return q
 	return want
 

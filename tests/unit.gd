@@ -641,6 +641,14 @@ func test_tracks_meet() -> void:
 	# built over, it still gets out
 	s.fac.add("silo", Vector2i((a.pos / Data.TILE).floor()) - Vector2i(1, 1), 0); var to := c + Vector2(20, 0); b.pos = c + Vector2(-20, 20); for i in int(40.0 / Data.TICK): s.time += Data.TICK; if Tracks.drive(s, a, to, 8.0, Data.TICK): break
 	ok(a.pos.distance_to(to) < 5.0, "one that was built over drives out of it")
+## Bought one after another without a garage: nobody is boxed in, whichever one they board.
+func test_tracks_parked() -> void:
+	for world in 4:
+		var s := Sim.new(world + 1); s.join(1, "A"); var l: Array[Sim.Ent] = []
+		for i in 5: var e := s.spawn("harvester", Vector2(-9999, 0)); e.pos = s._apron(s.home() + Vector2(-16.0, 18.0)); l.append(e)
+		for e in l:
+			var deep := 0.0; for i in 16: deep = maxf(deep, s.fac.roads().depth(e.pos, i * TAU / 16.0, Tracks.half("harvester", ""), false, Tracks.others(s, e)))
+			ok(deep <= 0.0, "world %d: number %d turns where it stands, %.2f m in the way" % [world + 1, e.id, deep])
 func test_tracks_fleet() -> void:
 	var s: Sim = calm_()[0]; var c := _bare(s, 60); if not c.is_finite(): ok(false, "room for it"); return
 	s.fac.add("pad", Vector2i((c / Data.TILE).round()) - Vector2i(2, 2), 0); s.fac.add("silo", Vector2i((c / Data.TILE).round()) + Vector2i(4, -1), 0); var l := []; var brought := {}

@@ -55,6 +55,7 @@ const BUILDINGS := {
 	roof = "buildings#rooms-and-roofs",
 	room = "buildings#rooms-and-roofs",
 	sandpump = "factory#machines",
+	seine = "fishing#from-bank-to-bank",
 	seller = "trade#tower-of-babel",
 	shack = "factory#stores",
 	shaft = "caverns#the-way-in",

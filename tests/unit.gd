@@ -188,6 +188,22 @@ func test_fish() -> void:
 	p.pos = s.terrain.at(at); s.parts.plagues.now = {kind = "blood", on = true}; s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor out of blood"); s.parts.plagues.now = {}; s.techs.erase("fishing"); s.request(1, "fish", [c, 3, at, false]); ok(p.pack.is_empty(), "nor before one has learnt it")
 	s.techs.fishing = true; var pond: int = range(nat.len()).filter(func(i): return s.terrain.still(nat.at(i)) and part.many(nat.cell(i)) > 0)[0]; at = nat.at(pond); c = nat.cell(pond); p.pos = s.terrain.at(at + Vector2(3, 0))
 	s.terrain.freeze(true); s.request(1, "fish", [c, 1, at, false]); var none := p.pack.is_empty(); s.terrain.freeze(false); s.request(1, "fish", [c, 1, at, false]); ok(none and p.pack == {fish = 1}, "nor through ice")
+## A net from bank to bank: where it may stand, what narrow water, a second net and blood do to it, and that it fills and is emptied.
+func test_river_net() -> void:
+	var s := farm_sim([]); var N := Data.SEINE; var part: Fish = s.parts.fish; var nat := part.shoals(); s.storage = {plate = 999, wire = 999}; s.techs.seines = true; var spot := []
+	for i in nat.len():
+		var c := nat.at(i); if c.length() < 90.0 or c.length() > 500.0 or spot: continue
+		for x in range(-14, 15): for y in range(-14, 15): for r in 4:
+			var t := Vector2i((c / Data.TILE).floor()) + Vector2i(x, y); if spot or s.fac.can_place("seine", t, r) != "": continue
+			var q := Fish.span(s.terrain, t, r); if q.y - q.x >= N.full: spot = [t, r, q]
+	ok(spot.size() == 3, "there is a place for one"); if spot.is_empty(): return
+	ok(spot[2].y - spot[2].x <= N.far + 0.5 and s.terrain.wet((Vector2(spot[0]) + Vector2.ONE + Vector2(Factory.DIRS[spot[1]]) * spot[2].x * 0.5).x * 2.0, (Vector2(spot[0]) + Vector2.ONE + Vector2(Factory.DIRS[spot[1]]) * spot[2].x * 0.5).y * 2.0), "it begins in the water: %s" % [spot])
+	ok(range(4).any(func(r): return s.fac.can_place("seine", spot[0], r) == "Its front needs water" or s.fac.can_place("seine", spot[0], r).begins_with("No other bank")), "not every way round"); ok(s.fac.can_place("seine", Vector2i(12, 12), 0) == "Its front needs water", "not at home: %s" % s.fac.can_place("seine", Vector2i(12, 12), 0))
+	var b: Factory.B = s.fac.add("seine", spot[0], spot[1]); s._count_buildings(); s.parts.land._feel(); part.second(); ok(s.fac.pace(b.id) == 1.0 and not Factory.turns(b), "wide water, a full catch: %s" % s.fac.pace(b.id)); grow(s, 61.0); ok(b.out.get("fish", 0) in [4, 5], "five a minute: %s" % b.out)
+	var p: Sim.P = s.players[1]; p.pack = {}; p.pos = s.terrain.at(b.center()); s.request(1, "tend", [b.id]); ok(p.pack.get("fish", 0) >= 4 and b.out.is_empty(), "emptied by hand: %s" % p.pack)
+	s.parts.plagues.now = {kind = "blood", on = true}; part.second(); ok(s.fac.pace(b.id) == 0.0, "nothing lives in blood"); s.parts.plagues.now = {}; part.second(); ok(s.fac.pace(b.id) == 1.0, "and again")
+	var still := s.terrain.still(b.center() + Vector2(Factory.DIRS[b.rot]) * (spot[2].x + spot[2].y) * 0.5); s.terrain.freeze(true); part.second(); var ice := s.fac.pace(b.id); var where := Fish.span(s.terrain, b.pos, b.rot); s.terrain.freeze(false); part.second(); ok(ice == (0.0 if still else 1.0) and where == spot[2] and s.fac.pace(b.id) == 1.0, "nor in ice, but running water never freezes: %s %s" % [still, ice])
+	var o := s.fac.add("seine", spot[0] + Vector2i(Vector2(Factory.DIRS[spot[1]]).orthogonal()) * 3, spot[1]); if Fish.span(s.terrain, o.pos, o.rot).y > 0.0: part.second(); ok(is_equal_approx(s.fac.pace(b.id), 0.5), "two share: %s" % s.fac.pace(b.id))
 func test_farm_reckoned() -> void:
 	var p := Reckon.plan("bread", 12.0, 2.0); var q := Reckon.plan("bread", 12.0); var field := func(r): return r.made.filter(func(m): return m[1] == "field")[0][2]
 	ok(field.call(p) == field.call(q) and field.call(q) > 0.0, "crops do not hurry with the machines: %s %s" % [field.call(p), field.call(q)])

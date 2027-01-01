@@ -43,7 +43,7 @@ func _fill() -> void:
 	for k in Reckon.makes(item): if not Data.RECIPES[k].has("lost") or w.can_make(k): _page.add_child(_recipe(k))
 	if Reckon.DIGS.has(item): _page.add_child(_dug(Reckon.DIGS[item]))
 	elif item == "raw_spice": _page.add_child(UI.wrap(UI.label("Lies in the fields. Take it by hand, with a harvester or with a %s." % Data.BUILDINGS.derrick.name.to_lower(), 15), WIDE - 30.0))
-	elif item == "fish": _page.add_child(UI.wrap(UI.label("Swims in rivers and lakes. Take it by hand, with a net or a line.", 15), WIDE - 30.0)); return   # nothing is made of it, and no machine catches it
+	elif item == "fish": _page.add_child(UI.wrap(UI.label("Swims in rivers and lakes. Take it by hand, with a net or a line.", 15), WIDE - 30.0))
 	if item in LEFT_BY: _page.add_child(UI.label("Felled serpents leave it, too.", 14, UI.DIM))
 	if item in Data.SPOILS:   # no machine makes them or takes them
 		_page.add_child(UI.label("Every grown serpent put to flight leaves one." if item == "fang" else "A fallen %s leaves it." % Data.ENEMIES[Data.HELD.leaves.find_key(item)].name.to_lower(), 15)); _part("Goes into"); _page.add_child(UI.label("Weapons, at the %s" % Data.BUILDINGS.workshop.name.to_lower(), 15)); return
@@ -88,7 +88,7 @@ func _flow(l: Array) -> void:
 static func num(x: float) -> String: return Data.fmt(x) if x >= 100.0 else String.num(snappedf(x, 0.1), 1).trim_suffix(".0")
 static func read(t: String) -> float: var x := t.replace(",", ".").strip_edges(); return clampf(x.to_float(), 0.0, 1e6) if x.is_valid_float() else 0.0
 func _reckon() -> void:
-	if item in Data.SPOILS or item == "fish": return
+	if item in Data.SPOILS: return
 	_clear(_sums); var p := Reckon.plan(item, read(amount), _was[0]); if p.made.is_empty() and p.ores.is_empty(): return
 	for q in p.made: var o: String = item if Data.RECIPES[q[0]].output.has(item) else Data.RECIPES[q[0]].output.keys()[0]; _sum(q[1], q[2], o, q[3] * Data.RECIPES[q[0]].output[o])
 	for i in p.ores:

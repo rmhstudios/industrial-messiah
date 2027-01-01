@@ -23,7 +23,7 @@ func tick(_dt: float) -> void:
 		_day = s.days
 	var on := ice()
 	if first or on != _ice:   # the first time as well: another world may have left this ground frozen
-		_ice = on; if s.terrain.has_method("freeze"): s.terrain.freeze(on)
+		_ice = on; s.terrain.freeze(on)
 
 ## left: days of this season, today among them. Not where it never ends.
 func state() -> Dictionary:

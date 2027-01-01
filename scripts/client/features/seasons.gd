@@ -6,7 +6,8 @@ const Y := Data.SEASONS
 var now := "spring"; var left := 0        ## as `Seasons` has them. left 0: it never ends here
 var weights := Vector4(1, 0, 0, 0)        ## spring, summer, autumn, winter: how much of each is to be seen, together 1
 var _from := weights; var _k := 1.0       ## what it glides from, and how far it has come
-var _ice := false
+var _ice := false; var _seen := 0.0       ## does it bear, and how much of it is to be seen
+const FORMS := 8.0                        ## seconds in which it comes and goes. What bears must look like it, so it does not wait for the rest of the garden
 
 func hello(d: Dictionary) -> void: _take(d); _k = 1.0; _show(); _freeze(d.get("ice", false), true)   # at once for whoever comes in
 func state(d: Dictionary) -> void: _take(d); _freeze(d.get("ice", false))
@@ -15,14 +16,15 @@ func _take(d: Dictionary) -> void:
 	_from = weights; _k = 0.0; now = to
 func _freeze(on: bool, first := false) -> void:
 	if on == _ice and not first: return
-	_ice = on; if w.terrain.has_method("freeze"): w.terrain.freeze(on)
+	_ice = on; w.terrain.freeze(on)
+	if first: _seen = float(on); w.garden.ice(_seen)
 func _goal() -> Vector4: var v := Vector4.ZERO; v[Y.rows.keys().find(now)] = 1.0; return v
-func step(dt: float) -> void: if _k < 1.0: _k = minf(1.0, _k + dt / Y.glide); _show()
+func step(dt: float) -> void:
+	if _k < 1.0: _k = minf(1.0, _k + dt / Y.glide); _show()
+	if _seen != float(_ice): _seen = move_toward(_seen, float(_ice), dt / FORMS); w.garden.ice(_seen)
 func _show() -> void:
 	weights = _from.lerp(_goal(), _k)
-	if w.has_method("season_look"): w.season_look(weights)
-	if w.garden.has_method("ice"): w.garden.ice(weights.w)
-	w.garden.set("rush", lerpf(1.0, Y.rows.spring.rush, weights.x))
+	w.season_look(weights); w.garden.rush = lerpf(1.0, Y.rows.spring.rush, weights.x)
 
 ## How much of winter is to be seen, for the birds.
 func winter() -> float: return weights.w

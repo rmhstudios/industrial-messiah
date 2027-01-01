@@ -1162,7 +1162,7 @@ func _fleet(v: Control, kinds: Array) -> void:
 		var q: Array = {harvester = [hc >= int(Data.CREWS[w.crew].fleet), "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = [tc >= int(Data.THOPTER.most), "%d of %d in the field" % [tc, Data.THOPTER.most]]}.get(k, [])
 		if Data.BIRDS.has(k): var d: Dictionary = Data.BIRDS[k]; var n: int = seen.filter(func(e): return e.kind == k).size(); q = [n >= int(d.most), "%d of %d in the field\n%s" % [n, d.most, d.say]]
 		if k == "boat": var n: int = seen.filter(func(e): return e.kind == k).size(); q = [n >= int(Data.BOAT.most), "%d of %d in the field\n%s" % [n, Data.BOAT.most, Data.BOAT.say]]
-		if q.is_empty(): var there: bool = seen.any(func(e): return e.sub == k); q = [there, Data.GIANTS[k].say + (". You have it" if there else "")]
+		if q.is_empty(): var there: bool = seen.any(func(e): return e.sub == k); q = [there, Data.GIANTS[k].say + (" You have it" if there else "")]
 		var cost: Dictionary = Data.ware(k).cost; var price: float = w.ware_price(k)
 		var p := UI.card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(Data.ware(k).name, 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[1], 14, UI.DIM)); t.add_child(UI.cost(cost, w.stock(), price, w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
 		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); var s := UI.v(8); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(s); s.add_child(b); if not q[0]: s.add_child(_aimer("buy", k))

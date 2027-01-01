@@ -15,7 +15,7 @@ Wheat, vines, bees and sheep grow only on [living land](land.md). You tend them 
 | Sheepfold | 6 milk | 6 wheat, 6 water | 24 |
 
 - **Land.** All of this holds where at least 65 % of the land lives. Below that everything grows slower, and at 45 % it stops. What has grown already is not lost.
-- **Seasons.** In [spring](seasons.md) fields, vineyards and beehives grow half as fast again, in autumn every harvest of a field or vineyard is doubled, and in winter all three rest. Sheepfolds go on all year. The numbers above are those of summer.
+- **Seasons.** In [spring](seasons.md) fields, vineyards and beehives grow 50% faster, in autumn every harvest of a field or vineyard is doubled, and in winter all three rest. Sheepfolds go on all year. The numbers above are those of summer.
 - **Bees.** Fields, vineyards, [olive groves](land.md#olive-groves) and great sunflowers blossom. With fewer than four of them within 20 m of the hives you get a part of the honey, with none nothing. Bees serve every field and vineyard within 20 m.
 - **No power.** None of the four needs any, nor do they wither the land. [Pilgrims](pilgrims.md) and [psalms](research.md) make them no faster.
 - Once one is full it stops until something is taken.

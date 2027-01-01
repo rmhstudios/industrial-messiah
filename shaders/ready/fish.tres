@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/fish.gdshader" id="1_avqxo"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_avqxo")
+shader_parameter/above = null
+shader_parameter/sea = null

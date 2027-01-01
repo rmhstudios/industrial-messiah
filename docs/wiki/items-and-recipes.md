@@ -92,6 +92,7 @@ Some goods have a use that the table does not show:
 | Oil cake | 6.8 | 200 |  | House of bread |  |
 | Sapphire | 30 | 80 |  |  |  |
 | Onyx | 42 | 60 |  |  |  |
+| Fish | 5 | 200 |  |  |  |
 
 <!-- /data -->
 

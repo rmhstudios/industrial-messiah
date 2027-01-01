@@ -91,14 +91,14 @@ In the dark hold you see what you saved. After about 40 seconds it gets light an
 
 | Covenant | In the next garden |
 |---|---|
-| **Long summer** | It is always summer. Days three times as long, nights as before. No storms |
+| **Long summer** | Always summer, without storms. Days last three times as long, nights as before. |
 | **The narrow way** | Streams cost double, chariots half |
-| **Giants in the earth** | Old serpents roam from the first day. Scales bring double |
-| **The full ear** | Fields twice as rich and half as many |
-| **Swords into plowshares** | No raids. Markets pay a tenth less |
-| **Every man under his vine** | Land and fields heal twice as fast. Withered machines gain nothing |
+| **Giants in the earth** | Old serpents roam from the first day. Their scales sell for double. |
+| **The full ear** | Half as many fields, each twice as rich |
+| **Swords into plowshares** | No raids. Markets pay a tenth less. |
+| **Every man under his vine** | Land and fields heal twice as fast. Machines gain nothing from withered land. |
 | **Tongues of fire** | Machines a fifth faster, power a third dearer |
-| **The first garden** | As it was |
+| **The first garden** | No changes |
 
 <!-- /data -->
 

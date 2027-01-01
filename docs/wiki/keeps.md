@@ -49,7 +49,7 @@ The king in his bedchamber fights with the post of his bed. He is slow and does 
 | The step, for who stays behind him | He lifts a foot and dust falls | Jump when the ring on the ground reaches you. It runs 7 m |
 | The hand, for who guards too long | He takes one hand off the post and opens it | Get away from him, or parry. Guarding does not help |
 
-- **Strike now:** after the great blow the post sticks in the ground for 3 seconds. Blows count half as much again.
+- **Strike now:** after the great blow the post sticks in the ground for 3 seconds. Blows do 50% more damage.
 - **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
 - **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
 - If all of you in the court fall or leave, he sits down again, whole.
@@ -65,7 +65,7 @@ The king in the house of veils is polite and slow, all but his hands. He carries
 | The thrust, over 6 m | He bows and the plumes point at you | Step aside late. No guard and no parry holds it |
 | The shrouded ones, after his row | Pale, without gold, without a sound | Guard or dash. One blow and a veil falls. It stands up after 20 seconds |
 
-- **Strike now:** after his third blow he stands on one foot with his back half turned. Blows count half as much again.
+- **Strike now:** after his third blow he stands on one foot with his back half turned. Blows do 50% more damage.
 - **The veils:** who stands behind a hanging veil he does not see. He goes where he saw you last, and his thrust comes through the cloth, which stirs first. A blade cuts a veil and coals on the blade burn it away. It stays gone for the whole fight.
 - **At half his health** he bows, the lights of the court sink, and there are three of him. The true one casts a shadow and his bangles ring. Strike a false one and all of them answer.
 
@@ -81,7 +81,7 @@ The hunter keeps 12 to 18 m from you and leaps back when you come near, at most 
 | The bow as a staff, when you are near | He takes it in both hands | Guard the first, jump the second, guard the push. The push hurts more with a wall at your back |
 | The hunters, on whoever wears the mark | A hatch high in a wall of the court opens | Step away, guard, or have a shield between you and the hatch |
 
-- **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows count half as much again.
+- **Strike now:** reach him right after a leap and his string is empty for 2 seconds. Then, and whenever he kneels, blows do 50% more damage.
 - **Shields on wheels:** walk against one to push it. It rolls with its broad side first. It stops the long arrow once and then breaks. He never steps to where a shield would come between you and him.
 - **At half his health** he cuts the lamps down. He shoots quicker, and with more of you the mark goes from one to another with every arrow.
 
@@ -97,8 +97,8 @@ The smith of the first forge. He takes 8 seconds to rise, and nothing harms him 
 | The thrown tongs, at who is far off | He reaches over his shoulder | Step aside, or parry |
 | The charge, 10 m along the ground | The head drags behind him and sparks fly | Step or dash aside |
 
-- **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows count half as much again. It stays hot for 25 seconds.
-- **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows count half as much again.
+- **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows do 50% more damage. It stays hot for 25 seconds.
+- **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows do 50% more damage.
 - **Water:** look at the anvil and press E (on a controller, the use button) to pour water on it. Each of you can do so three times in a fight. The hammer cools and he cannot heat it for 20 seconds.
 - **Break the anvil:** strike it with eight heavy blows. It is broken for good and he never heats the hammer again, but his beat, hot or cold, is a fifth quicker.
 - **Stagger:** only a parry staggers him, so only while the hammer is cold.

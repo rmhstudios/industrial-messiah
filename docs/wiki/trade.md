@@ -66,7 +66,7 @@ From rank 2 on merchants are camped somewhere in the garden, on rock 220 to 600 
 
 From rank 3 on you are now and then told a dream when you wake in bed. It hints at two goods that will be worth little for a while and then a great deal.
 
-1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after a fall or come into the world. Being called forth by a friend is not waking in bed.
+1. **Dream.** While a dream waits, every bed says *Sleep here*: press **E**. You also dream when you wake after you die or come into the world. Being called forth by a friend is not waking in bed.
 2. **Read it.** Each of the two goods has a riddle. The words stand in the market for the whole crew until it is all over.
 3. **Fill your stores.** 5 minutes after the dream the seven fat years begin. For 14 minutes both goods sell for 40 % of their usual price, and the market marks them *plenty*. Make them, but do not sell: a number under *Keep* stops *All* from it.
 4. **Sell in the famine.** Then come the seven lean years, another 14 minutes in which both sell for three times their usual price, marked *famine*.

@@ -32,6 +32,7 @@ opening|The first minutes|1|1|tests/opening.sh|scripts native project.godot $BOT
 discord|Discord status|1|1|tests/discord.sh|$BOT tests/discord.py scripts/net.gd scripts/client/discord.gd native/src/discord.rs
 raid|One alone against raids|2|1|tests/raid.sh|$FIGHT $BOT scripts/client/player.gd scripts/client/figures.gd scripts/client/features/raids.gd scripts/client/features/arms.gd native/src/gait.rs
 tow|Towing the lost harvester|1|1|tests/tow.sh|$BOT scripts/sim/sim.gd scripts/sim/terrain.gd scripts/client/player.gd native/src/ride.rs native/src/terrain.rs
+hostile|Strangers do no harm|2|1|tests/hostile.sh|scripts/data.gd scripts/net.gd scripts/wire.gd scripts/talk.gd scripts/sim native/src native/Cargo.toml native/Cargo.lock tests/hostile.gd
 password|A password keeps strangers out|1|1|tests/password.sh|scripts/net.gd scripts/client/main.gd scripts/client/menu.gd
 defence|A base defends itself|1|1|tests/defence.sh|$FIGHT tests/defence.gd
 title|From the menu into a game|1|1|tests/title.sh|scripts native project.godot tests/title_bot.gd

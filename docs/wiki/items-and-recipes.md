@@ -38,7 +38,7 @@ Some goods have a use that the table does not show:
 
 | | |
 |---|---|
-| Manna fuel | Burns in burning bushes, 12 a minute |
+| Manna fuel | Burns in burning bushes, 12 a minute, 18 in [winter](seasons.md) |
 | Pots of manna | Burn in pillars of fire, 6 a minute |
 | Raw manna | Tames [beasts](beasts.md) |
 
@@ -87,7 +87,9 @@ Some goods have a use that the table does not show:
 | Honey cake | 32 | 180 |  | House of bread |  |
 | Sapphire | 30 | 80 |  |  |  |
 | Onyx | 42 | 60 |  |  |  |
-| Fish | 5 | 200 |  |  |  |
+| Fish | 5 | 200 |  | River net |  |
+| Fish of the deep | 45 | 60 |  |  |  |
+| The great fish | 8,000 | 4 |  |  |  |
 
 <!-- /data -->
 
@@ -124,6 +126,7 @@ You carry up to 120 items in your pack, of any kinds, and 60 more with a tame [a
 | 4 wheat | <img src="../../assets/icons/field.png" width="28" alt=""> Wheat field | 2 water | 30 | 8 | [Wheat and bread](research.md), 3 |
 | 4 grapes | <img src="../../assets/icons/vineyard.png" width="28" alt=""> Vineyard | 3 water | 30 | 8 | [Vines and bees](research.md), 4 |
 | 1 honey | <img src="../../assets/icons/hive.png" width="28" alt=""> Beehives | free | 20 | 3 | [Vines and bees](research.md), 4 |
+| 1 fish | <img src="../../assets/icons/seine.png" width="28" alt=""> River net | free | 12 | 5 | [River nets](research.md), 4 |
 | 2 milk | <img src="../../assets/icons/fold.png" width="28" alt=""> Sheepfold | 2 wheat, 2 water | 20 | 6 | [Flocks](research.md), 5 |
 | 1 bread | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 2 wheat, 1 water | 4 | 15 | [Wheat and bread](research.md), 3 |
 | 1 wine | <img src="../../assets/icons/bakehouse.png" width="28" alt=""> House of bread | 4 grapes | 8 | 7.5 | [Vines and bees](research.md), 4 |

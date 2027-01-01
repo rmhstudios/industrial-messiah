@@ -5,6 +5,7 @@ const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "tes
 ## More of the same, a line for each, so that two who add one do not conflict.
 const MORE := [
 	"hues_test",
+	"lens_test",
 ]
 func _initialize() -> void:
 	await process_frame; load("res://tests/tidy.gd").start(); var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []

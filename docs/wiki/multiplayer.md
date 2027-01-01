@@ -193,7 +193,7 @@ A vote ends when everybody has answered or the time is up. Then you see for 6 se
 
 ## Coming and going
 
-- Join and leave at any time. You arrive at your bed, or at the cottage if you have none.
+- Join and leave at any time. You arrive at your [tent](tent.md) if you wake there, else at your bed, or at the cottage if you have none.
 - A name has up to 20 letters. A second player of the same name gets a number behind it. Online you have the name of your account.
 - When you leave, your pack goes into the stores.
 - Your gear and bed stay yours. Online your account tells who you are, elsewhere your computer and name.

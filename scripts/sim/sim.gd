@@ -84,9 +84,11 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	dev = "res://scripts/sim/parts/dev.gd",
 	caravan = "res://scripts/sim/parts/caravan.gd",
 	harbour = "res://scripts/sim/parts/harbour.gd",
+	boats = "res://scripts/sim/parts/boats.gd",
 	wrath = "res://scripts/sim/parts/wrath.gd",
 	farm = "res://scripts/sim/parts/farm.gd",
 	fish = "res://scripts/sim/parts/fish.gd",
+	seasons = "res://scripts/sim/parts/seasons.gd",
 	trowel = "res://scripts/sim/parts/trowel.gd",
 	fertile = "res://scripts/sim/parts/fertile.gd",
 	wings = "res://scripts/sim/parts/wings.gd",
@@ -110,6 +112,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	away = "res://scripts/sim/parts/away.gd",
 	wonders = "res://scripts/sim/parts/wonders.gd",
 	caverns = "res://scripts/sim/parts/caverns.gd",
+	tent = "res://scripts/sim/parts/tent.gd",
 	clouds = "res://scripts/sim/parts/clouds.gd",
 	orders = "res://scripts/sim/parts/orders.gd",
 	pins = "res://scripts/sim/parts/pins.gd",
@@ -122,6 +125,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	damage = "res://scripts/sim/parts/damage.gd",
 	alerts = "res://scripts/sim/parts/alerts.gd",
 	servants = "res://scripts/sim/parts/servants.gd",
+	switches = "res://scripts/sim/parts/switches.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -416,7 +420,8 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 const REMEMBERED := ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]
 ## The deeds of coming here. `Net` calls it once they can be told anything: in `join` nobody hears them yet. Nothing for whoever only came back.
 func greeted(peer: int) -> void:
-	var p: P = players.get(peer); if p == null or p.asked == "": return
+	var p: P = players.get(peer); var tents: Tents = parts.get("tent"); if p and tents: tents.greeted(p)
+	if p == null or p.asked == "": return
 	if p.asked.to_lower() in REMEMBERED: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	p.asked = ""; if players.size() >= 8: ach("eight")
 ## An id as a client sends it, or "" for anything that is not one.
@@ -478,9 +483,10 @@ static func _known_stays(x: Variant, of: Dictionary) -> Dictionary:
 		var v: Variant = x.get(k, fresh) if x is Dictionary else fresh
 		r[k] = [float(v[0]), float(v[1])] if v is Array and v.size() == 2 and v.all(func(n): return (n is float or n is int) and is_finite(n) and n >= 0.0) else [Data.FLOOD.played, fresh[1]]
 	return r
-## In your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
+## At the tent in the field if you wake there, else in your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null
+	var tents: Tents = parts.get("tent"); var tent: Factory.B = tents.wakes(p.name) if p and tents else null; if tent: return tents.beside(tent)
 	if bed and bed.kind == "bed": var c := bed.center(); var y := fac.deck(Vector3(c.x, 0, c.y), -99.0); return _afloat(Vector3(c.x, (terrain.height(c.x, c.y) if is_nan(y) else y) + 0.7, c.y))   # the floor may be broken under it
 	var out := Data.erg_center(0).angle(); var n := p.place if p else peer % Data.MAX_PLAYERS; var free := []; var any := []; var r := 16.0 if fac.count.get("hub", 0) else 10.0
 	for i in 57:   # once round, to both sides by turns
@@ -646,7 +652,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if a.size() < 2 or not Data.ITEMS.has(a[0]) or not a[1] is int: return
 			var k := str(a[0]); hoard[k] = clampi(a[1], 0, Data.HOARD_MOST); if hoard[k] == 0: hoard.erase(k)
 		"mend": _mend(p)
-		"bed": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "bed": beds[p.name] = b.id; toast("You will wake here", "good", peer); parts.years.slept(p)
+		"bed": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "bed": sleeps(p.name, b.id); toast("You will wake here", "good", peer); parts.years.slept(p)
 		"egg": if String(a[0]).begins_with("egg_") and Data.ACHIEVEMENTS.has(a[0]): ach(a[0], peer)
 		"chat": emit.call("chat", [p.name, String(a[0]).left(160)], 0)
 		"fair": if a and a[0] is bool: p.fair = a[0]; p.out = not p.fair; _end_pranks()
@@ -677,17 +683,26 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 		if not quiet: toast(why, "bad", p.peer)
 		return quiet
 	var price := {} if piece else Data.tile_cost(type, pos, cost_of(type), covenant) if tier == 1 else Data.scaled(Tiers.price(type, tier, covenant), mod("build_cost"))
-	var bill := fac.bill(type, pos, price, covenant, kept()); var cost: Dictionary = bill[0]; if not can_afford(cost): toast("Not enough materials", "bad", p.peer); return false
+	var bill := fac.bill(type, pos, price, covenant, kept()); var cost: Dictionary = bill[0]
+	var old: Array = fac.of(def.kind).duplicate() if def.get("one", false) else []   # what the crew has one of moves, and the old one gives its price back
+	if not can_afford(outlay(type, cost)): toast("Not enough materials", "bad", p.peer); return false
+	for o: Factory.B in old: take_down(o)
 	if there and there.kind == "belt" and Factory.given(there): gifts[there.type] = gifts.get(there.type, 0) + 1   # as if it was taken down
 	pay(cost); refund(bill[1]); var b := fac.add(type, pos, posmod(rot, 4)); if gifts.has(type):
 		fac.present(b); gifts[type] -= 1; if gifts[type] < 1: gifts.erase(type)
 	fac.set_up(b, set_up, can_make)
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
-	if b.kind == "bed": beds[p.name] = b.id
+	if b.kind == "bed": sleeps(p.name, b.id)
+	elif b.kind == "tent": parts.tent.pitched(p, b)
 	_clear_ruin(type, pos, b.rot); _built(b); parts.trowel.set_tier(b, tier); parts.undo.built(p, b, cost, quiet, there if b.kind == "belt" or type == "beacon" else null, bill[1]); if not piece: _reached("build", type); happen("built", p.name, [type])
 	if b.kind == "thumper" and calm(): toast(HUSH, "info", p.peer)
 	elif b.kind == "thumper": parts.brood.horn(p, b.center())
 	return true
+## What building one costs: of what the crew has one of, the one that stands gives its price back.
+func outlay(type: String, cost: Dictionary) -> Dictionary:
+	if not Data.BUILDINGS[type].get("one", false): return cost
+	var r := cost.duplicate(); for o: Factory.B in fac.of(Data.BUILDINGS[type].kind): var had := back(Factory.worth(o, covenant)); for k in had: r[k] = r.get(k, 0) - had[k]
+	return r
 ## Every piece that is not there yet, paid for as one.
 func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	var why := fac.can_place("room", pos, rot); if ((Vector2(pos) + Vector2(1.5, 1.5)) * Data.TILE).distance_to(p.p2()) > 60.0: return false
@@ -730,7 +745,7 @@ func tell_many(rows: Array, higher := []) -> void:
 	if rows: var raw := var_to_bytes(rows); emit.call("blay", [raw.compress(FileAccess.COMPRESSION_DEFLATE), raw.size()], 0); _count_buildings()
 	if higher: parts.trowel._said(higher)   # after they are told of, so that there is something to raise
 func _kill_building(b: Factory.B, violent := true) -> void:
-	if violent and b.type not in ["worm_pen", "thumper"]: _to_rubble([b.type, b.pos, b.rot, b.recipe, b.filter, b.center(), b.tier, b.id])
+	if violent and b.type not in ["worm_pen", "thumper", "tent"]: _to_rubble([b.type, b.pos, b.rot, b.recipe, b.filter, b.center(), b.tier, b.id])
 	fac.remove(b)
 	if as_one == null or b.type == "beacon": emit.call("bdel", [b.id, violent], 0); _count_buildings()
 	else: as_one.append(b.id)
@@ -761,6 +776,8 @@ func _to_rubble(r: Array) -> void:
 	ruins.append(r); _lay(r); _rubble_n = ruins.size(); wrecked += 1
 	if ruins.size() > Data.RUINS.most: _clear_ruin(ruins[0][0], ruins[0][1], ruins[0][2])
 var beds := {}                     ## name -> id of the bunk they wake in
+## Makes a bed theirs, and with that they no longer wake at the tent in the field.
+func sleeps(name: String, id: int) -> void: beds[name] = id; parts.tent.leave(name)
 func _clear_ruin(type: String, pos: Vector2i, rot: int) -> void:
 	var k := [type, pos, rot]; if not _lying().erase(k): return
 	for c in _ground(type, pos, rot): if _under.get(c) == k: _under.erase(c)
@@ -941,7 +958,7 @@ func seat_pos(p: P) -> Vector3:
 	if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0 * Brood.girth(e.sub), q.y)
 	if p.seat == WALKS: return parts.village.hull(e) * p.deck
 	if e.kind == "eagle" and p.seat == Data.CLAWS.seat: return parts.wings.hangs(e)
-	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind == "ark" else parts.village.hull(e).origin.y if e.lift > 0.0 else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
+	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind in ["ark", "boat"] else parts.village.hull(e).origin.y if e.lift > 0.0 else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
 	var at := seat_pos(p); var e: Ent = ents.get(p.on if p.on else p.vehicle); if e: at = (at if p.seat < WALKS else terrain.at(e.pos)) + _aside(e, 2.0)
@@ -1136,7 +1153,7 @@ func _haven(e: Ent, sure: bool) -> Factory.B:
 	var best: Factory.B = null; var bd := 1e18; var busy := {}; var room := false; var h := fac.home()
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload", "wait"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.of("pad"):
-		if sure and not _takes(b, e.hopper): continue
+		if sure and not _takes(b, e.hopper) or fac.rested.has(b.id): continue
 		room = room or fac.nat.out_of(b.id, 1) < b.def.cap
 		var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 		if d < bd: bd = d; best = b
@@ -1197,7 +1214,7 @@ func _harvester(e: Ent, dt: float) -> void:
 	e.t = maxf(0.0, e.t - dt)
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.of("pad"):
-			if (own == null or b == own) and b.center().distance_to(e.pos) < 7.0:
+			if (own == null or b == own) and not fac.rested.has(b.id) and b.center().distance_to(e.pos) < 7.0:
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n; if n > 0.0 and e.state == "unload": e.cd = 8.0
 				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); parts.ledger.got("raw_spice", w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if own == null and fac.home() and e.pos.distance_to(home()) < 16.0:
@@ -1710,7 +1727,7 @@ func _second() -> void:
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
-		for b: Factory.B in fac.of("barracks"): if have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
+		for b: Factory.B in fac.of("barracks"): if not fac.rested.has(b.id) and have.get(b.id, 0) + parts.watchmen.down(b.id) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
 	if fac.made.get("plate", 0) > 0: ach("first_plate")
 	_obj_look()
 	if credits >= 1000000.0: ach("million")
@@ -1759,9 +1776,9 @@ func active_ids() -> PackedInt32Array:
 
 func _towers() -> void:
 	for b: Factory.B in fac.struck.values(): if fac.all.has(b.id): _upd(b)
-	fac.struck.clear(); for k in 3: watch(fac.of("turret").filter(func(b): return Factory.group(b) == k), maxf(0.12, fac.nat.shares()[k]), func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
+	fac.struck.clear(); for k in 3: watch(fac.of("turret").filter(func(b): return Factory.group(b) == k and not fac.rested.has(b.id)), maxf(0.12, fac.nat.shares()[k]), func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to), parts.writings.fed)
 	parts.writings.bows()
-	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.fed(b))
+	for b: Factory.B in fac.of("repair"): if not fac.rested.has(b.id): balm(b.center(), b.def.range, fac.fed(b))
 ## Watching eyes, on the ground and on the back of the Behemoth, see Village: each strikes the nearest enemy it sees. power: how much of what they need they get,
 ## place: where one of them is, shot: called with it and what it strikes.
 ## fed: has this one been led glass? Those on the deck have no streams.
@@ -1782,7 +1799,8 @@ func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
 
 func _contracts_second() -> void:
 	for c in contracts.duplicate():
-		c.left -= mod("contracts")
+		var was: float = c.left; c.left -= mod("contracts")
+		if c.on and was > Data.CONTRACT_WARN and c.left <= Data.CONTRACT_WARN and c.left > 0.0: _warn(c)   # crossed just now, so not again after loading
 		if c.left <= 0.0: contracts.erase(c); deposit(c.item, c.get("got", 0)); if c.on: toast("%s is offended: contract failed%s" % [Data.HOUSES[c.house].name, ". What you delivered is back" if c.get("got", 0) else ""], "bad"); parts.wrath.failed(c.house)
 	contract_t -= mod("contracts")
 	if contract_t <= 0.0 and level >= 2:
@@ -1793,6 +1811,11 @@ func _contracts_second() -> void:
 		if opts.is_empty(): return
 		var it: String = opts[rng.randi() % opts.size()]; var n := int(clampf(fac.made[it] * 0.06 + 20.0, 20.0, float(Data.ITEMS[it].depth) * 0.5)); 
 		contracts.append({house = h, item = it, n = n, pay = snappedf(n * float(Data.ITEMS[it].value) * 1.6 * parts.wrath.pays(h), 1.0), left = 600.0, on = false}); toast("%s offers a contract" % Data.HOUSES[h].name)
+## An accepted contract is about to run out. What is missing is what the house still wants, unless the stores hold it all.
+func _warn(c: Dictionary) -> void:
+	var n: int = c.n - c.get("got", 0); var what: String = Data.ITEMS[c.item].name.to_lower(); var who: String = Data.HOUSES[c.house].name
+	var t := "deliver your %s to %s" % [what, who] if storage.get(c.item, 0) >= n else "%s still wants %d %s" % [who, n, what]
+	toast("%d minutes left: %s" % [roundi(Data.CONTRACT_WARN / 60.0), t], "bad")
 ## Which contract they mean: [place in the list, item, house]. The list may have moved up while the word was on its way. -1: it is gone.
 func _offer(a: Array) -> int:
 	var fits := func(i: int) -> bool: return a.size() < 3 or contracts[i].item == a[1] and contracts[i].house == a[2]
@@ -1859,6 +1882,7 @@ const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "ps
 ## 8 after 0.6.0: shafts, pillars and hoists, of which some stand in the caverns, the altar, the harbour, the potter's house, the temple of Solomon and the tables of stone are new buildings, and so are fields, vines, hives, folds, houses of bread and tables.
 ## 9 after 0.6.2: Jacob's ladder, golden pots and brazen rods, of which the last two stand in the clouds.
 ## It has the golden pot of manna as well, which the treasury of the scrolls brings home.
+## And the tent in the field.
 const FORMAT := 9
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## What else a save may say, and of what kind. A world that goes from hand to hand was written by somebody else's machine.

@@ -264,8 +264,10 @@ class Scene:
         for g in guests: g('stands', 60000)
         return w
     def together(s, games, t, what):   # all of them in one world, one of them hosts it
+        def told(q):   # everybody knows what they carry. What is used up counts for nothing
+            h = next(x for x in q if x['part'] == 'host')['there']; return all({k: n for k, n in h.get(x['me'][1], [0, 0, 0, 0, {}])[4].items() if n} == {k: n for k, n in x['me'][3].items() if n} for x in q)
         def f():
-            q = [g('state') for g in games]; n = sorted(g.name for g in games); return q if all(x['plays'] and sorted(x.get('names', [])) == n for x in q) and sum(x['part'] == 'host' for x in q) == 1 and len({(x['epoch'], x['hash']) for x in q}) == 1 else None
+            q = [g('state') for g in games]; n = sorted(g.name for g in games); return q if all(x['plays'] and sorted(x.get('names', [])) == n for x in q) and sum(x['part'] == 'host' for x in q) == 1 and len({(x['epoch'], x['hash']) for x in q}) == 1 and told(q) else None
         r = s.till(f, t, what)
         if not r: s.said.append('     ' + str([{k: g('state').get(k) for k in ['part', 'epoch', 'names', 'plays', 'menu', 'note', 'busy', 'buildings', 'hash']} for g in games]))
         return r or [g('state') for g in games]

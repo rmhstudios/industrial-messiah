@@ -156,6 +156,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
 | host to all, or to one | `tablet_anew [id]`: its pieces are others, or the client thinks so. It forgets them, reads them anew, and lets go if it hangs. The heads need not have changed |
+| client to host | `rest [ids, off]`: machines to switch off or on, see the part `switches` |
+| host to all | `rested [ids, who]`: these rest now, by whom. `""`: they do not. It names every machine that was asked for, as it stands afterwards. Also in the welcome |
 | client to host | `clear [ids]`: all of these come down, as one deed. `cleared [number of the request, ids that are gone]` answers it |
 | host to all | `blay [rows, size]`: buildings that came at once, up to 64 of a tablet, all of an area that is taken back, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
 

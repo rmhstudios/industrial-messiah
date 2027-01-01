@@ -13,7 +13,7 @@ var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active :
 const ITEM_CAP := 6000
 const MODELS := ["item", "pile", "ingot", "can", "draught"]   ## what a good looks like on a stream. SHAPES says which of them it is
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sapphire = 1, onyx = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3,
-	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4}
+	blade_shard = 2, shroud = 2, quill = 2, ember = 1, seal = 3, fang = 1, brass = 2, goldwork = 2, wheat = 1, grape = 1, honey = 3, milk = 3, bread = 2, wine = 3, cake = 2, fish = 4, deepfish = 4, greatfish = 4}
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
@@ -115,7 +115,7 @@ func _state(id: int) -> Color:
 	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(b.data.get("full", 0.0), 0, 1.0 + harm, -99)   # full: how much lies in a stop
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if _fed(b) < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
-func _fed(b: Factory.B) -> float: return 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
+func _fed(b: Factory.B) -> float: return 0.0 if fac.rested.has(b.id) else 1.0 if shares.is_empty() else maxf(0.12, shares[Factory.group(b)])
 func _spin(id: int, on: bool) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
 	if b == null or not b.kind in WORKS: return

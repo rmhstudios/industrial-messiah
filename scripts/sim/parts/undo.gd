@@ -66,6 +66,8 @@ func clear(p: Sim.P, ids: Array) -> void:
 	for r in recs: if r.type == "beacon": gone.append(r.id)
 	if no: s.toast(no[0] + (". %d more stay too" % (no.size() - 1) if no.size() > 1 else ""), "bad", p.peer)
 	s.emit.call("cleared", [p.seq, gone], p.peer)
+## Whether a deed could bring back the building of that number.
+func knows(id_: int) -> bool: return deeds.values().any(func(l): return l.any(func(d): return d.kind == "removed" and d.recs.any(func(r): return r.id == id_)))
 ## All that it takes to put one up again as it stands now, and what taking it down gives for it.
 func _snap(b: Factory.B) -> Dictionary:
 	var shell := b.kind == "shell"
@@ -196,6 +198,7 @@ func _cannot(r: Dictionary) -> String:
 	var o := s.fac.at(r.pos) if Data.BUILDINGS[r.type].kind != "shell" else null
 	if o and not (r.type == "beacon" and o.type == "track"): return "Something is already here"
 	var why := s.fac.can_place(r.type, r.pos, r.rot); if why != "": return why
+	if Data.BUILDINGS[r.type].get("one", false) and s.fac.of(Data.BUILDINGS[r.type].kind): return "Pitched anew since"
 	if r.gift and s.gifts.get(r.type, 0) < 1: return "The gift of it is in use"
 	return "" if s.can_afford(r.gave) else POOR
 ## Puts it up again as it was, under its old number: what was told of it before holds of it again.

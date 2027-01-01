@@ -25,7 +25,9 @@ flowchart LR
 | [Controls](controls.md) | Every key and controller button |
 | [Moving fast](movement.md) | Hops, stamina, dash, second jump, slide, slopes, walls, ledges, swimming and diving |
 | [Staying alive](staying-alive.md) | Health, storms, rooms, falling and waking |
+| [Tent](tent.md) | Waking far from home, and what tears a tent down |
 | [Looks and dye](looks-and-dye.md) | Choosing your likeness, dyeing your robe |
+| [Camera for pictures](camera.md) | A free view with your choice of hour, lens and focus |
 | [Settings](settings.md) | Options, saves, updates, what your machine needs |
 | [Console](console.md) | Commands, cheats, keys of your own |
 
@@ -84,6 +86,7 @@ flowchart LR
 | [Farming and feasts](farming.md) | Wheat, vines, bees, sheep, bread and wine, and what a feast gives |
 | [Fishing](fishing.md) | Finding shoals, the net and the line |
 | [Scrolls in jars](scrolls.md) | Riddles that lead from jar to jar, and to a lost treasury |
+| [Seasons](seasons.md) | The year, what each season brings, winter and ice |
 | [Beasts](beasts.md) | Naming and taming |
 | [Pilgrims](pilgrims.md) | Shrines and what they give |
 | [Temple of Solomon](temple.md) | Seven stages, what they want, their gifts |

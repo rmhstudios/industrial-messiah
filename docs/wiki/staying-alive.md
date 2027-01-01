@@ -39,11 +39,11 @@ Beds and shelves can only stand in a finished room.
 - A roof falls when no wall holds it any more.
 - Within 6 m of the middle of the cottage you also count as indoors.
 
-Press E on a bed to wake there from now on. At your bed you also change your [calling](callings.md). A bed you build is yours at once. When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
+Press E on a bed to wake there from now on. At your bed you also change your [calling](callings.md). A bed you build is yours at once. Far from home, pitch a [tent](tent.md). When it says *Sleep here*, a [dream](trade.md#seven-fat-years-seven-lean) waits for you.
 
 ## Dying and waking
 
-**Alone, or when everybody has fallen**, you wake after 8 seconds in your bed or beside the cottage, with full health. The pack is lost.
+**Alone, or when everybody has fallen**, you wake after 8 seconds before your tent, in your bed or beside the cottage, with full health. The pack is lost.
 
 **With a friend still standing** you lie where you fell for up to 120 seconds, with your pack.
 
@@ -118,7 +118,7 @@ Press the ground on the map, without pulling it, to set a pin there, with a sign
 
 A task is something to do, in your own words, up to 60 letters. *Journal*, *Tasks*, *New task*. Alone it is your notebook.
 
-- A task can have a place: *Here* is where you stand, *On the map* lets you press the place. With a controller, move the map and choose *Here in the middle*.
+- A task can have a place: *Here* is where you stand, *On the map* lets you press the place. With a controller, move the map and choose *Here in the middle*. In the caverns and the clouds you can only write one without a place.
 - *Take on* puts your name on it, and it stands on your screen under the crew's goals, the first 3 of them. *Put down* takes your name off. Several players can be on one task.
 - Tick the box to finish it. Finished ones stay at the bottom, the last 12 of them. Tick again to open one.
 - Anybody may change, finish or remove any task.

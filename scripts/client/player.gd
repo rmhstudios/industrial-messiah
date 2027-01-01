@@ -234,7 +234,7 @@ func enough() -> void:
 # ---------------------------------------------------------------- controller
 const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
 func pad_mode() -> String:
-	if vehicle: return {harvester = "drive", dove = "soar", eagle = "soar"}.get(w.ents.view.get(vehicle, {}).get("kind", ""), "fly")
+	if vehicle: return {harvester = "drive", boat = "row", dove = "soar", eagle = "soar"}.get(w.ents.view.get(vehicle, {}).get("kind", ""), "fly")
 	if worm: return "ride"
 	var f: Feature = w.busy() if build == "" and not removing else null; if f and f.pad_mode(): return f.pad_mode()
 	if build != "": return "plan" if w.feature("trowel").choosable(build) else "place"
@@ -368,7 +368,9 @@ func _use() -> void:
 		if e.hopper: Net.send("drop"); return
 		if g: Net.send("hook", [g.id]); return
 		if vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y))) > 2.0: return   # it is a long way down
-	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
+	if vehicle:
+		Net.send("exit", [vpos, vy, vyaw]); if vehicle: enter(0, vpos, vyaw)   # the host of this very machine has put you out already
+		return
 	if worm: Net.send("dismount"); ride(0); return
 	if not stands():
 		if aboard(): climb("leave_seat", [], 0, 0, _off())
@@ -384,6 +386,7 @@ func _use() -> void:
 		"station": w.hud.open_station(target.b)
 		"bed": Net.send("bed", [target.b.id]); var c: Feature = w.feature("callings"); if c: c.bed = target.b.id
 		"calling": w.hud.open("callings")
+		"tent": w.feature("tent").wake_here(Net.send("tent", [target.b.id]))
 		"mend": Net.send("mend"); kneel_t = 0.9
 		"tow": Net.send("tow", [target.id])
 		"thump": Net.send("thump", [target.b.id])
@@ -850,7 +853,7 @@ var _rel := Vector3.INF   ## the seat, from the feet of whoever carries you. INF
 func _off() -> Vector3:
 	var e: Dictionary = w.ents.view.get(on, {}); if e.get("kind", "") == "chariot": return w.feature("chariots").beside(on, seat)
 	if e.is_empty() or e.kind not in Data.DRIVEN: return pos
-	vpos = e.pos; vyaw = e.yaw; var at := _beside(_half(on) + 2.0); at.y = _shore(at); if e.kind in Data.FLIES or w.ents.high(e) > 1.0: at.y = maxf(at.y, pos.y)
+	vpos = e.pos; vyaw = e.yaw; var at := _out_of(on); at.y = _shore(at); if e.kind in Data.FLIES or w.ents.high(e) > 1.0: at.y = maxf(at.y, pos.y)
 	return at
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
@@ -900,6 +903,7 @@ func _drive(dt: float) -> void:
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)) * (w.gift("drive") if e.sub == "" else 1.0), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
+	elif e.kind == "boat": r = w.feature("boats").row(th, st, dt); vy = r[4]
 	elif Data.BIRDS.has(e.kind): r = w.feature("wings").soar(e, dt); _over_keeps(r, dt); vy = r[4]
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key("climb")) - float(key("descend")) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); _over_keeps(r, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
@@ -923,13 +927,17 @@ func _beside(near := 6.0) -> Vector3:
 		var p := Vector3(vpos.x + cos(vyaw + a) * far, 0, vpos.y - sin(vyaw + a) * far); p.y = w.terrain.height(p.x, p.z); if absf(p.y - w.terrain.height(vpos.x, vpos.y)) > 4.0: continue
 		if [Vector3.ZERO, Vector3(0.7, 0, 0), Vector3(-0.7, 0, 0), Vector3(0, 0, 0.7), Vector3(0, 0, -0.7)].all(func(o): return surface(p + o).size() < 3): return p
 	return Vector3(vpos.x + cos(vyaw) * near, 0, vpos.y - sin(vyaw) * near)
+## Where one stands after leaving it: from a boat on the nearest bank if there is one.
+func _out_of(id: int) -> Vector3:
+	if w.ents.view.get(id, {}).get("kind", "") != "boat": return _beside(_half(id) + 2.0)
+	var at: Vector3 = w.feature("boats").ashore(vpos); return at if at.is_finite() else _beside(2.6)
 ## From the middle of a vehicle to its side.
 func _half(id: int) -> float: var sub: String = w.ents.view.get(id, {}).get("sub", ""); return Data.GIANTS[sub].half.x if Data.GIANTS.has(sub) else 4.0
 func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos); unbind(); if id: sky.leave()
 	if id: w.ents.set_down(); swims = false; vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
-		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y)))) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+		pos = _out_of(old); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), water(Vector3(vpos.x, 0, vpos.y)))) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 		if w.ents.view.get(old, {}).get("kind", "") in Data.FLIES: var q := KeepWalls.landing(w.terrain, p2()); pos.x = q.x; pos.z = q.y   # over a keep: down before its gate
 	if id == 0: w.ents.release(old)
 
@@ -989,6 +997,7 @@ func _camera(dt: float) -> void:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.10 if anim & 31 == Figures.SLIDE or mime == Figures.REST else 1.58 if on >= 0 else 0.6); var d := dist; var side := _over_shoulder(dt, b.x); var py := pitch; var yw := yaw
 		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
 		if vehicle and Data.BIRDS.has(w.ents.view.get(vehicle, {}).get("kind", "")): var c: Vector2 = Flyer.BIRDS[w.ents.view[vehicle].kind].view; foc.y += c.y - 2.6; d *= c.x
+		if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "boat": foc.y -= 1.0; d *= 0.62
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
 			var s := smoothstep(0.0, 1.0, _sit); var g: float = maxf(1.0, EntView.girth(w.ents.view.get(worm, {}).get("sub", ""))); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
@@ -1065,7 +1074,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 const ARM := 60.0      ## metres from your body to where you may build, as Sim._build has it
-const WORK := ["deposit", "mend", "tow", "thump", "bed", "tend", "feast"]   ## what nobody does with full hands
+const WORK := ["deposit", "mend", "tow", "thump", "bed", "tent", "tend", "feast"]   ## what nobody does with full hands
 func _aim() -> void:
 	if under: under = []; _show_dive()
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
@@ -1115,12 +1124,13 @@ func _aim() -> void:
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 			elif b.kind == "bed":
 				var c: Feature = w.feature("callings"); var sleep: bool = w.feature("years").sleep
-				if c and c.bed == b.id and not sleep: target.use = "calling"; target.text = c.bed_text()
+				if c and c.wakes(b.id) and not sleep: target.use = "calling"; target.text = c.bed_text()
 				else: target.use = "bed"; target.text = "Sleep here" if sleep else "Make this bed yours"
+			elif b.kind == "tent": target.merge(w.feature("tent").offer(b), true)
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind in ["grower", "table"]: target.merge(w.feature("farm").offer(b), true)
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
-			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or w.feature("flow").forks(b)): target.use = "panel"
+			elif not able and not w.near_ruin(p2()) and (Factory.draws(b.type) or Switches.may(b) or w.feature("flow").forks(b)): target.use = "panel"
 	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.can_unload() else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
@@ -1238,7 +1248,7 @@ func _ghost() -> void:
 			if Data.BUILDINGS[name].kind in Factory.LOGISTICS and name != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 			for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y))))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(w.outlay(build, w.feature("trowel").line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)))))   # over track that is there it goes on for nothing
 	_tint()
 	if rails: return
 	for i in _ghosts.size():

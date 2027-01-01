@@ -55,7 +55,7 @@ const WEAR := {
 	skin = [["wear", 0.00]], glow = [["wear", 0.00]], glowblue = [["wear", 0.00]], glass = [["wear", 0.04], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
 ## Things that grow: tint, second tint, light that shines through, sway, roughness
-const LEAF := {sun = [Color("ffc93c"), Color("ffe680"), 0.5, 0.6, 1.0, 0, 0.0], seed = [Color("a8684a"), Color("8a5144"), 0.1, 0.6, 1.0, 0, 0.0], leaf = [Color("2f8f56"), Color("7cc860"), 0.35, 1.0, 1.0, 1, 0.0], frond = [Color("3fae72"), Color("a9de7e"), 0.4, 0.6, 0.97, 0, 0.0], leafcrown = [Color("4fb98a"), Color("9fe0a0"), 0.35, 1.0, 0.97, 2, 3.4], blossom = [Color("ff7fa8"), Color("ffc0d2"), 0.4, 1.0, 0.97, 2, 3.0], leafdark = [Color("2f9a8c"), Color("66c4ac"), 0.25, 0.5, 0.97, 2, 5.0], leafgold = [Color("ffc64c"), Color("ffeb9c"), 0.5, 0.35, 0.97, 2, 50.0],
+const LEAF := {pistil = [Color("ffca58"), Color("e0a33a"), 0.1, 1.0, 0.6, 1, 0.0], sun = [Color("ffc93c"), Color("ffe680"), 0.5, 0.6, 1.0, 0, 0.0], seed = [Color("a8684a"), Color("8a5144"), 0.1, 0.6, 1.0, 0, 0.0], leaf = [Color("2f8f56"), Color("7cc860"), 0.35, 1.0, 1.0, 1, 0.0], frond = [Color("3fae72"), Color("a9de7e"), 0.4, 0.6, 0.97, 0, 0.0], leafcrown = [Color("4fb98a"), Color("9fe0a0"), 0.35, 1.0, 0.97, 2, 3.4], blossom = [Color("ff7fa8"), Color("ffc0d2"), 0.4, 1.0, 0.97, 2, 3.0], leafdark = [Color("2f9a8c"), Color("66c4ac"), 0.25, 0.5, 0.97, 2, 5.0], leafgold = [Color("ffc64c"), Color("ffeb9c"), 0.5, 0.35, 0.97, 2, 50.0],
 	petal = [Color("ff5c8a"), Color("ffd0dc"), 0.5, 1.0, 1.0, 3, 0.0], petalwhite = [Color("ffffff"), Color("fff0f6"), 0.5, 1.0, 1.0, 0, 0.0], fruit = [Color("ff7f7a"), Color("ff9a86"), 0.3, 0.3, 0.97, 0, 0.0], feather = [Color("ffffff"), Color("fff1f4"), 0.35, 0.0, 0.8, 0, 0.0], featherdark = [Color("c3b2f6"), Color("e4d8ff"), 0.3, 0.0, 0.8, 0, 0.0],
 	bloom = [Color("ff6f9a"), Color("ffe3ec"), 0.5, 0.6, 1.0, 3, 0.0], bark = [Color("8a5f6e"), Color("c79aa0"), 0.0, 0.0, 0.8, 4, 0.0],
 	bough = [Color("4fb98a"), Color("9fe0a0"), 0.35, 0.6, 0.97, 0, 0.0], boughrose = [Color("ff7fa8"), Color("ffc0d2"), 0.4, 0.6, 0.97, 0, 0.0]}   ## trees that grow on a giant: those of the wood fold up before one
@@ -63,7 +63,7 @@ const SAME := {clay = "skin", clayslip = "skin", claycrack = "skin", hoar = "wor
 ## what each part does, see clockwork() in surf.gdshaderinc. 9: the body has small moving parts of its own, made with M.rig in models.py
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 12, "miner/drill": 11, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "assembler/body": 9, "thumper/ram": 3, "thumper/call": 26, "hub/dish": 5, "repair/arm": 16, "turret/head": 13, "harpoon/head": 18, "solar/panel": 14, "seller/pod": 15, "seller/cloud": 33, "catapult/arm": 17, "door/leaf": 19, "harvester/tread": 10,
 	"altar/body": 9, "rod/lamp": 9, "smelter/body": 9, "refinery/body": 9, "generator/body": 9, "reactor/body": 9, "windtrap/body": 9, "splitter/body": 9,
-	"track_switch/body": 27, "track_cross/body": 27, "track_curve/body": 28, "steed/leg": 29, "steed/body": 30, "chariot/body": 30, "chariot_wheel/body": 30, "cart/body": 30, "cart_load/body": 30, "stop/goods": 31, "field/crop": 34, "vineyard/crop": 34, "table/dishes": 34, "hive/bees": 35, "bakehouse/body": 9,
+	"track_switch/body": 27, "track_cross/body": 27, "track_curve/body": 28, "steed/leg": 29, "steed/body": 30, "chariot/body": 30, "chariot_wheel/body": 30, "cart/body": 30, "cart_load/body": 30, "stop/goods": 31, "seine/crop": 34, "field/crop": 34, "vineyard/crop": 34, "table/dishes": 34, "hive/bees": 35, "bakehouse/body": 9,
 	"garage/gate": 20, "study/orrery": 21, "study/sand": 22, "workshop/ram": 23, "workshop/stone": 24, "airfield/sock": 25, "pennon/cloth": 25, "trophy_veils/cloth": 36,
 	"beast_lamb/body": 32, "beast_hart/body": 32, "beast_fox/body": 32, "beast_hare/body": 32, "beast_dove/body": 32, "beast_raven/body": 32, "beast_ass/body": 32, "beast_lion/body": 32, "servant/body": 37, "potter/wheel": 38}
 static var _tex := {}; static var _mat := {}; static var _model := {}
@@ -150,7 +150,8 @@ static func model(n: String, figure := false, part := 0, hang := 0.0) -> Array:
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
 		var a: int = ANIM.get(of + "/" + mi.name, 34 if mi.name == "lamp" and of != n else 35 if mi.name == "light" and of != n else 0)
 		for i in mi.mesh.get_surface_count():
-			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else dyed(om.resource_name, part, hang) if part else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
+			var om := mi.mesh.surface_get_material(i); if n == "lily" and om and om.resource_name == "gild": mi.mesh.surface_set_material(i, slot("pistil")); continue   # of gold leaf it would hang in the air when somebody treads the flower down
+			mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else dyed(om.resource_name, part, hang) if part else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
 		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
 	root.free(); _model[n] = r; return r
 

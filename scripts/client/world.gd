@@ -27,6 +27,7 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	cords = "res://scripts/client/features/cords.gd",   # before `carry`, which would take the jump that lets go of a cord
 	carry = "res://scripts/client/features/carry.gd",
 	fish = "res://scripts/client/features/fish.gd",
+	boats = "res://scripts/client/features/boats.gd",
 	tablets = "res://scripts/client/features/tablets.gd",
 	dye = "res://scripts/client/features/dye.gd",
 	jonah = "res://scripts/client/features/jonah.gd",
@@ -78,16 +79,21 @@ const FEATURES := {   ## id -> script of what a feature shows and asks, see Feat
 	recall = "res://scripts/client/features/recall.gd",
 	away = "res://scripts/client/features/away.gd",
 	temple = "res://scripts/client/features/temple.gd",
+	tent = "res://scripts/client/features/tent.gd",
 	farm = "res://scripts/client/features/farm.gd",
 	years = "res://scripts/client/features/years.gd",
+	seasons = "res://scripts/client/features/seasons.gd",
 	flow = "res://scripts/client/features/flow.gd",
 	plans = "res://scripts/client/features/plans.gd",
 	damage = "res://scripts/client/features/damage.gd",
+	switches = "res://scripts/client/features/switches.gd",
 	clear = "res://scripts/client/features/clear.gd",
 	alerts = "res://scripts/client/features/alerts.gd",
 	wiki = "res://scripts/client/features/wiki.gd",
+	lens = "res://scripts/client/features/lens.gd",   # last: while it is on, it hears every key before the others
 }
 var features := {}     ## id -> Feature
+var hour := -1.0   ## the hour a picture is taken at, on your screen alone, see features/lens.gd. -1: the world's
 var cine: Scene        ## plays the entrance scenes
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -332,6 +338,11 @@ func stock() -> Dictionary:
 	var d: Dictionary = st.storage.duplicate(); for k in _yard(): d[k] = have(k)
 	return d
 func _yard() -> Dictionary: return features.harbour.yard if features.has("harbour") else {}
+## What building one costs you: of what the crew has one of, the one that stands gives its price back, as `Sim.outlay` on the host.
+func outlay(type: String, cost: Dictionary) -> Dictionary:
+	if not Data.BUILDINGS[type].get("one", false): return cost
+	var r := cost.duplicate(); for o: Factory.B in fac.of(Data.BUILDINGS[type].kind): var had: Dictionary = back(Factory.worth(o, covenant)); for k in had: r[k] = r.get(k, 0) - had[k]
+	return r
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	if gratis: return ""
 	for k in cost: if have(k) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
@@ -344,10 +355,11 @@ func spot_of_spice() -> Vector2:
 	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
 	_spot = c; return c
 ## How much of the power it needs it gets, as `Factory.fed` on the host.
-func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
+func fed(b: Factory.B) -> float: var l: PackedFloat32Array = st.get("shares", PackedFloat32Array()); return 0.0 if fac.rested.has(b.id) else 1.0 if l.is_empty() else maxf(0.12, l[Factory.group(b)])
 ## Why this machine stands still, in words. "" while it runs.
 func trouble(b: Factory.B) -> String:
-	var rest: String = feature("law").rests(b); if rest: return rest   # what else it lacks does not matter meanwhile
+	var rest: String = feature("switches").rests(b); if rest == "": rest = feature("law").rests(b)
+	if rest: return rest   # what else it lacks does not matter meanwhile
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"
@@ -355,6 +367,7 @@ func trouble(b: Factory.B) -> String:
 		-3: return "nothing chosen yet"
 		-5: return "no manna left in reach"
 		-6: return "nothing grows on withered land"
+		-7: return "rests in winter"
 		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
@@ -568,7 +581,7 @@ var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the wo
 ## Before a whirlwind: 0 to 1, how much is to be seen of it coming, and how much of a storm it is by then.
 var omen := 0.0; const HERALD := 0.12
 ## How much is heard of the birds: by day, not when a storm comes, nor in it, nor in the rain.
-func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0))
+func birdsong() -> float: return smoothstep(0.24, 0.30, sky.clock) * (1.0 - smoothstep(0.70, 0.76, sky.clock)) * (1.0 - minf(1.0, omen * 1.6)) * (1.0 - clampf(sky.rain * 4.0, 0.0, 1.0)) * (1.0 - clampf(sky.storm * 4.0, 0.0, 1.0)) * (1.0 - 0.6 * (features.seasons.winter() if features.has("seasons") else 0.0))
 var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
 	if between: dt = between.step(dt); if dt < 0.0: return
@@ -578,6 +591,7 @@ func _process(dt: float) -> void:
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = (speed if Net.sim else _keep_pace(real)) * (k if alone else 1.0)
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat()); strides = clampi(ceili(dt / Player.STEP), 1, 4) if speed > 1.0 else 1
 	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
+	if hour >= 0.0: sky.clock = hour
 	omen = move_toward(omen, float(st.get("omen", 0) > 0 or st.storm > 0.0), dt * 0.2); figs.turned = -2.4 * smoothstep(0.0, 1.0, omen)
 	sky.storm = lerpf(sky.storm, 0.0 if Data.above(cam_pos().x) else maxf(st.storm, HERALD * omen), dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)

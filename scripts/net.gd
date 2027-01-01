@@ -22,7 +22,7 @@ var halt := false   ## Time stands still. Only alone: while the menu is open, se
 ## happens before we leave. `ticket`: what a guest shows the host of such a world.
 var keeper: Node = null; var ticket := ""
 var returning: Node = null   ## Returning: calls again when the line of a guest breaks in any other game. null for a bare `Net` and a server
-var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
+var _lan: PacketPeerUDP; var _lan_t := 0.0; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
@@ -189,24 +189,61 @@ func _open(p: ENetMultiplayerPeer, port: int, upnp: bool) -> void:
 	host_label = sim.parts.dev.value("hostname") if sim else ""; if host_label == "": host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
 	if keeper: return   # everybody comes through the crossing of the site: nothing to open, and no address to find out
-	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _upnp = Thread.new(); _upnp.start(look_out.bind(port, upnp))   # a server knows its own address, and tests have no business out there
+	if upnp or not dedicated and not Settings.temp: Invite.enough = false; _looking = true; _ask_router(_look.bind(port, upnp))   # a server knows its own address, and tests have no business out there
+
+# ---------------------------------------------------------------- the router
+## What is asked of it is asked on threads, and each waits for the one before: so a port is never closed after it was opened anew, and the game waits
+## for none of them. Each hands on `held`, see `look_out`. The last one is waited for when the program ends.
+const LEASE := 3600; const RENEW := 1800.0   ## seconds
+var _job: Thread; var _ours := {}; var _looking := false; var _renew_t := 0.0   ## _ours: what the router has open for us, while no thread has it
+func _ask_router(work: Callable) -> void: var t := Thread.new(); t.start(_then.bind(_job, _ours, work)); _job = t; _ours = {}
+static func _then(before: Thread, held: Dictionary, work: Callable) -> Dictionary:
+	if before: held = before.wait_to_finish().get("held", {})
+	return work.call(held)
+static func _look(held: Dictionary, port: int, upnp: bool) -> Dictionary: _unmap(held); return look_out(port, upnp)
+## A port that somebody else has meanwhile is not ours to close.
+static func _renew(held: Dictionary) -> Dictionary:
+	if held and held.u.add_port_mapping(held.port, held.port, "Industrial Messiah", "UDP", held.lease) == UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING: return {}
+	return {held = held}
+static func _unmap(held: Dictionary) -> Dictionary:
+	if held: held.u.delete_port_mapping(held.port, "UDP")
+	return {}
+func _close_port() -> void:
+	Invite.enough = true; _looking = false
+	if _job or _ours: _ask_router(_unmap)
+func _tend_router(dt: float) -> void:
+	if _job and not _job.is_alive():
+		var r: Dictionary = _job.wait_to_finish(); _job = null; _ours = r.get("held", {})
+		if _looking and r.has("ip"): _looking = false; _renew_t = 0.0; public_ip = r.ip; upnp_status = r.text; _announce()
+	if _ours.get("lease", 0) > 0:
+		_renew_t += dt; if _renew_t >= RENEW and _job == null: _renew_t = 0.0; _ask_router(_renew)
+func _exit_tree() -> void:
+	_close_port(); if _job: _job.wait_to_finish(); _job = null
 
 # ---------------------------------------------------------------- being found
 ## at: addresses under which the crew can be reached. Everyone in it knows them, so everyone can pass them on.
 var party := {id = "", at = []}; var public_ip := ""; var my_port := PORT; var _joined := ""
-func finding() -> bool: return _upnp != null
+func finding() -> bool: return _looking
 func _announce() -> void:
 	party.at = [] if dedicated or keeper else (["%s:%d" % [public_ip, my_port]] if public_ip != "" else []) + Invite.home_addresses().slice(0, 3).map(func(a): return "%s:%d" % [a, my_port])
 	_emit("party", party)
-## Finds out, on a thread, how the crew gets in from outside: our address as the internet sees it, and with `upnp` the router is asked to let them through.
+## Finds out, on a thread, how the crew gets in from outside: our address as the internet sees it, and with `upnp` the router `u` is asked to let them through.
 ## That it says no does not mean that nobody gets in: the port may be forwarded by hand. So the address is shown either way.
-static func look_out(port: int, upnp: bool, ask := Invite.outside) -> Dictionary:
+## `held` is there when the router opened the port for us: {u, port, lease}. Only that is ever renewed or closed.
+static func look_out(port: int, upnp: bool, ask := Invite.outside, u: Object = null) -> Dictionary:
 	var here := Invite.home_addresses(); var me: String = here[0] if here else "this computer"; var by_hand := "Friends get in once your router forwards UDP %d to %s." % [port, me]
 	if not upnp: return told(ask.call(), "", "", by_hand)
-	var u := UPNP.new(); var why := "Your router has no UPnP. "; var out := ""
+	if u == null: u = UPNP.new()
+	var why := "Your router has no UPnP. "; var out := ""; var held := {}
 	if u.discover(2000) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
-		out = u.query_external_address(); why = "" if u.add_port_mapping(port, port, "Industrial Messiah", "UDP") == OK else "Your router refused UPnP. "; if u.get_gateway().igd_our_addr != "": me = u.get_gateway().igd_our_addr
-	return told(ask.call(), out, why, "" if why == "" else "Friends get in once your router forwards UDP %d to %s." % [port, me])
+		out = u.query_external_address(); var lease := _map(u, port); why = "Your router refused UPnP. "; if lease >= 0: why = ""; held = {u = u, port = port, lease = lease}
+		if u.get_gateway().igd_our_addr != "": me = u.get_gateway().igd_our_addr
+	var r := told(ask.call(), out, why, "" if why == "" else "Friends get in once your router forwards UDP %d to %s." % [port, me]); if held: r.held = held
+	return r
+## Opens the port for LEASE seconds, so that the router closes it by itself after a crash. Some only do it for good. Returns the lease it took, -1 for a no.
+static func _map(u: Object, port: int) -> int:
+	for lease: int in [LEASE, 0]: if u.add_port_mapping(port, port, "Industrial Messiah", "UDP", lease) == UPNP.UPNP_RESULT_SUCCESS: return lease
+	return -1
 ## seen: our address as others see it. router: what the router believes it is, "" when it was not asked.
 static func told(seen: String, router: String, why: String, by_hand: String) -> Dictionary:
 	if router != "" and Invite.shared(router): return {ip = "", text = "Your provider shares one address between homes. Friends need a VPN such as Tailscale."}
@@ -246,7 +283,7 @@ func stop(keep := true) -> void:
 	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release(); Terrain.drop_levelled()
-	Invite.enough = true; if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
+	_close_port()
 	_let_go(sim); _late = []; hold = false; sim = null; reached = AWAY; title = false; halt = false; sent = 0; _afresh(); _save_t = 0.0; ears.clear(); _flow.clear(); ready_peers.clear(); _door.clear(); _deaf.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _mute.clear(); _box = PackedByteArray(); _boxed = []; _after = []; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
@@ -501,9 +538,9 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 func _process(dt: float) -> void:
 	if NativeEnd.asked(): if keeper == null or not keeper.close(): stop(); get_tree().quit(); return
 	var real := dt / maxf(Engine.time_scale, 0.01)   # `host_timescale` is about the world. The line, the disk and the beacon go by the clock on the wall
+	_tend_router(real)
 	if sim == null: quiet += minf(real, 0.1) if quiet >= 0.0 else 0.0; _look_back(); _patience(); return
 	_close_mute(minf(real, 0.1))   # up here: also while the world rests, is held or hushed
-	if _upnp and not _upnp.is_alive(): var r: Dictionary = _upnp.wait_to_finish(); _upnp = null; public_ip = r.ip; upnp_status = r.text; _announce()
 	if keeper and keeper.stands_still(): return
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
 	if halt and not online:   # what stands in an open window follows all the same: who has signed in, a rule just changed

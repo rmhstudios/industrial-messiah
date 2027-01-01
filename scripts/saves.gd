@@ -3,7 +3,7 @@ class_name Saves extends RefCounted
 ## An object of this class writes one save at a time. The static part lists and opens them.
 
 static var dir := "user://saves/"
-static var gap := 60   ## seconds between two copies at least
+static var gap := 180   ## seconds between two copies at least
 enum { IDLE, BUSY, DONE }
 var error := ""
 var _disk := NativeSaves.new(); var _of := ""; var _name := ""; var _born := 0; var view := PackedByteArray(); var _task := -1; var _pack := []; var _to := ""; var _meta := PackedByteArray()

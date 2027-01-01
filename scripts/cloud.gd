@@ -136,9 +136,11 @@ static func _linked(s: Dictionary, own: String) -> Dictionary: return {id = s.id
 
 # ---------------------------------------------------------------- up
 ## A save is on the disk. Worlds of the site see to themselves, see Online.
+const REST := 180000; var _rest := 0   ## ms. The save of every minute goes up every third time, any other at once
 func _on_saved(e: String) -> void:
 	if e != "" or not on() or Net.keeper or Net.title or Net.dedicated or Net.save_name == "": return
-	if _may(Net.save_name): _due[Net.save_name] = true
+	var now := Time.get_ticks_msec(); if Net.routine and now < _rest: return
+	if _may(Net.save_name): _due[Net.save_name] = true; _rest = now + REST
 func _pump() -> void:
 	var n: String = _due.keys()[0]; _due.erase(n); _sending = n; var me := _who; changed.emit(); var r := await _send(n); _sending = ""; if me != _who: return
 	if r.get("code") in ["away", "too_many", "sign_in"]: _due[n] = true; _next = Time.get_ticks_msec() + AGAIN[mini(_tries, AGAIN.size() - 1)]; _tries += 1

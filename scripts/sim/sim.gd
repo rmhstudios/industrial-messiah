@@ -1936,9 +1936,9 @@ static func fault(d: Variant) -> String:
 	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return "buildings has a strange one"
 	for h in d.harvesters: if not h is Array or h.size() < 8: return "harvesters has a strange one"
 	return ""
-## The numbers of `NUMBERS`, `MAYBE` and the stores, as a copy.
+## The numbers of `NUMBERS`, `MAYBE`, the standing and the stores, as a copy.
 func numbers() -> Dictionary:
-	var r := {storage = storage.duplicate()}
+	var r := {storage = storage.duplicate(), rep = rep.duplicate()}
 	for k in NUMBERS + MAYBE: r[k] = spice.extracted if k == "extracted" else get(k)
 	return r
 ## Puts those that went bad, as a fault in a calculation leaves them, back to what they are in `good`. True if there was one.
@@ -1950,6 +1950,7 @@ func mend() -> bool:
 		if k == "extracted": spice.nat.extracted = good[k]
 		else: set(k, good[k])
 	for k in storage.keys(): if not _number(storage[k]): storage[k] = good.storage.get(k, 0); r = true
+	for i in rep.size(): if not _number(rep[i]): rep[i] = good.rep[i]; r = true
 	for p: P in players.values(): for k in p.pack.keys(): if not _number(p.pack[k]): p.pack.erase(k); r = true   # they are saved with the stores
 	return r
 ## Holds a building this version does not know: a later build wrote it, though it kept our format.

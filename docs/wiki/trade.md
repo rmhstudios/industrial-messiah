@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.MARKET_BACK Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
+<!-- from: scripts/sim/sim.gd scripts/client/hud.gd scripts/client/search.gd scripts/sim/parts/caravan.gd scripts/sim/parts/wrath.gd scripts/client/features/caravan.gd scripts/sim/parts/years.gd scripts/client/features/years.gd Data.CARAVAN Data.YEARS Data.MARKET_RECOVERY Data.MARKET_BACK Data.ITEMS Data.BUYABLE Data.BUY_MARKUP Data.HOUSES Data.CREWS Data.HOARD_MOST -->
 # Trade
 
 Talents pay for research, charters, vehicles and gifts. You get them for what you sell, and a price falls when you sell a lot of one thing. Several kinds of goods earn more than one. Talents also come from [contracts](#contracts), [fallen raiders](raids.md#winning) and the steps of the [guide](getting-started.md#the-guide).
@@ -30,6 +30,8 @@ For one person that most is reached at 156 refined manna a minute, 122 pots of m
 **What makes the market deeper:** a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) has twice the depth. Each verse of the [Psalm of Plenty](research.md#psalms) adds 5 %, the gift of [Discernment](forbidden-fruit.md) 1 %, every [step after the last rank](manna-and-ranks.md#after-the-last-rank) 3 %.
 
 Under each button stands what you would earn with it. With fewer in the stores than the button says, it is what those would bring, and under *All* it is what goes beyond what is kept. A button with nothing to sell is greyed out.
+
+*Search* above the list, or /, narrows *Sell* and *Buy parts* to the goods whose names fit. *Sell* still shows only what you have or have sold.
 
 ## What is not for sale
 

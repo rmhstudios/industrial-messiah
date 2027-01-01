@@ -3,7 +3,7 @@
 
 Research opens buildings, recipes, vehicles, gear and higher [tiers](tiers.md) for the whole crew. It is bought with talents and goods and takes no time.
 
-![The research window with its cards, sorted by rank](img/research.jpg)
+![The research window: the search field and *Can pay now* above the goals, the offering and the psalms](img/research.jpg)
 
 ## How to learn
 
@@ -24,6 +24,12 @@ Learning a building does not pay for it, and gear and vehicles still have to be 
 | Ark | Manna harvester | [Harvesters](harvesters.md) |
 | Carpenter's shop | Tempered blade, dew lilies, halo or flaming sword | [Gear](#gear) |
 | Landing flower | Wheel of eyes, Behemoth or Leviathan | [Wheels of eyes and giants](giants-and-flight.md) |
+
+## Finding
+
+Press / or click *Search* and type. A research is found by its name, by what it teaches you to build or buy, and by its description. Psalms, writings and goals are searched as well, and ranks with nothing to show are left out.
+
+Switch on *Can pay now* to see only what is open at your rank, not known yet and paid for by your stores and talents at this moment: researches, psalms and writings. Both can be used together.
 
 ## Goals
 
